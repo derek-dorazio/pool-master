@@ -132,6 +132,25 @@ export function seasonSlotEndsBy(slot: { endsAt: Date | null; endsAtPrecision: S
 }
 
 /**
+ * Of Season slots still to start, those due first in each league (#3537): the earliest by their
+ * due time (`seasonSlotDueAt`) in their league's time zone, never by the stored instant, which for a
+ * day-only start is its day's 00:00 UTC and would beat a timed slot earlier that day. A tie keeps
+ * every slot due at that moment. A slot with no posted start is never due first.
+ */
+export function slotsDueFirstByLeague<T extends { sportLeagueId: string } & Pick<SeasonSlotStartTiming, 'startsAt' | 'startsAtPrecision'>>(
+  slots: readonly T[],
+  timeZoneOf: (slot: T) => string,
+): T[] {
+  const due = slots.flatMap((slot) => {
+    const dueAt = seasonSlotDueAt(slot, timeZoneOf(slot));
+    return dueAt === null ? [] : [{ slot, dueAt: dueAt.getTime() }];
+  });
+  const first = new Map<string, number>();
+  for (const { slot, dueAt } of due) first.set(slot.sportLeagueId, Math.min(first.get(slot.sportLeagueId) ?? dueAt, dueAt));
+  return due.filter(({ slot, dueAt }) => first.get(slot.sportLeagueId) === dueAt).map(({ slot }) => slot);
+}
+
+/**
  * The one rule for whether a Season slot is due to start (#3097): it has started by the one rule
  * (`hasSeasonSlotStarted`), or, not cancelled, its due time (`seasonSlotDueAt`) has come. The readers
  * that ask when play is expected rather than whether it is under way read it: the next slot to start,

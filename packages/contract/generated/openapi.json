@@ -5981,21 +5981,6 @@
         "additionalProperties": false,
         "description": "Patch payload for updating a squad."
       },
-      "AddSquadMemberRequest": {
-        "type": "object",
-        "properties": {
-          "userId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "User to add as an owner of the team."
-          }
-        },
-        "required": [
-          "userId"
-        ],
-        "additionalProperties": false,
-        "description": "Request payload for adding a user to a squad."
-      },
       "PointsProfilePlaceDto": {
         "type": "object",
         "properties": {
@@ -130981,116 +130966,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SquadResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/squads/{squadId}/members": {
-      "post": {
-        "operationId": "addSquadOwner",
-        "summary": "Add or reactivate a squad owner",
-        "tags": [
-          "Squads"
-        ],
-        "description": "Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: SQUAD_ACTOR, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddSquadMemberRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "squadId",
-            "required": true
-          }
-        ],
-        "x-roles": [
-          "SQUAD_ACTOR",
-          "ROOT_ADMIN"
-        ],
-        "x-rate-limit": {
-          "perMinute": 300,
-          "per": "user"
-        },
-        "responses": {
-          "201": {
-            "description": "Single squad-membership response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SquadMembershipResponse"
                 }
               }
             }

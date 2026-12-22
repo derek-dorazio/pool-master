@@ -1,5 +1,5 @@
 # Vendored copy of BALLDONTLIE's published NBA OpenAPI document, unchanged below this header.
-# Source: https://www.balldontlie.io/openapi/nba.yml, fetched 2026-11-12 (sha256 9c8e40b11a588cbec0b51095ec34ea94de729cb9644ff72fc932893527282d4b).
+# Source: https://www.balldontlie.io/openapi/nba.yml, fetched 2026-12-22 (sha256 3920c582f390110187e04335df60f5d6d03bcc91d7b79d1ca43bcd8743c00896).
 # The contract tests hold the adapter to it. Refresh it with `npm run balldontlie:contract-check -- --update-spec`.
 openapi: 3.1.0
 info:
@@ -16,6 +16,50 @@ components:
       in: header
       name: Authorization
   schemas:
+    InjurySnapshotPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [snapshot_id, captured_at, player_id, team_id, status, description, return_date]
+            properties:
+              snapshot_id:
+                type: string
+                description: Identifies one snapshot across pages for this league.
+              captured_at:
+                type: string
+                format: date-time
+                description: UTC time of the snapshot.
+              player_id: { type: [integer, "null"] }
+              team_id:
+                type: [integer, "null"]
+                description: Team ID is null because the report does not include a team.
+              status: { type: [string, "null"] }
+              description: { type: [string, "null"] }
+              return_date: { type: [string, "null"] }
+        meta:
+          type: object
+          required: [date, per_page]
+          properties:
+            date: { type: string, format: date }
+            per_page: { type: integer, const: 100 }
+            next_cursor:
+              type: string
+              description: Pass as the cursor query parameter with the same date. Absent on the last page.
+            empty_snapshots:
+              type: array
+              description: Captures with no injuries. Each counts toward the page size. Omitted when none occur on this page.
+              maxItems: 100
+              items:
+                type: object
+                required: [snapshot_id, captured_at]
+                properties:
+                  snapshot_id: { type: string }
+                  captured_at: { type: string, format: date-time }
     NBAShotChart:
       type: object
       required:
@@ -825,6 +869,44 @@ components:
       type: object
       required: [deeplinks]
       properties:
+        alternate_spreads:
+          type: array
+          description: Available alternate spreads with both American prices, sorted by home spread from lowest to highest. Omitted unless include_alternates is true.
+          maxItems: 14
+          example: [{"spread_home_value":"-18.5","spread_home_odds":187,"spread_away_value":"18.5","spread_away_odds":-239,"updated_at":"2026-12-16T21:38:20.915Z"}]
+          items:
+            type: object
+            required: [spread_home_value, spread_home_odds, spread_away_value, spread_away_odds, updated_at]
+            properties:
+              spread_home_value:
+                type: string
+              spread_home_odds:
+                type: integer
+              spread_away_value:
+                type: string
+              spread_away_odds:
+                type: integer
+              updated_at:
+                type: string
+                format: date-time
+        alternate_totals:
+          type: array
+          description: Available alternate totals with both American prices, sorted by total from lowest to highest. Omitted unless include_alternates is true.
+          maxItems: 14
+          example: [{"total_value":"210.5","total_over_odds":-216,"total_under_odds":171,"updated_at":"2026-12-16T21:38:20.915Z"}]
+          items:
+            type: object
+            required: [total_value, total_over_odds, total_under_odds, updated_at]
+            properties:
+              total_value:
+                type: string
+              total_over_odds:
+                type: integer
+              total_under_odds:
+                type: integer
+              updated_at:
+                type: string
+                format: date-time
         deeplinks:
           $ref: "#/components/schemas/OddsDeeplinks"
           description: "Available sportsbook links. Selection keys: moneyline_home, moneyline_away, spread_home, spread_away, total_over, total_under; only keys corresponding to returned prices and available links are included. Supported books: DraftKings, FanDuel, BetMGM, BetRivers, and Caesars."
@@ -879,7 +961,7 @@ components:
           description: Last update timestamp
     NBAOpeningPlayerProp:
       type: object
-      description: NBA player prop betting data
+      description: NBA player prop betting data. Offers are not classified as main or alternate lines. Per-quote jurisdiction and settlement rules, including overtime treatment, are not provided.
       required:
         - deeplinks
         - id
@@ -893,7 +975,7 @@ components:
       properties:
         deeplinks:
           $ref: "#/components/schemas/OddsDeeplinks"
-          description: "Available sportsbook links. Selection keys: over and under for over/under props; yes for milestone props; only keys corresponding to returned prices and available links are included. Supported books: BetMGM, BetRivers, and Caesars."
+          description: "Available sportsbook links, or null when unavailable. Selection keys: over and under for over/under props; yes for milestone props; only keys corresponding to returned prices and available links are included. Supported books: BetMGM, BetRivers, and Caesars."
         id:
           type: integer
           format: int64
@@ -908,28 +990,44 @@ components:
           type: string
           description: Sportsbook vendor name
           enum:
-            - caesars
-            - betmgm
-            - draftkings
-            - betway
-            - betrivers
             - ballybet
+            - betmgm
+            - betparx
+            - betrivers
+            - betway
+            - caesars
+            - draftkings
+            - fanatics
+            - fanduel
+            - rebet
         prop_type:
           type: string
-          description: Type of player prop
+          description: Player statistic or achievement. steals_blocks is the combined number of steals and blocks.
           enum:
-            - points
-            - rebounds
             - assists
-            - threes
-            - steals
-            - blocks
-            - points_1q
-            - rebounds_1q
             - assists_1q
-            - points_first3min
-            - rebounds_first3min
             - assists_first3min
+            - blocks
+            - double_double
+            - field_goals_attempted
+            - field_goals_made
+            - points
+            - points_1q
+            - points_assists
+            - points_first3min
+            - points_rebounds
+            - points_rebounds_assists
+            - rebounds
+            - rebounds_1q
+            - rebounds_assists
+            - rebounds_first3min
+            - steals
+            - steals_blocks
+            - threes
+            - threes_attempted
+            - triple_double
+            - twos_attempted
+            - twos_made
           example: points
         line_value:
           type: string
@@ -1563,7 +1661,7 @@ components:
           type: string
     NBAPlayerProp:
       type: object
-      description: NBA player prop betting data
+      description: NBA player prop betting data. Offers are not classified as main or alternate lines. Per-quote jurisdiction and settlement rules, including overtime treatment, are not provided.
       required:
         - deeplinks
         - id
@@ -1577,10 +1675,10 @@ components:
       properties:
         deeplinks:
           $ref: "#/components/schemas/OddsDeeplinks"
-          description: "Available sportsbook links. Selection keys: over and under for over/under props; yes for milestone props; only keys corresponding to returned prices and available links are included. Supported books: BetMGM, BetRivers, and Caesars."
+          description: "Available sportsbook links, or null when unavailable. Selection keys: over and under for over/under props; yes for milestone props; only keys corresponding to returned prices and available links are included. Supported books: BetMGM, BetRivers, and Caesars."
         id:
           type: integer
-          description: Unique player prop ID
+          description: Player prop ID. May change when offers are refreshed; compare offers over time using game_id, player_id, vendor, prop_type, and line_value.
         game_id:
           type: integer
           description: NBA game ID
@@ -1591,28 +1689,44 @@ components:
           type: string
           description: Sportsbook vendor name
           enum:
-            - caesars
-            - betmgm
-            - draftkings
-            - betway
-            - betrivers
             - ballybet
+            - betmgm
+            - betparx
+            - betrivers
+            - betway
+            - caesars
+            - draftkings
+            - fanatics
+            - fanduel
+            - rebet
         prop_type:
           type: string
-          description: Type of player prop
+          description: Player statistic or achievement. steals_blocks is the combined number of steals and blocks.
           enum:
-            - points
-            - rebounds
             - assists
-            - threes
-            - steals
-            - blocks
-            - points_1q
-            - rebounds_1q
             - assists_1q
-            - points_first3min
-            - rebounds_first3min
             - assists_first3min
+            - blocks
+            - double_double
+            - field_goals_attempted
+            - field_goals_made
+            - points
+            - points_1q
+            - points_assists
+            - points_first3min
+            - points_rebounds
+            - points_rebounds_assists
+            - rebounds
+            - rebounds_1q
+            - rebounds_assists
+            - rebounds_first3min
+            - steals
+            - steals_blocks
+            - threes
+            - threes_attempted
+            - triple_double
+            - twos_attempted
+            - twos_made
           example: points
         line_value:
           type: string
@@ -3122,6 +3236,13 @@ components:
           minimum: 0
           maximum: 1
   parameters:
+    InjurySnapshotDate:
+      name: date
+      in: query
+      required: true
+      description: One UTC date through today in YYYY-MM-DD format. Includes midnight and excludes the next midnight.
+      schema: { type: string, format: date }
+      example: "2026-12-16"
     DfsSlateIdsParam:
       name: slate_ids[]
       in: query
@@ -4141,6 +4262,56 @@ paths:
           $ref: "#/components/responses/RateLimitError"
         "500":
           $ref: "#/components/responses/ServerError"
+  /nba/v1/injury_snapshots:
+    get:
+      summary: Get NBA injury snapshots
+      tags:
+        - NBA
+      description: >-
+        Return every injury in each snapshot captured on the requested UTC date, oldest first.
+        Requires GOAT or ALL-ACCESS. Coverage begins November 2, 2026 at 20:28:53 UTC (partial day).
+        Group rows by snapshot_id across pages to reconstruct each snapshot. Repeated lists remain separate.
+        With no captures, data is empty and empty_snapshots is absent. Follow meta.next_cursor even if data is empty.
+      parameters:
+        - $ref: "#/components/parameters/InjurySnapshotDate"
+        - name: cursor
+          in: query
+          required: false
+          description: Use meta.next_cursor from the previous page with the same date. Omit it for the first page.
+          schema: { type: string, minLength: 1, maxLength: 64 }
+          example: "bmJhOjEyNDkzOjEwMQ"
+      responses:
+        "200":
+          description: Up to 100 entries. The example shows only the first injury and metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InjurySnapshotPage"
+              example:
+                {
+                  "data": [
+                    {
+                      "snapshot_id": "12493",
+                      "captured_at": "2026-12-16T00:00:03.196229Z",
+                      "player_id": 1091477603,
+                      "team_id": null,
+                      "status": "Out",
+                      "description": "Veesaar was diagnosed with a torn right ACL and is expected to miss the 2026-27 season, the Hawks announced Monday. Veesaar suffered the injury during a workout on Sept. 15, and an MRI confirmed the diagnosis. The No. 52 overall pick in the 2026 NBA Draft, Veesaar was expected to spend a lot of time with Atlanta's G League affiliate this season. Reported out for season.",
+                      "return_date": "2027-07-01"
+                    }
+                  ],
+                  "meta": {
+                    "date": "2026-12-16",
+                    "per_page": 100,
+                    "next_cursor": "bmJhOjEyNDkzOjEwMQ"
+                  }
+                }
+        "400":
+          description: Missing, invalid or future date, invalid cursor, or repeated or extra query parameter.
+        "401":
+          description: A valid API key with GOAT or ALL-ACCESS is required.
+        "429":
+          description: Too many requests.
   /nba/v1/player_injuries:
     get:
       summary: Get NBA player injuries
@@ -4462,6 +4633,13 @@ paths:
       tags:
         - NBA
       parameters:
+        - name: include_alternates
+          in: query
+          required: false
+          description: "Include available full-game spreads and totals 1 to 7 points above and below each sportsbook's main lines. Only lines with both American prices are returned. An empty array means no qualifying lines."
+          schema:
+            type: boolean
+            default: false
         - $ref: "#/components/parameters/CursorParam"
         - $ref: "#/components/parameters/PerPageParam"
         - $ref: "#/components/parameters/DatesParam"
@@ -4615,8 +4793,8 @@ paths:
     get:
       summary: Get NBA player prop betting odds
       description: |
-        Retrieve live player prop betting data for NBA games. Player prop data is LIVE and updated in real-time.
-        We do not store historical data. As games near completion, many (or all) player props may be removed from sportsbooks.
+        Retrieve pregame and live player props for one NBA game. Markets vary by sportsbook and game.
+        Sportsbooks may remove offers as the game progresses. Opening prices are available from the opening player props endpoint.
 
         **Note:** This endpoint returns all player props for the specified game in a single response. Pagination is not supported.
 
@@ -4624,7 +4802,7 @@ paths:
         - **over_under**: Traditional over/under markets where users can bet on whether a player will go over or under a specific line value
         - **milestone**: Milestone markets where users bet on whether a player will reach a specific achievement
 
-        Available vendors: draftkings, betway, betrivers, ballybet, betparx, caesars, fanduel, rebet
+        Available vendors include ballybet, betmgm, betparx, betrivers, betway, caesars, draftkings, fanatics, fanduel, rebet.
       tags:
         - NBA
       parameters:
@@ -4651,6 +4829,8 @@ paths:
               - assists_first3min
               - blocks
               - double_double
+              - field_goals_attempted
+              - field_goals_made
               - points
               - points_1q
               - points_assists
@@ -4662,9 +4842,23 @@ paths:
               - rebounds_assists
               - rebounds_first3min
               - steals
+              - steals_blocks
               - threes
+              - threes_attempted
               - triple_double
-          description: Filter by prop type. Supported values include individual stats (points, rebounds, assists, threes, steals, blocks), combo stats (points_assists, points_rebounds, points_rebounds_assists, rebounds_assists), achievements (double_double, triple_double), and various quarter/time-specific props.
+              - twos_attempted
+              - twos_made
+          description: Filter by statistic or achievement. Use steals_blocks for Stocks.
+        - name: vendors
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+          description: Filter by sportsbook vendors
       responses:
         "200":
           description: NBA player prop betting odds
@@ -4734,7 +4928,32 @@ paths:
           required: false
           schema:
             type: string
-          description: Filter by prop type
+            enum:
+              - assists
+              - assists_1q
+              - assists_first3min
+              - blocks
+              - double_double
+              - field_goals_attempted
+              - field_goals_made
+              - points
+              - points_1q
+              - points_assists
+              - points_first3min
+              - points_rebounds
+              - points_rebounds_assists
+              - rebounds
+              - rebounds_1q
+              - rebounds_assists
+              - rebounds_first3min
+              - steals
+              - steals_blocks
+              - threes
+              - threes_attempted
+              - triple_double
+              - twos_attempted
+              - twos_made
+          description: Filter by statistic or achievement. Use steals_blocks for Stocks.
         - name: vendors
           in: query
           required: false

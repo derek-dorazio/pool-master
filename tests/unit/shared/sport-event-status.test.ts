@@ -8,6 +8,8 @@ import {
   hasSportEventStarted,
   isSportEventStatusFinished,
   NOT_OVER_SPORT_EVENT_STATUSES,
+  slotsDueFirstByLeague,
+  StartPrecision,
   SportEventStatus,
 } from '@poolmaster/shared/domain';
 
@@ -50,5 +52,35 @@ describe('hasSportEventStarted', () => {
   it('reads an ISO start date the way the web gets it the same as a Date', () => {
     expect(hasSportEventStarted({ status: 'SCHEDULED', startDate: '2026-04-01T11:59:00.000Z' }, now)).toBe(true);
     expect(hasSportEventStarted({ status: 'SCHEDULED', startDate: '2026-04-01T12:01:00.000Z' }, now)).toBe(false);
+  });
+});
+
+describe('the Season slots due first in each league', () => {
+  const NEW_YORK = 'America/New_York';
+  const zoneOf = () => NEW_YORK;
+  const timed = (sportLeagueId: string, startsAt: string) => ({ sportLeagueId, startsAt: new Date(startsAt), startsAtPrecision: StartPrecision.DATE_TIME });
+  const dayOnly = (sportLeagueId: string, day: string) => ({ sportLeagueId, startsAt: new Date(`${day}T00:00:00Z`), startsAtPrecision: StartPrecision.DATE });
+
+  it("puts a timed slot at 02:00 UTC ahead of a New York day-only slot that day, which is due at its local midnight, 04:00 UTC (#3537)", () => {
+    const first = timed('L', '2027-05-03T02:00:00Z');
+
+    expect(slotsDueFirstByLeague([dayOnly('L', '2027-05-03'), first], zoneOf)).toEqual([first]);
+  });
+
+  it('puts a New York day-only slot first when its local midnight comes before the next timed slot', () => {
+    const first = dayOnly('L', '2027-05-03');
+
+    expect(slotsDueFirstByLeague([timed('L', '2027-05-03T06:00:00Z'), first], zoneOf)).toEqual([first]);
+  });
+
+  it('keeps every slot due at the same first moment, and answers each league apart', () => {
+    const tied = [timed('L', '2027-05-03T04:00:00Z'), dayOnly('L', '2027-05-03')];
+    const other = timed('M', '2027-06-01T00:00:00Z');
+
+    expect(slotsDueFirstByLeague([...tied, other, timed('M', '2027-06-02T00:00:00Z')], zoneOf)).toEqual([...tied, other]);
+  });
+
+  it('never puts first a slot with no posted start', () => {
+    expect(slotsDueFirstByLeague([{ sportLeagueId: 'L', startsAt: null, startsAtPrecision: null }], zoneOf)).toEqual([]);
   });
 });

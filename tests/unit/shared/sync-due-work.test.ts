@@ -3,6 +3,7 @@ import {
   fieldWindowEventIds,
   isQuietFor,
   isScheduledGameDueForScores,
+  isGamePastScoresWindow,
   MatchStatus,
   StartPrecision,
   isQuietWarningDue,
@@ -102,6 +103,23 @@ describe('isScheduledGameDueForScores (#3098)', () => {
     expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T18:59:00Z'))).toBe(false);
     expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T23:00:00Z'))).toBe(true);
     expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T23:01:00Z'))).toBe(false);
+  });
+});
+
+describe('isGamePastScoresWindow (#3278)', () => {
+  const NEW_YORK = 'America/New_York';
+
+  it('is past the window once a timed kickoff is more than the overdue wait ago, just as the tick stops polling it', () => {
+    const kickoff = { at: new Date('2027-01-14T19:00:00Z'), precision: StartPrecision.DATE_TIME };
+    expect(isGamePastScoresWindow(kickoff, NEW_YORK, new Date('2027-01-14T23:00:00Z'))).toBe(false);
+    expect(isGamePastScoresWindow(kickoff, NEW_YORK, new Date('2027-01-14T23:01:00Z'))).toBe(true);
+  });
+
+  it("reads a day-only kickoff by its day's end in the league's time zone, so a Game placed on its own day is never past", () => {
+    const day = { at: new Date('2027-01-14T00:00:00Z'), precision: StartPrecision.DATE };
+    expect(isGamePastScoresWindow(day, NEW_YORK, new Date('2027-01-15T04:00:00Z'))).toBe(false);
+    expect(isGamePastScoresWindow(day, NEW_YORK, new Date('2027-01-15T09:00:00Z'))).toBe(false);
+    expect(isGamePastScoresWindow(day, NEW_YORK, new Date('2027-01-15T09:01:00Z'))).toBe(true);
   });
 });
 

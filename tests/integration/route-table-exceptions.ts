@@ -80,13 +80,6 @@ export const ROUTE_TABLE_EXCEPTIONS: readonly RouteTableException[] = [
     reason: 'Root-admin QA cleanup of an inactive team, the end of its lifecycle as deleteLeague is the league\'s.',
   },
   {
-    operationId: 'addSquadOwner',
-    check: 'crossLeague',
-    swapped: 'userId',
-    reason: 'The body\'s userId names a person, not a row of league B: a person outside the league is refused as not a member (400), before any row is read.',
-    expect: { status: 400, code: 'LEAGUE_MEMBERSHIP_REQUIRED' },
-  },
-  {
     operationId: 'getSelectionState',
     check: 'crossLeague',
     swapped: 'entryId',
