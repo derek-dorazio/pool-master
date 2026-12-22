@@ -8,11 +8,12 @@
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderRegularSeasonGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
 import { calendarDate, dateSpanQuery, START_END_DATE_REQUEST, startsInSpan } from './provider-slot-places';
-import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from './ncaa-tournament-contract';
+import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaPlayerListSchema, ncaaTeamListSchema, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from './ncaa-tournament-contract';
+import { readRoster } from './roster-read';
 import {
   listedGameId,
   listedTeamIds,
@@ -75,6 +76,22 @@ export class NcaaTournamentReader {
       games: toNcaaScheduledGames(games),
     };
   }
+
+  /**
+   * The league's roster (#2930): every active player, each with their team and position code,
+   * through the one roster read. The endpoint lists the vendor's current players and takes no
+   * season, so it answers for the league's current Season, the only one the roster sync reads. A
+   * property, not a method, so the season-slate reader can hand it on unbound.
+   */
+  readonly roster = (): Promise<ProviderRosterPlayer[]> =>
+    // The vendor states a college basketball player's position code in `position`.
+    readRoster(this.client, this.league.paths.activePlayers, {}, ncaaPlayerListSchema, (player) => ({
+      id: player.id,
+      firstName: player.first_name,
+      lastName: player.last_name,
+      positionCode: player.position ?? undefined,
+      team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.full_name },
+    }));
 
   /** Every Division I team in the league. */
   async teams(): Promise<ProviderParticipant[]> {

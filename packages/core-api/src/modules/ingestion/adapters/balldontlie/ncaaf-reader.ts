@@ -7,9 +7,10 @@
 
 import type { Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
-import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
+import { ncaafGameListSchema, ncaafPlayerListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
+import { readRoster } from './roster-read';
 import {
   teamsOfGames,
   toCfpGameScoreUpdates,
@@ -27,6 +28,7 @@ const calendarDate = (moment: Date) => moment.toISOString().slice(0, 10);
 export interface SlateLeaguePaths {
   readonly games: string;
   readonly teams: string;
+  readonly activePlayers: string;
 }
 
 export class NcaafReader {
@@ -62,6 +64,22 @@ export class NcaafReader {
   async teams(): Promise<ProviderParticipant[]> {
     const page = await this.client.get(this.paths.teams, {}, ncaafTeamListSchema);
     return page.data.map((team) => toNcaafTeamParticipant(this.sport, team, this.paths.teams));
+  }
+
+  /**
+   * The league's roster (#2930): every active player, each with their team and position code,
+   * through the one roster read. The endpoint lists the vendor's current players and takes no
+   * season, so it answers for the league's current Season, the only one the roster sync reads.
+   */
+  async roster(): Promise<ProviderRosterPlayer[]> {
+    // The vendor states a college football player's position code in `position_abbreviation`.
+    return readRoster(this.client, this.paths.activePlayers, {}, ncaafPlayerListSchema, (player) => ({
+      id: player.id,
+      firstName: player.first_name,
+      lastName: player.last_name,
+      positionCode: player.position_abbreviation ?? undefined,
+      team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.full_name },
+    }));
   }
 
   /**

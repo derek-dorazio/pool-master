@@ -1,5 +1,5 @@
 # Vendored copy of BALLDONTLIE's published NFL OpenAPI document, unchanged below this header.
-# Source: https://www.balldontlie.io/openapi/nfl.yml, fetched 2026-11-10 (sha256 62362abb032bbe32fe6f9171ac7bb8b6e3d99e4d00330a64303c6a88cb872996).
+# Source: https://www.balldontlie.io/openapi/nfl.yml, fetched 2026-12-22 (sha256 8bf49ad8cd1212bc4f7cc1e2cbeb15ee74b087b8199888b827889ab6a56b536a).
 # The contract tests hold the adapter to it. Refresh it with `npm run balldontlie:contract-check -- --update-spec`.
 openapi: 3.1.0
 info:
@@ -16,6 +16,50 @@ components:
       in: header
       name: Authorization
   schemas:
+    InjurySnapshotPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [snapshot_id, captured_at, player_id, team_id, status, comment, date]
+            properties:
+              snapshot_id:
+                type: string
+                description: Identifies one snapshot across pages for this league.
+              captured_at:
+                type: string
+                format: date-time
+                description: UTC time of the snapshot.
+              player_id: { type: [integer, "null"] }
+              team_id:
+                type: [integer, "null"]
+                description: Team ID is null because the report does not include a team.
+              status: { type: [string, "null"] }
+              comment: { type: [string, "null"] }
+              date: { type: [string, "null"], format: date-time, description: Original injury report time. }
+        meta:
+          type: object
+          required: [date, per_page]
+          properties:
+            date: { type: string, format: date }
+            per_page: { type: integer, const: 100 }
+            next_cursor:
+              type: string
+              description: Pass as the cursor query parameter with the same date. Absent on the last page.
+            empty_snapshots:
+              type: array
+              description: Captures with no injuries. Each counts toward the page size. Omitted when none occur on this page.
+              maxItems: 100
+              items:
+                type: object
+                required: [snapshot_id, captured_at]
+                properties:
+                  snapshot_id: { type: string }
+                  captured_at: { type: string, format: date-time }
     OddsLink:
       type: object
       additionalProperties: false
@@ -1134,6 +1178,44 @@ components:
       type: object
       required: [deeplinks]
       properties:
+        alternate_spreads:
+          type: array
+          description: Available alternate spreads with both American prices, sorted by home spread from lowest to highest. Omitted unless include_alternates is true.
+          maxItems: 12
+          example: [{"spread_home_value":"4.5","spread_home_odds":203,"spread_away_value":"-4.5","spread_away_odds":-285,"updated_at":"2026-12-16T21:38:21.002Z"}]
+          items:
+            type: object
+            required: [spread_home_value, spread_home_odds, spread_away_value, spread_away_odds, updated_at]
+            properties:
+              spread_home_value:
+                type: string
+              spread_home_odds:
+                type: integer
+              spread_away_value:
+                type: string
+              spread_away_odds:
+                type: integer
+              updated_at:
+                type: string
+                format: date-time
+        alternate_totals:
+          type: array
+          description: Available alternate totals with both American prices, sorted by total from lowest to highest. Omitted unless include_alternates is true.
+          maxItems: 12
+          example: [{"total_value":"44.5","total_over_odds":-245,"total_under_odds":178,"updated_at":"2026-12-16T21:38:21.002Z"}]
+          items:
+            type: object
+            required: [total_value, total_over_odds, total_under_odds, updated_at]
+            properties:
+              total_value:
+                type: string
+              total_over_odds:
+                type: integer
+              total_under_odds:
+                type: integer
+              updated_at:
+                type: string
+                format: date-time
         deeplinks:
           $ref: "#/components/schemas/OddsDeeplinks"
           description: "Available sportsbook links. Selection keys: moneyline_home, moneyline_away, spread_home, spread_away, total_over, total_under; only keys corresponding to returned prices and available links are included. Supported books: BetMGM, BetRivers, and Caesars."
@@ -2080,6 +2162,13 @@ components:
           type: integer
           description: Total number of results returned
   parameters:
+    InjurySnapshotDate:
+      name: date
+      in: query
+      required: true
+      description: One UTC date through today in YYYY-MM-DD format. Includes midnight and excludes the next midnight.
+      schema: { type: string, format: date }
+      example: "2026-12-16"
     NFLFantasySeasonParam:
       name: season
       in: query
@@ -3166,6 +3255,56 @@ paths:
           $ref: "#/components/responses/RateLimitError"
         "500":
           $ref: "#/components/responses/ServerError"
+  /nfl/v1/injury_snapshots:
+    get:
+      summary: Get NFL injury snapshots
+      tags:
+        - NFL
+      description: >-
+        Return every injury in each snapshot captured on the requested UTC date, oldest first.
+        Requires GOAT or ALL-ACCESS. Coverage begins November 2, 2026 at 20:46:49 UTC (partial day).
+        Group rows by snapshot_id across pages to reconstruct each snapshot. Repeated lists remain separate.
+        With no captures, data is empty and empty_snapshots is absent. Follow meta.next_cursor even if data is empty.
+      parameters:
+        - $ref: "#/components/parameters/InjurySnapshotDate"
+        - name: cursor
+          in: query
+          required: false
+          description: Use meta.next_cursor from the previous page with the same date. Omit it for the first page.
+          schema: { type: string, minLength: 1, maxLength: 64 }
+          example: "bmZsOjEwNDg6MTAx"
+      responses:
+        "200":
+          description: Up to 100 entries. The example shows only the first injury and metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InjurySnapshotPage"
+              example:
+                {
+                  "data": [
+                    {
+                      "snapshot_id": "1048",
+                      "captured_at": "2026-12-16T00:18:33.572827Z",
+                      "player_id": 280489,
+                      "team_id": null,
+                      "status": "NFI-R",
+                      "comment": "The Lions moved Manu (knee) to the reserve/non-football injury list Sunday.",
+                      "date": "2026-08-31T23:13:00+00:00"
+                    }
+                  ],
+                  "meta": {
+                    "date": "2026-12-16",
+                    "per_page": 100,
+                    "next_cursor": "bmZsOjEwNDg6MTAx"
+                  }
+                }
+        "400":
+          description: Missing, invalid or future date, invalid cursor, or repeated or extra query parameter.
+        "401":
+          description: A valid API key with GOAT or ALL-ACCESS is required.
+        "429":
+          description: Too many requests.
   /nfl/v1/player_injuries:
     get:
       summary: Get NFL player injuries
@@ -3390,6 +3529,13 @@ paths:
       tags:
         - NFL
       parameters:
+        - name: include_alternates
+          in: query
+          required: false
+          description: "Include available full-game spreads and totals 1 to 6 points above and below each sportsbook's main lines. Only lines with both American prices are returned. An empty array means no qualifying lines."
+          schema:
+            type: boolean
+            default: false
         - $ref: "#/components/parameters/CursorParam"
         - $ref: "#/components/parameters/PerPageParam"
         - name: season

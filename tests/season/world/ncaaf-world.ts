@@ -20,6 +20,27 @@ export interface NcaafTeam {
 
 export type NcaafGameState = 'scheduled' | 'final';
 
+/** A rostered player, as `/ncaaf/v1/players/active` sends one. */
+export interface NcaafPlayer {
+  id: number;
+  first_name: string;
+  last_name: string;
+  position: string;
+  position_abbreviation: string;
+  team: NcaafTeam;
+}
+
+/** The positions a team's roster holds here, each a code the league's positions map, with each one's stat line per point of its team's strength. */
+const ROSTER_POSITIONS = [
+  { code: 'QB', position: 'Quarterback', line: { passing_yards: 30, passing_touchdowns: 1 } },
+  { code: 'RB', position: 'Running Back', line: { rushing_yards: 12, rushing_touchdowns: 1 } },
+  { code: 'WR', position: 'Wide Receiver', line: { receptions: 1, receiving_yards: 14 } },
+  { code: 'TE', position: 'Tight End', line: { receptions: 1, receiving_yards: 9 } },
+] as const;
+
+/** The first vendor id of the world's roster players: each team's four follow the one before. */
+const ROSTER_FIRST_ID = 66_001;
+
 export interface NcaafGameRow {
   id: number;
   season: number;
@@ -60,6 +81,10 @@ export class NcaafWorld {
   readonly teams: NcaafTeam[];
   readonly games: NcaafGameRow[] = [];
   private nextGameId = 700_001;
+  /** The league's roster: empty until `rosterPlayers` fills it. */
+  readonly players: NcaafPlayer[] = [];
+  /** How strong each team plays, by team id: each of its players' stat lines scale with it. */
+  private readonly strengths = new Map<number, number>();
 
   /** `perConference` teams in each of four conferences. */
   constructor(perConference: number) {
@@ -67,6 +92,20 @@ export class NcaafWorld {
       const number = conferenceIndex * perConference + index + 1;
       return { id: 6001 + number, conference, city: `College Town ${String(number)}`, name: `Scholars ${String(number)}`, full_name: `College Town ${String(number)} Scholars ${String(number)}`, abbreviation: `C${String(number)}` };
     }));
+  }
+
+  /** Gives every team a player at each roster position. */
+  rosterPlayers(): void {
+    for (const [teamIndex, team] of this.teams.entries()) {
+      for (const [index, { code, position }] of ROSTER_POSITIONS.entries()) {
+        this.players.push({ id: ROSTER_FIRST_ID + teamIndex * 10 + index, first_name: team.name, last_name: code, position, position_abbreviation: code, team });
+      }
+    }
+  }
+
+  /** Sets how strong a team plays: its players' stat lines in every game it plays scale with it. */
+  strength(team: NcaafTeam, strength: number): void {
+    this.strengths.set(team.id, strength);
   }
 
   /** The teams of one conference, in the order the world made them. */
@@ -109,10 +148,32 @@ export class NcaafWorld {
       },
       // The box score read: no player is rostered here, so every final game's box score is empty.
       // A league whose players are rated reads them once its games are final.
+      // The league's active players: nobody, until a row that picks players adds them.
+      '/ncaaf/v1/players/active': (request) => {
+        onlyFilters(request, ['per_page', 'cursor']);
+        return pagedRoute(this.players)(request);
+      },
+      // Player stats for the box-score sync: each rostered player's line in each asked-for game
+      // that is over, scaled by their team's strength (none while the world rosters nobody).
       '/ncaaf/v1/player_stats': (request) => {
         onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
-        return pagedRoute([])(request);
+        const ids = request.query.getAll('game_ids[]').map(Number);
+        const rows = this.games
+          .filter((game) => ids.includes(game.id) && game.state === 'final')
+          .flatMap((game) => this.players.filter((player) => player.team === game.home || player.team === game.visitor).map((player) => this.statRow(player, game)));
+        return pagedRoute(rows)(request);
       },
+    };
+  }
+
+  /** A box score row, its id unique per (game, player): the fake vendor pages by row id. */
+  private statRow(player: NcaafPlayer, game: NcaafGameRow) {
+    const strength = this.strengths.get(player.team.id) ?? 1;
+    const line: Readonly<Record<string, number>> = ROSTER_POSITIONS.find((each) => each.code === player.position_abbreviation)?.line ?? {};
+    return {
+      id: game.id * 1000 + (player.id - ROSTER_FIRST_ID),
+      player, team: player.team, game: this.vendorGame(game),
+      ...Object.fromEntries(Object.entries(line).map(([column, perStrength]) => [column, perStrength * strength])),
     };
   }
 

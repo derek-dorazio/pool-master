@@ -307,7 +307,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    await expect(harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('ncaaf'), providerSeasonId: '2026' })).resolves.toEqual([]);
+    await expect(harness.adapter.getRoster(Sport.SOCCER, { providerLeague: balldontlieLeague('epl'), providerSeasonId: '2026' })).resolves.toEqual([]);
     await expect(harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('cfl'), providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
     expect(harness.api.requests).toHaveLength(0);
   });

@@ -138,10 +138,14 @@ export function gameNotStartedWindowOf(now: Date): { from: Date; to: Date } {
   return { from: new Date(now.getTime() - START_WATCH_LOOKBACK_MS), to: new Date(now.getTime() - START_GRACE_MS) };
 }
 
-/** A synced Game as the not-started rule reads it: the feed's status and its kickoff (`gameKickoffWithPrecisionOf`). */
+/**
+ * A synced Game as the not-started rule reads it: the feed's status, its kickoff
+ * (`gameKickoffWithPrecisionOf`) and when it was placed, which GAME_OVERDUE's wait reads (#3278).
+ */
 export interface GameNotStartedFacts {
   status: MatchStatus;
   kickoff: StartWithPrecision | null;
+  placedAt: Date;
 }
 
 /**
@@ -155,7 +159,7 @@ export function gameNotStartedAtKickoffHolds(game: GameNotStartedFacts, typicalG
   if (game.status !== MatchStatus.SCHEDULED || game.kickoff?.precision !== StartPrecision.DATE_TIME) return false;
   if (now.getTime() - game.kickoff.at.getTime() < START_GRACE_MS) return false;
   if (typicalGameMinutes === undefined) return true;
-  return gameOverdueExpectedEnd({ status: game.status, latestStart: game.kickoff.at }, typicalGameMinutes, now) === null;
+  return gameOverdueExpectedEnd({ status: game.status, latestStart: game.kickoff.at, placedAt: game.placedAt }, typicalGameMinutes, now) === null;
 }
 
 /** The finding kinds that say a start is missing or late, which a row of Upcoming starts shows (#3064, #3068). */

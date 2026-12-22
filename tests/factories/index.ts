@@ -342,7 +342,7 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
 
 /** An event's provider of every sync kind (#3288): one provider for them all, or none. */
 export function eventSyncedBy(providerCode: ProviderCode | undefined): SportEvent['kindSyncProviders'] {
-  return providerCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode }));
+  return providerCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode, syncStart: ProviderSyncStart.SCHEDULED }));
 }
 
 /** A sport row: its URL segment and display order are the sport's own, as its reference row has them. */
