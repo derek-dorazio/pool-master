@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestType, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { CupCrowningService } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
@@ -239,6 +239,37 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
       .resolves.toEqual({ status: SeasonSlotStatus.CANCELLED, statusSetByUserId: admin.user.id });
     await expect(prisma.providerSyncFinding.findFirstOrThrow({ where: { seasonSlotId: unplayed, kind: ProviderSyncFindingKind.SLOT_NOT_PLAYED }, select: { status: true } }))
       .resolves.toEqual({ status: ProviderSyncFindingStatus.RESOLVED });
+  });
+
+  it('completes an OPEN contest whose only covered slot no event plays once a root admin completes that slot, with no scores, as a contest whose slots are all cancelled ends, rather than leaving it open for good (#3625)', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, sportLeagueSeasonId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 6, 1)), new Date(Date.UTC(YEAR, 6, 4)), false);
+    const { leagueId } = await prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { leagueId: true } });
+    const { championshipYear } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { championshipYear: true } });
+    // A weekly contest made over a slot the import made no event for: no event can ever take it live.
+    const contest = await prisma.contest.create({
+      data: { leagueId, sportLeagueSeasonId, championshipYear, seasonSlots: { create: [{ sportLeagueSeasonCompetitionSlotId: unplayed }] }, name: 'Never Played', status: ContestStatus.OPEN, contestType: ContestType.TIERED },
+      select: { id: true },
+    });
+    const template = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED }, orderBy: { id: 'asc' }, select: { id: true } });
+    await writeFixtureConfiguration(prisma, {
+      contestId: contest.id,
+      templateId: template.id,
+      rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+      maxEntriesPerSquad: null,
+      scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } },
+    });
+    const admin = await createTestUser({ isRootAdmin: true });
+
+    const res = await getApp().inject({
+      method: 'POST', url: `/api/v1/sport-leagues/${sportLeagueId}/seasons/${sportLeagueSeasonId}/slots/${unplayed}/status`, headers: admin.headers, payload: { toStatus: SeasonSlotStatus.COMPLETED },
+    });
+    expect(res.statusCode).toBe(200);
+    await drainBackgroundJobs();
+
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
+    await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(0);
   });
 
   it('lets one of two root admins finishing the same slot no event plays at once win, refusing the other with 409, and moves the slot once (#2644)', async () => {
