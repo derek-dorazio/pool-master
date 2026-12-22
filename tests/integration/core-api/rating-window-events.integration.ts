@@ -11,7 +11,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { calendarWeek, JobTrigger, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, calendarWeek, JobTrigger, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -354,6 +354,18 @@ describe('the events sync\'s rating-window events', () => {
       expect.any(String),
     );
     expect((await gamesByProviderId(sportEventId)).get('802')).toEqual({ status: 'SCHEDULED', scores: { 11: null, 13: null } });
+  });
+
+  it('queues the week\'s scores read with the load that places its Games days after they were played, so they are read at once (#3278)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const games = busyWeekOf(week);
+    const { sportEventId } = await busyWeekEvent(games);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+
+    await providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
+
+    const scoresJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_SCORES, status: BackgroundJobStatus.QUEUED }, select: { payload: true } });
+    expect(scoresJobs).toEqual([{ payload: { of: 'OWN_RUN', sportEventId } }]);
   });
 
   it('keeps a draft week\'s finished Games and their final scores when the feed adds a game to it, adding the game as a new mapped match (#3265)', async () => {

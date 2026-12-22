@@ -879,6 +879,25 @@ describe('the Games that may be overdue (#2013)', () => {
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-overdue' })]);
   });
 
+  it('waits from when a Game was placed, not from its kickoff, before calling a Game the feed placed days after it was played overdue: none at its placing, GAME_OVERDUE once the wait has run from it (#3278)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const event = await linkedEventStarting(league, at(-10 * 24 * HOUR));
+    const game = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: at(-10 * 24 * HOUR) });
+    await mapGame(game.id, 'bdl-placed-late');
+    // The feed placed it just now, ten days after its kickoff.
+    await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { createdAt: NOW } });
+    const { syncTick, advance } = await realTick();
+
+    await syncTick.tick();
+    const atPlacing = await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId);
+    advance(OVERDUE_AFTER_MS + 60_000);
+    await syncTick.tick();
+
+    expect(atPlacing).toEqual([]);
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, providerValue: 'bdl-placed-late' })]);
+  });
+
   it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its own provider league\'s quiet wait, read with the league for a provider league written after the app started, and leaves an event it has just heard from alone (#2686, #3384)', async () => {
     const league = await syncedLeague({ quietAfterMinutes: 30 });
     const quiet = await linkedEventStarting(league, at(-HOUR));
