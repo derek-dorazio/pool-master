@@ -8,10 +8,15 @@ import {
   ProviderSyncFindingStatus,
   Sport,
   providerSyncFindingActions,
+  BackgroundJobStatus,
+  BackgroundJobType,
+  FindingsRowSource,
+  JobTrigger,
   type ProviderSyncFinding,
 } from '@poolmaster/shared/domain';
 import { ProviderSyncFindingDtoSchema, ProviderSyncFindingSlotChoiceListResponseSchema } from '@poolmaster/shared/dto';
-import { toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../packages/core-api/src/mappers/sync-findings.mapper';
+import { toFindingsRowDto, toProviderSyncFindingCountsDto, toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../packages/core-api/src/mappers/sync-findings.mapper';
+import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 
 /** A finding with its kind's actions, as the service hands a finding no override decides to the mapper. */
 const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each) });
@@ -139,5 +144,30 @@ describe('toProviderSyncFindingSlotChoiceDto', () => {
     expect(ProviderSyncFindingSlotChoiceListResponseSchema.parse({ slots: [dto] }).slots).toEqual([{
       slotDefinitionId: '5b1f4c0e-3d7a-4f8e-9a52-1c3e8f2d6a10', key: 'MEMORIAL', slotKind: 'TOURNAMENT', weekNumber: null, name: 'Memorial Tournament', patterns: ['the memorial tournament'],
     }]);
+  });
+});
+
+describe('toFindingsRowDto (#3309)', () => {
+  const JOB_ID = '00000000-0000-4000-8000-000000000031';
+
+  it('maps a sync finding row with its finding and no failed job, and a failed job row with its Activity row and no finding, both passing the contract schema', () => {
+    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()) } });
+    const jobRow = toFindingsRowDto({
+      source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
+      failedJob: {
+        job: { id: JOB_ID, type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: {}, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, trigger: JobTrigger.SYSTEM, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
+        syncRunIds: [], sportLeague: null, sportEvent: null, canRetry: true, canClose: true,
+      },
+    });
+
+    expect([syncRow.source, syncRow.finding?.id, syncRow.failedJob, syncRow.at]).toEqual([FindingsRowSource.SYNC_FINDING, finding().id, null, AT.toISOString()]);
+    expect([jobRow.source, jobRow.finding, jobRow.failedJob?.id, jobRow.failedJob?.canClose, jobRow.severity]).toEqual([FindingsRowSource.FAILED_JOB, null, JOB_ID, true, ProviderSyncFindingSeverity.ERROR]);
+    expect(zFindingsListResponse.safeParse({ rows: [syncRow, jobRow] }).success).toBe(true);
+  });
+
+  it('maps the counts needing action with the total, each league\'s share and the failed jobs about no league', () => {
+    expect(toProviderSyncFindingCountsDto({ total: 3, sportLeagues: [{ sportLeagueId: 'league-1', count: 2 }], withoutSportLeague: 1 })).toEqual({
+      needsAction: 3, sportLeagues: [{ sportLeagueId: 'league-1', count: 2 }], withoutSportLeague: 1,
+    });
   });
 });

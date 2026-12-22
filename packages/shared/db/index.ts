@@ -212,6 +212,7 @@ export type {
   SportEventSlotTierRepository,
   PlayerTierSetRepository,
   ClutchCardOfferingReader,
+  UnfinishedPlayerPickContest,
   PlayerSetRow,
   PlayerSetPlacement,
   SportEventStatusMoveWrite,
@@ -305,7 +306,7 @@ export type {
   SentEmailContent,
 } from './email-ports';
 export type { UnitOfWork } from './unit-of-work-ports';
-export type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
+export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {
   CupContest,
   LeagueCupContest,

@@ -1,8 +1,10 @@
 /** Sync finding mapper (#1999): the domain finding to its DTO, with the actions the service says it offers now (#3349). */
-import { providerSyncFindingNeedsAction, formatPersonName } from '@poolmaster/shared/domain';
+import { FindingsRowSource, providerSyncFindingNeedsAction, formatPersonName } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingView } from '../modules/ingestion/findings/provider-sync-finding-service';
-import type { ProviderSyncFindingLeagueCount, SlotNamePatternChoice } from '@poolmaster/shared/db';
-import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
+import type { FindingsNeedingAction, FindingsRow } from '../modules/ingestion/findings/findings-service';
+import type { SlotNamePatternChoice } from '@poolmaster/shared/db';
+import type { FindingsRowDto, ProviderSyncFindingCountsResponse, ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
+import { toActivityJobDto } from './activity.mapper';
 
 export function toProviderSyncFindingDto({ finding, actions }: ProviderSyncFindingView): ProviderSyncFindingDto {
   return {
@@ -50,9 +52,22 @@ export function toProviderSyncFindingSlotChoiceDto(choice: SlotNamePatternChoice
 }
 
 /** The findings needing action (#3308, #3303): the total for the Findings menu, and each sport league's share for its Issues number. */
-export function toProviderSyncFindingCountsDto(counts: { total: number; sportLeagues: readonly ProviderSyncFindingLeagueCount[] }): ProviderSyncFindingCountsResponse {
+export function toProviderSyncFindingCountsDto(counts: FindingsNeedingAction): ProviderSyncFindingCountsResponse {
   return {
     needsAction: counts.total,
     sportLeagues: counts.sportLeagues.map((league) => ({ sportLeagueId: league.sportLeagueId, count: league.count })),
+    withoutSportLeague: counts.withoutSportLeague,
+  };
+}
+
+/** One Findings row (#3309): a sync finding with its actions, or a failed job as its Activity row. */
+export function toFindingsRowDto(row: FindingsRow): FindingsRowDto {
+  return {
+    source: row.source,
+    severity: row.severity,
+    needsAction: row.needsAction,
+    at: row.at.toISOString(),
+    finding: row.source === FindingsRowSource.SYNC_FINDING ? toProviderSyncFindingDto(row.finding) : null,
+    failedJob: row.source === FindingsRowSource.FAILED_JOB ? toActivityJobDto(row.failedJob) : null,
   };
 }

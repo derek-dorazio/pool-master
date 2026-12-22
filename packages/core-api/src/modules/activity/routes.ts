@@ -15,6 +15,7 @@ import { toActivityJobDto } from '../../mappers';
 import { ActivityView } from '@poolmaster/shared/domain';
 import type { ActivityService } from './activity-service';
 import { AccessRole } from '../../plugins/route-access';
+import { requireAuthUser } from '../../plugins/auth-guard';
 import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface ActivityModuleOptions {
@@ -77,6 +78,29 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
         'A root admin queued a failed background job again',
       );
       return { job: toActivityJobDto(retried) };
+    },
+  });
+
+  fastify.post('/jobs/:jobId/close', {
+    // A root admin closes a failure or two by hand, not hundreds.
+    access: { roles: [AccessRole.ROOT_ADMIN], limit: { perMinute: ACTIVITY_RETRIES_PER_MINUTE } },
+    schema: {
+      tags: ['Activity'],
+      summary: 'Close a failed background job without running it again',
+      description: 'Closes a FAILED job (#3309): its failure is known and needs nothing more, so it leaves Findings. The job becomes CLOSED, which is final, and records the root admin who closed it and when; nothing runs. '
+        + 'The job answers as its Activity row; canClose on a row says whether this route takes it. '
+        + 'A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND.',
+      operationId: 'closeActivityJob',
+      params: schemaRef('ActivityJobParams'),
+      response: { 200: schemaRef('ActivityJobResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },
+    },
+    handler: async (request: FastifyRequest<{ Params: ActivityJobParams }>): Promise<ActivityJobResponse> => {
+      const closed = await opts.activity.close(request.params.jobId, requireAuthUser(request).userId);
+      request.log.info(
+        { action: 'activity.job.closed', data: { jobId: closed.job.id, type: closed.job.type, userId: requireAuthUser(request).userId } },
+        'A root admin closed a failed background job without running it again',
+      );
+      return { job: toActivityJobDto(closed) };
     },
   });
 }
