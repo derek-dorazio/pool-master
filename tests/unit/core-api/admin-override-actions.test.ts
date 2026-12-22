@@ -96,7 +96,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     },
     facts: storedFactAccesses({
       [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
-      [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
+      [AdminOverrideFact.GAME_PERIOD_SCORES]: access<readonly SidePeriodScore[], typeof AdminOverrideFact.GAME_PERIOD_SCORES>('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
       [AdminOverrideFact.GAME_SIDE_SCORE]: access<SideFinalScore, typeof AdminOverrideFact.GAME_SIDE_SCORE>('final', null, [ProviderSyncKind.SCORES]),
       [AdminOverrideFact.FIELD_ROW_RANKING]: access('ranking', state.ranking ?? null, []),
       [AdminOverrideFact.FIELD_ROW_SEED]: access<number, typeof AdminOverrideFact.FIELD_ROW_SEED>('seed', null, []),

@@ -77,6 +77,11 @@ export type AdminOverrideLocation =
 /** An override's location of one kind of subject. */
 export type AdminOverrideLocationOf<Subject extends AdminOverrideSubject> = AdminOverrideLocationBySubject[Subject];
 
+/** The facts whose override is keyed by one of the named kinds of subject, read from the fact table. */
+export type AdminOverrideFactsOf<Subject extends AdminOverrideSubject> = {
+  [Fact in AdminOverrideFact]: (typeof ADMIN_OVERRIDE_FACT_SUBJECTS)[Fact] extends Subject ? Fact : never;
+}[AdminOverrideFact];
+
 /** Each kind of subject's location, looked up by subject so a narrower set of facts reads a location of the same type. */
 type AdminOverrideLocationBySubject = { [Subject in AdminOverrideSubject]: Extract<AdminOverrideLocation, { subject: Subject }> };
 

@@ -25,7 +25,7 @@ import {
   type AdminOverrideStatusMove,
   type AdminOverrideStoredValue,
   type AdminOverrideKey,
-  type AdminOverrideLocation,
+  type AdminOverrideLocationOf,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -302,15 +302,12 @@ function toRecord(row: RecordRow): AdminOverrideRecord {
   return { ...fieldsOf(row), ...factAtOf(row), status: row.status, enteredBy: row.enteredBy, closeReason: row.closeReason, closedValue: row.closedValue };
 }
 
-/** An override's location of one kind of subject. */
-type LocationOf<Subject extends AdminOverrideSubject> = Extract<AdminOverrideLocation, { subject: Subject }>;
-
 /**
  * Each subject's key on a row and its location, read through that subject's own key: the table is
  * exhaustive over the subjects, so a new subject does not compile without one. A row whose fact's
  * subject key is empty is a broken row (the database pairs each fact with its key), never a skip.
  */
-const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: StandingRow) => { subjectId: string; where: LocationOf<Subject> } | null } = {
+const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: StandingRow) => { subjectId: string; where: AdminOverrideLocationOf<Subject> } | null } = {
   [AdminOverrideSubject.GAME]: (row) => (row.game === null || row.sportEventRoundMatchGameId === null ? null : {
     subjectId: row.sportEventRoundMatchGameId,
     where: { subject: AdminOverrideSubject.GAME, sportEventId: row.game.sportEventId, gameId: row.sportEventRoundMatchGameId },
@@ -326,7 +323,7 @@ const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: Sta
 };
 
 /** An override's subject key and location of one kind of subject, with its fact: one fact's pairing. */
-function located<Fact extends AdminOverrideFact, Subject extends AdminOverrideSubject>(row: StandingRow, fact: Fact, subject: Subject): { subjectId: string; fact: Fact; where: LocationOf<Subject> } {
+function located<Fact extends AdminOverrideFact, Subject extends AdminOverrideSubject>(row: StandingRow, fact: Fact, subject: Subject): { subjectId: string; fact: Fact; where: AdminOverrideLocationOf<Subject> } {
   const at = SUBJECT_LOCATIONS[subject](row);
   if (at === null) throw new Error(`Override ${row.id} of ${row.fact} has no ${subject} key.`);
   return { subjectId: at.subjectId, fact, where: at.where };

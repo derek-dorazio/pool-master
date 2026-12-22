@@ -63,12 +63,14 @@ export type AdminOverrideWhere<Fact extends AdminOverrideFact = AdminOverrideFac
  * its type (#3492), so an access never checks which ids it was given.
  */
 export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> {
+  // Each member is a function-typed property, never a method: a method's parameter is bivariant, so
+  // one fact's access would widen to every fact's and take another fact's override (#3492 review N1).
   /** The fact as it is now, in one read of its owner's rows. */
-  read(override: AdminOverrideRecord<Fact>): Promise<AdminOverrideFactState<Value>>;
+  read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<Value>>;
   /** What the fact holds now on each override's row, by override id (null for none): one read for them all, however many. */
-  readValues(overrides: readonly AdminOverrideWhere<Fact>[]): Promise<ReadonlyMap<string, Value | null>>;
+  readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, Value | null>>;
   /** Writes the value in the admin's name through the fact's owner writer, null clearing it. */
-  write(override: AdminOverrideRecord<Fact>, value: Value | null, source: AdminSource, at: Date): Promise<void>;
+  write: (override: AdminOverrideRecord<Fact>, value: Value | null, source: AdminSource, at: Date) => Promise<void>;
   /** The event syncs that write this fact from the feed: what a removed correction queues. None for a fact no event sync writes: its feed's next run writes it. */
   syncKinds: readonly EventSyncKind[];
 }
@@ -77,15 +79,16 @@ export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> 
 export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactAccess<AdminOverrideFactValues[Fact], Fact> };
 
 /** A fact's policy and access with its value in stored form, so one code path serves every fact. */
-export interface StoredFactAccess<Fact extends AdminOverrideFact = AdminOverrideFact> {
+export interface StoredFactAccess<Fact extends AdminOverrideFact> {
+  // Function-typed properties, as on AdminOverrideFactAccess, so one fact's access never widens to another's.
   policy: AdminOverridePolicy;
   /** Whether two stored values of the override are the same value, by the fact's one equality. */
-  equal(override: AdminOverrideRecord<Fact>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue): boolean;
+  equal: (override: AdminOverrideRecord<Fact>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
   /** A stored value of the override read and written again through the fact's codec: what one value column hands another. */
-  recoded(override: AdminOverrideRecord<Fact>, stored: AdminOverrideStoredValue): AdminOverrideStoredValue;
-  read(override: AdminOverrideRecord<Fact>): Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
-  readValues(overrides: readonly AdminOverrideWhere<Fact>[]): Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
-  write(override: AdminOverrideRecord<Fact>, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date): Promise<void>;
+  recoded: (override: AdminOverrideRecord<Fact>, stored: AdminOverrideStoredValue) => AdminOverrideStoredValue;
+  read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
+  readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
+  write: (override: AdminOverrideRecord<Fact>, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date) => Promise<void>;
   syncKinds: readonly EventSyncKind[];
 }
 
@@ -129,10 +132,33 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): AdminOv
   };
 }
 
-/** What one fact holds now on each of the overrides of that fact, by override id: one read, none when no override is of the fact. */
-async function storedValuesOf(facts: StoredFactAccesses, fact: AdminOverrideFact, overrides: readonly AdminOverrideWhere[]): Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>> {
-  const ofFact = overrides.filter((override) => override.fact === fact);
-  return ofFact.length === 0 ? new Map() : storedFactAccessOf(facts, { fact }).readValues(ofFact);
+/** Overrides grouped by their fact: each fact's list holds only overrides of that fact, by its type. */
+type OverridesByFact = { [Fact in AdminOverrideFact]: AdminOverrideWhere<Fact>[] };
+
+/** Files one override under its own fact. */
+function fileUnderFact<Fact extends AdminOverrideFact>(grouped: OverridesByFact, override: AdminOverrideWhere<Fact>): void {
+  grouped[override.fact].push(override);
+}
+
+/** The overrides grouped by fact, every fact present, so a fact's access is handed only its own overrides. */
+function groupedByFact(overrides: readonly AdminOverrideWhere[]): OverridesByFact {
+  // One line per fact, so a new fact does not compile without its list.
+  const grouped: OverridesByFact = {
+    [AdminOverrideFact.GAME_KICKOFF]: [],
+    [AdminOverrideFact.GAME_PERIOD_SCORES]: [],
+    [AdminOverrideFact.GAME_SIDE_SCORE]: [],
+    [AdminOverrideFact.FIELD_ROW_RANKING]: [],
+    [AdminOverrideFact.FIELD_ROW_SEED]: [],
+    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [],
+    [AdminOverrideFact.FIELD_ROW_STATUS]: [],
+  };
+  for (const override of overrides) fileUnderFact(grouped, override);
+  return grouped;
+}
+
+/** What one fact holds now on each of its overrides, by override id: one read, none when there are none. */
+async function storedValuesOf<Fact extends AdminOverrideFact>(facts: StoredFactAccesses, fact: Fact, overrides: readonly AdminOverrideWhere<Fact>[]): Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>> {
+  return overrides.length === 0 ? new Map() : facts[fact].readValues(overrides);
 }
 
 export type AdminOverrideAction = AdminOverrideConsequence['action'];
@@ -205,8 +231,9 @@ export class AdminOverrideActions {
   async listStanding(): Promise<StandingAdminOverrideView[]> {
     const standing = await this.deps.overrides.standingOverrides();
     const values = new Map<string, AdminOverrideStoredValue | null>();
+    const byFact = groupedByFact(standing);
     for (const fact of Object.values(AdminOverrideFact)) {
-      for (const [id, value] of await storedValuesOf(this.deps.facts, fact, standing)) values.set(id, value);
+      for (const [id, value] of await storedValuesOf(this.deps.facts, fact, byFact[fact])) values.set(id, value);
     }
     return standing.map((override) => ({ override, value: values.get(override.id) ?? null }));
   }

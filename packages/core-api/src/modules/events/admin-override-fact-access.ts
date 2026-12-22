@@ -6,7 +6,7 @@
  * field's hand writes. Built once, in the events assembly.
  */
 import type { SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideRecord, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideFactsOf, type AdminOverrideSubject, type AdminOverrideRecord, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import type { AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
@@ -24,9 +24,9 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
   field: Pick<SportEventParticipantService, 'writeNumberValue' | 'writeStatus' | 'requireEvent'>;
 }
 
-/** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
 /** The facts of a Game or of one side of it. */
-type GameFact = typeof AdminOverrideFact.GAME_KICKOFF | typeof AdminOverrideFact.GAME_PERIOD_SCORES | typeof AdminOverrideFact.GAME_SIDE_SCORE;
+type GameFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
+/** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
 type GameOverride = AdminOverrideRecord<GameFact>;
 type GameWhere = AdminOverrideWhere<GameFact>;
 
@@ -55,9 +55,9 @@ async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactAcce
   });
 }
 
-/** An override of a field row's fact. */
 /** The facts of a row of an event's field. */
-type FieldRowFact = typeof AdminOverrideFact.FIELD_ROW_RANKING | typeof AdminOverrideFact.FIELD_ROW_SEED | typeof AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN | typeof AdminOverrideFact.FIELD_ROW_STATUS;
+type FieldRowFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.FIELD_ROW>;
+/** An override of a field row's fact. */
 type FieldRowOverride = AdminOverrideRecord<FieldRowFact>;
 type FieldRowWhere = AdminOverrideWhere<FieldRowFact>;
 
