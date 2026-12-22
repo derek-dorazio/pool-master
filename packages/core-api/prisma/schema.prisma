@@ -5281,6 +5281,11 @@ model SportEventRoundMatchGame {
   /// a test event's Game, whose box score a root admin enters and no feed reads.
   /// Source: SYSTEM (the composite score writer, for a read the box score sync marks final). Write: ONCE.
   finalBoxScoreAt            DateTime?             @map("final_box_score_at") @db.Timestamptz
+  /// When the Game was placed: the overdue check reads it (#3278), so a Game a feed places after it
+  /// was played waits the whole overdue wait from here, not from its kickoff (`gameOverdueExpectedEnd`).
+  /// A draft week of games that none has played is placed again whole when the feed adds a game,
+  /// which places its Games again (new rows, a new time here); a load keeps a Game's row otherwise.
+  /// Source: SYSTEM (the row's insert). Write: ONCE.
   createdAt                  DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
