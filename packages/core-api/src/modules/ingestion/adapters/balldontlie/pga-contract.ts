@@ -164,3 +164,20 @@ export const pgaTournamentResultListSchema = z.object({
   data: z.array(pgaTournamentResultSchema),
   meta: balldontliePaginationSchema.optional(),
 });
+
+/**
+ * `PGATeeGroupV2` from `/pga/v2/tee_times` (GOAT, as `tournament_competitors` is): one tee group of
+ * a round, read only for its tournament, round and tee time (#2781). The time is null until the
+ * vendor has it.
+ */
+const pgaTeeGroupSchema = z.object({
+  tournament_id: z.number().int(),
+  round_number: z.number().int().min(1),
+  tee_time: z.iso.datetime({ offset: true }).nullable(),
+});
+export type PgaTeeGroup = z.infer<typeof pgaTeeGroupSchema>;
+
+export const pgaTeeGroupListSchema = z.object({
+  data: z.array(pgaTeeGroupSchema),
+  meta: balldontliePaginationSchema.optional(),
+});

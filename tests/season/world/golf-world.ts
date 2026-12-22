@@ -3,7 +3,7 @@
  * stroke-play tournaments, each tournament's field and its results, in the vendor's own shape
  * (`/pga/v1/players`, `/pga/v2/...`, checked against `openapi/pga.yml` on every reply). The vendor
  * dates a tournament by day only, so a suite step moves a tournament's day the way the vendor
- * would when one is brought forward, and finishes it with a finishing order.
+ * would when one is brought forward, and finishes it with a finishing order. It posts no tee times.
  */
 import { pagedRoute, type FakeRequest, type FakeRoute } from '../../support/balldontlie-fake-api';
 
@@ -174,6 +174,11 @@ export class GolfWorld {
           members: [],
           roster: [],
         })), () => true)(request);
+      },
+      // The vendor posts no tee times in this world, so a tournament keeps its day-only start.
+      '/pga/v2/tee_times': (request) => {
+        onlyFilters(request, ['tournament_id', 'round_number', 'per_page', 'cursor']);
+        return onePage([], request);
       },
       '/pga/v2/tournament_results': (request) => {
         onlyFilters(request, ['tournament_id', 'per_page', 'cursor']);

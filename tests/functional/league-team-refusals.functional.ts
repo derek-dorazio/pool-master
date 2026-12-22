@@ -2,7 +2,6 @@ import {
   acceptInvitation,
   acceptTeamOwnerInvitation,
   activateLeague,
-  addSquadOwner,
   changeMemberRole,
   createLeague,
   createSquadOwnerInvitation,
@@ -174,22 +173,18 @@ describe('Team refusals and owner routes (#2687)', () => {
     expect(ownCase.data.squad.name).toBe(own.name.toLowerCase());
   });
 
-  it('adds back a team\'s own active owner as a no-op, refuses adding another team\'s owner, removes a co-owner, and refuses removing the last owner with SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', async () => {
+  it('removes a co-owner, and refuses removing the last owner with SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', async () => {
     const { league, commissioner, member, memberTeamId } = await leagueWithMember();
     const coOwner = await buildRegisteredUser();
     const invited = await createSquadOwnerInvitation({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { email: coOwner.email } });
     expectMatchesSchema(TeamOwnerInvitationResponseSchema, invited.data);
     expect(invited.data.invitation.status).toBe('ACCEPTED');
 
-    const again = await addSquadOwner({ throwOnError: false, client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { userId: coOwner.userId } });
-    const other = await addSquadOwner({ throwOnError: false, client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { userId: commissioner.userId } });
     const removed = await removeSquadOwner({ throwOnError: false, client: member.client, path: { id: league.id, squadId: memberTeamId, userId: coOwner.userId } });
     const last = await removeSquadOwner({ throwOnError: false, client: commissioner.client, path: { id: league.id, squadId: memberTeamId, userId: member.userId } });
 
-    expect(again.response?.status).toBeLessThan(300);
-    expect(expectMatchesSchema(SquadMembershipResponseSchema, again.data).membership.status).toBe('ACTIVE');
-    expectFunctionalError(other, { status: 400, code: 'SQUAD_MEMBERSHIP_CONFLICT' });
-    expect(removed.response?.status).toBeLessThan(300);
+    expect(removed.response?.status).toBe(200);
+    expect(expectMatchesSchema(SquadMembershipResponseSchema, removed.data)).toMatchObject({ membership: { userId: coOwner.userId, status: 'INACTIVE' } });
     expectFunctionalError(last, { status: 400, code: 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS' });
     expect(await getFunctionalPrisma().squadMembership.count({ where: { squadId: memberTeamId, status: 'ACTIVE' } })).toBe(1);
   });

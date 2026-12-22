@@ -11,7 +11,7 @@ import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/s
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { ParticipantType, ProviderSyncKind, type CompetitionFormat, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncKind, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderTimedStart, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -87,6 +87,20 @@ export class ProviderSeasonScheduleReader {
         ...(event.rounds !== undefined && { rounds: event.rounds }),
         ...(event.format !== undefined && { format: event.format }),
       }));
+  }
+
+  /**
+   * The timed starts of the Season's slots the events sync names by these codes (#2781), from the
+   * provider league the league's events mapping names: none for no codes, or from a provider that
+   * reads none, which is known by the sync's provider code before anything is read. Errors as
+   * `listSeasonEvents`.
+   */
+  async listTimedStarts(sportLeagueId: string, providerCode: ProviderCode, providerSeasonId: string, codes: readonly string[]): Promise<ProviderTimedStart[]> {
+    if (codes.length === 0 || this.providerRegistry.byCode(providerCode)?.getTimedStarts === undefined) return [];
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
+    if (provider.getTimedStarts === undefined) return [];
+    return provider.getTimedStarts(sportLeague.sport, codes, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**
