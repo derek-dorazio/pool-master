@@ -3,7 +3,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
+import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
 import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -26,6 +26,11 @@ const CUP_SELECT = {
 } as const;
 
 type CupRow = Prisma.CupGetPayload<{ select: typeof CUP_SELECT }>;
+
+/** The open all-slots cups, of every league, on one Season (#2644): what its schedule stated complete can crown. */
+function openAllSlotsCupsOf(sportLeagueSeasonId: string) {
+  return { sportLeagueSeasonId, status: CupStatus.OPEN, cupDefinition: { coverage: CupCoverage.ALL_SLOTS } } as const satisfies Prisma.CupWhereInput;
+}
 
 function toCup(row: CupRow): Cup {
   return {
@@ -128,19 +133,20 @@ export class PrismaCupRepository implements CupRepository {
     }));
   }
 
-  async findSeasonSlots(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'championshipYear'>>): Promise<CupSeasonSlot[]> {
+  async findSeasons(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'championshipYear'>>): Promise<CupSeason[]> {
     if (seasons.length === 0) {
       return [];
     }
-    // The Seasons first, by their (sports league, year) key, then their real slots by Season.
+    // The Seasons by their (sports league, year) key, each with its schedule state and real slots.
     const rows = await this.prisma.sportLeagueSeason.findMany({
       where: { OR: seasons.map((season) => ({ sportLeagueId: season.sportLeagueId, championshipYear: season.championshipYear })) },
       select: {
+        sportLeagueId: true,
         championshipYear: true,
+        scheduleState: true,
         slots: {
           where: { isTestData: false },
           select: {
-            sportLeagueId: true,
             sportLeagueCompetitionSlotId: true,
             status: true,
             endsAt: true,
@@ -151,14 +157,30 @@ export class PrismaCupRepository implements CupRepository {
       },
     });
     const names = await eventNamesOf(this.prisma, rows.flatMap((season) => season.slots.flatMap((row) => (row.eventSlot === null ? [] : [row.eventSlot.sportEvent]))));
-    return rows.flatMap((season) => season.slots.map((row) => ({
-      sportLeagueId: row.sportLeagueId,
+    return rows.map((season) => ({
+      sportLeagueId: season.sportLeagueId,
       championshipYear: season.championshipYear,
-      slotDefinitionId: row.sportLeagueCompetitionSlotId,
-      status: row.status,
-      endsAt: row.endsAt ?? row.windowEndsAt,
-      event: row.eventSlot === null ? null : eventNameIn(names, row.eventSlot.sportEvent.id),
-    })));
+      scheduleState: season.scheduleState,
+      slots: season.slots.map((row): CupSeasonSlot => ({
+        slotDefinitionId: row.sportLeagueCompetitionSlotId,
+        status: row.status,
+        endsAt: row.endsAt ?? row.windowEndsAt,
+        event: row.eventSlot === null ? null : eventNameIn(names, row.eventSlot.sportEvent.id),
+      })),
+    }));
+  }
+
+  async findOpenAllSlotsCupsOfSeason(sportLeagueSeasonId: string): Promise<Cup[]> {
+    const rows = await this.prisma.cup.findMany({
+      where: openAllSlotsCupsOf(sportLeagueSeasonId),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: CUP_SELECT,
+    });
+    return rows.map(toCup);
+  }
+
+  async countOpenAllSlotsCupsOfSeason(sportLeagueSeasonId: string): Promise<number> {
+    return this.prisma.cup.count({ where: openAllSlotsCupsOf(sportLeagueSeasonId) });
   }
 
   async findOpenCupsCoveringSlot(seasonSlotId: string): Promise<Cup[]> {

@@ -364,6 +364,24 @@ export const SeasonSlotStatusOrder = explicitOrder<SeasonSlotStatus>({
 });
 
 /**
+ * Whether a Season's schedule is complete (#2644): every slot the Season will play has its Season
+ * slot. Stated by a feed that says it (the push provider's EVENTS document) or entered by a root
+ * admin; never worked out from slot definitions, counts or dates. Null on the Season while no source
+ * has said. An all-slots cup crowns only once its Season is COMPLETE.
+ */
+export const SeasonScheduleState = {
+  /** More of the Season's schedule is still to be announced. */
+  INCOMPLETE: 'INCOMPLETE',
+  /** The Season's schedule is final: no slot will be added. */
+  COMPLETE: 'COMPLETE',
+} as const;
+export type SeasonScheduleState = (typeof SeasonScheduleState)[keyof typeof SeasonScheduleState];
+export const SeasonScheduleStateOrder = explicitOrder<SeasonScheduleState>({
+  [SeasonScheduleState.INCOMPLETE]: 0,
+  [SeasonScheduleState.COMPLETE]: 1,
+});
+
+/**
  * Whether a Season slot's date window (#2012) is the schedule's published dates or a best guess,
  * loaded while the shape is known and the games are not. In the order a window moves through them.
  */
@@ -3656,6 +3674,8 @@ export const BackgroundJobSubjectKind = {
   GAME: 'GAME',
   /** A cup (`Cup`). */
   CUP: 'CUP',
+  /** A sport league's Season (`SportLeagueSeason`). */
+  SPORT_LEAGUE_SEASON: 'SPORT_LEAGUE_SEASON',
 } as const;
 export type BackgroundJobSubjectKind = (typeof BackgroundJobSubjectKind)[keyof typeof BackgroundJobSubjectKind];
 /** The order the values are declared in. */
@@ -3666,6 +3686,7 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
   [BackgroundJobSubjectKind.SPORT_LEAGUE]: 3,
   [BackgroundJobSubjectKind.GAME]: 4,
   [BackgroundJobSubjectKind.CUP]: 5,
+  [BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON]: 6,
 });
 
 /** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
@@ -4292,6 +4313,8 @@ export const AdminOverrideFact = {
   FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
   /** A field row's status in the event: active, withdrawn and the rest (#3286). The subject is the field row. */
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
+  /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
+  SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4303,6 +4326,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_SEED]: 4,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
 });
 
 /**
@@ -4316,6 +4340,8 @@ export const AdminOverrideSubject = {
   GAME_SIDE: 'GAME_SIDE',
   /** One row of an event's field: its ranking, seed, odds and status. */
   FIELD_ROW: 'FIELD_ROW',
+  /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
+  SEASON: 'SEASON',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4323,6 +4349,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME]: 0,
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
+  [AdminOverrideSubject.SEASON]: 3,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

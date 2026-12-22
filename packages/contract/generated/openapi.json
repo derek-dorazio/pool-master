@@ -5981,21 +5981,6 @@
         "additionalProperties": false,
         "description": "Patch payload for updating a squad."
       },
-      "AddSquadMemberRequest": {
-        "type": "object",
-        "properties": {
-          "userId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "User to add as an owner of the team."
-          }
-        },
-        "required": [
-          "userId"
-        ],
-        "additionalProperties": false,
-        "description": "Request payload for adding a user to a squad."
-      },
       "PointsProfilePlaceDto": {
         "type": "object",
         "properties": {
@@ -21418,6 +21403,7 @@
                             "SEASON_EXISTS",
                             "SEASON_NOT_AFTER_LATEST",
                             "SEASON_OVERLAPS",
+                            "SEASON_SCHEDULE_STATE_FED",
                             "SEASON_SLOTS_NOT_ONE_SEASON",
                             "SEASON_SLOT_GAME_NOT_IN_FEED",
                             "SEASON_SLOT_LOCK_PASSED",
@@ -22248,6 +22234,31 @@
             ],
             "additionalProperties": false,
             "description": "A field row's status."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "SEASON_SCHEDULE_STATE"
+                ]
+              },
+              "scheduleState": {
+                "type": "string",
+                "enum": [
+                  "INCOMPLETE",
+                  "COMPLETE"
+                ],
+                "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+              }
+            },
+            "required": [
+              "fact",
+              "scheduleState"
+            ],
+            "additionalProperties": false,
+            "description": "Whether a Season's schedule is complete."
           }
         ]
       },
@@ -22344,6 +22355,34 @@
             ],
             "additionalProperties": false,
             "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "SEASON"
+                ]
+              },
+              "sportLeagueId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season's sport league."
+              },
+              "sportLeagueSeasonId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season (SportLeagueSeasonDto id) whose fact it is."
+              }
+            },
+            "required": [
+              "subject",
+              "sportLeagueId",
+              "sportLeagueSeasonId"
+            ],
+            "additionalProperties": false,
+            "description": "A Season's own fact: whether its schedule is complete. It is in no event."
           }
         ]
       },
@@ -22569,6 +22608,43 @@
             ],
             "additionalProperties": false,
             "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "SEASON"
+                ]
+              },
+              "sportLeagueSeason": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season (SportLeagueSeasonDto id)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The Season's name (\"2026\")."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "The Season whose fact it is, with its name: where its value is seen and changed."
+              }
+            },
+            "required": [
+              "subject",
+              "sportLeagueSeason"
+            ],
+            "additionalProperties": false,
+            "description": "A Season's own fact: whether its schedule is complete. It is in no event."
           }
         ]
       },
@@ -22807,6 +22883,31 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SCHEDULE_STATE"
+                            ]
+                          },
+                          "scheduleState": {
+                            "type": "string",
+                            "enum": [
+                              "INCOMPLETE",
+                              "COMPLETE"
+                            ],
+                            "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "scheduleState"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Whether a Season's schedule is complete."
                       }
                     ]
                   },
@@ -23141,6 +23242,34 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SCHEDULE_STATE"
+                            ]
+                          },
+                          "scheduleState": {
+                            "type": "string",
+                            "enum": [
+                              "INCOMPLETE",
+                              "COMPLETE"
+                            ],
+                            "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "scheduleState"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Whether a Season's schedule is complete."
                       }
                     ]
                   },
@@ -23533,6 +23662,31 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               }
@@ -23765,6 +23919,31 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               },
@@ -24002,6 +24181,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               },
@@ -24113,7 +24320,8 @@
               "FIELD_ROW_RANKING",
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
-              "FIELD_ROW_STATUS"
+              "FIELD_ROW_STATUS",
+              "SEASON_SCHEDULE_STATE"
             ],
             "description": "Which fact it overrides."
           },
@@ -24227,6 +24435,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season's sport league."
+                  },
+                  "sportLeagueSeasonId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season (SportLeagueSeasonDto id) whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "sportLeagueSeasonId"
+                ],
+                "additionalProperties": false,
+                "description": "A Season's own fact: whether its schedule is complete. It is in no event."
               }
             ]
           },
@@ -24495,6 +24731,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -24732,6 +24996,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -25006,6 +25298,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -25257,6 +25577,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -25497,6 +25845,31 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SCHEDULE_STATE"
+                                  ]
+                                },
+                                "scheduleState": {
+                                  "type": "string",
+                                  "enum": [
+                                    "INCOMPLETE",
+                                    "COMPLETE"
+                                  ],
+                                  "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "scheduleState"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Whether a Season's schedule is complete."
                             }
                           ]
                         },
@@ -25831,6 +26204,34 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SCHEDULE_STATE"
+                                  ]
+                                },
+                                "scheduleState": {
+                                  "type": "string",
+                                  "enum": [
+                                    "INCOMPLETE",
+                                    "COMPLETE"
+                                  ],
+                                  "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "scheduleState"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Whether a Season's schedule is complete."
                             }
                           ]
                         },
@@ -26223,6 +26624,31 @@
                           ],
                           "additionalProperties": false,
                           "description": "A field row's status."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SEASON_SCHEDULE_STATE"
+                              ]
+                            },
+                            "scheduleState": {
+                              "type": "string",
+                              "enum": [
+                                "INCOMPLETE",
+                                "COMPLETE"
+                              ],
+                              "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "scheduleState"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Whether a Season's schedule is complete."
                         }
                       ]
                     }
@@ -26455,6 +26881,31 @@
                           ],
                           "additionalProperties": false,
                           "description": "A field row's status."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SEASON_SCHEDULE_STATE"
+                              ]
+                            },
+                            "scheduleState": {
+                              "type": "string",
+                              "enum": [
+                                "INCOMPLETE",
+                                "COMPLETE"
+                              ],
+                              "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "scheduleState"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Whether a Season's schedule is complete."
                         }
                       ]
                     },
@@ -26692,6 +27143,34 @@
                           ],
                           "additionalProperties": false,
                           "description": "A field row's status."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SEASON_SCHEDULE_STATE"
+                              ]
+                            },
+                            "scheduleState": {
+                              "type": "string",
+                              "enum": [
+                                "INCOMPLETE",
+                                "COMPLETE"
+                              ],
+                              "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "scheduleState"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Whether a Season's schedule is complete."
                         }
                       ]
                     },
@@ -26835,7 +27314,8 @@
                   "FIELD_ROW_RANKING",
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
-                  "FIELD_ROW_STATUS"
+                  "FIELD_ROW_STATUS",
+                  "SEASON_SCHEDULE_STATE"
                 ],
                 "description": "Which fact it overrides."
               },
@@ -26949,6 +27429,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON"
+                        ]
+                      },
+                      "sportLeagueId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season's sport league."
+                      },
+                      "sportLeagueSeasonId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season (SportLeagueSeasonDto id) whose fact it is."
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "sportLeagueId",
+                      "sportLeagueSeasonId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season's own fact: whether its schedule is complete. It is in no event."
                   }
                 ]
               },
@@ -27217,6 +27725,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               },
@@ -27454,6 +27990,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               },
@@ -27728,6 +28292,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               },
@@ -27979,6 +28571,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SCHEDULE_STATE"
+                        ]
+                      },
+                      "scheduleState": {
+                        "type": "string",
+                        "enum": [
+                          "INCOMPLETE",
+                          "COMPLETE"
+                        ],
+                        "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "scheduleState"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Whether a Season's schedule is complete."
                   }
                 ]
               },
@@ -28219,6 +28839,31 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "A field row's status."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SEASON_SCHEDULE_STATE"
+                                      ]
+                                    },
+                                    "scheduleState": {
+                                      "type": "string",
+                                      "enum": [
+                                        "INCOMPLETE",
+                                        "COMPLETE"
+                                      ],
+                                      "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "scheduleState"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Whether a Season's schedule is complete."
                                 }
                               ]
                             },
@@ -28553,6 +29198,34 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "A field row's status."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SEASON_SCHEDULE_STATE"
+                                      ]
+                                    },
+                                    "scheduleState": {
+                                      "type": "string",
+                                      "enum": [
+                                        "INCOMPLETE",
+                                        "COMPLETE"
+                                      ],
+                                      "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "scheduleState"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Whether a Season's schedule is complete."
                                 }
                               ]
                             },
@@ -28945,6 +29618,31 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SCHEDULE_STATE"
+                                  ]
+                                },
+                                "scheduleState": {
+                                  "type": "string",
+                                  "enum": [
+                                    "INCOMPLETE",
+                                    "COMPLETE"
+                                  ],
+                                  "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "scheduleState"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Whether a Season's schedule is complete."
                             }
                           ]
                         }
@@ -29177,6 +29875,31 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SCHEDULE_STATE"
+                                  ]
+                                },
+                                "scheduleState": {
+                                  "type": "string",
+                                  "enum": [
+                                    "INCOMPLETE",
+                                    "COMPLETE"
+                                  ],
+                                  "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "scheduleState"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Whether a Season's schedule is complete."
                             }
                           ]
                         },
@@ -29414,6 +30137,34 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SCHEDULE_STATE"
+                                  ]
+                                },
+                                "scheduleState": {
+                                  "type": "string",
+                                  "enum": [
+                                    "INCOMPLETE",
+                                    "COMPLETE"
+                                  ],
+                                  "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "scheduleState"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Whether a Season's schedule is complete."
                             }
                           ]
                         },
@@ -29562,7 +30313,8 @@
               "FIELD_ROW_RANKING",
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
-              "FIELD_ROW_STATUS"
+              "FIELD_ROW_STATUS",
+              "SEASON_SCHEDULE_STATE"
             ],
             "description": "Which fact it overrides."
           },
@@ -29620,7 +30372,7 @@
               "sportUrlSegment"
             ],
             "additionalProperties": false,
-            "description": "The sport league of its event."
+            "description": "The sport league of its event or Season."
           },
           "where": {
             "description": "Where the override's value is, by the kind of row it is keyed by.",
@@ -29844,6 +30596,43 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON"
+                    ]
+                  },
+                  "sportLeagueSeason": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season (SportLeagueSeasonDto id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The Season's name (\"2026\")."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The Season whose fact it is, with its name: where its value is seen and changed."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueSeason"
+                ],
+                "additionalProperties": false,
+                "description": "A Season's own fact: whether its schedule is complete. It is in no event."
               }
             ]
           },
@@ -30112,6 +30901,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -30349,6 +31166,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -30594,6 +31439,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SCHEDULE_STATE"
+                    ]
+                  },
+                  "scheduleState": {
+                    "type": "string",
+                    "enum": [
+                      "INCOMPLETE",
+                      "COMPLETE"
+                    ],
+                    "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "scheduleState"
+                ],
+                "additionalProperties": false,
+                "description": "Whether a Season's schedule is complete."
               }
             ]
           },
@@ -30656,7 +31529,8 @@
                     "FIELD_ROW_RANKING",
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
-                    "FIELD_ROW_STATUS"
+                    "FIELD_ROW_STATUS",
+                    "SEASON_SCHEDULE_STATE"
                   ],
                   "description": "Which fact it overrides."
                 },
@@ -30714,7 +31588,7 @@
                     "sportUrlSegment"
                   ],
                   "additionalProperties": false,
-                  "description": "The sport league of its event."
+                  "description": "The sport league of its event or Season."
                 },
                 "where": {
                   "description": "Where the override's value is, by the kind of row it is keyed by.",
@@ -30938,6 +31812,43 @@
                       ],
                       "additionalProperties": false,
                       "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON"
+                          ]
+                        },
+                        "sportLeagueSeason": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The Season (SportLeagueSeasonDto id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The Season's name (\"2026\")."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The Season whose fact it is, with its name: where its value is seen and changed."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportLeagueSeason"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season's own fact: whether its schedule is complete. It is in no event."
                     }
                   ]
                 },
@@ -31206,6 +32117,34 @@
                       ],
                       "additionalProperties": false,
                       "description": "A field row's status."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SCHEDULE_STATE"
+                          ]
+                        },
+                        "scheduleState": {
+                          "type": "string",
+                          "enum": [
+                            "INCOMPLETE",
+                            "COMPLETE"
+                          ],
+                          "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "scheduleState"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Whether a Season's schedule is complete."
                     }
                   ]
                 },
@@ -31443,6 +32382,34 @@
                       ],
                       "additionalProperties": false,
                       "description": "A field row's status."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SCHEDULE_STATE"
+                          ]
+                        },
+                        "scheduleState": {
+                          "type": "string",
+                          "enum": [
+                            "INCOMPLETE",
+                            "COMPLETE"
+                          ],
+                          "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "scheduleState"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Whether a Season's schedule is complete."
                     }
                   ]
                 },
@@ -31688,6 +32655,34 @@
                       ],
                       "additionalProperties": false,
                       "description": "A field row's status."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SCHEDULE_STATE"
+                          ]
+                        },
+                        "scheduleState": {
+                          "type": "string",
+                          "enum": [
+                            "INCOMPLETE",
+                            "COMPLETE"
+                          ],
+                          "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "scheduleState"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Whether a Season's schedule is complete."
                     }
                   ]
                 },
@@ -31764,10 +32759,129 @@
             "format": "uuid",
             "description": "The override the action was taken on."
           },
-          "sportEventId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Its event: what a screen reads again."
+          "where": {
+            "description": "Where its value is: what a screen reads again (its event, or its Season).",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "GAME_SIDE"
+                    ]
+                  },
+                  "sportEventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The event its row is in."
+                  },
+                  "gameId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Game whose side it is about."
+                  },
+                  "sideNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Which side of the Game."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportEventId",
+                  "gameId",
+                  "sideNumber"
+                ],
+                "additionalProperties": false,
+                "description": "A fact of one side of a Game: its period scores."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "GAME"
+                    ]
+                  },
+                  "sportEventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The event its row is in."
+                  },
+                  "gameId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Game whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportEventId",
+                  "gameId"
+                ],
+                "additionalProperties": false,
+                "description": "A Game's own fact: its kickoff."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "FIELD_ROW"
+                    ]
+                  },
+                  "sportEventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The event its row is in."
+                  },
+                  "sportEventParticipantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The field row (SportEventParticipantDto id) whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportEventId",
+                  "sportEventParticipantId"
+                ],
+                "additionalProperties": false,
+                "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season's sport league."
+                  },
+                  "sportLeagueSeasonId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season (SportLeagueSeasonDto id) whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "sportLeagueSeasonId"
+                ],
+                "additionalProperties": false,
+                "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+              }
+            ]
           },
           "consequence": {
             "description": "What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.",
@@ -32004,6 +33118,31 @@
                             ],
                             "additionalProperties": false,
                             "description": "A field row's status."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SEASON_SCHEDULE_STATE"
+                                ]
+                              },
+                              "scheduleState": {
+                                "type": "string",
+                                "enum": [
+                                  "INCOMPLETE",
+                                  "COMPLETE"
+                                ],
+                                "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "scheduleState"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Whether a Season's schedule is complete."
                           }
                         ]
                       },
@@ -32338,6 +33477,34 @@
                             ],
                             "additionalProperties": false,
                             "description": "A field row's status."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SEASON_SCHEDULE_STATE"
+                                ]
+                              },
+                              "scheduleState": {
+                                "type": "string",
+                                "enum": [
+                                  "INCOMPLETE",
+                                  "COMPLETE"
+                                ],
+                                "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "scheduleState"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Whether a Season's schedule is complete."
                           }
                         ]
                       },
@@ -32730,6 +33897,31 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SCHEDULE_STATE"
+                            ]
+                          },
+                          "scheduleState": {
+                            "type": "string",
+                            "enum": [
+                              "INCOMPLETE",
+                              "COMPLETE"
+                            ],
+                            "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "scheduleState"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Whether a Season's schedule is complete."
                       }
                     ]
                   }
@@ -32962,6 +34154,31 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SCHEDULE_STATE"
+                            ]
+                          },
+                          "scheduleState": {
+                            "type": "string",
+                            "enum": [
+                              "INCOMPLETE",
+                              "COMPLETE"
+                            ],
+                            "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "scheduleState"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Whether a Season's schedule is complete."
                       }
                     ]
                   },
@@ -33199,6 +34416,34 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SCHEDULE_STATE"
+                            ]
+                          },
+                          "scheduleState": {
+                            "type": "string",
+                            "enum": [
+                              "INCOMPLETE",
+                              "COMPLETE"
+                            ],
+                            "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "scheduleState"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Whether a Season's schedule is complete."
                       }
                     ]
                   },
@@ -33321,7 +34566,7 @@
         },
         "required": [
           "adminOverrideId",
-          "sportEventId",
+          "where",
           "consequence",
           "resettleQueued"
         ],
@@ -33985,7 +35230,8 @@
               "FIELD_ROW_RANKING",
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
-              "FIELD_ROW_STATUS"
+              "FIELD_ROW_STATUS",
+              "SEASON_SCHEDULE_STATE"
             ],
             "description": "The fact it holds; a sync the change moves writes it."
           },
@@ -34211,6 +35457,43 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON"
+                    ]
+                  },
+                  "sportLeagueSeason": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season (SportLeagueSeasonDto id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The Season's name (\"2026\")."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The Season whose fact it is, with its name: where its value is seen and changed."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueSeason"
+                ],
+                "additionalProperties": false,
+                "description": "A Season's own fact: whether its schedule is complete. It is in no event."
               }
             ]
           },
@@ -34434,7 +35717,8 @@
                     "FIELD_ROW_RANKING",
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
-                    "FIELD_ROW_STATUS"
+                    "FIELD_ROW_STATUS",
+                    "SEASON_SCHEDULE_STATE"
                   ],
                   "description": "The fact it holds; a sync the change moves writes it."
                 },
@@ -34660,6 +35944,43 @@
                       ],
                       "additionalProperties": false,
                       "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON"
+                          ]
+                        },
+                        "sportLeagueSeason": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The Season (SportLeagueSeasonDto id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The Season's name (\"2026\")."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The Season whose fact it is, with its name: where its value is seen and changed."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportLeagueSeason"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season's own fact: whether its schedule is complete. It is in no event."
                     }
                   ]
                 },
@@ -41904,6 +43225,161 @@
         "additionalProperties": false,
         "description": "A labelled test slot for the league's current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season."
       },
+      "SeasonScheduleCompleteConsequenceDto": {
+        "type": "object",
+        "properties": {
+          "openCupCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
+          },
+          "unfinishedSlotCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
+          }
+        },
+        "required": [
+          "openCupCount",
+          "unfinishedSlotCount"
+        ],
+        "additionalProperties": false,
+        "description": "What stating a Season's schedule complete does (#2644), in numbers a screen words."
+      },
+      "SeasonScheduleStateResponse": {
+        "type": "object",
+        "properties": {
+          "scheduleState": {
+            "description": "COMPLETE when the Season's schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "INCOMPLETE",
+              "COMPLETE",
+              null
+            ]
+          },
+          "adminOverrideId": {
+            "description": "The standing override that holds it (getAdminOverride): a root admin's entry. Null where the value, if any, is the feed's. Removing the override clears it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "completeConsequence": {
+            "description": "What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, or the feed states INCOMPLETE.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "openCupCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
+              },
+              "unfinishedSlotCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
+              }
+            },
+            "required": [
+              "openCupCount",
+              "unfinishedSlotCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "scheduleState",
+          "adminOverrideId",
+          "completeConsequence"
+        ],
+        "additionalProperties": false,
+        "description": "Whether a Season's schedule is complete, who stated it, and what stating it complete would do."
+      },
+      "SetSeasonScheduleStateRequest": {
+        "type": "object",
+        "properties": {
+          "scheduleState": {
+            "type": "string",
+            "enum": [
+              "COMPLETE"
+            ],
+            "description": "COMPLETE: the only value a root admin enters. Undo is removeAdminOverride."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why: where the league published its whole schedule. Kept with the override.",
+            "x-transform": [
+              "trim"
+            ]
+          }
+        },
+        "required": [
+          "scheduleState",
+          "note"
+        ],
+        "additionalProperties": false,
+        "description": "A root admin states a Season's schedule complete (#2644)."
+      },
+      "SetSeasonScheduleStateResponse": {
+        "type": "object",
+        "properties": {
+          "scheduleState": {
+            "type": "string",
+            "enum": [
+              "COMPLETE"
+            ],
+            "description": "COMPLETE: the only value a root admin enters."
+          },
+          "adminOverrideId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The override the entry opened (getAdminOverride)."
+          },
+          "consequence": {
+            "type": "object",
+            "properties": {
+              "openCupCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
+              },
+              "unfinishedSlotCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
+              }
+            },
+            "required": [
+              "openCupCount",
+              "unfinishedSlotCount"
+            ],
+            "additionalProperties": false,
+            "description": "What stating it complete did: the same answer getSportLeagueSeasonScheduleState offered before it."
+          }
+        },
+        "required": [
+          "scheduleState",
+          "adminOverrideId",
+          "consequence"
+        ],
+        "additionalProperties": false,
+        "description": "A Season stated complete by a root admin."
+      },
       "CreateSportLeagueSeasonRequest": {
         "type": "object",
         "properties": {
@@ -43380,6 +44856,18 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "How many of its slots need dates (needsDates), across its competitions."
+          },
+          "scheduleState": {
+            "description": "Whether its schedule is complete (#2644): COMPLETE when every slot it will play has its Season slot, INCOMPLETE while more is to be announced, null while neither its feed nor a root admin has said. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE. getSportLeagueSeasonScheduleState reads it with who stated it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "INCOMPLETE",
+              "COMPLETE",
+              null
+            ]
           }
         },
         "required": [
@@ -43391,7 +44879,8 @@
           "isCurrent",
           "providerMappings",
           "phases",
-          "slotsNeedingDates"
+          "slotsNeedingDates",
+          "scheduleState"
         ],
         "additionalProperties": false,
         "description": "One Season of a sport league, added by migration."
@@ -43814,6 +45303,18 @@
                   "minimum": 0,
                   "maximum": 9007199254740991,
                   "description": "How many of its slots need dates (needsDates), across its competitions."
+                },
+                "scheduleState": {
+                  "description": "Whether its schedule is complete (#2644): COMPLETE when every slot it will play has its Season slot, INCOMPLETE while more is to be announced, null while neither its feed nor a root admin has said. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE. getSportLeagueSeasonScheduleState reads it with who stated it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "INCOMPLETE",
+                    "COMPLETE",
+                    null
+                  ]
                 }
               },
               "required": [
@@ -43825,7 +45326,8 @@
                 "isCurrent",
                 "providerMappings",
                 "phases",
-                "slotsNeedingDates"
+                "slotsNeedingDates",
+                "scheduleState"
               ],
               "additionalProperties": false,
               "description": "One Season of a sport league, added by migration."
@@ -93616,7 +95118,8 @@
                   "FIELD_ROW_RANKING",
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
-                  "FIELD_ROW_STATUS"
+                  "FIELD_ROW_STATUS",
+                  "SEASON_SCHEDULE_STATE"
                 ],
                 "description": "Which fact the override is of."
               }
@@ -94381,7 +95884,8 @@
                         "FIELD_ROW_RANKING",
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
-                        "FIELD_ROW_STATUS"
+                        "FIELD_ROW_STATUS",
+                        "SEASON_SCHEDULE_STATE"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -94999,7 +96503,8 @@
                       "FIELD_ROW_RANKING",
                       "FIELD_ROW_SEED",
                       "FIELD_ROW_ODDS_TO_WIN",
-                      "FIELD_ROW_STATUS"
+                      "FIELD_ROW_STATUS",
+                      "SEASON_SCHEDULE_STATE"
                     ],
                     "description": "Which fact the override is of."
                   }
@@ -95892,7 +97397,8 @@
                         "FIELD_ROW_RANKING",
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
-                        "FIELD_ROW_STATUS"
+                        "FIELD_ROW_STATUS",
+                        "SEASON_SCHEDULE_STATE"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -96616,7 +98122,8 @@
                             "FIELD_ROW_RANKING",
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
-                            "FIELD_ROW_STATUS"
+                            "FIELD_ROW_STATUS",
+                            "SEASON_SCHEDULE_STATE"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -98428,10 +99935,10 @@
           },
           "isOver": {
             "type": "boolean",
-            "description": "Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it."
+            "description": "Whether its season is behind it: crowned, or which slots it covers is known (an all-slots cup's Season stated complete, a listed-slots cup's listed slots all made), every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it."
           },
           "expectedCrowningAt": {
-            "description": "When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.",
+            "description": "When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, while a covered slot's end is unknown, and while which slots it covers is not known (an all-slots cup's Season not yet stated complete).",
             "type": [
               "string",
               "null"
@@ -98899,10 +100406,10 @@
                 },
                 "isOver": {
                   "type": "boolean",
-                  "description": "Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it."
+                  "description": "Whether its season is behind it: crowned, or which slots it covers is known (an all-slots cup's Season stated complete, a listed-slots cup's listed slots all made), every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it."
                 },
                 "expectedCrowningAt": {
-                  "description": "When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.",
+                  "description": "When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, while a covered slot's end is unknown, and while which slots it covers is not known (an all-slots cup's Season not yet stated complete).",
                   "type": [
                     "string",
                     "null"
@@ -125236,7 +126743,8 @@
                             "FIELD_ROW_RANKING",
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
-                            "FIELD_ROW_STATUS"
+                            "FIELD_ROW_STATUS",
+                            "SEASON_SCHEDULE_STATE"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -130943,116 +132451,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SquadResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/squads/{squadId}/members": {
-      "post": {
-        "operationId": "addSquadOwner",
-        "summary": "Add or reactivate a squad owner",
-        "tags": [
-          "Squads"
-        ],
-        "description": "Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: SQUAD_ACTOR, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddSquadMemberRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "squadId",
-            "required": true
-          }
-        ],
-        "x-roles": [
-          "SQUAD_ACTOR",
-          "ROOT_ADMIN"
-        ],
-        "x-rate-limit": {
-          "perMinute": 300,
-          "per": "user"
-        },
-        "responses": {
-          "201": {
-            "description": "Single squad-membership response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SquadMembershipResponse"
                 }
               }
             }
@@ -143916,6 +145314,222 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AddedSportLeagueSeasonProviderIdResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/schedule-state": {
+      "get": {
+        "operationId": "getSportLeagueSeasonScheduleState",
+        "summary": "Read whether a Season's schedule is complete",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "Whether the Season's schedule is complete (#2644): every slot it will play has its Season slot. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE, since a Season's slots can be made as its feed names them. A feed that states it writes it; for every other league a root admin states it (setSportLeagueSeasonScheduleState), a fill the feed's own value replaces. Answers the value (null while no source has said), the standing override holding a root admin's entry, and what stating it complete would do: the open all-slots cups of the Season in every league, and its real slots not finished yet. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league. Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueSeasonId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-no-screen": {
+          "decision": "#2644",
+          "why": "A root admin states a Season's schedule complete by calling the API until the Sports page shows it.",
+          "until": "#3504"
+        },
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "Whether a Season's schedule is complete, who stated it, and what stating it complete would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonScheduleStateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setSportLeagueSeasonScheduleState",
+        "summary": "State a Season's schedule complete",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "A root admin states the Season's schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did, the same consequence getSportLeagueSeasonScheduleState offered. Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonScheduleStateRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueSeasonId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-no-screen": {
+          "decision": "#2644",
+          "why": "A root admin states a Season's schedule complete by calling the API until the Sports page shows it.",
+          "until": "#3504"
+        },
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "A Season stated complete by a root admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSeasonScheduleStateResponse"
                 }
               }
             }

@@ -119,9 +119,13 @@ describe('earliestLock', () => {
 
 describe('dayOnlyStartDay', () => {
   it('reads a day-only start (stored at 00:00 UTC of its day) as that calendar day in the league\'s time zone: from its local midnight to the next', () => {
-    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'America/New_York')).toEqual({ begins: new Date('2027-01-14T05:00:00Z'), ends: new Date('2027-01-15T05:00:00Z') });
-    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'Australia/Sydney')).toEqual({ begins: new Date('2027-01-13T13:00:00Z'), ends: new Date('2027-01-14T13:00:00Z') });
-    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'UTC')).toEqual({ begins: new Date('2027-01-14T00:00:00Z'), ends: new Date('2027-01-15T00:00:00Z') });
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'America/New_York')).toEqual({ begins: new Date('2027-01-14T05:00:00Z'), ends: new Date('2027-01-15T05:00:00Z'), anywhere: { begins: new Date('2027-01-13T10:00:00Z'), ends: new Date('2027-01-15T12:00:00Z') } });
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'Australia/Sydney')).toEqual({ begins: new Date('2027-01-13T13:00:00Z'), ends: new Date('2027-01-14T13:00:00Z'), anywhere: { begins: new Date('2027-01-13T10:00:00Z'), ends: new Date('2027-01-15T12:00:00Z') } });
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'UTC')).toEqual({ begins: new Date('2027-01-14T00:00:00Z'), ends: new Date('2027-01-15T00:00:00Z'), anywhere: { begins: new Date('2027-01-13T10:00:00Z'), ends: new Date('2027-01-15T12:00:00Z') } });
+  });
+
+  it('reads the same calendar date in any zone (#2781): from its midnight at UTC+14 to its end at UTC-12, whatever the league\'s zone', () => {
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'America/New_York').anywhere).toEqual({ begins: new Date('2027-01-13T10:00:00Z'), ends: new Date('2027-01-15T12:00:00Z') });
   });
 
   it('gives a day that changes its clock its real length: 23 hours on the spring-forward day', () => {

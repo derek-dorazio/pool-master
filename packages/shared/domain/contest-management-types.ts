@@ -11,7 +11,7 @@ import type {
   ContestType,
   Sport,
   SportEventStatus,
-  TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind, ProviderCode
+  TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind, ProviderCode, ProviderSyncStart
 } from '@poolmaster/contract';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
@@ -24,6 +24,8 @@ import type { SlotPeriods } from './slot-periods';
 export interface EventKindSyncProvider {
   syncKind: ProviderSyncKind;
   providerCode: ProviderCode;
+  /** How that provider's syncs start (#3393): on the clock, or when a document of the kind is loaded. */
+  syncStart: ProviderSyncStart;
 }
 
 export type SportEventReadinessStatus =

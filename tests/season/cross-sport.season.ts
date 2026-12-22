@@ -9,7 +9,7 @@
  */
 import { getChampionship, listCups, updateProviderLeague } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type CastLeague } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, stateScheduleComplete, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type CastLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
 import { GolfWorld, vendorDay } from './world/golf-world';
@@ -46,6 +46,9 @@ test('a championship year with contests in two sports waits for both, crowns the
   const year = await championshipYearOfItsOwn(active.admin);
   const football = await addSyncedSeason(active, 'nfl', 'nfl', year);
   const pga = await addSyncedSeason(active, 'pga', 'pga', year);
+  // The golf Season's schedule is its one tournament, stated complete by a root admin (#2644), so
+  // its season cup can crown.
+  await stateScheduleComplete(active, pga);
 
   // The NFL's season: one game in every slot, all kicking off together later, the home side
   // winning, so every NFL slot of the year is dated and played within the run.
