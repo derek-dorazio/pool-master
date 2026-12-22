@@ -144,13 +144,13 @@ function busyWeekOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
  * A week's games played (#2030): the feed's scores batch for the event, every game final, written
  * as the scores sync writes it (#3278). Each game is listed with its first team at home.
  */
-async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game: ProviderRegularSeasonGame; scores: readonly [number, number] }>, logger?: FastifyBaseLogger) {
+async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game: ProviderRegularSeasonGame; scores: readonly [number, number]; state?: ProviderGameState }>, logger?: FastifyBaseLogger) {
   const { queue } = integrationBackgroundJobs();
   return viaJobHandler(() => publishLiveScoreUpdate(
     {
       category: 'GAME',
-      games: finals.map(({ game, scores }) => ({
-        providerGameId: game.providerGameId, homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], state: ProviderGameState.FINAL, homeScore: scores[0], awayScore: scores[1],
+      games: finals.map(({ game, scores, state }) => ({
+        providerGameId: game.providerGameId, homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], state: state ?? ProviderGameState.FINAL, homeScore: scores[0], awayScore: scores[1],
       })),
     },
     { sportEventId },
@@ -316,7 +316,7 @@ describe('the events sync\'s rating-window events', () => {
     await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, [...games]).sync, league.id);
     const sportEventId = (await eventOnSlot(seasonSlotId)).event?.id ?? '';
     await fieldTeams(league.id, sportEventId, games.flatMap((game) => game.teams));
-    return { league, week, seasonSlotId, sportEventId, mappingId };
+    return { league, week, seasonSlotId, sportEventId, mappingId, weeks, current };
   }
 
   it('loads a rating week in which a team plays three games and two teams meet twice as one match per feed game, each Game holding its own provider game id with that game\'s two teams, so the box scores read each game on its own Game (#3265)', async () => {
@@ -400,6 +400,43 @@ describe('the events sync\'s rating-window events', () => {
       .filter((game) => game.sportEventId === sportEventId && gameOverdueExpectedEnd(game, TYPICAL_GAME_MINUTES, now) !== null);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS - MINUTE))).toEqual([]);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS + MINUTE))).toHaveLength(3);
+  });
+
+  it('keeps a Game the feed moved into a draft week linked to the week\'s Game holding its provider id when the week is placed again whole, so it still reads as moved (#3575)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const games = busyWeekOf(week);
+    const { league, sportEventId, weeks, current } = await busyWeekEvent(games);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+    const sync = (eventId: string, listed: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId: eventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(listed) });
+    const prisma = getPrisma();
+    // The feed first lists game 801 in week 1, with the same two teams.
+    const weekOne = calendarWeek(OPENER_2027, TIME_ZONE, 1);
+    const firstListed: ProviderRegularSeasonGame = { ...games[0], startsAt: new Date(weekOne.startsAt.getTime() + DAY) };
+    const weekOneSlotId = weeks[2027].get(1) ?? '';
+    await runSync(buildSync({ seasonSlotId: weekOneSlotId, sportLeagueSeasonId: current, week: weekOne, event: null }, [firstListed]).sync, league.id);
+    const fromEventId = (await eventOnSlot(weekOneSlotId)).event?.id ?? '';
+    const teams = await prisma.participant.findMany({ where: { sportLeagueId: league.id, providerMappings: { some: { externalId: { in: [...firstListed.teams] } } } }, select: { id: true } });
+    await prisma.sportEventParticipant.createMany({ data: teams.map((team) => ({ sportEventId: fromEventId, participantId: team.id })) });
+    await sync(fromEventId, [firstListed]);
+    const moved = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: fromEventId, providerMappings: { some: { externalId: '801' } } }, select: { id: true } });
+    // Then it lists 801 in week 2: the week's Game for it holds no id while week 1's does, and the
+    // scores read, finding 801 there, moves the id to it and links week 1's Game (GAME_MOVED).
+    await sync(sportEventId, games.slice(0, 2));
+    await publishFinals(sportEventId, [{ game: games[0], scores: [0, 0], state: ProviderGameState.SCHEDULED }]);
+    const gameOf = async (externalId: string) => prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId, providerMappings: { some: { externalId } } }, select: { id: true } });
+    const linkOf = async () => (await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: moved.id }, select: { movedToGameId: true } })).movedToGameId;
+    const placedFirst = await gameOf('801');
+    const linkBefore = await linkOf();
+
+    await sync(sportEventId, games);
+    const placedAgain = await gameOf('801');
+    const linkAfterReload = await linkOf();
+    await publishFinals(sportEventId, [{ game: games[0], scores: [101, 99] }]);
+
+    expect(linkBefore).toBe(placedFirst.id);
+    expect(placedAgain.id).not.toBe(placedFirst.id);
+    expect(linkAfterReload).toBe(placedAgain.id);
+    expect(await linkOf()).toBe(placedAgain.id);
   });
 
   it('[run-twice] the scores read a late load queues, run again on the week its first run completed, writes nothing (#3278)', async () => {
