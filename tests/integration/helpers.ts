@@ -1476,6 +1476,10 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportLeagueCompetitionSlot.deleteMany({ where: { id: { in: copiedDefinitionIds } } });
   await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
   await prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
+  // A Season's overrides restrict its delete (#2644), and a test's stated schedule must not
+  // outlive the test on a seeded Season: both go, and every Season's schedule is unstated again.
+  await prisma.adminOverride.deleteMany({ where: { sportLeagueSeasonId: { not: null } } });
+  await prisma.sportLeagueSeason.updateMany({ where: { scheduleState: { not: null } }, data: { scheduleState: null } });
   await prisma.sportLeague.deleteMany({ where: { id: { in: testLeagueIds } } });
   await settleMigrationSeasonStatuses(prisma);
 

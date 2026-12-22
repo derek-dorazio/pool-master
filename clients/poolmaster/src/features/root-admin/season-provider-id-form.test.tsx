@@ -27,7 +27,7 @@ vi.mock('@/lib/logger', () => ({
 
 const SEASON: SportLeagueSeasonDto = {
   id: 'season-2029', name: '2028-29', championshipYear: 2029,
-  startsAt: '2028-10-01T00:00:00.000Z', endsAt: '2029-06-30T00:00:00.000Z', isCurrent: false,
+  startsAt: '2028-10-01T00:00:00.000Z', endsAt: '2029-06-30T00:00:00.000Z', isCurrent: false, scheduleState: null,
   providerMappings: [{ id: 'm1', providerId: 'p1', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-selected', providerLeagueCode: 'nba', providerSeasonId: '2028' }],
   phases: [], slotsNeedingDates: 0,
 };

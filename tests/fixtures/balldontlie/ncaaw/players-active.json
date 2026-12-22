@@ -1,0 +1,79 @@
+{
+  "data": [
+    {
+      "id": 8101,
+      "first_name": "Paige",
+      "last_name": "Bueckers",
+      "position": "G",
+      "height": "6-0",
+      "jersey_number": "3",
+      "team": {
+        "id": 41,
+        "conference_id": 4,
+        "name": "Huskies",
+        "full_name": "UConn Huskies",
+        "college": "UConn",
+        "abbreviation": "CONN"
+      }
+    },
+    {
+      "id": 8102,
+      "first_name": "Sarah",
+      "last_name": "Strong",
+      "position": "F",
+      "height": "6-0",
+      "jersey_number": "3",
+      "team": {
+        "id": 41,
+        "conference_id": 4,
+        "name": "Huskies",
+        "full_name": "UConn Huskies",
+        "college": "UConn",
+        "abbreviation": "CONN"
+      }
+    },
+    {
+      "id": 8201,
+      "first_name": "Kamilla",
+      "last_name": "Cardoso",
+      "position": "C",
+      "height": "6-0",
+      "jersey_number": "3",
+      "team": {
+        "id": 91,
+        "conference_id": 23,
+        "name": "Gamecocks",
+        "full_name": "South Carolina Gamecocks",
+        "college": "South Carolina",
+        "abbreviation": "SC"
+      }
+    },
+    {
+      "id": 8202,
+      "first_name": "Bench",
+      "last_name": "Guard",
+      "position": null,
+      "height": "6-0",
+      "jersey_number": "3",
+      "team": {
+        "id": 91,
+        "conference_id": 23,
+        "name": "Gamecocks",
+        "full_name": "South Carolina Gamecocks",
+        "college": "South Carolina",
+        "abbreviation": "SC"
+      }
+    },
+    {
+      "id": 8300,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "position": "G",
+      "height": "6-0",
+      "jersey_number": "3"
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

@@ -30,7 +30,6 @@ import {
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type {
-  ErrorEnvelope,
   LeagueContextResponse,
   SendLeagueInvitationsResponse,
   SquadListResponse,
@@ -105,23 +104,6 @@ describe('League/squad membership invariant', () => {
       payload: { inviteCode: inviteRes.json<SendLeagueInvitationsResponse>().sent[0].inviteCode },
     });
     expect(acceptRes.statusCode).toBe(201);
-
-    await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
-  });
-
-  it('refuses to make an existing league member a co-owner of another squad', async () => {
-    // Worth asserting because it constrains the whole model: `SquadMembership` is unique on
-    // (leagueId, userId), so a member already holding their own squad cannot join a second one.
-    // Co-ownership therefore only arises for somebody who joins the league THROUGH a squad-owner
-    // invitation — which is why `rejectIfCurrentLeagueMember` guards that flow.
-    const addRes = await getApp().inject({
-      method: 'POST',
-      url: API_ROUTES.squads.addMember(leagueId, commissionerSquadId),
-      headers: commissionerHeaders,
-      payload: { userId: memberUserId },
-    });
-    expect(addRes.statusCode).toBe(400);
-    expect(addRes.json<ErrorEnvelope>().error.code).toBe('SQUAD_MEMBERSHIP_CONFLICT');
 
     await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
   });

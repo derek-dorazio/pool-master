@@ -63,7 +63,7 @@ describe('AdminOverrideConfirm', () => {
   it('says removing a fill clears the value, names who entered it, and removes it on Yes with no note asked', async () => {
     const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
-    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove, resettleQueued: null } });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' }, consequence: remove, resettleQueued: null } });
     const onClose = openConfirm('REMOVE_OVERRIDE');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
@@ -80,10 +80,23 @@ describe('AdminOverrideConfirm', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('removes a Season\'s stated schedule on Yes, and closes once the API answers its Season', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
+    const season = { subject: 'SEASON' as const, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'SEASON_SCHEDULE_STATE', where: season, value: { fact: 'SEASON_SCHEDULE_STATE', scheduleState: 'COMPLETE' }, actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: season, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('Your value is cleared');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
   it('words the automatic Re-settle the API names for clearing a fill on a settled result, with its counts and who is emailed, and toasts when the Re-settle it queued is due', async () => {
     const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: RESETTLE };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
-    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove, resettleQueued: { seasonSlotId: 'slot-1', dueAt: '2026-11-22T18:30:00.000Z' } } });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' }, consequence: remove, resettleQueued: { seasonSlotId: 'slot-1', dueAt: '2026-11-22T18:30:00.000Z' } } });
     openConfirm('REMOVE_OVERRIDE');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
@@ -162,7 +175,7 @@ describe('AdminOverrideConfirm', () => {
   it('shows a kickoff as a time when a replaced fill is put back with nothing of the feed\'s to replace, and says the slot settles again', async () => {
     const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: KICKOFF, replaces: null, automaticResettle: RESETTLE };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: KICKOFF, actions: [putBack] }) });
-    mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack, resettleQueued: null } });
+    mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'FIELD_ROW', sportEventId: 'event-1', sportEventParticipantId: 'row-1' }, consequence: putBack, resettleQueued: null } });
     openConfirm('PUT_VALUE_BACK');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);

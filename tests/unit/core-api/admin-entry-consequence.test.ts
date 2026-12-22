@@ -39,7 +39,7 @@ describe('AdminEntryConsequences', () => {
     const prepared = await consequences.beforeWrite([ROUND_CHANGE]);
 
     expect(prepared).toEqual({ automaticResettle: AUTOMATIC });
-    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: AUTOMATIC, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: DUE } });
+    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: AUTOMATIC, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: DUE }, scheduleComplete: null });
   });
 
   it('refuses the entry with 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest the settled slot reaches is in a closed championship year', async () => {

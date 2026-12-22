@@ -46,13 +46,14 @@ import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/m
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
-import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
+import { crownContestCupsHandler, crownSeasonCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
 import { scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
 import { sendYearInReviewHandler } from '../history/year-review-job-requests';
 import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
+import { syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -72,6 +73,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler],
   // A root admin's bracket write dates its slots and works out its locks and tiebreaker games by job.
   [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
+  // Games a feed placed after their scores window have their scores read at once (#3278).
+  [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
   [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],
@@ -117,6 +120,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],
   // A root admin's new Season has its slate read at once (#1995).
   [DomainEventType.SPORT_LEAGUE_SEASON_CREATED]: [syncCreatedSeasonHandler],
+  // A Season stated complete can crown its all-slots cups, whose last slot may have finished first (#2644).
+  [DomainEventType.SEASON_SCHEDULE_STATE_CHANGED]: [crownSeasonCupsHandler],
   // New reminder hours have every open and live contest's next reminder worked out again (#1366).
   [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
   // A closed year's review goes out by itself (#2666): no commissioner sends it.

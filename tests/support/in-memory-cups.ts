@@ -4,13 +4,14 @@
  * finishes, crowned cups' frozen standings, the jobs each crowning wrote and each league's points
  * profile (#2035), held in plain arrays so a service test can build a season and read it back.
  */
-import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeasonSlot, LeagueCupContest, LeagueRepository } from '@poolmaster/shared/db';
+import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest, LeagueRepository } from '@poolmaster/shared/db';
 import {
   ContestStatus,
   ContestType,
   CupCoverage,
   CupName,
   CupStatus,
+  SeasonScheduleState,
   squadContestFinishes,
   type ChampionshipProfile,
   type Cup,
@@ -26,8 +27,15 @@ import { ALL_CONTESTS_PROFILE, InMemoryPointsProfiles, STANDARD_PROFILE } from '
 /** A contest as the cup reads it, with the league and Season it belongs to. */
 export interface InMemoryCupContest extends CupContest, Omit<CupKey, 'cupDefinitionId'> {}
 
-/** A real Season slot, by its id, as `findOpenCupsCoveringSlot` finds it. */
+/** A real Season slot, by its id and its Season's (sport league, year) key, as `findOpenCupsCoveringSlot` finds it. */
 export interface InMemorySeasonSlot extends CupSeasonSlot {
+  id: string;
+  sportLeagueId: string;
+  championshipYear: number;
+}
+
+/** A Season's id and whether its schedule is complete (#2644), by its (sport league, year) key; a Season not listed has said nothing. */
+export interface InMemoryCupSeason extends Pick<CupSeason, 'sportLeagueId' | 'championshipYear' | 'scheduleState'> {
   id: string;
 }
 
@@ -49,6 +57,7 @@ export function seasonCupDefinition(sportLeagueId: string, overrides: Partial<Cu
 export class InMemoryCups implements CupRepository {
   readonly definitions: CupDefinition[] = [];
   readonly seasonSlots: InMemorySeasonSlot[] = [];
+  readonly seasons: InMemoryCupSeason[] = [];
   readonly cups: Cup[] = [];
   readonly contests: InMemoryCupContest[] = [];
   /** The follow-up jobs each crowning wrote with it, by cup. */
@@ -78,10 +87,49 @@ export class InMemoryCups implements CupRepository {
     return this.definitions.filter((definition) => sportLeagueIds.includes(definition.sportLeagueId));
   }
 
-  async findSeasonSlots(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'championshipYear'>>): Promise<CupSeasonSlot[]> {
-    return this.seasonSlots
-      .filter((slot) => seasons.some((season) => season.sportLeagueId === slot.sportLeagueId && season.championshipYear === slot.championshipYear))
-      .map(({ id: _id, ...slot }) => slot);
+  /** The Season of the sports league and year, made with no stated schedule when it is not known yet; answers it. */
+  season(sportLeagueId: string, championshipYear: number): InMemoryCupSeason {
+    const known = this.seasons.find((each) => each.sportLeagueId === sportLeagueId && each.championshipYear === championshipYear);
+    if (known !== undefined) return known;
+    const season = { id: `${sportLeagueId}-${String(championshipYear)}`, sportLeagueId, championshipYear, scheduleState: null };
+    this.seasons.push(season);
+    return season;
+  }
+
+  /** States a Season's schedule complete (#2644), as its feed or a root admin does: an all-slots cup waits on it. */
+  stateScheduleComplete(sportLeagueId: string, championshipYear: number): void {
+    this.season(sportLeagueId, championshipYear).scheduleState = SeasonScheduleState.COMPLETE;
+  }
+
+  async findSeasons(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'championshipYear'>>): Promise<CupSeason[]> {
+    const keys = [...new Map(seasons.map((season) => [`${season.sportLeagueId}:${String(season.championshipYear)}`, season] as const)).values()];
+    return keys.flatMap(({ sportLeagueId, championshipYear }) => {
+      const slots = this.seasonSlots.filter((slot) => slot.sportLeagueId === sportLeagueId && slot.championshipYear === championshipYear);
+      const season = this.seasons.find((each) => each.sportLeagueId === sportLeagueId && each.championshipYear === championshipYear);
+      // A Season is known by its slots or its stated schedule; one with neither is not found.
+      if (season === undefined && slots.length === 0) return [];
+      return [{
+        sportLeagueId,
+        championshipYear,
+        scheduleState: season?.scheduleState ?? null,
+        slots: slots.map(({ slotDefinitionId, status, endsAt, event }) => ({ slotDefinitionId, status, endsAt, event })),
+      }];
+    });
+  }
+
+  async findOpenAllSlotsCupsOfSeason(sportLeagueSeasonId: string): Promise<Cup[]> {
+    return this.openAllSlotsCupsOf(sportLeagueSeasonId);
+  }
+
+  async countOpenAllSlotsCupsOfSeason(sportLeagueSeasonId: string): Promise<number> {
+    return this.openAllSlotsCupsOf(sportLeagueSeasonId).length;
+  }
+
+  private openAllSlotsCupsOf(sportLeagueSeasonId: string): Cup[] {
+    const season = this.seasons.find((each) => each.id === sportLeagueSeasonId);
+    if (season === undefined) return [];
+    return this.cups.filter((cup) => cup.status === CupStatus.OPEN && cup.sportLeagueId === season.sportLeagueId && cup.championshipYear === season.championshipYear
+      && this.definitions.find((definition) => definition.id === cup.cupDefinitionId)?.coverage === CupCoverage.ALL_SLOTS);
   }
 
   async findOpenCupsCoveringSlot(seasonSlotId: string): Promise<Cup[]> {

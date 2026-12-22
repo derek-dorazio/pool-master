@@ -14,12 +14,26 @@ import type { SlotResettleService } from '../events/slot-resettle-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
 import { AdminOverrideError } from './admin-override-actions';
 
-/** What an entry did beyond its values: the automatic Re-settle it is followed by, and the one it left waiting. */
+/** What stating a Season's schedule complete does (#2644): what the screen words. */
+export interface SeasonScheduleCompleteConsequence {
+  /** The open all-slots cups of the Season, in every league: each then waits only on its slots and contests. */
+  openCupCount: number;
+  /** The Season's real slots not finished (neither completed nor cancelled) yet. */
+  unfinishedSlotCount: number;
+}
+
+/**
+ * What an entry did beyond its values: the one answer of every entry route (#3284 F4), each part
+ * null where the entry's fact does not reach it. A result's entry fills the Re-settle parts through
+ * `AdminEntryConsequences`; a Season's stated schedule fills `scheduleComplete`.
+ */
 export interface AdminEntryConsequence {
   /** The automatic Re-settle the change is followed by; null where it reaches no settled contest. */
   automaticResettle: AutomaticResettle | null;
   /** The slot's queued Re-settle the change left waiting, and when it is due; null where none is. */
   resettleQueued: QueuedResettle | null;
+  /** The cups a Season's schedule stated complete lets go; null for any other fact. */
+  scheduleComplete: SeasonScheduleCompleteConsequence | null;
 }
 
 export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
@@ -54,7 +68,7 @@ export class AdminEntryConsequences {
   /** After the entry wrote: what it did, with the Re-settle its write left queued. */
   async afterWrite({ automaticResettle }: PreparedAdminEntry): Promise<AdminEntryConsequence> {
     const resettleQueued = automaticResettle === null ? null : await this.deps.resettles.queuedResettleOf(automaticResettle.seasonSlotId);
-    return { automaticResettle, resettleQueued };
+    return { automaticResettle, resettleQueued, scheduleComplete: null };
   }
 }
 

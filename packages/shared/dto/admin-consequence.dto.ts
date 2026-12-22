@@ -102,13 +102,21 @@ export const AutomaticResettleDtoSchema = z.object({
 export type AutomaticResettleDto = z.infer<typeof AutomaticResettleDtoSchema>;
 
 /** What a root admin's entry of a result did beyond its values (#3284, in #3346's shape). */
+/** What stating a Season's schedule complete does (#2644), in numbers a screen words. */
+export const SeasonScheduleCompleteConsequenceDtoSchema = z.object({
+  openCupCount: z.number().int().min(0).describe('How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished.'),
+  unfinishedSlotCount: z.number().int().min(0).describe('How many of the Season\'s real slots have not finished (neither completed nor cancelled) yet.'),
+}).describe('What stating a Season\'s schedule complete does (#2644), in numbers a screen words.');
+export type SeasonScheduleCompleteConsequenceDto = z.infer<typeof SeasonScheduleCompleteConsequenceDtoSchema>;
+
 export const AdminEntryConsequenceDtoSchema = z.object({
   automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.'),
   resettleQueued: z.object({
     seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
     dueAt: z.iso.datetime().describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
   }).nullable().describe('The automatic Re-settle the change left waiting; null where it reached no settled contest.'),
-}).describe('What a root admin\'s entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.');
+  scheduleComplete: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What a Season\'s schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact.'),
+}).describe('What a root admin\'s entry did (#3284): the one answer of every entry route, each part null where the entry\'s fact does not reach it. A result\'s entry names the automatic Re-settle of a settled slot, and is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED where its change reaches only contests of a championship year their league closed, as removing an override is; a Season\'s stated schedule names the cups it lets go.');
 export type AdminEntryConsequenceDto = z.infer<typeof AdminEntryConsequenceDtoSchema>;
 
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
@@ -148,6 +156,7 @@ const SetFieldRowStatusResponseSchema = z.object({
 export type SetFieldRowStatusResponse = z.infer<typeof SetFieldRowStatusResponseSchema>;
 
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
+registerSchema('SeasonScheduleCompleteConsequenceDto', SeasonScheduleCompleteConsequenceDtoSchema);
 registerSchema('AdminEntryConsequenceDto', AdminEntryConsequenceDtoSchema);
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);

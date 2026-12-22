@@ -94,9 +94,10 @@ export class RowLocks {
   }
 
   /**
-   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, or the
-   * league's delete. Answers the league's status as the lock read it, or null when there is no such
-   * league, so the delete decides on what an activation that ran first committed (#3024).
+   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, a
+   * contest's expansion (#3571), or the league's delete. Answers the league's status as the lock
+   * read it, or null when there is no such league, so each decides on what a status move that ran
+   * first committed (#3024, #3571).
    */
   async league(leagueId: string): Promise<LeagueStatus | null> {
     const [row] = await this.held().$queryRaw<{ status: LeagueStatus }[]>`SELECT status FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
@@ -207,6 +208,19 @@ export class RowLocks {
    */
   async sportEvent(sportEventId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+    return locked.length > 0;
+  }
+
+  /**
+   * The Season's row, `FOR NO KEY UPDATE` (#2644): the lock of an override subject whose feed
+   * writer writes a Season's own facts (whether its schedule is complete). A root admin's entry or
+   * override action on such a fact and the feed's write of it each take it first, so they never
+   * interleave. Taken after the sport league's row and before any event's (`architecture-rules.md`
+   * §5). `NO KEY` leaves new rows under the Season (a slot, an event) free to be inserted meanwhile.
+   * False when there is no such Season.
+   */
+  async sportLeagueSeason(sportLeagueSeasonId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_league_seasons" WHERE id = ${sportLeagueSeasonId}::uuid FOR NO KEY UPDATE`;
     return locked.length > 0;
   }
 

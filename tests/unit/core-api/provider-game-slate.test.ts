@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -934,7 +935,9 @@ describe('ProviderGameSlateService', () => {
       const store = new InMemorySportEvents();
       const sport = store.addSport(Sport.SOCCER);
       const league = store.addSportLeague(sport.id, 'FIFA World Cup');
-      const event = store.addEvent({ sportLeagueId: league.id, sport: Sport.SOCCER, status: SportEventStatus.DRAFT, providerRef: { providerCode: PROVIDER, externalId: TOURNAMENT_EVENT }, syncProviderCode: PROVIDER });
+      const event = store.addEvent({ sportLeagueId: league.id, sport: Sport.SOCCER, status: SportEventStatus.DRAFT, providerRef: { providerCode: PROVIDER, externalId: TOURNAMENT_EVENT }, syncProviderCode: PROVIDER,
+        // A synced event's id is a uuid, as the scores sync its late-placed games queue names it by (#3278).
+        id: randomUUID() });
       const kinds = [SlotKind.WEEK, SlotKind.WEEK, SlotKind.WEEK, ...knockout];
       const slots = store.addRoundSlots(event.id, kinds.map((slotKind) => ({ slotKind })));
       void store.addRounds(event.id, kinds.map((_kind, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })), (roundNumber) => slots[roundNumber - 1]);

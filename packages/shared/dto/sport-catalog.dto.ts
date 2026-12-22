@@ -17,6 +17,7 @@ import {
   MatchFormat,
   PeriodUnit,
   SeasonSlotStatus,
+  SeasonScheduleState,
   SeriesFormat,
   SlotKind,
   SlotPairing,
@@ -60,6 +61,7 @@ import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
+import { AdminEntryConsequenceDtoSchema, SeasonScheduleCompleteConsequenceDtoSchema } from './admin-consequence.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -698,6 +700,7 @@ export const SportLeagueSeasonDtoSchema = z.object({
   providerMappings: z.array(SportLeagueSeasonProviderMappingDtoSchema).describe('Each provider\'s id for it, by provider name.'),
   phases: z.array(SportLeagueSeasonPhaseDtoSchema).describe('In the order a Season plays them: PRESEASON, REGULAR, POSTSEASON_CONFERENCE, POSTSEASON.'),
   slotsNeedingDates: z.number().int().min(0).describe('How many of its slots need dates (needsDates), across its competitions.'),
+  scheduleState: z.enum(SeasonScheduleState).nullable().describe('Whether its schedule is complete (#2644): COMPLETE when every slot it will play has its Season slot, INCOMPLETE while more is to be announced, null while neither its feed nor a root admin has said. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE. getSportLeagueSeasonScheduleState reads it with who stated it.'),
 }).describe('One Season of a sport league, added by migration.');
 export type SportLeagueSeasonDto = z.infer<typeof SportLeagueSeasonDtoSchema>;
 
@@ -819,6 +822,29 @@ const AddedSportLeagueSeasonProviderIdResponseSchema = z.object({
 }).describe('The Season\'s id a root admin entered for a provider league (#2596).');
 export type AddedSportLeagueSeasonProviderIdResponse = z.infer<typeof AddedSportLeagueSeasonProviderIdResponseSchema>;
 
+const SeasonScheduleStateResponseSchema = z.object({
+  scheduleState: z.enum(SeasonScheduleState).nullable().describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.'),
+  adminOverrideId: z.uuid().nullable().describe('The standing override that holds it (getAdminOverride): a root admin\'s entry. Null where the value, if any, is the feed\'s. Removing the override clears it.'),
+  completeConsequence: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, or the feed states INCOMPLETE.'),
+}).describe('Whether a Season\'s schedule is complete, who stated it, and what stating it complete would do.');
+export type SeasonScheduleStateResponse = z.infer<typeof SeasonScheduleStateResponseSchema>;
+
+const SetSeasonScheduleStateRequestSchema = z.object({
+  scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters. Undo is removeAdminOverride.'),
+  note: z.string().trim().min(1).max(500).describe('Why: where the league published its whole schedule. Kept with the override.'),
+}).describe('A root admin states a Season\'s schedule complete (#2644).');
+export type SetSeasonScheduleStateRequest = z.infer<typeof SetSeasonScheduleStateRequestSchema>;
+
+const SetSeasonScheduleStateResponseSchema = z.object({
+  scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters.'),
+  adminOverrideId: z.uuid().describe('The override the entry opened (getAdminOverride).'),
+  entry: AdminEntryConsequenceDtoSchema.describe('What stating it complete did, in the one answer of every entry route: its `scheduleComplete` is the same answer getSportLeagueSeasonScheduleState offered before it.'),
+}).describe('A Season stated complete by a root admin.');
+export type SetSeasonScheduleStateResponse = z.infer<typeof SetSeasonScheduleStateResponseSchema>;
+
+registerSchema('SeasonScheduleStateResponse', SeasonScheduleStateResponseSchema);
+registerSchema('SetSeasonScheduleStateRequest', SetSeasonScheduleStateRequestSchema);
+registerSchema('SetSeasonScheduleStateResponse', SetSeasonScheduleStateResponseSchema);
 registerSchema('CreateSportLeagueSeasonRequest', CreateSportLeagueSeasonRequestSchema);
 registerSchema('AddSportLeagueSeasonProviderIdRequest', AddSportLeagueSeasonProviderIdRequestSchema);
 registerSchema('AddedSportLeagueSeasonProviderIdResponse', AddedSportLeagueSeasonProviderIdResponseSchema);

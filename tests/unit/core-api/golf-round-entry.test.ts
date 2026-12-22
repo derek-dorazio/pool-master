@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
@@ -48,7 +48,7 @@ function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, k
   // Each step in order: the event's lock, and each read of the round, so a test can see the lock comes first.
   const steps: string[] = [];
   const overrides = {
-    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.sportEventId}`); },
+    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : scope.sportLeagueSeasonId}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => null,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.STROKE_PLAY_ROUND) }); },
     closeByAdmin: async (_id: string, _close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => true,
@@ -109,7 +109,7 @@ describe('GolfRoundEntry', () => {
   });
 
   it('asks the settled-slot step about the round\'s own Season slot before it writes, and answers what the entry did (#3284)', async () => {
-    const resettle = { automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
+    const resettle = { automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW }, scheduleComplete: null };
     const { golfRoundEntry, asked } = entry({ consequence: resettle });
 
     await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE })).resolves.toEqual(resettle);

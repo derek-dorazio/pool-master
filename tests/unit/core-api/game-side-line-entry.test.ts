@@ -106,6 +106,7 @@ function completeMatchOne(bracket: SportEventRoundMatch[]): SportEventRoundMatch
 const RESETTLE: AdminEntryConsequence = {
   automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
   resettleQueued: { seasonSlotId: 'season-slot-1', dueAt: NOW },
+  scheduleComplete: null,
 };
 
 describe('GameSideLineEntry', () => {

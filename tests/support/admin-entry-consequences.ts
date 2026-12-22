@@ -2,7 +2,7 @@ import type { AdminEntryConsequence, AdminEntryConsequences } from '../../packag
 import type { ResultChange } from '../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
 /** No settled slot behind any entry: what an entry answers when its change reaches no settled contest. */
-export const NOTHING_SETTLED: AdminEntryConsequence = { automaticResettle: null, resettleQueued: null };
+export const NOTHING_SETTLED: AdminEntryConsequence = { automaticResettle: null, resettleQueued: null, scheduleComplete: null };
 
 /**
  * An entry's settled-slot step that answers `answer` and records the changes each entry asked

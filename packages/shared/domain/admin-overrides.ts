@@ -7,18 +7,18 @@
  */
 
 import type { BackgroundJobStarter } from './background-jobs';
-import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type ProviderCode } from '@poolmaster/contract';
+import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type ProviderCode } from '@poolmaster/contract';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };
 
 /** The column of an override that holds its subject's id, one per kind of row an override hangs on. */
-type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId';
+type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId' | 'sportLeagueSeasonId';
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
  * scores, its final score and a competitor's round of stroke play by that side's result in the Game, a field row's ranking, seed, odds and status by the
- * field row. The subject follows from the fact and is never chosen by a caller. The database holds
+ * field row, whether a Season's schedule is complete by the Season (#2644). The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
  */
 export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
@@ -30,6 +30,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.FIELD_ROW_SEED]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_STATUS]: AdminOverrideSubject.FIELD_ROW,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: AdminOverrideSubject.SEASON,
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubject };
 
 /** The column of an override that holds each kind of subject's id: one nullable foreign key per subject. */
@@ -37,6 +38,7 @@ const ADMIN_OVERRIDE_SUBJECT_KEYS = {
   [AdminOverrideSubject.GAME]: 'sportEventRoundMatchGameId',
   [AdminOverrideSubject.GAME_SIDE]: 'sportEventRoundMatchGameSideResultId',
   [AdminOverrideSubject.FIELD_ROW]: 'sportEventParticipantId',
+  [AdminOverrideSubject.SEASON]: 'sportLeagueSeasonId',
 } as const satisfies { readonly [Subject in AdminOverrideSubject]: AdminOverrideSubjectKey };
 
 /** The column that holds the id of an override's subject of this kind. */
@@ -65,21 +67,57 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.FIELD_ROW_SEED: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_STATUS: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.SEASON_SCHEDULE_STATE: return { fact: override.fact, subjectId: override.subjectId };
   }
 }
 
 /**
- * Where an override's value is, by the kind of row its subject is (#3286): the ids a reader links
- * out by and a fact's access reads the value by. Built by the override's owner from whichever
- * subject key is set; a caller never stores or chooses it.
+ * Where an override's value is when its subject is a row of an event (#3286): the members of
+ * `AdminOverrideLocation` that have an event. What a function that needs the event (a Sync now of
+ * it, its bracket, its re-settle) takes, so an override with no event does not compile there.
  */
-export type AdminOverrideLocation =
+export type AdminOverrideEventLocation =
   /** A Game's own fact (its kickoff). */
   | { subject: typeof AdminOverrideSubject.GAME; sportEventId: string; gameId: string }
   /** A fact of one side's result in a Game (its period scores): keyed by the side result, linked by its Game and side. */
   | { subject: typeof AdminOverrideSubject.GAME_SIDE; sportEventId: string; gameId: string; sideNumber: number }
   /** A fact of one row of an event's field. */
   | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string };
+
+/** Where an override's value is when its subject is a Season (#2644): in no event. */
+export type AdminOverrideSeasonLocation = { subject: typeof AdminOverrideSubject.SEASON; sportLeagueId: string; sportLeagueSeasonId: string };
+
+/**
+ * Where an override's value is, by the kind of row its subject is (#3286): the ids a reader links
+ * out by and a fact's access reads the value by. Built by the override's owner from whichever
+ * subject key is set; a caller never stores or chooses it. A Season's fact (#2644) is in no event.
+ */
+export type AdminOverrideLocation = AdminOverrideEventLocation | AdminOverrideSeasonLocation;
+
+/**
+ * The event an override's value is in, narrowed by its subject: null for a subject that is in no
+ * event (a Season's). The one place a location is asked whether it has an event; a function that
+ * needs one takes `AdminOverrideEventLocation`.
+ */
+export function eventLocationOf(where: AdminOverrideLocation): AdminOverrideEventLocation | null {
+  switch (where.subject) {
+    case AdminOverrideSubject.GAME:
+    case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.FIELD_ROW:
+      return where;
+    case AdminOverrideSubject.SEASON:
+      return null;
+  }
+}
+
+/**
+ * Where an override's value is, with what a list names its place by (#2644): an event's shown name
+ * for a subject in an event, a Season's name for a Season's. Built by the override's owner, which
+ * reads the names with the overrides.
+ */
+export type AdminOverrideNamedLocation =
+  | (AdminOverrideEventLocation & { sportEventName: EventName })
+  | (AdminOverrideSeasonLocation & { sportLeagueSeasonName: string });
 
 /**
  * The scope a fact's feed writer works in, whose lock a root admin's action on the fact and that
@@ -89,11 +127,15 @@ export type AdminOverrideLocation =
 export const AdminOverrideLockScope = {
   /** The fact's writer writes one sport event at a time (its field, its Games' kickoffs and scores): the event's row. */
   SPORT_EVENT: 'SPORT_EVENT',
+  /** The fact's writer writes a Season's own facts, apart from its events' writes (whether its schedule is complete, #2644): the Season's row. */
+  SEASON: 'SEASON',
 } as const;
 export type AdminOverrideLockScope = (typeof AdminOverrideLockScope)[keyof typeof AdminOverrideLockScope];
 
 /** One scope to lock: its kind and the row it locks. */
-export type AdminOverrideScope = { kind: typeof AdminOverrideLockScope.SPORT_EVENT; sportEventId: string };
+export type AdminOverrideScope =
+  | { kind: typeof AdminOverrideLockScope.SPORT_EVENT; sportEventId: string }
+  | { kind: typeof AdminOverrideLockScope.SEASON; sportLeagueSeasonId: string };
 
 /** An override's location of one kind of subject. */
 export type AdminOverrideLocationOf<Subject extends AdminOverrideSubject> = AdminOverrideLocationBySubject[Subject];
@@ -121,7 +163,7 @@ interface StandingAdminOverrideFields {
   id: string;
   kind: AdminOverrideKind;
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
-  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts. */
+  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts, the Season for a Season's. */
   subjectId: string;
   enteredByUserId: string | null;
   enteredAt: Date;

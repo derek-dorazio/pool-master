@@ -313,6 +313,7 @@ enum PrismaBackgroundJobSubjectKind {
   SPORT_LEAGUE
   GAME
   CUP
+  SPORT_LEAGUE_SEASON
 }
 
 /// What one system email is about (#2418): EmailSubjectKind.
@@ -785,6 +786,7 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_SEED
   FIELD_ROW_ODDS_TO_WIN
   FIELD_ROW_STATUS
+  SEASON_SCHEDULE_STATE
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -2116,33 +2118,33 @@ model EmailSubjectContestRound {
 /// Definitive for: which move of a contest's event an event-changed email to its recipient told, and the start it told; the unique key says once per telling job.
 model EmailSubjectContestEventRescheduled {
   /// Source: FK (EmailMessage). Write: ONCE.
-  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  emailMessageId  String                 @id @map("email_message_id") @db.Uuid
   /// Always CONTEST_EVENT_RESCHEDULED (a check holds it): with the template and the recipient, the email's own scoped key, which the
   /// unique below hangs from, as SquadMembership.leagueId does.
   /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
-  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  subjectKind     PrismaEmailSubjectKind @map("subject_kind")
   /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
-  templateKey    PrismaEmailTemplateKey @map("template_key")
+  templateKey     PrismaEmailTemplateKey @map("template_key")
   /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
-  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  recipientKey    String                 @map("recipient_key") @db.VarChar(255)
   /// The contest, the same as its email's own contest.
   /// Source: FK (Contest). Write: ONCE.
-  contestId      String                 @map("contest_id") @db.Uuid
+  contestId       String                 @map("contest_id") @db.Uuid
   /// The event that moved.
   /// Source: FK (SportEvent). Write: ONCE.
-  sportEventId   String                 @map("sport_event_id") @db.Uuid
+  sportEventId    String                 @map("sport_event_id") @db.Uuid
   /// The CONTEST_EVENT_CHANGED_EMAILS job that told the move (#3039): a retry of it tells no one
   /// twice, and a later move back to a start told before is a new job, so it is told again. Not a
   /// relation: finished job rows are pruned, and this row outlives them.
   /// Source: SYSTEM (the telling job's id). Write: ONCE.
-  backgroundJobId String                @map("background_job_id") @db.Uuid
+  backgroundJobId String                 @map("background_job_id") @db.Uuid
   /// The start it moved to, the start the email told.
   /// Source: COPY (SportEvent.startDate after the move). Write: ONCE.
-  startsAt       DateTime               @map("starts_at") @db.Timestamptz
+  startsAt        DateTime               @map("starts_at") @db.Timestamptz
   /// When the move was told: its email's recording, which the events sync reads to know the
   /// latest move told and whether one was told recently (#1735). Not part of what it is about.
   /// Source: SYSTEM (recorded with its email). Write: ONCE.
-  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz
 
   emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_event_reschedules_email_message_fkey")
   contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -5025,17 +5027,17 @@ model SportEventParticipant {
   createdAt                   DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                   DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
 
-  sportEvent  SportEvent                           @relation(fields: [sportEventId], references: [id])
-  participant Participant                          @relation(fields: [participantId], references: [id])
+  sportEvent     SportEvent                           @relation(fields: [sportEventId], references: [id])
+  participant    Participant                          @relation(fields: [participantId], references: [id])
   /// The player row's team row, kept in the same event by the composite key.
-  teamRow     SportEventParticipant?               @relation("PlayerFieldRows", fields: [sportEventId, teamSportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_participants_team_row_fkey")
+  teamRow        SportEventParticipant?               @relation("PlayerFieldRows", fields: [sportEventId, teamSportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_participants_team_row_fkey")
   /// A team row's player rows.
-  playerRows  SportEventParticipant[]              @relation("PlayerFieldRows")
-  valuations  SportEventSlotParticipantValuation[]
-  picks       ContestEntryPick[]
-  standing    SportEventParticipantStanding?
-  matchSides  SportEventRoundMatchSide[]
-  predictions ContestEntryRoundMatchPrediction[]
+  playerRows     SportEventParticipant[]              @relation("PlayerFieldRows")
+  valuations     SportEventSlotParticipantValuation[]
+  picks          ContestEntryPick[]
+  standing       SportEventParticipantStanding?
+  matchSides     SportEventRoundMatchSide[]
+  predictions    ContestEntryRoundMatchPrediction[]
   /// The root admin overrides of this row's ranking, seed, odds and status (#3286).
   adminOverrides AdminOverride[]
 
@@ -5282,6 +5284,11 @@ model SportEventRoundMatchGame {
   /// a test event's Game, whose box score a root admin enters and no feed reads.
   /// Source: SYSTEM (the composite score writer, for a read the box score sync marks final). Write: ONCE.
   finalBoxScoreAt            DateTime?             @map("final_box_score_at") @db.Timestamptz
+  /// When the Game was placed: the overdue check reads it (#3278), so a Game a feed places after it
+  /// was played waits the whole overdue wait from here, not from its kickoff (`gameOverdueExpectedEnd`).
+  /// A draft week of games that none has played is placed again whole when the feed adds a game,
+  /// which places its Games again (new rows, a new time here); a load keeps a Game's row otherwise.
+  /// Source: SYSTEM (the row's insert). Write: ONCE.
   createdAt                  DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -6176,6 +6183,12 @@ enum PrismaCompetitionFieldSource {
 
 /// Where a Season's slot is in play (#2003, plan §2). CANCELLED is set from the feed or by a root
 /// admin (slice 14). Mirrors the domain `SeasonSlotStatus`.
+/// Whether a Season's schedule is complete (#2644): SeasonScheduleState.
+enum PrismaSeasonScheduleState {
+  INCOMPLETE
+  COMPLETE
+}
+
 enum PrismaSeasonSlotStatus {
   SCHEDULED
   IN_PROGRESS
@@ -6635,29 +6648,36 @@ model SportLeagueCompetitionSlotProviderMapping {
 /// finding until a root admin adds the next one, and the sync resolves it once a mapped Season
 /// covers today. A league's Seasons never overlap: the next one starts after the latest ends
 /// (createSportLeagueSeason refuses it with SEASON_OVERLAPS).
-/// Definitive for: a sport league's Season, its name, championship year and dates.
+/// Definitive for: a sport league's Season, its name, championship year and dates, and whether its schedule is complete.
 model SportLeagueSeason {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id               String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId    String   @map("sport_league_id") @db.Uuid
+  sportLeagueId    String                     @map("sport_league_id") @db.Uuid
   /// What screens call it ("2025-26", "2026"), so no screen builds a Season label. The admin types
   /// the next Season's name; it is never proposed from the previous name, which nothing parses
   /// (the API proposes only the championship year and dates, which the admin confirms).
   /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
-  name             String   @db.VarChar(32)
+  name             String                     @db.VarChar(32)
   /// The championship year the Season counts for (Derek 2026-11-24, #2666): NFL 2025 is 2025,
   /// playoffs and Super Bowl included; a season split over New Year (NBA 2025-26) is its end year;
   /// a calendar-year league's is its year. Its ChampionshipYear row, whose id is the year itself;
   /// every contest of the Season counts for it. Set with the Season, never computed.
   /// Source: FK (ChampionshipYear, chosen by the MIGRATION | ADMIN that adds the Season, #1995). Write: ONCE.
-  championshipYear Int      @map("championship_year")
+  championshipYear Int                        @map("championship_year")
   /// The Season's date span. A slot outside it raises a finding and never blocks a write.
   /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
-  startsAt         DateTime @map("starts_at") @db.Timestamptz
+  startsAt         DateTime                   @map("starts_at") @db.Timestamptz
   /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
-  endsAt           DateTime @map("ends_at") @db.Timestamptz
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  endsAt           DateTime                   @map("ends_at") @db.Timestamptz
+  /// Whether every slot this Season will play has its Season slot (#2644): COMPLETE when the
+  /// league's schedule is final, INCOMPLETE while more is to be announced, null while no source has
+  /// said. Never worked out from slot definitions, counts or dates. An all-slots cup crowns only
+  /// once it is COMPLETE (`areCoveredSlotsFinished`). Written only by `SeasonScheduleStateService`,
+  /// through the adapter's `writeScheduleState`.
+  /// Source: FEED (the events sync, from a provider that states it: the push provider's EVENTS document) | ADMIN (a fill, `SeasonScheduleStateService`). Write: UPDATED.
+  scheduleState    PrismaSeasonScheduleState? @map("schedule_state")
+  createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
 
   sportLeague      SportLeague                        @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
   year             ChampionshipYear                   @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "sport_league_seasons_championship_year_fkey")
@@ -6671,6 +6691,8 @@ model SportLeagueSeason {
   cups             Cup[]
   rosterRows       SportLeagueSeasonParticipantTeam[]
   teams            SportLeagueSeasonTeam[]
+  /// A root admin's entries of the Season's own facts (#2644): whether its schedule is complete.
+  adminOverrides   AdminOverride[]
 
   @@unique([sportLeagueId, championshipYear])
   /// The target of the composite keys that keep a Season's rows in its own league.
@@ -7398,7 +7420,9 @@ model ProviderSyncRun {
 /// in the migration holds. A standing override never carries its own value (the fact's column
 /// does); a closed one carries what it held. Check constraints in the migration hold: exactly one
 /// subject key is set, and it is the one its fact names; a kept row has its kept fields; a closed
-/// row has its close fields.
+/// row has its close fields. A subject is a row of an event (a Game, a side result, an Event Field
+/// row) or, for a fact of the Season itself, the Season (#2644: its stated schedule); every subject
+/// key restricts its row's delete, so a Season's overrides go before the Season does.
 /// Definitive for: which of a fact's values is a root admin's entry, who entered it and why, and what the feed said against it.
 model AdminOverride {
   id                                   String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -7418,6 +7442,10 @@ model AdminOverride {
   /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId              String?                         @map("sport_event_participant_id") @db.Uuid
+  /// The Season whose own fact this is (#2644): whether its schedule is complete; set exactly for SEASON_SCHEDULE_STATE.
+  /// The first subject that is in no event.
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
+  sportLeagueSeasonId                  String?                         @map("sport_league_season_id") @db.Uuid
   /// Null only once that user's row is deleted.
   /// Source: FK (User). Write: ONCE.
   enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
@@ -7468,22 +7496,26 @@ model AdminOverride {
   updatedAt                            DateTime                        @updatedAt @map("updated_at") @db.Timestamptz
 
   /// Restrict (#3500): a bracket reload keeps a match whose Game or side result an override holds, and a deliberate delete removes the overrides first.
-  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Restrict)
+  game              SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Restrict)
   /// Restrict (#3500), as `game`.
-  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Restrict, map: "admin_overrides_side_result_fkey")
+  sideResult        SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Restrict, map: "admin_overrides_side_result_fkey")
   /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
-  fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
-  enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
-  keptBy     User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
-  closedBy   User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  fieldRow          SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
+  /// Restrict (#2644): a Season's delete removes its overrides first, as a named step.
+  sportLeagueSeason SportLeagueSeason?                  @relation(fields: [sportLeagueSeasonId], references: [id], onDelete: Restrict)
+  enteredBy         User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
+  keptBy            User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
+  closedBy          User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
   /// The FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED findings about this override.
-  findings   ProviderSyncFinding[]
+  findings          ProviderSyncFinding[]
 
   /// A Game's overrides; the migration adds the partial unique index of its one standing row per fact.
   @@index([sportEventRoundMatchGameId, fact])
   @@index([sportEventRoundMatchGameSideResultId, fact], map: "admin_overrides_side_result_fact_idx")
   /// A field row's overrides; the migration adds the partial unique index of its one standing row per fact.
   @@index([sportEventParticipantId, fact])
+  /// A Season's overrides (#2644); the migration adds the partial unique index of its one standing row per fact.
+  @@index([sportLeagueSeasonId, fact])
   /// Each user key has an index, so deleting a user never scans this table to clear it.
   @@index([enteredByUserId])
   @@index([keptByUserId])
@@ -7657,27 +7689,27 @@ model PlatformRuntimeConfig {
 /// the transaction of the change that caused it; the nightly cleanup deletes finished jobs.
 /// Definitive for: a queued background job, its tries and its outcome.
 model BackgroundJob {
-  id              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: SYSTEM (the handler that queues it). Write: ONCE.
   type            PrismaBackgroundJobType
   /// Source: SYSTEM (the handler that queues it). Write: ONCE.
   payload         Json
   /// Source: SYSTEM (the job runner). Write: UPDATED.
-  status          PrismaBackgroundJobStatus @default(QUEUED)
+  status          PrismaBackgroundJobStatus       @default(QUEUED)
   /// Source: SYSTEM (queue time, then each retry). Write: UPDATED.
-  runAt           DateTime                  @default(now()) @map("run_at") @db.Timestamptz
+  runAt           DateTime                        @default(now()) @map("run_at") @db.Timestamptz
   /// Source: SYSTEM (the job runner). Write: UPDATED.
-  attempts        Int                       @default(0)
+  attempts        Int                             @default(0)
   /// While RUNNING, until when the claiming task holds it; past this the job is due again.
   /// Source: SYSTEM (the job runner). Write: UPDATED.
-  leaseUntil      DateTime?                 @map("lease_until") @db.Timestamptz
+  leaseUntil      DateTime?                       @map("lease_until") @db.Timestamptz
   /// Source: SYSTEM (the job runner). Write: UPDATED.
-  lastError       String?                   @map("last_error")
+  lastError       String?                         @map("last_error")
   /// One job waiting for its first try per subject: an enqueue with a key such a job holds
   /// writes nothing. Cleared for good when the job is claimed, so a later enqueue (even while
   /// the job waits to be retried) queues a fresh job.
   /// Source: SYSTEM (the handler that queues it; cleared on claim). Write: UPDATED.
-  dedupeKey       String?                   @unique @map("dedupe_key") @db.VarChar(200)
+  dedupeKey       String?                         @unique @map("dedupe_key") @db.VarChar(200)
   /// What the job's work is about (#3309), from its typed payload through its type's definition
   /// (`BACKGROUND_JOB_SUBJECTS`), never from its dedupe key: a failed job of a type whose failure a
   /// newer success of its subject replaces leaves Findings once a newer job of the same type and
@@ -7688,16 +7720,16 @@ model BackgroundJob {
   /// The id of the thing `subjectKind` names. No foreign key: a job outlives what it was about, as
   /// its scope columns do.
   /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
-  subjectId       String?                   @map("subject_id") @db.Uuid
+  subjectId       String?                         @map("subject_id") @db.Uuid
   /// The job's scope (#1819), set from its payload when queued (`BACKGROUND_JOB_SCOPES`), so
   /// Activity filters by sport league and event on indexed columns. A job on an event carries the
   /// event; its league is read through the event.
   /// A sport league id with no foreign key, so a job outlives its league.
   /// Source: COMPUTED (`BACKGROUND_JOB_SCOPES`, from the payload). Write: ONCE.
-  sportLeagueId   String?                   @map("sport_league_id") @db.Uuid
+  sportLeagueId   String?                         @map("sport_league_id") @db.Uuid
   /// A sport event id with no foreign key, so a job outlives its event.
   /// Source: COMPUTED (`BACKGROUND_JOB_SCOPES`, from the payload). Write: ONCE.
-  sportEventId    String?                   @map("sport_event_id") @db.Uuid
+  sportEventId    String?                         @map("sport_event_id") @db.Uuid
   /// What a SUCCEEDED job's handler reported it did (#1819), shown on Activity; null when it reported nothing.
   /// Source: SYSTEM (the job's handler). Write: ONCE.
   result          Json?
@@ -7706,25 +7738,25 @@ model BackgroundJob {
   trigger         PrismaJobTrigger
   /// The person whose request queued it: set only for ADMIN and COMMISSIONER (#1861). Null once they are deleted.
   /// Source: FK (User). Write: ONCE.
-  startedByUserId String?                   @map("started_by_user_id") @db.Uuid
+  startedByUserId String?                         @map("started_by_user_id") @db.Uuid
   /// When its latest try started (#1861); null until first claimed.
   /// Source: SYSTEM (the job runner). Write: UPDATED.
-  startedAt       DateTime?                 @map("started_at") @db.Timestamptz
+  startedAt       DateTime?                       @map("started_at") @db.Timestamptz
   /// How many rows a SUCCEEDED job created or changed (#1861); null until it succeeds.
   /// Source: SYSTEM (the job's handler). Write: ONCE.
-  changedCount    Int?                      @map("changed_count")
+  changedCount    Int?                            @map("changed_count")
   /// Why it did not do its work (#1861): with a failed try's error, or a hold on a finished job.
   /// Source: SYSTEM (the job runner). Write: UPDATED.
-  errorType       PrismaJobErrorType?       @map("error_type")
-  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  errorType       PrismaJobErrorType?             @map("error_type")
+  createdAt       DateTime                        @default(now()) @map("created_at") @db.Timestamptz
   /// Source: SYSTEM (the job runner). Write: ONCE.
-  completedAt     DateTime?                 @map("completed_at") @db.Timestamptz
+  completedAt     DateTime?                       @map("completed_at") @db.Timestamptz
   /// When a root admin closed it from FAILED without running it again (#3309); null unless CLOSED.
   /// Source: ADMIN (the close on Findings or Activity). Write: ONCE.
-  closedAt        DateTime?                 @map("closed_at") @db.Timestamptz
+  closedAt        DateTime?                       @map("closed_at") @db.Timestamptz
   /// The root admin who closed it (#3309). Null unless CLOSED, and once they are deleted.
   /// Source: FK (User). Write: ONCE.
-  closedByUserId  String?                   @map("closed_by_user_id") @db.Uuid
+  closedByUserId  String?                         @map("closed_by_user_id") @db.Uuid
 
   startedBy User? @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
   closedBy  User? @relation("BackgroundJobClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
