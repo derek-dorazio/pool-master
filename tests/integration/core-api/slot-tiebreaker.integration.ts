@@ -17,6 +17,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
+import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 
 // An event slot's tiebreaker game (#2048) against real Postgres: the rule over a week's Games, run
 // again on a schedule change until the slot locks (#3078) or the chosen game starts, and a cancelled or moved game replaced
@@ -295,5 +296,72 @@ describe('SlotTiebreakerRepository.saveTiebreakerGames', () => {
     expect(written).toHaveLength(1);
     const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenAt: true, tiebreakerGameChosenByUserId: true } });
     expect(stored).toEqual({ tiebreakerGameId: gameOf(0), tiebreakerGameChosenAt: SATURDAY, tiebreakerGameChosenByUserId: admin.id });
+  });
+});
+
+/**
+ * One event's tiebreaker writes and its bracket writes take turns on the event's row (#3555). A
+ * bracket reload deletes Games, and a Game's delete clears the slot that names it (`SetNull`):
+ * Game, then slot. The rule's write moves a slot onto a Game: slot, then the Game's key. Run at
+ * once on one event's several slots, the two deadlock. Each takes the event's row first, so the
+ * second waits for the first. Each test holds the event's row from a connection of its own, as the
+ * other writer would.
+ */
+describe('a slot tiebreaker write and a bracket write of one event', () => {
+  /** Holds the event's row as a bracket reload or a tiebreaker write would, until `release`. */
+  const holdEvent = (sportEventId: string) => holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`);
+
+  /** True when `write` waited for the holder; false when it finished without waiting. */
+  async function waitedFor(holderPid: number, write: Promise<unknown>): Promise<boolean> {
+    return Promise.race([waitUntilBlockedBy(getPrisma(), holderPid).then(() => true), write.then(() => false)]);
+  }
+
+  it('makes the rule\'s tiebreaker write wait while a bracket write holds the event, then choose the week\'s last kickoff', async () => {
+    const { event, gameOf, slot } = await week();
+    const reload = holdEvent(event.id);
+    const pid = await reload.ready;
+
+    const refreshed = service(SUNDAY_EARLY).refresh([event.id]);
+    const waited = await waitedFor(pid, refreshed);
+    await reload.release();
+
+    expect(waited).toBe(true);
+    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
+  });
+
+  it('makes a root admin\'s tiebreaker choice wait while a bracket write holds the event, then keep the choice', async () => {
+    const { event, gameOf, slot } = await week();
+    const admin = await rootAdmin();
+    const reload = holdEvent(event.id);
+    const pid = await reload.ready;
+
+    const chosen = viaAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
+    const waited = await waitedFor(pid, chosen);
+    await reload.release();
+
+    expect(waited).toBe(true);
+    await chosen;
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+  });
+
+  it('makes a bracket reload wait while a tiebreaker write holds the event, then replace the Games and leave the slot naming none of the old ones', async () => {
+    const { event, matchIds, slot, matches } = await week();
+    await service(SUNDAY_EARLY).refresh([event.id]);
+    const write = holdEvent(event.id);
+    const pid = await write.ready;
+
+    const stored = await getPrisma().sportEventRoundMatch.findMany({ where: { id: { in: matchIds } }, include: { sides: true } });
+    const reloaded = matches.replaceBracket(event.id, stored.map((match) => ({
+      id: randomUUID(), roundNumber: 1, matchNumber: match.matchNumber,
+      sides: match.sides.map((side) => ({ sideNumber: side.sideNumber, sportEventParticipantId: expectDefined(side.sportEventParticipantId, 'side'), homeAway: side.sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME })),
+      isNeutralSite: false, scheduledDate: SUNDAY_LATE, scheduledDatePrecision: timedPrecisionOf(SUNDAY_LATE), advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
+    })));
+    const waited = await waitedFor(pid, reloaded);
+    await write.release();
+
+    expect(waited).toBe(true);
+    await reloaded;
+    expect(await storedTiebreaker(slot.id)).toBeNull();
   });
 });
