@@ -747,10 +747,11 @@ transaction*): a refusal that stops the first write too proves nothing.
 
 ### Two writers of one value
 
-A value with two writers (`architecture-rules.md` §4 *Background jobs run on one server task*)
+A value with two writers (`architecture-rules.md` §5 *What shares a transaction*)
 proves its lock with an integration test on two real connections: the test holds the row from a
 second connection (`tests/integration/contest-lock.ts`, `holdTransaction`) and shows each writer
-waits or is refused, then finishes right after release. No pause hook goes into production code.
+waits, is refused, or its guarded write lands nothing, and that a writer that waited finishes
+right after release. No pause hook goes into production code.
 
 ### Traceability
 

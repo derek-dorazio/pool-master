@@ -414,11 +414,6 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   row is still in the status it was read in — and only the caller whose write landed runs the
   side effects. `SportEventRepository.moveStatus` and `ContestRepository.moveStatus`
   are the models. The lock makes a race rare; the guarded write makes it harmless.
-- **A value with more than one writer is written under a lock or a guarded write.** Where a route
-  and a feed sync, or a job and a route, write the same value, each takes a row lock before its
-  read (`adapters/row-locks.ts`), or writes guarded by the value it read, or both go through one
-  owner writer. A read followed by an unconditional write is a defect. Where both take locks, the
-  order is stated.
 - **A queue claims its rows** (`FOR UPDATE SKIP LOCKED`, as the email outbox does) and needs no
   job lock: each task takes different rows.
 - **Work a request starts but does not wait for is a background job** (`modules/background-jobs`,
@@ -963,6 +958,11 @@ when it answers and roll back together when it throws, so no failure leaves half
   model write that meets a lock also gives up at the limit but answers a 500, and writes nothing,
   until the client reports the Postgres code (#1308); where that shows up, the unit takes its lock
   with a `RowLocks` read first.
+- **A value with more than one writer is written under a lock or a guarded write.** Where a route
+  and a feed sync, or a job and a route, write the same value, each takes a row lock before its
+  read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.
+  The same holds for a status a write checks before it writes. A read followed by an unconditional
+  write is a defect. Where both take locks, they take them in the one order this section states.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.
