@@ -32,15 +32,16 @@ export function participantValuesOf(participant: SportLeagueParticipantOverviewD
   };
 }
 
-/** The fields whose change is a root admin's correction of what the feed writes. */
-const CORRECTED_FIELDS = ['name', 'nationality'] as const;
+/** The dialog's fields that are a participant's own facts, which a feed writes. */
+const FED_FACT_FIELDS = ['name', 'nationality'] as const;
 
 /**
- * Whether the save corrects what the feed writes (a name or a country): the API then holds it as
- * a root admin's correction, which needs a note saying why.
+ * Whether the save corrects what a feed writes: a changed name or country of a participant the
+ * API says a feed added (`addedBy`). The API holds it as a root admin's correction, which needs a
+ * note saying why; a participant added by hand is written as it is, with no note.
  */
-export function participantSaveCorrects(current: ParticipantValues, values: ParticipantValues): boolean {
-  return CORRECTED_FIELDS.some((key) => values[key] !== current[key]);
+export function participantSaveCorrects(participant: Pick<SportLeagueParticipantOverviewDto, 'addedBy'>, current: ParticipantValues, values: ParticipantValues): boolean {
+  return participant.addedBy === ParticipantAddedBy.FEED && FED_FACT_FIELDS.some((key) => values[key] !== current[key]);
 }
 
 /** A field of the participant itself, as the dialog edits it: everything but the note. */
@@ -57,10 +58,10 @@ export function editableParticipantFields(participant: Pick<SportLeagueParticipa
 }
 
 /** Only the changed fields, so a save never overwrites what a sync wrote since the dialog opened, with the note for a correction. */
-export function participantUpdateBody(current: ParticipantValues, values: ParticipantValues): UpdateParticipantData['body'] {
+export function participantUpdateBody(participant: Pick<SportLeagueParticipantOverviewDto, 'addedBy'>, current: ParticipantValues, values: ParticipantValues): UpdateParticipantData['body'] {
   const changed = (key: keyof ParticipantValues) => values[key] !== current[key];
   return {
-    ...(participantSaveCorrects(current, values) && { note: values.note }),
+    ...(participantSaveCorrects(participant, current, values) && { note: values.note }),
     ...(changed('name') && { name: values.name }),
     ...(changed('shortName') && { shortName: values.shortName }),
     ...(changed('nationality') && { nationality: values.nationality }),

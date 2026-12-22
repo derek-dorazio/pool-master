@@ -219,7 +219,19 @@ export type AdminOverrideSyncEffect =
 export type FactSource =
   | { kind: 'FEED'; providerCode: ProviderCode }
   | { kind: 'ADMIN'; userId: string; note: string }
+  | UnfedFactSource
   | TestDataFactSource;
+
+/**
+ * A root admin writing a fact of a subject no feed writes (#3285): a participant added by hand,
+ * with no provider mapping. Nothing is corrected, so the write needs no note and opens no
+ * override, which could never close. Made only by the owner of whether a feed writes the subject
+ * (`participantAddedByOf` for a participant).
+ */
+export interface UnfedFactSource {
+  kind: 'UNFED';
+  userId: string;
+}
 
 /**
  * A root admin writing a test event's fact through the test-event routes: an event with no feed

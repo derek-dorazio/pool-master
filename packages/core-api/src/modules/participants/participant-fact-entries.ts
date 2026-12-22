@@ -6,8 +6,8 @@
  * until it agrees or the admin removes the override. It replaces the participant edit's silent
  * write over the feed, and it is the one writer of these facts the override actions write through.
  */
-import type { AdminOverrideRepository, ParticipantFactValues, ParticipantRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, unheldFactsWriteOf, type FactSource, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, ParticipantFactValues, ParticipantProviderMappingRepository, ParticipantRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
@@ -31,6 +31,8 @@ export interface ParticipantFactAdmin {
 
 export interface ParticipantFactEntriesDeps {
   participants: Pick<ParticipantRepository, 'findById' | 'writeFacts'>;
+  /** Whether a feed writes the participant: its provider mapping (`participantAddedByOf`). */
+  mappings: Pick<ParticipantProviderMappingRepository, 'findByParticipant'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   now: Clock;
@@ -47,8 +49,9 @@ export class ParticipantFactEntries {
    * Enters the facts the admin sent, each as a correction (or, where the feed states none, a fill),
    * in the caller's unit of work. The participant's row is locked first, before what it holds or
    * which override stands on it is read: a feed's write of the participant waits for the entry, or
-   * the entry for it. A fact sent as it stands is not entered. 404 PARTICIPANT_NOT_FOUND; 422
-   * ADMIN_OVERRIDE_NOTE_REQUIRED without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every fact
+   * the entry for it. A fact sent as it stands is not entered. A participant no feed writes (added
+   * by hand, with no provider mapping) takes the facts as a plain write: no note, no override.
+   * 404 PARTICIPANT_NOT_FOUND; 422 ADMIN_OVERRIDE_NOTE_REQUIRED without a note on a fed participant; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every fact
    * sent is the one the participant already holds, and nothing is written.
    */
   async enter(participantId: string, entry: ParticipantFactEntry, admin: ParticipantFactAdmin): Promise<void> {
@@ -59,6 +62,14 @@ export class ParticipantFactEntries {
     if (participant === null) throw new ParticipantFactEntryError(`Participant not found: ${participantId}`, 'PARTICIPANT_NOT_FOUND', 404);
     const sent = enteredOf(participant, entry);
     if (sent.length === 0) return;
+    const [mapping] = await this.deps.mappings.findByParticipant(participantId);
+    if (participantAddedByOf(mapping ?? null) === ParticipantAddedBy.ADMIN) {
+      // No feed writes a participant added by hand: its facts are the admin's alone, written as
+      // sent, with no note and no override, which nothing could ever close.
+      const changed = sent.filter((each) => !sameAsHeld(each));
+      if (changed.length > 0) await this.writeFacts(participantId, changed.reduce<ParticipantFactValues>((values, each) => ({ ...values, ...columnsOf(each) }), {}), { kind: 'UNFED', userId: admin.userId }, this.deps.now());
+      return;
+    }
     if (admin.note === null) throw new ParticipantFactEntryError('A correction of a participant\'s name, nationality or status needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
     const standing = await this.deps.overrides.standingOverridesOf(sent.map(({ fact }) => ({ fact, subjectId: participantId })));
@@ -92,6 +103,15 @@ function enteredOf(participant: Participant, entry: ParticipantFactEntry): Enter
     ...(entry.nationality !== undefined ? [{ fact: AdminOverrideFact.PARTICIPANT_NATIONALITY, entered: entry.nationality, stored: participant.nationality ?? null } as const] : []),
     ...(entry.status !== undefined ? [{ fact: AdminOverrideFact.PARTICIPANT_STATUS, entered: entry.status, stored: participant.status } as const] : []),
   ];
+}
+
+/** Whether one entered fact is the value the participant already holds, by its fact's own equality. */
+function sameAsHeld(each: Entered): boolean {
+  switch (each.fact) {
+    case AdminOverrideFact.PARTICIPANT_NAME: return each.stored !== null && ADMIN_OVERRIDE_FACT_POLICIES[each.fact].equal(each.entered, each.stored);
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY: return each.stored !== null && ADMIN_OVERRIDE_FACT_POLICIES[each.fact].equal(each.entered, each.stored);
+    case AdminOverrideFact.PARTICIPANT_STATUS: return each.stored !== null && ADMIN_OVERRIDE_FACT_POLICIES[each.fact].equal(each.entered, each.stored);
+  }
 }
 
 /** One fact's entry decided by the one admin-entry decision, against its standing override. */

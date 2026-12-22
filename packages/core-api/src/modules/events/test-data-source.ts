@@ -22,7 +22,7 @@ export async function handFactSourceOf(
   sportEventId: string,
   admin: { userId: string; note: string | null },
   noNoteMessage: string,
-): Promise<Exclude<FactSource, { kind: 'FEED' }>> {
+): Promise<Extract<FactSource, { kind: 'ADMIN' | 'TEST_DATA' }>> {
   const isTest = await sportEvents.isTestEvent(sportEventId);
   if (isTest === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
   const testData = testDataSourceOf(isTest, admin.userId);

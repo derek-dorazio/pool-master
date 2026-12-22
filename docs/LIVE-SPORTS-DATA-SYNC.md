@@ -1503,7 +1503,9 @@ hold it, and a feed's write of the league's participants never waits on them.
 A root admin enters these through the participant's own edit (`updateParticipant`, with a
 `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): each changed value is a correction of the
 fed value, under the participant's row lock, and an edit that changes nothing is 409
-`ADMIN_OVERRIDE_SAME_AS_FEED`. Short name and ranking stay plain edits. No sync can be queued for
+`ADMIN_OVERRIDE_SAME_AS_FEED`. A participant no feed writes (added by hand, with no provider
+mapping: `participantAddedByOf`, the League page's `addedBy`) takes them as a plain write, with no
+note and no override, which nothing could ever close. Short name and ranking stay plain edits. No sync can be queued for
 a participant, so removing a correction writes the feed's value it held at once, where it holds
 one; otherwise the value is left to the feed's next write of the participant, offered only while
 a sync that writes participants is selected for the league.

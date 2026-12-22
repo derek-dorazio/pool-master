@@ -54,12 +54,12 @@ export function LeagueParticipantDialog({
   const current = participantValuesOf(participant);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
-  // A changed name or country is a correction of what the feed writes, held over it, and says why.
-  const corrects = participantSaveCorrects(current, form.watch());
+  // A changed name or country of a participant a feed added is a correction, held over the feed, and says why.
+  const corrects = participantSaveCorrects(participant, current, form.watch());
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: ParticipantValues) => {
-      const response = await updateParticipant({ path: { id: participant.id }, body: participantUpdateBody(current, values) });
+      const response = await updateParticipant({ path: { id: participant.id }, body: participantUpdateBody(participant, current, values) });
       return response.data.participant;
     },
     invalidates: leagueParticipantOverviewReads(sportLeagueId),

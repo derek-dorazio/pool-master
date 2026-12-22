@@ -221,7 +221,7 @@ export function buildParticipantService(adapters: Adapters, deps: { domainEvents
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
 export function buildParticipantFactEntries(adapters: Adapters, now: Clock): ParticipantFactEntries {
-  return new ParticipantFactEntries({ participants: adapters.participants, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), now });
+  return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), now });
 }
 
 export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons'>): LockTimeService {

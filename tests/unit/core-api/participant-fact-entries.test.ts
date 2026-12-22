@@ -5,6 +5,8 @@ import {
   AdminOverrideKind,
   AdminOverrideLockScope,
   ParticipantStatus,
+  ParticipantType,
+  type ParticipantProviderMapping,
   type AdminOverrideScope,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -23,7 +25,10 @@ const ADMIN = { userId: 'admin-1', note: 'The tour\'s player page spells it so.'
 /** Participant 1 as the feed sent it: a name without its Danish letter, of Denmark, active. */
 const FED = buildParticipant({ id: 'participant-1', name: 'Nicolai Hojgaard', firstName: 'Nicolai', lastName: 'Hojgaard', nationality: 'DEN', status: ParticipantStatus.ACTIVE });
 
-function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FED | null } = {}) {
+/** The feed's id for participant 1, which makes it a participant a feed writes. */
+const FEED_MAPPING: ParticipantProviderMapping = { id: 'mapping-1', participantId: 'participant-1', sportLeagueId: 'league-1', participantType: ParticipantType.INDIVIDUAL, providerId: 'provider-1', providerName: 'BALLDONTLIE', externalId: '1001', mappedAt: AT, createdAt: AT, updatedAt: AT };
+
+function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FED | null; byHand?: boolean } = {}) {
   const locked: AdminOverrideScope[] = [];
   const opened: AdminOverrideEntry[] = [];
   const closed = jest.fn(async (..._close: unknown[]) => true);
@@ -38,6 +43,8 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
   });
   const service = new ParticipantFactEntries({
     participants: { findById: jest.fn(async () => (options.stored === undefined ? FED : options.stored)), writeFacts },
+    // The feed's mapping of the participant; none for one added by hand.
+    mappings: { findByParticipant: jest.fn(async () => (options.byHand === true ? [] : [FEED_MAPPING])) },
     overrides: { standingOverridesOf },
     entries,
     now: () => AT,
@@ -94,5 +101,17 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
     await expect(missing.service.enter('participant-gone', { nationality: 'SWE' }, ADMIN)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(locked).toHaveLength(2);
     expect(writeFacts).not.toHaveBeenCalled();
+  });
+
+  it('writes a participant added by hand as sent, with no note and no override, as the admin\'s own and not a correction', async () => {
+    const { service, locked, opened, writeFacts } = setup({ byHand: true });
+
+    await service.enter('participant-1', { name: 'Nicolai Højgaard', lastName: 'Højgaard', nationality: 'DEN' }, { userId: 'admin-1', note: null });
+
+    expect(locked).toHaveLength(1);
+    expect(writeFacts.mock.calls.map(([write]) => [write.values, write.enterableFacts.source])).toEqual([
+      [{ name: 'Nicolai Højgaard', firstName: 'Nicolai', lastName: 'Højgaard' }, { kind: 'UNFED', userId: 'admin-1' }],
+    ]);
+    expect(opened).toEqual([]);
   });
 });

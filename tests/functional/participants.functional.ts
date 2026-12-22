@@ -22,6 +22,14 @@ const createdParticipantIds: string[] = [];
 const createdSportLeagueIds: string[] = [];
 
 /** A golf tour of the run's own, which each participant here belongs to (#1853). */
+/** A golf league of the test's own, synced from BALLDONTLIE's PGA TOUR: a participant made with a feed id is one a feed writes. */
+async function syncedGolfTourId(): Promise<string> {
+  const { id } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `FAPI Synced Tour ${randomUUID()}` });
+  createdSportLeagueIds.push(id);
+  await syncLeagueTo(getFunctionalPrisma(), id, 'pga');
+  return id;
+}
+
 async function golfTourId(): Promise<string> {
   const database = getFunctionalPrisma();
   const sport = await database.sport.upsert({
@@ -77,8 +85,8 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().participant.count({ where: { name: 'Should Not Exist' } })).resolves.toBe(0);
   });
 
-  it('lets a root admin create a participant, then correct its name with a note, opening a standing correction in the admin\'s name (#3285)', async () => {
-    const sportLeagueId = await golfTourId();
+  it('lets a root admin create a participant with its feed id, then correct its name with a note, opening a standing correction in the admin\'s name (#3285)', async () => {
+    const sportLeagueId = await syncedGolfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Write Root Admin' });
     await promoteToRootAdmin(admin);
     const name = `FAPI Created ${randomUUID()}`;
@@ -86,7 +94,7 @@ describe('SDK Functional: Participants', () => {
     const created = await createParticipant({
       throwOnError: false,
       client: admin.client,
-      body: { sportLeagueId, name, participantType: 'INDIVIDUAL' },
+      body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` },
     });
     expect(created.response?.status).toBe(201);
     const participantId = created.data?.participant.id as string;
@@ -106,12 +114,12 @@ describe('SDK Functional: Participants', () => {
     ]);
   });
 
-  it('refuses a root admin\'s correction of a participant\'s name, nationality or status with no note with 422, and one that changes nothing with 409, writing nothing either time (#3285)', async () => {
-    const sportLeagueId = await golfTourId();
+  it('refuses a root admin\'s correction of a fed participant\'s name, nationality or status with no note with 422, and one that changes nothing with 409, writing nothing either time (#3285)', async () => {
+    const sportLeagueId = await syncedGolfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Correction Root Admin' });
     await promoteToRootAdmin(admin);
     const name = `FAPI Correct ${randomUUID()}`;
-    const created = await createParticipant({ client: admin.client, body: { sportLeagueId, name, participantType: 'INDIVIDUAL' } });
+    const created = await createParticipant({ client: admin.client, body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` } });
     const participantId = created.data.participant.id;
     createdParticipantIds.push(participantId);
     const update = (body: { name?: string; nationality?: string; status?: 'ACTIVE' | 'INACTIVE'; note?: string }) => updateParticipant({ throwOnError: false, client: admin.client, path: { id: participantId }, body });

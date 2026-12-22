@@ -64,14 +64,14 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.PARTICIPANT_STATUS]: ParticipantStatus;
 }
 
+/** The parts of a participant's name, each compared on its own (#3285). */
+const PARTICIPANT_NAME_PARTS = ['name', 'firstName', 'lastName'] as const;
+
 /**
  * A participant's name as one value (#3285): the name it is shown by, and its first and last
  * names where it has them (a player; a team has none). One fact, so a correction never leaves the
  * feed's first and last names disagreeing with the corrected name.
  */
-/** The parts of a participant's name, each compared on its own (#3285). */
-const PARTICIPANT_NAME_PARTS = ['name', 'firstName', 'lastName'] as const;
-
 export interface ParticipantName {
   name: string;
   firstName: string | null;
