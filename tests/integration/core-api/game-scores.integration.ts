@@ -905,6 +905,16 @@ describe('game scores from a provider', () => {
   });
 });
 
+describe('an event\'s called-off rounds (#3359)', () => {
+  it('answers no called-off round for a bracket event whose matches are cancelled: only a FIELD round is called off', async () => {
+    const { event } = await linkedBracket();
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: event.id, match: { sportEventRound: { roundNumber: 1 } } }, data: { status: MatchStatus.CANCELLED } });
+    await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, data: { status: MatchStatus.CANCELLED } });
+
+    await expect(integrationAdapters().fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+  });
+});
+
 describe('period scores from the feed (#2476)', () => {
   /**
    * A bracket whose slots play four quarters (#2047), as a football or women's basketball game does:

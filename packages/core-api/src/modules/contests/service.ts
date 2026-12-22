@@ -39,6 +39,7 @@ import type {
   ContestLeaderboardSnapshotKey,
   ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
+  FieldGameRepository,
   GamePlayerScoreRepository,
   PollRankReader,
 } from '@poolmaster/shared/db';
@@ -269,6 +270,8 @@ export interface ContestServiceDeps {
   eventParticipants: EventFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
+  /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
+  fieldGames: Pick<FieldGameRepository, 'findCalledOffRounds'>;
   /** The set each event of a tiered or budget contest picks from (#2044), and its picks' tiers and prices in it (#3140). */
   tiers: Pick<SportEventTierService, 'tierSetSlots' | 'pickValuesForSportEvents'>;
   /** The league's plan caps (#947): how many entries a contest may hold. */

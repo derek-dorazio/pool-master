@@ -1073,6 +1073,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.click(await screen.findByTestId('contest-format-BRACKET'));
     await waitFor(() => expect(screen.getByTestId('contest-event-bb-1')).toBeChecked());
     await submitOnceReady();
+    // The request going out, then its refusal showing, each waited for apart, so a failure names
+    // which of the two never came (#3533).
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
 
     expect(await screen.findByText('This event has already started, so a contest can no longer be made on it.')).toBeInTheDocument();
   });
