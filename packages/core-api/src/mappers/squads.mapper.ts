@@ -38,7 +38,7 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
     leagueId: squad.leagueId,
     name: squad.name,
     iconKey: squad.iconKey,
-    isActive: squad.isActive,
+    status: squad.status,
     memberCount: squad.members.filter(({ membership }) => membership.status === SquadMembershipStatus.ACTIVE).length,
     createdAt: squad.createdAt.toISOString(),
     updatedAt: squad.updatedAt.toISOString(),

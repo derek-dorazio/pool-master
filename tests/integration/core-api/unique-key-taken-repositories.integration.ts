@@ -26,7 +26,7 @@ import {
   createTestUser,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache, asWriteRoute } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
@@ -90,7 +90,7 @@ describe('a repository create that meets a held unique key', () => {
   it('PrismaSquadRepository names SQUAD_NAME for a name a team in the league holds', async () => {
     const { league: held, commissioner } = await league();
     const squads = new PrismaSquadRepository(getPrisma(), rowLocksOver(getPrisma()));
-    const team = { leagueId: held.id, createdBy: commissioner.user.id, name: 'Held Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true };
+    const team = { leagueId: held.id, createdBy: commissioner.user.id, name: 'Held Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD };
     await squads.create(team);
 
     await expect(keyLostBy(() => squads.create(team))).resolves.toBe(UniqueKey.SQUAD_NAME);
@@ -100,9 +100,10 @@ describe('a repository create that meets a held unique key', () => {
     const { league: held, commissioner } = await league();
     const squads = new PrismaSquadRepository(getPrisma(), rowLocksOver(getPrisma()));
     const [first, second] = await Promise.all(['First Team', 'Second Team'].map((name) =>
-      squads.create({ leagueId: held.id, createdBy: commissioner.user.id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true })));
-    const seats = new PrismaSquadMembershipRepository(getPrisma());
-    const seat = (squadId: string) => seats.create({ squadId, leagueId: held.id, userId: commissioner.user.id, joinedAt: new Date() });
+      squads.create({ leagueId: held.id, createdBy: commissioner.user.id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD })));
+    const seats = new PrismaSquadMembershipRepository(getPrisma(), rowLocksOver(getPrisma()));
+    // In a unit of work, where the team's row lock the seat takes holds (#3024).
+    const seat = (squadId: string) => asWriteRoute(() => seats.create({ squadId, leagueId: held.id, userId: commissioner.user.id, joinedAt: new Date() }));
     await seat(first.id);
 
     await expect(keyLostBy(() => seat(second.id))).resolves.toBe(UniqueKey.SQUAD_MEMBERSHIP);
