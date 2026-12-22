@@ -146,12 +146,12 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     };
   }
 
-  async lockLeagueAndEnteredTeams(contestId: string): Promise<void> {
+  async lockLeagueAndEnteredTeams(contestId: string): Promise<boolean> {
     // The contest's league and entered teams, read just before their locks (a contest being settled
     // takes no new entries).
     const contest = await this.prisma.contest.findUnique({ where: { id: contestId }, select: { leagueId: true, entries: { select: { squadId: true } } } });
-    if (contest === null) return;
-    await this.locks.leagueAndTeams(contest.leagueId, [...new Set(contest.entries.map((entry) => entry.squadId))]);
+    if (contest === null) return false;
+    return this.locks.leagueAndTeams(contest.leagueId, [...new Set(contest.entries.map((entry) => entry.squadId))]);
   }
 
   /** Refused once the contest is drawn or full, or the team is gone; waits for a draw being recorded (#644). */

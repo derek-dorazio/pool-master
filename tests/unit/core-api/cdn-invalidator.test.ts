@@ -8,6 +8,7 @@ import {
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger, loggedEntries } from '../../support/fake-logger';
+import { insideUnitOfWork } from '../../support/unit-of-work';
 
 // #1181 — what an admin save asks CloudFront to clear, and when. The AWS client is a stand-in
 // that records each CreateInvalidation it is sent.
@@ -55,6 +56,17 @@ describe('CloudFrontInvalidator', () => {
     const batch = expectDefined(client.commands[0], 'the invalidation').input;
     expect(batch.DistributionId).toBe('E2EXAMPLE');
     expect(batch.InvalidationBatch?.Paths?.Quantity).toBe(3);
+  });
+
+  it('asked inside a unit of work, sends once the unit commits, from outside it, so the call out is not refused (#3005)', async () => {
+    const client = new RecordingCloudFront();
+    const logger = fakeLogger();
+    const cdn = invalidator(client, logger);
+
+    await insideUnitOfWork(async () => { cdn.invalidate([PublicReadPath.PLANS]); });
+    await jest.advanceTimersByTimeAsync(5_000);
+
+    expect({ sent: client.paths(), errors: logger.error.mock.calls.length }).toEqual({ sent: [[PublicReadPath.PLANS]], errors: 0 });
   });
 
   it('sends the same paths again 35 seconds later, once every task has caught up with the save', async () => {

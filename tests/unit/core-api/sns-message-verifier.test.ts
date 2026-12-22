@@ -1,5 +1,7 @@
 import { isSnsUrl, SnsMessageVerifier } from '../../../packages/core-api/src/modules/email';
 import { snsSigner } from '../../support/sns-messages';
+import { visitSubscribeUrl } from '../../../packages/core-api/src/modules/email/email-events-routes';
+import { insideUnitOfWork } from '../../support/unit-of-work';
 
 describe('SNS message verifier', () => {
   it('accepts a notification and a subscription confirmation signed with the certificate at an SNS URL, under SHA256 and SHA1', async () => {
@@ -17,6 +19,16 @@ describe('SNS message verifier', () => {
     ]);
 
     expect(results).toEqual([true, true, true]);
+  });
+
+  it('refuses to fetch a certificate inside a unit of work (#3005), as a defect rather than a bad signature', async () => {
+    const signer = snsSigner();
+    const fetchCertificate = jest.fn(signer.fetchCertificate);
+    const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate });
+
+    await expect(insideUnitOfWork(() => verifier.verify(signer.sign({ Type: 'Notification', Message: '{}' }))))
+      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'sns.fetchCertificate' });
+    expect(fetchCertificate).not.toHaveBeenCalled();
   });
 
   it('refuses a message whose signed fields were changed after signing', async () => {
@@ -94,5 +106,24 @@ describe('SNS message verifier', () => {
     expect(isSnsUrl('https://sqs.eu-west-1.amazonaws.com/')).toBe(false);
     expect(isSnsUrl('https://sns.eu-west-1.amazonaws.com/cert.pem', '.pem')).toBe(true);
     expect(isSnsUrl('https://sns.eu-west-1.amazonaws.com/cert', '.pem')).toBe(false);
+  });
+});
+
+describe('SNS subscription confirmation', () => {
+  const subscribeUrl = 'https://sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription&Token=abc';
+
+  it('refuses to visit the subscribe URL inside a unit of work before the fetch starts (#3005), and visits it once outside one', async () => {
+    const fetchUrl = jest.fn<Promise<Response>, Parameters<typeof fetch>>(() => Promise.resolve(new Response(null, { status: 200 })));
+
+    await expect(insideUnitOfWork(() => visitSubscribeUrl(subscribeUrl, fetchUrl)))
+      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'sns.confirmSubscription' });
+    expect(fetchUrl).not.toHaveBeenCalled();
+
+    await visitSubscribeUrl(subscribeUrl, fetchUrl);
+    expect(fetchUrl.mock.calls.map(([url]) => url)).toEqual([subscribeUrl]);
+  });
+
+  it('fails a confirmation SNS answers with an error status', async () => {
+    await expect(visitSubscribeUrl(subscribeUrl, () => Promise.resolve(new Response(null, { status: 403 })))).rejects.toThrow(/answered 403/);
   });
 });

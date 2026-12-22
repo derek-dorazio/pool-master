@@ -16,6 +16,7 @@ import {
 } from '../../../packages/core-api/src/modules/email';
 import { TRANSPORT_SEND_LIMIT_MS } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { fakeLogger } from '../../support/fake-logger';
+import { insideUnitOfWork } from '../../support/unit-of-work';
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type Mail from 'nodemailer/lib/mailer';
@@ -377,6 +378,22 @@ describe('SMTP mail delivery provider', () => {
       { action: 'mailDelivery.smtp.send.success', data: { toCount: 1, templateKey: 'LEAGUE_MEMBER_INVITE', leagueId: null, contestId: 'contest-1', entryId: 'entry-1', invitationId: null, messageId: '<smtp-1@mailpit>' } },
       expect.any(String),
     );
+  });
+
+  it('refuses an SMTP send inside a unit of work before the transport is touched (#3005)', async () => {
+    const { transport, sendMail } = smtpTransport(async () => sentInfo('<smtp-1@mailpit>'));
+    const provider = new SmtpMailDeliveryProvider(smtp, transport);
+
+    await expect(insideUnitOfWork(() => provider.send(message))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'smtp.sendMail' });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('refuses an SES send inside a unit of work before the client is touched (#3005)', async () => {
+    const send = jest.fn(() => Promise.resolve({ MessageId: 'ses-message-1', $metadata: {} }));
+    const provider = new SesMailDeliveryProvider({ provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } }, { send });
+
+    await expect(insideUnitOfWork(() => provider.send(message, NOT_CUT_OFF))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'ses.sendEmail' });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('answers no message id when the server gives none, and no headers on an email a member cannot turn off', async () => {

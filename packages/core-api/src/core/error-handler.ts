@@ -1,17 +1,19 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto/errors.dto';
 import { buildRequestLogBindings } from './logger';
-import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
+import { isApiErrorCode, isDetailedErrorCode, type ApiErrorCode, type ErrorDetailsArgs } from '@poolmaster/contract';
 
 /**
  * What the handler receives: Fastify's own errors carry `code`, `statusCode` and `validation`, and
  * domain errors carry their own `code` and, where they have one, `statusCode` (the not-found errors
- * declare 404). The handler reads those fields and never the error's class name.
+ * declare 404), and an error of a code that carries details (`ApiErrorDetailsByCode`, #3557) its
+ * `details`. The handler reads those fields and never the error's class name.
  */
 export type ErrorLike = Error & {
   code?: string;
   statusCode?: number;
   validation?: unknown;
+  details?: unknown;
 };
 
 function inferStatusCode(error: ErrorLike): number {
@@ -60,13 +62,22 @@ export function createErrorEnvelope(
   };
 }
 
+/**
+ * What a refusal's `details` carry: a 400's validation issues, or the typed details of a code that
+ * has them (`ApiErrorDetailsByCode`, #3557) on a 4xx. Any other error's details stay in the log.
+ */
+function inferErrorDetails(error: ErrorLike, statusCode: number, code: string): unknown {
+  if (statusCode === 400) return error.validation;
+  return statusCode < 500 && isDetailedErrorCode(code) ? error.details : undefined;
+}
+
 export function createErrorEnvelopeFromError(error: ErrorLike): ErrorEnvelope {
   const statusCode = inferStatusCode(error);
-  const details = statusCode === 400 ? error.validation : undefined;
+  const code = inferErrorCode(error, statusCode);
   return createErrorEnvelope(
-    inferErrorCode(error, statusCode),
+    code,
     inferErrorMessage(error, statusCode),
-    details,
+    inferErrorDetails(error, statusCode, code),
   );
 }
 
@@ -74,21 +85,35 @@ export function createErrorEnvelopeFromError(error: ErrorLike): ErrorEnvelope {
  * A refused request's Zod issues as a 400's `details`: where each points and what it says, so a
  * form shows a check the published schema cannot carry (a refine across fields) on its field.
  */
-export function issueDetails(error: { issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }> }): Array<{ path: Array<string | number>; message: string }> {
+function issueDetails(error: { issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }> }): Array<{ path: Array<string | number>; message: string }> {
   return error.issues.map(({ path, message }) => ({
     path: path.map((segment) => (typeof segment === 'number' ? segment : String(segment))),
     message,
   }));
 }
 
-export function sendError(
+/**
+ * Sends a refusal a route words itself. A code that carries details (`ApiErrorDetailsByCode`,
+ * #3557) is sent with them, typed by the code; any other code with none.
+ */
+export function sendError<C extends ApiErrorCode>(
   reply: FastifyReply,
   statusCode: number,
+  code: C,
+  message: string,
+  ...details: ErrorDetailsArgs<C>
+) {
+  return reply.status(statusCode).send(createErrorEnvelope(code, message, details[0]));
+}
+
+/** Sends a 400 a route's own parse refused, with the parse's issues as its `details` (`issueDetails`). */
+export function sendValidationIssues(
+  reply: FastifyReply,
   code: ApiErrorCode,
   message: string,
-  details?: unknown,
+  error: Parameters<typeof issueDetails>[0],
 ) {
-  return reply.status(statusCode).send(createErrorEnvelope(code, message, details));
+  return reply.status(400).send(createErrorEnvelope(code, message, issueDetails(error)));
 }
 
 export function globalErrorHandler(

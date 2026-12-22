@@ -90,7 +90,7 @@ async function settleableContestInInactiveLeague() {
 }
 
 describe('A contest\'s settlement and the delete of its inactive league, at the same moment (#3556)', () => {
-  it('deletes the league with its contest and teams, never a deadlock, when the delete waits for the contest first and the settlement behind it', async () => {
+  it('deletes the league with its contest and teams, and the settlement behind it answers nothing settled without failing, when the delete waits for the contest first (#3574)', async () => {
     const { league, teams, contest, owner } = await settleableContestInInactiveLeague();
     // Another writer holds the contest, so both make every read they make before it.
     const holder = holdContestLocks(getPrisma(), [contest.id]);
@@ -104,7 +104,8 @@ describe('A contest\'s settlement and the delete of its inactive league, at the 
     const [deleteOutcome, settleOutcome] = await Promise.allSettled([deletion, settled]);
 
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
-    expect(settleOutcome.status === 'rejected' ? String(settleOutcome.reason) : '').not.toMatch(/deadlock/i);
+    // The contest went with the league while the settlement waited: nothing was left to settle.
+    expect(settleOutcome).toMatchObject({ status: 'fulfilled', value: { contestId: contest.id, slotsSettled: 0, standingsUpserted: 0 } });
     await expect(getPrisma().league.findUnique({ where: { id: league.id }, select: { id: true } })).resolves.toBeNull();
     await expect(getPrisma().squad.count({ where: { id: { in: teams.map((team) => team.id) } } })).resolves.toBe(0);
     await expect(getPrisma().contest.findUnique({ where: { id: contest.id }, select: { id: true } })).resolves.toBeNull();

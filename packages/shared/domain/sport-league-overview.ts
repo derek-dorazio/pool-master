@@ -2,7 +2,7 @@
  * The root admin's Sports page (#1847): one row per sport league with what is healthy, what needs
  * attention and when it plays. Read whole, never paged.
  */
-import type { AutoReleaseCheckOutcome, EventNameFields, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, Sport, SportLeagueIssueTargetType, SportLeagueIssueType, SportLeagueSyncHealth } from '@poolmaster/contract';
+import type { AutoReleaseCheckOutcome, EventNameFields, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, Sport, SportLeagueIssueTargetType, SportLeagueIssueType, SportLeagueSyncHealth, StartPrecision } from '@poolmaster/contract';
 
 /**
  * A sport event's latest automatic release check (#1847): when the release job judged it, whether
@@ -91,5 +91,7 @@ export interface SportLeagueOverview {
   issueCount: number;
   season: SeasonSpan | null;
   nextEventStartsAt: Date | null;
+  /** How precise `nextEventStartsAt` is (#3599): DATE for a day only, stored at its 00:00 UTC; null exactly when it is. */
+  nextEventStartsAtPrecision: StartPrecision | null;
   eventCount: number;
 }
