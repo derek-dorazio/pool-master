@@ -182,26 +182,6 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
     handler: handler.deleteSquad,
   });
 
-  fastify.post('/:squadId/members', {
-    ...writingSquadMember,
-    schema: {
-      tags: ['Squads'],
-      summary: 'Add or reactivate a squad owner',
-      description:
-        'Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
-      operationId: 'addSquadOwner',
-      body: schemaRef('AddSquadMemberRequest'),
-      response: {
-        201: schemaRef('SquadMembershipResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    handler: handler.addOwner,
-  });
-
   fastify.delete('/:squadId/members/:userId', {
     ...writingSquadMember,
     schema: {

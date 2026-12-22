@@ -4,7 +4,6 @@ import type {
   ContestEntryStandingRepository,
   LeagueMembershipRepository,
   MembershipTransaction,
-  MembershipRepositories,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
@@ -14,8 +13,6 @@ import {
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
-  type Squad,
-  type SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
@@ -266,114 +263,6 @@ export class SquadService {
       data: { leagueId, squadId, userId },
     }, 'Inactivated squad');
     return squadDto;
-  }
-
-  async addOwner(
-    leagueId: string,
-    squadId: string,
-    actor: SquadActor,
-    targetUserId: string,
-  ): Promise<SquadMembershipDto> {
-    const actorUserId = actor.userId;
-    this.logger?.debug({
-      action: 'squad.addOwner.enter',
-      data: { leagueId, squadId, actorUserId, targetUserId },
-    }, 'Adding squad owner');
-    const squad = await this.requireLeagueScopedSquad(leagueId, squadId);
-
-    // One transaction, behind the league's membership lock, which every league membership write
-    // takes (#3503): the target's membership is read fresh behind it, so a member who left the
-    // league a moment ago, on this task or another, is refused rather than seated again, and a
-    // leave sent after this waits and then ends the seat this wrote.
-    const seatOrAnswer = () => this.membershipTransaction.run(async (repos) => {
-      await repos.leagueMemberships.lockLeague(leagueId);
-      await this.requireActiveLeagueMembership(repos.leagueMemberships, leagueId, targetUserId);
-      const existing = await repos.squadMemberships.findByLeagueAndUser(leagueId, targetUserId);
-      if (existing) return this.answerExistingSeat(repos, squad, existing, actorUserId);
-      const created = await seatOwner({
-        leagueId,
-        squadId,
-        userId: targetUserId,
-        now: this.now(),
-        existingSeat: null,
-        ifTeamInactive: 'ACTIVATE',
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
-      });
-      // A new seat is never lost to a guarded move: only a moved seat can be.
-      if (!created) throw new Error(`Seating ${targetUserId} on squad ${squadId} answered no seat.`);
-      this.logger?.info({
-        action: 'squad.addOwner.success',
-        data: { leagueId, squadId, actorUserId, targetUserId },
-      }, 'Added squad owner');
-      return created;
-    });
-    const seat = await seatOrAnswer().catch(async (error: unknown) => {
-      if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
-      // The same add sent at the same moment seated them first (#2869). Once a seat can be read,
-      // one more run finds it and answers exactly as a repeat does; with none, nothing is retried.
-      if (!(await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId))) throw error;
-      return seatOrAnswer();
-    });
-    return this.loadSquadMembershipDto(seat);
-  }
-
-  /**
-   * Adding an owner who already has a seat in the league: a seat on another team is refused, an
-   * active seat on this team is the answer as it stands, and an inactive one is reactivated with
-   * its team.
-   */
-  private async answerExistingSeat(
-    repos: Pick<MembershipRepositories, 'squads' | 'squadMemberships'>,
-    squad: Squad,
-    existing: SquadMembership,
-    actorUserId: string,
-  ): Promise<SquadMembership> {
-    const { leagueId, id: squadId } = squad;
-    const targetUserId = existing.userId;
-    if (existing.squadId !== squadId) {
-      this.logger?.warn({
-        action: 'squad.addOwner.conflict',
-        data: { leagueId, squadId, actorUserId, targetUserId, existingSquadId: existing.squadId },
-      }, 'Cannot add owner who already belongs to another squad');
-      throw new SquadOperationError(
-        'That user is already a member of this league',
-        'SQUAD_MEMBERSHIP_CONFLICT',
-      );
-    }
-
-    if (existing.status === SquadMembershipStatus.ACTIVE) {
-      this.logger?.info({
-        action: 'squad.addOwner.alreadyActive',
-        data: { leagueId, squadId, actorUserId, targetUserId },
-      }, 'Owner already active in squad');
-      return existing;
-    }
-
-    // Only while still INACTIVE: of the same owner added twice at once, the second finds them
-    // seated and answers as an add of an active owner does.
-    const reactivated = await seatOwner({
-      leagueId,
-      squadId,
-      userId: targetUserId,
-      now: this.now(),
-      existingSeat: existing,
-      ifTeamInactive: 'ACTIVATE',
-      squadRepo: repos.squads,
-      squadMembershipRepo: repos.squadMemberships,
-    });
-    if (!reactivated) {
-      const current = await repos.squadMemberships.findBySquadAndUser(squadId, targetUserId);
-      if (current?.status !== SquadMembershipStatus.ACTIVE) {
-        throw new Error(`Squad membership ${existing.id} is neither INACTIVE nor ACTIVE after a reactivation lost.`);
-      }
-      return current;
-    }
-    this.logger?.info({
-      action: 'squad.addOwner.reactivated',
-      data: { leagueId, squadId, actorUserId, targetUserId },
-    }, 'Reactivated historical squad owner');
-    return reactivated;
   }
 
   async removeOwner(
