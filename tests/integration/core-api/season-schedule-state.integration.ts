@@ -4,16 +4,21 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  BackgroundJobType,
+  ProviderCode,
   SeasonScheduleState,
   SeasonSlotStatus,
   Sport,
 } from '@poolmaster/shared/domain';
 import { zErrorEnvelope, zSeasonScheduleStateResponse, zSetSeasonScheduleStateResponse, zStandingAdminOverridesResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
+import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
+import { systemJobRequests } from '../../support/failed-jobs';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testSlotIdIn } from '../../support/test-slots';
@@ -173,6 +178,56 @@ describe('PrismaSportLeagueSeasonRepository schedule reads (#2644)', () => {
 
     expect(new Map(states)).toEqual(new Map([[stated.sportLeagueSeasonId, SeasonScheduleState.COMPLETE], [unstated.sportLeagueSeasonId, null]]));
     await expect(integrationAdapters().sportLeagueSeasons.findScheduleStates([])).resolves.toEqual(new Map());
+  });
+});
+
+describe('PrismaSportLeagueSeasonRepository.writeScheduleState (#2644)', () => {
+  it('[leaves-others] writes the Season\'s state, closes the standing override the feed\'s value replaces and queues the jobs, in one write, leaving another Season unstated', async () => {
+    const { sportLeagueId, sportLeagueSeasonId, admin } = await seasonWithCup();
+    const other = await seasonWithCup();
+    const override = await getPrisma().adminOverride.create({
+      data: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, sportLeagueSeasonId, enteredByUserId: admin.user.id, enteredAt: new Date(), note: NOTE },
+      select: { id: true },
+    });
+    const at = new Date();
+    const crown = systemJobRequests(getAppPrisma()).request(
+      BackgroundJobType.CROWN_DUE_CUPS,
+      { of: CrownDueCupsOf.SEASON, sportLeagueId, sportLeagueSeasonId },
+      { dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.SEASON}:${sportLeagueSeasonId}` },
+    );
+
+    await integrationAdapters().sportLeagueSeasons.writeScheduleState({
+      sportLeagueSeasonId,
+      scheduleState: SeasonScheduleState.COMPLETE,
+      enterableFacts: {
+        source: { kind: 'FEED', providerCode: ProviderCode.POOLMASTER },
+        at,
+        overrideEffects: [{ overrideId: override.id, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_AGREED, closedValue: null }],
+      },
+    }, [crown]);
+
+    const seasons = await getPrisma().sportLeagueSeason.findMany({ where: { id: { in: [sportLeagueSeasonId, other.sportLeagueSeasonId] } }, select: { id: true, scheduleState: true } });
+    expect(new Map(seasons.map((season) => [season.id, season.scheduleState]))).toEqual(new Map([[sportLeagueSeasonId, SeasonScheduleState.COMPLETE], [other.sportLeagueSeasonId, null]]));
+    await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, closeReason: true } })).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED });
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CROWN_DUE_CUPS, dedupeKey: crown.dedupeKey } })).resolves.toBe(1);
+  });
+});
+
+describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#2644)', () => {
+  it('reads the league\'s standing Season override named by its Season, leaving out another league\'s', async () => {
+    const { sportLeagueId, sportLeagueSeasonId, admin } = await seasonWithCup();
+    const other = await seasonWithCup();
+    const row = (seasonId: string) => ({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, sportLeagueSeasonId: seasonId, enteredByUserId: admin.user.id, enteredAt: new Date(), note: NOTE });
+    const mine = await getPrisma().adminOverride.create({ data: row(sportLeagueSeasonId), select: { id: true } });
+    await getPrisma().adminOverride.create({ data: row(other.sportLeagueSeasonId) });
+    const { name } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { name: true } });
+
+    const standing = await integrationAdapters().adminOverrides.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SCHEDULE_STATE]);
+
+    expect(standing.map(({ id, named }) => ({ id, named }))).toEqual([{
+      id: mine.id,
+      named: { subject: AdminOverrideSubject.SEASON, sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonName: name },
+    }]);
   });
 });
 
