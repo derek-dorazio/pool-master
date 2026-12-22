@@ -18,6 +18,7 @@ import {
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
+  drainBackgroundJobs,
   getApp,
   getPrisma,
   setupIntegrationTests,
@@ -63,6 +64,10 @@ async function teamWithFormerCoOwner(name: string) {
   const { squadId } = await getPrisma().squadMembership.findFirstOrThrow({ where: { leagueId, userId: u1.user.id } });
   expect((await inviteOwner(u1, leagueId, squadId, u2.user.email)).statusCode).toBe(201);
   expect((await leave(u2, leagueId)).statusCode).toBe(200);
+  // The joins' at-once emails are jobs (#3446) whose outbox rows take a key-share lock on the
+  // league: run them now, so none is still waiting behind a test's held league row and counted
+  // as one of the writers it waits for.
+  await drainBackgroundJobs();
   return { commissioner, u1, u2, leagueId, squadId, inviteCode: link.inviteCode };
 }
 

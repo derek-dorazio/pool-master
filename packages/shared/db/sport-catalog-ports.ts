@@ -90,7 +90,8 @@ export interface SportLeagueFilters {
   sportId?: string;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+/** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -152,6 +153,12 @@ export interface SportLeagueRepository {
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /**
+   * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
+   * switch, not a lifecycle: nothing else moves it and nothing follows a move
+   * (`rules/domain-model-conventions-rules.md` §1 *Lifecycle*).
+   */
+  setActive(id: string, isActive: boolean): Promise<SportLeague>;
   /**
    * Writes which provider league each of `write.syncKinds` reads (#3288), in one transaction: the
    * mapping is made when missing, and each kind's row names it, or goes with a null provider league.
@@ -1762,8 +1769,23 @@ export interface ClutchCardOfferingReader {
   /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
   findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
   /**
-   * Of those asked about, each league that offers it, with the scoring profile its player picks
-   * are scored by (its `platformScoringProfileId`), which a new Clutch Card copies; one read.
+   * A new player-pick contest's check (#3520): holds the league's row `FOR SHARE` in the caller's
+   * unit of work, then answers, when the league offers the Clutch Card, the scoring profile its
+   * player picks are scored by (its `platformScoringProfileId`), which the contest copies; else null. The hold keeps a profile edit (`holdUnfinishedPlayerPickContests`) waiting until the
+   * contest is in, so the edit sees it.
    */
-  findOfferedScoringProfileIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
+  holdOfferedScoringProfileId(sportLeagueId: string): Promise<string | null>;
+  /**
+   * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
+   * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
+   * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
+   * edit, and then reads the league as the edit left it.
+   */
+  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+}
+
+/** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */
+export interface UnfinishedPlayerPickContest {
+  id: string;
+  name: string;
 }

@@ -986,7 +986,9 @@ synced leagues' unfinished linked Games that started before the wait (`findOverd
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
 stays so, and on every run resolves the Provider's other `GAME_OVERDUE` findings, since their Games
 are no longer overdue. The Sports page counts them under Findings; there is no event-level Overdue
-chip.
+chip. A Game's start here is its kickoff (`gameKickoffOf`: Game 1's is its Match's, which the game
+slate keeps current, #2947), never Game 1's own column. The scores window (`gameInPlayWhere`) and
+the rating window's order read the same kickoff.
 
 **Postponed with no new date (#2013).** Only the feed postpones a Game: the scores writer marks it
 `POSTPONED` when its provider says so. A feed that leaves the Game out, a scores job the provider

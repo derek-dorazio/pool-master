@@ -720,6 +720,8 @@ export class InMemoryContestWorld {
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
           && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
       create: async (input, limits) => {
+        // The adapter answers squadGone for a team deleted before it took the team's row (#3532).
+        if (!this.squads.has(input.squadId)) return { status: 'squadGone' };
         // The adapter refuses an entry once the contest is drawn, or holds its plan's entries.
         if (this.contests.get(input.contestId)?.drawnAt !== undefined) return { status: 'contestDrawn' };
         // The cap comes from the contest's highest expansion, read under the contest's lock (#980).

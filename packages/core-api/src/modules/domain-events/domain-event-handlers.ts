@@ -52,6 +52,7 @@ import { scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-pla
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
 import { sendYearInReviewHandler } from '../history/year-review-job-requests';
+import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
@@ -122,4 +123,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
   // A closed year's review goes out by itself (#2666): no commissioner sends it.
   [DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED]: [sendYearInReviewHandler],
+  // A join's commissioners hear of it at once, if it is one of the day's first three (#3446).
+  [DomainEventType.LEAGUE_MEMBER_JOINED]: [tellMemberJoinedHandler],
 } as const satisfies DomainEventHandlerMap;

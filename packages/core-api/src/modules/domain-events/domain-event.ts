@@ -124,6 +124,11 @@ export const DomainEventType = {
    * closed year whose standings are stored later is not one.
    */
   LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: 'LEAGUE_CHAMPIONSHIP_YEAR_CLOSED',
+  /**
+   * Someone joined a league (#3446): their membership was made or made active again, by accepting a
+   * league invitation or by being seated as a team's co-owner. Said by the join's transaction.
+   */
+  LEAGUE_MEMBER_JOINED: 'LEAGUE_MEMBER_JOINED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -368,8 +373,15 @@ export interface LeagueChampionshipYearClosed {
   championshipYear: number;
 }
 
+export interface LeagueMemberJoined {
+  type: typeof DomainEventType.LEAGUE_MEMBER_JOINED;
+  leagueId: string;
+  /** The joiner: one membership per person per league, so the two name it. */
+  userId: string;
+}
+
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

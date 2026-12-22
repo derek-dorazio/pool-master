@@ -1,10 +1,10 @@
 import { expect } from '@jest/globals';
-import { ContestType, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
+import { CLUTCH_CARD_STATS_SYNC, ContestType, editTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
 
 // Which leagues offer the Clutch Card (#2030), and which templates the create flow and the
 // template list offer for it.
 
-const OFFERING = { platformScoringProfileId: 'scoring-nfl', platformRatingProfileId: 'rating-standard', playerPlatformTierProfileId: 'profile-stars' };
+const OFFERING: { platformScoringProfileId: string | null; platformRatingProfileId: string | null; playerPlatformTierProfileId: string | null } = { platformScoringProfileId: 'scoring-nfl', platformRatingProfileId: 'rating-standard', playerPlatformTierProfileId: 'profile-stars' };
 
 describe('offersClutchCard', () => {
   it('offers it where the synced provider sends player stats and the league names a scoring, a rating and a player tier profile', () => {
@@ -22,6 +22,31 @@ describe('offersClutchCard', () => {
 
   it('does not offer it on a league naming no rating profile, whose players are never rated and so never tiered for a later round', () => {
     expect(offersClutchCard({ ...OFFERING, platformRatingProfileId: null }, { hasPlayerStats: true })).toBe(false);
+  });
+});
+
+describe('editTakesClutchCardAway (#3520)', () => {
+  /** A league offering it: its box scores' provider sends player stats. */
+  const league = (hasPlayerStats: boolean, profiles = OFFERING) => ({
+    ...profiles,
+    syncProviders: [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: hasPlayerStats } }],
+  });
+
+  it('takes it away when the edit clears any of the three profiles of a league that offers it', () => {
+    expect([
+      editTakesClutchCardAway(league(true), { platformScoringProfileId: null }),
+      editTakesClutchCardAway(league(true), { platformRatingProfileId: null }),
+      editTakesClutchCardAway(league(true), { playerPlatformTierProfileId: null }),
+    ]).toEqual([true, true, true]);
+  });
+
+  it('does not when the edit swaps a profile for another, leaves the profiles alone, or the league did not offer it before', () => {
+    expect([
+      editTakesClutchCardAway(league(true), { platformRatingProfileId: 'rating-other' }),
+      editTakesClutchCardAway(league(true), {}),
+      editTakesClutchCardAway(league(false), { platformRatingProfileId: null }),
+      editTakesClutchCardAway(league(true, { ...OFFERING, playerPlatformTierProfileId: null }), { platformRatingProfileId: null }),
+    ]).toEqual([false, false, false, false]);
   });
 });
 

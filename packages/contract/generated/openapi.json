@@ -21455,6 +21455,7 @@
                             "SPORT_EVENT_SLOT_NOT_FOUND",
                             "SPORT_EVENT_TAKES_NO_SCORES",
                             "SPORT_EVENT_TIERS_LOCKED",
+                            "SPORT_LEAGUE_CLUTCH_CARD_RUNNING",
                             "SPORT_LEAGUE_HAS_NO_SEASON",
                             "SPORT_LEAGUE_IN_USE",
                             "SPORT_LEAGUE_NOT_FOUND",
@@ -33828,7 +33829,7 @@
             "format": "uuid"
           },
           "platformScoringProfileId": {
-            "description": "Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.",
+            "description": "Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Games scored already keep their scores; the next box score write scores by the new profile.",
             "type": [
               "string",
               "null"
@@ -33836,7 +33837,7 @@
             "format": "uuid"
           },
           "playerPlatformTierProfileId": {
-            "description": "Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. A player set built already is kept; the next one is laid out by the new profile.",
+            "description": "Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. A player set built already is kept; the next one is laid out by the new profile.",
             "type": [
               "string",
               "null"
@@ -33844,7 +33845,7 @@
             "format": "uuid"
           },
           "platformRatingProfileId": {
-            "description": "Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.",
+            "description": "Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.",
             "type": [
               "string",
               "null"
@@ -118182,6 +118183,7 @@
               "CHECK_CHAMPIONSHIP_YEAR",
               "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "LEAGUE_MEMBER_JOINED_EMAILS",
+              "LEAGUE_MEMBER_JOINED_EMAIL",
               "LEAGUE_COMMISSIONER_NOTICES",
               "LEAGUE_COMMISSIONER_NOTICE",
               "SPORT_EVENT_LIVE_STANDINGS",
@@ -118563,6 +118565,7 @@
                     "CHECK_CHAMPIONSHIP_YEAR",
                     "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "LEAGUE_MEMBER_JOINED_EMAILS",
+                    "LEAGUE_MEMBER_JOINED_EMAIL",
                     "LEAGUE_COMMISSIONER_NOTICES",
                     "LEAGUE_COMMISSIONER_NOTICE",
                     "SPORT_EVENT_LIVE_STANDINGS",
@@ -118909,6 +118912,7 @@
                   "CHECK_CHAMPIONSHIP_YEAR",
                   "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "LEAGUE_MEMBER_JOINED_EMAILS",
+                  "LEAGUE_MEMBER_JOINED_EMAIL",
                   "LEAGUE_COMMISSIONER_NOTICES",
                   "LEAGUE_COMMISSIONER_NOTICE",
                   "SPORT_EVENT_LIVE_STANDINGS",
@@ -131434,7 +131438,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable. Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable. 404 SQUAD_NOT_FOUND when a root admin deleted the caller's team while the entry was on its way in (#3532). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -139667,7 +139671,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
