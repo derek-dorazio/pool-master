@@ -69,6 +69,7 @@ import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService, SeatedBracket } from './bracket-seat-service';
 import { roundTakesMoreGames, type BracketMatchInput, type BracketSideInput, type FeedBracketMatchInput, type SportEventBracketService } from './sport-event-bracket-service';
 import type { SportEventRoundService } from './sport-event-round-service';
+import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 
 /** The event's rounds as a slate places games in them: its neutral-site rounds, and the round each provider place's slot is. */
 interface EventRounds {
@@ -190,7 +191,7 @@ export interface ProviderGameSlateDeps {
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
   /** Which Games' kickoffs a root admin entered (#3281): each Game's standing override, read once a sync. */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /** Where a fill the feed's kickoff replaced is flagged for a root admin, and a refused slate is the event's GAMES_NOT_SYNCED finding. */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'checkEvent'>;
   now: Clock;
@@ -298,6 +299,8 @@ export class ProviderGameSlateService {
       return { outcome: { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' }, rows: [] };
     }
 
+    // The event's kickoff overrides first, under its lock (#3501), before any read the write decides on.
+    const kickoffs = await this.kickoffOverrides(event.id, input.providerCode);
     const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
     // A game listed before its teams are known (#3252) is never paired, placed by its teams or mapped:
     // it gives a kickoff to its round's one match (`teamlessKickoffsOf`), and nothing else.
@@ -310,7 +313,6 @@ export class ProviderGameSlateService {
     }
     const ownInput: PairedSlateInput = { ...input, games: fieldRowOf.onField };
     const gamesBefore = await this.heldGames(event.id, input.providerCode);
-    const kickoffs = await this.kickoffOverrides(gamesBefore.games.map((each) => each.game.id), input.providerCode);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
     // A draft's seats are read, and the field and the empty-seat finding follow them, before the
     // slate's unit: they stand whatever the load does, as a bracket the seats cannot load yet is
@@ -340,9 +342,12 @@ export class ProviderGameSlateService {
     return { games, matchById: new Map(matches.map((match) => [match.id, match])) };
   }
 
-  /** The standing kickoff overrides of the event's Games, read once. */
-  private async kickoffOverrides(gameIds: readonly string[], providerCode: ProviderCode): Promise<KickoffOverrides> {
-    const standing = await this.deps.overrides.standingOverridesForGames([...gameIds], [AdminOverrideFact.GAME_KICKOFF]);
+  /**
+   * The standing kickoff overrides of the event's Games, read once, under the event's lock in the
+   * field sync's unit of work (#3501): no root admin's entry or action comes between it and the write.
+   */
+  private async kickoffOverrides(sportEventId: string, providerCode: ProviderCode): Promise<KickoffOverrides> {
+    const standing = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.GAME_KICKOFF], { sportEventId });
     return { standingOf: (gameId) => standing.find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId) ?? null, effects: [], flags: [], rows: [], providerCode };
   }
 

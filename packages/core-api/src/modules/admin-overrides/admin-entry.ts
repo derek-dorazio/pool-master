@@ -9,12 +9,14 @@ import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideKind,
+  type AdminOverrideFact,
   type AdminOverrideStoredValue,
   type AdminOverrideKey,
   type FactSource,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { AdminOverridePolicy, type AdminOverrideFactPolicy } from './fact-policies';
+import { lockScopeOfFacts, type AdminOverrideScopeAt, type AdminOverrideScopeLock } from './scope-locks';
 
 /** Why an admin's entry is refused. */
 export const AdminEntryRefusal = {
@@ -52,7 +54,7 @@ export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, st
 }
 
 export interface AdminOverrideEntriesDeps {
-  overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin' | 'lockScope'>;
 }
 
 /** Records the override row of an entry the decision accepted, beside the value's own write. */
@@ -60,10 +62,22 @@ export class AdminOverrideEntries {
   constructor(private readonly deps: AdminOverrideEntriesDeps) {}
 
   /**
-   * Closes the override the entry replaces as superseded, carrying what it held, and opens the new
-   * one with who, when and why. Rows are history: the replaced row is never edited again.
+   * Takes the lock of the scope the entered facts share (#3501), first, before the entry reads what
+   * the facts hold or which override stands on them: a feed's write step of the same scope waits for
+   * the entry, or the entry for it, so neither writes over what the other has not seen. Answers the
+   * proof `record` asks for.
    */
-  async record(subject: AdminOverrideKey, decision: Extract<AdminEntryDecision, { refused: null }>, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<StandingAdminOverride> {
+  lockFor(facts: readonly AdminOverrideFact[], at: AdminOverrideScopeAt): Promise<AdminOverrideScopeLock> {
+    return lockScopeOfFacts(this.deps.overrides, facts, at);
+  }
+
+  /**
+   * Closes the override the entry replaces as superseded, carrying what it held, and opens the new
+   * one with who, when and why. Rows are history: the replaced row is never edited again. `lock`
+   * is `lockFor`'s proof, taken for the subject's fact before the entry read it (#3501).
+   */
+  async record(lock: AdminOverrideScopeLock, subject: AdminOverrideKey, decision: Extract<AdminEntryDecision, { refused: null }>, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<StandingAdminOverride> {
+    if (!lock.facts.includes(subject.fact)) throw new Error(`An entry of ${subject.fact} was recorded under a lock taken for ${lock.facts.join(', ')}.`);
     if (decision.supersedes !== null) {
       await this.deps.overrides.closeByAdmin(decision.supersedes.id, { reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: source.userId, closedAt: at, closedValue: decision.replaced });
     }

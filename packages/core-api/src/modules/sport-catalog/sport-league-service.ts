@@ -18,7 +18,7 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
   SportLeagueSeasonRepository,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueUses,
   SportRepository,
   PlatformTierProfileRepository,
@@ -341,7 +341,7 @@ export class SportLeagueService {
    */
   async updateSportLeague(
     sportLeagueId: string,
-    updates: SportLeagueUpdate & { isActive?: boolean }
+    updates: SportLeagueEdit & { isActive?: boolean }
   ): Promise<SportLeagueSummary> {
     // An edit of the offer's profiles holds the league first, so a Clutch Card created meanwhile is
     // counted below or reads the league as this edit leaves it (#3520).
@@ -354,7 +354,7 @@ export class SportLeagueService {
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
     await this.assertPlayerTierProfileFits(updates.playerPlatformTierProfileId);
-    const details: SportLeagueUpdate = {
+    const details: SportLeagueEdit = {
       name: updates.name,
       autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart,
       platformTierProfileId: updates.platformTierProfileId,
@@ -365,7 +365,7 @@ export class SportLeagueService {
     };
     // Whether the league is on is its own switch (#3024); a request may carry it, its details, or both.
     let updated = sportLeague;
-    if (Object.values(details).some((value: unknown) => value !== undefined)) updated = await this.deps.sportLeagues.update(sportLeagueId, details);
+    if (Object.values(details).some((value: unknown) => value !== undefined)) updated = await this.deps.sportLeagues.edit(sportLeagueId, details);
     if (updates.isActive !== undefined) updated = await this.deps.sportLeagues.setActive(sportLeagueId, updates.isActive);
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');

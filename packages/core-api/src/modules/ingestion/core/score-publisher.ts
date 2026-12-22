@@ -221,43 +221,52 @@ export async function publishLiveScoreUpdate(
   try {
     // What the batch changed is derived once per event it reached (#3111), never once per game it
     // decided, in the batch's unit of work: a derivation that fails takes the batch back with it,
-    // and the next tick writes both.
-    const written = await deps.derivations.writeAndDerive(write);
-    // The findings the write raised or resolved are not swallowed (#3069): a finding write that
-    // fails fails the batch and its run, and the run retries. Inside a unit of work it takes the
-    // batch's scores back with it; SYNC_EVENT_SCORES still commits each write until its job has a
-    // unit (#3005), so there the scores stay and the retry writes them again unchanged.
-    await deps.findings.raiseUnmappedParticipants({
-      sportLeagueId: sportEvent.sportLeagueId,
-      provider: providerRowOf(deps),
-      participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
+    // and the next tick writes both. The event's write step is that one unit (#3501): the
+    // overrides read under the event's lock, the values, and the overrides closed or flagged with
+    // their findings, so no root admin's action comes between them. The provider's fetch is done.
+    return await deps.derivations.writeAndDerive(async () => {
+      const written = await write();
+      await raiseFindingsOfWrite(deps, sportEvent, written);
+      return written;
     });
-    await deps.findings.raiseOfProvider(providerRowOf(deps), (written.gameFindings ?? []).map((finding) => ({
-      ...finding,
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId: sportEvent.sportLeagueId,
-      sportEventId: sportEvent.id,
-      providerValueName: null,
-    })));
-    const resolved = written.resolvedGameFindings ?? [];
-    for (const kind of new Set(resolved.map((finding) => finding.kind))) {
-      await deps.findings.resolveOfEventValuesOfProvider(providerRowOf(deps), {
-        kind,
-        sportLeagueId: sportEvent.sportLeagueId,
-        sportEventId: sportEvent.id,
-        providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
-      });
-    }
-    await deps.findings.raiseOverrideFlags({
-      sportLeagueId: sportEvent.sportLeagueId,
-      sportEventId: sportEvent.id,
-      flags: written.overrideFlags ?? [],
-    });
-    await deps.findings.resolveOfClosedOverrides(written.closedOverrideIds ?? []);
-    return written;
   } finally {
     deps.fieldCache?.forget(sportEvent.id);
   }
+}
+
+/**
+ * The findings a batch's write raised or resolved, in its unit of work. They are not swallowed
+ * (#3069): a finding write that fails takes the batch's scores back with it, fails the batch and
+ * its run, and the run retries.
+ */
+async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pick<LiveScoreTargetRead, 'id' | 'sportLeagueId'>, written: LiveScorePersistenceResult): Promise<void> {
+  await deps.findings.raiseUnmappedParticipants({
+    sportLeagueId: sportEvent.sportLeagueId,
+    provider: providerRowOf(deps),
+    participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
+  });
+  await deps.findings.raiseOfProvider(providerRowOf(deps), (written.gameFindings ?? []).map((finding) => ({
+    ...finding,
+    severity: ProviderSyncFindingSeverity.WARNING,
+    sportLeagueId: sportEvent.sportLeagueId,
+    sportEventId: sportEvent.id,
+    providerValueName: null,
+  })));
+  const resolved = written.resolvedGameFindings ?? [];
+  for (const kind of new Set(resolved.map((finding) => finding.kind))) {
+    await deps.findings.resolveOfEventValuesOfProvider(providerRowOf(deps), {
+      kind,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
+    });
+  }
+  await deps.findings.raiseOverrideFlags({
+    sportLeagueId: sportEvent.sportLeagueId,
+    sportEventId: sportEvent.id,
+    flags: written.overrideFlags ?? [],
+  });
+  await deps.findings.resolveOfClosedOverrides(written.closedOverrideIds ?? []);
 }
 
 /**

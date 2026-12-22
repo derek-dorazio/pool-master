@@ -40,7 +40,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
       created.push(row);
       return Promise.resolve(row);
     },
-    update: (id, patch) => {
+    move: (id, patch) => {
       const { move, ...rest } = patch;
       updates.push({ id, status: move.to, ...rest });
       statusById.set(id, move.to);

@@ -5,7 +5,9 @@
  */
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import type { UserRepository } from '@poolmaster/shared/db';
 import { readFirstRootAdmin, type FirstRootAdmin } from '../../../packages/core-api/src/core/config';
 import { systemClock } from '../../../packages/core-api/src/core/clock';
 import { fakeLogger } from '../../support/fake-logger';
@@ -29,10 +31,61 @@ function signIn(): FirstRootAdmin {
   return { email: `first-admin-${stamp}@integration.test`, username: `first-admin-${stamp}`, password: `pw-${randomUUID()}` };
 }
 
-function starting() {
+/** Where in this task's start another task's root admin commits, on its own connection. */
+const OtherCommits = {
+  /** After this task found no root admin, before it reads who holds the sign-in's email and username. */
+  AFTER_ROOT_ADMIN_CHECK: 'findActiveRootAdmins',
+  /** After this task found the email and username free, before it creates the account. */
+  BEFORE_CREATE: 'create',
+} as const;
+type OtherCommits = (typeof OtherCommits)[keyof typeof OtherCommits];
+
+/**
+ * The start's own users port, real, with another task's root admin committed at `at`, once: as a
+ * second API task starting at the same moment does, on its own connection (#3543). The order is
+ * fixed, not left to timing.
+ */
+function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin): UserRepository {
+  // A fresh adapter of its own, so only this start's port is changed.
+  const users = integrationAdapters().users;
+  // The other task commits on a chain of its own, which only tells this start when it is done: no
+  // promise links the two, so its statements are the test's own and never recorded as queries the
+  // start's code sent (the repository query gate reads each query's async stack).
+  const commitOther = async () => {
+    const otherTask = new EventEmitter();
+    const done = once(otherTask, 'done');
+    setImmediate(() => {
+      createTestUser({ email: other.email, username: other.username, isRootAdmin: true }).then(() => otherTask.emit('done'), (error: unknown) => otherTask.emit('error', error));
+    });
+    await done;
+  };
+  const commitsAt: { readonly [At in OtherCommits]: () => void } = {
+    [OtherCommits.AFTER_ROOT_ADMIN_CHECK]: () => {
+      const findActiveRootAdmins = users.findActiveRootAdmins.bind(users);
+      users.findActiveRootAdmins = async () => {
+        const answer = await findActiveRootAdmins();
+        users.findActiveRootAdmins = findActiveRootAdmins;
+        await commitOther();
+        return answer;
+      };
+    },
+    [OtherCommits.BEFORE_CREATE]: () => {
+      const create = users.create.bind(users);
+      users.create = async (user, credentials) => {
+        users.create = create;
+        await commitOther();
+        return create(user, credentials);
+      };
+    },
+  };
+  commitsAt[at]();
+  return users;
+}
+
+function starting(users = integrationAdapters().users) {
   const logger = fakeLogger();
   const adapters = integrationAdapters();
-  const auth = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, systemClock, logger);
+  const auth = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, systemClock, logger);
   return { logger, start: (firstRootAdmin: FirstRootAdmin | null) => asWriteRoute(() => auth.makeFirstRootAdmin(firstRootAdmin)) };
 }
 
@@ -75,6 +128,19 @@ describe('the first root admin, made at start (#3293)', () => {
     expect(outcomes.filter(Boolean)).toHaveLength(1);
     expect(outcomes).toHaveLength(2);
     await expect(getPrisma().user.count({ where: { isRootAdmin: true, status: 'ACTIVE' } })).resolves.toBe(1);
+  });
+
+  // Two API tasks start at once on a platform with none, with the same sign-in (#3543): whichever
+  // order their reads and writes land in, the other's root admin stands, this one makes none, and both start.
+  it.each([
+    ['after this task found no root admin, before it reads who holds the sign-in', OtherCommits.AFTER_ROOT_ADMIN_CHECK],
+    ['after this task found the sign-in free, before it creates the account', OtherCommits.BEFORE_CREATE],
+  ])('starts, making none, when the other task\'s root admin commits %s', async (_order, at) => {
+    const admin = signIn();
+
+    await expect(starting(usersWithOtherStartAt(at, admin)).start(admin)).resolves.toBe(false);
+
+    await expect(getPrisma().user.findMany({ where: { isRootAdmin: true, status: 'ACTIVE' }, select: { email: true } })).resolves.toEqual([{ email: admin.email }]);
   });
 
   it('makes none and starts where a root admin exists and no sign-in is set', async () => {

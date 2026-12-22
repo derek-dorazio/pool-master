@@ -1152,7 +1152,7 @@ describe('SelectionService pick changes on a submitted entry (#481)', () => {
 
   it('sends a submitted entry back to DRAFT when unselecting a golfer leaves its lineup short', async () => {
     const { service, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
-    (deps.entries.update as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
+    (deps.entries.edit as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
       ...entry(id, SQUAD_ID, 'Entry', 'SUBMITTED'),
       ...updates,
     }));
@@ -1268,7 +1268,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     (deps.picks.findByEntriesWithParticipant as jest.Mock)
       .mockResolvedValueOnce([UNDER[0]])
       .mockResolvedValue(OVER);
-    (deps.entries.update as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
+    (deps.entries.edit as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
       ...entry(id, SQUAD_ID, 'Entry', 'SUBMITTED'),
       ...updates,
     }));

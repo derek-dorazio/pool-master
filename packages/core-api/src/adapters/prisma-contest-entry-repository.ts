@@ -4,7 +4,7 @@
 
 import type {
   ContestEntryCreate,
-  ContestEntryUpdate,
+  ContestEntryEdit,
   ContestEntryCreateLimits,
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
@@ -199,7 +199,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     }));
   }
 
-  async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
+  async edit(id: string, updates: ContestEntryEdit): Promise<ContestEntry> {
     // A roster contest's tiebreaker is kept on the entry's one slot row (#2016), which the entry
     // slot owner writes (#3223), in the same transaction as the name.
     const update = this.prisma.contestEntry.update({

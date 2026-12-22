@@ -4,7 +4,7 @@
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
 import type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsUpdate } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { providerConnectionOf } from './prisma-sync-provider';
@@ -116,7 +116,7 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     }
   }
 
-  async update(id: string, updates: ProviderSettingsUpdate): Promise<ProviderSettings | 'NOT_FOUND'> {
+  async edit(id: string, updates: ProviderSettingsEdit): Promise<ProviderSettings | 'NOT_FOUND'> {
     try {
       const { connection, ...settings } = updates;
       const row = await this.prisma.provider.update({ where: { id }, data: { ...settings, ...connection }, include: PROVIDER_INCLUDE });

@@ -174,9 +174,16 @@ export class AuthService {
     }
     const email = normalizeEmail(firstRootAdmin.email);
     const username = normalizeUsername(firstRootAdmin.username);
-    const taken = (which: string) => new Error(`No root admin exists, and the first root admin's ${which} belongs to another account, which is never changed: set another.`);
-    if (await this.users.findByIdentifier(email) !== null) throw taken('email');
-    if (username !== email && await this.users.findByIdentifier(username) !== null) throw taken('username');
+    const held = await this.users.findByIdentifier(email) !== null ? 'email'
+      : username !== email && await this.users.findByIdentifier(username) !== null ? 'username'
+        : null;
+    if (held !== null) {
+      // Another task starting at the same moment may have made the root admin after the check
+      // above (#3543): its account holds the sign-in, and theirs stands. Refused only while there
+      // is still none.
+      if ((await this.users.findActiveRootAdmins()).length > 0) return false;
+      throw new Error(`No root admin exists, and the first root admin's ${held} belongs to another account, which is never changed: set another.`);
+    }
     const passwordHash = await bcrypt.hash(firstRootAdmin.password, BCRYPT_ROUNDS);
     const user = await this.users.create({
       email,

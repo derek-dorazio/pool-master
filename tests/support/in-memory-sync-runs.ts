@@ -56,7 +56,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       await jobs.enqueueAll([request]);
       return runs.map((run) => ({ ...run }));
     }),
-    update: mockFn<ProviderSyncRunRepository['update']>((id, update) => {
+    move: mockFn<ProviderSyncRunRepository['move']>((id, update) => {
       const row = rows.find((candidate) => candidate.id === id);
       if (!row) return Promise.reject(new Error(`No sync run ${id}`));
       // Guarded as the adapter is: a run no longer in a status the move starts from is left alone.

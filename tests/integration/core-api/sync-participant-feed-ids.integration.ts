@@ -6,13 +6,13 @@
  * data participant whose feed id the Load test data run bound is the row the sync fields, so the
  * two never make a duplicate.
  */
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'crypto';
 import { expect } from '@jest/globals';
 import { Sport, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest } from '../helpers';
+import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest, viaFieldSyncUnit } from '../helpers';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
@@ -68,7 +68,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   return { golfer, detail, event, sportLeagueId: league.id, suffix };
 }
 
-const sync = (detail: SportEventDetail) => persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler), detail);
+const sync = (detail: SportEventDetail) => persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit), detail);
 const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().participantProviderMapping.findUnique({
   where: { providerId_externalId_sportLeagueId_participantType: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, sportLeagueId, participantType: 'INDIVIDUAL' } },
 });
