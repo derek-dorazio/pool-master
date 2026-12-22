@@ -13796,6 +13796,43 @@ export type StrandedClutchCardDto = {
 };
 
 /**
+ * The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id.
+ */
+export type SeasonSlotEvent = {
+    id: string;
+    /**
+     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+     */
+    name: string | null;
+    /**
+     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+     */
+    weekName: {
+        /**
+         * The event's sport league's name, such as "NFL". Data, never translated.
+         */
+        league: string;
+        /**
+         * The week's number in its phase, from 1.
+         */
+        weekNumber: number;
+    } | null;
+    status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    /**
+     * Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+     */
+    autoReleaseOutcome: 'RELEASED' | 'HELD' | null;
+    /**
+     * Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)
+     */
+    contestCount: number;
+    /**
+     * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)
+     */
+    openFindingCount: number;
+};
+
+/**
  * A sport the platform runs contests on.
  */
 export type SportDto = {
@@ -17647,6 +17684,46 @@ export type SportLeagueSeasonCompetitionSlotDto = {
      * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
      */
     bracketSeatCount: number;
+    /**
+     * The event covering it (#3409), the same event as sportEventId; null while it is free.
+     */
+    event: {
+        id: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
+        status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        /**
+         * Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+         */
+        autoReleaseOutcome: 'RELEASED' | 'HELD' | null;
+        /**
+         * Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)
+         */
+        contestCount: number;
+        /**
+         * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)
+         */
+        openFindingCount: number;
+    } | null;
+    /**
+     * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)
+     */
+    openFindingCount: number;
 };
 
 /**
@@ -18090,6 +18167,46 @@ export type SportLeagueSeasonCompetitionDto = {
          * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
          */
         bracketSeatCount: number;
+        /**
+         * The event covering it (#3409), the same event as sportEventId; null while it is free.
+         */
+        event: {
+            id: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+            status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+            /**
+             * Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+             */
+            autoReleaseOutcome: 'RELEASED' | 'HELD' | null;
+            /**
+             * Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)
+             */
+            contestCount: number;
+            /**
+             * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)
+             */
+            openFindingCount: number;
+        } | null;
+        /**
+         * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)
+         */
+        openFindingCount: number;
     }>;
     /**
      * How many of its slots need dates (needsDates).
@@ -18231,6 +18348,46 @@ export type SportLeagueSeasonPhaseDto = {
              * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
              */
             bracketSeatCount: number;
+            /**
+             * The event covering it (#3409), the same event as sportEventId; null while it is free.
+             */
+            event: {
+                id: string;
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
+                status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                /**
+                 * Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                 */
+                autoReleaseOutcome: 'RELEASED' | 'HELD' | null;
+                /**
+                 * Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)
+                 */
+                contestCount: number;
+                /**
+                 * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)
+                 */
+                openFindingCount: number;
+            } | null;
+            /**
+             * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)
+             */
+            openFindingCount: number;
         }>;
         /**
          * How many of its slots need dates (needsDates).
@@ -18418,6 +18575,46 @@ export type SportLeagueSeasonDto = {
                  * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
                  */
                 bracketSeatCount: number;
+                /**
+                 * The event covering it (#3409), the same event as sportEventId; null while it is free.
+                 */
+                event: {
+                    id: string;
+                    /**
+                     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                     */
+                    name: string | null;
+                    /**
+                     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                     */
+                    weekName: {
+                        /**
+                         * The event's sport league's name, such as "NFL". Data, never translated.
+                         */
+                        league: string;
+                        /**
+                         * The week's number in its phase, from 1.
+                         */
+                        weekNumber: number;
+                    } | null;
+                    status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                    /**
+                     * Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                     */
+                    autoReleaseOutcome: 'RELEASED' | 'HELD' | null;
+                    /**
+                     * Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)
+                     */
+                    contestCount: number;
+                    /**
+                     * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)
+                     */
+                    openFindingCount: number;
+                } | null;
+                /**
+                 * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)
+                 */
+                openFindingCount: number;
             }>;
             /**
              * How many of its slots need dates (needsDates).
@@ -18618,6 +18815,46 @@ export type SportLeagueSeasonListResponse = {
                      * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
                      */
                     bracketSeatCount: number;
+                    /**
+                     * The event covering it (#3409), the same event as sportEventId; null while it is free.
+                     */
+                    event: {
+                        id: string;
+                        /**
+                         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                         */
+                        name: string | null;
+                        /**
+                         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                         */
+                        weekName: {
+                            /**
+                             * The event's sport league's name, such as "NFL". Data, never translated.
+                             */
+                            league: string;
+                            /**
+                             * The week's number in its phase, from 1.
+                             */
+                            weekNumber: number;
+                        } | null;
+                        status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                        /**
+                         * Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                         */
+                        autoReleaseOutcome: 'RELEASED' | 'HELD' | null;
+                        /**
+                         * Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)
+                         */
+                        contestCount: number;
+                        /**
+                         * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)
+                         */
+                        openFindingCount: number;
+                    } | null;
+                    /**
+                     * Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)
+                     */
+                    openFindingCount: number;
                 }>;
                 /**
                  * How many of its slots need dates (needsDates).

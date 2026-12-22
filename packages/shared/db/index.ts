@@ -345,6 +345,7 @@ export type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } f
 export type { LatestRemap, ProviderRemapRepository, RemapKickoffOverride, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingLeagueCount,
+  ProviderSyncFindingSubjectCounts,
   ProviderSyncFindingOpenCount,
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,
