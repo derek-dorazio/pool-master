@@ -541,21 +541,22 @@ describe('Provider game slate (#1728)', () => {
       return { event, game, untimed, other, sync, gameOf, held, overrides, overrideFindings };
     }
 
-    it('keeps the held Game, its id and the admin\'s kickoff while the reloaded feed still sends the day only, and the override stands', async () => {
-      const { event, untimed, other, sync, gameOf, held, overrides, overrideFindings } = await heldDraftWeek();
+    it('keeps the held Game, its id and the admin\'s kickoff through a reload that replaces the week while the feed still sends the day only, and the override stands', async () => {
+      const { event, untimed, sync, gameOf, held, overrides, overrideFindings } = await heldDraftWeek();
 
-      await sync([untimed, other]);
+      // The feed no longer lists the other game, so the reload replaces the week's bracket.
+      await sync([untimed]);
 
       expect(await gameOf('g1')).toEqual({ id: held.id, scheduledDate: entered });
       expect(await overrides()).toEqual([[held.id, 'FILL', 'OPEN', null]]);
       expect(await overrideFindings()).toEqual([]);
-      expect(await matchesOf(event.id)).toHaveLength(2);
+      expect(await matchesOf(event.id)).toHaveLength(1);
     });
 
     it('takes the reloaded feed\'s different timed kickoff on the held Game in place: the fill closes as fed and ADMIN_FILL_REPLACED is raised once', async () => {
-      const { game, other, sync, gameOf, held, overrides, overrideFindings } = await heldDraftWeek();
+      const { game, sync, gameOf, held, overrides, overrideFindings } = await heldDraftWeek();
 
-      await sync([game('g1', 'Bears', 'Lions', 0), other]);
+      await sync([game('g1', 'Bears', 'Lions', 0)]);
 
       expect(await gameOf('g1')).toEqual({ id: held.id, scheduledDate: KICKOFF });
       expect(await overrides()).toEqual([[held.id, 'FILL', 'CLOSED', 'FEED_STATED']]);
