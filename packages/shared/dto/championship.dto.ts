@@ -73,18 +73,6 @@ export const ChampionshipResponseSchema = z.object({
 }).describe('One championship year.');
 export type ChampionshipResponse = z.infer<typeof ChampionshipResponseSchema>;
 
-export const ChampionshipYearDtoSchema = z.object({
-  year: z.number().int(),
-  isOver: z.boolean().describe('True once the league\'s year is closed (#2021).'),
-  leaders: z.array(ChampionshipSquadDtoSchema).describe('The squads in 1st, several on a tie: the champions once the year is over, the leaders before.'),
-}).describe('One year of the league championship, with who won or leads it.');
-export type ChampionshipYearDto = z.infer<typeof ChampionshipYearDtoSchema>;
-
-export const ChampionshipYearListResponseSchema = z.object({
-  years: z.array(ChampionshipYearDtoSchema).describe('Every year with a counted contest, newest first; years with none are left out.'),
-}).describe('The league championship\'s years.');
-export type ChampionshipYearListResponse = z.infer<typeof ChampionshipYearListResponseSchema>;
-
 const ChampionshipClosingSlotDtoSchema = z.object({
   sportLeagueId: z.uuid(),
   sportLeagueName: z.string().describe('What screens call the sport league, such as "NFL".'),
@@ -180,8 +168,6 @@ registerSchema('ChampionshipStandingRowDto', ChampionshipStandingRowDtoSchema);
 registerSchema('ChampionshipTileDto', ChampionshipTileDtoSchema);
 registerSchema('ChampionshipDto', ChampionshipDtoSchema);
 registerSchema('ChampionshipResponse', ChampionshipResponseSchema);
-registerSchema('ChampionshipYearDto', ChampionshipYearDtoSchema);
-registerSchema('ChampionshipYearListResponse', ChampionshipYearListResponseSchema);
 registerSchema('ChampionshipClosingSlotDto', ChampionshipClosingSlotDtoSchema);
 registerSchema('ChampionshipYearWaitingContestDto', ChampionshipYearWaitingContestDtoSchema);
 registerSchema('ChampionshipYearAdminDto', ChampionshipYearAdminDtoSchema);

@@ -1,16 +1,14 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import { getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listChampionshipYears, listContestConfigTemplates, listContestResults, listCups, listCupSeasons, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, submitContestEntry, updateLeagueCupSettings, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, getChampionshipCalendar, listChampionshipProfiles, listContestConfigTemplates, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, submitContestEntry, updateLeagueCupSettings, type Client } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
   ContestResultListResponseSchema,
   SquadLatestContestsResponseSchema,
-  ChampionshipYearListResponseSchema,
   CupListResponseSchema,
   CupProjectionResponseSchema,
-  CupSeasonListResponseSchema,
   CupSquadPointsResponseSchema,
   HistorySummaryResponseSchema,
   LeagueResponseSchema,
@@ -240,8 +238,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     });
     expect(byOldName.response?.status).toBe(400);
     // The year picker offers the season.
-    expect(CupSeasonListResponseSchema.parse(expectDefined((await listCupSeasons({ client: member.client, path: { id: league.id } })).data)).championshipYears)
-      .toEqual([SEASON]);
+    expect(expectDefined((await getChampionshipCalendar({ client: member.client, path: { id: league.id } })).data).offeredYears).toContain(SEASON);
 
     // --- The second race goes the other way: level on everything, so they share 1st -----------
     const valleyContest = await runContest(valley, `Valley Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
@@ -295,11 +292,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['T1', true, 1800, [1, 1], 2],
       ['T1', true, 1800, [1, 1], 2],
     ]);
-    const years = ChampionshipYearListResponseSchema.parse(expectDefined((await listChampionshipYears({
-      client: commissioner.client,
-      path: { id: league.id },
-    })).data)).years;
-    expect(years.map((row) => [row.year, row.isOver, row.leaders.length])).toEqual([[year, false, 2]]);
+    expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).offeredYears).toContain(year);
 
     // --- Drill-through: the year's contests newest first, then the member's Played and its 1sts --
     const yearContests = async (query: { squadId?: string; place?: number; finishOf?: string; enteredOnly?: boolean }) => ContestResultListResponseSchema.parse(expectDefined((await listContestResults({

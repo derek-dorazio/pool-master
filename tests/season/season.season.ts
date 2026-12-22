@@ -8,7 +8,7 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listChampionshipYears, listContestResults, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
+import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listContestResults, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
@@ -212,9 +212,8 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
   await run.whileStopped(() => runChampionshipYearCheck(closeAt));
   await awaitJobsIdle(run.admin, new Date(Date.now() - 60_000));
   for (const { castLeague } of plays) {
-    const { years } = await must(listChampionshipYears({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId } }), `List ${castLeague.name}'s championship years`);
-    expect(years.find((each) => each.year === year)?.isOver).toBe(true);
-    await must(getChampionship({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId, year } }), `Read ${castLeague.name}'s closed year`);
+    const { championship } = await must(getChampionship({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId, year } }), `Read ${castLeague.name}'s closed year`);
+    expect(championship.isOver).toBe(true);
     for (const member of castLeague.members) {
       const review = await awaitMail(run.mail, member.email, (mail) => mail.subject.includes(String(year)) && mail.subject.includes(castLeague.name));
       expect(review).toBeDefined();

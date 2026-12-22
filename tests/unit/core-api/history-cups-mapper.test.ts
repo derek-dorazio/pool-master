@@ -24,7 +24,6 @@ import {
 import {
   toChampionshipDto,
   toChampionshipYearAdminDto,
-  toChampionshipYearDto,
 } from '../../../packages/core-api/src/mappers/championship.mapper';
 import {
   toCupDto,
@@ -148,13 +147,6 @@ describe('championship mappers', () => {
     });
   });
 
-  it('lists a year with whether it is over and its leaders', () => {
-    expect(toChampionshipYearDto({ year: 2025, isOver: true, leaders: [birdies] })).toEqual({
-      year: 2025,
-      isOver: true,
-      leaders: [{ squadId: 'squad-birdies', squadName: 'Birdies', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
-    });
-  });
 });
 
 describe('championship year admin mapper (#2666)', () => {

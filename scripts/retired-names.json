@@ -525,7 +525,11 @@
     "syncProviderIdOf": "epic #3004: #3421: syncProviderCodeOf",
     "findSyncProviderId": "epic #3004: #3421: ParticipantProviderMappingRepository.findSyncProvider (a ProviderRowRef)",
     "checkEventOfProvider": "epic #3004: #3421: ProviderSyncFindingService.checkEvent, which takes a ProviderRowRef",
-    "SPORT_EVENT_SEEDS_FROM_FEED": "epic #3280: #3286: an AdminOverride FILL on the field row's seed, through the one writer (FIELD_ROW_VALUE_FROM_FEED when the feed states it)"
+    "SPORT_EVENT_SEEDS_FROM_FEED": "epic #3280: #3286: an AdminOverride FILL on the field row's seed, through the one writer (FIELD_ROW_VALUE_FROM_FEED when the feed states it)",
+    "listChampionshipYears": "epic #3017: #3206: the championship calendar's offeredYears",
+    "listCupSeasons": "epic #3017: #3206: the championship calendar's offeredYears",
+    "ChampionshipYearListResponse": "epic #3017: #3206: the championship calendar's offeredYears",
+    "CupSeasonListResponse": "epic #3017: #3206: the championship calendar's offeredYears"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1051,5 +1055,9 @@
   "syncProviderIdOf": 0,
   "findSyncProviderId": 0,
   "checkEventOfProvider": 0,
-  "SPORT_EVENT_SEEDS_FROM_FEED": 0
+  "SPORT_EVENT_SEEDS_FROM_FEED": 0,
+  "listChampionshipYears": 0,
+  "listCupSeasons": 0,
+  "ChampionshipYearListResponse": 0,
+  "CupSeasonListResponse": 0
 }

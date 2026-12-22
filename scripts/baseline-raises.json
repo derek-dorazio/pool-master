@@ -3407,6 +3407,30 @@
       "key": "SPORT_EVENT_SEEDS_FROM_FEED",
       "now": 0,
       "reason": "retired by #3286"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listChampionshipYears",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listCupSeasons",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ChampionshipYearListResponse",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupSeasonListResponse",
+      "now": 0,
+      "reason": "retired by #3206"
     }
   ]
 }
