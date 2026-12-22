@@ -45,7 +45,7 @@ export function customerLeagues(facts: CustomerLeagueFacts, now: Date): Customer
     id: league.id,
     leagueCode: league.leagueCode,
     name: league.name,
-    isActive: league.isActive,
+    status: league.status,
     plan: league.plan,
     commissioners: commissionersByLeague.get(league.id) ?? [],
     memberCount: facts.memberCounts.get(league.id) ?? 0,

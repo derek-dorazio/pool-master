@@ -16,6 +16,7 @@ import {
   LeagueRole,
   LeagueSetupStep,
   LeagueSetupStepDoneBy,
+  LeagueStatus,
   Sport,
 } from '@poolmaster/contract';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
@@ -23,6 +24,12 @@ import { SquadMembershipDtoSchema, UpdateSquadRequestSchema } from './squads.dto
 import { MemberUserDtoSchema } from './users.dto';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
+
+/** A league's status (#3024), as every league answer carries it. */
+export const LeagueStatusSchema = z.enum(LeagueStatus).describe(
+  'The league\'s status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; '
+  + 'an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.',
+);
 
 /** The curated league icon catalog, shared by the league response and the details update. */
 const LeagueIconKeySchema = z.enum([
@@ -178,7 +185,7 @@ export const LeagueDtoSchema = z.object({
   leagueCode: z.string().describe('Stable short code used in bookmarkable league-home routes and invite context.'),
   name: z.string().describe('Primary display name for the league.'),
   description: z.string().nullable().optional().describe('Optional short league description.'),
-  isActive: z.boolean().describe('Whether the league is currently active for normal write interactions.'),
+  status: LeagueStatusSchema,
   iconKey: LeagueIconKeySchema
     .describe('Selected built-in league icon key from the curated PoolMaster icon catalog.'),
   memberCount: z.number().describe('Current number of memberships in the league.'),

@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -88,7 +89,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
       leagueCode: 'BIGDAWGS',
       name: 'Big Dawgs',
       description: 'Neighborhood commissioner league',
-      isActive: true,
+      status: LeagueStatus.ACTIVE,
       iconKey: 'TROPHY',
       memberCount: 1,
       activeContestCount: 0,
@@ -146,7 +147,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
         leagueCode: 'BIGDAWGS',
         name: 'Big Dawgs',
         description: 'Neighborhood commissioner league',
-        isActive: true,
+        status: LeagueStatus.ACTIVE,
         iconKey: 'TROPHY',
         memberCount: 1,
         activeContestCount: 0,

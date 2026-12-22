@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerLeagueRecord, CustomerReader } from '@poolmaster/shared/db';
-import { LeaguePlan, type CustomerUser } from '@poolmaster/shared/domain';
+import { LeagueStatus, LeaguePlan, type CustomerUser } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { CustomerService, customerLeagues } from '../../../packages/core-api/src/modules/customers/customer-service';
 
@@ -16,7 +16,7 @@ function league(overrides: Partial<CustomerLeagueRecord> = {}): CustomerLeagueRe
     id: 'league-1',
     leagueCode: 'HOOPS22',
     name: 'Office Hoops',
-    isActive: true,
+    status: LeagueStatus.ACTIVE,
     plan: LeaguePlan.PREMIUM,
     planRenewsAt: new Date('2027-03-01T00:00:00.000Z'),
     createdAt: new Date('2026-09-01T00:00:00.000Z'),
@@ -85,9 +85,9 @@ describe('customerLeagues', () => {
   });
 
   it('carries each league\'s code, name, status, plan and creation date through unchanged', () => {
-    const [row] = customerLeagues(facts({ leagues: [league({ isActive: false, plan: LeaguePlan.FREE })] }), NOW);
+    const [row] = customerLeagues(facts({ leagues: [league({ status: LeagueStatus.INACTIVE, plan: LeaguePlan.FREE })] }), NOW);
 
-    expect(row).toMatchObject({ leagueCode: 'HOOPS22', name: 'Office Hoops', isActive: false, plan: LeaguePlan.FREE, createdAt: new Date('2026-09-01T00:00:00.000Z') });
+    expect(row).toMatchObject({ leagueCode: 'HOOPS22', name: 'Office Hoops', status: LeagueStatus.INACTIVE, plan: LeaguePlan.FREE, createdAt: new Date('2026-09-01T00:00:00.000Z') });
   });
 });
 

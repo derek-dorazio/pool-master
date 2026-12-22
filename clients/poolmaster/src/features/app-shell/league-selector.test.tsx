@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -167,7 +168,7 @@ describe('LeagueSelector', () => {
 
   it('shows its commissioner an inactive league, muted and marked not currently active in place of its league code', async () => {
     const { user } = renderSelector(
-      [buildLeague({ id: 'league-9', leagueCode: 'OLDLEAGUE', name: 'Old League', isActive: false })],
+      [buildLeague({ id: 'league-9', leagueCode: 'OLDLEAGUE', name: 'Old League', status: LeagueStatus.INACTIVE })],
       'LEAGUE1',
       new Set(['league-9']),
     );
@@ -194,7 +195,7 @@ function buildLeague(overrides: Partial<SelectorLeague> = {}): SelectorLeague {
     id: 'league-1',
     leagueCode: 'LEAGUE1',
     name: 'League One',
-    isActive: true,
+    status: LeagueStatus.ACTIVE,
     iconKey: 'GOLF_FLAG',
     memberCount: 12,
     activeContestCount: 3,

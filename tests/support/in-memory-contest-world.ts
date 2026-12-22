@@ -49,7 +49,7 @@ import type {
   SquadMembership,
   User,
 } from '@poolmaster/shared/domain';
-import {
+import { LeagueStatus, isActiveLeague,
   entrySlotIdsOf,
   hasSportEventStarted,
   ContestEntryStatus,
@@ -296,7 +296,7 @@ export class InMemoryContestWorld {
     const contest: Contest = {
       id: this.nextId('contest'),
       leagueId,
-      leagueIsActive: this.leagues.get(leagueId)?.isActive ?? true,
+      leagueStatus: this.leagues.get(leagueId)?.status ?? LeagueStatus.ACTIVE,
       name: 'Masters Pool',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -887,7 +887,7 @@ export class InMemoryContestWorld {
     return fakeLeagueRepo({
       findById: async (id) => this.leagues.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.leagues.get(id) ?? []),
-      findActive: async () => [...this.leagues.values()].filter((league) => league.isActive),
+      findActive: async () => [...this.leagues.values()].filter(isActiveLeague),
     });
   }
 

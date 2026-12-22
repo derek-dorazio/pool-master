@@ -1035,7 +1035,7 @@ describe('InvitationService', () => {
           leagueId: 'league-1',
           createdBy: 'returning-user',
           name: "Returning User",
-          isActive: true,
+          status: SquadStatus.ACTIVE,
           iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
           createdAt: new Date(),
           updatedAt: new Date(),

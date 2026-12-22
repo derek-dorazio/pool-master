@@ -64,9 +64,11 @@ owner that writes it) when either holds:
 - exactly one admin action moves it, and
 - no other write follows when it moves.
 
-`Squad.status` is a status, and so is the league's (a status from #3024's league slice; until then `League.isActive`): a team goes inactive when its last owner leaves
+`Squad.status` is a status: a team goes inactive when its last owner leaves
 and active again when an owner is seated, and a seat write depends on the team's status, so the
 team's seats and its status take the team's row lock in the adapter that writes them (#3024).
+`League.status` is a status too: a commissioner or a root admin moves it, and the league's
+delete depends on it, so the delete reads it behind the league's row lock (#3024).
 `SportLeague.isActive` is a switch: a root admin turns a sport league on or off, and nothing
 follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad.
 
@@ -76,7 +78,7 @@ Either way the state is a first-class persisted field on the record itself:
 - never hide it inside JSON/settings blobs
 - expose the same field, under the model's name, through shared domain types and DTOs
 
-A reader asks the owner's predicate (`isActiveSquad`, and its league counterpart), never
+A reader asks the owner's predicate (`isActiveSquad`, `isActiveLeague`, `isLeagueReadOnly`), never
 compares the value itself; the web app compares against the contract enum, which is the one
 place the values are named.
 

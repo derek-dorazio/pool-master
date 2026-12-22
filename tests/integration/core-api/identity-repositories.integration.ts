@@ -56,14 +56,16 @@ afterAll(async () => {
 });
 
 async function createLeague(prisma: ReturnType<typeof getPrisma>, code: string, name: string, isActive = true) {
-  return prisma.league.create({
+  const league = await prisma.league.create({
     data: {
       cupName: 'Test Cup', leagueCode: code,
       name,
-      isActive,
       iconKey: LeagueIconKey.TROPHY,
     },
   });
+  // Inactivated through its owner's move, as a league is (testing-rules §1B).
+  if (!isActive) await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivate(league.id);
+  return league;
 }
 
 describe('identity cluster repositories (#202)', () => {
@@ -537,7 +539,7 @@ describe('identity cluster repositories (#202)', () => {
       const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
       const league = await repo.create({
-        leagueCode: `${LEAGUE_CODE_PREFIX}P1`, name: 'Plan Default', isActive: true, iconKey: LeagueIconKey.TROPHY, cupName: 'Plan Default Cup',
+        leagueCode: `${LEAGUE_CODE_PREFIX}P1`, name: 'Plan Default', iconKey: LeagueIconKey.TROPHY, cupName: 'Plan Default Cup',
       });
 
       const fiveMonthsOut = Date.now() + 150 * 24 * 60 * 60 * 1000;

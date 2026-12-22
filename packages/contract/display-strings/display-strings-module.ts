@@ -140,6 +140,7 @@ export type SharedEnums = {
   TeamIconKey: Enums.TeamIconKey;
   SquadMembershipStatus: Enums.SquadMembershipStatus;
   SquadStatus: Enums.SquadStatus;
+  LeagueStatus: Enums.LeagueStatus;
   SquadOwnerInvitationStatus: Enums.SquadOwnerInvitationStatus;
   InviteType: Enums.InviteType;
   InvitationStatus: Enums.InvitationStatus;

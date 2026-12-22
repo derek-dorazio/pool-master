@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import {
+import { LeagueStatus,
   ContestStatus,
   InvitationStatus,
   InviteType,
@@ -631,7 +631,7 @@ describe('InvitationService — who may accept, and inactive leagues', () => {
 
   it('refuses to send email invitations for an inactive league with LEAGUE_INACTIVE, recording none', async () => {
     const { world, commissioner, league, service } = setup();
-    world.tables.leagues.patch(league.id, { isActive: false });
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
 
     await expect(service.sendEmailInvitations({
       leagueId: league.id,
@@ -643,7 +643,7 @@ describe('InvitationService — who may accept, and inactive leagues', () => {
 
   it('refuses to create an invite link for an inactive league with LEAGUE_INACTIVE', async () => {
     const { world, commissioner, league, service } = setup();
-    world.tables.leagues.patch(league.id, { isActive: false });
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
 
     await expect(service.generateInviteLink({ leagueId: league.id, invitedBy: commissioner.id }))
       .rejects.toMatchObject({ code: 'LEAGUE_INACTIVE' });
@@ -654,7 +654,7 @@ describe('InvitationService — who may accept, and inactive leagues', () => {
     const mail = recordingMail();
     const { world, commissioner, league, service } = setup({ mail: mail.provider });
     const invitation = seedInvitation(world, league, commissioner, { email: 'invitee@example.com' });
-    world.tables.leagues.patch(league.id, { isActive: false });
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
 
     await expect(service.resendEmailInvitation(league.id, invitation.id, commissioner.id))
       .rejects.toMatchObject({ code: 'LEAGUE_INACTIVE' });
@@ -666,7 +666,7 @@ describe('InvitationService — who may accept, and inactive leagues', () => {
   it('refuses to accept an invitation into an inactive league with LEAGUE_INACTIVE, creating no membership', async () => {
     const { world, commissioner, league, service } = setup();
     const invitation = seedInvitation(world, league, commissioner, { inviteType: InviteType.LINK, maxUses: 0 });
-    world.tables.leagues.patch(league.id, { isActive: false });
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
     const newcomer = world.addUser();
 
     await expect(service.acceptInvitation(invitation.inviteCode, newcomer.id))

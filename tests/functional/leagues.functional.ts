@@ -22,7 +22,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { ContestType, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestType, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, placesOf } from '../support/points-profiles';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';
@@ -167,7 +167,7 @@ describe('SDK Functional: Leagues', () => {
       path: { id: leagueId },
     });
 
-    expect(inactiveResponse.data.league.isActive).toBe(false);
+    expect(inactiveResponse.data.league.status).toBe(LeagueStatus.INACTIVE);
 
     const rejectedUpdate = await updateLeagueDetails({
       throwOnError: false,
@@ -592,7 +592,7 @@ describe('SDK Functional: Leagues', () => {
 
     const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
-    expect(createResponse.data.league.isActive).toBe(true);
+    expect(createResponse.data.league.status).toBe(LeagueStatus.ACTIVE);
 
     const invitationResponse = await generateInviteLink({
       client: commissioner.client,
@@ -970,21 +970,21 @@ describe('SDK Functional: Leagues', () => {
       path: { id: leagueId },
     });
 
-    expect(inactivateResponse.data.league.isActive).toBe(false);
+    expect(inactivateResponse.data.league.status).toBe(LeagueStatus.INACTIVE);
 
     const activateResponse = await activateLeague({
       client: commissioner.client,
       path: { id: leagueId },
     });
 
-    expect(activateResponse.data.league.isActive).toBe(true);
+    expect(activateResponse.data.league.status).toBe(LeagueStatus.ACTIVE);
 
     const reinactivateResponse = await inactivateLeague({
       client: commissioner.client,
       path: { id: leagueId },
     });
 
-    expect(reinactivateResponse.data.league.isActive).toBe(false);
+    expect(reinactivateResponse.data.league.status).toBe(LeagueStatus.INACTIVE);
 
     const wrongCodeDeleteResponse = await deleteLeague({
       throwOnError: false,

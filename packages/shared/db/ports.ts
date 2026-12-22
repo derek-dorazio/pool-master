@@ -29,6 +29,7 @@ import type {
   Sport,
   Squad,
   SquadStatus,
+  LeagueStatus,
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
@@ -214,7 +215,7 @@ export type LeagueCupSettings = Pick<League, 'cupName' | 'platformPointsProfileI
  * league, and counts of rows that already exist. Nothing else about the guide is stored.
  */
 export interface LeagueSetupFacts {
-  isActive: boolean;
+  status: LeagueStatus;
   /** Active memberships, the league's first (its creator) included. */
   activeMemberCount: number;
   /** Email invitations ever sent, in any state. */
@@ -294,20 +295,28 @@ export interface LeagueRepository {
    * The points table starts STANDARD, the plan PREMIUM renewing six months from now and event
    * emails per event, from the database defaults.
    */
-  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
+  create(league: Omit<League, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
   /** Replaces the league's name, description and icon. Its code is its web address and never changes. */
   replaceDetails(id: string, details: LeagueDetails): Promise<League>;
-  /** Makes the league read-only (inactive). */
-  inactivate(id: string): Promise<League>;
+  /**
+   * Makes the league read-only (inactive), by the move ACTIVE to INACTIVE; null when it was not
+   * ACTIVE when the write ran (another inactivation won, or it is gone).
+   */
+  inactivate(id: string): Promise<League | null>;
   /**
    * Deletes the league and everything it holds (#3004): its contests with their entries, picks and
    * configurations, its invitations, team and league memberships, and its teams. One change of one
    * aggregate. The league's contests' row locks come first, in id order, the order a random draw
-   * takes them in (#646). The caller checks the league may be deleted first.
+   * takes them in (#646). The league's own row lock comes before them (league, then contest,
+   * `architecture-rules.md` §5), and the status read behind it: false, deleting nothing, unless the
+   * league is INACTIVE, so an activation that commits first is never deleted under.
    */
-  deleteLeagueCascade(id: string): Promise<void>;
-  /** Makes an inactive league active again. */
-  activate(id: string): Promise<League>;
+  deleteLeagueCascade(id: string): Promise<boolean>;
+  /**
+   * Makes an inactive league active again, by the move INACTIVE to ACTIVE; null when it was not
+   * INACTIVE when the write ran (another activation won, or it is gone).
+   */
+  activate(id: string): Promise<League | null>;
 
   /**
    * Moves the league to `change.toPlan` and logs who moved it from which plan (#945), in one

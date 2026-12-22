@@ -18,7 +18,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
+import { isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
@@ -110,7 +110,7 @@ export class MemberJoinedNotices {
   async tellJoined(membership: LeagueMembership, teamName: string): Promise<void> {
     try {
       const league = await this.deps.leagues.findById(membership.leagueId);
-      if (!league?.isActive) return;
+      if (!league || !isActiveLeague(league)) return;
       // The league's memberships say whether this join is one of the day's first three, and then
       // name the members the email goes to, so they are read once (#1355).
       const memberships = await this.deps.memberships.findByLeagues([league.id]);
@@ -144,7 +144,7 @@ export class MemberJoinedNotices {
         this.deps.leagues.findById(leagueId),
         this.deps.memberships.findByLeagues([leagueId]),
       ]);
-      if (!league?.isActive) return DISCARD_BACKGROUND_JOB;
+      if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
       const due = (await untoldJoins(this.deps.email, [{ leagueId, joins: joinsOn(memberships, day) }], day)).at(0);
       if (due === undefined) return DISCARD_BACKGROUND_JOB;
       const notice: JoinNotice = { league, timing: MemberJoinedTiming.NEXT_DAY, joins: due.untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(day) } };

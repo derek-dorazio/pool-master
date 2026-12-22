@@ -7610,8 +7610,11 @@ export interface components {
             name: string;
             /** @description Optional short league description. */
             description?: string | null;
-            /** @description Whether the league is currently active for normal write interactions. */
-            isActive: boolean;
+            /**
+             * @description The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE";
             /**
              * @description Selected built-in league icon key from the curated PoolMaster icon catalog.
              * @enum {string}
@@ -7827,8 +7830,11 @@ export interface components {
                 name: string;
                 /** @description Optional short league description. */
                 description?: string | null;
-                /** @description Whether the league is currently active for normal write interactions. */
-                isActive: boolean;
+                /**
+                 * @description The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE";
                 /**
                  * @description Selected built-in league icon key from the curated PoolMaster icon catalog.
                  * @enum {string}
@@ -7917,8 +7923,11 @@ export interface components {
                 name: string;
                 /** @description Optional short league description. */
                 description?: string | null;
-                /** @description Whether the league is currently active for normal write interactions. */
-                isActive: boolean;
+                /**
+                 * @description The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE";
                 /**
                  * @description Selected built-in league icon key from the curated PoolMaster icon catalog.
                  * @enum {string}
@@ -8094,8 +8103,11 @@ export interface components {
                 name: string;
                 /** @description Optional short league description. */
                 description?: string | null;
-                /** @description Whether the league is currently active for normal write interactions. */
-                isActive: boolean;
+                /**
+                 * @description The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE";
                 /**
                  * @description Selected built-in league icon key from the curated PoolMaster icon catalog.
                  * @enum {string}
@@ -41640,8 +41652,11 @@ export interface components {
             /** @description The league's code, its web address. */
             leagueCode: string;
             name: string;
-            /** @description False for a league a root admin inactivated: read-only outside its lifecycle actions. */
-            isActive: boolean;
+            /**
+             * @description The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE";
             /**
              * @description The league's plan: FREE, PRO, PREMIUM or PLATINUM.
              * @enum {string}
@@ -41678,8 +41693,11 @@ export interface components {
                 /** @description The league's code, its web address. */
                 leagueCode: string;
                 name: string;
-                /** @description False for a league a root admin inactivated: read-only outside its lifecycle actions. */
-                isActive: boolean;
+                /**
+                 * @description The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE";
                 /**
                  * @description The league's plan: FREE, PRO, PREMIUM or PLATINUM.
                  * @enum {string}

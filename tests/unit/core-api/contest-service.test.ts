@@ -22,7 +22,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import {
+import { SquadStatus,
   ContestStatus,
   PARTICIPANT_SCORING_DEFINITIONS,
   LeagueMembershipStatus,
@@ -162,7 +162,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
       createdBy: 'user-1',
       name: "Derek's Squad",
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
+      status: SquadStatus.ACTIVE,
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
     }),
@@ -172,7 +172,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
       createdBy: 'user-1',
       name: "Derek's Squad",
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
+      status: SquadStatus.ACTIVE,
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
     }),

@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
+import { LeagueStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -104,7 +104,7 @@ function contest(overrides: Partial<Contest> = {}): Contest {
   return {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
-    leagueIsActive: true,
+    leagueStatus: LeagueStatus.ACTIVE,
     sportEventIds: [EVENT_ID],
     coveredSlotDefinitionIds: ['def-tournament'],
     coveredSeasonSlotIds: ['season-slot-tournament'],
@@ -1593,7 +1593,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   });
 
   it('answers closed in an inactive league, which is read-only, though its lock has passed', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, contest: { ...DRAW.contest, leagueIsActive: false }, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
+    const { service, recordDraw } = setup({ ...DRAW, contest: { ...DRAW.contest, leagueStatus: LeagueStatus.INACTIVE }, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'closed' });
     expect(recordDraw).not.toHaveBeenCalled();

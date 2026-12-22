@@ -16,7 +16,7 @@ import type {
   SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   ContestEntryStatus,
   ContestStatus,
   ContestType,
@@ -95,7 +95,10 @@ async function postgresWorld(): Promise<EntriesWorld> {
     league: async ({ isActive = true } = {}) => {
       await tick();
       const suffix = tag().toUpperCase();
-      return (await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}`, isActive } })).id;
+      const { id } = await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}` } });
+      // Inactivated through its owner's move, as a league is (testing-rules §1B).
+      if (!isActive) await new PrismaLeagueRepository(app, rowLocksOver(app)).inactivate(id);
+      return id;
     },
     user: async (name) => {
       const made = await createTestUser({ displayName: `Contract ${tag()}` });
@@ -140,7 +143,7 @@ function inMemoryWorld(): EntriesWorld {
     squadMemberships: world.squadMembershipRepo(),
     leagues: world.leagueRepo(),
     users: world.userRepo(),
-    league: async ({ isActive = true } = {}) => world.addLeague({ isActive }).id,
+    league: async ({ isActive = true } = {}) => world.addLeague({ status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE }).id,
     user: async (name) => world.addUser({ email: `contract-${tag()}@integration.test`, ...name }).id,
     member: async (leagueId, userId, { status = LeagueMembershipStatus.ACTIVE, role = LeagueRole.MEMBER, joinedAt = JOINED } = {}) =>
       world.addMember(leagueId, userId, { status, role, joinedAt }).id,

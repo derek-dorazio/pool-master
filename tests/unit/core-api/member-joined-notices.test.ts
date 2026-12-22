@@ -5,7 +5,7 @@
  * the emails recorded.
  */
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
-import { BackgroundJobStatus, BackgroundJobType, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { LeagueStatus, BackgroundJobStatus, BackgroundJobType, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices, MemberJoinedNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
@@ -394,7 +394,7 @@ describe('MemberJoinedNotices', () => {
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
       joins.push(await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { tell: false }));
     }
-    world.tables.leagues.patch(league.id, { isActive: false });
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
 
     await notices().service.tellJoined(expectDefined(joins[0]).membership, 'Ann Joiner');
     await notices().sweep(FRIDAY_OVERNIGHT);

@@ -15,7 +15,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   InvitationStatus,
   InviteType,
   LeagueIconKey,
@@ -83,16 +83,17 @@ function user(w: LeaguePeople, name: Partial<Pick<User, 'firstName' | 'lastName'
   });
 }
 
-function league(w: LeaguePeople, overrides: Partial<Pick<League, 'name' | 'isActive'>> = {}): Promise<League> {
+/** Creates the league ACTIVE, as every league is created; `status: INACTIVE` then inactivates it through the repository's own move. */
+async function league(w: LeaguePeople, { status, ...overrides }: Partial<Pick<League, 'name' | 'status'>> = {}): Promise<League> {
   const suffix = tag();
-  return w.leagues.create({
+  const created = await w.leagues.create({
     leagueCode: `CT${suffix.toUpperCase()}`,
     name: `Contract League ${suffix}`,
-    isActive: true,
     iconKey: LeagueIconKey.GOLF_FLAG,
     cupName: `Contract Cup ${suffix}`,
     ...overrides,
   });
+  return status === LeagueStatus.INACTIVE ? expectDefined(await w.leagues.inactivate(created.id)) : created;
 }
 
 /** Joins the member ACTIVE, as every membership is created; `status: INACTIVE` then removes them through the repository's own move. */
@@ -278,18 +279,32 @@ describeRepositoryContract<LeaguePeople>(
         const w = world();
         const mine = await league(w);
         const other = await league(w);
-        expect((await w.leagues.inactivate(mine.id)).isActive).toBe(false);
-        expect((await w.leagues.findById(other.id))?.isActive).toBe(true);
+        expect((await w.leagues.inactivate(mine.id))?.status).toBe(LeagueStatus.INACTIVE);
+        expect((await w.leagues.findById(other.id))?.status).toBe(LeagueStatus.ACTIVE);
+      });
+
+      it('answers null and writes nothing for a league that is already inactive', async () => {
+        const w = world();
+        const mine = await league(w, { status: LeagueStatus.INACTIVE });
+        await expect(w.leagues.inactivate(mine.id)).resolves.toBeNull();
+        expect((await w.leagues.findById(mine.id))?.status).toBe(LeagueStatus.INACTIVE);
       });
     });
 
     describe('LeagueRepository.activate', () => {
       it('makes that inactive league active again only', async () => {
         const w = world();
-        const mine = await league(w, { isActive: false });
-        const other = await league(w, { isActive: false });
-        expect((await w.leagues.activate(mine.id)).isActive).toBe(true);
-        expect((await w.leagues.findById(other.id))?.isActive).toBe(false);
+        const mine = await league(w, { status: LeagueStatus.INACTIVE });
+        const other = await league(w, { status: LeagueStatus.INACTIVE });
+        expect((await w.leagues.activate(mine.id))?.status).toBe(LeagueStatus.ACTIVE);
+        expect((await w.leagues.findById(other.id))?.status).toBe(LeagueStatus.INACTIVE);
+      });
+
+      it('answers null and writes nothing for a league that is already active', async () => {
+        const w = world();
+        const mine = await league(w);
+        await expect(w.leagues.activate(mine.id)).resolves.toBeNull();
+        expect((await w.leagues.findById(mine.id))?.status).toBe(LeagueStatus.ACTIVE);
       });
     });
 
@@ -345,7 +360,7 @@ describeRepositoryContract<LeaguePeople>(
         const late = await league(w);
         const soon = await league(w);
         const free = await league(w);
-        const closed = await league(w, { isActive: false });
+        const closed = await league(w, { status: LeagueStatus.INACTIVE });
         const outside = await league(w);
         await w.setPlan(late.id, LeaguePlan.PRO, day(8));
         await w.setPlan(soon.id, LeaguePlan.PREMIUM, day(6));
@@ -364,7 +379,7 @@ describeRepositoryContract<LeaguePeople>(
 
       it('[one-ended] answers true once a paid league\'s renewal has passed, active or not', async () => {
         const w = world();
-        const ended = await league(w, { isActive: false });
+        const ended = await league(w, { status: LeagueStatus.INACTIVE });
         await w.setPlan(ended.id, LeaguePlan.PRO, new Date('1970-06-01T00:00:00.000Z'));
         await expect(w.leagues.hasEndedPlans(at)).resolves.toBe(true);
         await w.setPlan(ended.id, LeaguePlan.FREE, new Date('1970-06-01T00:00:00.000Z'));

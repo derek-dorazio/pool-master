@@ -15,7 +15,7 @@
  * `FOR UPDATE` conflicts with that key-share lock, for a caller that must see or stop new child rows.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { UserStatus, type LeaguePlan, type SquadStatus } from '@poolmaster/shared/domain';
+import { UserStatus, type LeaguePlan, type LeagueStatus, type SquadStatus } from '@poolmaster/shared/domain';
 import { inUnitOfWork } from '../core/unit-of-work';
 
 export class RowLocks {
@@ -93,9 +93,14 @@ export class RowLocks {
     return rows.map((row) => row.id);
   }
 
-  /** The league's row, `FOR UPDATE`: a plan change, or a contest counted against its plan's cap. */
-  async league(leagueId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+  /**
+   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, or the
+   * league's delete. Answers the league's status as the lock read it, or null when there is no such
+   * league, so the delete decides on what an activation that ran first committed (#3024).
+   */
+  async league(leagueId: string): Promise<LeagueStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: LeagueStatus }[]>`SELECT status FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+    return row?.status ?? null;
   }
 
   /**

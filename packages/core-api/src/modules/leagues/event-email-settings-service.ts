@@ -11,6 +11,7 @@ import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeague
 import type { League, Sport } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
+import { isActiveLeague } from '@poolmaster/shared/domain';
 
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -32,7 +33,7 @@ export class LeagueEventEmailSettingsService {
   async update(leagueId: string, updates: UpdateLeagueEventEmailSettingsRequest): Promise<League> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) throw new LeagueNotFoundError(leagueId);
-    if (!league.isActive) {
+    if (!isActiveLeague(league)) {
       throw new LeagueOperationError(
         'Inactive leagues are read-only outside lifecycle actions',
         'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',

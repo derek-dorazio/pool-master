@@ -4,7 +4,7 @@
  * the email service is the real one over an in-memory outbox, so the tests assert on the emails
  * recorded.
  */
-import { LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { LeagueStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { ContestExpandedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { buildContest } from '../../factories';
 import { emailServiceInto } from '../../support/email-service';
@@ -77,7 +77,7 @@ describe('ContestExpandedNotices', () => {
   });
 
   it('tells no one of an expansion in an inactive league', async () => {
-    world.tables.leagues.patch(league.id, { isActive: false });
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
 
     await notices().service.tellExpanded({ contest: contest(), entriesPerContest: 500, expandedById: sam.id, granted: true });
 
