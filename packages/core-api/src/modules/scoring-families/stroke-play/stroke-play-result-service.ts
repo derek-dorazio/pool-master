@@ -851,8 +851,11 @@ interface OverridesMet {
 
 const NO_OVERRIDES_MET: OverridesMet = { heldOut: new Set(), effects: [], flags: [], rows: [] };
 
-/** A golfer's round as the override fact holds it: its strokes, to par, holes thru and how it ended. */
-function strokePlayRoundOf(side: FieldSideWrite): StrokePlayRound {
-  if (side.score === null || side.scoreToPar === null) throw new Error(`Round of field row ${side.sportEventParticipantId} has no strokes or to par: a golf round always has both.`);
-  return { strokes: side.score, scoreToPar: side.scoreToPar, thru: side.periodsCompleted, status: side.status };
+/**
+ * A golfer's round as the override fact holds it: its strokes, to par, holes thru and how it ended;
+ * null where the side has no strokes yet. The one reading of a side as STROKE_PLAY_ROUND, for the
+ * score sync's decision and the override's own reads alike.
+ */
+export function strokePlayRoundOf(side: Pick<FieldSideWrite, 'score' | 'scoreToPar' | 'periodsCompleted' | 'status'>): StrokePlayRound | null {
+  return side.score === null || side.scoreToPar === null ? null : { strokes: side.score, scoreToPar: side.scoreToPar, thru: side.periodsCompleted, status: side.status };
 }

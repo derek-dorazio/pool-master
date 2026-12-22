@@ -419,6 +419,9 @@ describe('a golfer\'s round, for the override actions (#3284)', () => {
     expect([...values]).toEqual([['override-1', { strokes: 70, scoreToPar: -2, thru: 18, status: GameSideStatus.FINISHED }], ['override-2', null]]);
     expect(findResultsOfGames.mock.calls).toEqual([[[FIELD_GAME_ID]]]);
     await expect(rounds.readValues([atRound(9)])).rejects.toThrow('Override override-1 names side 9');
+    // No overrides, no read: the two calls are the two reads above.
+    await expect(rounds.readValues([])).resolves.toEqual(new Map());
+    expect(findResultsOfGames.mock.calls).toHaveLength(2);
   });
 
   it('writes a round back through the stroke-play results\' one round correction, clears a removed fill\'s round there with a null, and writes the feed\'s held round there as the feed\'s, or waits on the scores sync', async () => {

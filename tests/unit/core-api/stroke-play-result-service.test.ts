@@ -257,6 +257,48 @@ describe('StrokePlayResultService — single-cell correction', () => {
   });
 });
 
+describe('StrokePlayResultService — an override\'s round, named by its Game side (#3284)', () => {
+  const ADMIN_SOURCE = { kind: 'ADMIN', userId: 'root-admin', note: 'The card was signed for another score.' } as const;
+  const WHEN = new Date('2026-06-04T20:00:00.000Z');
+
+  /** The event with both golfers' round 1 stored, and the Game side that holds Ana's. */
+  async function withRoundOne() {
+    const fixture = setup();
+    await fixture.service.applyRoundScores(fixture.event.id, 1, [
+      { participantId: idOf('Ana Park'), ...row({ strokes: 70, scoreToPar: -2 }) },
+      { participantId: idOf('Ben Cole'), ...row({ strokes: 71, scoreToPar: -1 }) },
+    ]);
+    const side = expectDefined(fixture.store.fieldSideRows.find((each) => each.sportEventParticipantId === fixture.anaEntry.id), 'Ana\'s round 1');
+    return { ...fixture, at: { gameId: side.gameId, sideNumber: side.sideNumber } };
+  }
+
+  it('writes the round whole on the golfer the side holds, and the standing and rank follow it', async () => {
+    const { service, store, event, anaEntry, benEntry, at } = await withRoundOne();
+
+    await service.correctRound(event.id, at, { strokes: 73, scoreToPar: 1, thru: 18, status: 'FINISHED' }, ADMIN_SOURCE, WHEN);
+
+    expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ score: 73, scoreToPar: 1, periodsCompleted: 18, status: 'FINISHED' })]);
+    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 1 }));
+    expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ score: 71 })]);
+  });
+
+  it('clears the round for a null round, keeping the side\'s row with no strokes, to par, holes or status', async () => {
+    const { service, store, event, anaEntry, at } = await withRoundOne();
+
+    await service.correctRound(event.id, at, null, ADMIN_SOURCE, WHEN);
+
+    expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ score: null, scoreToPar: null, periodsCompleted: null, status: null })]);
+  });
+
+  it('refuses a side the Game does not have with 404 EVENT_PARTICIPANT_NOT_FOUND, writing nothing', async () => {
+    const { service, store, event, anaEntry, at } = await withRoundOne();
+
+    await expect(service.correctRound(event.id, { ...at, sideNumber: 99 }, { strokes: 60, scoreToPar: -12, thru: 18, status: 'FINISHED' }, ADMIN_SOURCE, WHEN))
+      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ score: 70 })]);
+  });
+});
+
 // #375, #2008 — nothing is scored after the 18th hole of the event's last round. An admin cannot
 // create a round the event does not have: its rounds are its Round rows.
 describe('StrokePlayResultService — admin rounds are bounded by the event schedule', () => {
@@ -448,6 +490,17 @@ describe('StrokePlayResultService — provider sync', () => {
     expect([roundOne().score, roundOne().scoreToPar]).toEqual([69, -3]);
     expect(result.closedOverrideIds).toEqual(['override-round']);
     expect(result.overrideFlags).toEqual([]);
+  });
+
+  it('decides only the round an override holds: a golfer the tick adds and one already stored with none are written as the feed sends them (#3284)', async () => {
+    const { service, store, event, benEntry, roundOne } = await overriddenRoundSetup(AdminOverrideKind.CORRECTION, { strokes: 69, scoreToPar: -3 });
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2), update('ext-ben', 1, 0)], ProviderCode.BALLDONTLIE);
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2), update('ext-ben', 1, 1)], ProviderCode.BALLDONTLIE);
+
+    expect([roundOne().score, roundOne().scoreToPar]).toEqual([69, -3]);
+    expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ score: 73, scoreToPar: 1 })]);
+    expect(result.overrideFlags).toEqual([{ overrideId: 'override-round', flag: AutoWriteFlag.FEED_DISAGREES }]);
   });
 
   it('skips and logs a round the event does not have, so the golfer keeps their 72-hole score', async () => {

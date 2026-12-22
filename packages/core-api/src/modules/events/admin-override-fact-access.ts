@@ -16,8 +16,8 @@ import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } 
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
-import { sideFinalScoreOf, sidePeriodScoresOf, type StrokePlayRound } from '../admin-overrides/fact-policies';
-import type { StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
+import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
+import { strokePlayRoundOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 
 /** What the facts' reads need: the brackets, the field rows, and the slots and squares contests a change leaves settled. Repositories alone. */
@@ -168,11 +168,6 @@ function expectWhere<Where>(whereById: ReadonlyMap<string, Where>, id: string): 
   const where = whereById.get(id);
   if (where === undefined) throw new Error(`Override ${id} was read but not asked about.`);
   return where;
-}
-
-/** A golfer's round as the override fact holds it; null where the side has no strokes yet. */
-function strokePlayRoundOf(result: FieldSideResult): StrokePlayRound | null {
-  return result.score === null || result.scoreToPar === null ? null : { strokes: result.score, scoreToPar: result.scoreToPar, thru: result.periodsCompleted, status: result.status };
 }
 
 /**
