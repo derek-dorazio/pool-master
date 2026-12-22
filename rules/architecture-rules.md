@@ -414,6 +414,11 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   row is still in the status it was read in — and only the caller whose write landed runs the
   side effects. `SportEventRepository.moveStatus` and `ContestRepository.moveStatus`
   are the models. The lock makes a race rare; the guarded write makes it harmless.
+- **A value with more than one writer is written under a lock or a guarded write.** Where a route
+  and a feed sync, or a job and a route, write the same value, each takes a row lock before its
+  read (`adapters/row-locks.ts`), or writes guarded by the value it read, or both go through one
+  owner writer. A read followed by an unconditional write is a defect. Where both take locks, the
+  order is stated.
 - **A queue claims its rows** (`FOR UPDATE SKIP LOCKED`, as the email outbox does) and needs no
   job lock: each task takes different rows.
 - **Work a request starts but does not wait for is a background job** (`modules/background-jobs`,

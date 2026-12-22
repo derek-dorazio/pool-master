@@ -254,6 +254,17 @@ reset must never be pointed at it.
 
 ---
 
+## What A Delete Takes With It
+
+- **A relation onto a row a person entered, or onto history, is `onDelete: Restrict`.** The
+  service that deliberately deletes the parent removes those rows first, as a named step.
+  `Cascade` is for rows that have no meaning without the parent.
+- **A writer that deletes and re-inserts gives its rows new ids.** Nothing that must survive is
+  keyed to them, or the writer keeps those rows in place and rewrites only the rest.
+- **The change that adds a relation names every writer that deletes the parent**, in the PR.
+
+---
+
 ## Indexes Follow The Reads And The Foreign Keys
 
 Postgres does not index a foreign key's referencing column. Without one, deleting the row

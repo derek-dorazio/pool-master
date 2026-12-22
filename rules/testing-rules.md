@@ -745,6 +745,13 @@ changes; the test drives the real route or job, and asserts the first write's ro
 It must fail with the unit of work switched off (`architecture-rules.md` §5 *What shares a
 transaction*): a refusal that stops the first write too proves nothing.
 
+### Two writers of one value
+
+A value with two writers (`architecture-rules.md` §4 *Background jobs run on one server task*)
+proves its lock with an integration test on two real connections: the test holds the row from a
+second connection (`tests/integration/contest-lock.ts`, `holdTransaction`) and shows each writer
+waits or is refused, then finishes right after release. No pause hook goes into production code.
+
 ### Traceability
 
 **No defect id is required.** §1A's reference requirement was struck in 2026-09; this section
