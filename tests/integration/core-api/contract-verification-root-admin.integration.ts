@@ -130,7 +130,7 @@ import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -287,7 +287,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),

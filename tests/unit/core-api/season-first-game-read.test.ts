@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import type { FirstGameCompetition } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise, StartPrecision } from '@poolmaster/shared/domain';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
 
@@ -22,7 +22,7 @@ const COMPETITION: FirstGameCompetition = {
 };
 
 /** A regular-season game starting at `startsAt`, between two teams the read does not look at. */
-const game = (startsAt: Date, completed: boolean): ProviderRegularSeasonGame => ({ providerGameId: String(startsAt.getTime()), startsAt, completed, teams: ['home', 'away'] });
+const game = (startsAt: Date, completed: boolean): ProviderRegularSeasonGame => ({ providerGameId: String(startsAt.getTime()), startsAt, startsAtPrecision: StartPrecision.DATE_TIME, completed, teams: ['home', 'away'] });
 
 /** A first-game read over a schedule listing `games`, as of `now`. */
 function firstGameRead(games: ProviderRegularSeasonGame[], now: Date) {

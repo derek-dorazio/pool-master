@@ -252,7 +252,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const prisma = getPrisma();
     const row = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
       where: { id: played },
-      select: { sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, sportLeagueCompetitionSlotId: true, seriesFormat: true, seriesGames: true, pairing: true, startsAt: true },
+      select: { sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, sportLeagueCompetitionSlotId: true, seriesFormat: true, seriesGames: true, pairing: true, startsAt: true, startsAtPrecision: true },
     });
     const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({
       where: { id: row.sportLeagueCompetitionSlotId },

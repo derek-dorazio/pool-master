@@ -2,7 +2,7 @@ import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/mod
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -80,7 +80,7 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   const startDate = new Date(Date.UTC(year, 5, 10, 12) + shiftDays * DAY);
   const endDate = new Date(Date.UTC(year, 5, 13, 12) + shiftDays * DAY);
   const externalId = tourEventId(tour, year);
-  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }] };
+  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }] };
 }
 
 function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: boolean; format?: CompetitionFormat } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {

@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { assertNever, CompetitionFormat, GameSideStatus, ProviderCode, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus, soleItem } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderCode, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus, soleItem, StartPrecision } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -68,7 +68,7 @@ export function toSportEvent(tournament: PgaTournament, sport: Sport, path: stri
     rounds: tournament.rounds.length > 0 ? tournament.rounds.length : undefined,
     format: competitionFormatOf(tournament.format_type),
     // A tournament's place is the vendor's id for it.
-    providerSlots: [{ place: vendorPlace(String(tournament.id)), startsAt: toUtcDate(tournament.start_date), endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
+    providerSlots: [{ place: vendorPlace(String(tournament.id)), startsAt: toUtcDate(tournament.start_date), startsAtPrecision: StartPrecision.DATE, endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
   };
 }
 

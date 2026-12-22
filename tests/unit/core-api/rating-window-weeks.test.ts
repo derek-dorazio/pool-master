@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { regularSeasonPlays, withRegularSeasonPlays } from '../../../packages/core-api/src/modules/events/rating-window-weeks';
 import { reg } from '../../support/provider-places';
 
@@ -7,8 +7,8 @@ import { reg } from '../../support/provider-places';
 // play of the regular season with no week of its own, added to the Season's slate.
 
 const games = [
-  { providerGameId: '7', startsAt: new Date('2026-11-04T00:00:00Z'), completed: true, teams: ['1', '2'] as const },
-  { providerGameId: '8', startsAt: new Date('2026-11-06T00:00:00Z'), completed: false, teams: ['3', '4'] as const },
+  { providerGameId: '7', startsAt: new Date('2026-11-04T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['1', '2'] as const },
+  { providerGameId: '8', startsAt: new Date('2026-11-06T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['3', '4'] as const },
 ];
 const postseasonSlate = {
   externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null,
@@ -18,8 +18,8 @@ const postseasonSlate = {
 describe('regularSeasonPlays', () => {
   it('makes each game a regular-season play with no week, starting and ending at its start, with its teams and its id', () => {
     expect(regularSeasonPlays(games)).toEqual([
-      { place: reg(), startsAt: games[0].startsAt, endsAt: games[0].startsAt, teams: ['1', '2'], gameIds: ['7'] },
-      { place: reg(), startsAt: games[1].startsAt, endsAt: games[1].startsAt, teams: ['3', '4'], gameIds: ['8'] },
+      { place: reg(), startsAt: games[0].startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: games[0].startsAt, teams: ['1', '2'], gameIds: ['7'] },
+      { place: reg(), startsAt: games[1].startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: games[1].startsAt, teams: ['3', '4'], gameIds: ['8'] },
     ]);
   });
 });

@@ -42,6 +42,8 @@ export interface UpcomingStartSlotView {
   slotKind: SlotKind;
   weekNumber: number | null;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097): a DATE start is a missing time (START_MISSING); null exactly when `startsAt` is. */
+  startsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
   /** The event playing it; null while no event plays it yet. */
   event: { id: string; name: EventName; status: SportEventStatus } | null;

@@ -77,6 +77,7 @@ const ProviderPlaceSchema = z.discriminatedUnion('matchType', [
 const ProviderSlotPlaySchema = z.object({
   place: ProviderPlaceSchema.nullable().describe('Null for a game the provider names no place for.'),
   startsAt: WireDateSchema,
+  startsAtPrecision: z.enum(StartPrecision).describe('DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.'),
   endsAt: WireDateSchema,
   teams: z.array(ProviderIdSchema).readonly().optional().describe('For a game with no place: the provider\'s ids of the teams playing it.'),
   gameIds: z.array(ProviderIdSchema).readonly().optional().describe('The provider\'s ids for the play\'s games, where it names them.'),
@@ -236,6 +237,7 @@ const DocumentEventDetailSchema = z.discriminatedUnion('idKind', [
 const ProviderRegularSeasonGameSchema = z.object({
   providerGameId: ProviderIdSchema,
   startsAt: WireDateSchema,
+  startsAtPrecision: z.enum(StartPrecision).describe('DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.'),
   completed: z.boolean(),
   teams: z.tuple([ProviderIdSchema, ProviderIdSchema]).readonly().describe('The two teams by the provider\'s ids, home first.'),
 }).describe('A regular-season game: its start, whether it is completed, and its two teams.');
@@ -273,8 +275,8 @@ export type ProviderPlayerGameStats = z.output<typeof ProviderPlayerGameStatsSch
  * refused.
  */
 export const PROVIDER_DOCUMENT_SHAPE_VERSIONS = {
-  [ProviderSyncKind.EVENTS]: 1,
-  [ProviderSyncKind.FIELD]: 1,
+  [ProviderSyncKind.EVENTS]: 2,
+  [ProviderSyncKind.FIELD]: 2,
   [ProviderSyncKind.SCORES]: 1,
   [ProviderSyncKind.ROSTER]: 1,
   [ProviderSyncKind.BOX_SCORES]: 1,
@@ -337,7 +339,7 @@ const EXAMPLE_SEASON_ID = 'example-season';
 const EXAMPLE_EVENT_ID = 'example-event-1';
 const EXAMPLE_STARTS_AT = '2027-03-04T17:00:00.000Z';
 const EXAMPLE_ENDS_AT = '2027-03-07T23:00:00.000Z';
-const EXAMPLE_SLOTS = [{ place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'example-slot' }, startsAt: EXAMPLE_STARTS_AT, endsAt: EXAMPLE_ENDS_AT }];
+const EXAMPLE_SLOTS = [{ place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'example-slot' }, startsAt: EXAMPLE_STARTS_AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: EXAMPLE_ENDS_AT }];
 
 const EVENTS_EXAMPLE: z.input<typeof EventsProviderDocumentShape> = {
   kind: ProviderSyncKind.EVENTS,

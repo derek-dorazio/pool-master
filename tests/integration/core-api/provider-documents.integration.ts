@@ -200,7 +200,7 @@ describe('loadProviderDocument (#3282)', () => {
     const answer = res.json<ProviderDocumentLoadResponse>();
     expect(answer).toEqual({ providerDocumentId: expect.any(String), syncsQueued: 1, gamesNotHeld: [] });
     expect(await documentsOf(providerLeague.id)).toEqual([expect.objectContaining({
-      id: answer.providerDocumentId, syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID, eventReadId: null, shapeVersion: 1, document, loadedByUserId: admin.user.id,
+      id: answer.providerDocumentId, syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID, eventReadId: null, shapeVersion: 2, document, loadedByUserId: admin.user.id,
     })]);
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportLeagueId: league.sportLeagueId }, select: { type: true } });
     expect(jobs).toEqual([{ type: 'SYNC_LEAGUE_EVENTS' }]);
@@ -217,7 +217,7 @@ describe('loadProviderDocument (#3282)', () => {
 
     const refusals = await holdingBackgroundJobs(async () => [
       await load(eventless, admin.headers),
-      await load(document({ shapeVersion: 2 }), admin.headers),
+      await load(document({ shapeVersion: 3 }), admin.headers),
       await load(document({ providerLeagueCode: missingLeagueCode }), admin.headers),
       await load(document({ providerCode: ProviderCode.BALLDONTLIE, providerLeagueCode: 'pga' }), admin.headers),
       await load(document({ providerSeasonId: '1999' }), admin.headers),

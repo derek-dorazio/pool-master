@@ -32,7 +32,7 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   const slotDates = slots.flatMap((slot) => {
     if (slot.startsAt === null) return [];
     const startsAt = new Date(slot.startsAt.getTime() + shift);
-    return [{ seasonSlotId: slot.id, startsAt, endsAt: moved(slot.endsAt) ?? startsAt }];
+    return [{ seasonSlotId: slot.id, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: moved(slot.endsAt) ?? startsAt }];
   });
   await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], confirmedWindows: [], slotDates });
   const ends = new Map(slotDates.map((dates) => [dates.seasonSlotId, dates.endsAt]));

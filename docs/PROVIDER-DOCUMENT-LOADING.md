@@ -122,10 +122,17 @@ is named by its definition's key (`example-slot` here), a position by its code.
 
 A Season's events. Load this one first: it makes the events the other kinds are for.
 
+Every start a document gives (a slot's `startsAt`, a regular-season game's `startsAt`) comes with
+its `startsAtPrecision`: `DATE_TIME` when the time is known, `DATE` when only the day is, sent as
+that day's 00:00 UTC. A day-only start is a missing time (#3097): the slot is flagged
+`START_TIME_MISSING` two days before that day, locks at its lock profile's fallback time, and only
+its own status (under way or completed) starts it. `EVENTS` and `FIELD` documents are shape
+version 2 since that field was added.
+
 ```json
 {
   "kind": "EVENTS",
-  "shapeVersion": 1,
+  "shapeVersion": 2,
   "providerCode": "POOLMASTER",
   "providerLeagueCode": "example-league",
   "providerSeasonId": "example-season",
@@ -143,6 +150,7 @@ A Season's events. Load this one first: it makes the events the other kinds are 
             "code": "example-slot"
           },
           "startsAt": "2027-03-04T17:00:00.000Z",
+          "startsAtPrecision": "DATE_TIME",
           "endsAt": "2027-03-07T23:00:00.000Z"
         }
       ]
@@ -158,7 +166,7 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
 ```json
 {
   "kind": "FIELD",
-  "shapeVersion": 1,
+  "shapeVersion": 2,
   "providerCode": "POOLMASTER",
   "providerLeagueCode": "example-league",
   "eventReadId": "example-event-1",
@@ -175,6 +183,7 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
           "code": "example-slot"
         },
         "startsAt": "2027-03-04T17:00:00.000Z",
+        "startsAtPrecision": "DATE_TIME",
         "endsAt": "2027-03-07T23:00:00.000Z"
       }
     ],
