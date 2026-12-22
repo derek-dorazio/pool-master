@@ -8,7 +8,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { CalledOffRound, FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -74,13 +74,20 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
     return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, NOT: { matches: decided } }, select: { id: true } })) !== null;
   }
 
-  async findCalledOffRounds(sportEventIds: readonly string[]): Promise<CalledOffRound[]> {
+  /** One statement: the rounds joined to their called-off FIELD Match, if any (`relationLoadStrategy: 'join'`). */
+  async findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]> {
     if (sportEventIds.length === 0) return [];
-    return this.prisma.sportEventRound.findMany({
-      where: { sportEventId: { in: [...new Set(sportEventIds)] }, matches: { some: { ...FIELD_MATCH_WHERE, status: MatchStatus.CANCELLED } } },
-      select: { sportEventId: true, roundNumber: true },
+    const rows = await this.prisma.sportEventRound.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      select: {
+        sportEventId: true,
+        roundNumber: true,
+        matches: { where: { ...FIELD_MATCH_WHERE, status: MatchStatus.CANCELLED }, select: { id: true }, take: 1 },
+      },
       orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
     });
+    return rows.map((row) => ({ sportEventId: row.sportEventId, roundNumber: row.roundNumber, calledOff: row.matches.length > 0 }));
   }
 
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {

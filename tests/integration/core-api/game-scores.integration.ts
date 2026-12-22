@@ -908,7 +908,7 @@ describe('an event\'s called-off rounds (#3359)', () => {
     await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: event.id, match: { sportEventRound: { roundNumber: 1 } } }, data: { status: MatchStatus.CANCELLED } });
     await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, data: { status: MatchStatus.CANCELLED } });
 
-    await expect(integrationAdapters().fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+    expect((await integrationAdapters().fieldGames.findFieldRounds([event.id])).filter((round) => round.calledOff)).toEqual([]);
   });
 });
 

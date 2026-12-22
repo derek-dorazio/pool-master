@@ -1410,9 +1410,9 @@ export class InMemorySportEvents {
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
-      findCalledOffRounds: async (sportEventIds) => this.roundRows
-        .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED)
-        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber }))
+      findFieldRounds: async (sportEventIds) => this.roundRows
+        .filter((round) => sportEventIds.includes(round.sportEventId))
+        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);

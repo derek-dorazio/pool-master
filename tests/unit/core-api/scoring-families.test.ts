@@ -50,7 +50,7 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
   const event = expectDefined(EVENT_BY_SCORING_FAMILY.get(family), `an event scored by ${family}`);
 
   it('scores an empty field as no participants', () => {
-    expect(module.scoreField([], { ...event, roundCount: 4, cancelledRoundNumbers: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
+    expect(module.scoreField([], { ...event, rounds: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
   });
 
   it('is the module an event of its sport league resolves to', () => {
