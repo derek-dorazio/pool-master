@@ -50,6 +50,12 @@ export function lockStartOf(start: { at: Date; precision: StartPrecision }): Loc
 export interface StartDay {
   begins: Date;
   ends: Date;
+  /**
+   * The same calendar day in any zone (#2781): from its first midnight on Earth (UTC+14) to its last
+   * day's end (UTC-12). A feed dates an event by its venue's calendar, whose zone is not the league's,
+   * so a moment of its play on that date lies inside this span, wherever it is played.
+   */
+  anywhere: { begins: Date; ends: Date };
 }
 
 /**
@@ -58,6 +64,9 @@ export interface StartDay {
  * stored day and narrows each row by `dayOnlyStartDay` (#3097, #3098).
  */
 export const DAY_ONLY_START_BAND_MS = 14 * 60 * MINUTE_MS;
+
+/** How long after the same day in UTC the westernmost zone's day ends (UTC-12). */
+const WESTERNMOST_OFFSET_MS = 12 * 60 * MINUTE_MS;
 
 /**
  * The one owner of a day-only start's day (#3097, #3098): a start fed as a day only
@@ -68,7 +77,11 @@ export const DAY_ONLY_START_BAND_MS = 14 * 60 * MINUTE_MS;
  */
 export function dayOnlyStartDay(startsOn: Date, timeZone: string): StartDay {
   const day = calendarDayIn(startsOn, 'UTC');
-  return { begins: wallClockInstant(day, timeZone), ends: wallClockInstant(day + DAY_MS, timeZone) };
+  return {
+    begins: wallClockInstant(day, timeZone),
+    ends: wallClockInstant(day + DAY_MS, timeZone),
+    anywhere: { begins: new Date(day - DAY_ONLY_START_BAND_MS), ends: new Date(day + DAY_MS + WESTERNMOST_OFFSET_MS) },
+  };
 }
 
 /**

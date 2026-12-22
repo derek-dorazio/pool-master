@@ -4,7 +4,7 @@
  * when the kind is not synced. The read joins each mapping's provider league and its provider
  * (#3366), so a provider league added after the task started reads the same as one a migration added.
  */
-import { type ProviderCode, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
+import { type EventKindSyncProvider, type ProviderCode, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind, type ParticipantType } from '@poolmaster/contract';
 import type { RepositoryTransactionClient } from '../core/repository-client';
@@ -163,10 +163,10 @@ export function syncProviderCodeOf(row: SyncProviderRow, kind: ProviderSyncKind)
 }
 
 /** The provider each synced kind reads, by its code (#3288): an event's `kindSyncProviders`. */
-export function kindSyncProvidersOf(row: SyncProviderRow): { syncKind: ProviderSyncKind; providerCode: ProviderCode }[] {
+export function kindSyncProvidersOf(row: SyncProviderRow): EventKindSyncProvider[] {
   return Object.values(ProviderSyncKind).flatMap((syncKind) => {
-    const providerCode = syncProviderCodeOf(row, syncKind);
-    return providerCode === null ? [] : [{ syncKind, providerCode }];
+    const provider = syncProviderLeagueOf(row, syncKind)?.provider ?? null;
+    return provider === null ? [] : [{ syncKind, providerCode: provider.code, syncStart: provider.syncStart }];
   });
 }
 

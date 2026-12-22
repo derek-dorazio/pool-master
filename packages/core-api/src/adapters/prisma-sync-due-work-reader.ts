@@ -265,6 +265,8 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         status: true,
         scheduledDate: true,
         scheduledDatePrecision: true,
+        // When the Game was placed: the overdue wait runs from it when it is later (#3278).
+        createdAt: true,
         match: { select: { scheduledDate: true, scheduledDatePrecision: true } },
         eventSlot: { select: { sportEvent: { select: { sportLeagueId: true } } } },
         providerMappings: { select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } }, orderBy: { sportLeagueProviderMappingId: 'asc' } },
@@ -276,6 +278,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
       status: game.status,
       kickoff: gameKickoffWithPrecisionOf(game, game.match),
+      placedAt: game.createdAt,
       providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
     }));
   }
@@ -419,6 +422,8 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         gameNumber: true,
         scheduledDate: true,
         scheduledDatePrecision: true,
+        // When the Game was placed: the overdue wait runs from it when it is later (#3278).
+        createdAt: true,
         match: { select: { scheduledDate: true, scheduledDatePrecision: true } },
         eventSlot: { select: { sportEvent: { select: { sportLeagueId: true, sportLeague: { select: { timeZone: true } } } } } },
         providerMappings: { select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } }, orderBy: { sportLeagueProviderMappingId: 'asc' } },
@@ -432,6 +437,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
         status: game.status,
         latestStart: kickoff === null ? null : gameStartSpan(kickoff, game.eventSlot.sportEvent.sportLeague.timeZone).latest,
+        placedAt: game.createdAt,
         providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
       };
     });

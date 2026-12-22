@@ -32,7 +32,6 @@ function squadService(overrides: Partial<SquadService> = {}) {
     updateSquad: jest.fn((..._args: unknown[]) => Promise.resolve(squad)),
     inactivateSquad: jest.fn((..._args: unknown[]) => Promise.resolve(squad)),
     deleteInactiveSquad: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    addOwner: jest.fn((..._args: unknown[]) => Promise.resolve(membership)),
     removeOwner: jest.fn((..._args: unknown[]) => Promise.resolve(membership)),
   } satisfies Partial<SquadService>;
   return Object.assign(defaults, overrides);
@@ -47,7 +46,6 @@ const operations = {
   updateSquad: { method: 'updateSquad', request: (user: AuthUser | null = me) => stubRequest({ params, body: { name: 'Renamed' }, authUser: user ?? undefined, squadActor: user ? myActor : undefined }) },
   inactivateSquad: { method: 'inactivateSquad', request: (user: AuthUser | null = me) => stubRequest({ params, authUser: user ?? undefined }) },
   deleteSquad: { method: 'deleteInactiveSquad', request: (user: AuthUser | null = admin) => stubRequest({ params, authUser: user ?? undefined }) },
-  addOwner: { method: 'addOwner', request: (user: AuthUser | null = me) => stubRequest({ params, body: { userId: 'user-2' }, authUser: user ?? undefined, squadActor: user ? myActor : undefined }) },
   removeOwner: { method: 'removeOwner', request: (user: AuthUser | null = me) => stubRequest({ params: { ...params, userId: 'user-2' }, authUser: user ?? undefined, squadActor: user ? myActor : undefined }) },
 } as const;
 type Operation = keyof typeof operations;
@@ -97,16 +95,13 @@ describe('team route handlers: success', () => {
     expect(deleted.body).toEqual({ success: true });
   });
 
-  it('adds a co-owner with 201 and removes one with 200, answering with the membership', async () => {
+  it('removes a co-owner with 200, answering with the membership', async () => {
     const fake = squadService();
     const handlers = handlersOver(fake);
 
-    const added = await callHandler(handlers.addOwner, stubRequest({ params, body: { userId: 'user-2' }, authUser: admin, squadActor: adminActor }));
     const removed = await callHandler(handlers.removeOwner, stubRequest({ params: { ...params, userId: 'user-2' }, authUser: me, squadActor: myActor }));
 
-    expect(fake.addOwner).toHaveBeenCalledWith('league-1', 'squad-1', adminActor, 'user-2');
     expect(fake.removeOwner).toHaveBeenCalledWith('league-1', 'squad-1', myActor, 'user-2');
-    expect(added).toMatchObject({ statusCode: 201, body: { membership } });
     expect(removed).toMatchObject({ statusCode: 200, body: { membership } });
   });
 });
@@ -133,7 +128,7 @@ describe('team route handlers: refusals', () => {
     await expect(callHandler(handlers[handler], request())).rejects.toBe(boom);
   });
 
-  const gated: readonly Operation[] = ['updateSquad', 'addOwner', 'removeOwner'];
+  const gated: readonly Operation[] = ['updateSquad', 'removeOwner'];
 
   it.each(names.filter((name) => !gated.includes(name)))('%s lets an unauthenticated request\'s 401 reach the global error handler, calling no service', async (handler) => {
     const fake = squadService();
