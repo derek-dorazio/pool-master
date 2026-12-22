@@ -47,8 +47,8 @@ function valuationService(findings: ConstructorParameters<typeof SyncedFieldValu
 }
 
 /** A golf event of `golfers` golfers on two empty tiers, each with the feed's odds unless `withOdds` is false. */
-async function syncedEvent(golfers: number, status: SportEventStatus = SportEventStatus.DRAFT, withOdds = true) {
-  const { event, field } = await seedEventWithField(golfers, { status });
+async function syncedEvent(golfers: number, status: SportEventStatus = SportEventStatus.DRAFT, withOdds = true, startsInDays = 30) {
+  const { event, field } = await seedEventWithField(golfers, { status, startsInDays });
   if (withOdds) {
     for (const [index, row] of field.entries()) {
       await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 5 + index } });
@@ -62,6 +62,22 @@ async function syncedEvent(golfers: number, status: SportEventStatus = SportEven
   const ref = { sportEventId: event.id, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: `valuation-${event.id}` };
   await mapEventToProvider(getPrisma(), event.id, { providerCode: ref.providerCode, externalId: ref.externalId });
   return { event, field, ref };
+}
+
+/** The valuation job with the real findings service, which raises and resolves FIELD_HAS_NO_ORDER. */
+async function withFindings() {
+  const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+  const followUps = valuationService(new ProviderSyncFindingService({
+    jobs: testJobQueue(),
+    domainEvents: testDomainEvents(),
+    repository: new PrismaProviderSyncFindingRepository(getPrisma()),
+    offers: integrationOverrideOffers(getPrisma()),
+    providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
+    participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+    slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
+    now: () => new Date(),
+  }));
+  return { provider, followUps };
 }
 
 function valuationsOf(sportEventId: string) {
@@ -128,17 +144,7 @@ describe('Synced field valuation (#1822)', () => {
 
   it('raises a FIELD_HAS_NO_ORDER finding on a synced field with no odds, seeds or ranks, and resolves it once the feed brings odds', async () => {
     const { event, field, ref } = await syncedEvent(3, SportEventStatus.DRAFT, false);
-    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-    const followUps = valuationService(new ProviderSyncFindingService({
-      jobs: testJobQueue(),
-      domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      offers: integrationOverrideOffers(getPrisma()),
-      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
-      now: () => new Date(),
-    }));
+    const { provider, followUps } = await withFindings();
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } });
 
     await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
@@ -149,6 +155,32 @@ describe('Synced field valuation (#1822)', () => {
     }
     await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+  it('values no draft whose every slot has started and raises no FIELD_HAS_NO_ORDER on it, resolving one raised before the start (#3278), since no contest can be made on it any more', async () => {
+    const { event, ref } = await syncedEvent(3, SportEventStatus.DRAFT, false);
+    const { followUps } = await withFindings();
+    const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } });
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
+    expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
+
+    // The event's one slot starts: the feed dates it yesterday.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { startDate: yesterday } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { startsAt: yesterday } });
+
+    expect(await valuationService().value(ref.sportEventId)).toEqual({ outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' });
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
+    expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+    expect(await valuationsOf(event.id)).toEqual([]);
+  });
+
+  it('raises no FIELD_HAS_NO_ORDER on a draft first field-synced after its every slot started (#3278)', async () => {
+    const { event, ref } = await syncedEvent(3, SportEventStatus.DRAFT, false, -1);
+    const { followUps } = await withFindings();
+
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
+
+    expect(await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } })).toEqual([]);
   });
 });
 

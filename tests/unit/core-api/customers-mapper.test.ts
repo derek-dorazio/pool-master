@@ -4,14 +4,14 @@
  */
 import { expect } from '@jest/globals';
 import { CustomerLeagueDtoSchema, CustomerUserDtoSchema } from '@poolmaster/shared/dto';
-import { LeaguePlan, type CustomerLeague, type CustomerUser } from '@poolmaster/shared/domain';
+import { LeagueStatus, LeaguePlan, type CustomerLeague, type CustomerUser } from '@poolmaster/shared/domain';
 import { toCustomerLeagueDto, toCustomerUserDto } from '../../../packages/core-api/src/mappers/customers.mapper';
 
 const league: CustomerLeague = {
   id: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c01',
   leagueCode: 'HOOPS22',
   name: 'Office Hoops',
-  isActive: true,
+  status: LeagueStatus.ACTIVE,
   plan: LeaguePlan.PRO,
   commissioners: [
     { userId: '6a0f9f1e-2a7c-4c4e-9c1e-3f0a3b1d2c02', firstName: 'Ana', lastName: 'Ruiz' },

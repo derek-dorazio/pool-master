@@ -138,6 +138,17 @@ export function createSideResultsAndReturn<S extends Prisma.SportEventRoundMatch
   return db.sportEventRoundMatchGameSideResult.createManyAndReturn({ data: [...rows], select });
 }
 
+/**
+ * Creates the side results a row does not already hold for its Game and side (#3500: a held one
+ * stays and is written in place), and answers the sides it created; answers the unsent statement.
+ */
+export function createMissingSideResults(
+  db: RepositoryClient | RepositoryTransactionClient,
+  rows: readonly Prisma.SportEventRoundMatchGameSideResultCreateManyInput[],
+) {
+  return db.sportEventRoundMatchGameSideResult.createManyAndReturn({ data: [...rows], skipDuplicates: true, select: { sportEventRoundMatchSideId: true } });
+}
+
 /** Writes one side result's columns; answers the unsent statement. */
 export function updateSideResult(
   db: RepositoryClient | RepositoryTransactionClient,

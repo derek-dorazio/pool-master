@@ -17,6 +17,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { expectDefined } from '../../support/expect-defined';
 import { asWriteRoute, asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
@@ -53,7 +54,7 @@ async function fullLeague(eventId: string): Promise<{ leagueId: string; leagueCo
   });
   const contestId = await seedContest(leagueId, [eventId]);
   await prisma.contestEntry.create({ data: { contestId, squadId: squad.id, entryNumber: 1, name: 'Entry' } });
-  const { leagueCode } = await prisma.league.update({ where: { id: leagueId }, data: { isActive: false }, select: { leagueCode: true } });
+  const { leagueCode } = expectDefined(await asWriteRoute(() => integrationAdapters().leagues.inactivate(leagueId)));
   return { leagueId, leagueCode };
 }
 
@@ -100,6 +101,17 @@ describe('LeagueRepository', () => {
 
       expect(await rowsOf(doomed.leagueId)).toEqual({ leagues: 0, contests: 0, entries: 0, invitations: 0, ownerInvitations: 0, seats: 0, memberships: 0, squads: 0 });
       expect(await rowsOf(other.leagueId)).toEqual(before);
+    });
+
+    it('answers false and deletes nothing for a league that is active again by the time its row is locked (#3024)', async () => {
+      const eventId = await seedEvent();
+      const league = await fullLeague(eventId);
+      await asWriteRoute(() => integrationAdapters().leagues.activate(league.leagueId));
+      const before = await rowsOf(league.leagueId);
+
+      await expect(asWriteRoute(() => integrationAdapters().leagues.deleteLeagueCascade(league.leagueId))).resolves.toBe(false);
+
+      expect(await rowsOf(league.leagueId)).toEqual(before);
     });
   });
 });

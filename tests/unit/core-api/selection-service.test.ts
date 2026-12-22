@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
+import { LeagueStatus, BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -104,7 +104,7 @@ function contest(overrides: Partial<Contest> = {}): Contest {
   return {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
-    leagueIsActive: true,
+    leagueStatus: LeagueStatus.ACTIVE,
     sportEventIds: [EVENT_ID],
     coveredSlotDefinitionIds: ['def-tournament'],
     coveredSeasonSlotIds: ['season-slot-tournament'],
@@ -1152,7 +1152,7 @@ describe('SelectionService pick changes on a submitted entry (#481)', () => {
 
   it('sends a submitted entry back to DRAFT when unselecting a golfer leaves its lineup short', async () => {
     const { service, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
-    (deps.entries.update as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
+    (deps.entries.edit as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
       ...entry(id, SQUAD_ID, 'Entry', 'SUBMITTED'),
       ...updates,
     }));
@@ -1268,7 +1268,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     (deps.picks.findByEntriesWithParticipant as jest.Mock)
       .mockResolvedValueOnce([UNDER[0]])
       .mockResolvedValue(OVER);
-    (deps.entries.update as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
+    (deps.entries.edit as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
       ...entry(id, SQUAD_ID, 'Entry', 'SUBMITTED'),
       ...updates,
     }));
@@ -1593,7 +1593,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   });
 
   it('answers closed in an inactive league, which is read-only, though its lock has passed', async () => {
-    const { service, recordDraw } = setup({ ...DRAW, contest: { ...DRAW.contest, leagueIsActive: false }, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
+    const { service, recordDraw } = setup({ ...DRAW, contest: { ...DRAW.contest, leagueStatus: LeagueStatus.INACTIVE }, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'closed' });
     expect(recordDraw).not.toHaveBeenCalled();

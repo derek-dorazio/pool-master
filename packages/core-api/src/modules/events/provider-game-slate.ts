@@ -18,6 +18,7 @@ import {
   ProviderSyncKind,
   compareMatchPlaces,
   eventPlaysMatches,
+  eventPlaysOnlyRoundsOfGames,
   isAtPlace,
   isProviderSyncedEvent,
   isMatchUnplayed,
@@ -498,10 +499,16 @@ export class ProviderGameSlateService {
       const same = load === null || (seeded.kind === 'SEATED' ? sameBracket(stored, load) : samePairings(stored, load));
       // A draft round of games is replaced whole only while none of its Games is played (#3265): a
       // reload would delete their scores and box scores, which a rating window reads. After that a
-      // game the feed adds joins the round, and a match no feed game is any more is logged.
-      const keepsPlay = seeded.kind === 'NONE' && load !== null && isRoundOfGames(eventRounds.rounds, stored) && stored.some(hasPlay);
+      // game the feed adds joins the round, and a match no feed game is any more is logged. Such a
+      // draft is the one that takes the feed's scores (`eventPlaysOnlyRoundsOfGames`, #3278).
+      const keepsPlay = seeded.kind === 'NONE' && load !== null && eventPlaysOnlyRoundsOfGames(event) && stored.some(hasPlay);
       if (!same && !keepsPlay) {
-        await this.deps.bracket.loadBracket(event.id, { providerCode, matches: await this.withGameOneIds(event, providerCode, load, slate) });
+        const loadedBracket = await this.deps.bracket.loadBracket(event.id, { providerCode, matches: await this.withGameOneIds(event, providerCode, load, slate) });
+        if (seeded.kind !== 'SEATED' && loadedBracket.kept.some((match) => match.keepsKickoff)) {
+          // A match kept because an override holds it kept its stored kickoff (#3500): the feed's is
+          // decided against the override (`writesFedKickoff`), as on any sync, now that it is loaded.
+          await this.updateMatches(event, loadedBracket.matches, kickoffsOf(loadedBracket.matches, slate), [], kickoffs, providerCode);
+        }
         if (seeded.kind === 'SEATED') {
           await this.deps.seats.followLoadedBracket(event.id, seeded);
           // The seats give the matches, the feed their kickoffs (#2773): a seated round's match takes
@@ -829,12 +836,6 @@ function gameChangeRows(providerCode: ProviderCode, before: HeldGames, after: He
     }),
     ...before.games.filter((each) => !afterIds.has(each.game.id)).map((each): SyncWriteDetailRow => ({ ...row(each), disposition: SyncWriteDisposition.DELETED, before: gameSnapshot(each, before.matchById) })),
   ];
-}
-
-/** Whether the event's stored matches are all in a round of games (#3265): a round played in a slot that plays no knockout round. */
-function isRoundOfGames(rounds: ReadonlyArray<Pick<SportEventRound, 'slot' | 'roundNumber'>>, stored: readonly SportEventRoundMatch[]): boolean {
-  const ofGames = new Set(rounds.filter((round) => !playsKnockoutRounds(round.slot.slotKind)).map((round) => round.roundNumber));
-  return stored.length > 0 && stored.every((match) => ofGames.has(match.roundNumber));
 }
 
 /** Whether any of a match's Games has been played or settled: a score, a result or a box score may hang on it (#3265). */

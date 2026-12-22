@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LeagueRole } from '@poolmaster/contract';
+import { LeagueRole, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
@@ -175,7 +175,7 @@ describe('Start from an event page', () => {
   });
 
   it('tells a commissioner whose only leagues are inactive to reactivate one or start a new one', async () => {
-    primeLeagues([leagueRun('OFFICE', { isActive: false })]);
+    primeLeagues([leagueRun('OFFICE', { status: LeagueStatus.INACTIVE })]);
 
     renderStart(SQUARES);
 

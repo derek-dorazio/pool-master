@@ -146,7 +146,10 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
   });
   const sportLeagueSeasonId = inSeason ?? await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear());
   const undatedSlotId = undatedRound ? await undatedSyncedSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId) : null;
-  const event = undatedSlotId === null
+  // A completed week takes its finals while it is under way and closes after, as the feed's order is:
+  // a test week past its correction window takes no feed result (#3278).
+  const writtenStatus = status === SportEventStatus.COMPLETED ? SportEventStatus.IN_PROGRESS : status;
+  const created = undatedSlotId === null
     ? await createSlottedEvent(prisma, {
       sportLeagueId: sportLeague.id,
       sportLeagueSeasonId,
@@ -154,7 +157,7 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
       slots: [{ startsAt: startDate }],
       // Its games are round 1's; a later round, a day after each, has none.
       rounds,
-      status,
+      status: writtenStatus,
     })
     // A round in each slot: the dated one first.
     : await createEventOnSlots(prisma, {
@@ -163,24 +166,24 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
       name: `Scaling Week ${suffix}`,
       seasonSlotIds: [await testSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId, startDate, null, false), undatedSlotId],
       rounds: 2,
-      status,
+      status: writtenStatus,
     });
-  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
-  const finalRound = withFinal ? await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 2 } } }) : null;
+  const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: created.id, roundNumber: 1 } } });
+  const finalRound = withFinal ? await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: created.id, roundNumber: 2 } } }) : null;
   const finalMatch = finalRound === null ? null : await createMatchRow(prisma, {
-    sportEventId: event.id, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber: games + 1, isNeutralSite: true, teams: [null, null],
+    sportEventId: created.id, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber: games + 1, isNeutralSite: true, teams: [null, null],
   });
   const matches = [];
   for (let matchNumber = 1; matchNumber <= games; matchNumber += 1) {
     const team = async (side: string) => {
       const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${side} ${suffix} ${matchNumber}`, participantType: 'TEAM' } });
-      return prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id } });
+      return prisma.sportEventParticipant.create({ data: { sportEventId: created.id, participantId: participant.id } });
     };
     const [home, away] = await Promise.all([team('Home'), team('Away')]);
     const final = matchNumber <= played;
     // The away team on side 1 and the home team on side 2, as the sync writes them.
     const match = await createMatchRow(prisma, {
-      sportEventId: event.id,
+      sportEventId: created.id,
       sportEventRoundId: round.id,
       sportEventSlotId: round.sportEventSlotId,
       matchNumber,
@@ -194,7 +197,8 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
     matches.push(match);
   }
   // The week's last kickoff is its tiebreaker game, as the rule the sync's bracket load queues names it (#2048).
-  await applySlotTiebreakerRule(event.id);
+  await applySlotTiebreakerRule(created.id);
+  const event = writtenStatus === status ? created : await prisma.sportEvent.update({ where: { id: created.id }, data: { status } });
   const undated = undatedSlotId === null ? null : await undatedRoundGame(prisma, { sportLeagueId: sportLeague.id, sportEventId: event.id, seasonSlotId: undatedSlotId, suffix });
   return { event, games: matches, final: finalMatch === null ? null : await readMatchRow(prisma, finalMatch.id), undated };
 }

@@ -16,7 +16,7 @@ import type {
   SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   ContestEntryStatus,
   ContestStatus,
   ContestType,
@@ -95,7 +95,10 @@ async function postgresWorld(): Promise<EntriesWorld> {
     league: async ({ isActive = true } = {}) => {
       await tick();
       const suffix = tag().toUpperCase();
-      return (await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}`, isActive } })).id;
+      const { id } = await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}` } });
+      // Inactivated through its owner's move, as a league is (testing-rules §1B).
+      if (!isActive) await new PrismaLeagueRepository(app, rowLocksOver(app)).inactivate(id);
+      return id;
     },
     user: async (name) => {
       const made = await createTestUser({ displayName: `Contract ${tag()}` });
@@ -140,7 +143,7 @@ function inMemoryWorld(): EntriesWorld {
     squadMemberships: world.squadMembershipRepo(),
     leagues: world.leagueRepo(),
     users: world.userRepo(),
-    league: async ({ isActive = true } = {}) => world.addLeague({ isActive }).id,
+    league: async ({ isActive = true } = {}) => world.addLeague({ status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE }).id,
     user: async (name) => world.addUser({ email: `contract-${tag()}@integration.test`, ...name }).id,
     member: async (leagueId, userId, { status = LeagueMembershipStatus.ACTIVE, role = LeagueRole.MEMBER, joinedAt = JOINED } = {}) =>
       world.addMember(leagueId, userId, { status, role, joinedAt }).id,
@@ -204,7 +207,7 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('ContestEntryRepository.update', () => {
+    describe('ContestEntryRepository.edit', () => {
       it('refuses a rename to a name another of the team\'s entries in the contest holds, case ignored, as a taken CONTEST_ENTRY_NAME key; another team may take it', async () => {
         const w = world();
         const league = await w.league();
@@ -214,13 +217,13 @@ describeRepositoryContract<EntriesWorld>(
         const first = await enter(w, contest, squad);
         const second = await enter(w, contest, squad);
         const theirs = await enter(w, contest, otherSquad);
-        await w.entries.update(first, { name: 'Sunday Charge' });
+        await w.entries.edit(first, { name: 'Sunday Charge' });
 
-        const refused: unknown = await w.entries.update(second, { name: 'SUNDAY CHARGE' }).catch((error: unknown) => error);
+        const refused: unknown = await w.entries.edit(second, { name: 'SUNDAY CHARGE' }).catch((error: unknown) => error);
 
         expect(takenKeyOf(refused)).toBe(UniqueKey.CONTEST_ENTRY_NAME);
-        await expect(w.entries.update(first, { name: 'sunday charge' })).resolves.toMatchObject({ name: 'sunday charge' });
-        await expect(w.entries.update(theirs, { name: 'Sunday Charge' })).resolves.toMatchObject({ name: 'Sunday Charge' });
+        await expect(w.entries.edit(first, { name: 'sunday charge' })).resolves.toMatchObject({ name: 'sunday charge' });
+        await expect(w.entries.edit(theirs, { name: 'Sunday Charge' })).resolves.toMatchObject({ name: 'Sunday Charge' });
       });
     });
 
@@ -231,7 +234,7 @@ describeRepositoryContract<EntriesWorld>(
         const { contest } = await w.contest(league);
         const squad = await w.squad(league);
         const first = await enter(w, contest, squad);
-        await w.entries.update(first, { name: 'Entry 2' });
+        await w.entries.edit(first, { name: 'Entry 2' });
 
         const refused: unknown = await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: (n) => `Entry ${String(n)}`, contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS)
           .catch((error: unknown) => error);

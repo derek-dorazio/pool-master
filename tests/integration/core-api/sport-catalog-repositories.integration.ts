@@ -599,7 +599,7 @@ describe('PrismaSportLeagueRepository.findAll', () => {
   });
 });
 
-describe('PrismaSportLeagueRepository.update', () => {
+describe('PrismaSportLeagueRepository.edit', () => {
   it('[leaves-others] writes the named sport league\'s details given and nothing of its switch, leaving every other sport league as it was', async () => {
     const prisma = getPrisma();
     const tag = randomUUID().slice(0, 8);
@@ -608,7 +608,7 @@ describe('PrismaSportLeagueRepository.update', () => {
     const other = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Kept ${tag}`, championshipYear: 2026 });
     const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
-    await expect(repository.update(target.id, { name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3 }))
+    await expect(repository.edit(target.id, { name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3 }))
       .resolves.toMatchObject({ id: target.id, name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3, isActive: true });
     await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: other.id } }))
       .resolves.toMatchObject({ name: `Kept ${tag}`, autoReleaseDaysBeforeStart: 7, isActive: true });

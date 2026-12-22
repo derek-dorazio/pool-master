@@ -190,13 +190,13 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.update', () => {
+    describe('SportEventRoundMatchRepository.edit', () => {
       it('[leaves-others] writes the match\'s date, team, spread, neutral site and Game 1 sides\' places, leaving another match', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const { event, rowOf } = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
-        await w.matches.update(semiOne, {
+        await w.matches.edit(semiOne, {
           kickoff: { scheduled: { scheduledDate: at(8), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE }, sides: [{ sideNumber: 2, sportEventParticipantId: rowOf('C') }], spread: -3.5, isNeutralSite: true,
           gameOneHomeAway: [{ sideNumber: 1, homeAway: HomeAway.AWAY }, { sideNumber: 2, homeAway: HomeAway.HOME }],
         }, new Date());
@@ -484,6 +484,20 @@ describeRepositoryContract<SportEventsWorld>(
           { id: free, season: league.seasonId, league: league.id, event: null },
           { id: eventSlot.id, season: league.seasonId, league: league.id, event },
         ].sort((left, right) => byText(left.id, right.id)));
+      });
+    });
+
+    describe('SportEventRepository.findSlotStartTiming', () => {
+      it('answers the event\'s league time zone and each slot\'s status and posted start, and null for an unknown event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const [eventSlot] = (await w.events.findSlots([event])).get(event) ?? [];
+        expect(await w.events.findSlotStartTiming(event)).toEqual({
+          timeZone: 'UTC',
+          slots: [{ status: eventSlot.status, startsAt: at(7), startsAtPrecision: eventSlot.startsAtPrecision, isTestData: false }],
+        });
+        expect(await w.events.findSlotStartTiming(randomUUID())).toBeNull();
       });
     });
 

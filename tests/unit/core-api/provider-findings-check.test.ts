@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
-import { MatchStatus, OVERDUE_AFTER_MS, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, type BackgroundJob, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
@@ -53,11 +53,15 @@ function league(overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueP
 /** A league whose provider's plan has no player stats. */
 const NO_STATS = { provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: false } };
 
+/** A kickoff the feed sent with its time; null for none. */
+const timedKickoff = (kickoff: Date | null) => (kickoff === null ? null : { at: kickoff, precision: StartPrecision.DATE_TIME });
+
 function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}): LiveEventView {
   return {
     sportEventId: randomUUID(),
     sportLeagueId,
-    games: [{ scheduledDate: at(-minutes(30)), playedAsField: false }],
+    timeZone: 'UTC',
+    games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(30))), playedAsField: false }],
     lastHeardAt: null,
     lastScoresChangedAt: null,
     ...overrides,
@@ -83,6 +87,8 @@ function checkOf(options: {
   playerPick?: string[];
   /** The covered slots whose play is over and which have not settled: by default none. */
   awaitingSettle?: CoveredSlotAwaitingSettleView[];
+  /** The open failed jobs the Findings read gives for the settle job type: by default none. */
+  openFailures?: BackgroundJob[];
   /** The leagues' Seasons not ended: by default one per league running a year past NOW. */
   seasons?: SeasonSpanView[];
   /** How many findings each raise opens: by default as many as it raises. */
@@ -115,7 +121,9 @@ function checkOf(options: {
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
   };
   const logger = fakeLogger();
+  const failedJobs = { findOpenFailedOfTypes: jest.fn(async (_types: readonly BackgroundJobType[]) => options.openFailures ?? []) };
   const check = new ProviderFindingsCheck({
+    failedJobs,
     sportLeagues: { findEventSynced: jest.fn(async () => options.leagues) },
     dueWork,
     registry: registryWith(fakeSportDataProvider()),
@@ -131,6 +139,7 @@ function checkOf(options: {
     findings,
     dueWork,
     documents,
+    failedJobs,
     logger,
     advance: (ms: number) => { now = new Date(now.getTime() + ms); },
   };
@@ -143,7 +152,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises nothing for an event in play whose scores have been quiet for less than its league\'s window, as between scoring plays', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(10)) });
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playedAsField: false }], lastScoresChangedAt: at(-minutes(10)) });
       const { run, findings } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
 
       await run();
@@ -153,7 +162,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises a WARNING on the event under its provider once its scores have been quiet past its league\'s window, and again on each later run while they stay quiet, so a run that comes late still raises it', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(23)) });
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playedAsField: false }], lastScoresChangedAt: at(-minutes(23)) });
       const { run, findings, advance } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
 
       await run();
@@ -168,7 +177,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('logs the failure and fails the job for good when raising No live scores fails, so the next tick queues it afresh', async () => {
       const nfl = league();
-      const live = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(45)), playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
       const { run, findings, logger } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
       findings.raiseOfProviderCounted.mockRejectedValueOnce(new Error('findings write failed'));
 
@@ -179,8 +188,8 @@ describe('ProviderFindingsCheck', () => {
 
     it('counts quiet from when play got under way when the scores never changed, and from a later notification when there was one', async () => {
       const nfl = league();
-      const neverChanged = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(20)), playedAsField: false }] });
-      const heardLately = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(60)), playedAsField: false }], lastHeardAt: at(-minutes(5)) });
+      const neverChanged = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(20))), playedAsField: false }] });
+      const heardLately = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(60))), playedAsField: false }], lastHeardAt: at(-minutes(5)) });
       const { run, findings } = checkOf({ leagues: [nfl], live: [neverChanged, heardLately], schedule: scoresOnly });
 
       await run();
@@ -190,7 +199,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('takes each provider league\'s own window: a golf round quiet for an hour raises nothing', async () => {
       const pga = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga' }) }, PGA_PACE);
-      const round = liveEvent(pga.id, { games: [{ scheduledDate: at(-minutes(60)), playedAsField: true }] });
+      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(60))), playedAsField: true }] });
       const { run, findings } = checkOf({ leagues: [pga], live: [round], schedule: scoresOnly });
 
       await run();
@@ -198,10 +207,23 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.raiseOfProviderCounted).not.toHaveBeenCalled();
     });
 
+    it("raises nothing for an event whose only Game in play is scheduled with a day-only kickoff, though its stored day passed long ago, and raises once the feed has it under way from its day's local midnight (#3098)", async () => {
+      const nfl = league();
+      const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
+      const scheduled = checkOf({ leagues: [nfl], live: [liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: day, playedAsField: false }] })], schedule: scoresOnly });
+      const underWay = checkOf({ leagues: [nfl], live: [liveEvent(nfl.id, { games: [{ status: MatchStatus.IN_PROGRESS, kickoff: day, playedAsField: false }] })], schedule: scoresOnly });
+
+      await scheduled.run();
+      await underWay.run();
+
+      expect(scheduled.findings.raiseOfProviderCounted).not.toHaveBeenCalled();
+      expect(underWay.findings.raiseOfProviderCounted).toHaveBeenCalled();
+    });
+
     it('raises nothing for an event with no Game under way yet, nor while live score syncs are off', async () => {
       const nfl = league();
-      const notStarted = liveEvent(nfl.id, { games: [{ scheduledDate: null, playedAsField: false }] });
-      const quiet = liveEvent(nfl.id, { games: [{ scheduledDate: at(-minutes(20)), playedAsField: false }] });
+      const notStarted = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(null), playedAsField: false }] });
+      const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(20))), playedAsField: false }] });
       const started = checkOf({ leagues: [nfl], live: [notStarted], schedule: scoresOnly });
       const off = checkOf({ leagues: [nfl], live: [quiet], schedule: { ...scoresOnly, SCORES: { ...SCHEDULE.SCORES, enabled: false } } });
 
@@ -220,7 +242,7 @@ describe('ProviderFindingsCheck', () => {
       sportEventId: randomUUID(),
       sportLeagueId,
       status: MatchStatus.SCHEDULED,
-      scheduledDate: at(-endedAgoMs - minutes(TYPICAL_GAME_MINUTES)),
+      latestStart: at(-endedAgoMs - minutes(TYPICAL_GAME_MINUTES)),
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId }],
       ...overrides,
     });
@@ -258,7 +280,7 @@ describe('ProviderFindingsCheck', () => {
         overdue: [
           overdueGame(nfl.id, 'not-yet', OVERDUE_AFTER_MS - minutes(1)),
           overdueGame(nfl.id, 'final', OVERDUE_AFTER_MS + 30_000, { status: MatchStatus.COMPLETED }),
-          overdueGame(nfl.id, 'unscheduled', OVERDUE_AFTER_MS + 30_000, { scheduledDate: null }),
+          overdueGame(nfl.id, 'unscheduled', OVERDUE_AFTER_MS + 30_000, { latestStart: null }),
         ],
       });
 
@@ -312,7 +334,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises GAME_POSTPONED_NO_DATE, not GAME_OVERDUE, for a Game the feed postponed that still has no new date a whole postponed wait after its start', async () => {
       const nfl = league();
-      const game = overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) });
+      const game = overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, latestStart: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) });
       const { run, findings } = checkOf({ leagues: [nfl], overdue: [game], schedule: offSchedule });
 
       await run();
@@ -330,7 +352,7 @@ describe('ProviderFindingsCheck', () => {
       const { run, findings } = checkOf({
         leagues: [nfl],
         schedule: offSchedule,
-        overdue: [overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-OVERDUE_AFTER_MS - minutes(TYPICAL_GAME_MINUTES) - 30_000) })],
+        overdue: [overdueGame(nfl.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, latestStart: at(-OVERDUE_AFTER_MS - minutes(TYPICAL_GAME_MINUTES) - 30_000) })],
       });
 
       await run();
@@ -344,7 +366,7 @@ describe('ProviderFindingsCheck', () => {
       const { run, findings } = checkOf({
         leagues: [unknown],
         schedule: offSchedule,
-        overdue: [overdueGame(unknown.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, scheduledDate: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) })],
+        overdue: [overdueGame(unknown.id, 'bdl-postponed', 0, { status: MatchStatus.POSTPONED, latestStart: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) })],
       });
 
       await run();
@@ -683,6 +705,34 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', providerRowOf(nfl.eventsMapping), []);
     });
 
+    /** The slot's settle job, failed for good and still open on Findings. */
+    function failedSettle(seasonSlotId: string): BackgroundJob {
+      return {
+        id: randomUUID(), type: BackgroundJobType.SETTLE_SLOT_CONTESTS, payload: { seasonSlotId }, status: BackgroundJobStatus.FAILED, runAt: NOW, attempts: 3,
+        trigger: JobTrigger.SYSTEM, createdAt: NOW, completedAt: NOW, subject: { kind: BackgroundJobSubjectKind.SEASON_SLOT, id: seasonSlotId },
+      };
+    }
+
+    it('stands down for a slot whose settle job failed for good and is still open, resolving the finding it raised before, so Findings shows the slot once as the failed job; other slots are judged as before (#3546)', async () => {
+      const nfl = league();
+      const [failed, other] = [finishedWeek(nfl.id, SETTLE_DUE + minutes(1)), finishedWeek(nfl.id, SETTLE_DUE + minutes(1))];
+      const { run, findings, failedJobs } = checkOf({ leagues: [nfl], awaitingSettle: [failed, other], openFailures: [failedSettle(failed.seasonSlotId)] });
+
+      await run();
+
+      expect(failedJobs.findOpenFailedOfTypes).toHaveBeenCalledWith([BackgroundJobType.SETTLE_SLOT_CONTESTS]);
+      expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED').map((raise) => raise.seasonSlotId)).toEqual([other.seasonSlotId]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', providerRowOf(nfl.eventsMapping), [other.seasonSlotId]);
+    });
+
+    it('reads no failed jobs when no slot awaits its settle', async () => {
+      const { run, failedJobs } = checkOf({ leagues: [league()] });
+
+      await run();
+
+      expect(failedJobs.findOpenFailedOfTypes).not.toHaveBeenCalled();
+    });
+
     it('judges a stroke-play slot by the feed\'s final, not by its rounds, so a tournament the feed called final a wait ago is raised and one it has not called final is not', async () => {
       const pga = league();
       const calledFinal = finishedWeek(pga.id, SETTLE_DUE + minutes(DAY_MINUTES), { scoringFamily: ScoringFamily.STROKE_PLAY, matchStatuses: [MatchStatus.COMPLETED], feedFinalAt: at(-minutes(TYPICAL_GAME_MINUTES) - minutes(1)) });
@@ -763,7 +813,7 @@ describe('ProviderFindingsCheck', () => {
       const newcomer = league();
       const overdue: OverdueGameView = {
         sportEventId: randomUUID(), sportLeagueId: newcomer.id, status: MatchStatus.SCHEDULED,
-        scheduledDate: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'newcomer-late' }],
+        latestStart: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'newcomer-late' }],
       };
       // The run reads both leagues as synced: the newcomer's sync began after the tick that queued it.
       const { run, findings, dueWork } = checkOf({ leagues: [nfl, newcomer], overdue: [overdue] });
@@ -794,7 +844,7 @@ describe('ProviderFindingsCheck', () => {
       const nfl = league();
       const game: OverdueGameView = {
         sportEventId: randomUUID(), sportLeagueId: nfl.id, status: MatchStatus.SCHEDULED,
-        scheduledDate: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late' }],
+        latestStart: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late' }],
       };
       let opened = 0;
       // The findings service dedupes per subject: a finding open already opens none.
@@ -887,7 +937,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises a WARNING for a league whose slot is in progress though its Game in play has no start time, judging by the slot and not the Games', async () => {
       const league = tour();
-      const undated = liveEvent(league.id, { games: [{ scheduledDate: null, playedAsField: true }] });
+      const undated = liveEvent(league.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(null), playedAsField: true }] });
       const { run, findings } = checkOf({ leagues: [league], live: [undated], inProgress: [slotInProgressFor(league.id, 120)], loads: [loaded(ProviderSyncKind.SCORES, 60)] });
 
       await run();
@@ -897,7 +947,7 @@ describe('ProviderFindingsCheck', () => {
 
     it('raises nothing while no slot of the league is in progress, even with a Game in play, however old its newest load, and resolves what was open', async () => {
       const league = tour();
-      const { run, findings } = checkOf({ leagues: [league], live: [liveEvent(league.id, { games: [{ scheduledDate: at(-minutes(120)), playedAsField: true }] })], inProgress: [], loads: [loaded(ProviderSyncKind.SCORES, DAY_MINUTES)] });
+      const { run, findings } = checkOf({ leagues: [league], live: [liveEvent(league.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(120))), playedAsField: true }] })], inProgress: [], loads: [loaded(ProviderSyncKind.SCORES, DAY_MINUTES)] });
 
       await run();
 

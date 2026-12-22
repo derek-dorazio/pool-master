@@ -4,7 +4,7 @@
  * league world is in memory; the email service is the real one over an in-memory outbox, so the
  * tests assert on the emails recorded.
  */
-import { BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { LeagueStatus, BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -237,7 +237,7 @@ describe('PlanPreviewNotices', () => {
 
   it('sends no reminder to a league already on Free or no longer active', async () => {
     world.tables.leagues.patch(league.id, { plan: LeaguePlan.FREE });
-    const inactive = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: ENDS_AT, isActive: false });
+    const inactive = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: ENDS_AT, status: LeagueStatus.INACTIVE });
     world.addMember({ league: inactive, user: commissioner, role: LeagueRole.COMMISSIONER });
 
     await notices().sweep(overnight('03-25'));

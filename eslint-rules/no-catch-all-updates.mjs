@@ -8,6 +8,10 @@
  * names each change instead: `rename`, `inactivate`, `revokePending`. A typed edit that lists the
  * columns it may change is fine: `Partial<Pick<Entity, 'name' | 'iconKey'>>`.
  *
+ * A port method named `update` or `patch` is refused too (#3023), whatever it takes: the name says
+ * "some change" and invites every later change into it. Name the change (`edit`, `move`,
+ * `setActive`, `rename`).
+ *
  * Linted where ports are declared (`packages/shared/db/**ports.ts`), so a type alias declared
  * there is caught where it is written.
  *
@@ -32,10 +36,21 @@ export default {
     messages: {
       catchAll:
         'Partial<{{inner}}> lets a caller write any column, ids and create-only ones included. Name the change as its own port method (rename, inactivate, revokePending), or list the columns it may change with Partial<Pick<{{inner}}, …>> (rules/architecture-rules.md §5 One function per question).',
+      catchAllName:
+        'A port method named "{{name}}" says only "some change", and every later change lands in it. Name the change it makes (edit, move, setActive, rename) (rules/architecture-rules.md §5 One function per question).',
     },
   },
   create(context) {
+    const CATCH_ALL_NAMES = new Set(['update', 'patch']);
+    const reportName = (node) => {
+      if (node.parent?.type !== 'TSInterfaceBody' || node.computed || node.key.type !== 'Identifier') return;
+      if (CATCH_ALL_NAMES.has(node.key.name)) context.report({ node: node.key, messageId: 'catchAllName', data: { name: node.key.name } });
+    };
     return {
+      TSMethodSignature: reportName,
+      TSPropertySignature(node) {
+        if (node.typeAnnotation?.typeAnnotation.type === 'TSFunctionType') reportName(node);
+      },
       TSTypeReference(node) {
         if (typeName(node) !== 'Partial') return;
         const [inner] = typeArguments(node);

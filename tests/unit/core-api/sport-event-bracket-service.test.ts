@@ -11,7 +11,7 @@ import {
   type BracketMatchInput,
 } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob, eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
@@ -49,7 +49,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE,
+  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -94,7 +94,7 @@ describe('SportEventBracketService.loadBracket', () => {
   it('stores every match with the next match and side its winner moves on to', async () => {
     const context = setup();
 
-    const matches = await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
+    const { matches } = await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
 
     expect(matches.map((match) => [match.matchNumber, match.roundNumber, match.advancesToMatchId, homeAwayOf(match).advancesToSide])).toEqual([
       [1, 1, 'match-3', MatchSide.HOME],
@@ -110,7 +110,7 @@ describe('SportEventBracketService.loadBracket', () => {
     const [slam] = context.store.addRoundSlots(context.event.id, [{ slotKind: SlotKind.TOURNAMENT }]);
     for (const round of context.store.roundRows) round.slot = { ...round.slot, seasonSlotId: expectDefined(slam, 'the Slam slot'), slotKind: SlotKind.TOURNAMENT };
 
-    await expect(context.service.loadBracket(context.event.id, onSides(bracketOf(context)))).resolves.toHaveLength(3);
+    await expect(context.service.loadBracket(context.event.id, onSides(bracketOf(context)))).resolves.toMatchObject({ matches: { length: 3 } });
     const twoEnds = bracketOf(context).map((match) => (match.matchNumber === 2 ? { ...match, advancesTo: null } : match));
     await expect(context.service.loadBracket(context.event.id, onSides(twoEnds))).rejects.toMatchObject({ statusCode: 422 });
   });
@@ -121,7 +121,7 @@ describe('SportEventBracketService.loadBracket', () => {
     const [first, ...rest] = onSides(bracketOf(context));
     const before = Date.now();
 
-    const matches = await context.service.loadBracket(context.event.id, [{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]);
+    const { matches } = await context.service.loadBracket(context.event.id, [{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]);
 
     const [seated, loaded, final] = matches;
     expect(seated.sides.map((side) => side.teamSetAt)).toEqual([announced, announced]);
@@ -134,7 +134,7 @@ describe('SportEventBracketService.loadBracket', () => {
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
 
     const [semifinal] = bracketOf(context);
-    const matches = await context.service.loadBracket(context.event.id, onSides([{ ...semifinal, advancesTo: null }]));
+    const { matches } = await context.service.loadBracket(context.event.id, onSides([{ ...semifinal, advancesTo: null }]));
 
     expect(matches.map((match) => match.matchNumber)).toEqual([1]);
   });
@@ -483,7 +483,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -518,7 +518,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       .rejects.toMatchObject({ code: 'BRACKET_SEED_GROUP_UNKNOWN', statusCode: 422 });
     expect(context.store.matchRows.map((match) => match.id)).toEqual(before);
 
-    const loaded = await context.service.loadTestBracket(context.event.id, [testGame(1, 'AFC'), testGame(2, null)]);
+    const { matches: loaded } = await context.service.loadTestBracket(context.event.id, [testGame(1, 'AFC'), testGame(2, null)]);
     expect(loaded.map((match) => [match.matchNumber, match.seedGroupId, match.seedGroupCode])).toEqual([[1, 'AFC', 'AFC'], [2, null, null]]);
   });
 

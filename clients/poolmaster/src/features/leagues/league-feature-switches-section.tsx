@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueFeatureSwitch, PlanFeature } from '@poolmaster/contract';
+import { LeagueFeatureSwitch, PlanFeature, LeagueStatus } from '@poolmaster/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateLeagueFeatureSwitches, type LeagueDto, type UpdateLeagueFeatureSwitchesRequest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
@@ -70,7 +70,7 @@ export function LeagueFeatureSwitchesSection({ league }: { league: LeagueDto }) 
             aside={(
               <Switch
                 checked={isOn(part)}
-                disabled={mutation.isPending || !league.isActive}
+                disabled={mutation.isPending || league.status !== LeagueStatus.ACTIVE}
                 label={name}
                 onCheckedChange={(next) => flip(part, next)}
                 testId={`league-settings-switch-${part}`}

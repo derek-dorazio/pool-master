@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { PlanFeature } from '@poolmaster/contract';
+import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
@@ -163,7 +163,7 @@ function primeMocks({
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
-    buildLeague({ isActive, ...league }),
+    buildLeague({ status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, ...league }),
     { membership: buildLeagueMembership({ role: leagueRole }), managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
   listSportLeaguesMock.mockResolvedValue(apiSuccess({ sportLeagues: SPORT_LEAGUES }));
@@ -319,7 +319,7 @@ describe('League settings', () => {
 
   it('inactivates the league only after the commissioner confirms', async () => {
     primeMocks();
-    inactivateLeagueMock.mockResolvedValue(apiSuccess(inactivateLeagueData(buildLeague({ isActive: false }))));
+    inactivateLeagueMock.mockResolvedValue(apiSuccess(inactivateLeagueData(buildLeague({ status: LeagueStatus.INACTIVE }))));
     const { queryClient } = renderCommissionerTools();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Inactivate league' }));
@@ -329,7 +329,7 @@ describe('League settings', () => {
 
     expect(await screen.findByRole('button', { name: 'Activate league' })).toBeInTheDocument();
     expect(screen.getByTestId('league-inactive-banner')).toBeInTheDocument();
-    expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({ league: { isActive: false } });
+    expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({ league: { status: LeagueStatus.INACTIVE } });
   });
 
   it('shows the reason inside the confirmation when inactivating fails, leaving the league active', async () => {
@@ -370,7 +370,7 @@ describe('League settings', () => {
 
   it('activates an inactive league straight away', async () => {
     primeMocks({ isActive: false });
-    activateLeagueMock.mockResolvedValue(apiSuccess(activateLeagueData(buildLeague({ isActive: true }))));
+    activateLeagueMock.mockResolvedValue(apiSuccess(activateLeagueData(buildLeague({ status: LeagueStatus.ACTIVE }))));
 
     renderCommissionerTools();
 
@@ -1438,7 +1438,7 @@ describe('League settings delete and the leagues list', () => {
     primeMocks({ isActive: false });
     deleteLeagueMock.mockResolvedValue(apiSuccess(deleteLeagueData()));
     const { queryClient } = renderCommissionerTools();
-    queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([buildLeague({ isActive: false })]));
+    queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([buildLeague({ status: LeagueStatus.INACTIVE })]));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Delete league' }));

@@ -259,13 +259,13 @@ export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
 const PICKING_STATUSES = ACTIVE_LEAGUE_CONTEST_STATUSES;
 
 /** Whether the contest's league is inactive, so it takes no entries or pick changes (#2692, `isLeagueReadOnly`). */
-function isContestLeagueReadOnly(contest: Pick<Contest, 'leagueIsActive'>): boolean {
-  return isLeagueReadOnly({ isActive: contest.leagueIsActive });
+function isContestLeagueReadOnly(contest: Pick<Contest, 'leagueStatus'>): boolean {
+  return isLeagueReadOnly({ status: contest.leagueStatus });
 }
 
 /** Whether entries can be created, renamed or left: the contest is OPEN, undrawn, and every event's window has its lock and it has not passed. */
 export function areContestEntriesOpen(
-  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   sportEvents: readonly EventTiming[],
   now: Date,
 ): boolean {
@@ -277,7 +277,7 @@ export function areContestEntriesOpen(
 
 /** Whether one event's picks can change, and its lineup be submitted: the contest takes picks, is undrawn, and the window has its lock and it has not passed. */
 export function areEventPicksOpen(
-  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   sportEvent: EventTiming,
   now: Date,
 ): boolean {
@@ -341,7 +341,7 @@ export function matchPickLocksAt(pickWindow: PickWindow, sportEvent: EventTiming
  */
 export function areMatchPicksOpen(
   pickWindow: PickWindow,
-  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   sportEvent: EventTiming,
   match: MatchLock,
   now: Date,
@@ -401,7 +401,7 @@ type SlotWindowMatch = Pick<SportEventRoundMatch, 'status' | 'sides'> & { slot: 
  * `CONTEST` scope the caller passes the contest's first covered slot, whose window every slot shares.
  */
 export function slotPickWindow(
-  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   cutoff: ContestCutoff,
   slot: CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string },
   sportEvent: (EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] }) | undefined,

@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -268,7 +269,7 @@ describe('Landing a signed-in user on a league', () => {
 
   const activeOlder = buildLeague({ id: 'league-active', leagueCode: 'ACTIVE1', createdAt: '2026-04-01T00:00:00.000Z' });
   const inactiveNewer = buildLeague({
-    id: 'league-inactive', leagueCode: 'GONE1', isActive: false, createdAt: '2026-05-01T00:00:00.000Z',
+    id: 'league-inactive', leagueCode: 'GONE1', status: LeagueStatus.INACTIVE, createdAt: '2026-05-01T00:00:00.000Z',
   });
 
   it('lands a root admin on Manage\'s start page, Findings, not on a league page', async () => {

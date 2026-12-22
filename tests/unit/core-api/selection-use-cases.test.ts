@@ -2,7 +2,7 @@ import { calledVia, viaMemberRequest } from '../../support/in-memory-background-
 import { buildCoveredSlot, buildSportEvent, buildSportEventTierGroup } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -124,7 +124,7 @@ function buildWorld(options: WorldOptions = {}) {
   const contest = {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
-    leagueIsActive: true,
+    leagueStatus: LeagueStatus.ACTIVE,
     sportEventIds: [EVENT_ID],
     // A test tournament slot, which stands on its event's own timing (#2615): a test that moves the
     // event's start moves the contest's window with it.

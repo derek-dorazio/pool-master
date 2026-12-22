@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router';
-import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
+import { PlanCap, PlanFeatureGroup, type LeaguePlan, LeagueStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
@@ -36,7 +36,7 @@ export function LeaguePlanPage() {
     return null;
   }
   // An inactive league is read-only; its settings page says why Change is unavailable.
-  if (!league.isActive) {
+  if (league.status !== LeagueStatus.ACTIVE) {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
   return <LeaguePlanView key={league.id} league={league} />;

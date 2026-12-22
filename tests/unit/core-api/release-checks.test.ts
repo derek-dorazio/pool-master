@@ -5,6 +5,7 @@ import {
   autoReleaseWindowOpensAt,
   AUTO_RELEASE_DAYS_RANGE,
   hasSeasonSlotStarted,
+  hasSlotLeftToStart,
   isWithinAutoReleaseWindow,
   isSeasonSlotDue,
   nextSlotToStart,
@@ -292,6 +293,47 @@ describe('when a Season slot is due to start (#3097)', () => {
     const passed = dayOnly(SeasonSlotStatus.SCHEDULED, '2026-01-14');
     const later = dayOnly(SeasonSlotStatus.SCHEDULED, '2026-01-20');
     expect(nextSlotToStart([passed, later], event, NEW_YORK, NOW)).toEqual(new Date('2026-01-20T05:00:00Z'));
+  });
+});
+
+describe('hasSlotLeftToStart (#3278)', () => {
+  const event = { status: SportEventStatus.DRAFT, startDate: new Date(NOW.getTime() - 2 * DAY) };
+  const slot = (status: SeasonSlotStatus, startsAt: Date | null) => ({ status, startsAt, startsAtPrecision: startsAt === null ? null : StartPrecision.DATE_TIME, isTestData: false });
+  const UTC = 'UTC';
+
+  it('is true while some slot starts later, so a contest can still be made on the event', () => {
+    expect(hasSlotLeftToStart([slot(SeasonSlotStatus.COMPLETED, new Date(NOW.getTime() - DAY)), slot(SeasonSlotStatus.SCHEDULED, new Date(NOW.getTime() + DAY))], event, UTC, NOW)).toBe(true);
+  });
+
+  it('is false once every slot has started, whatever the slot\'s status says', () => {
+    expect(hasSlotLeftToStart([slot(SeasonSlotStatus.COMPLETED, new Date(NOW.getTime() - 2 * DAY)), slot(SeasonSlotStatus.SCHEDULED, new Date(NOW.getTime() - DAY))], event, UTC, NOW)).toBe(false);
+  });
+
+  it('is false for a day-only slot whose day has begun in its league\'s time zone, though its play has not started', () => {
+    const dayOnly = { status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2026-01-15T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, isTestData: false };
+    expect([
+      hasSlotLeftToStart([dayOnly], event, 'America/New_York', new Date('2026-01-15T04:59:00Z')),
+      hasSlotLeftToStart([dayOnly], event, 'America/New_York', new Date('2026-01-15T05:00:00Z')),
+    ]).toEqual([true, false]);
+  });
+
+  it('counts a slot with no start yet as left to start: it has not started, it only has no date to give', () => {
+    expect(hasSlotLeftToStart([slot(SeasonSlotStatus.SCHEDULED, null)], event, UTC, NOW)).toBe(true);
+  });
+
+  it('is false for an event whose every slot is cancelled, or that covers none', () => {
+    expect([
+      hasSlotLeftToStart([slot(SeasonSlotStatus.CANCELLED, new Date(NOW.getTime() + DAY)), slot(SeasonSlotStatus.CANCELLED, null)], event, UTC, NOW),
+      hasSlotLeftToStart([], event, UTC, NOW),
+    ]).toEqual([false, false]);
+  });
+
+  it('reads a test slot by the one started rule, its event\'s start', () => {
+    const testSlot = { status: SeasonSlotStatus.SCHEDULED, startsAt: null, startsAtPrecision: null, isTestData: true };
+    expect([
+      hasSlotLeftToStart([testSlot], event, UTC, NOW),
+      hasSlotLeftToStart([testSlot], { ...event, startDate: new Date(NOW.getTime() + DAY) }, UTC, NOW),
+    ]).toEqual([false, true]);
   });
 });
 
