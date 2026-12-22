@@ -22,7 +22,7 @@ import {
 import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
@@ -638,7 +638,26 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: due.contestId } }]);
   });
 
-  it('queues a draw for a Sweepstakes on a synced slot by its lock alone: one the feed calls under way early still draws, one locked more than five minutes ago with the feed silent does not, nor one on a cancelled slot (#3010, #3078)', async () => {
+  it('keeps queuing a draw for a live, undrawn Sweepstakes whose lock passed an hour ago, so a draw the worker missed or the field held up still deals it (#3107)', async () => {
+    const prisma = getPrisma();
+    const stillUndrawn = await seedDueDraw(-60);
+    await prisma.contest.update({ where: { id: stillUndrawn.contestId }, data: { status: ContestStatus.ACTIVE } });
+
+    await sweep().runSweep();
+
+    const jobs = await drawJobsOf([stillUndrawn.contestId]);
+    expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: stillUndrawn.contestId } }]);
+
+    const answer = await asWriteRoute(() => handler()({ contestId: stillUndrawn.contestId }));
+
+    expect(answer).toMatchObject({ changedCount: 1 });
+    const picks = await prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { entry: { contestId: stillUndrawn.contestId } }, _count: { _all: true } });
+    expect(picks.map((row) => row._count._all)).toEqual([2, 2]);
+    const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: stillUndrawn.contestId } });
+    expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  });
+
+  it('queues a draw for a Sweepstakes on a synced slot by its lock alone: one the feed calls under way early and one locked more than five minutes ago with the feed silent both draw, one on a cancelled slot does not (#3010, #3078, #3107)', async () => {
     const prisma = getPrisma();
     const syncedSlot = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
@@ -656,7 +675,8 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     await sweep().runSweep();
 
     const jobs = await drawJobsOf([earlyFeed.contestId, started.contestId, cancelled.contestId]);
-    expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: earlyFeed.contestId } }]);
+    expect(jobs.map((job) => job.payload)).toEqual(expect.arrayContaining([{ contestId: earlyFeed.contestId }, { contestId: started.contestId }]));
+    expect(jobs).toHaveLength(2);
   });
 
   it('deals an undrawn Sweepstakes at its cutoff: every entry dealt its picks and submitted, with no one as its drawer', async () => {
@@ -689,7 +709,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
 
-    // The sweep's next job, a minute later and still within the draw window.
+    // The sweep's next job, a minute later: the contest is still undrawn, so still due.
     await expect(asWriteRoute(() => handler()({ contestId: fixture.contestId }))).resolves.toMatchObject({ changedCount: 1 });
     const picks = await prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { entry: { contestId: fixture.contestId } }, _count: { _all: true } });
     expect(picks.map((row) => row._count._all)).toEqual([1, 1, 1]);

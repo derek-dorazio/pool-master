@@ -6,7 +6,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import type { FastifyInstance } from 'fastify';
-import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, setIntegrationFirstRootAdminSignIn } from '../helpers';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { EmailSender } from '../../../packages/core-api/src/modules/email';
 import { EventLifecycleScheduler } from '../../../packages/core-api/src/modules/events/event-lifecycle-scheduler';
@@ -53,6 +53,7 @@ async function bootAs(role: string | undefined): Promise<FastifyInstance> {
   process.env.AUTO_START_SCHEDULER = 'true';
   // Importing the entry point would otherwise start a listening server.
   process.env.POOLMASTER_DISABLE_AUTO_START = 'true';
+  setIntegrationFirstRootAdminSignIn('task-role');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   app = buildApp();
   await app.ready();

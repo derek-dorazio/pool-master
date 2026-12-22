@@ -8,8 +8,8 @@
  * Built once, in the composition root.
  */
 import type { SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import type { AdminOverrideAt, AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideFactReads, AdminOverrideFactReadsByFact, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import type { AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideFactReads, AdminOverrideFactReadsByFact, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } from '../scoring-families/head-to-head/match-result-service';
@@ -32,10 +32,11 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
 }
 
 /** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
-type GameSubject = typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE;
-type GameOverride = AdminOverrideAt<AdminOverrideRecord, GameSubject>;
-type GameWhere = AdminOverrideAt<AdminOverrideWhere, GameSubject>;
-type SideWhere = AdminOverrideAt<AdminOverrideWhere, typeof AdminOverrideSubject.GAME_SIDE>;
+type GameFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
+type GameOverride = AdminOverrideRecord<GameFact>;
+type GameWhere = AdminOverrideWhere<GameFact>;
+/** An override of a fact of one side of a Game: what a result's settled slot is read by. */
+type SideWhere = AdminOverrideWhere<AdminOverrideFactsOf<typeof AdminOverrideSubject.GAME_SIDE>>;
 
 /** The override's Game in its event's bracket. An override's Game goes only with the override, so a miss is a broken read. */
 async function gameOf(deps: Pick<AdminOverrideFactReadDeps, 'matches'>, { where }: GameOverride): Promise<{ match: SportEventRoundMatch; game: SportEventRoundMatchGame }> {
@@ -89,8 +90,8 @@ async function settledSlotOfChange(deps: AdminOverrideFactReadDeps, change: Resu
 const settlesNothing = (overrides: readonly AdminOverrideWhere[]): Promise<ReadonlyMap<string, SlotStatusState | null>> => Promise.resolve(new Map(overrides.map((override) => [override.id, null] as const)));
 
 /** An override of a field row's fact. */
-type FieldRowSubject = typeof AdminOverrideSubject.FIELD_ROW;
-type FieldRowWhere = AdminOverrideAt<AdminOverrideWhere, FieldRowSubject>;
+type FieldRowFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.FIELD_ROW>;
+type FieldRowWhere = AdminOverrideWhere<FieldRowFact>;
 
 /** The overrides' field rows in one read. An override's row goes only with the override, so a miss is a broken read. */
 async function fieldRowsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldRows'>, overrides: readonly FieldRowWhere[]): Promise<{ id: string; row: SportEventParticipant }[]> {
@@ -104,7 +105,7 @@ async function fieldRowsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldRows'>, o
 }
 
 /** A field row's fact read from its row, many in one read. A field value settles nothing: contests settle on results, and a withdrawal rebuilds the boards through its own write. */
-function fieldRowReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: SportEventParticipant) => Value | null): AdminOverrideFactReads<Value, FieldRowSubject> {
+function fieldRowReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: SportEventParticipant) => Value | null): AdminOverrideFactReads<Value, FieldRowFact> {
   return {
     readValues: async (overrides) => new Map((await fieldRowsOf(deps, overrides)).map(({ id, row }) => [id, valueOf(row)] as const)),
     settledSlotsOf: settlesNothing,
@@ -146,9 +147,9 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
  * A field row's number fact (#3286): read from the row, written through the field's hand write. A
  * fill: its removal clears it, and no event sync is queued for it.
  */
-function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, reads: AdminOverrideFactReads<number, FieldRowSubject>, column: FieldRowNumberColumn): AdminOverrideFactAccess<number, FieldRowSubject> {
+function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRowNumberColumn): AdminOverrideFactAccess<number, FieldRowFact> {
   return {
-    ...reads,
+    ...fieldRowReads(deps, numberOf(column)),
     read: async (override) => {
       const [found] = await fieldRowsOf(deps, [override]);
       return { value: found === undefined ? null : numberOf(column)(found.row), settledSlot: () => Promise.resolve(null) };
@@ -199,9 +200,9 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       },
       syncKinds: [ProviderSyncKind.SCORES],
     },
-    [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumberAccess(deps, reads[AdminOverrideFact.FIELD_ROW_RANKING], 'ranking'),
-    [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumberAccess(deps, reads[AdminOverrideFact.FIELD_ROW_SEED], 'seedNumber'),
-    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumberAccess(deps, reads[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], 'oddsToWin'),
+    [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumberAccess(deps, 'ranking'),
+    [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumberAccess(deps, 'seedNumber'),
+    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumberAccess(deps, 'oddsToWin'),
     [AdminOverrideFact.FIELD_ROW_STATUS]: {
       ...reads[AdminOverrideFact.FIELD_ROW_STATUS],
       read: async (override) => {

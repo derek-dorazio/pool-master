@@ -2,6 +2,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { ClientLogBatch } from '@poolmaster/shared/dto';
+import { setIntegrationFirstRootAdminSignIn } from '../helpers';
 
 // The web app's log batches (#2687): the public route takes a batch and answers 204, refuses one
 // over its size cap with 413 CLIENT_LOG_BATCH_TOO_LARGE, and refuses an address over its
@@ -25,6 +26,7 @@ beforeAll(async () => {
     POOLMASTER_DISABLE_AUTO_START: 'true',
   });
   delete process.env.CLIENT_LOGS_RATE_LIMIT_PER_MIN;
+  setIntegrationFirstRootAdminSignIn('client-logs');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   app = buildApp();
   await app.ready();
