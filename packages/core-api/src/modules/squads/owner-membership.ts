@@ -76,7 +76,7 @@ export async function endSeat(input: EndSeatInput): Promise<string | null> {
  * owner coming back brings it back), or REFUSE with SQUAD_INACTIVE, writing nothing (an invitation
  * onto a team a commissioner has ended).
  */
-export type IfTeamInactive = 'ACTIVATE' | 'REFUSE';
+type IfTeamInactive = 'ACTIVATE' | 'REFUSE';
 
 interface SeatOwnerInput {
   leagueId: string;
@@ -114,7 +114,7 @@ export async function seatOwner(input: SeatOwnerInput): Promise<SquadMembership 
 }
 
 /** An owner cannot be seated on a team that is inactive. */
-export class SquadInactiveError extends Error {
+class SquadInactiveError extends Error {
   readonly code: ApiErrorCode = 'SQUAD_INACTIVE';
   readonly statusCode = 400;
 
