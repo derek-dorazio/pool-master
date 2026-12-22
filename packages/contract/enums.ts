@@ -1927,8 +1927,10 @@ export const ProviderSyncFindingKind = {
    * has none. Contest scoring counts such a round for nobody (#2384), so the board may be missing a
    * round. WARNING, one per event and Season slot, its `reason` ROUNDS_NOT_SCORED with how many
    * such rounds in `reasonCount`. Raised by the findings check for events still within their
-   * provider's correction window; the feed or a root admin scoring or the feed calling off the last
-   * of them resolves it in that write, and the check resolves the rest of the events it reads.
+   * provider's correction window; the feed scoring or calling off the last of them resolves it in
+   * that write, and the check resolves the rest of the events it reads. Past the window the feed's
+   * scores are refused and a root admin's round entry is test-event only (until the override of
+   * field round results lands), so a root admin waives or resolves it.
    */
   EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
   /**

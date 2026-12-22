@@ -1057,10 +1057,13 @@ posted start, so the same check watches the starts themselves, under the same ru
   the count stays current. The check reads only events that ended within their provider league's
   correction window (`correctionWindowOpensAt`, the rule `eventTakesScores` goes by;
   `findCompletedFieldEvents`), so its read stays bounded, and it resolves only the findings of the
-  events it read. The round write that decides the last such round (the feed's score or call-off,
-  or a root admin's round entry, all through `FieldGameRepository.applyResults`) resolves it in its
-  own transaction (`resolveEventRoundNotScoredIn`): past the window, nothing else does. No action
-  yet.
+  events it read. Any write that decides the last such round through
+  `FieldGameRepository.applyResults` resolves it in its own transaction
+  (`resolveEventRoundNotScoredIn`): today that is the feed's score or call-off, which the score
+  publisher takes only inside the window (`eventTakesScores`). No real-event writer reaches it past
+  the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
+  override of field round results lands (epic #3280). So past the window the finding is cleared
+  only by a root admin's waive or resolve. No action yet.
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from

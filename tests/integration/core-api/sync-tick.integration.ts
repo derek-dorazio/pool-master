@@ -777,7 +777,9 @@ describe('the Games that may be overdue (#2013)', () => {
     await syncTick.tick();
     expect(await notScored()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, reasonCount: 1 })]);
 
-    // A root admin's or the feed's late score of round 4, through the one round writer, resolves it there.
+    // A late score of round 4 through the one round writer resolves it there. No real-event writer
+    // reaches this past the window today (the feed's scores are refused, a root admin's round entry
+    // is test-event only) until the override of field round results lands: this pins the mechanism.
     await scoreRounds(event.id, [4], MatchStatus.COMPLETED);
     expect(await notScored()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
