@@ -8,8 +8,9 @@
  * lock has passed (never a start, #2694), as the slot stands now, so a moved lock needs no
  * rescheduling. It keeps reading one until it is drawn, however long after its lock (#3107, Derek
  * 12-22: the draw is random, so a late deal favours no one): a draw the worker missed, or one a
- * short field held up (its SWEEPSTAKES_CANNOT_DRAW finding stays open meanwhile), deals once it can. It draws none itself: it queues one DRAW_SWEEPSTAKES job per due contest,
- * in one insert, and each job draws through `SelectionService.drawWhenDue`, the draw a
+ * short field held up (its SWEEPSTAKES_CANNOT_DRAW finding stays open meanwhile), deals once it can.
+ * It draws none itself: it queues one DRAW_SWEEPSTAKES job per due contest, in one insert,
+ * and each job draws through `SelectionService.drawWhenDue`, the draw a
  * commissioner's `runDraw` makes. A draw that throws fails its job, and the next sweep queues a
  * fresh one while the contest is still due: the sweep is the retry. A job's dedupe key keeps one
  * waiting job per contest. Every server task runs this scheduler, and the sweep runs on the one

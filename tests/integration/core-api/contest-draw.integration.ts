@@ -647,6 +647,14 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
 
     const jobs = await drawJobsOf([stillUndrawn.contestId]);
     expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: stillUndrawn.contestId } }]);
+
+    const answer = await asWriteRoute(() => handler()({ contestId: stillUndrawn.contestId }));
+
+    expect(answer).toMatchObject({ changedCount: 1 });
+    const picks = await prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { entry: { contestId: stillUndrawn.contestId } }, _count: { _all: true } });
+    expect(picks.map((row) => row._count._all)).toEqual([2, 2]);
+    const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: stillUndrawn.contestId } });
+    expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
   });
 
   it('queues a draw for a Sweepstakes on a synced slot by its lock alone: one the feed calls under way early and one locked more than five minutes ago with the feed silent both draw, one on a cancelled slot does not (#3010, #3078, #3107)', async () => {
