@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { SportEventParticipantStatus, TierSetKind, TierSpread, ValuationSource, type SlotPricing, type SportEventTierSlot } from '@poolmaster/shared/domain';
+import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -158,10 +159,10 @@ describeRepositoryContract<SportEventsWorld>(
         const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
         const slot = await setSlotOf(w, event);
         const tiers = await tiersIn(w, slot.id, 2);
-        await w.field.updateMany([
+        await w.field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
           { id: rowOf('Amy'), updates: { seedNumber: 4, status: SportEventParticipantStatus.WITHDRAWN }, valuation: { slot, price: 6_000 } },
           { id: rowOf('Bob'), updates: { seedNumber: 4 }, valuation: { slot, tier: { sportEventSlotTierId: tiers.get('T2') ?? '', tierOrderIndex: 1 } } },
-        ]);
+        ] });
         const byId = new Map((await w.field.findBySportEvent(event)).map((row) => [row.id, row]));
         expect([rowOf('Amy'), rowOf('Bob'), rowOf('Cat')].map((id) => ({ seed: byId.get(id)?.seedNumber, status: byId.get(id)?.status }))).toEqual([
           { seed: 4, status: SportEventParticipantStatus.WITHDRAWN },
@@ -180,7 +181,7 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Amy']);
-        await expect(w.field.updateMany([{ id: rowOf('Amy'), updates: { seedNumber: 9 } }, { id: randomUUID(), updates: { seedNumber: 9 } }])).rejects.toThrow();
+        await expect(w.field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: rowOf('Amy'), updates: { seedNumber: 9 } }, { id: randomUUID(), updates: { seedNumber: 9 } }] })).rejects.toThrow();
         expect((await w.field.findBySportEvent(event)).map((row) => row.seedNumber)).toEqual([undefined]);
       });
     });

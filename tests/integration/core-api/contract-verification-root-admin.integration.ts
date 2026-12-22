@@ -1502,7 +1502,7 @@ describe('Contract verification (root admin)', () => {
         method: 'PATCH',
         url: `/api/v1/events/${eventId}/participants`,
         headers: rootAdmin.headers,
-        payload: { participants: [{ sportEventParticipantId: fieldRowId, seedNumber: 2 ** 31 }] },
+        payload: { note: 'The league posted it.', participants: [{ sportEventParticipantId: fieldRowId, seedNumber: 2 ** 31 }] },
       });
       expect(oversizedSaveRes.statusCode).toBe(400);
       expect(zErrorEnvelope.safeParse(oversizedSaveRes.json()).success).toBe(true);
@@ -1513,7 +1513,7 @@ describe('Contract verification (root admin)', () => {
         method: 'PATCH',
         url: `/api/v1/events/${eventId}/participants`,
         headers: rootAdmin.headers,
-        payload: { participants: [{ sportEventParticipantId: fieldRowId, status: 'WITHDRAWN' }] },
+        payload: { note: 'The league posted it.', participants: [{ sportEventParticipantId: fieldRowId, status: 'WITHDRAWN' }] },
       });
       expect(gridStatusRes.statusCode).toBe(400);
       expect(zErrorEnvelope.safeParse(gridStatusRes.json()).success).toBe(true);
@@ -1529,7 +1529,7 @@ describe('Contract verification (root admin)', () => {
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,
         headers: rootAdmin.headers,
-        payload: { toStatus: 'WITHDRAWN' },
+        payload: { toStatus: 'WITHDRAWN', note: 'The league posted it.' },
       });
       expect(withdrawRes.statusCode).toBe(200);
       expect(withdrawRes.json<SetFieldRowStatusResponse>()).toEqual({
@@ -1540,14 +1540,14 @@ describe('Contract verification (root admin)', () => {
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,
         headers: rootAdmin.headers,
-        payload: { toStatus: 'ACTIVE' },
+        payload: { toStatus: 'ACTIVE', note: 'The league posted it.' },
       });
       expect(reinstateRes.statusCode).toBe(200);
       const missingRowRes = await getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${randomUUID()}/status`,
         headers: rootAdmin.headers,
-        payload: { toStatus: 'ACTIVE' },
+        payload: { toStatus: 'ACTIVE', note: 'The league posted it.' },
       });
       expect(missingRowRes.statusCode).toBe(404);
       expect(zErrorEnvelope.safeParse(missingRowRes.json()).success).toBe(true);
@@ -1561,7 +1561,7 @@ describe('Contract verification (root admin)', () => {
         method: 'PATCH',
         url: `/api/v1/events/${eventId}/participants`,
         headers: rootAdmin.headers,
-        payload: { participants: [{ sportEventParticipantId: firstGolferRowId, ranking: 3 }] },
+        payload: { note: 'The tour posted the ranking.', participants: [{ sportEventParticipantId: firstGolferRowId, ranking: 3 }] },
       });
       expect(rankSaveRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(rankSaveRes.json()).success).toBe(true);

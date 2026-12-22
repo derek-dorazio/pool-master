@@ -2,7 +2,7 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, gameNumbered, StartPrecision, type AdminOverrideStoredValue, type AdminOverrideSubject, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, gameNumbered, StartPrecision, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
@@ -39,10 +39,10 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
   const match = expectDefined(bracket.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const updateMatch = jest.fn(async () => match);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
-  const opened: Array<{ subject: AdminOverrideSubject; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
+  const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
   const overrides = {
-    standingOverride: async (subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> => (standing ? standingOverrideOn(subject.subjectId) : null),
+    standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing ? standingOverrideOn(subject.subjectId) : null),
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };

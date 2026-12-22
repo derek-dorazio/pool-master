@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AdminOverrideFact,
   AdminOverrideKind,
+  AdminOverrideSubject,
   BackgroundJobType,
   StartPrecision,
   SyncSwitchNewProviderValue,
@@ -351,7 +352,7 @@ describe('Provider switch (#2032)', () => {
     expect(job.result).toEqual(expect.objectContaining({ kickoffOverrides: [{ adminOverrideId: opened[0]?.id, agrees: true }, { adminOverrideId: opened[1]?.id, agrees: false }, { adminOverrideId: opened[2]?.id, agrees: true }] }));
     const settings = integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues;
     const preview = await settings.previewSyncProviderChange(league.id, { providerLeagueId: league.nextProviderLeagueId });
-    expect(preview.overrides.map((override) => [override.gameId, override.newProviderValue])).toEqual([
+    expect(preview.overrides.map(({ where, newProviderValue }) => [where.subject === AdminOverrideSubject.FIELD_ROW ? null : where.gameId, newProviderValue])).toEqual([
       [kept.gameId, SyncSwitchNewProviderValue.AGREES],
       [moved.gameId, SyncSwitchNewProviderValue.DIFFERS],
       [second.id, SyncSwitchNewProviderValue.AGREES],

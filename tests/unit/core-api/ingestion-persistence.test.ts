@@ -125,6 +125,8 @@ function fieldSyncPrisma(options: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     participant: { update: jest.fn().mockResolvedValue({ id: 'participant-1' }) },
+    // No root admin's override stands on the field (#3286).
+    adminOverride: { findMany: jest.fn().mockResolvedValue([]) },
     sportEventParticipant: {
       // The field's rows by participant.
       findMany: jest.fn(() => Promise.resolve(options.fieldRow ? [{ participantId: 'participant-1', ...options.fieldRow }] : [])),
@@ -215,11 +217,12 @@ describe('IngestionPersistence', () => {
   });
 
   // #698 — a released bracket's seeds are fixed: the field sync keeps the stored seed, while a
-  // draft still takes the provider's.
+  // draft still takes the provider's. The sync writes only the values it changes (#3286), so a kept
+  // seed is left out of the write.
   it.each([
-    ['keeps the stored seed 3 on a released basketball event', 'SCHEDULED', 3],
-    ['takes the provider\'s seed 1 on a draft basketball event', 'DRAFT', 1],
-  ])('%s', async (_label, status, expectedSeed) => {
+    ['keeps the stored seed 3 on a released basketball event, writing only the new ranking', 'SCHEDULED', { ranking: 5 }],
+    ['takes the provider\'s seed 1 on a draft basketball event', 'DRAFT', { ranking: 5, seedNumber: 1 }],
+  ])('%s', async (_label, status, written) => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       sport: Sport.BASKETBALL,
@@ -229,7 +232,7 @@ describe('IngestionPersistence', () => {
         sport: Sport.BASKETBALL,
         name: 'Duke',
         status: SportEventParticipantStatus.ACTIVE,
-        // A new ranking makes the row change either way, so the seed it is written with shows.
+        // A new ranking makes the row change either way, so whether the seed is written shows.
         ranking: 5,
         seed: 1,
       }],
@@ -256,14 +259,12 @@ describe('IngestionPersistence', () => {
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
-    expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ seedNumber: expectedSeed }),
-    }));
+    expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({ data: written }));
   });
 
   // An unseated bracket's seed is still the field row's until #2350 seats the NCAA tournament: a
   // field sync whose feed sends no seed leaves it as it is, even on a draft.
-  it('keeps a draft unseated bracket\'s stored seed 3 when the feed sends no seed', async () => {
+  it('keeps a draft unseated bracket\'s stored seed 3 when the feed sends no seed, leaving it out of the write', async () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       sport: Sport.BASKETBALL,
@@ -273,7 +274,7 @@ describe('IngestionPersistence', () => {
         sport: Sport.BASKETBALL,
         name: 'Duke',
         status: SportEventParticipantStatus.ACTIVE,
-        // A new ranking makes the row change, so the seed it is written with shows.
+        // A new ranking makes the row change, so what the write leaves out shows.
         ranking: 5,
       }],
     };
@@ -298,9 +299,7 @@ describe('IngestionPersistence', () => {
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
-    expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ seedNumber: 3 }),
-    }));
+    expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ranking: 5 } }));
   });
 
   // #1163 — a viewer's read of the event's field is shared for 30 seconds; once sync writes the
@@ -706,12 +705,12 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     return { ...double, $transaction };
   }
 
-  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0) }) =>
+  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }) =>
     calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, with a CREATED change row for that row, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
-    const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0) };
+    const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
 
     await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) }))
       .resolves.toMatchObject({

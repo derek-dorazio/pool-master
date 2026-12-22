@@ -7,7 +7,7 @@
 
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import type { BracketSeatRepository, FedFieldRow, FedFieldValues, FedParticipantMapping, FedParticipantValues, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, FedFieldRow, FedFieldValues, FedParticipantMapping, FedParticipantValues, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   CompetitionFieldSource,
@@ -37,6 +37,9 @@ import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { seasonTeamIdsOfGames, writeSeasonTeams, type SeasonTeamPorts, type SeasonTeamWrite } from './season-teams';
 import { writePlayerFieldRows, type PlayerFieldRowPorts } from './player-field-rows';
+import { FieldRowOverrides, type FedFieldRowValues } from './field-row-overrides';
+import { FIELD_ROW_FACTS } from '../../events/field-row-facts';
+import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
@@ -46,6 +49,7 @@ export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
   sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'>;
   sportEventParticipants: PlayerFieldRowPorts['sportEventParticipants'] & Pick<SportEventParticipantRepository, 'findTeamRows' | 'findTeamRowsWithFeedIds' | 'findRowsOfParticipants' | 'writeFedField'>;
+  adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows'>;
   sportLeagueSeasons: Pick<SportLeagueSeasonRepository, 'findLeagueOfSeason'>;
 }
 
@@ -75,7 +79,7 @@ export class IngestionPersistence {
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
      */
-    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfProvider' | 'raiseOfProvider' | 'resolveValuesWithoutEventOfProvider'>,
+    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfProvider' | 'raiseOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>,
   ) {}
 
   /**
@@ -310,6 +314,9 @@ export class IngestionPersistence {
         followUps,
       );
       sportEventParticipantsPersisted = written.count;
+      // What the field's values did to the overrides they met (#3286): flagged, or their findings resolved.
+      await this.findings?.raiseOverrideFlags({ id: scope.providerRowId, code: detail.providerCode }, { sportLeagueId: sportLeague.id, sportEventId: persistedEvent.id, flags: written.overrideFlags });
+      await this.findings?.resolveOfClosedOverrides(written.closedOverrideIds);
       // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
       if (persistedEvent.status === SportEventStatus.DRAFT) {
         await writePlayerFieldRows(this.ports, {
@@ -370,7 +377,7 @@ export class IngestionPersistence {
     participantIdByKey: ReadonlyMap<string, string>,
     detailRows: SyncWriteDetailRow[],
     followUps: JobsForWrite,
-  ): Promise<{ count: number; unlistedTeams: Array<{ externalId: string; name: string }> }> {
+  ): Promise<{ count: number; unlistedTeams: Array<{ externalId: string; name: string }>; overrideFlags: readonly AdminOverrideFlagRaise[]; closedOverrideIds: readonly string[] }> {
     const mapped = new Map<string, ProviderParticipant>();
     for (const participant of detail.participants) {
       const participantId = participantIdByKey.get(providerKey(participant));
@@ -385,8 +392,7 @@ export class IngestionPersistence {
         : await this.ports.sportEventParticipants.findRowsOfParticipants(sportEventId, [...mapped.keys()]);
     const existingByParticipantId = new Map(rows.filter((row) => mapped.has(row.participantId)).map((row) => [row.participantId, row]));
     const unlistedRows = rows.filter((row) => !mapped.has(row.participantId) && row.status !== SportEventParticipantStatus.WITHDRAWN);
-    const withdrawn = unlistedTeams === UnlistedTeams.WITHDRAW ? unlistedRows : [];
-    const unlisted = withdrawn.map((row) => row.id);
+    const unlistedToWithdraw = unlistedTeams === UnlistedTeams.WITHDRAW ? unlistedRows : [];
     const reported = unlistedTeams === UnlistedTeams.REPORT
       ? unlistedRows.flatMap(({ team }) => (
         // A team with no feed id at this provider (test data, or a team mapped since removed) has
@@ -395,34 +401,33 @@ export class IngestionPersistence {
       ))
       : [];
 
+    // The standing overrides of the rows the write can reach, read once for the whole write (#3286).
+    const overrides = new FieldRowOverrides(
+      rows.length === 0 ? [] : await this.ports.adminOverrides.standingOverridesForFieldRows(rows.map((row) => row.id), FIELD_ROW_FACTS),
+      detail,
+    );
     const onField = fieldFromFeed ? [...mapped] : [...mapped].filter(([participantId]) => existingByParticipantId.has(participantId));
     const plans = onField.map(([participantId, participant]) => {
       const existing = existingByParticipantId.get(participantId);
-      // The feed's seed, for a bracket with no seats (the NCAA tournament's, until #2350); a feed
-      // that sends none leaves the row's seed as it is, as ranking below. A seated event's seeds
-      // are its seats' (#2182, 10h.2c.5): its rows hold none, so none is kept.
-      const seedNumber = seedsLocked && existing
-        ? existing.seedNumber
-        : participant.seed ?? existing?.seedNumber ?? null;
-      // #384 — the field's own ranking wins. When the field gives none, the rank already on
-      // the row stays rather than being blanked.
-      const ranking = participant.ranking ?? existing?.ranking ?? null;
-      // A status is written only when the feed states one (#2356): omitted, the row keeps the one
-      // it has (a root admin's Withdrawn included), and a new row starts on the column's ACTIVE.
-      // A draft whose field is its placed games' teams is the exception: there being listed is the
-      // stated fact (the team plays one of its games), as being unlisted is the one it withdraws
-      // on, so a listed team is ACTIVE and a team whose game comes back returns.
-      const status = participant.status ?? (unlistedTeams === UnlistedTeams.WITHDRAW ? SportEventParticipantStatus.ACTIVE : undefined);
-      const values: FedFieldValues = {
-        ...(status === undefined ? {} : { status }),
-        ranking,
-        // Odds are written only when the feed states them for this event (#2619); a feed that
-        // sends none leaves the row's, a root admin's field edit included, as ranking above.
-        oddsToWin: readEventScopedOddsToWin(participant, detail.externalId) ?? existing?.oddsToWin ?? null,
-        seedNumber,
+      const fed: FedFieldRowValues = {
+        // The feed's seed, for a bracket with no seats (the NCAA tournament's, until #2350). A seated
+        // event's seeds are its seats' (#2182, 10h.2c.5) and a released bracket's are locked: the
+        // feed's seed is not taken on a row the event already has.
+        seedNumber: seedsLocked && existing ? null : participant.seed ?? null,
+        ranking: participant.ranking ?? null,
+        // Odds are the feed's only when it states them for this event (#2619).
+        oddsToWin: readEventScopedOddsToWin(participant, detail.externalId),
+        // A status is the feed's only when it states one (#2356); a new row starts on the column's
+        // ACTIVE. A draft whose field is its placed games' teams is the exception: there being listed
+        // is the stated fact (the team plays one of its games), as being unlisted is the one it
+        // withdraws on, so a listed team is ACTIVE and a team whose game comes back returns.
+        status: participant.status ?? (unlistedTeams === UnlistedTeams.WITHDRAW ? SportEventParticipantStatus.ACTIVE : null),
       };
+      // A new row takes what the feed states; an existing one, what its standing overrides let through.
+      const values = existing ? overrides.valuesOf(existing, fed) : statedValuesOf(fed);
       const before = existing ? normalizeSportEventParticipantRow(existing) : undefined;
-      const after = normalizeSportEventParticipantInput({ ...values, status: values.status ?? existing?.status });
+      // The row as the write leaves it: what it held (a new row's column defaults), with what was written.
+      const after = normalizeSportEventParticipantRow({ ...(existing ?? NEW_FIELD_ROW), ...values });
       return {
         participantId,
         participant,
@@ -434,21 +439,26 @@ export class IngestionPersistence {
       };
     });
 
+    // A draft's unlisted team is withdrawn, unless a root admin's status correction holds it (#3286).
+    const withdrawn = unlistedToWithdraw.filter((row) => overrides.writesStatus(row, SportEventParticipantStatus.WITHDRAWN));
+    const unlisted = withdrawn.map((row) => row.id);
     const toCreate = plans.filter((plan) => !plan.existing);
     const toUpdate = plans.filter((plan) => plan.existing && plan.disposition !== 'UNCHANGED');
+    const enterableFacts = { source: { kind: 'FEED', providerCode: detail.providerCode }, at: this.now(), overrideEffects: overrides.effects } as const;
     let createdIdByParticipantId: ReadonlyMap<string, string>;
     if (toCreate.length > 0 || toUpdate.length > 0 || unlisted.length > 0) {
       // The field changed, so what follows it (the boards' rebuild, #1466) is written with it.
       const rebuild = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
       createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({
         sportEventId,
+        enterableFacts,
         created: toCreate.map((plan) => ({ participantId: plan.participantId, values: plan.data })),
         updated: toUpdate.map((plan) => ({ id: (plan.existing as FedFieldRow).id, values: plan.data })),
         withdrawn: unlisted,
       }, [...rebuild.jobs, ...followUps.jobs]);
       rebuild.queued();
     } else {
-      createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({ sportEventId, created: [], updated: [], withdrawn: [] }, followUps.jobs);
+      createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({ sportEventId, enterableFacts, created: [], updated: [], withdrawn: [] }, followUps.jobs);
     }
 
     for (const plan of plans) {
@@ -478,8 +488,22 @@ export class IngestionPersistence {
         after: { status: SportEventParticipantStatus.WITHDRAWN },
       });
     }
-    return { count: plans.length, unlistedTeams: reported };
+    detailRows.push(...overrides.rows);
+    return { count: plans.length, unlistedTeams: reported, overrideFlags: overrides.flags, closedOverrideIds: overrides.closedOverrideIds() };
   }
+}
+
+/** A new field row's columns before any value is written: ACTIVE, and nothing else stated. */
+const NEW_FIELD_ROW = { status: SportEventParticipantStatus.ACTIVE, ranking: null, oddsToWin: null, seedNumber: null } as const;
+
+/** A new row's values: what the feed states. */
+function statedValuesOf(fed: FedFieldRowValues): FedFieldValues {
+  return {
+    ...(fed.status === null ? {} : { status: fed.status }),
+    ...(fed.ranking === null ? {} : { ranking: fed.ranking }),
+    ...(fed.oddsToWin === null ? {} : { oddsToWin: fed.oddsToWin }),
+    ...(fed.seedNumber === null ? {} : { seedNumber: fed.seedNumber }),
+  };
 }
 
 /**
@@ -580,20 +604,6 @@ function resolveDisposition(
   }
 
   return stableJson(before) === stableJson(after) ? 'UNCHANGED' : 'UPDATED';
-}
-
-function normalizeSportEventParticipantInput(input: {
-  status: SportEventParticipantStatus | undefined;
-  ranking: number | null;
-  oddsToWin: number | null;
-  seedNumber: number | null;
-}): Record<string, unknown> {
-  return {
-    status: input.status,
-    ranking: input.ranking,
-    oddsToWin: input.oddsToWin,
-    seedNumber: input.seedNumber,
-  };
 }
 
 function normalizeSportEventParticipantRow(row: Pick<FedFieldRow, 'status' | 'ranking' | 'oddsToWin' | 'seedNumber'>): Record<string, unknown> {

@@ -282,7 +282,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     updateEventParticipants: async (
       request: FastifyRequest<EventParams & { Body: UpdateSportEventParticipantsRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
-      const updated = await field.updateParticipants(request.params.eventId, request.body.participants);
+      const updated = await field.updateParticipants(request.params.eventId, request.body.participants, { userId: rootAdminUserId(request), note: request.body.note });
       return { participants: updated.map(mapSportEventParticipantToDto) };
     },
 
@@ -300,7 +300,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string }; Body: SetFieldRowStatusRequest }>,
     ): Promise<SetFieldRowStatusResponse> => {
       const { eventId, sportEventParticipantId } = request.params;
-      const consequence = await field.setStatus(eventId, sportEventParticipantId, request.body.toStatus);
+      const consequence = await field.setStatus(eventId, sportEventParticipantId, request.body.toStatus, { userId: rootAdminUserId(request), note: request.body.note });
       return { sportEventParticipantId, consequence: consequence === null ? null : toFieldRowStatusConsequenceDto(consequence) };
     },
 

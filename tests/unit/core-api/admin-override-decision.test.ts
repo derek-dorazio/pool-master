@@ -3,6 +3,7 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
+  AdminOverrideSubject,
   PeriodKind,
   ProviderSyncKind,
   StartPrecision,
@@ -36,8 +37,7 @@ function standing(overrides: Partial<StandingAdminOverride> = {}): StandingAdmin
     kind: AdminOverrideKind.CORRECTION,
     status: AdminOverrideStatus.OPEN,
     subjectId: 'side-result-1',
-    gameId: 'game-1',
-    sideNumber: 1,
+    where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 },
     enteredByUserId: 'admin-1',
     enteredAt: new Date('2027-01-10T12:00:00Z'),
     note: 'Scoring change announced by the league',
@@ -48,7 +48,7 @@ function standing(overrides: Partial<StandingAdminOverride> = {}): StandingAdmin
   };
 }
 
-const fill = (overrides: Partial<StandingAdminOverride> = {}) => standing({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', sideNumber: null, ...overrides });
+const fill = (overrides: Partial<StandingAdminOverride> = {}) => standing({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, ...overrides });
 
 describe('decideAutoWrite with no standing override', () => {
   it('writes the incoming value whatever the fact holds, with nothing to do to an override and no flag', () => {
@@ -205,10 +205,13 @@ describe('the first sync from a new provider after a switch (#3288)', () => {
     expect(decideAutoWrite(periods, standing({ kind: AdminOverrideKind.FILL }), admins, newProviders)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, flag: AutoWriteFlag.FILL_REPLACED });
   });
 
-  it('names the facts each sync kind writes: kickoffs by the events sync, a side\'s period scores and final score by the scores sync, none by the others', () => {
+  it('names the facts each sync kind writes: kickoffs by the events sync, a side\'s period scores and final score by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, none by the others', () => {
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
-    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD, ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES])).toEqual([]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD])).toEqual([
+      AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS,
+    ]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES])).toEqual([]);
   });
 });
 

@@ -31,7 +31,7 @@ const quarters = (...scores: number[]) => ({
 function override(overrides: Partial<Override>): AdminOverrideResponse {
   return {
     adminOverride: {
-      id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: null,
+      id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' },
       note: 'From the league site', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-20T12:00:00.000Z',
       value: KICKOFF, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [],
       keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [], yearClosed: false,
@@ -105,7 +105,7 @@ describe('AdminOverrideConfirm', () => {
 
   it('says a removed correction stays until the feed is asked, with no feed value named when the feed has sent none', async () => {
     mocks.getAdminOverride.mockResolvedValue({
-      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', sideNumber: 1, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, automaticResettle: null }] }),
+      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, automaticResettle: null }] }),
     });
     openConfirm('REMOVE_OVERRIDE');
 
@@ -115,6 +115,23 @@ describe('AdminOverrideConfirm', () => {
     expect(screen.getByTestId(`${TEST_ID}-kind`)).toHaveTextContent('Admin · Correction');
     expect(screen.getByTestId(`${TEST_ID}-kept`)).toHaveTextContent('Kept over feed');
     expect(screen.getByTestId(`${TEST_ID}-who`)).not.toHaveTextContent('Ada Admin');
+  });
+
+  it.each([
+    [{ fact: 'FIELD_ROW_RANKING' as const, ranking: 7 }, { fact: 'FIELD_ROW_RANKING' as const, ranking: 3 }, 'Your value 7 is written back over the feed\'s 3 as a correction'],
+    [{ fact: 'FIELD_ROW_SEED' as const, seedNumber: 4 }, { fact: 'FIELD_ROW_SEED' as const, seedNumber: 1 }, 'Your value 4 is written back over the feed\'s 1 as a correction'],
+    [{ fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 25 }, { fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 40 }, 'Your value 25 is written back over the feed\'s 40 as a correction'],
+    [{ fact: 'FIELD_ROW_STATUS' as const, status: 'ACTIVE' as const }, { fact: 'FIELD_ROW_STATUS' as const, status: 'WITHDRAWN' as const }, 'Your value Active is written back over the feed\'s Withdrawn as a correction'],
+  // Wording only: the API offers putting a value back for the status alone (ranking, seed and odds
+  // are fills, never corrected), but every fact's value is worded the same way wherever it shows.
+  ])('words an Event Field row\'s %o as itself in a consequence that names it (status is the one put back for real)', async (valueBecomes, replaces, sentence) => {
+    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes, replaces, automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: valueBecomes.fact, where: { subject: 'FIELD_ROW', sportEventId: 'event-1', sportEventParticipantId: 'row-1' }, value: null, status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: valueBecomes, actions: [putBack] }),
+    });
+    openConfirm('PUT_VALUE_BACK');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
   });
 
   it('shows a kickoff as a time when a replaced fill is put back with nothing of the feed\'s to replace, and says the slot settles again', async () => {
@@ -140,7 +157,7 @@ describe('AdminOverrideConfirm', () => {
   ])('shows a side\'s final score with its shoot-out kicks apart, by the sport\'s own word for a shoot-out or the period\'s where it has none (%s), when a replaced fill is put back over the feed\'s', async (sport, shown) => {
     const final = (score: number, shootoutScore: number | null) => ({ fact: 'GAME_SIDE_SCORE' as const, score, shootoutScore });
     const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: final(1, 4), replaces: final(2, null), automaticResettle: null };
-    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'GAME_SIDE_SCORE', sideNumber: 1, value: final(2, null), status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: final(1, 4), actions: [putBack] }) });
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'GAME_SIDE_SCORE', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: final(2, null), status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: final(1, 4), actions: [putBack] }) });
     openConfirm('PUT_VALUE_BACK', vi.fn(), sport);
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);

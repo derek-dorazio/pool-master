@@ -759,6 +759,10 @@ enum PrismaAdminOverrideFact {
   GAME_KICKOFF
   GAME_PERIOD_SCORES
   GAME_SIDE_SCORE
+  FIELD_ROW_RANKING
+  FIELD_ROW_SEED
+  FIELD_ROW_ODDS_TO_WIN
+  FIELD_ROW_STATUS
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -4955,20 +4959,28 @@ model SportEventParticipant {
   /// Source: FK (Participant). Write: ONCE.
   participantId               String                      @map("participant_id") @db.Uuid
   /// ACTIVE on a new row. A sync writes it only when the feed states a status (#2356); a feed that
-  /// sends none leaves the stored one, an admin's Withdrawn included.
-  /// Source: FEED (a feed field that states a status) | SYSTEM (ACTIVE on creation; WITHDRAWN when the feed stops listing a draft's team) | ADMIN (field edit). Write: SYNCED.
+  /// sends none leaves the stored one. A root admin's status is a correction (#3286): an
+  /// `AdminOverride` (FIELD_ROW_STATUS) holds the feed's differing status out until it agrees or the
+  /// admin removes it (`decideAutoWrite`).
+  /// Source: FEED (a feed field that states a status; WITHDRAWN when the feed stops listing a draft's team) | SYSTEM (ACTIVE on creation) | ADMIN (status move, a correction). Write: SYNCED.
   status                      SportEventParticipantStatus @default(ACTIVE)
   /// The rank that applied to this participant at this event (1 is best) —
   /// seeded from the provider or the sport-league affiliation, then editable.
-  /// Source: FEED (the adapter's ranking, kept when it sends none) | ADMIN (field edit). Write: SYNCED.
+  /// A root admin's ranking is a fill (#3286): an `AdminOverride` (FIELD_ROW_RANKING) marks it, and
+  /// the feed's first ranking replaces it.
+  /// Source: FEED (the adapter's ranking; a feed that sends none leaves the stored one) | ADMIN (field edit, a fill). Write: SYNCED.
   ranking                     Int?
-  /// Source: FEED (the adapter's odds for this event) | ADMIN (field edit). Write: SYNCED.
+  /// A root admin's odds are a fill (#3286): an `AdminOverride` (FIELD_ROW_ODDS_TO_WIN) marks them,
+  /// and the feed's first odds for the event replace them.
+  /// Source: FEED (the adapter's odds for this event; a feed that sends none leaves the stored ones) | ADMIN (field edit, a fill). Write: SYNCED.
   oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
   /// An unseated bracket's seed only: a seated event's field rows read theirs from their Season
   /// seats and hold none here (10h.2c.5).
   /// PENDING REFACTOR #2182 (after #2350): the column goes once the NCAA tournament has seats, and
   /// the SEEDS_PRESENT release check with it (SEATS_FILLED is then the one seed check). Do not copy or extend.
-  /// Source: FEED (the NCAA tournament adapter's seed; #2350) | ADMIN (field edit, an unseated test event). Write: SYNCED.
+  /// A root admin's seed is a fill (#3286): an `AdminOverride` (FIELD_ROW_SEED) marks it, and the
+  /// feed's first seed replaces it.
+  /// Source: FEED (the NCAA tournament adapter's seed; #2350) | ADMIN (field edit: a fill where the feed sent none, or an unseated test event). Write: SYNCED.
   seedNumber                  Int?                        @map("seed_number")
   /// A player row's team row in the same event (#2025): set only on a player row, built in a
   /// league with a Clutch Card template. Null on a team row and on an individual sport's row.
@@ -4989,6 +5001,8 @@ model SportEventParticipant {
   standing    SportEventParticipantStanding?
   matchSides  SportEventRoundMatchSide[]
   predictions ContestEntryRoundMatchPrediction[]
+  /// The root admin overrides of this row's ranking, seed, odds and status (#3286).
+  adminOverrides AdminOverride[]
 
   @@unique([sportEventId, participantId])
   /// The target of a match side's composite key, which keeps the side's team in its match's event (#2046).
@@ -7351,6 +7365,9 @@ model AdminOverride {
   /// The Game side whose period scores or final score this is; set exactly for GAME_PERIOD_SCORES and GAME_SIDE_SCORE.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
+  /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.
+  /// Source: FK (SportEventParticipant). Write: ONCE.
+  sportEventParticipantId              String?                         @map("sport_event_participant_id") @db.Uuid
   /// Null only once that user's row is deleted.
   /// Source: FK (User). Write: ONCE.
   enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
@@ -7402,6 +7419,7 @@ model AdminOverride {
 
   game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
   sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
+  fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Cascade)
   enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy     User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy   User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
@@ -7411,6 +7429,8 @@ model AdminOverride {
   /// A Game's overrides; the migration adds the partial unique index of its one standing row per fact.
   @@index([sportEventRoundMatchGameId, fact])
   @@index([sportEventRoundMatchGameSideResultId, fact], map: "admin_overrides_side_result_fact_idx")
+  /// A field row's overrides; the migration adds the partial unique index of its one standing row per fact.
+  @@index([sportEventParticipantId, fact])
   /// Each user key has an index, so deleting a user never scans this table to clear it.
   @@index([enteredByUserId])
   @@index([keptByUserId])

@@ -3401,6 +3401,12 @@
       "key": "checkEventOfProvider",
       "now": 0,
       "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SPORT_EVENT_SEEDS_FROM_FEED",
+      "now": 0,
+      "reason": "retired by #3286"
     }
   ]
 }

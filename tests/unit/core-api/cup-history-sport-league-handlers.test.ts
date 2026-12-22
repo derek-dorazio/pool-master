@@ -4,7 +4,7 @@
  * not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -243,7 +243,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
       blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
       strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, sportEventId: 'e1', sportEventName: { name: 'Opening Night', weekName: null }, gameId: 'g1', sideNumber: null, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
+      overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, sportEventName: { name: 'Opening Night', weekName: null }, where: { subject: AdminOverrideSubject.GAME, sportEventId: 'e1', gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
     })),
   } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
@@ -384,7 +384,7 @@ describe('sport league handlers', () => {
     expect(preview.body).toMatchObject({
       state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
       strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      overrides: [{ adminOverrideId: 'ov-1', sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
+      overrides: [{ adminOverrideId: 'ov-1', where: { subject: AdminOverrideSubject.GAME, sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
       remapOffered: false,
     });
   });

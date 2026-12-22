@@ -319,7 +319,7 @@ export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventPartic
 
 /** The event's field as the event admin screens read and write it, on the same field cache. */
 export function createSportEventParticipantService(
-  ports: Pick<EventPorts, 'contestLeaderboardSnapshots' | 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contestLeaderboardSnapshots' | 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
@@ -330,6 +330,8 @@ export function createSportEventParticipantService(
   return new SportEventParticipantService({
     now: systemClock,
     sportEvents: ports.sportEvents,
+    overrides: ports.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: ports.adminOverrides }),
     field: ports.sportEventParticipants,
     participants: ports.participants,
     matches: ports.sportEventRoundMatches,

@@ -30,6 +30,7 @@ import type {
   ProviderEventScope,
   SportLeagueFeedMapping,
   SportEventParticipantStatus,
+  EnterableFactsWrite,
   Participant,
   ParticipantType,
   ProviderSyncKind,
@@ -618,11 +619,31 @@ export interface SportEventParticipantPatch {
   seedNumber?: number | null;
 }
 
-export type SportEventParticipantCreate = SportEventParticipantPatch & { participantId: string };
+/** A new field row: the participant only; its status starts ACTIVE and its ranking, seed and odds empty. */
+export interface SportEventParticipantCreate {
+  participantId: string;
+}
 
-export interface SportEventParticipantFieldUpdate {
+/** Who writes a field row's enterable facts by hand: a root admin (an override's entry), or a test event's own write. */
+export type AdminFieldFactsWrite = Extract<EnterableFactsWrite, { overrideEffects: readonly [] }>;
+
+/** Who writes a field row's enterable facts in a sync: the feed, with what the write does to the overrides it met. */
+export type FedFieldFactsWrite = Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
+
+/**
+ * One save of field rows by hand (#3286): a save that writes any of a row's ranking, seed, odds or
+ * status says who writes them; one that writes only prices and tier moves carries none of them.
+ */
+export type SportEventParticipantFieldUpdates =
+  | { enterableFacts: AdminFieldFactsWrite; entries: readonly SportEventParticipantFieldUpdate[] }
+  | { enterableFacts: null; entries: readonly SportEventParticipantFieldUpdate<NoFieldFacts>[] };
+
+/** A patch that writes none of a field row's enterable facts. */
+export type NoFieldFacts = { readonly [Column in keyof SportEventParticipantPatch]?: never };
+
+export interface SportEventParticipantFieldUpdate<Patch extends SportEventParticipantPatch = SportEventParticipantPatch> {
   id: string;
-  updates: SportEventParticipantPatch;
+  updates: Patch;
   /**
    * A hand edit of the row's valuation in one event slot's set (#2044); undefined leaves every
    * valuation alone.
@@ -730,8 +751,11 @@ export interface SportEventParticipantRepository {
    * background jobs it causes (the event's leaderboard rebuild, #1466) and writes them with it.
    */
   createMany(sportEventId: string, rows: readonly SportEventParticipantCreate[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
-  /** Patches field rows and their manual prices, all or none. */
-  updateMany(entries: readonly SportEventParticipantFieldUpdate[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * Patches field rows and their manual prices, all or none, in the name of who writes them by hand
+   * (#3286): a row's ranking, seed, odds and status are facts the feed also writes.
+   */
+  updateMany(write: SportEventParticipantFieldUpdates, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Removes a field row with its valuation, standing and rounds. The caller guards picks. */
   delete(id: string, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Removes field rows as `delete` does, all or none, with the follow-up jobs (10h.2d). The caller guards picks and match sides. */
@@ -779,17 +803,22 @@ export interface FedFieldRow {
   team?: { name: string; externalId: string | null };
 }
 
-/** The values a field sync writes on a row; a status only where it states one (#2356). */
+/**
+ * The values a field sync writes on a row: only those the feed states and the row's standing
+ * overrides let through (#2356, #3286); a value left out stays as the row holds it.
+ */
 export interface FedFieldValues {
   status?: SportEventParticipantStatus;
-  ranking: number | null;
-  oddsToWin: number | null;
-  seedNumber: number | null;
+  ranking?: number;
+  oddsToWin?: number;
+  seedNumber?: number;
 }
 
 /** `SportEventParticipantRepository.writeFedField`'s write. */
 export interface FedFieldWrite {
   sportEventId: string;
+  /** The feed writes the rows' ranking, seed, odds and status, and what that did to the overrides it met (#3286), in the same transaction. */
+  enterableFacts: FedFieldFactsWrite;
   created: ReadonlyArray<{ participantId: string; values: FedFieldValues }>;
   updated: ReadonlyArray<{ id: string; values: FedFieldValues }>;
   withdrawn: readonly string[];

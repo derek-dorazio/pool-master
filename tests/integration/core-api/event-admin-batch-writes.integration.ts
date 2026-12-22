@@ -19,6 +19,7 @@ import {
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
+import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
@@ -112,12 +113,10 @@ describe('Adding players to an event\'s field (#1252)', () => {
     const counts = await queriesFor(async (size, measure) => {
       const { sportLeagueId, event } = await golfEvent();
       const golfers = await participants(sportLeagueId, size);
-      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).createMany(event.id, golfers.map((golfer, index) => ({
-        participantId: golfer.id,
-        seedNumber: index + 1,
-      }))));
-      const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { seedNumber: 'asc' } });
-      expect(field.map((row) => [row.participantId, row.seedNumber])).toEqual(golfers.map((golfer, index) => [golfer.id, index + 1]));
+      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).createMany(event.id, golfers.map((golfer) => ({ participantId: golfer.id }))));
+      const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { participantId: true, status: true, seedNumber: true } });
+      expect(field.map((row) => [row.participantId, row.status, row.seedNumber])).toEqual(expect.arrayContaining(golfers.map((golfer) => [golfer.id, 'ACTIVE', null])));
+      expect(field).toHaveLength(golfers.length);
     });
 
     const oneInsert = [['INSERT sport_event_participants', 1]];
@@ -131,10 +130,10 @@ describe('Saving the field grid (#1252)', () => {
     const row = expectDefined(field[0]);
     const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
 
-    await expect(repository.updateMany([
+    await expect(repository.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
       { id: row.id, updates: { ranking: 3 }, valuation: { slot, price: 12 } },
       { id: randomUUID(), updates: { ranking: 3 } },
-    ])).rejects.toThrow('A field row to update does not exist.');
+    ] })).rejects.toThrow('A field row to update does not exist.');
 
     const after = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: row.id } });
     expect([after.ranking, await valuationOf(slot, row.id)]).toEqual([row.ranking, null]);
@@ -143,11 +142,11 @@ describe('Saving the field grid (#1252)', () => {
   it('gives rows the same change in one update, and writes every manual price in a fixed number of queries', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { field, slot } = await eventWithField(size);
-      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany(field.map((row) => ({
+      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: field.map((row) => ({
         id: row.id,
         updates: { status: SportEventParticipantStatus.WITHDRAWN },
         valuation: { slot, price: 1_000 },
-      }))));
+      })) }));
       const rows = await getPrisma().sportEventParticipant.findMany({ where: { id: { in: field.map((row) => row.id) } }, include: { valuations: true } });
       expect(rows.every((row) => row.status === SportEventParticipantStatus.WITHDRAWN)).toBe(true);
       expect(rows.map((row) => row.valuations.map((valuation) => [valuation.sportEventSlotId, Number(valuation.price), valuation.priceAssignedSource]))).toEqual(
@@ -166,10 +165,10 @@ describe('Saving the field grid (#1252)', () => {
     await valueByHand(prisma, slot, [{ sportEventParticipantId: expectDefined(first).id, tierKey: 'A', tierOrderIndex: 0, price: 500 }]);
     const before = expectDefined(await valuationOf(slot, expectDefined(first).id));
 
-    await new PrismaSportEventParticipantRepository(prisma).updateMany([
+    await new PrismaSportEventParticipantRepository(prisma).updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
       { id: expectDefined(first).id, updates: { seedNumber: 2 }, valuation: { slot, price: null } },
       { id: expectDefined(second).id, updates: { seedNumber: 1 } },
-    ]);
+    ] });
 
     const rows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { seedNumber: 'asc' } });
     expect(rows.map((row) => row.id)).toEqual([expectDefined(second).id, expectDefined(first).id]);
@@ -189,14 +188,14 @@ describe('Saving the field grid (#1252)', () => {
     const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
     const valuation = { slot, price: 900, tier: { sportEventSlotTierId: tierB.id, tierOrderIndex: 4 } };
 
-    await expect(repository.updateMany([
+    await expect(repository.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
       { id: row.id, updates: { ranking: 3 }, valuation },
       { id: randomUUID(), updates: { ranking: 3 } },
-    ])).rejects.toThrow('A field row to update does not exist.');
+    ] })).rejects.toThrow('A field row to update does not exist.');
     const untouched = expectDefined(await valuationOf(slot, row.id));
     expect([untouched.sportEventSlotTierId, Number(untouched.price)]).toEqual([tierA.id, 500]);
 
-    await repository.updateMany([{ id: row.id, updates: {}, valuation }]);
+    await repository.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: row.id, updates: {}, valuation }] });
 
     const after = expectDefined(await valuationOf(slot, row.id));
     expect(after).toMatchObject({ sportEventSlotTierId: tierB.id, tierOrderIndex: 4, tierAssignedSource: ValuationSource.MANUAL, priceAssignedSource: ValuationSource.MANUAL });

@@ -532,7 +532,7 @@ describe('RootAdminSyncFindingsPage', () => {
     const quarters = (...scores: number[]) => ({ fact: 'GAME_PERIOD_SCORES' as const, periods: scores.map((score, index) => ({ kind: 'REGULAR' as const, periodNumber: index + 1, score })) });
     const override = (overrides: Partial<AdminOverrideResponse['adminOverride']>): AdminOverrideResponse => ({
       adminOverride: {
-        id: 'override-1', fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1,
+        id: 'override-1', fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'OPEN', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 },
         note: 'Late safety not in the feed', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-22T23:40:00.000Z',
         value: quarters(7, 3, 14), heldFeedValue: quarters(7, 3, 12), heldFeedValueAt: '2026-11-23T00:10:00.000Z', periodsDifferingFromFeed: [{ kind: 'REGULAR', periodNumber: 3 }],
         keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [], yearClosed: false,

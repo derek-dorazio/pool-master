@@ -7,6 +7,7 @@ import type { Clock } from '../../core/clock';
 import type { AdminOverrideRepository, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
+  AdminOverrideSubject,
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
   StartPrecision,
@@ -67,7 +68,7 @@ export class UpcomingStartsService {
     const window = startWatchWindowOf(asOf, horizon);
     const views = await this.options.reader.findUpcomingStarts(window);
     const standing = await this.options.overrides.standingOverridesForGames(views.flatMap((view) => view.games.map((game) => game.id)), [AdminOverrideFact.GAME_KICKOFF]);
-    const entered = new Map(standing.map((override) => [override.gameId, override.id]));
+    const entered = new Map(standing.flatMap(({ where, id }) => (where.subject === AdminOverrideSubject.GAME ? [[where.gameId, id] as const] : [])));
     return { asOf, horizon, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
   }
 }
