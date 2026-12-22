@@ -2552,7 +2552,7 @@ export interface paths {
         head?: never;
         /**
          * Correct one golfer's round
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Stores each value exactly as sent and derives none from another; omitted values keep what is stored. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round's holes (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One golfer's round on a test or a synced event alike (#3284). Stores each value exactly as sent and derives none from another; omitted values keep what is stored. On a test event it is the admin's own result path, and `note` is null. On a synced event the round (strokes, to par, holes thru and status together) is a correction over the feed, or a fill where the feed sent none, which needs a `note` saying why: one override on the golfer's round, opened with the write. The score sync leaves the round standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event's round without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the round the golfer already holds. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round's holes (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateEventParticipantGolfRoundScore"];
         trace?: never;
@@ -11929,6 +11929,20 @@ export interface components {
             shootoutScore: number | null;
         } | {
             /** @enum {string} */
+            fact: "STROKE_PLAY_ROUND";
+            /** @description The competitor's strokes in the round. */
+            strokes: number;
+            /** @description The round's score to par: negative under par. */
+            scoreToPar: number;
+            /** @description The holes played so far; null when not stated. */
+            thru: number | null;
+            /**
+             * @description How the round ended; null while it is being played.
+             * @enum {string|null}
+             */
+            status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+        } | {
+            /** @enum {string} */
             fact: "FIELD_ROW_RANKING";
             /** @description The field row's ranking in its event (1 is best). */
             ranking: number;
@@ -12117,6 +12131,20 @@ export interface components {
                 shootoutScore: number | null;
             } | null) | ({
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | null) | ({
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -12202,6 +12230,20 @@ export interface components {
                 shootoutScore: number | null;
             } | {
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | {
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -12265,6 +12307,20 @@ export interface components {
                 shootoutScore: number | null;
             } | {
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | {
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -12325,6 +12381,20 @@ export interface components {
                 shootoutScore: number | null;
             } | null) | ({
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | null) | ({
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -12381,7 +12451,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -12487,6 +12557,20 @@ export interface components {
                 shootoutScore: number | null;
             } | null) | ({
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | null) | ({
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -12545,6 +12629,20 @@ export interface components {
                 score: number;
                 /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                 shootoutScore: number | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
             } | null) | ({
                 /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
@@ -12622,6 +12720,20 @@ export interface components {
                 shootoutScore: number | null;
             } | null) | ({
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | null) | ({
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -12685,6 +12797,20 @@ export interface components {
                 score: number;
                 /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                 shootoutScore: number | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
             } | null) | ({
                 /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
@@ -12751,6 +12877,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -12838,6 +12978,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | {
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | {
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -12901,6 +13055,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | {
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | {
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -12959,6 +13127,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -13022,7 +13204,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -13128,6 +13310,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | null) | ({
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | null) | ({
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -13186,6 +13382,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -13263,6 +13473,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | null) | ({
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | null) | ({
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -13326,6 +13550,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -13392,6 +13630,20 @@ export interface components {
                         score: number;
                         /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                         shootoutScore: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "STROKE_PLAY_ROUND";
+                        /** @description The competitor's strokes in the round. */
+                        strokes: number;
+                        /** @description The round's score to par: negative under par. */
+                        scoreToPar: number;
+                        /** @description The holes played so far; null when not stated. */
+                        thru: number | null;
+                        /**
+                         * @description How the round ended; null while it is being played.
+                         * @enum {string|null}
+                         */
+                        status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                     } | null) | ({
                         /** @enum {string} */
                         fact: "FIELD_ROW_RANKING";
@@ -13479,6 +13731,20 @@ export interface components {
                         shootoutScore: number | null;
                     } | {
                         /** @enum {string} */
+                        fact: "STROKE_PLAY_ROUND";
+                        /** @description The competitor's strokes in the round. */
+                        strokes: number;
+                        /** @description The round's score to par: negative under par. */
+                        scoreToPar: number;
+                        /** @description The holes played so far; null when not stated. */
+                        thru: number | null;
+                        /**
+                         * @description How the round ended; null while it is being played.
+                         * @enum {string|null}
+                         */
+                        status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                    } | {
+                        /** @enum {string} */
                         fact: "FIELD_ROW_RANKING";
                         /** @description The field row's ranking in its event (1 is best). */
                         ranking: number;
@@ -13542,6 +13808,20 @@ export interface components {
                         shootoutScore: number | null;
                     } | {
                         /** @enum {string} */
+                        fact: "STROKE_PLAY_ROUND";
+                        /** @description The competitor's strokes in the round. */
+                        strokes: number;
+                        /** @description The round's score to par: negative under par. */
+                        scoreToPar: number;
+                        /** @description The holes played so far; null when not stated. */
+                        thru: number | null;
+                        /**
+                         * @description How the round ended; null while it is being played.
+                         * @enum {string|null}
+                         */
+                        status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                    } | {
+                        /** @enum {string} */
                         fact: "FIELD_ROW_RANKING";
                         /** @description The field row's ranking in its event (1 is best). */
                         ranking: number;
@@ -13600,6 +13880,20 @@ export interface components {
                         score: number;
                         /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                         shootoutScore: number | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "STROKE_PLAY_ROUND";
+                        /** @description The competitor's strokes in the round. */
+                        strokes: number;
+                        /** @description The round's score to par: negative under par. */
+                        scoreToPar: number;
+                        /** @description The holes played so far; null when not stated. */
+                        thru: number | null;
+                        /**
+                         * @description How the round ended; null while it is being played.
+                         * @enum {string|null}
+                         */
+                        status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                     } | null) | ({
                         /** @enum {string} */
                         fact: "FIELD_ROW_RANKING";
@@ -13665,7 +13959,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -13817,6 +14111,20 @@ export interface components {
                 shootoutScore: number | null;
             } | null) | ({
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | null) | ({
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -13875,6 +14183,20 @@ export interface components {
                 score: number;
                 /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                 shootoutScore: number | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
             } | null) | ({
                 /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
@@ -13942,6 +14264,20 @@ export interface components {
                 shootoutScore: number | null;
             } | null) | ({
                 /** @enum {string} */
+                fact: "STROKE_PLAY_ROUND";
+                /** @description The competitor's strokes in the round. */
+                strokes: number;
+                /** @description The round's score to par: negative under par. */
+                scoreToPar: number;
+                /** @description The holes played so far; null when not stated. */
+                thru: number | null;
+                /**
+                 * @description How the round ended; null while it is being played.
+                 * @enum {string|null}
+                 */
+                status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+            } | null) | ({
+                /** @enum {string} */
                 fact: "FIELD_ROW_RANKING";
                 /** @description The field row's ranking in its event (1 is best). */
                 ranking: number;
@@ -13988,7 +14324,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -14140,6 +14476,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | null) | ({
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | null) | ({
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -14198,6 +14548,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -14263,6 +14627,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -14360,6 +14738,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | null) | ({
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | null) | ({
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -14445,6 +14837,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | {
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | {
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -14508,6 +14914,20 @@ export interface components {
                     shootoutScore: number | null;
                 } | {
                     /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
+                } | {
+                    /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
                     /** @description The field row's ranking in its event (1 is best). */
                     ranking: number;
@@ -14566,6 +14986,20 @@ export interface components {
                     score: number;
                     /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
                     shootoutScore: number | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "STROKE_PLAY_ROUND";
+                    /** @description The competitor's strokes in the round. */
+                    strokes: number;
+                    /** @description The round's score to par: negative under par. */
+                    scoreToPar: number;
+                    /** @description The holes played so far; null when not stated. */
+                    thru: number | null;
+                    /**
+                     * @description How the round ended; null while it is being played.
+                     * @enum {string|null}
+                     */
+                    status: "FINISHED" | "DID_NOT_FINISH" | "DISQUALIFIED" | "DID_NOT_START" | null;
                 } | null) | ({
                     /** @enum {string} */
                     fact: "FIELD_ROW_RANKING";
@@ -14878,7 +15312,7 @@ export interface components {
              * @description The fact it holds; a sync the change moves writes it.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
             /** @description Where the override's value is, by the kind of row it is keyed by. */
             where: {
                 /** @enum {string} */
@@ -15025,7 +15459,7 @@ export interface components {
                  * @description The fact it holds; a sync the change moves writes it.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 /** @description Where the override's value is, by the kind of row it is keyed by. */
                 where: {
                     /** @enum {string} */
@@ -33309,6 +33743,8 @@ export interface components {
              * @description Null clears it.
              */
             completedAt?: string | null;
+            /** @description Why the admin is entering the round. Required on a synced event, where the round (strokes, to par, holes thru and status together) stands over the feed's (#3284); null on a test event. */
+            note: string | null;
         };
         /** @description A race's finishing order, or a correction to it: one row per runner named. Runners not named keep the result already stored. */
         RaceResultUploadRequest: {
@@ -34231,7 +34667,7 @@ export interface components {
                  * @description Which fact the override is of.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
             } | null;
             /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
             competition: {
@@ -34443,7 +34879,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -34610,7 +35046,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -34886,7 +35322,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -35097,7 +35533,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "STROKE_PLAY_ROUND" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {

@@ -9777,6 +9777,24 @@ export type AdminOverrideValueDto = {
      */
     shootoutScore: number | null;
 } | {
+    fact: 'STROKE_PLAY_ROUND';
+    /**
+     * The competitor's strokes in the round.
+     */
+    strokes: number;
+    /**
+     * The round's score to par: negative under par.
+     */
+    scoreToPar: number;
+    /**
+     * The holes played so far; null when not stated.
+     */
+    thru: number | null;
+    /**
+     * How the round ended; null while it is being played.
+     */
+    status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+} | {
     fact: 'FIELD_ROW_RANKING';
     /**
      * The field row's ranking in its event (1 is best).
@@ -9998,6 +10016,24 @@ export type AdminOverrideConsequenceDto = {
          */
         shootoutScore: number | null;
     } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10102,6 +10138,24 @@ export type AdminOverrideConsequenceDto = {
          */
         shootoutScore: number | null;
     } | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10171,6 +10225,24 @@ export type AdminOverrideConsequenceDto = {
          */
         shootoutScore: number | null;
     } | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10237,6 +10309,24 @@ export type AdminOverrideConsequenceDto = {
          * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
          */
         shootoutScore: number | null;
+    } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -10309,7 +10399,7 @@ export type AdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -10417,6 +10507,24 @@ export type AdminOverrideDto = {
          */
         shootoutScore: number | null;
     } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10483,6 +10591,24 @@ export type AdminOverrideDto = {
          * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
          */
         shootoutScore: number | null;
+    } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -10568,6 +10694,24 @@ export type AdminOverrideDto = {
          */
         shootoutScore: number | null;
     } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10638,6 +10782,24 @@ export type AdminOverrideDto = {
          * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
          */
         shootoutScore: number | null;
+    } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -10714,6 +10876,24 @@ export type AdminOverrideDto = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -10819,6 +10999,24 @@ export type AdminOverrideDto = {
              */
             shootoutScore: number | null;
         } | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -10888,6 +11086,24 @@ export type AdminOverrideDto = {
              */
             shootoutScore: number | null;
         } | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -10954,6 +11170,24 @@ export type AdminOverrideDto = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -11035,7 +11269,7 @@ export type AdminOverrideResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -11143,6 +11377,24 @@ export type AdminOverrideResponse = {
              */
             shootoutScore: number | null;
         } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -11209,6 +11461,24 @@ export type AdminOverrideResponse = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -11294,6 +11564,24 @@ export type AdminOverrideResponse = {
              */
             shootoutScore: number | null;
         } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -11364,6 +11652,24 @@ export type AdminOverrideResponse = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -11440,6 +11746,24 @@ export type AdminOverrideResponse = {
                  * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
                  */
                 shootoutScore: number | null;
+            } | null | {
+                fact: 'STROKE_PLAY_ROUND';
+                /**
+                 * The competitor's strokes in the round.
+                 */
+                strokes: number;
+                /**
+                 * The round's score to par: negative under par.
+                 */
+                scoreToPar: number;
+                /**
+                 * The holes played so far; null when not stated.
+                 */
+                thru: number | null;
+                /**
+                 * How the round ended; null while it is being played.
+                 */
+                status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
             } | null | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
@@ -11545,6 +11869,24 @@ export type AdminOverrideResponse = {
                  */
                 shootoutScore: number | null;
             } | {
+                fact: 'STROKE_PLAY_ROUND';
+                /**
+                 * The competitor's strokes in the round.
+                 */
+                strokes: number;
+                /**
+                 * The round's score to par: negative under par.
+                 */
+                scoreToPar: number;
+                /**
+                 * The holes played so far; null when not stated.
+                 */
+                thru: number | null;
+                /**
+                 * How the round ended; null while it is being played.
+                 */
+                status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+            } | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
                  * The field row's ranking in its event (1 is best).
@@ -11614,6 +11956,24 @@ export type AdminOverrideResponse = {
                  */
                 shootoutScore: number | null;
             } | {
+                fact: 'STROKE_PLAY_ROUND';
+                /**
+                 * The competitor's strokes in the round.
+                 */
+                strokes: number;
+                /**
+                 * The round's score to par: negative under par.
+                 */
+                scoreToPar: number;
+                /**
+                 * The holes played so far; null when not stated.
+                 */
+                thru: number | null;
+                /**
+                 * How the round ended; null while it is being played.
+                 */
+                status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+            } | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
                  * The field row's ranking in its event (1 is best).
@@ -11680,6 +12040,24 @@ export type AdminOverrideResponse = {
                  * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
                  */
                 shootoutScore: number | null;
+            } | null | {
+                fact: 'STROKE_PLAY_ROUND';
+                /**
+                 * The competitor's strokes in the round.
+                 */
+                strokes: number;
+                /**
+                 * The round's score to par: negative under par.
+                 */
+                scoreToPar: number;
+                /**
+                 * The holes played so far; null when not stated.
+                 */
+                thru: number | null;
+                /**
+                 * How the round ended; null while it is being played.
+                 */
+                status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
             } | null | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
@@ -11761,7 +12139,7 @@ export type StandingAdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -11947,6 +12325,24 @@ export type StandingAdminOverrideDto = {
          */
         shootoutScore: number | null;
     } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -12013,6 +12409,24 @@ export type StandingAdminOverrideDto = {
          * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
          */
         shootoutScore: number | null;
+    } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -12085,6 +12499,24 @@ export type StandingAdminOverrideDto = {
          */
         shootoutScore: number | null;
     } | null | {
+        fact: 'STROKE_PLAY_ROUND';
+        /**
+         * The competitor's strokes in the round.
+         */
+        strokes: number;
+        /**
+         * The round's score to par: negative under par.
+         */
+        scoreToPar: number;
+        /**
+         * The holes played so far; null when not stated.
+         */
+        thru: number | null;
+        /**
+         * How the round ended; null while it is being played.
+         */
+        status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -12134,7 +12566,7 @@ export type StandingAdminOverridesResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -12320,6 +12752,24 @@ export type StandingAdminOverridesResponse = {
              */
             shootoutScore: number | null;
         } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12386,6 +12836,24 @@ export type StandingAdminOverridesResponse = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -12457,6 +12925,24 @@ export type StandingAdminOverridesResponse = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -12567,6 +13053,24 @@ export type AdminOverrideActionResponse = {
              */
             shootoutScore: number | null;
         } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12671,6 +13175,24 @@ export type AdminOverrideActionResponse = {
              */
             shootoutScore: number | null;
         } | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12740,6 +13262,24 @@ export type AdminOverrideActionResponse = {
              */
             shootoutScore: number | null;
         } | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12806,6 +13346,24 @@ export type AdminOverrideActionResponse = {
              * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
              */
             shootoutScore: number | null;
+        } | null | {
+            fact: 'STROKE_PLAY_ROUND';
+            /**
+             * The competitor's strokes in the round.
+             */
+            strokes: number;
+            /**
+             * The round's score to par: negative under par.
+             */
+            scoreToPar: number;
+            /**
+             * The holes played so far; null when not stated.
+             */
+            thru: number | null;
+            /**
+             * How the round ended; null while it is being played.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -13179,7 +13737,7 @@ export type SyncProviderChangeOverrideDto = {
     /**
      * The fact it holds; a sync the change moves writes it.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     /**
      * Where the override's value is, by the kind of row it is keyed by.
      */
@@ -13376,7 +13934,7 @@ export type SyncProviderChangeDto = {
         /**
          * The fact it holds; a sync the change moves writes it.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         /**
          * Where the override's value is, by the kind of row it is keyed by.
          */
@@ -38759,6 +39317,10 @@ export type UpdateGolfRoundScoreRequest = {
      * Null clears it.
      */
     completedAt?: string | null;
+    /**
+     * Why the admin is entering the round. Required on a synced event, where the round (strokes, to par, holes thru and status together) stands over the feed's (#3284); null on a test event.
+     */
+    note: string | null;
 };
 
 /**
@@ -39893,7 +40455,7 @@ export type ProviderSyncFindingDto = {
         /**
          * Which fact the override is of.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     } | null;
     /**
      * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40169,7 +40731,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40380,7 +40942,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40742,7 +41304,7 @@ export type SeasonSlotGamesDto = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41008,7 +41570,7 @@ export type SeasonSlotGamesResponse = {
                 /**
                  * Which fact the override is of.
                  */
-                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'STROKE_PLAY_ROUND' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
             } | null;
             /**
              * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.

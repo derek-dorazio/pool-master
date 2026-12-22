@@ -7457,6 +7457,18 @@ export const zAdminOverrideValueDto = z.union([
         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
     }),
     z.object({
+        fact: z.enum(['STROKE_PLAY_ROUND']),
+        strokes: z.int().gte(0).lte(9007199254740991),
+        scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+        thru: z.int().gte(0).lte(9007199254740991).nullable(),
+        status: z.enum([
+            'FINISHED',
+            'DID_NOT_FINISH',
+            'DISQUALIFIED',
+            'DID_NOT_START'
+        ]).nullable()
+    }),
+    z.object({
         fact: z.enum(['FIELD_ROW_RANKING']),
         ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
@@ -7575,6 +7587,18 @@ export const zAdminOverrideConsequenceDto = z.union([
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -7634,6 +7658,18 @@ export const zAdminOverrideConsequenceDto = z.union([
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -7682,6 +7718,18 @@ export const zAdminOverrideConsequenceDto = z.union([
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -7725,6 +7773,18 @@ export const zAdminOverrideConsequenceDto = z.union([
                 fact: z.enum(['GAME_SIDE_SCORE']),
                 score: z.int().gte(0).lte(9007199254740991),
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -7774,6 +7834,7 @@ export const zAdminOverrideDto = z.object({
         'GAME_KICKOFF',
         'GAME_PERIOD_SCORES',
         'GAME_SIDE_SCORE',
+        'STROKE_PLAY_ROUND',
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
@@ -7833,6 +7894,18 @@ export const zAdminOverrideDto = z.object({
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -7876,6 +7949,18 @@ export const zAdminOverrideDto = z.object({
             fact: z.enum(['GAME_SIDE_SCORE']),
             score: z.int().gte(0).lte(9007199254740991),
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
         }),
         z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
@@ -7932,6 +8017,18 @@ export const zAdminOverrideDto = z.object({
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -7983,6 +8080,18 @@ export const zAdminOverrideDto = z.object({
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -8030,6 +8139,18 @@ export const zAdminOverrideDto = z.object({
                     fact: z.enum(['GAME_SIDE_SCORE']),
                     score: z.int().gte(0).lte(9007199254740991),
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
                 }),
                 z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8091,6 +8212,18 @@ export const zAdminOverrideDto = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -8139,6 +8272,18 @@ export const zAdminOverrideDto = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -8182,6 +8327,18 @@ export const zAdminOverrideDto = z.object({
                     fact: z.enum(['GAME_SIDE_SCORE']),
                     score: z.int().gte(0).lte(9007199254740991),
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
                 }),
                 z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8234,6 +8391,7 @@ export const zAdminOverrideResponse = z.object({
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
             'GAME_SIDE_SCORE',
+            'STROKE_PLAY_ROUND',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -8293,6 +8451,18 @@ export const zAdminOverrideResponse = z.object({
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8336,6 +8506,18 @@ export const zAdminOverrideResponse = z.object({
                 fact: z.enum(['GAME_SIDE_SCORE']),
                 score: z.int().gte(0).lte(9007199254740991),
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8392,6 +8574,18 @@ export const zAdminOverrideResponse = z.object({
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8443,6 +8637,18 @@ export const zAdminOverrideResponse = z.object({
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8490,6 +8696,18 @@ export const zAdminOverrideResponse = z.object({
                         fact: z.enum(['GAME_SIDE_SCORE']),
                         score: z.int().gte(0).lte(9007199254740991),
                         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['STROKE_PLAY_ROUND']),
+                        strokes: z.int().gte(0).lte(9007199254740991),
+                        scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                        thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                        status: z.enum([
+                            'FINISHED',
+                            'DID_NOT_FINISH',
+                            'DISQUALIFIED',
+                            'DID_NOT_START'
+                        ]).nullable()
                     }),
                     z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8551,6 +8769,18 @@ export const zAdminOverrideResponse = z.object({
                         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                     }),
                     z.object({
+                        fact: z.enum(['STROKE_PLAY_ROUND']),
+                        strokes: z.int().gte(0).lte(9007199254740991),
+                        scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                        thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                        status: z.enum([
+                            'FINISHED',
+                            'DID_NOT_FINISH',
+                            'DISQUALIFIED',
+                            'DID_NOT_START'
+                        ]).nullable()
+                    }),
+                    z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
                         ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                     }),
@@ -8599,6 +8829,18 @@ export const zAdminOverrideResponse = z.object({
                         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                     }),
                     z.object({
+                        fact: z.enum(['STROKE_PLAY_ROUND']),
+                        strokes: z.int().gte(0).lte(9007199254740991),
+                        scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                        thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                        status: z.enum([
+                            'FINISHED',
+                            'DID_NOT_FINISH',
+                            'DISQUALIFIED',
+                            'DID_NOT_START'
+                        ]).nullable()
+                    }),
+                    z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
                         ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                     }),
@@ -8642,6 +8884,18 @@ export const zAdminOverrideResponse = z.object({
                         fact: z.enum(['GAME_SIDE_SCORE']),
                         score: z.int().gte(0).lte(9007199254740991),
                         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['STROKE_PLAY_ROUND']),
+                        strokes: z.int().gte(0).lte(9007199254740991),
+                        scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                        thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                        status: z.enum([
+                            'FINISHED',
+                            'DID_NOT_FINISH',
+                            'DISQUALIFIED',
+                            'DID_NOT_START'
+                        ]).nullable()
                     }),
                     z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8694,6 +8948,7 @@ export const zStandingAdminOverrideDto = z.object({
         'GAME_KICKOFF',
         'GAME_PERIOD_SCORES',
         'GAME_SIDE_SCORE',
+        'STROKE_PLAY_ROUND',
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
@@ -8788,6 +9043,18 @@ export const zStandingAdminOverrideDto = z.object({
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -8831,6 +9098,18 @@ export const zStandingAdminOverrideDto = z.object({
             fact: z.enum(['GAME_SIDE_SCORE']),
             score: z.int().gte(0).lte(9007199254740991),
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
         }),
         z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8879,6 +9158,18 @@ export const zStandingAdminOverrideDto = z.object({
             shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
+            fact: z.enum(['STROKE_PLAY_ROUND']),
+            strokes: z.int().gte(0).lte(9007199254740991),
+            scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+            thru: z.int().gte(0).lte(9007199254740991).nullable(),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -8914,6 +9205,7 @@ export const zStandingAdminOverridesResponse = z.object({
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
             'GAME_SIDE_SCORE',
+            'STROKE_PLAY_ROUND',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -9008,6 +9300,18 @@ export const zStandingAdminOverridesResponse = z.object({
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -9051,6 +9355,18 @@ export const zStandingAdminOverridesResponse = z.object({
                 fact: z.enum(['GAME_SIDE_SCORE']),
                 score: z.int().gte(0).lte(9007199254740991),
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -9097,6 +9413,18 @@ export const zStandingAdminOverridesResponse = z.object({
                 fact: z.enum(['GAME_SIDE_SCORE']),
                 score: z.int().gte(0).lte(9007199254740991),
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
+                fact: z.enum(['STROKE_PLAY_ROUND']),
+                strokes: z.int().gte(0).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                status: z.enum([
+                    'FINISHED',
+                    'DID_NOT_FINISH',
+                    'DISQUALIFIED',
+                    'DID_NOT_START'
+                ]).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -9166,6 +9494,18 @@ export const zAdminOverrideActionResponse = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -9225,6 +9565,18 @@ export const zAdminOverrideActionResponse = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -9273,6 +9625,18 @@ export const zAdminOverrideActionResponse = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -9316,6 +9680,18 @@ export const zAdminOverrideActionResponse = z.object({
                     fact: z.enum(['GAME_SIDE_SCORE']),
                     score: z.int().gte(0).lte(9007199254740991),
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
+                    fact: z.enum(['STROKE_PLAY_ROUND']),
+                    strokes: z.int().gte(0).lte(9007199254740991),
+                    scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                    thru: z.int().gte(0).lte(9007199254740991).nullable(),
+                    status: z.enum([
+                        'FINISHED',
+                        'DID_NOT_FINISH',
+                        'DISQUALIFIED',
+                        'DID_NOT_START'
+                    ]).nullable()
                 }),
                 z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
@@ -9546,6 +9922,7 @@ export const zSyncProviderChangeOverrideDto = z.object({
         'GAME_KICKOFF',
         'GAME_PERIOD_SCORES',
         'GAME_SIDE_SCORE',
+        'STROKE_PLAY_ROUND',
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
@@ -9662,6 +10039,7 @@ export const zSyncProviderChangeDto = z.object({
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
             'GAME_SIDE_SCORE',
+            'STROKE_PLAY_ROUND',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -22563,7 +22941,8 @@ export const zUpdateGolfRoundScoreRequest = z.object({
         'DID_NOT_START'
     ]).nullish(),
     missedCut: z.boolean().optional(),
-    completedAt: z.iso.datetime().nullish()
+    completedAt: z.iso.datetime().nullish(),
+    note: z.string().min(1).max(500).nullable()
 });
 
 /**
@@ -23215,6 +23594,7 @@ export const zProviderSyncFindingDto = z.object({
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
             'GAME_SIDE_SCORE',
+            'STROKE_PLAY_ROUND',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -23506,6 +23886,7 @@ export const zProviderSyncFindingListResponse = z.object({
                 'GAME_KICKOFF',
                 'GAME_PERIOD_SCORES',
                 'GAME_SIDE_SCORE',
+                'STROKE_PLAY_ROUND',
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
@@ -23743,6 +24124,7 @@ export const zProviderSyncFindingResponse = z.object({
                 'GAME_KICKOFF',
                 'GAME_PERIOD_SCORES',
                 'GAME_SIDE_SCORE',
+                'STROKE_PLAY_ROUND',
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
@@ -24052,6 +24434,7 @@ export const zSeasonSlotGamesDto = z.object({
                 'GAME_KICKOFF',
                 'GAME_PERIOD_SCORES',
                 'GAME_SIDE_SCORE',
+                'STROKE_PLAY_ROUND',
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
@@ -24302,6 +24685,7 @@ export const zSeasonSlotGamesResponse = z.object({
                     'GAME_KICKOFF',
                     'GAME_PERIOD_SCORES',
                     'GAME_SIDE_SCORE',
+                    'STROKE_PLAY_ROUND',
                     'FIELD_ROW_RANKING',
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
