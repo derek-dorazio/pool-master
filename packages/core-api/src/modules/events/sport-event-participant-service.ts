@@ -63,7 +63,7 @@ import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './even
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
 import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
+import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
 import { handFactSourceOf } from './test-data-source';
 import { rowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
@@ -267,7 +267,7 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<SportEventParticipantView[]> {
     // The event's lock first, before any row is read (#3501): the field sync's write waits for the save, or the save for it.
-    await this.deps.entries.lockFor(Object.values(FIELD_ROW_NUMBER_FACTS), { sportEventId });
+    const lock = await this.deps.entries.lockFor(Object.values(FIELD_ROW_NUMBER_FACTS), { sportEventId });
     const event = await this.requireEvent(sportEventId);
     const valued = await this.valuedSlot(event, updates);
     const field = await this.deps.field.findBySportEvent(sportEventId);
@@ -333,7 +333,7 @@ export class SportEventParticipantService implements EventFieldReads {
     }
     rebuild.queued();
     if (source?.kind === 'ADMIN') {
-      for (const { entry, decision } of entered) await this.deps.entries.record({ fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
+      for (const { entry, decision } of entered) await this.deps.entries.record(lock, { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
       this.deps.logger?.info({ sportEventId, entered: entered.length }, 'A root admin filled in field values the feed does not state; the feed\'s first values replace them');
     }
     return this.listEventParticipants(sportEventId);
@@ -393,7 +393,7 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus, admin: FieldRowAdmin): Promise<FieldRowStatusConsequence | null> {
     // The event's lock first, before the row is read (#3501): the field sync's write waits for the move, or the move for it.
-    await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_STATUS], { sportEventId });
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_STATUS], { sportEventId });
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
@@ -405,7 +405,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
     const at = this.deps.now();
     await this.writeStatus(event, row.id, toStatus, source, at);
-    if (decision !== null && source.kind === 'ADMIN') await this.deps.entries.record(subject, decision, source, at);
+    if (decision !== null && source.kind === 'ADMIN') await this.deps.entries.record(lock, subject, decision, source, at);
     this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus: row.status, toStatus } }, 'A root admin moved a field row\'s status');
     return consequence;
   }
@@ -561,11 +561,14 @@ export class SportEventParticipantService implements EventFieldReads {
    * unseated row goes (the field sync, once every seat is set). A row a root admin's override
    * holds is kept too, and the override's FEED_DISAGREES_WITH_OVERRIDE warning raised on it
    * (#3499): a writer never deletes a row an override holds. One write each way, with the
-   * field's follow-up jobs. The adds and removes commit with the caller's unit of work (#3005), but
-   * it reads the field and its holds first, so a pick that lands between the read and the writes is
-   * not seen by this call.
+   * field's follow-up jobs. The adds and removes commit with the caller's unit of work (#3005), under
+   * the event's lock (#3501), so no admin's override lands between the read and the writes; it reads
+   * the field and its picks first, so a pick that lands between the read and the writes is not seen.
    */
   async followSeats(sportEventId: string, seatedParticipantIds: ReadonlySet<string>, removable?: ReadonlySet<string>): Promise<{ added: number; removed: number; kept: number }> {
+    // The event's lock first (#3501): no root admin's entry on a field row comes between the read of
+    // the overrides holding rows below and the removals, so an override is never met by its row's delete.
+    await this.deps.entries.lockFor(FIELD_ROW_FACTS, { sportEventId });
     const field = await this.deps.field.findBySportEvent(sportEventId);
     const onField = new Set(field.map((entry) => entry.participantId));
     const toAdd = [...seatedParticipantIds].filter((participantId) => !onField.has(participantId));

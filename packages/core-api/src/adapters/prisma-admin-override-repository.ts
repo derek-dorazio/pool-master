@@ -129,7 +129,11 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     [AdminOverrideLockScope.SPORT_EVENT]: (scope) => this.locks.sportEvent(scope.sportEventId),
   };
 
-  /** Cases: an event's scope, its row locked (`RowLocks.sportEvent`). */
+  /**
+   * Cases:
+   * - an event's scope: its row locked (`RowLocks.sportEvent`) until the unit of work ends
+   * - an event that is gone: nothing locked, and no refusal
+   */
   async lockScope(scope: AdminOverrideScope): Promise<void> {
     await this.lockOf[scope.kind](scope);
   }
@@ -139,10 +143,10 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * - a kickoff's override: its Game is in the event
    * - a side's override: its side result's Game is in the event
    * - a field row's override: its field row is in the event
+   * - no facts: the lock taken, no read
    */
   async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
     await this.lockScope(scope);
-    if (facts.length === 0) return [];
     const { sportEventId } = scope;
     const ofEvent = { sportEventId } as const satisfies Prisma.SportEventRoundMatchGameWhereInput;
     // Each subject's way to its event: a new subject does not compile without one.
@@ -151,13 +155,28 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       [AdminOverrideSubject.GAME_SIDE]: { sideResult: { game: ofEvent } },
       [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEventId } },
     } as const satisfies { readonly [Subject in AdminOverrideSubject]: Prisma.AdminOverrideWhereInput };
-    const rows = await this.prisma.adminOverride.findMany({
-      where: { ...STANDING, fact: { in: [...facts] }, OR: Object.values(subjectsOfEvent) },
-      select: STANDING_SELECT,
-      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
-      relationLoadStrategy: 'join',
-    });
-    return rows.map(toStanding);
+    // One read per subject the facts are kept on, each by its own index: an OR across the subject
+    // joins reads the table whole (as #3500 found). A subject none of the facts is kept on is not read.
+    const readOf = async (subject: AdminOverrideSubject) => {
+      const asked = facts.filter((fact) => ADMIN_OVERRIDE_FACT_SUBJECTS[fact] === subject);
+      if (asked.length === 0) return [];
+      return this.prisma.adminOverride.findMany({
+        where: { ...STANDING, fact: { in: asked }, ...subjectsOfEvent[subject] },
+        select: STANDING_SELECT,
+        orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+        relationLoadStrategy: 'join',
+      });
+    };
+    // Every subject's read, keyed by subject: a new subject does not compile without one.
+    const bySubject = {
+      [AdminOverrideSubject.GAME]: readOf(AdminOverrideSubject.GAME),
+      [AdminOverrideSubject.GAME_SIDE]: readOf(AdminOverrideSubject.GAME_SIDE),
+      [AdminOverrideSubject.FIELD_ROW]: readOf(AdminOverrideSubject.FIELD_ROW),
+    } as const satisfies { readonly [Subject in AdminOverrideSubject]: Promise<unknown> };
+    const rows = (await Promise.all(Object.values(bySubject))).flat();
+    return rows
+      .sort((left, right) => left.enteredAt.getTime() - right.enteredAt.getTime() || left.id.localeCompare(right.id))
+      .map(toStanding);
   }
 
   /**

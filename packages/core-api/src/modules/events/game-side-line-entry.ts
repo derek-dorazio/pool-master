@@ -54,7 +54,7 @@ export class GameSideLineEntry {
     if (source.kind === 'TEST_DATA') return this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
 
     // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.
-    await this.deps.entries.lockFor([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
     const game = (await this.deps.matches.findBySportEvent(sportEventId)).flatMap((match) => match.games).find((each) => each.id === gameId);
     if (game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     // A side with no result row yet holds no value and no override: the line's write makes the row.
@@ -76,7 +76,7 @@ export class GameSideLineEntry {
     const at = this.deps.now();
     for (const { fact, decision } of decided) {
       // One side's two values at most, each its own override row.
-      await this.deps.entries.record(adminOverrideKeyOf({ fact, subjectId: sideResult }), decision, source, at);
+      await this.deps.entries.record(lock, adminOverrideKeyOf({ fact, subjectId: sideResult }), decision, source, at);
     }
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, facts: decided.map((each) => each.fact) }, 'A root admin entered a side\'s line on a synced Game; the feed leaves those values to the admin');
     return matches;

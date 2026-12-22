@@ -14,6 +14,19 @@ import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 import { AdminOverrideLockScope, type AdminOverrideFact, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from './fact-policies';
 
+/** The brand of a taken lock: only this module holds the key, so no other code can make one. */
+const TAKEN: unique symbol = Symbol('admin override scope lock taken');
+
+/**
+ * Proof that a unit of work holds a scope's lock for these facts (#3501): what an admin's entry
+ * hands the recorder of its override, so an entry that forgot the lock does not compile.
+ */
+export interface AdminOverrideScopeLock {
+  readonly [TAKEN]: true;
+  readonly scope: AdminOverrideScope;
+  readonly facts: readonly AdminOverrideFact[];
+}
+
 /** Where a fact's value is, as much as its scope is found by: the event, for every scope today. */
 export interface AdminOverrideScopeAt {
   sportEventId: string;
@@ -51,12 +64,14 @@ export function standingOverridesToWrite(
 
 /**
  * Takes the lock of the scope these facts at one place share (#3501), before a root admin's entry
- * or action reads them. With no unit of work open it throws (`RowLocks`).
+ * or action reads them, and answers the proof of it. With no unit of work open it throws (`RowLocks`).
  */
-export function lockScopeOfFacts(
+export async function lockScopeOfFacts(
   overrides: Pick<AdminOverrideRepository, 'lockScope'>,
   facts: readonly AdminOverrideFact[],
   at: AdminOverrideScopeAt,
-): Promise<void> {
-  return overrides.lockScope(sharedScopeOf(facts, at));
+): Promise<AdminOverrideScopeLock> {
+  const scope = sharedScopeOf(facts, at);
+  await overrides.lockScope(scope);
+  return { [TAKEN]: true, scope, facts: [...facts] };
 }

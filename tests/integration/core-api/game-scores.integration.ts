@@ -1333,6 +1333,20 @@ describe('period scores from the feed (#2476)', () => {
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
 
+      // An admin's action and the feed's write of the same event never interleave (#3501): the action
+      // takes the event's lock before it reads the override it decides on.
+      it('waits for the event\'s lock with a removal, then clears the fill and closes it once the lock is released', async () => {
+        const { event, admin, enter, pointsOf } = await gameInPlay();
+        expect((await enter(HOME_SIDE, [9])).statusCode).toBe(200);
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+
+        const response = await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), event.id), () => act(admin, overrideId, 'removal'));
+
+        expect(response.statusCode).toBe(200);
+        expect(await pointsOf(HOME_SIDE)).toEqual([]);
+        expect(await overrideIds(event.id, HOME_SIDE, AdminOverrideStatus.OPEN)).toEqual([]);
+      });
+
       it('removes a fill by clearing the side\'s periods, closes the override carrying them, and answers the consequence its read gave', async () => {
         const { event, admin, enter, pointsOf, overrides } = await gameInPlay();
         expect([(await enter(AWAY_SIDE, [0])).statusCode, (await enter(HOME_SIDE, [9])).statusCode]).toEqual([200, 200]);

@@ -7,6 +7,7 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
+  AdminOverrideLockScope,
   AdminOverrideStatus,
   AdminOverrideSubject,
   PeriodKind,
@@ -24,7 +25,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { createMatchRow, rowSideId } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { findUnindexedScans } from '../index-check';
 import { expectConstantQueries } from '../query-scaling';
 import { recordStatements } from '../statement-log';
 
@@ -138,6 +140,63 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
 
   it('reads none when no override stands', async () => {
     await expect(overrides().standingOverrides()).resolves.toEqual([]);
+  });
+});
+
+// The one read a feed's write step makes, under its event's lock in the unit that writes (#3501).
+describe('PrismaAdminOverrideRepository.standingOverridesToWrite and lockScope (#3501)', () => {
+  const eventScope = (sportEventId: string) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+  const sideScoreOf = (sideResultId: string): AdminOverrideKey => ({ fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: sideResultId });
+
+  it('reads the event\'s standing overrides of the facts asked [Cases: a kickoff\'s on a Game of the event, a side\'s on a side result of its Game, a field row\'s on its row], oldest first, leaving out closed ones, other facts and other events, one indexed read per subject', async () => {
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const tour = await eventWithGames(2);
+    const elsewhere = await eventWithGames(1);
+    const [first, second] = [expectDefined(tour.games[0], 'first Game'), expectDefined(tour.games[1], 'second Game')];
+    const fieldRow = await fieldRowOf(tour.event);
+    const at = (day: number) => new Date(Date.UTC(2027, 3, day, 12));
+    const periods = await open(admin.id, periodsOf(first.sideResultOf(2)), AdminOverrideKind.CORRECTION, at(1));
+    const kickoff = await open(admin.id, kickoffOf(first.gameId), AdminOverrideKind.FILL, at(2));
+    const ranked = await open(admin.id, rankingOf(fieldRow.id), AdminOverrideKind.CORRECTION, at(3));
+    const closed = await open(admin.id, kickoffOf(second.gameId), AdminOverrideKind.FILL, at(4));
+    await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: at(5), closedValue: null });
+    await open(admin.id, sideScoreOf(second.sideResultOf(1)), AdminOverrideKind.CORRECTION, at(6));
+    await open(admin.id, kickoffOf(expectDefined(elsewhere.games[0], 'the other event\'s Game').gameId), AdminOverrideKind.FILL, at(7));
+    const asked = [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.FIELD_ROW_RANKING];
+
+    const { result, statements } = await recordStatements(() => asWriteRoute(() => overrides().standingOverridesToWrite(eventScope(tour.event.id), asked)));
+
+    expect(result.map((each) => [each.id, each.fact, each.where])).toEqual([
+      [periods.id, AdminOverrideFact.GAME_PERIOD_SCORES, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: first.gameId, sideNumber: 2 }],
+      [kickoff.id, AdminOverrideFact.GAME_KICKOFF, { subject: AdminOverrideSubject.GAME, sportEventId: tour.event.id, gameId: first.gameId }],
+      [ranked.id, AdminOverrideFact.FIELD_ROW_RANKING, { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: tour.event.id, sportEventParticipantId: fieldRow.id }],
+    ]);
+    // The event's lock, then one read for each of the three subjects asked.
+    const reads = statements.filter(({ sql }) => sql.includes('admin_overrides'));
+    expect(reads).toHaveLength(3);
+    await expect(findUnindexedScans(reads.map(({ sql }) => ({ sql, test: 'PrismaAdminOverrideRepository.standingOverridesToWrite' })))).resolves.toEqual([]);
+  });
+
+  it('takes the lock and reads nothing when no fact is asked', async () => {
+    const tour = await eventWithGames(1);
+
+    const { result, statements } = await recordStatements(() => asWriteRoute(() => overrides().standingOverridesToWrite(eventScope(tour.event.id), [])));
+
+    expect(result).toEqual([]);
+    expect(statements.filter(({ sql }) => sql.includes('admin_overrides'))).toEqual([]);
+    expect(statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE'))).toHaveLength(1);
+  });
+
+  it('locks the event\'s row until the unit of work ends [Cases: an event\'s scope; an event that is gone, locking nothing and refusing nothing]', async () => {
+    const tour = await eventWithGames(1);
+    const lockedElsewhere = () => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${tour.event.id}::uuid FOR NO KEY UPDATE NOWAIT`);
+
+    await asWriteRoute(async () => {
+      await overrides().lockScope(eventScope(tour.event.id));
+      await expect(lockedElsewhere()).rejects.toThrow();
+    });
+    await expect(lockedElsewhere()).resolves.toHaveLength(1);
+    await expect(asWriteRoute(() => overrides().lockScope(eventScope(randomUUID())))).resolves.toBeUndefined();
   });
 });
 

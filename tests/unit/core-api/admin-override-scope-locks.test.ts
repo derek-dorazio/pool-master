@@ -1,4 +1,5 @@
-import { AdminOverrideFact, AdminOverrideLockScope, type AdminOverrideScope } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, type AdminOverrideScope } from '@poolmaster/shared/domain';
+import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { lockScopeOfFacts, standingOverridesToWrite } from '../../../packages/core-api/src/modules/admin-overrides/scope-locks';
 
 // The one lock a root admin's action and the feed's write of the same fact share (#3501): the scope
@@ -24,7 +25,20 @@ describe('the lock scope of override facts', () => {
   it('refuses a lock of no facts, which names no scope, taking no lock', async () => {
     const lockScope = jest.fn(async () => undefined);
 
-    expect(() => lockScopeOfFacts({ lockScope }, [], { sportEventId: 'event-1' })).toThrow('do not share one lock scope');
+    await expect(lockScopeOfFacts({ lockScope }, [], { sportEventId: 'event-1' })).rejects.toThrow('do not share one lock scope');
     expect(lockScope).not.toHaveBeenCalled();
+  });
+});
+
+// An entry's override is recorded only under the lock its entry took for that fact (#3501).
+describe('AdminOverrideEntries.record under its lock', () => {
+  it('refuses to record an entry of a fact the lock was not taken for, opening nothing', async () => {
+    const open = jest.fn();
+    const entries = new AdminOverrideEntries({ overrides: { lockScope: async () => undefined, open, closeByAdmin: jest.fn() } });
+    const lock = await entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId: 'event-1' });
+
+    await expect(entries.record(lock, { fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: 'side-result-1' }, { refused: null, kind: AdminOverrideKind.FILL, supersedes: null, replaced: null }, { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' }, new Date()))
+      .rejects.toThrow('recorded under a lock taken for GAME_KICKOFF');
+    expect(open).not.toHaveBeenCalled();
   });
 });
