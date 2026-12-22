@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { enumLabel, sportWord } from '@poolmaster/contract/display-strings';
-import { AdminOverrideFact, AdminOverrideStatus, assertNever, PeriodKind, ProviderSyncFindingAction, type Sport } from '@poolmaster/contract';
+import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideStatus, assertNever, PeriodKind, ProviderSyncFindingAction, type Sport } from '@poolmaster/contract';
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
@@ -58,16 +58,28 @@ export function AdminOverrideBadges({ override, testId }: { override: Pick<Admin
 function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport): ReactNode {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
-      if (consequence.clearsValue) {
-        return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{automaticResettleText(consequence.automaticResettle)}</>;
+      switch (consequence.removal) {
+        case AdminOverrideRemoval.CLEARS_VALUE:
+          return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{automaticResettleText(consequence.automaticResettle)}</>;
+        case AdminOverrideRemoval.SYNCS_FEED:
+          return (
+            <>
+              Your correction is closed and the feed is asked for this event now. Your value stays until that sync writes the feed&apos;s
+              {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>.</>}
+              {automaticResettleText(consequence.automaticResettle)}
+            </>
+          );
+        case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
+          return (
+            <>
+              Your correction is closed. The feed can no longer be asked for this event, so the value it last sent
+              {' ('}<Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>, sent <DateDisplay value={consequence.feedValueAt} />) is written now.
+              {automaticResettleText(consequence.automaticResettle)}
+            </>
+          );
+        default:
+          return assertNever(consequence);
       }
-      return (
-        <>
-          Your correction is closed and the feed is asked for this game now. Your value stays until that sync writes the feed&apos;s
-          {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>.</>}
-          {automaticResettleText(consequence.automaticResettle)}
-        </>
-      );
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
       return <>Your value stays over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.keptAgainst} /></Text>. You hear about it again only if the feed sends something different.</>;
     case ProviderSyncFindingAction.PUT_VALUE_BACK:
