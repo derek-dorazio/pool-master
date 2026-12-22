@@ -38,3 +38,8 @@ route53_zone_id     = "Z020704038X1AEGE6QNM9"
 # SES delivery events reach core-api once this is true. Leave false for the first apply; set it
 # after the next deploy (README, System email (SES)).
 ses_events_subscribed = false
+
+# #3293 — the root admin core-api makes when it starts on a database with none. Email and
+# username may live here; set the password via TF_VAR_first_root_admin_password only, never here.
+# first_root_admin_email    = "admin@example.com"
+# first_root_admin_username = "admin"

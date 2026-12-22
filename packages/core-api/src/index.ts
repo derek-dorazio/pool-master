@@ -10,7 +10,7 @@ import { unitOfWorkClient } from './core/unit-of-work';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { createFastifyLoggerOptions } from './core/logger';
-import { readListenPort, readTrustProxy } from './core/config';
+import { readFirstRootAdmin, readListenPort, readTrustProxy } from './core/config';
 import { JobStarts } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
@@ -79,7 +79,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const jobStarts = new JobStarts();
   // Every service, job handler, scheduler and route, assembled in one place the tests share (#3004).
   const {
-    appSettings, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
+    appSettings, authService, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
     backgroundJobs, jobHandlers, providerSyncRunLedger, emailSender, schedulers,
   } = composeApp(app, adapters, {
     prisma,
@@ -138,6 +138,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     requireNoTestDataProvider(await adapters.providerSettings.findByCode(ProviderCode.TEST_DATA), process.env, app.log);
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
     requireEnabledProvidersBuilt(registry, await adapters.providerSettings.findEnabled(), process.env, app.log);
+    // No task starts on a platform with no root admin unless it is given the first one to make (#3293).
+    await jobUnitOfWork.run(() => authService.makeFirstRootAdmin(readFirstRootAdmin(process.env)));
     await providerWebhooks.warnFlagsWithoutSecret(app.log);
 
     // An API-only task (#1186) serves requests and leaves everything below to the worker.
