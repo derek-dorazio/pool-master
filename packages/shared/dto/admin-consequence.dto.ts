@@ -132,11 +132,10 @@ export type SeasonScheduleEntryConsequenceDto = z.infer<typeof SeasonScheduleEnt
  * own member. Widest member first, so no earlier branch strips a later one's fields
  * (`rules/service-rules.md` §4).
  */
-export const AdminEntryConsequenceDtoSchema = z.discriminatedUnion('reach', [
+const AdminEntryConsequenceDtoSchema = z.discriminatedUnion('reach', [
   SettledResultEntryConsequenceDtoSchema,
   SeasonScheduleEntryConsequenceDtoSchema,
 ]).describe('What a root admin\'s entry did, by what it reaches: a result\'s automatic Re-settle, or the cups a Season\'s stated schedule lets go.');
-export type AdminEntryConsequenceDto = z.infer<typeof AdminEntryConsequenceDtoSchema>;
 
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
 export const EventReleaseConsequenceDtoSchema = z.object({

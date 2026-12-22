@@ -11,7 +11,8 @@ import type { SportDataProvider } from '../../../packages/core-api/src/modules/i
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import { SaveGameSideLineResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type GameScoreUpdate, type LiveScoreResult, type ProviderSyncFindingListResponse, type SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
+import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
@@ -1636,7 +1637,7 @@ describe('period scores from the feed (#2476)', () => {
         const entered = await enter(HOME_SIDE, ADMIN_HOME);
 
         expect(entered.statusCode).toBe(200);
-        const { entry } = SaveGameSideLineResponseSchema.parse(entered.json());
+        const { entry } = zSaveGameSideLineResponse.parse(entered.json());
         expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
         const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
         expect(queued).toEqual([{ runAt: new Date(expectDefined(entry?.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);

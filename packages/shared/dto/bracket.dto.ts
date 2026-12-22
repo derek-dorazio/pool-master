@@ -185,7 +185,7 @@ export const SaveGameSideLineRequestSchema = z.object({
 }).describe('One side\'s line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.');
 export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
-export const SaveGameSideLineResponseSchema = SportEventBracketResponseSchema.extend({
+const SaveGameSideLineResponseSchema = SportEventBracketResponseSchema.extend({
   entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.'),
 }).describe('The event\'s bracket after a side\'s line was saved, with what the entry did.');
 export type SaveGameSideLineResponse = z.infer<typeof SaveGameSideLineResponseSchema>;

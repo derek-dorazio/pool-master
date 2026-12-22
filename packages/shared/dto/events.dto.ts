@@ -498,7 +498,7 @@ registerSchema('UpdateSportEventParticipantsRequest', UpdateSportEventParticipan
 registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);
 
-export const GolfRoundEntryResponseSchema = SportEventParticipantResponseSchema.extend({
+const GolfRoundEntryResponseSchema = SportEventParticipantResponseSchema.extend({
   entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override.'),
 }).describe('The golfer\'s field row after a root admin\'s round was saved, with what the entry did.');
 export type GolfRoundEntryResponse = z.infer<typeof GolfRoundEntryResponseSchema>;

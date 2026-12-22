@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { GolfRoundEntryResponseSchema, type LiveScoreResult, type SportEventParticipantResponse } from '@poolmaster/shared/dto';
+import type { LiveScoreResult, SportEventParticipantResponse } from '@poolmaster/shared/dto';
+import { zGolfRoundEntryResponse } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
   createTestUser,
@@ -554,6 +555,16 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     expect(await overrides()).toHaveLength(1);
   });
 
+  it('refuses a missed cut or a finish time on a synced event\'s round with 422 ROUND_VALUE_FEED_ONLY, opening no override and keeping the feed\'s round', async () => {
+    const { tick, patch, overrides } = await syncedRound('round-feed-only');
+    await tick(70, -2);
+
+    const cut = await patch({ strokes: 69, scoreToPar: -3, missedCut: true, note: 'Missed the cut.' });
+
+    expect([cut.statusCode, cut.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ROUND_VALUE_FEED_ONLY']);
+    expect(await overrides()).toHaveLength(0);
+  });
+
   it('removes a fill the feed never sent a round for, so the golfer\'s round goes back to having no score', async () => {
     const { rory, patch, act, overrides } = await syncedRound('round-fill-removed');
     expect((await patch({ strokes: 69, scoreToPar: -3, note: 'From the signed card.' })).statusCode).toBe(200);
@@ -576,7 +587,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     const entered = await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' });
 
     expect(entered.statusCode).toBe(200);
-    const { entry } = GolfRoundEntryResponseSchema.parse(entered.json());
+    const { entry } = zGolfRoundEntryResponse.parse(entered.json());
     expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 } });
     const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true } });
     expect(queued.map(({ runAt }) => runAt.toISOString())).toEqual(entry?.resettleQueued === null || entry?.resettleQueued === undefined ? [] : [entry.resettleQueued.dueAt]);
