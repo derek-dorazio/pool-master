@@ -65,8 +65,11 @@ function createUserWorld(seed: User[]) {
       rows.set(id, next);
       return { ...next };
     },
-    deleteUserCascade: async (id) => {
+    // The delete removes the account only while it still has a status it may be deleted from (#3048).
+    deleteUserCascade: async (id, whileStatusIn) => {
+      if (!whileStatusIn.includes(expectDefined(rows.get(id)).status)) return false;
       rows.delete(id);
+      return true;
     },
     /** The root admins' row lock answers the active ones' ids; its ordering is proven against Postgres. */
     lockActiveRootAdmins: async () => [...rows.values()]

@@ -5,7 +5,7 @@
  * its tournaments. No mocks.
  */
 import { expect } from '@jest/globals';
-import { calendarWeek, matchProviderSlots, ProviderSeasonType, seasonPlace } from '@poolmaster/shared/domain';
+import { calendarWeek, matchProviderSlots, ProviderSeasonType, seasonPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSlotProviderMatchType } from '@prisma/client';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -68,7 +68,7 @@ describe('the sync\'s slot read of calendar weeks', () => {
     // Sunday 2026-11-01, 11 PM Eastern (after the clocks fell back): still Week 2, though Monday in UTC.
     const lateSunday = new Date('2026-11-02T04:00:00Z');
 
-    const matches = matchProviderSlots([{ place: seasonPlace(ProviderSeasonType.REGULAR_SEASON), startsAt: lateSunday, endsAt: lateSunday, teams: ['1', '2'] }], slots);
+    const matches = matchProviderSlots([{ place: seasonPlace(ProviderSeasonType.REGULAR_SEASON), startsAt: lateSunday, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: lateSunday, teams: ['1', '2'] }], slots);
 
     expect(matches.matched.map(({ slot }) => slot.key)).toEqual(['WEEK_2']);
   });

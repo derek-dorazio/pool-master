@@ -32,6 +32,7 @@ import {
   type Contest,
   type SettledContestSquadFinish,
   type RankedContestEntry,
+  isActiveSquad,
   type Squad,
 } from '@poolmaster/shared/domain';
 
@@ -346,7 +347,7 @@ function yearView(
   // A closed year shows the squads its close placed. An open one shows every active squad, at 0
   // until it places, and an inactive one once it has placed.
   const squads = leagueSquads
-    .filter((squad) => (stored === null ? squad.isActive || placed.has(squad.id) : stored.some((row) => row.squadId === squad.id)))
+    .filter((squad) => (stored === null ? isActiveSquad(squad) || placed.has(squad.id) : stored.some((row) => row.squadId === squad.id)))
     .sort((left, right) => left.name.localeCompare(right.name));
   const squadById = new Map(squads.map((squad) => [squad.id, squad]));
   const tallies = tallyChampionship(squads.map((squad) => squad.id), finishes);

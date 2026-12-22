@@ -10,6 +10,7 @@ import type {
   ContestStatus,
   LockProfile,
   LockTime,
+  StartPrecision,
   StartWithPrecision,
   TierSetKind,
   SeasonSlotStartTiming,
@@ -756,9 +757,13 @@ export interface SportEventParticipantRepository {
    * (#3286): a row's ranking, seed, odds and status are facts the feed also writes.
    */
   updateMany(write: SportEventParticipantFieldUpdates, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
-  /** Removes a field row with its valuation, standing and rounds. The caller guards picks. */
+  /** Removes a field row with its overrides, valuation, standing and rounds (#3499). The caller guards picks. */
   delete(id: string, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
-  /** Removes field rows as `delete` does, all or none, with the follow-up jobs (10h.2d). The caller guards picks and match sides. */
+  /**
+   * Removes field rows as `delete` does, their overrides with them, all or none, with the follow-up
+   * jobs (10h.2d). The caller guards picks and match sides, and keeps a row a standing override
+   * holds (`rowsHeldByOverrides`, #3499): only closed overrides go with a row it drops.
+   */
   deleteMany(ids: readonly string[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Contest-entry picks made of this field row. */
   countPicks(id: string): Promise<number>;
@@ -1051,6 +1056,8 @@ export interface SportLeaguePageLeague {
   id: string;
   sport: Sport;
   isActive: boolean;
+  /** The IANA time zone its calendar reads a day-only start's day in (#3097). */
+  timeZone: string;
   /** The provider mapping each synced kind reads (#3288), with its provider league as the Syncs card names it (#3282). */
   syncProviders: readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[];
   autoReleaseDaysBeforeStart: number | null;
@@ -1571,9 +1578,12 @@ export interface EventSlotKickoffs {
   sportEventId: string;
   seasonSlotId: string;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. */
+  startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
   status: SeasonSlotStatus;
-  kickoffs: readonly (Date | null)[];
+  /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
+  kickoffs: readonly (StartWithPrecision | null)[];
 }
 
 /** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
@@ -1594,6 +1604,8 @@ export interface EventLockSlot {
   seasonSlotId: string;
   status: SeasonSlotStatus;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. A day-only start locks by the profile's fallback. */
+  startsAtPrecision: StartPrecision | null;
   windowStartsAt: Date | null;
   lock: LockTime | null;
   games: readonly EventLockGame[];
@@ -1622,7 +1634,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }
@@ -1727,7 +1739,7 @@ export interface TestSeasonSlotCreate {
 }
 
 /**
- * Which sport leagues offer the Clutch Card (#2030): each league's scoring and player tier
+ * Which sport leagues offer the Clutch Card (#2030): each league's scoring, rating and player tier
  * profiles and its synced provider's `hasPlayerStats`, judged by `offersClutchCard`.
  */
 export interface ClutchCardOfferingReader {

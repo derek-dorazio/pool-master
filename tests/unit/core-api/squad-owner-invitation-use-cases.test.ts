@@ -8,6 +8,7 @@ import {
   type LeagueMembership,
   type Squad,
   type User,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import {
   SquadOwnerInvitationService,
@@ -247,7 +248,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
 
   it('refuses an inactive team with SQUAD_INACTIVE, for a commissioner and a root admin alike', async () => {
     const setup = leagueWithTwoTeams();
-    setup.world.tables.squads.patch(setup.ownerSquad.id, { isActive: false });
+    setup.world.tables.squads.patch(setup.ownerSquad.id, { status: SquadStatus.INACTIVE });
     const rootAdmin = setup.world.addUser({ isRootAdmin: true });
 
     for (const actor of [commissionerActor(setup.commissioner.id), rootAdminActor(rootAdmin.id)]) {
@@ -475,7 +476,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     expect(setup.world.squadMembershipOf(setup.league.id, coOwner.id)?.status).toBe(SquadMembershipStatus.INACTIVE);
     expect(setup.world.membershipOf(setup.league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
-    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.isActive).toBe(true);
+    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
   });
 
   it('refuses to replace an owner who is the league\'s last commissioner, changing nothing', async () => {
@@ -517,9 +518,26 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     expect(setup.toldJoined).toEqual([setup.world.membershipOf(setup.league.id, pat.id)]);
   });
 
-  it('keeps a sole owner on an active team, records no invitation, and leaves them in the league when reactivating the team fails part way', async () => {
+  it('hands a sole owner\'s team on active with no owner, never asking to inactivate it', async () => {
     const setup = leagueWithTwoTeams();
-    jest.spyOn(setup.world.squads, 'activate').mockRejectedValue(new Error('database unavailable'));
+    const inactivate = jest.spyOn(setup.world.squads, 'inactivateIfOwnerless');
+
+    await setup.service.replaceOwner({
+      leagueId: setup.league.id,
+      squadId: setup.ownerSquad.id,
+      actor: commissionerActor(setup.commissioner.id),
+      targetUserId: setup.owner.id,
+      email: 'replacement@example.com',
+    });
+
+    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([]);
+    expect(inactivate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a sole owner on an active team, records no invitation, and leaves them in the league when ending their seat fails part way', async () => {
+    const setup = leagueWithTwoTeams();
+    jest.spyOn(setup.world.squadMemberships, 'inactivate').mockRejectedValue(new Error('database unavailable'));
 
     await expect(setup.service.replaceOwner({
       leagueId: setup.league.id,
@@ -529,7 +547,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
       email: 'replacement@example.com',
     })).rejects.toThrow('database unavailable');
 
-    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.isActive).toBe(true);
+    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
     expect(setup.world.membershipOf(setup.league.id, setup.owner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
     expect(setup.world.tables.ownerInvitations.where(() => true)).toEqual([]);
@@ -587,7 +605,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.PENDING, replacementForUserId: setup.owner.id });
     expect(setup.world.membershipOf(setup.league.id, setup.owner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([]);
-    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.isActive).toBe(true);
+    expect(setup.world.tables.squads.get(setup.ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
 
     const replacement = setup.world.addUser({ email: 'replacement@example.com' });
     await setup.service.acceptInvitation(invitation.inviteCode, replacement.id);

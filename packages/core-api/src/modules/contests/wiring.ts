@@ -27,6 +27,7 @@ import type {
   ContestEntryStandingRepository,
   ContestExpansionRepository,
   ContestLeaderboardSnapshotRepository,
+  FieldGameRepository,
   ContestRepository,
   ContestSquaresRepository,
   GamePlayerScoreRepository,
@@ -56,6 +57,7 @@ export interface ContestPorts {
   readonly contestEntryStandings: ContestEntryStandingRepository;
   readonly contestExpansions: ContestExpansionRepository;
   readonly contestLeaderboardSnapshots: ContestLeaderboardSnapshotRepository<StoredLeaderboard>;
+  readonly fieldGames: FieldGameRepository;
   readonly contests: ContestRepository;
   readonly gamePlayerScores: GamePlayerScoreRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
@@ -75,7 +77,7 @@ export interface ContestPorts {
 
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, plus the batched match read the season leaderboards take (#762). */
 function createContestLeaderboardReadDeps(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'gamePlayerScores' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'fieldGames' | 'gamePlayerScores' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents'>,
   fieldCache: EventFieldCache,
 ): BracketStandingsReadDeps & {
   eventParticipants: EventFieldReads;
@@ -86,6 +88,7 @@ function createContestLeaderboardReadDeps(
   return {
     eventParticipants: createEventFieldReader(ports, fieldCache),
     compositeTotals: ports.gamePlayerScores,
+    fieldGames: ports.fieldGames,
     configurations: ports.contestConfigurations,
     entries: ports.contestEntries,
     picks: ports.contestEntryPicks,
@@ -100,7 +103,7 @@ function createContestLeaderboardReadDeps(
 const leaderboardSnapshotMaxAgeMs = readLeaderboardSnapshotMaxAgeMs(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contestLeaderboardSnapshots' | 'contests' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contestLeaderboardSnapshots' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -147,7 +150,7 @@ export function createContestService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'gamePlayerScores' | 'gamePlayerStats' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */

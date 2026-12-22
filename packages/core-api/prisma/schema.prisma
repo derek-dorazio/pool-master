@@ -177,6 +177,11 @@ enum PrismaSquadMembershipStatus {
   INACTIVE
 }
 
+enum PrismaSquadStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum PrismaLeagueInviteType {
   EMAIL
   LINK
@@ -1401,8 +1406,13 @@ model Squad {
   name      String             @db.Citext
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   iconKey   PrismaSquadIconKey @default(CAPTAIN_SMILE_FIELD) @map("icon_key")
-  /// Source: MEMBER (commissioner inactivates it). Write: UPDATED.
-  isActive  Boolean            @default(true) @map("is_active")
+  /// INACTIVE once its last owner leaves or a commissioner inactivates it; ACTIVE again when an
+  /// owner is seated. An active seat is only ever on an active team: every write to a team's seats
+  /// or its status takes the team's row lock first (#3024). An active team with no owner is legal
+  /// while it is handed on (`replaceOwner`). Moves: `SQUAD_STATUS_MOVES`, written only by
+  /// `PrismaSquadRepository`.
+  /// Source: SYSTEM (follows its seats) | MEMBER (commissioner inactivates it). Write: UPDATED.
+  status    PrismaSquadStatus  @default(ACTIVE)
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -1418,7 +1428,7 @@ model Squad {
   @@unique([leagueId, name])
   // The key a row naming a squad of its league points at (#2335): a contest squad finish.
   @@unique([id, leagueId])
-  @@index([leagueId, isActive])
+  @@index([leagueId, status])
   @@index([createdBy])
   @@map("squads")
 }
@@ -6817,6 +6827,13 @@ model SportLeagueSeasonCompetitionSlot {
   /// events sync dates it from the provider's games for it.
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
+  /// How precise `startsAt` is (#3097): DATE_TIME for a time of day; DATE when the start it was
+  /// copied from is a day only (stored at 00:00 UTC of that day). A day-only start is a missing time
+  /// (Derek 12-22, #3260): START_TIME_MISSING flags it once its day is inside the start watch
+  /// horizon, the slot locks by its sports league's day-only fallback, and the day alone never
+  /// starts the slot (`hasSeasonSlotStarted`). Set exactly when `startsAt` is (database check).
+  /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
+  startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// When entries and picks on the slot close (#3077, epic #3074): Poolmaster's lock, apart from
@@ -6910,6 +6927,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   /// The go-live, draft and draw sweeps' slots whose lock has passed (#3078).
   @@index([locksAt], map: "sport_league_season_competition_slots_locks_at_idx")
+  @@index([startsAtPrecision, startsAt], map: "sport_league_season_competition_slots_precision_starts_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 
@@ -7419,7 +7437,8 @@ model AdminOverride {
 
   game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
   sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
-  fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Cascade)
+  /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
+  fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy     User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy   User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)

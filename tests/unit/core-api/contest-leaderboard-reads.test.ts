@@ -7,8 +7,8 @@ import {
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
 import { GameSideStatus, ContestType, MatchFormat, PeriodUnit, ScoringFamily, SlotKind, Sport, SportEventParticipantStatus, SportEventStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
+import type { CalledOffRound, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { FieldScoringEvent, FieldScoringEventRead } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { stubInstance } from '../../support/stub-instance';
 import { buildCoveredSlot, buildSportEventParticipantView } from '../../factories';
@@ -119,7 +119,7 @@ describe('composite total scoring', () => {
     const asOf = new Date('2027-01-10T23:00:00.000Z');
     const findCompositeTotals = jest.fn().mockResolvedValue([{ participantId: 'p-qb', total: 31, gameCount: 1, asOf, stats: [{ weight: { stat: 'PASSING_TOUCHDOWNS', points: 6, perUnits: 1 }, value: 2 }, { weight: { stat: 'PASSING_YARDS', points: 1, perUnits: 10 }, value: 295 }] }]);
 
-    const scores = await scoreContestField({ compositeTotals: { findCompositeTotals } }, {
+    const scores = await scoreContestField({ compositeTotals: { findCompositeTotals }, fieldGames: NO_CALLED_OFF_ROUNDS }, {
       contestId: 'contest-1', sportEventId: 'event-1', field: players, event: scoringEvent({ roundCount: 1 }), scoring: COMPOSITE, coverage: { slotDefinitionIds: ['def-wild-card'] },
     });
 
@@ -134,11 +134,37 @@ describe('composite total scoring', () => {
   it('reads no stored player score for a contest scored by its sport\'s family', async () => {
     const findCompositeTotals = jest.fn();
 
-    await scoreContestField({ compositeTotals: { findCompositeTotals } }, {
+    await scoreContestField({ compositeTotals: { findCompositeTotals }, fieldGames: NO_CALLED_OFF_ROUNDS }, {
       contestId: 'contest-1', sportEventId: 'event-1', field: field(), event: scoringEvent({ roundCount: 4 }), scoring: GOLF_SCORING, coverage: { slotDefinitionIds: ['def-tournament'] },
     });
 
     expect(findCompositeTotals).not.toHaveBeenCalled();
+  });
+
+  it('reads the rounds the feed called off for a FIELD event and scores them for nobody: a golfer who never teed off in round 3 scores rounds 1 and 2 alone (#3359)', async () => {
+    const startedThird = golfer('sep-started', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1], [3, 'IN_PROGRESS', 33, -1]]);
+    const neverTeedOff = golfer('sep-waiting', 'COMPLETE', [[1, 'COMPLETED', 72, 0], [2, 'COMPLETED', 72, 0]]);
+    const findCalledOffRounds = jest.fn().mockResolvedValue([{ sportEventId: 'event-1', roundNumber: 3 }, { sportEventId: 'event-1', roundNumber: 4 }]);
+    const event = scoringEventRead({ roundCount: 4, status: SportEventStatus.COMPLETED });
+
+    const [, waiting] = await scoreContestField({ compositeTotals: { findCompositeTotals: jest.fn() }, fieldGames: { findCalledOffRounds } }, {
+      contestId: 'contest-1', sportEventId: 'event-1', field: field(startedThird, neverTeedOff), event, scoring: GOLF_SCORING, coverage: { slotDefinitionIds: ['def-tournament'] },
+    });
+
+    expect(findCalledOffRounds).toHaveBeenCalledWith(['event-1']);
+    expect(waiting).toMatchObject({ score: 0, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('reads no called-off rounds for an event none of whose slots play FIELD (#3359)', async () => {
+    const findCalledOffRounds = jest.fn();
+    const golfEvent = scoringEventRead({ roundCount: 1 });
+    const event = { ...golfEvent, slotDefinitions: golfEvent.slotDefinitions.map((definition) => ({ ...definition, matchFormat: MatchFormat.HEAD_TO_HEAD })) };
+
+    await scoreContestField({ compositeTotals: { findCompositeTotals: jest.fn() }, fieldGames: { findCalledOffRounds } }, {
+      contestId: 'contest-1', sportEventId: 'event-1', field: field(), event, scoring: GOLF_SCORING, coverage: { slotDefinitionIds: ['def-tournament'] },
+    });
+
+    expect(findCalledOffRounds).not.toHaveBeenCalled();
   });
 
   it('reads a player-pick contest\'s field from the event\'s player rows, valued in the set of its covered slots of that event in play order, and any other contest\'s from its field', async () => {
@@ -296,6 +322,49 @@ describe('contest scoring of unplayed rounds', () => {
     expect(missed).toMatchObject({ score: 8, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [2] } });
   });
 
+  it('charges no golfer for a round the feed called off part way through: a golfer who never teed off in round 3 scores rounds 1 and 2 alone (#3359)', () => {
+    const startedThird = golfer('sep-started', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1], [3, 'IN_PROGRESS', 33, -1]]);
+    const neverTeedOff = golfer('sep-waiting', 'COMPLETE', [[1, 'COMPLETED', 72, 0], [2, 'COMPLETED', 72, 0]]);
+
+    const [, waiting] = toParticipantScores(field(startedThird, neverTeedOff), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED, cancelledRoundNumbers: [3, 4] }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(waiting).toMatchObject({ score: 0, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('drops the strokes a golfer had in a round the feed called off part way through, so their score is the rounds they finished (#3359)', () => {
+    const startedThird = golfer('sep-started', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1], [3, 'IN_PROGRESS', 33, -1]]);
+
+    const [started] = toParticipantScores(field(startedThird), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED, cancelledRoundNumbers: [3, 4] }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(started).toMatchObject({ score: -3, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('charges a cut golfer nothing for the rounds the feed called off while the event is still being closed out (#3359)', () => {
+    const cut = golfer('sep-cut', 'ELIMINATED', [[1, 'COMPLETED', 72, 0], [2, 'MISSED_CUT', 74, 2]]);
+
+    const [score] = toParticipantScores(field(cut), scoringEvent({ roundCount: 4, cancelledRoundNumbers: [3, 4] }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(score).toMatchObject({ score: 2, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('counts a called-off round again once the feed takes the call back and scores it: only the rounds still called off drop out (#3359)', () => {
+    const playedThird = golfer('sep-back', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1], [3, 'COMPLETED', 70, -2]]);
+    const scored = (cancelledRoundNumbers: number[]) => toParticipantScores(field(playedThird), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED, cancelledRoundNumbers }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] })[0];
+
+    expect(scored([3, 4])).toMatchObject({ score: -3, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+    expect(scored([4])).toMatchObject({ score: -5, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('keeps scoring no round of a completed tournament that the feed neither scored nor called off: round 4 counts for nobody (#3359)', () => {
+    const playedThree = golfer('sep-three', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 70, -2], [3, 'COMPLETED', 70, -2]]);
+    const missedThird = golfer('sep-two', 'COMPLETE', [[1, 'COMPLETED', 72, 0], [2, 'COMPLETED', 72, 0]]);
+
+    const [three, two] = toParticipantScores(field(playedThree, missedThird), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(three).toMatchObject({ score: -6, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+    expect(two).toMatchObject({ score: 8, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [3] } });
+  });
+
   it('counts a last round with every hole its slot gives a round scored as played when the event completes before its status flips', () => {
     const lastGroup = golfer('sep-last', 'IN_PROGRESS', [
       [1, 'COMPLETED', 70, -2],
@@ -369,8 +438,16 @@ function field(...golfers: SportEventParticipantView[]): SportEventParticipantVi
   return golfers;
 }
 
-function scoringEvent(event: { roundCount: number; status?: SportEventStatus }): FieldScoringEvent {
+/** A world whose events have no round the feed called off. */
+const NO_CALLED_OFF_ROUNDS = { findCalledOffRounds: async (): Promise<CalledOffRound[]> => [] };
+
+/** The event as scoring reads it, before its called-off rounds are read for it. */
+function scoringEventRead(event: { roundCount: number; status?: SportEventStatus }): FieldScoringEventRead {
   // A tournament's rounds are played in its one slot, of 18 holes a round.
   const slotDefinitions = [{ id: 'slot-masters', slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: { unit: PeriodUnit.HOLE, count: 18 }, matchFormat: MatchFormat.FIELD }];
   return { sport: Sport.GOLF, scoringFamily: ScoringFamily.STROKE_PLAY, status: SportEventStatus.IN_PROGRESS, slotDefinitions, ...event };
+}
+
+function scoringEvent({ cancelledRoundNumbers = [], ...event }: { roundCount: number; status?: SportEventStatus; cancelledRoundNumbers?: number[] }): FieldScoringEvent {
+  return { ...scoringEventRead(event), cancelledRoundNumbers };
 }

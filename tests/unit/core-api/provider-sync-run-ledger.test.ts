@@ -407,7 +407,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
 
-    await ledger.executeFeedRun(createSyncRun({ kind, ...linked }), async () => createJob({ warnings: [{ code: findingKind, message: 'Nothing came back.' }] }));
+    await ledger.executeFeedRun(createSyncRun({ kind, ...linked }), async () => createJob({ warnings: [{ code: findingKind, reasonCode: null, message: 'Nothing came back.' }] }));
 
     expect(findings.checkEvent).toHaveBeenCalledWith({ kind: findingKind, sportLeagueId: 'nfl', sportEventId: 'week-1', provider: { id: 'provider-row-1', code: ProviderCode.TEST_DATA }, found: true });
   });
@@ -416,7 +416,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), () => new Date(), undefined, findings);
 
-    await ledger.executeFeedRun(createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob({ warnings: [{ code: 'NO_PROVIDER_LIVE_SCORES', message: 'Nothing came back.' }] }));
+    await ledger.executeFeedRun(createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob({ warnings: [{ code: 'NO_PROVIDER_LIVE_SCORES', reasonCode: null, message: 'Nothing came back.' }] }));
     expect(findings.checkEvent).not.toHaveBeenCalled();
 
     await ledger.executeFeedRun(createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob());

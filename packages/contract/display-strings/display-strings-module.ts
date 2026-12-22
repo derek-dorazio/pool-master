@@ -105,6 +105,9 @@ export type SharedEnums = {
   ParticipantAddedBy: Enums.ParticipantAddedBy;
   SportLeagueSyncMode: Enums.SportLeagueSyncMode;
   SportLeagueSyncAction: Enums.SportLeagueSyncAction;
+  SportLeagueSetupCheckKey: Enums.SportLeagueSetupCheckKey;
+  SportLeagueSetupCheckState: Enums.SportLeagueSetupCheckState;
+  SportLeagueSetupAction: Enums.SportLeagueSetupAction;
   ProviderDocumentDownload: Enums.ProviderDocumentDownload;
   SyncProviderChangeState: Enums.SyncProviderChangeState;
   SyncProviderChangeBlocker: Enums.SyncProviderChangeBlocker;
@@ -136,6 +139,7 @@ export type SharedEnums = {
   GolfCutRuleType: Enums.GolfCutRuleType;
   TeamIconKey: Enums.TeamIconKey;
   SquadMembershipStatus: Enums.SquadMembershipStatus;
+  SquadStatus: Enums.SquadStatus;
   SquadOwnerInvitationStatus: Enums.SquadOwnerInvitationStatus;
   InviteType: Enums.InviteType;
   InvitationStatus: Enums.InvitationStatus;

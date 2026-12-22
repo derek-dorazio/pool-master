@@ -17,7 +17,7 @@
  * alone. A contest whose event has started is never touched.
  */
 
-import { ContestEntryStatus, ContestStatus, LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, LeagueMembershipStatus, SquadStatus } from '@poolmaster/shared/domain';
 import { acceptInvitation, createContest, createLeague, enterContest, generateInviteLink, getContest, getLeagueByCode, getSelectionState, listContestConfigTemplates, listContestEntries, listContests, listCustomerUsers, listEvents, listLeagueMembers, listLeagueSquads, listSportLeagues, openContest, registerUser, selectContestPick, submitContestEntry, type Client, type ContestConfigTemplateListResponse, type ContestListResponse, type SportEventListResponse } from '@poolmaster/contract/sdk';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import type { SportDataFile } from './sport-data-file';
@@ -275,7 +275,7 @@ class ParticipantLoader {
       : (await must(getContest({ client, path: { contestId } }), `Read ${contestName}`)).contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.entrySlotId ?? null;
     for (const [index, player] of this.players.entries()) {
       const userId = this.userIds.get(player.username);
-      const squad = squads.find((candidate) => candidate.isActive && candidate.members.some((member) => member.userId === userId));
+      const squad = squads.find((candidate) => candidate.status === SquadStatus.ACTIVE && candidate.members.some((member) => member.userId === userId));
       const entry = squad ? entries.find((candidate) => candidate.squadId === squad.id) : undefined;
       const rowName = `${contestName}: ${playerName(player)}`;
       if (entry?.slots.find((entrySlot) => entrySlot.contestSeasonSlotId === entrySlotId)?.status === ContestEntryStatus.SUBMITTED) {

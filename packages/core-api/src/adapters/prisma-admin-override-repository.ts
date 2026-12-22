@@ -13,6 +13,7 @@ import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, Ad
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
+  adminOverrideSubjectColumnOf,
   adminOverrideSubjectKeyOf,
   AdminOverrideSubject,
   AdminOverrideStatus,
@@ -148,6 +149,18 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     if (sportEventParticipantIds.length === 0 || facts.length === 0) return [];
     const rows = await this.prisma.adminOverride.findMany({
       where: { ...STANDING, fact: { in: [...facts] }, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: STANDING_SELECT,
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(toStanding);
+  }
+
+  /** Cases: an override of any fact keyed to one of the rows, of the kind named. */
+  async standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]> {
+    if (subjectIds.length === 0) return [];
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { ...STANDING, [adminOverrideSubjectColumnOf(subject)]: { in: [...subjectIds] } },
       select: STANDING_SELECT,
       orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
       relationLoadStrategy: 'join',

@@ -10,6 +10,7 @@ import {
   type ProviderLeagueRow,
   type ProviderLeagueWithProvider,
   type ProviderPlace,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import type { ProviderDocumentWire } from '@poolmaster/shared/dto';
 import {
@@ -75,7 +76,7 @@ function providerOver(documents: readonly ProviderDocumentWire[], stored: Partia
   ]));
   const findNewest = jest.fn((_leagueIds: readonly string[], scope: ProviderDocumentScope): Promise<StoredProviderDocument | null> => {
     const document = byScope.get(keyOf(scope));
-    return Promise.resolve(document === undefined ? null : { id: 'doc-1', shapeVersion: 1, document, loadedAt: new Date('2026-01-01T00:00:00.000Z'), ...stored });
+    return Promise.resolve(document === undefined ? null : { id: 'doc-1', shapeVersion: document.shapeVersion, document, loadedAt: new Date('2026-01-01T00:00:00.000Z'), ...stored });
   });
   const provider = new StoredDocumentProvider({ providerCode: ProviderCode.POOLMASTER, documents: { findNewest } });
   return { provider, findNewest };
@@ -156,7 +157,7 @@ describe('StoredDocumentProvider', () => {
   });
 
   it('answers the regular-season games starting in the span asked for, its end excluded', async () => {
-    const game = (providerGameId: string, startsAt: string) => ({ providerGameId, startsAt, completed: false, teams: ['t-1', 't-2'] as const });
+    const game = (providerGameId: string, startsAt: string) => ({ providerGameId, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['t-1', 't-2'] as const });
     const { provider } = providerOver([eventsDocumentWire({ regularSeasonGames: [game('before', '2026-09-20T23:59:59.000Z'), game('first', '2026-09-21T00:00:00.000Z'), game('end', '2026-09-28T00:00:00.000Z')] })]);
 
     const games = await provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date('2026-09-21T00:00:00.000Z'), endsAt: new Date('2026-09-28T00:00:00.000Z') }, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID });

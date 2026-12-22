@@ -203,7 +203,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const leaguePayments: LeaguePaymentRepository = new PrismaLeaguePaymentRepository(prisma);
   const leagueChampionshipYears: LeagueChampionshipYearRepository = new PrismaLeagueChampionshipYearRepository(prisma);
   const squads: SquadRepository = new PrismaSquadRepository(prisma, locks);
-  const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(prisma);
+  const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(prisma, locks);
   const squadOwnerInvitations: SquadOwnerInvitationRepository = new PrismaSquadOwnerInvitationRepository(prisma);
   const invitationEmailTransaction: InvitationEmailTransaction = new PrismaInvitationEmailTransaction(prisma);
   const emailChangeTransaction: EmailChangeTransaction = new PrismaEmailChangeTransaction(prisma, locks);

@@ -44,6 +44,7 @@ const GAME_SELECT = {
 const SLOT_SELECT = {
   id: true,
   startsAt: true,
+  startsAtPrecision: true,
   status: true,
   definition: {
     select: {
@@ -63,14 +64,14 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
   async findUpcomingStarts(input: { from: Date; to: Date }): Promise<UpcomingStartSlotView[]> {
     const findings = await this.prisma.providerSyncFinding.findMany({
       where: { status: ProviderSyncFindingStatus.OPEN, kind: { in: [...START_FINDING_KINDS] } },
-      select: { id: true, kind: true, seasonSlotId: true, sportEventId: true, providerValue: true, sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } } },
+      select: { id: true, kind: true, status: true, seasonSlotId: true, sportEventId: true, providerValue: true, sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } } },
       orderBy: { id: 'asc' },
     });
     // A Game finding names its Game by its league's events provider's id for it, on its event (#3064, #3288).
-    const gameFindings = findings.flatMap(({ id, kind, sportEventId, providerValue, sportLeague }) => {
+    const gameFindings = findings.flatMap(({ id, kind, status, sportEventId, providerValue, sportLeague }) => {
       const mappingId = kindMappingIdOf(sportLeague.syncProviders);
       return kind === ProviderSyncFindingKind.GAME_KICKOFF_MISSING && sportEventId !== null && providerValue !== null && mappingId !== null
-        ? [{ id, kind, sportEventId, sportLeagueProviderMappingId: mappingId, externalId: providerValue }]
+        ? [{ id, kind, status, sportEventId, sportLeagueProviderMappingId: mappingId, externalId: providerValue }]
         : [];
     });
     const findingGameWheres = gameFindings.map((finding): Prisma.SportEventRoundMatchGameWhereInput => ({
@@ -111,7 +112,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
     });
     const events = slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEvent]));
     const names = await eventNamesOf(this.prisma, events);
-    const findingsOfSlot = groupBy(findings.flatMap((finding) => (finding.seasonSlotId === null ? [] : [{ key: finding.seasonSlotId, view: { id: finding.id, kind: finding.kind } }])));
+    const findingsOfSlot = groupBy(findings.flatMap((finding) => (finding.seasonSlotId === null ? [] : [{ key: finding.seasonSlotId, view: { id: finding.id, kind: finding.kind, status: finding.status } }])));
 
     return slots.flatMap((slot): UpcomingStartSlotView[] => {
       const { definition } = slot;
@@ -128,7 +129,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
           sides: game.match.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.sportEventParticipant?.participant.name ?? null })),
           openFindings: gameFindings
             .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
-            .map((finding) => ({ id: finding.id, kind: finding.kind })),
+            .map((finding) => ({ id: finding.id, kind: finding.kind, status: finding.status })),
           sportEventId: game.sportEventId,
         };
       }).sort(byStart((game) => game.kickoff));
@@ -145,6 +146,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
         slotKind: definition.slotKind,
         weekNumber: definition.weekNumber,
         startsAt: slot.startsAt,
+        startsAtPrecision: slot.startsAtPrecision,
         status: slot.status,
         event: event === null ? null : { id: event.id, name: eventNameIn(names, event.id), status: event.status },
         placedByWindow: selectedMappings.some((mapping) => placesByWindow(mapping.matchType)),

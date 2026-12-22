@@ -1,3 +1,4 @@
+import { SquadStatus } from '@poolmaster/contract';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -29,7 +30,7 @@ function buildTeam(overrides: Partial<SquadDto> = {}): SquadDto {
     leagueId: 'league-1',
     name: 'Birdie Hunters',
     iconKey: 'CAPTAIN_SMILE_FIELD',
-    isActive: true,
+    status: SquadStatus.ACTIVE,
     memberCount: 1,
     members: [],
     createdAt: '2026-04-16T00:00:00.000Z',
@@ -97,7 +98,7 @@ describe('Team lifecycle dialogs', () => {
   });
 
   it('inactivates the team, closes the dialog, says what happened and refreshes the league\'s roster and context', async () => {
-    inactivateLeagueSquadMock.mockResolvedValue({ data: { squad: buildTeam({ isActive: false }) } });
+    inactivateLeagueSquadMock.mockResolvedValue({ data: { squad: buildTeam({ status: SquadStatus.INACTIVE }) } });
     const { invalidateSpy } = renderLifecycle({ team: buildTeam() });
 
     fireEvent.click(screen.getByTestId('open-inactivate'));
@@ -142,7 +143,7 @@ describe('Team lifecycle dialogs', () => {
 
   it('deletes an inactive team and returns to the league page', async () => {
     deleteLeagueSquadMock.mockResolvedValue({ data: { success: true } });
-    renderLifecycle({ team: buildTeam({ isActive: false }) });
+    renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 
     fireEvent.click(screen.getByTestId('open-delete'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
@@ -155,7 +156,7 @@ describe('Team lifecycle dialogs', () => {
     deleteLeagueSquadMock.mockResolvedValue({
       error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', message: 'Team must already be inactive before it can be permanently deleted.' } },
     });
-    renderLifecycle({ team: buildTeam({ isActive: false }) });
+    renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 
     fireEvent.click(screen.getByTestId('open-delete'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
@@ -168,7 +169,7 @@ describe('Team lifecycle dialogs', () => {
     deleteLeagueSquadMock.mockResolvedValue({
       error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', message: 'Team must already be inactive before it can be permanently deleted.' } },
     });
-    renderLifecycle({ team: buildTeam({ isActive: false }) });
+    renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 
     fireEvent.click(screen.getByTestId('open-delete'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
@@ -196,7 +197,7 @@ describe('Team lifecycle dialogs', () => {
   ] as const)('keeps the %s dialog open on Escape while its write is still running', async (dialog, dialogTestId, confirmTestId, pendingLabel) => {
     inactivateLeagueSquadMock.mockReturnValue(new Promise(() => undefined));
     deleteLeagueSquadMock.mockReturnValue(new Promise(() => undefined));
-    renderLifecycle({ team: buildTeam({ isActive: dialog === 'inactivate' }) });
+    renderLifecycle({ team: buildTeam({ status: dialog === 'inactivate' ? SquadStatus.ACTIVE : SquadStatus.INACTIVE }) });
 
     fireEvent.click(screen.getByTestId(`open-${dialog}`));
     fireEvent.click(await screen.findByTestId(confirmTestId));

@@ -28,10 +28,11 @@ import type {
   ParticipantType,
   Sport,
   Squad,
+  SquadStatus,
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
-  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType,
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
   ProviderRowRef,
@@ -137,6 +138,9 @@ export interface UserRepository {
    * domain type the optional preferences are `string | undefined`, so `Partial<User>` has no
    * way to say "clear my timezone" — and clearing them is a real operation the preferences
    * surface offers.
+   *
+   * An email or username another account took after the caller's check refuses the write with
+   * that key (`takenKeyOf`, #3211), as `create` does, so the save answers its own refusal.
    */
   update(id: string, updates: UserUpdate): Promise<User>;
 
@@ -179,10 +183,12 @@ export interface UserRepository {
 
   /**
    * Deletes the user with their refresh tokens and password reset links, behind the member's
-   * row lock (#1264). The rows a league or a team holds for the user are not deleted here: the
-   * caller checks `countDeleteDependencies` first and refuses while any remain.
+   * row lock (#1264), while the account still has one of `whileStatusIn`, read behind that lock
+   * (#3048): an account another request moved out of them meanwhile is left as it is, nothing
+   * written, and the answer is false. The rows a league or a team holds for the user are not
+   * deleted here: the caller checks `countDeleteDependencies` first and refuses while any remain.
    */
-  deleteUserCascade(id: string): Promise<void>;
+  deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean>;
 }
 
 /**
@@ -470,25 +476,36 @@ export interface SquadRepository {
   /** Every squad in the league, active and inactive, oldest first, with its owners. */
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   countActiveByLeague(leagueId: string): Promise<number>;
-  create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad>;
+  /** Creates the squad in `SQUAD_INITIAL_STATUS` (ACTIVE). */
+  create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<Squad>;
   /** Renames the squad or changes its icon: each given field is written, an omitted one kept. */
   editDetails(id: string, details: SquadDetailsEdit): Promise<Squad>;
-  /** Makes the squad inactive (no owner left, or removed by its commissioner). */
-  inactivate(id: string): Promise<Squad>;
-  /** Makes an inactive squad active again (an owner returns, or it is handed on). */
-  activate(id: string): Promise<Squad>;
   /**
-   * Takes the row locks of the contests the squad's entries are in, in id order (#646): the order
-   * a random draw takes them in, so a squad delete racing a draw waits for it instead of
-   * deadlocking. Holds only inside a unit of work.
+   * An owner was seated on it: INACTIVE to ACTIVE, under the team's row lock (#3024). True when it
+   * moved, false when it was not INACTIVE. Called by `seatOwner` only when the seat writer's lock
+   * read the team INACTIVE.
+   */
+  activate(id: string): Promise<boolean>;
+  /**
+   * Its last owner may have left: ACTIVE to INACTIVE, under the team's row lock, only while no
+   * seat on it is ACTIVE (#3024). True when it moved. A team handed on to a new owner keeps ACTIVE
+   * because its caller does not ask.
+   */
+  inactivateIfOwnerless(id: string): Promise<boolean>;
+  /**
+   * Takes the team's row lock, then the row locks of the contests the squad's entries are in, in
+   * id order (#646, #3024): the one lock order, and the order a random draw takes contests in, so
+   * a squad delete racing a draw or a seat write waits for it instead of deadlocking. Holds only
+   * inside a unit of work.
    */
   lockEnteredContests(squadId: string): Promise<void>;
   /**
-   * Deletes the squad with its entries and their picks, its owner invitations and its memberships
-   * (#3004): one change of one aggregate. The caller takes `lockEnteredContests` first and checks
-   * the squad may be deleted.
+   * Deletes an INACTIVE squad with its entries and their picks, its owner invitations and its
+   * memberships (#3004): one change of one aggregate. It takes the team's row lock first and
+   * deletes nothing, answering false, when the team is not INACTIVE behind it (#3024): an owner
+   * seated meanwhile keeps it. The caller takes `lockEnteredContests` first and checks the rest.
    */
-  deleteSquadCascade(squadId: string): Promise<void>;
+  deleteSquadCascade(squadId: string): Promise<boolean>;
 }
 
 /** What a squad's details edit may change. */
@@ -512,19 +529,45 @@ export interface SquadMembershipRepository {
    * (#1336): one row for each pair that has a squad, in no order.
    */
   findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]>;
-  /** Creates the membership in `SQUAD_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). */
+  /**
+   * Every seat writer below takes the row lock of the team the seat is on afterwards first, and
+   * answers the team's status as that lock read it (#3024): a team's seats and its status take
+   * turns, so an active seat is only ever on an active team. Called only by `seatOwner` and
+   * `endSeat` (`modules/squads/owner-membership.ts`), which move the team after the seat.
+   *
+   * Creates the membership in `SQUAD_MEMBERSHIP_INITIAL_STATUS` (ACTIVE).
+   */
   create(
     membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
-  ): Promise<SquadMembership>;
+  ): Promise<SeatWritten>;
   /**
    * Seats an INACTIVE owner on their squad again, joined at `joinedAt`, in one write that applies
-   * only while the membership is still INACTIVE. Null when it is not: another request won.
+   * only while the membership is still INACTIVE and still on `seat.squadId`. A null seat when it is
+   * not: another request won.
    */
-  reactivate(id: string, joinedAt: Date): Promise<SquadMembership | null>;
-  /** `reactivate` on another squad of the league: the user's one membership there moves to `squadId`. */
-  reseat(id: string, squadId: string, joinedAt: Date): Promise<SquadMembership | null>;
-  /** Ends an ACTIVE squad membership (INACTIVE), guarded as `reactivate` is. Null when it was not ACTIVE. */
-  inactivate(id: string): Promise<SquadMembership | null>;
+  reactivate(seat: SeatOnSquad, joinedAt: Date): Promise<SeatMove>;
+  /** `reactivate` on another squad of the league: the user's one membership there moves to `squadId`, whose lock it takes. */
+  reseat(seat: Pick<SquadMembership, 'id'>, squadId: string, joinedAt: Date): Promise<SeatMove>;
+  /** Ends an ACTIVE squad membership (INACTIVE), guarded as `reactivate` is. A null seat when it was not ACTIVE. */
+  inactivate(seat: SeatOnSquad): Promise<SeatMove>;
+}
+
+/** A seat named with the team it sits on, so a writer locks that team and writes only a seat still on it. */
+export type SeatOnSquad = Pick<SquadMembership, 'id' | 'squadId'>;
+
+/** A seat just created, with its team's status as the team's row lock read it before the write. */
+export interface SeatWritten {
+  seat: SquadMembership;
+  squadStatus: SquadStatus;
+}
+
+/**
+ * A guarded seat move: the seat as written, or null when it no longer had the status the move
+ * starts from; and the team's status as the team's row lock read it, null when there is no such team.
+ */
+export interface SeatMove {
+  seat: SquadMembership | null;
+  squadStatus: SquadStatus | null;
 }
 
 export interface SquadOwnerInvitationRepository {
@@ -553,7 +596,7 @@ export interface SquadOwnerInvitationRepository {
  * The repositories a league-membership change writes through, all bound to one transaction.
  *
  * Ending a membership touches up to four tables: the league membership, the squad membership,
- * the squad's `isActive`, and the squad's pending co-owner invitations. They commit together or
+ * the squad's `status`, and the squad's pending co-owner invitations. They commit together or
  * not at all, so a failure part way never leaves a member removed while their team keeps open
  * invitations, or a team inactive while it is being handed to a new owner.
  */

@@ -27,7 +27,7 @@ function toUpcomingStartSlotDto(slot: UpcomingStartSlot): SlotDto {
     watchState: slot.watchState,
     minutesToStart: slot.minutesToStart,
     actions: slot.actions,
-    openFindings: slot.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind })),
+    openFindings: slot.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind, status: finding.status })),
     games: slot.games.map(toUpcomingStartGameDto),
   };
 }
@@ -45,6 +45,6 @@ function toUpcomingStartGameDto(game: UpcomingStartGame): SlotDto['games'][numbe
     watchState: game.watchState,
     minutesToStart: game.minutesToStart,
     actions: game.actions,
-    openFindings: game.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind })),
+    openFindings: game.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind, status: finding.status })),
   };
 }

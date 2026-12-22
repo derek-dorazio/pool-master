@@ -54,7 +54,7 @@ const EVENT_SELECT = {
   autoReleaseCheckedAt: true, autoReleaseOutcome: true, autoReleaseFailedChecks: true,
   // Its slots' timing: a draft's planned release is its next slot to start less the window
   // (#2049), and a test event is one on a test slot (#2004).
-  slots: { select: { seasonSlot: { select: { startsAt: true, status: true, isTestData: true } } } },
+  slots: { select: { seasonSlot: { select: { startsAt: true, startsAtPrecision: true, status: true, isTestData: true } } } },
 } as const;
 
 export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
@@ -483,7 +483,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const row = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
       select: {
-        id: true, isActive: true, autoReleaseDaysBeforeStart: true,
+        id: true, isActive: true, timeZone: true, autoReleaseDaysBeforeStart: true,
         syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: PAGE_MAPPING_SELECT } }, orderBy: { syncKind: 'asc' } },
         sport: { select: { sport: true } },
         platformTierProfile: { select: { sources: { orderBy: { orderIndex: 'asc' }, select: { basis: true } } } },
