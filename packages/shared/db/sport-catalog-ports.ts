@@ -7,6 +7,7 @@
 import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  ClutchCardLeague,
   ContestStatus,
   LockProfile,
   LockTime,
@@ -1767,6 +1768,32 @@ export interface ClutchCardOfferingReader {
    * edit, and then reads the league as the edit left it.
    */
   holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  /**
+   * The same contests read with no hold (#3536): for a preview, which writes nothing. A change that
+   * writes holds the league first (`holdUnfinishedPlayerPickContests`).
+   */
+  findUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  /**
+   * A sync change's hold on the player stats flag of the provider it moves the box scores sync to
+   * (#3536): the provider's row `FOR SHARE`, taken before the sport league's
+   * (`architecture-rules.md` §5), so a provider's player stats are not turned off between the
+   * change reading them and its commit.
+   */
+  holdStatsProviderOf(providerLeagueId: string): Promise<void>;
+  /**
+   * Turning a provider's player stats off (#3536): holds the provider's row `FOR NO KEY UPDATE`,
+   * then the row of each sport league whose box scores sync reads one of its provider leagues, in
+   * id order (`architecture-rules.md` §5), then answers each such league, as the Clutch Card offer
+   * judges it, with its player-pick contests not yet finished.
+   */
+  holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]>;
+}
+
+/** A sport league whose box scores sync reads a provider, with its unfinished player-pick contests (#3536). */
+export interface StatsReadingLeague extends ClutchCardLeague {
+  id: string;
+  name: string;
+  unfinished: UnfinishedPlayerPickContest[];
 }
 
 /** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */

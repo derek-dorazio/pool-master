@@ -183,3 +183,91 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
     expect(await create).toBeNull();
   });
 });
+
+describe('a running Clutch Card and its box scores provider\'s player stats (#3536)', () => {
+  const balldontlieId = async () => (await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } })).id;
+
+  it('answers each sport league whose box scores sync reads the provider, with its unfinished player-pick contests, and leaves out a league syncing from none', async () => {
+    await setProviderPlayerStats(true);
+    const reading = await league({ scoring: true, playerTiers: true });
+    const unsynced = await league({ synced: false, scoring: true, playerTiers: true });
+    const running = await contestOn(reading, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    await contestOn(reading, ContestType.CLUTCH_CARD, ContestStatus.COMPLETED);
+    await contestOn(unsynced, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+
+    const leagues = await asWriteRoute(async () => reader().holdLeaguesReadingStatsFrom(await balldontlieId()));
+
+    const own = leagues.find((each) => each.id === reading);
+    expect(own).toMatchObject({ unfinished: [running], syncProviders: [{ mapping: { providerHasPlayerStats: true } }] });
+    expect(leagues.map((each) => each.id)).not.toContain(unsynced);
+    expect(leagues.map((each) => each.id)).toEqual([...leagues.map((each) => each.id)].sort());
+  });
+
+  it('refuses through the API (409 PROVIDER_CLUTCH_CARD_RUNNING) turning off the player stats of a provider a running Clutch Card reads, and the flag stays on', async () => {
+    await setProviderPlayerStats(true);
+    const own = await league({ scoring: true, playerTiers: true });
+    const running = await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    const rootAdmin = await createTestUser({ displayName: 'Provider Stats Editor', isRootAdmin: true });
+
+    const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/ingestion/provider-settings/${await balldontlieId()}`, headers: rootAdmin.headers, payload: { hasPlayerStats: false } });
+
+    const { error } = zErrorEnvelope.parse(response.json());
+    expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_CLUTCH_CARD_RUNNING']);
+    expect(error.message).toContain(running.name);
+    expect(await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).toEqual({ hasPlayerStats: true });
+  });
+
+  it('refuses through the API (409 PROVIDER_SWITCH_NOT_READY) turning a league\'s box scores sync off while its Clutch Card runs, and the sync stays', async () => {
+    await setProviderPlayerStats(true);
+    const own = await league({ scoring: true, playerTiers: true });
+    await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    const rootAdmin = await createTestUser({ displayName: 'Box Scores Switcher', isRootAdmin: true });
+
+    const response = await getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${own}/sync-providers`, headers: rootAdmin.headers, payload: { syncKinds: ['BOX_SCORES'], providerLeagueId: null } });
+
+    expect([response.statusCode, zErrorEnvelope.parse(response.json()).error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
+    expect(await getPrisma().sportLeagueSyncProvider.count({ where: { sportLeagueId: own, syncKind: 'BOX_SCORES' } })).toBe(1);
+  });
+
+  it('makes turning a provider\'s player stats off wait for a Clutch Card being created on a league reading them, then count it once it is in', async () => {
+    await setProviderPlayerStats(true);
+    const own = await league({ scoring: true, playerTiers: true });
+    const { sportEventId, leagueId } = await eventAndLeague(own);
+    // The create's own read, holding the league as it does, in a transaction still open.
+    const create = holdTransaction(getAppPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${own}::uuid FOR SHARE`;
+    });
+    const pid = await create.ready;
+
+    const providerId = await balldontlieId();
+    const turnOff = asWriteRoute(() => reader().holdLeaguesReadingStatsFrom(providerId));
+    await waitUntilBlockedBy(getPrisma(), pid);
+    await create.release(async (tx) => tx.contest.create({
+      data: { leagueId, name: 'Created meanwhile', contestType: ContestType.CLUTCH_CARD, status: ContestStatus.DRAFT, ...(await contestOnEvents(getPrisma(), [sportEventId])) },
+      select: { id: true },
+    }));
+
+    expect((await turnOff).find((each) => each.id === own)?.unfinished.map((contest) => contest.name)).toEqual(['Created meanwhile']);
+  });
+
+  it('makes a box scores change wait for a provider\'s player stats being turned off, then read them as off', async () => {
+    await setProviderPlayerStats(true);
+    const providerId = await balldontlieId();
+    const nfl = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'nfl', providerId }, select: { id: true } });
+    // The turn-off, holding the provider as it does and clearing the flag, in a transaction still open.
+    const turnOff = holdTransaction(getAppPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "providers" WHERE id = ${providerId}::uuid FOR NO KEY UPDATE`;
+      await tx.provider.update({ where: { id: providerId }, data: { hasPlayerStats: false } });
+    });
+    const pid = await turnOff.ready;
+
+    const change = asWriteRoute(async () => {
+      await reader().holdStatsProviderOf(nfl.id);
+      return getAppPrisma().provider.findUniqueOrThrow({ where: { id: providerId }, select: { hasPlayerStats: true } });
+    });
+    await waitUntilBlockedBy(getPrisma(), pid);
+    await turnOff.release();
+
+    expect(await change).toEqual({ hasPlayerStats: false });
+  });
+});

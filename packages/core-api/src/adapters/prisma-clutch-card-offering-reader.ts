@@ -3,7 +3,7 @@
  * tier profiles and its synced provider's player stats flag, and judges them by `offersClutchCard`,
  * the one rule.
  */
-import type { ClutchCardOfferingReader, UnfinishedPlayerPickContest } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, StatsReadingLeague, UnfinishedPlayerPickContest } from '@poolmaster/shared/db';
 import { CLUTCH_CARD_STATS_SYNC, PLAYER_PICK_CONTEST_TYPES, UNFINISHED_CONTEST_STATUSES, offersClutchCard } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
@@ -12,7 +12,7 @@ import type { RowLocks } from './row-locks';
 export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader {
   constructor(
     private readonly prisma: RepositoryClient,
-    private readonly locks: Pick<RowLocks, 'sportLeagueForProfileEdit' | 'sportLeagueForClutchCardCreate'>,
+    private readonly locks: Pick<RowLocks, 'sportLeagueForProfileEdit' | 'sportLeagueForClutchCardCreate' | 'sportLeaguesForProfileEdit' | 'providerForStatsEdit' | 'providerOfLeagueForStatsRead'>,
   ) {}
 
   async holdOfferedScoringProfileId(sportLeagueId: string): Promise<string | null> {
@@ -22,6 +22,10 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
 
   async holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]> {
     await this.locks.sportLeagueForProfileEdit(sportLeagueId);
+    return this.findUnfinishedPlayerPickContests(sportLeagueId);
+  }
+
+  findUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]> {
     return this.prisma.contest.findMany({
       where: {
         status: { in: [...UNFINISHED_CONTEST_STATUSES] },
@@ -30,6 +34,52 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
       },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
+    });
+  }
+
+  holdStatsProviderOf(providerLeagueId: string): Promise<void> {
+    return this.locks.providerOfLeagueForStatsRead(providerLeagueId);
+  }
+
+  async holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]> {
+    await this.locks.providerForStatsEdit(providerId);
+    const reading = await this.prisma.sportLeagueSyncProvider.findMany({
+      where: { syncKind: CLUTCH_CARD_STATS_SYNC, sportLeagueProviderMapping: { providerLeague: { providerId } } },
+      select: { sportLeagueId: true },
+    });
+    const ids = reading.map((row) => row.sportLeagueId);
+    if (ids.length === 0) return [];
+    await this.locks.sportLeaguesForProfileEdit(ids);
+    const [leagues, contests] = await Promise.all([
+      this.prisma.sportLeague.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          name: true,
+          platformScoringProfileId: true,
+          platformRatingProfileId: true,
+          playerPlatformTierProfileId: true,
+          syncProviders: kindSyncSelect(CLUTCH_CARD_STATS_SYNC, { providerLeague: { select: { provider: { select: { hasPlayerStats: true } } } } }),
+        },
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.contest.findMany({
+        where: {
+          status: { in: [...UNFINISHED_CONTEST_STATUSES] },
+          contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
+          sportLeagueSeason: { sportLeagueId: { in: ids } },
+        },
+        select: { id: true, name: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+    return leagues.map(({ syncProviders, ...league }) => {
+      const mapping = kindMappingOf(syncProviders);
+      return {
+        ...league,
+        syncProviders: mapping === null ? [] : [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: mapping.providerLeague.provider.hasPlayerStats } }],
+        unfinished: contests.filter((contest) => contest.sportLeagueSeason.sportLeagueId === league.id).map(({ id, name }) => ({ id, name })),
+      };
     });
   }
 

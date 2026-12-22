@@ -244,6 +244,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
       blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
       strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
+      strandedClutchCards: [],
       overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, sportEventName: { name: 'Opening Night', weekName: null }, where: { subject: AdminOverrideSubject.GAME, sportEventId: 'e1', gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
     })),
   } satisfies Partial<SportLeagueService>;
@@ -385,6 +386,7 @@ describe('sport league handlers', () => {
     expect(preview.body).toMatchObject({
       state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
       strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
+      strandedClutchCards: [],
       overrides: [{ adminOverrideId: 'ov-1', where: { subject: AdminOverrideSubject.GAME, sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
       remapOffered: false,
     });

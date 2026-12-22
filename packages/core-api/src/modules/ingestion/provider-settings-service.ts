@@ -3,8 +3,9 @@
  * rows (#3383): every task reads them for each sync, so a save takes effect at the next one.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ProviderSettingsRepository } from '@poolmaster/shared/db';
 import {
+  changeTakesClutchCardAway,
   isConnectedProvider,
   TEST_DATA_PROVIDER,
   type ProviderLeagueSettings,
@@ -20,6 +21,7 @@ export type ProviderSettingsErrorCode =
   | 'PROVIDER_LEAGUE_NOT_FOUND'
   | 'PROVIDER_LEAGUES_NOT_ADDABLE'
   | 'PROVIDER_LEAGUE_CODE_TAKEN'
+  | 'PROVIDER_CLUTCH_CARD_RUNNING'
   | 'PROVIDER_NOT_CALLED'
   | 'PROVIDER_TAKES_NO_DOCUMENTS'
   | 'PROVIDER_WEBHOOK_SECRET_MISSING'
@@ -30,6 +32,7 @@ const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   PROVIDER_LEAGUE_NOT_FOUND: 404,
   PROVIDER_LEAGUES_NOT_ADDABLE: 422,
   PROVIDER_LEAGUE_CODE_TAKEN: 409,
+  PROVIDER_CLUTCH_CARD_RUNNING: 409,
   PROVIDER_NOT_CALLED: 422,
   PROVIDER_TAKES_NO_DOCUMENTS: 422,
   PROVIDER_WEBHOOK_SECRET_MISSING: 422,
@@ -51,6 +54,8 @@ export interface ProviderSettingsServiceDeps {
   /** Whether this environment allows made-up test data (`allowsTestData`). */
   allowsTestData: boolean;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
+  /** The sport leagues whose box scores read a provider, held while its player stats are turned off (#3536). */
+  clutchCards: Pick<ClutchCardOfferingReader, 'holdLeaguesReadingStatsFrom'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -62,9 +67,13 @@ export class ProviderSettingsService {
    * Saves a provider's settings, with whether its secret is set. 404 PROVIDER_NOT_FOUND; 422
    * PROVIDER_WEBHOOK_SECRET_MISSING when its webhooks would be
    * switched on while its signing secret is not set here; 422 PROVIDER_NOT_CALLED when a provider
-   * with no connection would have one changed or its webhooks switched on.
+   * with no connection would have one changed or its webhooks switched on; 409
+   * PROVIDER_CLUTCH_CARD_RUNNING when its player stats would be turned off while a sport league
+   * whose box scores sync reads it has a Clutch Card not yet finished, which would then score,
+   * rate and tier nothing (#3536). That check holds the provider and those leagues first.
    */
   async updateProvider(providerId: string, updates: ProviderSettingsEdit): Promise<{ provider: ProviderSettings; webhookSecretSet: boolean }> {
+    if (updates.hasPlayerStats === false) await this.assertNoClutchCardStranded(providerId);
     if (updates.webhooksEnabled === true || updates.connection !== undefined) {
       const current = await this.deps.repository.findById(providerId);
       if (current === null) throw notFound(providerId);
@@ -92,6 +101,25 @@ export class ProviderSettingsService {
       'Updated a provider\'s settings',
     );
     return { provider: saved, webhookSecretSet: this.deps.webhooks.isSecretSet(saved.code) };
+  }
+
+  /**
+   * Refuses turning a provider's player stats off while it would take the Clutch Card away from a
+   * sport league with one not yet finished (`changeTakesClutchCardAway`, the rule a profile edit
+   * and a sync change are refused by).
+   */
+  private async assertNoClutchCardStranded(providerId: string): Promise<void> {
+    const leagues = await this.deps.clutchCards.holdLeaguesReadingStatsFrom(providerId);
+    const stranded = leagues.filter((league) => league.unfinished.length > 0 && changeTakesClutchCardAway(league, { statsProvider: { hasPlayerStats: false } }));
+    if (stranded.length === 0) return;
+    this.deps.logger?.warn(
+      { action: 'ingestion.providerSettings.clutchCardRunning', providerId, sportLeagueIds: stranded.map((league) => league.id) },
+      'Refused to turn a provider\'s player stats off while a Clutch Card reading them runs',
+    );
+    throw new ProviderSettingsError(
+      `The provider's player stats cannot be turned off while these Clutch Cards need them: ${stranded.map((league) => `${league.name}: ${league.unfinished.map((contest) => contest.name).join(', ')}`).join('; ')}.`,
+      'PROVIDER_CLUTCH_CARD_RUNNING',
+    );
   }
 
   /**

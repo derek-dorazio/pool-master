@@ -626,6 +626,7 @@ export const enUS = {
       REMAP_NOT_FINISHED: 'Run re-mapping onto the new provider and let it finish.',
       OPEN_ERROR_FINDINGS: 'Resolve or waive the league\'s open errors in Findings.',
       RANKED_POLL_TOO_SHORT: 'A ranked pick\'em not yet final needs a longer poll than the new provider sends: let it finish, or clear its top N.',
+      CLUTCH_CARD_RUNNING: 'A Clutch Card not yet final needs player stats the new provider does not send: let it finish, or choose a provider that sends them.',
     },
     SyncSwitchOverrideOutcome: {
       FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'Replaced when the new provider sends a full value',
@@ -1649,6 +1650,7 @@ export const enUS = {
     PROVIDER_DOCUMENT_UNREADABLE: 'The last loaded document no longer reads in the current shape. Load it again in the current shape.',
     PROVIDER_LEAGUES_NOT_ADDABLE: 'This provider\'s leagues are the ones its feed reads, so none can be added.',
     PROVIDER_LEAGUE_CODE_TAKEN: 'The provider already has a league with that code.',
+    PROVIDER_CLUTCH_CARD_RUNNING: 'A Clutch Card still running needs this provider\'s player stats, so they stay on until it finishes.',
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
     PROVIDER_LEAGUE_REFUSED: 'The provider refused this league.',
     PROVIDER_LEAGUE_UNKNOWN: 'The provider does not read this league.',

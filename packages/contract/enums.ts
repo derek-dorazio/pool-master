@@ -2350,6 +2350,8 @@ export const SyncProviderChangeBlocker = {
   OPEN_ERROR_FINDINGS: 'OPEN_ERROR_FINDINGS',
   /** A ranked pick'em not yet final needs a poll the new provider league does not rank far enough. */
   RANKED_POLL_TOO_SHORT: 'RANKED_POLL_TOO_SHORT',
+  /** A Clutch Card not yet final needs player stats the league would no longer get: let it finish, or keep a provider that sends them (#3536). */
+  CLUTCH_CARD_RUNNING: 'CLUTCH_CARD_RUNNING',
 } as const;
 export type SyncProviderChangeBlocker = (typeof SyncProviderChangeBlocker)[keyof typeof SyncProviderChangeBlocker];
 /** The order the values are declared in. */
@@ -2357,6 +2359,7 @@ export const SyncProviderChangeBlockerOrder = explicitOrder<SyncProviderChangeBl
   [SyncProviderChangeBlocker.REMAP_NOT_FINISHED]: 0,
   [SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS]: 1,
   [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT]: 2,
+  [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING]: 3,
 });
 
 /**
