@@ -8,7 +8,7 @@
 import { expect } from '@jest/globals';
 import type { FastifyInstance } from 'fastify';
 import { registeredSchemas } from '@poolmaster/shared/dto/schema-registry';
-import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { setupIntegrationTests, teardownIntegrationTests, setIntegrationFirstRootAdminSignIn } from '../helpers';
 
 let app: FastifyInstance | undefined;
 
@@ -16,6 +16,7 @@ beforeAll(async () => {
   await setupIntegrationTests();
   // Importing the entry point would otherwise start a listening server.
   process.env.POOLMASTER_DISABLE_AUTO_START = 'true';
+  setIntegrationFirstRootAdminSignIn('boot-shared-schemas');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   app = buildApp();
   await app.ready();

@@ -867,6 +867,9 @@ jobs:
       AUTO_START_SCHEDULER: 'false'
       POOLMASTER_E2E_BASE_URL: http://localhost:4175
       POOLMASTER_E2E_ADMIN_IDENTIFIER: e2e-ci-admin
+      # The root admin core-api makes at start (#3293); the password is this run's, set below.
+      FIRST_ROOT_ADMIN_EMAIL: e2e-ci-admin@e2e.invalid
+      FIRST_ROOT_ADMIN_USERNAME: e2e-ci-admin
       # Links in email point at the served build, and the recovery spec reads them from Mailpit.
       APP_BASE_URL: http://localhost:4175
       POOLMASTER_E2E_MAILPIT_URL: http://localhost:8025
@@ -894,18 +897,10 @@ jobs:
           echo "::add-mask::$ADMIN_PASSWORD"
           echo "JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
           echo "POOLMASTER_E2E_ADMIN_PASSWORD=$ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          # The API makes the run's root admin when it starts on the empty database (#3293).
+          echo "FIRST_ROOT_ADMIN_PASSWORD=$ADMIN_PASSWORD" >> "$GITHUB_ENV"
       - name: Run Prisma migrations
         run: npx prisma migrate deploy --schema=packages/core-api/prisma/schema.prisma
-      - name: Seed the run's root admin
-        run: |
-          FIXTURE_JSON=$(node -e 'console.log(JSON.stringify([{
-            email: "e2e-ci-admin@e2e.invalid",
-            username: process.env.POOLMASTER_E2E_ADMIN_IDENTIFIER,
-            password: process.env.POOLMASTER_E2E_ADMIN_PASSWORD,
-            firstName: "E2E",
-            lastName: "Admin",
-            isRootAdmin: true,
-          }]))') node packages/core-api/scripts/bootstrap-users.mjs
       # Builds packages/shared before the client. core-api resolves shared
       # through its dist too, and a stale dist fails the API boot with an
       # unregistered-OpenAPI-component error that looks like a product bug.

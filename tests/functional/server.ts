@@ -17,6 +17,7 @@ import { startQueryBudgetRecorder, type QueryBudgetRecorder } from '../support/q
 import { QUERY_BUDGET_ALLOW_LIST } from './query-budget-allow-list';
 import { codeOf } from '../support/narrow';
 import { z } from 'zod';
+import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 
 const stateFilePathEnv = process.env.FUNCTIONAL_SERVER_STATE_FILE;
 const runId = process.env.FUNCTIONAL_RUN_ID ?? 'functional-run';
@@ -154,6 +155,9 @@ async function main(): Promise<void> {
   delete process.env.SMTP_PASSWORD;
   // Fixed, so tests can assert the exact links in email bodies.
   process.env.APP_BASE_URL = FUNCTIONAL_APP_BASE_URL;
+  // The API refuses to start on a platform with no root admin unless given the first one to make
+  // (#3293); the suite's own root admins are made by each test, so this one only lets it start.
+  setFirstRootAdminSignIn('functional', '@functional.test');
 
   // The fake serves golf first, ahead of any provider the Provider rows build (#2039).
   const mockProviderBaseUrl = await startMockContestFeedProviderForDaemon();

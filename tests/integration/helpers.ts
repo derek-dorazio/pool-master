@@ -140,9 +140,16 @@ import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { releaseSeasonChampions } from '../support/teardown-writes';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
+import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
+
+/** Lets a test boot the real app on a platform with no root admin (#3293); the clean-up removes the admin it makes. */
+export function setIntegrationFirstRootAdminSignIn(suite: string): void {
+  setFirstRootAdminSignIn(suite, INTEGRATION_TEST_EMAIL_DOMAIN);
+}
+
 /**
  * League codes that integration tests insert DIRECTLY with `prisma.league.create`, giving
  * them no membership and therefore no link to a test user.
