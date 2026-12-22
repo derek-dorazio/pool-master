@@ -252,7 +252,9 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   }
 
   async setActive(id: string, isActive: boolean): Promise<SportLeague> {
-    return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.update({ where: { id }, data: { isActive }, include: SYNC_PROVIDER_SELECT })));
+    // Written only when it changes, so a repeat switch leaves the row, and its updatedAt, as it was.
+    await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.updateMany({ where: { id, isActive: !isActive }, data: { isActive } }));
+    return toSportLeague(await this.prisma.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT }));
   }
 
   async setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague> {

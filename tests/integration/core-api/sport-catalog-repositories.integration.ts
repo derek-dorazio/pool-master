@@ -586,6 +586,18 @@ describe('PrismaSportLeagueRepository.setActive', () => {
     await expect(repository.setActive(target.id, true)).resolves.toMatchObject({ id: target.id, isActive: true });
     await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ isActive: true, name: `Bystander ${tag}` });
   });
+
+  it('writes nothing when the sport league is already switched that way, keeping its updatedAt', async () => {
+    const prisma = getPrisma();
+    const golf = await golfSport();
+    const league = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Already on ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    const before = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id } });
+    const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+
+    await expect(repository.setActive(league.id, true)).resolves.toMatchObject({ id: league.id, isActive: true });
+
+    await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id } })).resolves.toMatchObject({ isActive: true, updatedAt: before.updatedAt });
+  });
 });
 
 describe('ParticipantRepository.search', () => {
