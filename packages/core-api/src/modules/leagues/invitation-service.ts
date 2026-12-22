@@ -566,7 +566,7 @@ export class InvitationService {
     // One transaction (#2405): the membership, the team and the use land together, and the use is
     // counted by the database, so a failed team step counts nothing and a link's last use goes to
     // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
-    const { membership, used } = await this.deps.joins.run(async (repos) => {
+    const { membership, used, teamName } = await this.deps.joins.run(async (repos) => {
       // The league's row lock first, then the membership read behind it (#2948): of two joins of
       // one person sent at once (a link twice, or a link and a co-owner invitation, which takes
       // the same lock), the second waits here and finds them a member, as a join sent again
@@ -632,14 +632,14 @@ export class InvitationService {
           ...(changesIcon ? { iconKey: team.iconKey } : {}),
         });
       }
-      return { membership, used };
+      return { membership, used, teamName: renames ? chosenName : squad.name };
     });
     await this.deliverLeagueJoinSuccessEmail({
       invitationId: invitation.id,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       userId,
     });
-    await this.deps.memberJoined.tellJoined(membership);
+    await this.deps.memberJoined.tellJoined(membership, teamName);
     this.logger?.info({
       action: 'leagueInvitation.accept.success',
       data: {

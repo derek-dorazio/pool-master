@@ -220,6 +220,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },
+    fieldGames: { findCalledOffRounds: async () => [] },
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),

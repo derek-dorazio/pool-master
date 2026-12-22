@@ -25,6 +25,7 @@ import { useLeagueSquadQuery } from './use-league-squad-query';
 import { useMyTeamLifecycle } from './use-my-team-lifecycle';
 import { TeamOwnersSection } from './team-owners-section';
 import { useMyTeamOwners } from './use-my-team-owners';
+import { SquadStatus } from '@poolmaster/contract';
 
 /** Commissioner tools › Teams › one team: its settings, owners and lifecycle. */
 export function ManageTeamPage() {
@@ -56,7 +57,7 @@ export function ManageTeamPage() {
   }
 
   const isInactiveLeague = !league.isActive;
-  const isInactiveTeam = !team.isActive;
+  const isInactiveTeam = team.status !== SquadStatus.ACTIVE;
   const isBusy = owners.isPending || lifecycle.isPending;
   const iconLabel = getTeamIconOption(team.iconKey).label;
 

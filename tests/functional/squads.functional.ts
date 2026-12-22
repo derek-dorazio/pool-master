@@ -22,6 +22,7 @@ import {
   getFunctionalPrisma,
   getSdkClient,
 } from './setup';
+import { SquadStatus } from '@poolmaster/shared/domain';
 
 afterEach(async () => {
   await cleanupFunctionalData();
@@ -190,7 +191,7 @@ describe('SDK Functional: Squads', () => {
       const left = await leaveLeague({ throwOnError: false, client: member.client, path: { id: league.id } });
       expect(left.response?.status).toBeLessThan(300);
       const inactive = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberSquad.id } });
-      expect(inactive.isActive).toBe(false);
+      expect(inactive.status).toBe(SquadStatus.INACTIVE);
 
       return {
         league,
@@ -214,7 +215,7 @@ describe('SDK Functional: Squads', () => {
     it('lets the same address be invited to another team in the league straight away', async () => {
       const { league, commissioner, inviteEmail, squadId } = await buildTeamLeftOwnerless();
       const otherSquad = await getFunctionalPrisma().squad.findFirstOrThrow({
-        where: { leagueId: league.id, isActive: true, id: { not: squadId } },
+        where: { leagueId: league.id, status: SquadStatus.ACTIVE, id: { not: squadId } },
       });
 
       const reinvite = await createSquadOwnerInvitation({
@@ -241,7 +242,7 @@ describe('SDK Functional: Squads', () => {
 
       expectFunctionalError(accepted, { status: 400, code: 'SQUAD_OWNER_INVITATION_REVOKED' });
       const squad = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: squadId } });
-      expect(squad.isActive).toBe(false);
+      expect(squad.status).toBe(SquadStatus.INACTIVE);
       const ownership = await getFunctionalPrisma().squadMembership.findFirst({
         where: { squadId, userId: invitee.userId },
       });
@@ -265,7 +266,7 @@ describe('SDK Functional: Squads', () => {
 
       expectFunctionalError(registered, { status: 400, code: 'SQUAD_OWNER_INVITATION_REVOKED' });
       const squad = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: squadId } });
-      expect(squad.isActive).toBe(false);
+      expect(squad.status).toBe(SquadStatus.INACTIVE);
       const account = await getFunctionalPrisma().user.findFirst({ where: { email: inviteEmail } });
       expect(account).toBeNull();
     });
@@ -316,14 +317,14 @@ describe('SDK Functional: Squads', () => {
 
     expect(commissionerTeam).toBeDefined();
     expect(commissionerTeam?.leagueId).toBe(league.id);
-    expect(commissionerTeam?.isActive).toBe(true);
+    expect(commissionerTeam?.status).toBe(SquadStatus.ACTIVE);
     expect(commissionerTeam?.memberCount).toBe(1);
 
     const inviteeTeam = await getFunctionalPrisma().squad.findFirst({
       where: {
         leagueId: league.id,
         createdBy: invitee.userId,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
       },
       include: {
         memberships: {
@@ -336,7 +337,7 @@ describe('SDK Functional: Squads', () => {
 
     expect(inviteeTeam).toBeDefined();
     expect(inviteeTeam?.leagueId).toBe(league.id);
-    expect(inviteeTeam?.isActive).toBe(true);
+    expect(inviteeTeam?.status).toBe(SquadStatus.ACTIVE);
     expect(inviteeTeam?.memberships).toHaveLength(1);
 
     const duplicateCreateResponse = await createLeagueSquad({

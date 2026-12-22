@@ -242,6 +242,8 @@ function world({
       listEventPlayers: jest.fn().mockImplementation(async (sportEventId: string) => fields.get(sportEventId) ?? []),
     },
     compositeTotals: { findCompositeTotals: jest.fn().mockResolvedValue(compositeTotals) },
+    // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.
+    fieldGames: { findCalledOffRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
     matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]), findByGameId: jest.fn().mockResolvedValue(null) },

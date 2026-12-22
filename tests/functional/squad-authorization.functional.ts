@@ -29,6 +29,7 @@ import {
   expectFunctionalError,
   getFunctionalPrisma,
 } from './setup';
+import { SquadStatus } from '@poolmaster/shared/domain';
 
 afterEach(async () => {
   await cleanupFunctionalData();
@@ -53,7 +54,7 @@ async function joinLeague(commissioner: RegisteredUserContext, leagueId: string,
 
 async function squadOf(leagueId: string, userId: string) {
   const squad = await getFunctionalPrisma().squad.findFirst({
-    where: { leagueId, createdBy: userId, isActive: true },
+    where: { leagueId, createdBy: userId, status: SquadStatus.ACTIVE },
   });
   if (!squad) {
     throw new Error(`Expected ${userId} to own an active squad in ${leagueId}.`);
@@ -79,7 +80,7 @@ async function buildLeagueWithTwoOwners() {
 async function expectSquadName(squadId: string, name: string) {
   const reread = await getFunctionalPrisma().squad.findUnique({ where: { id: squadId } });
   expect(reread?.name).toBe(name);
-  expect(reread?.isActive).toBe(true);
+  expect(reread?.status).toBe(SquadStatus.ACTIVE);
 }
 
 describe('SDK Functional: squad route authorization (#292)', () => {

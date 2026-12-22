@@ -23,6 +23,8 @@ import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { EmailChangedBy } from '../../../packages/core-api/src/modules/email';
+import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { takenKeyError } from '../../support/unique-key-taken';
 
 /** A notifier that sends nothing: these tests are about the password write, not its email. */
 function quietNotifier(): PasswordChangedNotifier {
@@ -189,6 +191,31 @@ describe('one profile save writes every field together (#3132)', () => {
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'taken' }))
       .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', statusCode: 409 });
     expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN'],
+    [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
+  ] as const)('answers a save that lost %s to another account\'s save of the same moment with 409 %s, as the check does', async (key, code) => {
+    const { service } = serviceFor(buildUser(), { update: jest.fn().mockRejectedValue(await takenKeyError(key)) });
+
+    await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
+      .rejects.toMatchObject({ code, statusCode: 409 });
+  });
+
+  it('answers a lost save by the check run again, email first, when the other account now holds both the email and the username', async () => {
+    const holder = jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(buildUser({ id: 'someone-else' }));
+    const { service } = serviceFor(buildUser(), { findHolderOtherThan: holder, update: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.USER_USERNAME)) });
+
+    await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
+      .rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', statusCode: 409 });
+  });
+
+  it('lets any other failure of the profile write go on as it was', async () => {
+    const down = new Error('database down');
+    const { service } = serviceFor(buildUser(), { update: jest.fn().mockRejectedValue(down) });
+
+    await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' })).rejects.toBe(down);
   });
 
   it('refuses a role change from a caller who is not a root admin before reading or writing anything', async () => {

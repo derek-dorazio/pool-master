@@ -9,6 +9,7 @@ import {
   type Contest,
   type League,
   type User,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import {
   InvitationInvalidError,
@@ -410,7 +411,7 @@ describe('InvitationService — accepting', () => {
     world.tables.memberships.patch(membership.id, { status: LeagueMembershipStatus.INACTIVE });
     const formerSquadMembership = expectDefined(world.squadMembershipOf(league.id, former.id));
     world.tables.squadMemberships.patch(formerSquadMembership.id, { status: SquadMembershipStatus.INACTIVE });
-    world.tables.squads.patch(squad.id, { isActive: false });
+    world.tables.squads.patch(squad.id, { status: SquadStatus.INACTIVE });
     const firstJoin = new Date('2024-03-01T12:00:00.000Z');
     world.tables.memberships.patch(membership.id, { joinedAt: firstJoin });
     world.tables.squadMemberships.patch(formerSquadMembership.id, { joinedAt: firstJoin });
@@ -427,7 +428,7 @@ describe('InvitationService — accepting', () => {
       squadId: squad.id,
       status: SquadMembershipStatus.ACTIVE,
     });
-    expect(world.tables.squads.get(squad.id)?.isActive).toBe(true);
+    expect(world.tables.squads.get(squad.id)?.status).toBe(SquadStatus.ACTIVE);
     // The latest join (#2408): the commissioners' join email counts a rejoin as today's join.
     expect(world.membershipOf(league.id, former.id)?.joinedAt.getTime()).toBeGreaterThan(firstJoin.getTime());
     expect(world.squadMembershipOf(league.id, former.id)?.joinedAt.getTime()).toBeGreaterThan(firstJoin.getTime());

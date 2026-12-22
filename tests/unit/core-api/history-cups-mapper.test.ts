@@ -19,6 +19,7 @@ import {
   TrophyKind,
   type CupDefinition,
   type Squad,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import {
   toChampionshipDto,
@@ -44,7 +45,7 @@ import { buildCupContest } from '../../factories';
 import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/service';
 
 function squad(id: string, name: string): Squad {
-  return { id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true, leagueId: 'league-1', createdBy: 'user-1', createdAt: new Date(0), updatedAt: new Date(0) };
+  return { id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, status: SquadStatus.ACTIVE, leagueId: 'league-1', createdBy: 'user-1', createdAt: new Date(0), updatedAt: new Date(0) };
 }
 
 const eagles = squad('squad-eagles', 'Eagles');
@@ -132,7 +133,7 @@ describe('championship mappers', () => {
         squadId: 'squad-eagles',
         squadName: 'Eagles',
         squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        squadIsActive: true,
+        squadStatus: SquadStatus.ACTIVE,
         position: 1,
         tied: true,
         displayPosition: 'T1',

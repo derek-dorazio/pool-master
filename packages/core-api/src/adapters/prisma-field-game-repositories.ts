@@ -8,7 +8,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
+import type { CalledOffRound, FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideStatus, HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -72,6 +72,15 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
   async hasUndecidedRounds(sportEventId: string): Promise<boolean> {
     const decided = { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } };
     return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, NOT: { matches: decided } }, select: { id: true } })) !== null;
+  }
+
+  async findCalledOffRounds(sportEventIds: readonly string[]): Promise<CalledOffRound[]> {
+    if (sportEventIds.length === 0) return [];
+    return this.prisma.sportEventRound.findMany({
+      where: { sportEventId: { in: [...new Set(sportEventIds)] }, matches: { some: { ...FIELD_MATCH_WHERE, status: MatchStatus.CANCELLED } } },
+      select: { sportEventId: true, roundNumber: true },
+      orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
+    });
   }
 
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {

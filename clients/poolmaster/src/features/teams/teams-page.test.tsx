@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { SquadMembershipStatus } from '@poolmaster/contract';
+import { SquadMembershipStatus, SquadStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -120,7 +120,7 @@ describe('Members directory', () => {
           { ...owner('user-4', 'Former', 'Owner', 'team-1'), status: SquadMembershipStatus.INACTIVE },
         ],
       }),
-      buildLeagueSquad({ id: 'team-2', name: 'Retired Rockets', isActive: false, members: [] }),
+      buildLeagueSquad({ id: 'team-2', name: 'Retired Rockets', status: SquadStatus.INACTIVE, members: [] }),
     ])));
 
     renderTeamsPage();
