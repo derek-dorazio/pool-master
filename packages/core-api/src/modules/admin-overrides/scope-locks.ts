@@ -27,19 +27,27 @@ export interface AdminOverrideScopeLock {
   readonly facts: readonly AdminOverrideFact[];
 }
 
-/** Where a fact's value is, as much as its scope is found by: the event, for every scope today. */
-export interface AdminOverrideScopeAt {
-  sportEventId: string;
-}
+/**
+ * Where a fact's value is, as much as its scope is found by: the event for a fact of a row of an
+ * event, the Season for a Season's own fact (#2644). An override's location is one.
+ */
+export type AdminOverrideScopeAt = { sportEventId: string } | { sportLeagueSeasonId: string };
 
-/** Each kind of scope, built from where the fact is: a new kind does not compile without one. */
-const SCOPE_OF: { readonly [Scope in AdminOverrideLockScope]: (at: AdminOverrideScopeAt) => AdminOverrideScope } = {
-  [AdminOverrideLockScope.SPORT_EVENT]: ({ sportEventId }) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId }),
+/**
+ * Each kind of scope, built from where the fact is: a new kind does not compile without one. Null
+ * where the place is not in a scope of that kind.
+ */
+const SCOPE_OF: { readonly [Scope in AdminOverrideLockScope]: (at: AdminOverrideScopeAt) => AdminOverrideScope | null } = {
+  [AdminOverrideLockScope.SPORT_EVENT]: (at) => ('sportEventId' in at ? { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: at.sportEventId } : null),
+  [AdminOverrideLockScope.SEASON]: (at) => ('sportLeagueSeasonId' in at ? { kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: at.sportLeagueSeasonId } : null),
 };
 
-/** The scope whose lock a fact at this place takes. */
+/** The scope whose lock a fact at this place takes; a place outside the fact's scope is a mistake, and throws. */
 function adminOverrideScopeOf(fact: AdminOverrideFact, at: AdminOverrideScopeAt): AdminOverrideScope {
-  return SCOPE_OF[ADMIN_OVERRIDE_FACT_POLICIES[fact].lockScope](at);
+  const lockScope = ADMIN_OVERRIDE_FACT_POLICIES[fact].lockScope;
+  const scope = SCOPE_OF[lockScope](at);
+  if (scope === null) throw new Error(`${fact} locks its ${lockScope}, which the place it was asked at does not name.`);
+  return scope;
 }
 
 /** The one scope these facts at one place share; a write step of facts in different scopes is a mistake, and throws. */

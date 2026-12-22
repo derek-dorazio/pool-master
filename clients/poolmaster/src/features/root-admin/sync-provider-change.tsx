@@ -192,7 +192,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
         <SimpleTable data-testid={`${testId}-overrides`} density="compact">
           <TableHead>
             <TableRow>
-              <TableHeaderCell>Event</TableHeaderCell>
+              <TableHeaderCell>Event or Season</TableHeaderCell>
               <TableHeaderCell>Your entry</TableHeaderCell>
               <TableHeaderCell>At the first sync from the new provider</TableHeaderCell>
               <TableHeaderCell>The new provider sends</TableHeaderCell>
@@ -201,7 +201,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
           <TableBody>
             {preview.overrides.map((override) => (
               <TableRow key={override.adminOverrideId}>
-                <TableCell>{eventNameLabel(override.where.sportEvent)}</TableCell>
+                <TableCell>{override.where.subject === AdminOverrideSubject.SEASON ? override.where.sportLeagueSeason.name : eventNameLabel(override.where.sportEvent)}</TableCell>
                 <TableCell>{override.where.subject === AdminOverrideSubject.GAME_SIDE ? `${enumLabel('AdminOverrideFact', override.fact)}, side ${String(override.where.sideNumber)}` : enumLabel('AdminOverrideFact', override.fact)}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchOverrideOutcome', override.outcome)}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchNewProviderValue', override.newProviderValue)}</TableCell>

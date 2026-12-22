@@ -1,7 +1,8 @@
 /**
  * Cup crowning (#2036, plan §9c *Cup crowning*): the jobs `cup-crowning-job-requests.ts` queues.
  * A cup crowns on its own once it is due (`CupService.crowningOf`): every slot it covers has
- * finished and every contest it counts is final. The crowning freezes its standings and the
+ * finished, an all-slots cup's Season has its schedule stated complete (#2644), and every contest
+ * it counts is final. The crowning freezes its standings and the
  * points profile they were scored on, guarded on OPEN so it happens once. A root admin's correction to a contest a crowned
  * cup counts moves nothing and raises CUP_CHANGED_AFTER_CROWNING for them. A cup whose slots have
  * all finished but whose contest never goes final would hold its year open unseen, so the cup's
@@ -22,7 +23,7 @@ import type { CupService } from './service';
 
 export interface CupCrowningServiceDeps {
   cups: Pick<CupRepository, 'crown' | 'findById'>;
-  standings: Pick<CupService, 'ensureCups' | 'crowningOf' | 'crowningHoldOf' | 'cupsCountingContest' | 'openCupsCoveringSlot'>;
+  standings: Pick<CupService, 'ensureCups' | 'crowningOf' | 'crowningHoldOf' | 'cupsCountingContest' | 'openCupsCoveringSlot' | 'openAllSlotsCupsOfSeason'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfCup'>;
   /** The queue a slot's run puts its cups' runs on (#2915). */
   jobs: JobRequests;
@@ -70,6 +71,14 @@ export class CupCrowningService {
         // One crowning job per open cup covering the finished slot (#2915).
         return new QueuesJobs(cups.map((cup) => crownCupJob(this.deps.jobs, cup)), (queued) => {
           this.deps.logger?.info({ action: 'cup.crown.slotQueued', data: { seasonSlotId: payload.seasonSlotId, cups: cups.length, queued } }, 'Queued a crowning job for each open cup covering a finished slot');
+          return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
+        });
+      }
+      case CrownDueCupsOf.SEASON: {
+        const cups = await this.deps.standings.openAllSlotsCupsOfSeason(payload.sportLeagueSeasonId);
+        // One crowning job per open all-slots cup of the Season stated complete (#2644), as a slot's run does.
+        return new QueuesJobs(cups.map((cup) => crownCupJob(this.deps.jobs, cup)), (queued) => {
+          this.deps.logger?.info({ action: 'cup.crown.seasonQueued', data: { sportLeagueSeasonId: payload.sportLeagueSeasonId, cups: cups.length, queued } }, 'Queued a crowning job for each open all-slots cup of a Season stated complete');
           return queued === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: queued };
         });
       }
@@ -122,7 +131,7 @@ export class CupCrowningService {
   }
 
   /**
-   * For a cup that is not due: when every slot it covers has finished and a counted contest is not
+   * For a cup that is not due: when every slot it covers is known and finished and a counted contest is not
    * final, raises CUP_WAITING_ON_CONTEST once the grace period after its last slot has passed (at
    * once when that end is unknown) and answers RAISED, else answers when to look again. Null when
    * nothing holds it.

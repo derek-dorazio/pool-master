@@ -22,6 +22,17 @@ describe('the lock scope of override facts', () => {
     expect(read).toEqual([{ scope: eventScope, facts }]);
   });
 
+  it('locks the Season\'s scope for a Season\'s own fact (#2644), and refuses a place that does not name the fact\'s scope, taking no lock', async () => {
+    const locked: AdminOverrideScope[] = [];
+    const overrides = { lockScope: async (scope: AdminOverrideScope) => { locked.push(scope); } };
+
+    await lockScopeOfFacts(overrides, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId: 'season-1' });
+    await expect(lockScopeOfFacts(overrides, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportEventId: 'event-1' })).rejects.toThrow('SEASON_SCHEDULE_STATE locks its SEASON');
+    await expect(lockScopeOfFacts(overrides, [AdminOverrideFact.GAME_KICKOFF], { sportLeagueSeasonId: 'season-1' })).rejects.toThrow('GAME_KICKOFF locks its SPORT_EVENT');
+
+    expect(locked).toEqual([{ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: 'season-1' }]);
+  });
+
   it('refuses a lock of no facts, which names no scope, taking no lock', async () => {
     const lockScope = jest.fn(async () => undefined);
 

@@ -9,6 +9,7 @@ import {
   MatchStatus,
   PeriodKind,
   ProviderSyncKind,
+  SeasonScheduleState,
   SeasonSlotStatus,
   SportEventParticipantStatus,
   StartPrecision,
@@ -81,6 +82,9 @@ function setup() {
   const writeStatus = jest.fn(async () => undefined);
   const event = new InMemorySportEvents().addEvent({ id: EVENT_ID });
   const requireEvent = jest.fn(async (_sportEventId: string) => event);
+  // Season season-1 is stated complete; any other Season is unstated.
+  const findScheduleStates = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, id === 'season-1' ? SeasonScheduleState.COMPLETE : null] as const)));
+  const writeByAdmin = jest.fn(async () => undefined);
   const accesses = createAdminOverrideFactAccesses({
     derivations: recordingDerivations(),
     matches: { findBySportEvent, findBySportEvents },
@@ -92,6 +96,8 @@ function setup() {
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
+    seasons: { findScheduleStates },
+    seasonSchedule: { writeByAdmin },
   });
   const base: Omit<AdminOverrideRecord, 'where'> = {
     id: 'override-1',
@@ -127,7 +133,12 @@ function setup() {
     ...base, subjectId: sportEventParticipantId, ...overrides, fact,
     where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId },
   });
-  return { accesses, atGame, atSide, atSideFinal, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
+  /** A stated schedule of a Season (season-1 unless named). */
+  const atSeason = (sportLeagueSeasonId = 'season-1', overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.SEASON_SCHEDULE_STATE> => ({
+    ...base, subjectId: sportLeagueSeasonId, ...overrides, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE,
+    where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId },
+  });
+  return { accesses, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -345,5 +356,37 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
 
     expect([...settled].map(([id, slot]) => [id, slot?.seasonSlotId ?? null])).toEqual([['override-1', match.slot.seasonSlotId]]);
     expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].syncKinds).toEqual([ProviderSyncKind.SCORES]);
+  });
+});
+
+describe('a Season\'s stated schedule, for the override actions (#2644)', () => {
+  it('reads the Season\'s schedule state, and null for a Season with none stated', async () => {
+    const { accesses, atSeason } = setup();
+    const schedule = accesses[AdminOverrideFact.SEASON_SCHEDULE_STATE];
+
+    expect((await schedule.read(atSeason())).value).toBe(SeasonScheduleState.COMPLETE);
+    expect((await schedule.read(atSeason('season-2'))).value).toBeNull();
+  });
+
+  it('reads many Seasons\' states by override id in one read, and none for no overrides', async () => {
+    const { accesses, atSeason, findScheduleStates } = setup();
+
+    const values = await accesses[AdminOverrideFact.SEASON_SCHEDULE_STATE].readValues([atSeason(), atSeason('season-2', { id: 'override-2' })]);
+
+    expect([...values]).toEqual([['override-1', SeasonScheduleState.COMPLETE], ['override-2', null]]);
+    expect(findScheduleStates.mock.calls).toEqual([[['season-1', 'season-2']]]);
+  });
+
+  it('writes the state, a cleared one too, through the Season schedule\'s one admin write, settles nothing and queues no sync for a fill\'s removal', async () => {
+    const { accesses, atSeason, writeByAdmin } = setup();
+    const schedule = accesses[AdminOverrideFact.SEASON_SCHEDULE_STATE];
+
+    await schedule.write(atSeason(), null, ADMIN, AT);
+    await schedule.write(atSeason(), SeasonScheduleState.COMPLETE, ADMIN, AT);
+
+    const where = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
+    expect(writeByAdmin.mock.calls).toEqual([[where, null, ADMIN, AT], [where, SeasonScheduleState.COMPLETE, ADMIN, AT]]);
+    expect([...(await schedule.settledSlotsOf([atSeason()]))]).toEqual([['override-1', null]]);
+    expect(schedule.syncKinds).toEqual([]);
   });
 });

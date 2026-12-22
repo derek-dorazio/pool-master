@@ -151,7 +151,7 @@ function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDt
   return {
     id, name: `${year - 1}-${String(year).slice(2)}`, championshipYear: year,
     startsAt: `${year - 1}-10-01T00:00:00.000Z`, endsAt: `${year}-06-30T00:00:00.000Z`,
-    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, ...overrides,
+    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null, ...overrides,
   };
 }
 

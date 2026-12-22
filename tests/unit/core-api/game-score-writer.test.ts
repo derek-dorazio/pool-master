@@ -98,7 +98,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
   // Every standing override of the event's Games and sides, of the facts asked: the write step's one read, under the event's lock (#3501).
-  const standingOverridesToWrite = jest.fn(async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => standing.filter((override) => override.where.subject !== AdminOverrideSubject.FIELD_ROW && override.where.sportEventId === scope.sportEventId && facts.includes(override.fact)));
+  const standingOverridesToWrite = jest.fn(async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => standing.filter((override) => override.where.subject !== AdminOverrideSubject.FIELD_ROW && 'sportEventId' in scope && 'sportEventId' in override.where && override.where.sportEventId === scope.sportEventId && facts.includes(override.fact)));
   const raiseIfSettled = jest.fn(async (_sportEventId: string, _seasonSlotIds: Iterable<string>) => undefined);
   const applyStatuses = jest.fn<Promise<void>, [readonly MatchStatusWrite[]]>().mockResolvedValue();
   /** The jobs each status write carried, beside the statuses `applyStatuses` records. */

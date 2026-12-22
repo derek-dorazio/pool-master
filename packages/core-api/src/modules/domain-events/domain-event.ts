@@ -9,7 +9,7 @@
  * published unchanged if the delivery ever moves out of process.
  */
 
-import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderRowRef, ProviderSyncStart, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderRowRef, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
 
 export const DomainEventType = {
   /** A sport event's status moved (`EventLifecycleService.applySportEventStatusTransition`). */
@@ -113,6 +113,12 @@ export const DomainEventType = {
   SETTLED_SLOT_CORRECTED: 'SETTLED_SLOT_CORRECTED',
   /** A root admin added a sport league's next Season (#1995): its slate is to be read. */
   SPORT_LEAGUE_SEASON_CREATED: 'SPORT_LEAGUE_SEASON_CREATED',
+  /**
+   * Whether a Season's schedule is complete changed (#2644): stated by its feed or a root admin, or
+   * cleared by a removed fill. Said by `SeasonScheduleStateService`, the one writer, in the write.
+   * A Season stated complete can crown its all-slots cups.
+   */
+  SEASON_SCHEDULE_STATE_CHANGED: 'SEASON_SCHEDULE_STATE_CHANGED',
   /**
    * A root admin's save or reset of the email settings changed the entry reminder hours (#1366):
    * each open and live contest's next reminder was worked out from the old hours.
@@ -367,6 +373,17 @@ export interface SportLeagueSeasonCreated {
   syncStart: ProviderSyncStart;
 }
 
+export interface SeasonScheduleStateChanged {
+  type: typeof DomainEventType.SEASON_SCHEDULE_STATE_CHANGED;
+  sportLeagueId: string;
+  /** The Season (`SportLeagueSeason`). */
+  sportLeagueSeasonId: string;
+  /** Null while no source had said, or once a removed fill cleared it. */
+  from: SeasonScheduleState | null;
+  to: SeasonScheduleState | null;
+  changedAt: Date;
+}
+
 export interface LeagueChampionshipYearClosed {
   type: typeof DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED;
   leagueId: string;
@@ -381,7 +398,7 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

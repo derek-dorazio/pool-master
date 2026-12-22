@@ -3,11 +3,11 @@
  * fact's value read from its owner's rows and written through the fact's own owner writer, the one
  * the admin's entry uses. A kickoff through `writeAdminGameKickoff`, a side's period scores and its
  * final score through the match results' one-side writes, a field row's ranking, seed, odds and status through the
- * field's hand writes. The reads (what each fact holds, and the settled slot a change leaves behind)
+ * field's hand writes, a Season's schedule state through its owner (#2644). The reads (what each fact holds, and the settled slot a change leaves behind)
  * are built from the repositories alone, for the Findings page's offered actions too (#3349).
  * Built once, in the composition root.
  */
-import type { SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import type { AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideFactReads, AdminOverrideFactReadsByFact, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
@@ -17,18 +17,23 @@ import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } fr
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
+import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 
 /** What the facts' reads need: the brackets, the field rows, and the slots and squares contests a change leaves settled. Repositories alone. */
 export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
+  /** A Season's own facts (whether its schedule is complete, #2644) are read from its row, many in one read. */
+  seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates'>;
 }
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, AdminOverrideFactReadDeps {
   results: Pick<MatchResultService, 'saveSidePeriodScores' | 'saveSideFinal'>;
   /** A field row's facts are written through the field's hand writes. */
   field: Pick<SportEventParticipantService, 'writeNumberValue' | 'writeStatus' | 'requireEvent'>;
+  /** A Season's schedule state is written through its one owner (#2644). */
+  seasonSchedule: Pick<SeasonScheduleStateService, 'writeByAdmin'>;
 }
 
 /** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
@@ -140,6 +145,14 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowReads(deps, numberOf('seedNumber')),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowReads(deps, numberOf('oddsToWin')),
     [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowReads(deps, (row) => row.status),
+    [AdminOverrideFact.SEASON_SCHEDULE_STATE]: {
+      readValues: async (overrides) => {
+        const states = await deps.seasons.findScheduleStates(overrides.map(({ where }) => where.sportLeagueSeasonId));
+        return new Map(overrides.map(({ id, where }) => [id, states.get(where.sportLeagueSeasonId) ?? null] as const));
+      },
+      // A Season's schedule settles nothing: contests settle on results.
+      settledSlotsOf: settlesNothing,
+    },
   };
 }
 
@@ -217,6 +230,16 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       },
       // A removed correction brings the feed's status back with the event's field sync.
       syncKinds: [ProviderSyncKind.FIELD],
+    },
+    [AdminOverrideFact.SEASON_SCHEDULE_STATE]: {
+      ...reads[AdminOverrideFact.SEASON_SCHEDULE_STATE],
+      read: async (override) => {
+        const states = await deps.seasons.findScheduleStates([override.where.sportLeagueSeasonId]);
+        return { value: states.get(override.where.sportLeagueSeasonId) ?? null, settledSlot: () => Promise.resolve(null) };
+      },
+      write: (override, value, source, at) => deps.seasonSchedule.writeByAdmin(override.where, value, source, at),
+      // A fill, in no event: its removal clears it, and the events sync's next run writes what the feed states.
+      syncKinds: [],
     },
   };
 }

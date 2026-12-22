@@ -39,8 +39,7 @@ import {
   SyncProviderChangeBlocker,
   SyncProviderChangeState,
   type AdminOverrideFact,
-  type AdminOverrideLocation,
-  type EventName,
+  type AdminOverrideNamedLocation,
   BackgroundJobStatus,
   FieldOrderBasis,
   ProviderSyncFindingSeverity,
@@ -197,9 +196,8 @@ export interface SyncProviderChangeRequest {
 export interface SyncProviderChangeOverride {
   adminOverrideId: string;
   fact: AdminOverrideFact;
-  /** Where its value is: its subject's ids and event. */
-  where: AdminOverrideLocation;
-  sportEventName: EventName;
+  /** Where its value is: its subject's ids, and its event or Season with its name. */
+  named: AdminOverrideNamedLocation;
   outcome: SyncSwitchOverrideOutcome;
   /** Whether the new provider's value agrees with it, as the newest finished re-map onto it compared them. */
   newProviderValue: SyncSwitchNewProviderValue;
@@ -483,8 +481,7 @@ export class SportLeagueService {
     const overrides = standing.map((override) => ({
       adminOverrideId: override.id,
       fact: override.fact,
-      where: override.where,
-      sportEventName: override.sportEventName,
+      named: override.named,
       outcome: syncSwitchOutcomeOf(override.kind),
       newProviderValue: newProviderValueOf(override.id),
     }));

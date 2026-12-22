@@ -240,6 +240,12 @@ Seasons is the slot's key, never the event's name. A new league, Season or forma
 therefore data (definition rows and provider mapping rows), with no constants and no code
 per league.
 
+**Whether a Season's schedule is complete is stated, never worked out** (#2644). A Season's
+slots can be made as its feed names them, so no count of slots or dates says the list is whole:
+`SportLeagueSeason.scheduleState` (COMPLETE, INCOMPLETE, or none yet) is written by a feed that
+states it, or by a root admin as a fill. A cup over every slot of the Season crowns only once it
+is COMPLETE. For now an admin may enter COMPLETE only; undo is removing the entry.
+
 **Events sit in a Season and cover its slots.** An event covers one or more slots of its
 Season; a slot is played by at most one event. Under the event, Round → Match → Game hold
 what was played, for every sport the same way: a Match is any meeting of two or more sides

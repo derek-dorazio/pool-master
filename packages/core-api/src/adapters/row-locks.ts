@@ -187,6 +187,19 @@ export class RowLocks {
   }
 
   /**
+   * The Season's row, `FOR NO KEY UPDATE` (#2644): the lock of an override subject whose feed
+   * writer writes a Season's own facts (whether its schedule is complete). A root admin's entry or
+   * override action on such a fact and the feed's write of it each take it first, so they never
+   * interleave. Taken after the sport league's row and before any event's (`architecture-rules.md`
+   * §5). `NO KEY` leaves new rows under the Season (a slot, an event) free to be inserted meanwhile.
+   * False when there is no such Season.
+   */
+  async sportLeagueSeason(sportLeagueSeasonId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_league_seasons" WHERE id = ${sportLeagueSeasonId}::uuid FOR NO KEY UPDATE`;
+    return locked.length > 0;
+  }
+
+  /**
    * The sport league's row, `FOR NO KEY UPDATE`: an edit of the profiles its Clutch Card offer reads
    * (#3520). It waits for a player-pick contest being created (`sportLeagueForClutchCardCreate`),
    * and leaves events, cups and other rows pointing at the league free to be written. Taken before

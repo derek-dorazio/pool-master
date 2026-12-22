@@ -145,6 +145,7 @@ A fact the database stores is written by one service; every other caller goes th
 | `Contest.status` | `ContestLifecycle` (`contests/contest-lifecycle.ts`) |
 | Lock time (`locksAt`, `lockSource`) on a Season slot and a Game | `LockTimeService` (`events/lock-time-service.ts`) |
 | Season slot status and dates | `SlotStatusService` (`events/slot-status-service.ts`) |
+| Whether a Season's schedule is complete (`SportLeagueSeason.scheduleState`) | `SeasonScheduleStateService` (`sport-catalog/season-schedule-state-service.ts`) |
 | Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |

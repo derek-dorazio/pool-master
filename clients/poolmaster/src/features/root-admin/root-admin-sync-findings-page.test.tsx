@@ -565,7 +565,7 @@ describe('RootAdminSyncFindingsPage', () => {
       const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
       mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }, keep] }) });
-      mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: keep, resettleQueued: null } });
+      mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, consequence: keep, resettleQueued: null } });
       renderPage();
 
       const dialog = await openFinding('finding-9');
@@ -603,8 +603,8 @@ describe('RootAdminSyncFindingsPage', () => {
       const acknowledge = { action: 'ACKNOWLEDGE_REPLACED_FILL' as const };
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [REPLACED] } });
       mocks.getAdminOverride.mockResolvedValue({ data: override({ kind: 'FILL', status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: quarters(7, 3, 14), value: quarters(3), heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], actions: [putBack, acknowledge] }) });
-      mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack, resettleQueued: null } });
-      mocks.acknowledgeAdminOverrideReplaced.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: acknowledge, resettleQueued: null } });
+      mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, consequence: putBack, resettleQueued: null } });
+      mocks.acknowledgeAdminOverrideReplaced.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, consequence: acknowledge, resettleQueued: null } });
       renderPage();
 
       await openFinding('finding-10');

@@ -67,7 +67,7 @@ const STARTS: UpcomingStartsResponse = {
 
 const BOWL_SEASON: SportLeagueSeasonDto = {
   id: 's2027', name: '2026-27', championshipYear: 2027, startsAt: '2026-08-01T00:00:00.000Z', endsAt: '2027-01-31T00:00:00.000Z',
-  isCurrent: true, providerMappings: [], slotsNeedingDates: 1,
+  isCurrent: true, providerMappings: [], slotsNeedingDates: 1, scheduleState: null,
   phases: [{
     id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'IN_PROGRESS', competitions: [{
       id: 'sc-bowls', sportLeagueCompetitionId: 'c-bowls', code: 'BOWLS', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 1,
@@ -136,7 +136,7 @@ beforeEach(() => {
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
   mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
   mocks.getAdminOverride.mockResolvedValue({ data: ENTERED_OVERRIDE });
-  mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-entered', sportEventId: 'event-1', consequence: ENTERED_OVERRIDE.adminOverride.actions[0], resettleQueued: null } });
+  mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-entered', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-entered' }, consequence: ENTERED_OVERRIDE.adminOverride.actions[0], resettleQueued: null } });
   mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [BOWL_SEASON] } });
   mocks.getSeasonSlotGames.mockResolvedValue({
     data: { slot: { seasonSlotId: 'slot-bowl', confirmable: true, editable: true, windowStartsAt: null, windowEndsAt: null, games: [], findings: [] } },
