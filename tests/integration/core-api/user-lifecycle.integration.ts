@@ -9,7 +9,7 @@
  */
 import { asWriteRoute, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, getPrisma, createTestUser } from '../helpers';
 import { hasUserDeleteDependencies } from '../../../packages/core-api/src/modules/users/user-lifecycle';
-import { LeagueIconKey, LeaguePlan, LeaguePlanChangeReason, LeagueRole, LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import { DELETABLE_USER_STATUSES, LeagueIconKey, LeaguePlan, LeaguePlanChangeReason, LeagueRole, LeagueMembershipStatus, UserStatus } from '@poolmaster/shared/domain';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { waitUntilBlockedBy } from '../contest-lock';
 import { holdMemberLock } from '../member-lock';
@@ -30,13 +30,20 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-/** The delete as the account delete route runs it: one unit of work. */
-const deleteUserCascade = (userId: string) => asWriteRoute(() => integrationAdapters().users.deleteUserCascade(userId));
+/** The delete as the account delete route runs it: one unit of work, from the statuses it may delete. */
+const deleteUserCascade = (userId: string) => asWriteRoute(() => integrationAdapters().users.deleteUserCascade(userId, DELETABLE_USER_STATUSES));
+
+/** A test user whose account has left ACTIVE, so the delete may remove it. */
+async function inactiveTestUser(lastName: string) {
+  const { user } = await createTestUser({ lastName });
+  await getPrisma().user.update({ where: { id: user.id }, data: { status: UserStatus.INACTIVE } });
+  return { user };
+}
 
 describe('UserRepository.deleteUserCascade', () => {
   it('[leaves-others] clears every dependent row and the user, keeping the invitations they sent and another user\'s tokens', async () => {
     const prisma = getPrisma();
-    const { user } = await createTestUser({ lastName: 'Cascade' });
+    const { user } = await inactiveTestUser('Cascade');
     const { user: bystander } = await createTestUser({ lastName: 'Bystander' });
     await prisma.refreshToken.create({ data: { tokenHash: hashRefreshToken(`bystander-token-${bystander.id}`), userId: bystander.id, expiresAt: new Date(Date.now() + 60_000) } });
     await prisma.passwordResetToken.create({ data: { tokenHash: `${bystander.id.replaceAll('-', '')}${'1'.repeat(32)}`, userId: bystander.id, expiresAt: new Date(Date.now() + 60_000) } });
@@ -86,7 +93,7 @@ describe('UserRepository.deleteUserCascade', () => {
 
   it('waits for a refresh under way on the account before deleting its tokens, so the two cannot deadlock', async () => {
     const prisma = getPrisma();
-    const { user } = await createTestUser({ lastName: 'MidRefresh' });
+    const { user } = await inactiveTestUser('MidRefresh');
     const token = await prisma.refreshToken.create({
       data: { tokenHash: hashRefreshToken(`mid-refresh-${user.id}`), userId: user.id, expiresAt: new Date(Date.now() + 60 * 60_000) },
     });
@@ -101,13 +108,13 @@ describe('UserRepository.deleteUserCascade', () => {
       data: { revokedAt: new Date() },
     }));
 
-    await expect(deleting).resolves.toBeUndefined();
+    await expect(deleting).resolves.toBe(true);
     await expect(prisma.user.findUnique({ where: { id: user.id } })).resolves.toBeNull();
   });
 
   it('deletes a user who changed a league\'s plan, keeping the plan change with nobody named as who made it', async () => {
     const prisma = getPrisma();
-    const { user } = await createTestUser({ lastName: 'PlanChanger' });
+    const { user } = await inactiveTestUser('PlanChanger');
     const league = await prisma.league.create({
       data: { cupName: 'Test Cup', leagueCode: `${LEAGUE_CODE_PREFIX}3`, name: 'Plan Change League', isActive: true, iconKey: LeagueIconKey.TROPHY },
     });
@@ -120,6 +127,17 @@ describe('UserRepository.deleteUserCascade', () => {
     await expect(prisma.user.findUnique({ where: { id: user.id } })).resolves.toBeNull();
     await expect(prisma.leaguePlanChange.findUnique({ where: { id: change.id } }))
       .resolves.toMatchObject({ fromPlan: LeaguePlan.PLATINUM, toPlan: LeaguePlan.FREE, changedById: null });
+  });
+
+  it('[leaves-others] answers false and writes nothing for an account that is ACTIVE again, keeping its tokens', async () => {
+    const prisma = getPrisma();
+    const { user } = await createTestUser({ lastName: 'BackActive' });
+    await prisma.refreshToken.create({ data: { tokenHash: hashRefreshToken(`back-active-${user.id}`), userId: user.id, expiresAt: new Date(Date.now() + 60_000) } });
+
+    await expect(deleteUserCascade(user.id)).resolves.toBe(false);
+
+    await expect(prisma.user.findUnique({ where: { id: user.id }, select: { status: true } })).resolves.toEqual({ status: UserStatus.ACTIVE });
+    await expect(prisma.refreshToken.count({ where: { userId: user.id } })).resolves.toBe(1);
   });
 
 });

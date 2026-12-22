@@ -31,7 +31,7 @@ import type {
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
-  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType,
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
   ProviderRowRef,
@@ -179,10 +179,12 @@ export interface UserRepository {
 
   /**
    * Deletes the user with their refresh tokens and password reset links, behind the member's
-   * row lock (#1264). The rows a league or a team holds for the user are not deleted here: the
-   * caller checks `countDeleteDependencies` first and refuses while any remain.
+   * row lock (#1264), while the account still has one of `whileStatusIn`, read behind that lock
+   * (#3048): an account another request moved out of them meanwhile is left as it is, nothing
+   * written, and the answer is false. The rows a league or a team holds for the user are not
+   * deleted here: the caller checks `countDeleteDependencies` first and refuses while any remain.
    */
-  deleteUserCascade(id: string): Promise<void>;
+  deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean>;
 }
 
 /**

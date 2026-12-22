@@ -560,6 +560,14 @@ describe('permanent delete — one operation, either caller', () => {
     expect(users.deleteUserCascade).not.toHaveBeenCalled();
   });
 
+  it('refuses with 409 ACCOUNT_STATUS_CHANGED when the delete finds the account ACTIVE again behind its lock, asking only for the deletable statuses', async () => {
+    const { service, users } = serviceFor(inactive(), { deleteUserCascade: jest.fn().mockResolvedValue(false) });
+
+    await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+    expect(users.deleteUserCascade).toHaveBeenCalledWith('user-1', ['INACTIVE', 'SUSPENDED']);
+  });
+
   it('refuses the last root admin, even though they are already inactive', async () => {
     // Belt and braces with the disable gate: a root admin who went inactive before that rule
     // existed can still reach delete, and this must not be the path that empties the

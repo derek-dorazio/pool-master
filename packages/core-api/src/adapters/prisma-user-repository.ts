@@ -213,15 +213,20 @@ export class PrismaUserRepository implements UserRepository {
     return { leagueCount, squadMembershipCount, createdSquadCount };
   }
 
-  async deleteUserCascade(id: string): Promise<void> {
+  async deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean> {
     // The member's lock before their tokens, in the order a refresh takes them (#1264): the other
     // order deadlocks with a refresh under way.
     await this.locks.member(id);
+    // Read behind the lock, which a status write also takes, so the status cannot move between
+    // this read and the delete (#3048).
+    const deletable = await this.prisma.user.count({ where: { id, status: { in: [...whileStatusIn] } } });
+    if (deletable === 0) return false;
     await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
     await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
     // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
     // accepter, so a shared join link and a still-pending email invite keep working.
     await forgettingReads(ReadMemoKey.user, () => this.prisma.user.delete({ where: { id }, select: { id: true } }));
+    return true;
   }
 }
 
