@@ -8,6 +8,7 @@ import {
   ncaaBracketGameSchema,
   ncaaBracketListSchema,
   ncaaBracketTeamSchema,
+  ncaaPlayerListSchema,
   ncaaTeamListSchema,
   ncaaTeamSchema,
   type NcaaTournamentLeague,
@@ -39,6 +40,7 @@ describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, code, p
   const contractGaps = contractGapsAgainst(spec, new Map());
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['teams.json', `/${code}/v1/teams`, ncaaTeamListSchema],
+    ['players-active.json', `/${code}/v1/players/active`, ncaaPlayerListSchema],
     ...brackets.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/bracket`, listSchema]),
     ...gamesFiles.map((file): [string, string, z.ZodType] => [file, `/${code}/v1/games`, gamesListSchema]),
   ];
@@ -59,6 +61,7 @@ describe.each(leagues)('BALLDONTLIE NCAA %s tournament', (_name, league, code, p
     [`${prefix}Bracket`, gameSchema],
     [`${prefix}BracketTeam`, ncaaBracketTeamSchema],
     [`${prefix}Team`, ncaaTeamSchema],
+    [`${prefix}Player`, ncaaPlayerListSchema.shape.data.element],
     [`${prefix}Game`, gamesGameSchema],
     ['Pagination', balldontliePaginationSchema],
   ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {

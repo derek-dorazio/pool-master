@@ -6,7 +6,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, seasonSlotDueAt, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, seasonSlotDueAt, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
@@ -312,19 +312,31 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       ...seasonSlotNotDueWhere(input.now, await dayOnlySlotsDueInBand(this.prisma, input.now)),
       eventSlot: { is: { sportEvent: syncedEventOf(input.leagues) } },
     };
+    // Each league's earliest stored start of each precision: the timed and the day-only slot that
+    // could be due first. Which is first is decided by when each is due in its league's zone (#3537).
     const firsts = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
-      by: ['sportLeagueId'],
+      by: ['sportLeagueId', 'startsAtPrecision'],
       where: unstarted,
       _min: { startsAt: true },
     });
-    const nextStarts = firsts.flatMap((first) => (first._min.startsAt === null ? [] : [{ sportLeagueId: first.sportLeagueId, startsAt: first._min.startsAt }]));
-    if (nextStarts.length === 0) return [];
+    const candidates = firsts.flatMap((first) => (first._min.startsAt === null
+      ? []
+      : [{ sportLeagueId: first.sportLeagueId, startsAtPrecision: first.startsAtPrecision, startsAt: first._min.startsAt }]));
+    if (candidates.length === 0) return [];
+    // One statement, the slots joined to their event and their league's time zone.
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { AND: [unstarted, { OR: nextStarts }] },
-      select: { sportLeagueId: true, startsAt: true, eventSlot: { select: { sportEventId: true } } },
+      relationLoadStrategy: 'join',
+      where: { AND: [unstarted, { OR: candidates }] },
+      select: {
+        sportLeagueId: true,
+        startsAt: true,
+        startsAtPrecision: true,
+        eventSlot: { select: { sportEventId: true } },
+        season: { select: { sportLeague: { select: { timeZone: true } } } },
+      },
       orderBy: [{ sportLeagueId: 'asc' }, { id: 'asc' }],
     });
-    return rows.flatMap((row) => (row.startsAt === null || row.eventSlot === null
+    return slotsDueFirstByLeague(rows, (row) => row.season.sportLeague.timeZone).flatMap((row) => (row.startsAt === null || row.eventSlot === null
       ? []
       : [{ sportLeagueId: row.sportLeagueId, startsAt: row.startsAt, sportEventId: row.eventSlot.sportEventId }]));
   }
