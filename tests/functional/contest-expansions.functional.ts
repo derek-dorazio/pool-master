@@ -7,6 +7,7 @@ import {
   getContest,
   getContestExpansion,
   grantContestExpansion,
+  inactivateLeague,
   listLeaguePayments,
   listUserPayments,
   updateLeaguePlan,
@@ -134,7 +135,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const { commissioner, league, contestId } = await freeContest('Closed Doors');
     const admin = await buildRegisteredUser({ displayName: 'Door Opener' });
     await promoteToRootAdmin(admin);
-    await getFunctionalPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
+    await inactivateLeague({ client: commissioner.client, path: { id: league.id } });
     const path = { id: league.id, contestId };
 
     const refused = await expandContest({ throwOnError: false, client: commissioner.client, path, body: { entriesPerContest: 50 } });

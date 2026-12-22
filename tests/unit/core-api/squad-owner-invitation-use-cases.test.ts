@@ -4,6 +4,7 @@ import { MemberJoinedAtOnceJobPayloadSchema } from '../../../packages/core-api/s
 import { expect } from '@jest/globals';
 import {
   BackgroundJobType,
+  LeagueStatus,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -900,7 +901,7 @@ describe('SquadOwnerInvitationService — who may accept, and inactive leagues',
     const setup = leagueWithTwoTeams();
     const coOwner = setup.world.addUser();
     setup.world.addMember({ league: setup.league, user: coOwner, squadId: setup.ownerSquad.id });
-    setup.world.tables.leagues.patch(setup.league.id, { isActive: false });
+    setup.world.tables.leagues.patch(setup.league.id, { status: LeagueStatus.INACTIVE });
 
     await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
@@ -922,7 +923,7 @@ describe('SquadOwnerInvitationService — who may accept, and inactive leagues',
   it('refuses registering or accepting into an inactive league with LEAGUE_INACTIVE', async () => {
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { email: 'newcomer@example.com' });
-    setup.world.tables.leagues.patch(setup.league.id, { isActive: false });
+    setup.world.tables.leagues.patch(setup.league.id, { status: LeagueStatus.INACTIVE });
     const newcomer = setup.world.addUser({ email: 'newcomer@example.com' });
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))

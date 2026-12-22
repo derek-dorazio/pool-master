@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { LeagueRole, PlanCap, PlanFeature } from '@poolmaster/contract';
+import { LeagueRole, PlanCap, PlanFeature, LeagueStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import {
   formatDateDisplay,
@@ -103,7 +103,7 @@ export function LeagueSettingsPage() {
     return null;
   }
 
-  const isInactive = !league.isActive;
+  const isInactive = league.status !== LeagueStatus.ACTIVE;
   // An inactive league is read-only, so its Edit never opens, even from an old link.
   const isEditingGeneral = !isInactive && searchParams.get(LEAGUE_SETTINGS_EDIT_PARAM) === 'general';
   const closeGeneralEdit = () => {

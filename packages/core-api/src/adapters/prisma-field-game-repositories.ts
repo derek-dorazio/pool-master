@@ -9,8 +9,8 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isTestEvent } from '@poolmaster/shared/domain';
-import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
+import { AdminOverrideFact, AdminOverrideStatus, HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isTestEvent } from '@poolmaster/shared/domain';
+import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -218,7 +218,12 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
   return { rounds: resolved, testEvent: event !== undefined && isTestEvent(event.slots.map(({ seasonSlot }) => seasonSlot)) };
 }
 
-/** Every round's new sides, then its named side results deleted and inserted again: three statements at most. */
+/**
+ * Every round's new sides, then its named side results deleted and inserted again, except a side result
+ * an override holds (#3500): its key refuses the delete, so it is written in place, its score left as
+ * stored while a final-score override stands on it. Three statements with none held; with any, one
+ * read of the held rows and one more per held row.
+ */
 async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyArray<{ match: FieldMatch; game: FieldGameWrite }>, now: Date): Promise<void> {
   const added: Prisma.SportEventRoundMatchSideCreateManyInput[] = [];
   const results = rounds.flatMap(({ match, game }) => {
@@ -232,19 +237,42 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
   });
   if (results.length === 0) return;
   if (added.length > 0) await tx.sportEventRoundMatchSide.createMany({ data: added });
-  await tx.sportEventRoundMatchGameSideResult.deleteMany({
-    where: { sportEventRoundMatchGameId: { in: rounds.map(({ match }) => match.gameId) }, sportEventRoundMatchSideId: { in: results.map((result) => result.sideId) } },
-  });
-  await createSideResults(tx, results.map(({ match, side, sideId }) => ({
-    sportEventRoundMatchId: match.id,
-    sportEventRoundMatchGameId: match.gameId,
-    sportEventRoundMatchSideId: sideId,
-    homeAway: HomeAway.NONE,
+  const named: Prisma.SportEventRoundMatchGameSideResultWhereInput = {
+    sportEventRoundMatchGameId: { in: rounds.map(({ match }) => match.gameId) },
+    sportEventRoundMatchSideId: { in: results.map((result) => result.sideId) },
+  };
+  // Free side results go; one an override holds stays, as its key refuses the delete (#3500).
+  await tx.sportEventRoundMatchGameSideResult.deleteMany({ where: { ...named, adminOverrides: { none: {} } } });
+  const columnsOf = (side: FieldGameWrite['sides'][number]) => ({
     score: side.score,
     scoreToPar: side.scoreToPar,
     periodsCompleted: side.periodsCompleted,
     position: side.position,
     startPosition: side.startPosition,
     status: side.status,
+  });
+  // Every named side result inserted again; a held one is still there, so its insert is skipped and it is written in place below.
+  const inserted = await createMissingSideResults(tx, results.map(({ match, side, sideId }) => ({
+    sportEventRoundMatchId: match.id,
+    sportEventRoundMatchGameId: match.gameId,
+    sportEventRoundMatchSideId: sideId,
+    homeAway: HomeAway.NONE,
+    ...columnsOf(side),
   })));
+  if (inserted.length === results.length) return;
+  const insertedSides = new Set(inserted.map((row) => row.sportEventRoundMatchSideId));
+  const heldResults = results.filter((result) => !insertedSides.has(result.sideId));
+  const held = await tx.sportEventRoundMatchGameSideResult.findMany({
+    where: { sportEventRoundMatchGameId: { in: heldResults.map(({ match }) => match.gameId) }, sportEventRoundMatchSideId: { in: heldResults.map((result) => result.sideId) } },
+    select: { id: true, sportEventRoundMatchSideId: true, adminOverrides: { where: { fact: AdminOverrideFact.GAME_SIDE_SCORE, status: { not: AdminOverrideStatus.CLOSED } }, select: { id: true } } },
+  });
+  // A field round's match has one Game, so a side has one result in it: the side's id is the key.
+  const heldBySide = new Map(held.map((row) => [row.sportEventRoundMatchSideId, row]));
+  for (const result of heldResults) {
+    const row = heldBySide.get(result.sideId);
+    if (row === undefined) continue;
+    const { score, ...rest } = columnsOf(result.side);
+    // A side result an override holds, a few at most, each written in place.
+    await updateSideResult(tx, row.id, row.adminOverrides.length > 0 ? rest : { score, ...rest });
+  }
 }

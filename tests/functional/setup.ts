@@ -6,6 +6,7 @@ import { separateRelationLoads } from '../../packages/core-api/src/core/relation
 import { createClient, createConfig, type Client } from '@poolmaster/contract/sdk';
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
+import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 const FUNCTIONAL_TEST_EMAIL_DOMAIN = '@functional.test';
 
 const FunctionalServerStateSchema = z.object({
@@ -412,11 +413,9 @@ async function cleanupSportEventParticipantArtifacts(
   });
   // Matches name field rows and each other with RESTRICT foreign keys, so the whole bracket of
   // an event goes before its teams.
-  await database.sportEventRoundMatch.deleteMany({
-    where: {
-      sportEvent: {
-        sportEventParticipants: { some: { id: { in: sportEventParticipantIds } } },
-      },
+  await deleteMatchesAndOverrides(database, {
+    sportEvent: {
+      sportEventParticipants: { some: { id: { in: sportEventParticipantIds } } },
     },
   });
   await database.sportEventParticipantStanding.deleteMany({

@@ -1,7 +1,7 @@
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import {
+import { LeagueStatus,
   ContestOpening,
   ContestOpeningReason,
   type ContestCoveredSlot,
@@ -153,7 +153,7 @@ function createContestRepo(): ContestRepository {
     findById: jest.fn().mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
-      leagueIsActive: true,
+      leagueStatus: LeagueStatus.ACTIVE,
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
       coveredSeasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
@@ -174,7 +174,7 @@ function createContestRepo(): ContestRepository {
         id: 'contest-1',
         ...contest,
         status: ContestStatus.DRAFT,
-        leagueIsActive: true,
+        leagueStatus: LeagueStatus.ACTIVE,
         contestFormat: contestFormatForContestType(contest.contestType),
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
         coveredSeasonSlotIds: [...seasonSlotIds],
@@ -819,7 +819,7 @@ describe('ContestManagementService', () => {
         templateId: templateIdFor('TIERED'),
         id: 'contest-1',
         leagueId: options?.leagueId ?? 'league-1',
-        leagueIsActive: options?.leagueIsActive ?? true,
+        leagueStatus: (options?.leagueIsActive ?? true) ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE,
         sportEventIds: options?.sportEventIds ?? ['11111111-1111-1111-1111-111111111111'],
         name: 'Contest 1',
         status: options?.status ?? ContestStatus.DRAFT,
@@ -2173,7 +2173,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
-      leagueIsActive: true,
+      leagueStatus: LeagueStatus.ACTIVE,
       sportEventIds: [BUDGET_EVENT_ID],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
@@ -2264,7 +2264,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
-      leagueIsActive: true,
+      leagueStatus: LeagueStatus.ACTIVE,
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
@@ -2661,7 +2661,7 @@ describe('ContestManagementService — a contest of several events', () => {
       const contest = {
         id: 'contest-1',
         leagueId: 'league-1',
-        leagueIsActive: true,
+        leagueStatus: LeagueStatus.ACTIVE,
         sportEventIds: [MASTERS],
         name: 'Majors Pool',
         status: ContestStatus.DRAFT,

@@ -182,6 +182,11 @@ enum PrismaSquadStatus {
   INACTIVE
 }
 
+enum PrismaLeagueStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum PrismaLeagueInviteType {
   EMAIL
   LINK
@@ -1147,9 +1152,12 @@ model League {
   name                            String
   /// Source: MEMBER (commissioner). Write: UPDATED.
   description                     String?
-  /// False once a commissioner inactivates it, the step before a permanent delete.
+  /// INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent
+  /// delete; ACTIVE again when one activates it. Only an INACTIVE league is deleted, which the
+  /// delete checks behind the league's row lock (#3024). Moves: `LEAGUE_STATUS_MOVES`, written only
+  /// by `PrismaLeagueRepository`.
   /// Source: MEMBER (commissioner) | ADMIN. Write: UPDATED.
-  isActive                        Boolean                   @default(true) @map("is_active")
+  status                          PrismaLeagueStatus        @default(ACTIVE)
   /// Source: MEMBER (commissioner). Write: UPDATED.
   iconKey                         PrismaLeagueIconKey       @default(TROPHY) @map("icon_key")
   /// The points profile every open cup and the open championship year score with (#2035): a
@@ -7458,8 +7466,10 @@ model AdminOverride {
   createdAt                            DateTime                        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                            DateTime                        @updatedAt @map("updated_at") @db.Timestamptz
 
-  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
-  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
+  /// Restrict (#3500): a bracket reload keeps a match whose Game or side result an override holds, and a deliberate delete removes the overrides first.
+  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Restrict)
+  /// Restrict (#3500), as `game`.
+  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Restrict, map: "admin_overrides_side_result_fkey")
   /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
   fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)

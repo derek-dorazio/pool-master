@@ -15,7 +15,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
-import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
+import { isActiveLeague, LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
 
 export interface LeagueSetupGuideStep {
@@ -80,7 +80,7 @@ function contestStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
 /** The guide from the league's facts: its steps in the order it lists them, and whether it shows. */
 function workOutSetupGuide(facts: LeagueSetupFacts): LeagueSetupGuide {
   const steps = [inviteStep(facts), favoritesStep(facts), championshipsStep(facts), settingsStep(facts), contestStep(facts)];
-  const isShown = facts.isActive && facts.dismissedAt === null && steps.some((step) => !step.isDone);
+  const isShown = isActiveLeague(facts) && facts.dismissedAt === null && steps.some((step) => !step.isDone);
   return { isShown, steps };
 }
 
@@ -120,7 +120,7 @@ export class LeagueSetupGuideService {
 
   private async writableFactsOf(leagueId: string): Promise<LeagueSetupFacts> {
     const facts = await this.factsOf(leagueId);
-    if (!facts.isActive) {
+    if (!isActiveLeague(facts)) {
       this.deps.logger?.warn({ action: 'league.setupGuide.inactive', data: { leagueId } }, 'Refused a setup guide change on an inactive league');
       throw new LeagueOperationError('Inactive leagues are read-only outside lifecycle actions', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
     }

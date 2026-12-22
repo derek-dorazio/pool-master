@@ -9,7 +9,7 @@ export function toCustomerLeagueDto(league: CustomerLeague): CustomerLeagueDto {
     id: league.id,
     leagueCode: league.leagueCode,
     name: league.name,
-    isActive: league.isActive,
+    status: league.status,
     plan: league.plan,
     commissioners: league.commissioners.map((commissioner) => ({
       id: commissioner.userId,

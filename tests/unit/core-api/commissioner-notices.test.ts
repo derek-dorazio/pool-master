@@ -6,7 +6,7 @@
  */
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import type { CurrentSeasonSlot } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   BackgroundJobStatus,
   BackgroundJobType,
   ContestOpening,
@@ -312,7 +312,7 @@ describe('CommissionerNotices', () => {
     it("tells every active commissioner of every active league once, each league its own, 10 days before an event that is still a draft, with the ways to play it linking to the league's contest types page", async () => {
       const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
       const family = world.addLeague({ name: 'Family League' });
-      const closed = world.addLeague({ isActive: false });
+      const closed = world.addLeague({ status: LeagueStatus.INACTIVE });
       const casey = person(office.id, 'Casey');
       world.addMember(family.id, casey.id, { role: LeagueRole.COMMISSIONER });
       const jordan = person(family.id, 'Jordan');
@@ -958,7 +958,7 @@ describe('CommissionerNotices', () => {
       await expect(service.sendNotice(expectDefined(notice), NOW)).resolves.toMatchObject({ changedCount: 1 });
       await expect(service.sendNotice(expectDefined(notice), NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
       await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
-      office.isActive = false;
+      office.status = LeagueStatus.INACTIVE;
       await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
       expect(sent('EVENT_COMING_UP')).toHaveLength(1);

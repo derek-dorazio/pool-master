@@ -148,6 +148,8 @@ export type {
   MatchSideFill,
   MatchSideTeam,
   MatchSideWrite,
+  HeldBracket,
+  KeptBracketMatch,
   MatchStatusWrite,
   GameIdScope,
   ProviderMappedGame,

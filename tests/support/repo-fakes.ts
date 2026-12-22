@@ -89,7 +89,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
@@ -253,10 +253,10 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findActive: many(),
     findByUser: many(),
     create: echoCreate('league'),
-    deleteLeagueCascade: nothing(),
+    deleteLeagueCascade: jest.fn().mockResolvedValue(true),
     replaceDetails: echoUpdate(),
-    inactivate: echoChange(() => ({ isActive: false })),
-    activate: echoChange(() => ({ isActive: true })),
+    inactivate: echoChange(() => ({ status: LeagueStatus.INACTIVE })),
+    activate: echoChange(() => ({ status: LeagueStatus.ACTIVE })),
     changePlan: jest.fn().mockImplementation(async (id: string, change: { toPlan: string }) => ({ id, plan: change.toPlan })),
     extendPlanRenewal: jest.fn().mockImplementation(async (id: string, change: { renewsAt: Date }) => ({ id, planRenewsAt: change.renewsAt })),
     extendRunningPlanRenewals: jest.fn().mockResolvedValue(0),

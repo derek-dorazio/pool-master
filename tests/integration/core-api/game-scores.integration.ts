@@ -157,7 +157,7 @@ function neutralSides(sideOne: string | null, sideTwo: string | null) {
   return [
     { sideNumber: 1, sportEventParticipantId: sideOne, homeAway: HomeAway.NONE },
     { sideNumber: 2, sportEventParticipantId: sideTwo, homeAway: HomeAway.NONE },
-  ];
+  ] as const;
 }
 
 /** The event's matches read in home and away: side 2 the home side, side 1 the away side, as the sync places them. */
@@ -2080,6 +2080,22 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect((await overrides().standingOverridesForGames([first.id, second.id], [AdminOverrideFact.GAME_KICKOFF])).map((each) => each.id).sort()).toEqual([kickoff.id, elsewhere.id].sort());
     await expect(overrides().standingOverridesForGames([], both)).resolves.toEqual([]);
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
+  });
+
+  it('overridesOnGames reads every override on the Games asked, by its Game or by a side result of it, closed ones included and other Games\' left out, in two statements (#3500)', async () => {
+    const { admin, first, second } = await gamesWithSides();
+    const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
+    const periods = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
+    const closed = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
+    await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
+    await overrides().open(entryBy(admin.id, kickoffOf(second.id), AdminOverrideKind.FILL));
+
+    const { result, statements } = await recordStatements(() => overrides().overridesOnGames([first.id]));
+
+    // One read by the Game's key, one by its side results': each by its own index.
+    expect(statements).toHaveLength(2);
+    expect(result.map((each) => each.id).sort()).toEqual([kickoff.id, periods.id, closed.id].sort());
+    await expect(overrides().overridesOnGames([])).resolves.toEqual([]);
   });
 
   it('standingOverridesOfLeague reads the standing overrides of the facts asked on the Games of the league\'s events, each with its event and the event name, leaving out closed rows, other facts and another league\'s (#3288)', async () => {

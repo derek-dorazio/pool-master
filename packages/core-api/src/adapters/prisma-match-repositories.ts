@@ -17,6 +17,7 @@ import type {
   GameSideScoreWrite,
   MatchResultApply,
   MatchSideTeam,
+  MatchSideWrite,
   MatchStatusWrite,
   ProviderMappedGame,
   SportEventRoundMatchGameRepository,
@@ -25,9 +26,11 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   FeedBracketWrite,
+  HeldBracket,
+  KeptBracketMatch,
 } from '@poolmaster/shared/db';
 import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
-import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateSideResult, updateSideResultsWhere } from './match-status';
+import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
@@ -109,14 +112,52 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return slots;
   }
 
-  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    const inserts = await this.matchInserts(sportEventId, matches);
+  /**
+   * A fixed number of statements, and a few more for each match `held` keeps (#3500): its row, its
+   * two sides, its Game 1 and its two side results written in place, and its links once the new
+   * matches they name are written. The row id of a match is not stable across reloads unless
+   * `held` keeps it.
+   */
+  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = [], held: HeldBracket = NOTHING_HELD): Promise<void> {
+    const kept = new Map(held.kept.map((each) => [each.id, each]));
+    const writes: readonly SportEventRoundMatchWrite[] = 'providerCode' in matches ? matches.matches : matches;
+    const keptWrites = writes.flatMap((write) => {
+      const keep = kept.get(write.id);
+      return keep === undefined ? [] : [{ write, keep }];
+    });
+    const fresh = 'providerCode' in matches ? { ...matches, matches: matches.matches.filter((match) => !kept.has(match.id)) } : matches.filter((match) => !kept.has(match.id));
+    const [inserts, roundIdOf] = await Promise.all([this.matchInserts(sportEventId, fresh), keptWrites.length === 0 ? Promise.resolve(null) : this.roundIdsOf(sportEventId)]);
+    const keptIds = [...kept.keys()];
+    const linked = keptWrites.filter(({ write }) => write.advancesToMatchId !== null || write.loserAdvancesToMatchId !== null);
     await this.prisma.$transaction([
-      // The event's head-to-head matches; a FIELD match keeps its side results.
-      this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId, NOT: FIELD_MATCH_WHERE } }),
+      // A kept match lets go of the matches it named, which may be removed or renumbered below.
+      ...(keptIds.length === 0 ? [] : [updateMatchesWhere(this.prisma, { id: { in: keptIds } }, NO_LINKS)]),
+      // The overrides of a held match the reload no longer names, removed as a named step: their keys refuse the delete.
+      ...(held.droppedOverrideIds.length === 0 ? [] : [this.prisma.adminOverride.deleteMany({ where: { id: { in: [...held.droppedOverrideIds] } } })]),
+      // A slot whose tiebreaker Game goes: its game and who chose it cleared together, so the rule chooses again from a clean row.
+      ...(held.droppedTiebreakerSlotIds.length === 0 ? [] : [this.prisma.sportEventSlot.updateMany({
+        where: { id: { in: [...held.droppedTiebreakerSlotIds] } },
+        data: { tiebreakerGameId: null, tiebreakerGameChosenAt: null, tiebreakerGameChosenByUserId: null },
+      })]),
+      // The event's other head-to-head matches; a FIELD match keeps its side results.
+      this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId, NOT: FIELD_MATCH_WHERE, id: { notIn: keptIds } } }),
+      // A held match, a few at most, each written in place.
+      ...keptWrites.flatMap(({ write, keep }) => keptMatchWrites(this.prisma, write, keep, roundIdOf)),
       ...inserts,
+      // A held match's links, once the matches they name are written.
+      ...linked.map(({ write }) => updateMatch(this.prisma, write.id, linksOf(write))),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
     ]);
+  }
+
+  /** The event's round ids by number, for a match written in place. */
+  private async roundIdsOf(sportEventId: string): Promise<(roundNumber: number) => string> {
+    const rounds = await this.prisma.sportEventRound.findMany({ where: { sportEventId }, select: { id: true, roundNumber: true } });
+    return (roundNumber) => {
+      const round = rounds.find((each) => each.roundNumber === roundNumber);
+      if (round === undefined) throw new Error(`Sport event ${sportEventId} has no round ${roundNumber}`);
+      return round.id;
+    };
   }
 
   async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
@@ -557,4 +598,49 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     // On the (event, status) index: each event's Games in play, as the sync tick reads them.
     await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt, await dayOnlyGamesDueForScoresInBand(this.prisma, receivedAt, { sportEventIds: [...sportEventIds] })) }, { lastProviderNotificationAt: receivedAt });
   }
+}
+
+/** A match that names no match after it. */
+const NO_LINKS = { advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null } as const satisfies MatchColumns;
+
+/** The matches a bracket write sends its winner and loser on to. */
+function linksOf(write: SportEventRoundMatchWrite): MatchColumns {
+  return { advancesToMatchId: write.advancesToMatchId, advancesToSideNumber: write.advancesToSideNumber, loserAdvancesToMatchId: write.loserAdvancesToMatchId, loserAdvancesToSideNumber: write.loserAdvancesToSideNumber };
+}
+
+/** A load that holds no match: every match is deleted and inserted again. */
+const NOTHING_HELD: HeldBracket = { kept: [], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] };
+
+/** A kept match's side, written in place: its team, left alone when unchanged (so its time set stays). */
+function keptSideWrite(db: Db, matchId: string, side: MatchSideWrite) {
+  return db.sportEventRoundMatchSide.updateMany({
+    where: { sportEventRoundMatchId: matchId, sideNumber: side.sideNumber, ...otherTeamThan(side.sportEventParticipantId) },
+    data: { sportEventParticipantId: side.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === null ? null : side.teamSetAt ?? null },
+  });
+}
+
+/**
+ * A kept match written in place by its reload write (#3500), links aside: its round, number, seed
+ * group and kickoff, each side's team (a side keeping its team keeps its time), and its Game 1's
+ * site and kickoff with its lock. A kickoff an override stands on stays as stored.
+ */
+function keptMatchWrites(db: Db, write: SportEventRoundMatchWrite, keep: KeptBracketMatch, roundIdOf: ((roundNumber: number) => string) | null) {
+  if (roundIdOf === null) throw new Error(`Bracket match ${write.id} is kept with no rounds read.`);
+  const kickoff = keep.keepsKickoff ? {} : { scheduledDate: write.scheduledDate, scheduledDatePrecision: write.scheduledDatePrecision };
+  // A match has exactly two sides: each is one named statement.
+  const [side1, side2] = write.sides;
+  const homeAwayOf = (side: MatchSideWrite) => updateSideResultsWhere(db, { sportEventRoundMatchGameId: keep.gameOneId, side: { sideNumber: side.sideNumber } }, { homeAway: side.homeAway });
+  return [
+    updateMatch(db, write.id, { sportEventRoundId: roundIdOf(write.roundNumber), matchNumber: write.matchNumber, seedGroupId: write.seedGroupId, ...kickoff }),
+    // A side whose team changes is emptied first, so a team moving to the other side never meets itself there (one team per match).
+    db.sportEventRoundMatchSide.updateMany({
+      where: { sportEventRoundMatchId: write.id, OR: [{ sideNumber: side1.sideNumber, ...otherTeamThan(side1.sportEventParticipantId) }, { sideNumber: side2.sideNumber, ...otherTeamThan(side2.sportEventParticipantId) }] },
+      data: { sportEventParticipantId: null, teamSetAt: null },
+    }),
+    keptSideWrite(db, write.id, side1),
+    keptSideWrite(db, write.id, side2),
+    updateGame(db, keep.gameOneId, { isNeutralSite: write.isNeutralSite, ...kickoff, ...(keep.keepsKickoff ? {} : (write.gameOneLock ?? { locksAt: null, lockSource: null })) }),
+    homeAwayOf(side1),
+    homeAwayOf(side2),
+  ];
 }

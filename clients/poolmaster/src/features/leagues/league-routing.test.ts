@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContestStatus } from '@poolmaster/contract';
+import { ContestStatus, LeagueStatus } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
 import {
   buildContestBreadcrumb,
@@ -27,7 +27,7 @@ const leagues: LeagueDto[] = [
     id: 'league-inactive-member',
     leagueCode: 'INACTIVE1',
     name: 'Inactive Member League',
-    isActive: false,
+    status: LeagueStatus.INACTIVE,
     memberCount: 10,
     activeContestCount: 0,
     createdAt: '2026-04-09T12:00:00.000Z',
@@ -36,7 +36,7 @@ const leagues: LeagueDto[] = [
     id: 'league-inactive-commissioner',
     leagueCode: 'COMMOFF1',
     name: 'Inactive Commissioner League',
-    isActive: false,
+    status: LeagueStatus.INACTIVE,
     memberCount: 8,
     activeContestCount: 0,
     createdAt: '2026-04-11T12:00:00.000Z',

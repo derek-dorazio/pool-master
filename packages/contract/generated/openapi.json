@@ -9112,9 +9112,13 @@
               "null"
             ]
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the league is currently active for normal write interactions."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
           },
           "iconKey": {
             "type": "string",
@@ -9328,7 +9332,7 @@
           "id",
           "leagueCode",
           "name",
-          "isActive",
+          "status",
           "iconKey",
           "memberCount",
           "activeContestCount",
@@ -9669,9 +9673,13 @@
                   "null"
                 ]
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the league is currently active for normal write interactions."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
               },
               "iconKey": {
                 "type": "string",
@@ -9885,7 +9893,7 @@
               "id",
               "leagueCode",
               "name",
-              "isActive",
+              "status",
               "iconKey",
               "memberCount",
               "activeContestCount",
@@ -9935,9 +9943,13 @@
                   "null"
                 ]
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the league is currently active for normal write interactions."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
               },
               "iconKey": {
                 "type": "string",
@@ -10151,7 +10163,7 @@
               "id",
               "leagueCode",
               "name",
-              "isActive",
+              "status",
               "iconKey",
               "memberCount",
               "activeContestCount",
@@ -10392,9 +10404,13 @@
                     "null"
                   ]
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "Whether the league is currently active for normal write interactions."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
                 },
                 "iconKey": {
                   "type": "string",
@@ -10608,7 +10624,7 @@
                 "id",
                 "leagueCode",
                 "name",
-                "isActive",
+                "status",
                 "iconKey",
                 "memberCount",
                 "activeContestCount",
@@ -119941,9 +119957,13 @@
           "name": {
             "type": "string"
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "False for a league a root admin inactivated: read-only outside its lifecycle actions."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
           },
           "plan": {
             "type": "string",
@@ -120008,7 +120028,7 @@
           "id",
           "leagueCode",
           "name",
-          "isActive",
+          "status",
           "plan",
           "commissioners",
           "memberCount",
@@ -120038,9 +120058,13 @@
                 "name": {
                   "type": "string"
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "False for a league a root admin inactivated: read-only outside its lifecycle actions."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
                 },
                 "plan": {
                   "type": "string",
@@ -120105,7 +120129,7 @@
                 "id",
                 "leagueCode",
                 "name",
-                "isActive",
+                "status",
                 "plan",
                 "commissioners",
                 "memberCount",

@@ -522,6 +522,72 @@ describe('Provider game slate (#1728)', () => {
     });
   });
 
+  describe('a draft week\'s reload over a Game an override holds (#3500)', () => {
+    const day = new Date('2026-11-15T00:00:00.000Z');
+    const entered = new Date(KICKOFF.getTime() + HOUR);
+
+    /** A draft week of two games, the first sent with its day only and given a kickoff by a root admin. */
+    async function heldDraftWeek() {
+      const { event, externalId, game } = await syncedWeek();
+      const { providerGames } = integrationSportEventServices();
+      const admin = await createTestUser({ isRootAdmin: true });
+      const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
+      const other = game('g2', 'Packers', 'Vikings', 3);
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      await sync([untimed, other]);
+      /** The Game the feed's id names, with its match's kickoff, as the week's screens read it. */
+      const gameOf = async (externalGameId: string) => {
+        const row = await getPrisma().sportEventRoundMatchGame.findFirst({
+          where: { sportEventId: event.id, providerMappings: { some: { externalId: externalGameId } } },
+          select: { id: true, match: { select: { scheduledDate: true } } },
+        });
+        return row === null ? null : { id: row.id, scheduledDate: row.match.scheduledDate };
+      };
+      const held = expectDefined(await gameOf('g1'));
+      const entry = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${held.id}/kickoff`, headers: admin.headers, payload: { kickoff: entered.toISOString(), note: 'The league published it.' } });
+      expect(entry.statusCode).toBe(200);
+      expect(await gameOf('g1')).toEqual({ id: held.id, scheduledDate: entered });
+      const overrides = async () => (await getPrisma().adminOverride.findMany({
+        where: { fact: AdminOverrideFact.GAME_KICKOFF, enteredByUserId: admin.user.id },
+        select: { sportEventRoundMatchGameId: true, kind: true, status: true, closeReason: true },
+      })).map((row) => [row.sportEventRoundMatchGameId, row.kind, row.status, row.closeReason]);
+      const overrideFindings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, adminOverrideId: { not: null } }, select: { kind: true, seenCount: true } });
+      return { event, game, untimed, other, sync, gameOf, held, overrides, overrideFindings };
+    }
+
+    it('keeps the held Game, its id and the admin\'s kickoff through a reload that replaces the week while the feed still sends the day only, and the override stands', async () => {
+      const { event, untimed, sync, gameOf, held, overrides, overrideFindings } = await heldDraftWeek();
+
+      // The feed no longer lists the other game, so the reload replaces the week's bracket.
+      await sync([untimed]);
+
+      expect(await gameOf('g1')).toEqual({ id: held.id, scheduledDate: entered });
+      expect(await overrides()).toEqual([[held.id, 'FILL', 'OPEN', null]]);
+      expect(await overrideFindings()).toEqual([]);
+      expect(await matchesOf(event.id)).toHaveLength(1);
+    });
+
+    it('takes the reloaded feed\'s different timed kickoff on the held Game in place: the fill closes as fed and ADMIN_FILL_REPLACED is raised once', async () => {
+      const { game, sync, gameOf, held, overrides, overrideFindings } = await heldDraftWeek();
+
+      await sync([game('g1', 'Bears', 'Lions', 0)]);
+
+      expect(await gameOf('g1')).toEqual({ id: held.id, scheduledDate: KICKOFF });
+      expect(await overrides()).toEqual([[held.id, 'FILL', 'CLOSED', 'FEED_STATED']]);
+      expect(await overrideFindings()).toEqual([{ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, seenCount: 1 }]);
+    });
+
+    it('removes the override of a held Game the reloaded feed no longer lists, with the Game, and the run records the Game as removed', async () => {
+      const { other, sync, gameOf, held } = await heldDraftWeek();
+
+      const dropped = await sync([other]);
+
+      expect(await gameOf('g1')).toBeNull();
+      await expect(getPrisma().adminOverride.count({ where: { sportEventRoundMatchGameId: held.id } })).resolves.toBe(0);
+      expect(dropped.writeDiagnostics.rows.map(({ disposition, externalId }) => [disposition, externalId])).toEqual(expect.arrayContaining([[SyncWriteDisposition.DELETED, 'g1']]));
+    });
+  });
+
   it('loads a week whose feed also lists a game before its teams are known, writing nothing for that game in a round of several matches (#3252)', async () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();

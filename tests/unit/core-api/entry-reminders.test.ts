@@ -5,7 +5,7 @@
  */
 import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   BackgroundJobType,
   BackgroundJobStatus,
   ContestEntryStatus,
@@ -258,7 +258,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
   });
 
   it('reminds nobody in an inactive league, which is read-only, and reminds again at the next time once the league is active', async () => {
-    const league = world.addLeague({ isActive: false });
+    const league = world.addLeague({ status: LeagueStatus.INACTIVE });
     const event = world.addSportEvent({ startDate: CLOSES_AT });
     const contest = contestWithRules(league.id, { sportEventIds: [event.id] });
     const nora = member(league.id, 'Nora');
@@ -267,7 +267,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     await sweep(service, before(CLOSES_AT, 48, 3));
     expect(outbox.rows).toEqual([]);
 
-    world.contests.set(contest.id, { ...contest, leagueIsActive: true });
+    world.contests.set(contest.id, { ...contest, leagueStatus: LeagueStatus.ACTIVE });
     await sweep(service, before(CLOSES_AT, 24, 3));
     expect(remindedUserIds()).toEqual([nora.user.id]);
   });

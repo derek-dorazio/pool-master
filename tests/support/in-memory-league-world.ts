@@ -51,7 +51,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { type BackgroundJobRequest, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS, isActiveSquad } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS, isActiveSquad } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -253,6 +253,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     // The points profile starts Standard and the championship counts all contests, the Hall of Lame shown, the plan PREMIUM renewing in six
     // months and no sport league muted, as the database defaults have them.
     create: async (row) => leagues.insert({
+      status: LEAGUE_INITIAL_STATUS,
       platformPointsProfileId: STANDARD_PROFILE.id,
       platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
       hallOfLameVisible: true,
@@ -264,8 +265,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       ...row,
     }),
     replaceDetails: async (id, details) => leagues.patch(id, details),
-    inactivate: async (id) => leagues.patch(id, { isActive: false }),
-    activate: async (id) => leagues.patch(id, { isActive: true }),
+    // A move only from the status it starts from, as the adapter's guarded write does.
+    inactivate: async (id) => leagues.get(id)?.status === LeagueStatus.ACTIVE ? leagues.patch(id, { status: LeagueStatus.INACTIVE }) : null,
+    activate: async (id) => leagues.get(id)?.status === LeagueStatus.INACTIVE ? leagues.patch(id, { status: LeagueStatus.ACTIVE }) : null,
     changePlan: async (leagueId, change) => {
       if (leagues.get(leagueId)?.plan !== change.fromPlan) {
         return null;
@@ -300,7 +302,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       return running.length;
     },
     findPlansEndingBetween: async (after, through, leagueIds) => leagues
-      .where((row) => (leagueIds === undefined || leagueIds.includes(row.id)) && row.isActive && row.plan !== LeaguePlan.FREE && row.planRenewsAt > after && row.planRenewsAt <= through)
+      .where((row) => (leagueIds === undefined || leagueIds.includes(row.id)) && isActiveLeague(row) && row.plan !== LeaguePlan.FREE && row.planRenewsAt > after && row.planRenewsAt <= through)
       .sort((left, right) => left.planRenewsAt.getTime() - right.planRenewsAt.getTime() || left.id.localeCompare(right.id)),
     hasEndedPlans: async (now) => leagues.where((row) => row.plan !== LeaguePlan.FREE && row.planRenewsAt <= now).length > 0,
     moveEndedPlansToFree: async (now) => leagues
@@ -652,7 +654,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       return leagues.insert({
         leagueCode: `LEAGUE${leagueSequence}`,
         name: `League ${leagueSequence}`,
-        isActive: true,
+        status: LEAGUE_INITIAL_STATUS,
         iconKey: LeagueIconKey.TROPHY,
         cupName: `League ${leagueSequence} Cup`,
         platformPointsProfileId: STANDARD_PROFILE.id,
