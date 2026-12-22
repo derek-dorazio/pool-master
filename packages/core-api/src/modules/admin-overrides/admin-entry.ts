@@ -5,7 +5,7 @@
  * the decision, the value and the row belong to one unit of work.
  */
 
-import type { AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ScopeLocks } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideKind,
@@ -54,7 +54,9 @@ export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, st
 }
 
 export interface AdminOverrideEntriesDeps {
-  overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin' | 'lockScope'>;
+  overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin'>;
+  /** The scope's lock an entry takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
 }
 
 /** Records the override row of an entry the decision accepted, beside the value's own write. */
@@ -68,7 +70,7 @@ export class AdminOverrideEntries {
    * proof `record` asks for.
    */
   lockFor<Fact extends AdminOverrideFact>(facts: readonly Fact[], at: AdminOverrideScopeAtOf<Fact>): Promise<AdminOverrideScopeLock> {
-    return lockScopeOfFacts(this.deps.overrides, facts, at);
+    return lockScopeOfFacts(this.deps.scopeLocks, facts, at);
   }
 
   /**
