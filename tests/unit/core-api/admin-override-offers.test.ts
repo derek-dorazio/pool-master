@@ -1,11 +1,12 @@
 import { expect } from '@jest/globals';
-import type { SlotStatusState } from '@poolmaster/shared/db';
+import type { SlotStatusState, StartFindingGameView } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  MatchStatus,
   PeriodKind,
   SeasonSlotStatus,
   ProviderSyncFindingAction,
@@ -14,13 +15,13 @@ import {
   SeasonScheduleState,
   SportEventParticipantStatus,
   ParticipantStatus,
+  SportEventStatus,
   StartPrecision,
   type AdminOverrideRecord,
   type AdminOverrideKey,
-  type ProviderSyncFinding,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
-import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
+import { AdminOverrideOffers, type FindingOfferInput } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
 import { storedFactReads, type AdminOverrideFactReads } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, type OverrideFixture } from '../../support/standing-overrides';
@@ -33,6 +34,8 @@ const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 const FINAL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const KICKOFF_AT = { at: new Date('2027-01-12T18:00:00Z'), precision: StartPrecision.DATE_TIME };
+/** The moment a start finding's Game is judged at. */
+const NOW = new Date('2027-01-11T12:00:00Z');
 
 function record(overrides: OverrideFixture<AdminOverrideRecord> = {}): AdminOverrideRecord {
   return {
@@ -60,8 +63,16 @@ function replacedFill(overrides: OverrideFixture<AdminOverrideRecord> = {}): Adm
   return record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: PERIODS.toStored(quarters(7, 3)), ...overrides });
 }
 
-function findingOf(override: AdminOverrideRecord, kind: ProviderSyncFindingKind, overrides: Partial<ProviderSyncFinding> = {}): Pick<ProviderSyncFinding, 'id' | 'kind' | 'status' | 'provider' | 'adminOverride'> {
-  return { id: `finding-${override.id}`, kind, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact }, ...overrides };
+function findingOf(override: AdminOverrideRecord, kind: ProviderSyncFindingKind, overrides: Partial<FindingOfferInput> = {}): FindingOfferInput {
+  return { ...NO_SUBJECT, id: `finding-${override.id}`, kind, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact }, ...overrides };
+}
+
+/** What a finding names besides its override: nothing, for an override finding. */
+const NO_SUBJECT = { sportLeague: { id: 'league-1' }, sportEvent: null, seasonSlot: null, providerValue: null } as const;
+
+/** Each finding's actions, by finding id, as `findingOffersOf` answers them. */
+async function actionsOf(offers: AdminOverrideOffers, findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, ProviderSyncFindingAction[]>> {
+  return new Map([...await offers.findingOffersOf(findings)].map(([id, offer]) => [id, offer.actions]));
 }
 
 /** The settled slot a change to a value leaves behind, for the closed-year cases. */
@@ -74,7 +85,16 @@ const SETTLED_SLOT: SlotStatusState = {
  * The offers over stored overrides, each fact's values now, what stands on each subject, the
  * settled slot a change leaves behind and whether its year is closed, counting every read.
  */
-function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePeriodScore[] | null; final?: SideFinalScore | null; standing?: StandingAdminOverride[]; settled?: { yearClosed: boolean } } = {}) {
+function offersOver(overrides: AdminOverrideRecord[], state: {
+  periods?: SidePeriodScore[] | null;
+  final?: SideFinalScore | null;
+  standing?: StandingAdminOverride[];
+  settled?: { yearClosed: boolean };
+  /** The Games each start finding names, by finding id (#3497). */
+  startGames?: ReadonlyMap<string, StartFindingGameView[]>;
+  /** The Games holding a root admin's standing kickoff. */
+  enteredKickoffs?: readonly string[];
+} = {}) {
   const reads: string[] = [];
   const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Fact> => ({
     readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
@@ -87,7 +107,24 @@ function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePer
         reads.push('standingOverridesOf');
         return Promise.resolve((state.standing ?? []).filter((each) => subjects.some((subject) => subject.fact === each.fact && subject.subjectId === each.subjectId)));
       },
+      standingOverridesForGames: (gameIds) => {
+        reads.push('standingOverridesForGames');
+        return Promise.resolve((state.enteredKickoffs ?? []).filter((gameId) => gameIds.includes(gameId)).map((gameId): StandingAdminOverride => ({
+          ...record({ id: `kickoff-${gameId}`, ...factAt(AdminOverrideFact.GAME_KICKOFF, { gameId }), kind: AdminOverrideKind.FILL, subjectId: gameId }),
+          status: AdminOverrideStatus.OPEN,
+        })));
+      },
     },
+    startGames: {
+      findStartFindingGames: (findings) => {
+        reads.push('findStartFindingGames');
+        return Promise.resolve(new Map(findings.flatMap((finding) => {
+          const games = state.startGames?.get(finding.id);
+          return games === undefined ? [] : [[finding.id, games] as const];
+        })));
+      },
+    },
+    now: () => NOW,
     facts: storedFactReads({
       [AdminOverrideFact.GAME_KICKOFF]: reading('kickoff', KICKOFF_AT, false),
       [AdminOverrideFact.GAME_PERIOD_SCORES]: reading('period', state.periods ?? null, true),
@@ -114,12 +151,12 @@ function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePer
   return { offers, reads };
 }
 
-describe('AdminOverrideOffers.findingActionsOf', () => {
+describe('AdminOverrideOffers.findingOffersOf', () => {
   it('offers putting a replaced fill\'s value back and acknowledging it while nothing stands on the value and the value differs', async () => {
     const fill = replacedFill();
     const { offers } = offersOver([fill], { periods: quarters(7, 4) });
 
-    const actions = await offers.findingActionsOf([findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
+    const actions = await actionsOf(offers, [findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
 
     expect(actions.get('finding-override-1')).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
   });
@@ -129,7 +166,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
     const later: StandingAdminOverride = { ...record({ id: 'override-2', enteredAt: new Date('2027-01-11T12:00:00Z') }), status: AdminOverrideStatus.OPEN };
     const { offers } = offersOver([fill], { periods: quarters(7, 4), standing: [later] });
 
-    const actions = await offers.findingActionsOf([findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
+    const actions = await actionsOf(offers, [findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
 
     expect(actions.get('finding-override-1')).toEqual([ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
   });
@@ -139,7 +176,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
     const kickoff = replacedFill({ id: 'override-2', ...factAt(AdminOverrideFact.GAME_KICKOFF), closedValue: KICKOFF.toStored({ ...KICKOFF_AT, at: new Date('2027-01-12T20:00:00Z') }) });
     const { offers } = offersOver([same, kickoff], { periods: quarters(7, 3) });
 
-    const actions = await offers.findingActionsOf([findingOf(same, ProviderSyncFindingKind.ADMIN_FILL_REPLACED), findingOf(kickoff, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
+    const actions = await actionsOf(offers, [findingOf(same, ProviderSyncFindingKind.ADMIN_FILL_REPLACED), findingOf(kickoff, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
 
     expect([actions.get('finding-override-1'), actions.get('finding-override-2')]).toEqual([[ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL], [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]]);
   });
@@ -149,7 +186,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
     const kept = record({ id: 'override-2', status: AdminOverrideStatus.KEPT_OVER_FEED, heldFeedValue: PERIODS.toStored(quarters(7, 4)) });
     const { offers } = offersOver([held, kept]);
 
-    const actions = await offers.findingActionsOf([findingOf(held, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), findingOf(kept, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE)]);
+    const actions = await actionsOf(offers, [findingOf(held, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), findingOf(kept, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE)]);
 
     expect([actions.get('finding-override-1'), actions.get('finding-override-2')]).toEqual([
       [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE],
@@ -160,9 +197,9 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
   it('gives every other finding its kind\'s actions, and a closed override finding none, reading no override for a page with none open', async () => {
     const fill = replacedFill();
     const { offers, reads } = offersOver([fill]);
-    const other = { id: 'season', kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null };
+    const other = { ...NO_SUBJECT, id: 'season', kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null };
 
-    const actions = await offers.findingActionsOf([other, findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED, { status: ProviderSyncFindingStatus.RESOLVED })]);
+    const actions = await actionsOf(offers, [other, findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED, { status: ProviderSyncFindingStatus.RESOLVED })]);
 
     expect([actions.get('season'), actions.get('finding-override-1')]).toEqual([[ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], []]);
     expect(reads).toEqual([]);
@@ -173,7 +210,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
     const kickoffs = Array.from({ length: 3 }, (_, index) => replacedFill({ id: `kickoff-${index}`, ...factAt(AdminOverrideFact.GAME_KICKOFF), subjectId: `game-${index}`, closedValue: KICKOFF.toStored({ ...KICKOFF_AT, at: new Date('2027-01-12T20:00:00Z') }) }));
     const { offers, reads } = offersOver([...fills, ...kickoffs], { periods: quarters(7, 4) });
 
-    await offers.findingActionsOf([...fills, ...kickoffs].map((override) => findingOf(override, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)));
+    await actionsOf(offers, [...fills, ...kickoffs].map((override) => findingOf(override, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)));
 
     // A kickoff is a fact an admin may only fill in: Put back never asks its value. No slot here is settled, so no year is asked.
     expect(reads).toEqual(['findByIds', 'period values', 'standingOverridesOf', 'period settled']);
@@ -184,7 +221,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
     const finals = Array.from({ length: 4 }, (_, index) => replacedFill({ id: `final-${index}`, ...factAt(AdminOverrideFact.GAME_SIDE_SCORE), subjectId: `final-result-${index}`, closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) }));
     const { offers, reads } = offersOver([...periods, ...finals], { final: { score: 24, shootoutScore: null }, settled: { yearClosed: false } });
 
-    await offers.findingActionsOf([
+    await actionsOf(offers, [
       ...periods.map((override) => findingOf(override, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE)),
       ...finals.map((override) => findingOf(override, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)),
     ]);
@@ -200,8 +237,8 @@ describe('AdminOverrideOffers, a side\'s final score', () => {
     const same = offersOver([fill], { final: { score: 21, shootoutScore: null } });
 
     const [whileDiffers, whileSame] = [
-      await differs.offers.findingActionsOf([findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
-      await same.offers.findingActionsOf([findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
+      await actionsOf(differs.offers, [findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
+      await actionsOf(same.offers, [findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
     ];
 
     expect(whileDiffers.get('finding-override-1')).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
@@ -216,7 +253,7 @@ describe('AdminOverrideOffers, a closed championship year', () => {
     const { offers } = offersOver([held, fill], { periods: quarters(7, 4), settled: { yearClosed: true } });
 
     const [rows, read] = [
-      await offers.findingActionsOf([findingOf(held, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
+      await actionsOf(offers, [findingOf(held, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
       await offers.offeredOf([{ override: held, value: PERIODS.toStored(quarters(7, 4)), fillReplacedOpen: false }]),
     ];
 
@@ -237,5 +274,109 @@ describe('AdminOverrideOffers, a closed championship year', () => {
     expect(whileOpen.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: SETTLED_SLOT });
     expect(whileUnsettled.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: null });
     expect(unsettled.reads).not.toContain('countCandidatesOfSlots');
+  });
+});
+
+describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry (#3497)', () => {
+  /** A placed Game the feed still calls scheduled, with its day only. */
+  function startGame(overrides: Partial<StartFindingGameView> = {}): StartFindingGameView {
+    return {
+      id: 'game-1', matchNumber: 1, gameNumber: 1, sportEventId: 'event-1',
+      kickoff: new Date('2027-01-12T00:00:00Z'), kickoffPrecision: StartPrecision.DATE,
+      status: MatchStatus.SCHEDULED, eventStatus: SportEventStatus.SCHEDULED, ...overrides,
+    };
+  }
+  function startFinding(id: string, kind: ProviderSyncFindingKind, overrides: Partial<FindingOfferInput> = {}): FindingOfferInput {
+    return {
+      id, kind, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null, sportLeague: { id: 'league-1' },
+      sportEvent: { id: 'event-1' }, seasonSlot: kind === ProviderSyncFindingKind.START_TIME_MISSING ? { id: 'slot-1' } : null,
+      providerValue: kind === ProviderSyncFindingKind.GAME_KICKOFF_MISSING ? 'feed-game-1' : null, ...overrides,
+    };
+  }
+
+  it('offers a missing kickoff\'s entry on its own scheduled Game with its day only, naming the Game', async () => {
+    const { offers } = offersOver([], { startGames: new Map([['missing', [startGame()]]]) });
+
+    const offer = (await offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING)])).get('missing');
+
+    expect(offer).toEqual({
+      actions: [ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE],
+      kickoffGame: { id: 'game-1', sportEventId: 'event-1', kickoff: new Date('2027-01-12T00:00:00Z'), kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: null },
+    });
+  });
+
+  it('offers no kickoff entry, and names no Game, once the finding\'s Game is under way', async () => {
+    const { offers } = offersOver([], { startGames: new Map([['missing', [startGame({ status: MatchStatus.IN_PROGRESS })]]]) });
+
+    const offer = (await offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING)])).get('missing');
+
+    expect(offer).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null });
+  });
+
+  it('offers a slot\'s missing start entry on its earliest placed Game, by kickoff with an undated Game last', async () => {
+    const games = [
+      startGame({ id: 'game-undated', matchNumber: 1, kickoff: null, kickoffPrecision: null }),
+      startGame({ id: 'game-late', matchNumber: 2, kickoff: new Date('2027-01-13T00:00:00Z') }),
+      startGame({ id: 'game-early', matchNumber: 3 }),
+    ];
+    const { offers } = offersOver([], { startGames: new Map([['slot', games]]) });
+
+    const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
+
+    expect([offer?.actions, offer?.kickoffGame?.id]).toEqual([[ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], 'game-early']);
+  });
+
+  it('takes a timed kickoff over a day-only one at the same stored moment as the slot\'s start Game, as a slot\'s start is taken, before Match number', async () => {
+    const sameMoment = new Date('2027-01-12T00:00:00Z');
+    const games = [
+      startGame({ id: 'game-day', matchNumber: 1, kickoff: sameMoment, kickoffPrecision: StartPrecision.DATE }),
+      startGame({ id: 'game-timed', matchNumber: 2, kickoff: sameMoment, kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED }),
+    ];
+    const { offers } = offersOver([], { startGames: new Map([['slot', games]]), enteredKickoffs: ['game-timed'] });
+
+    const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
+
+    expect(offer?.kickoffGame?.id).toBe('game-timed');
+  });
+
+  it('offers no entry on a slot with no placed Game, which the slot start override answers instead', async () => {
+    const { offers } = offersOver([], { startGames: new Map([['slot', []]]) });
+
+    const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
+
+    expect(offer).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null });
+  });
+
+  it('offers correcting a kickoff the admin entered while its Game is not under way, naming the standing entry, as Starting soon does', async () => {
+    const timed = startGame({ kickoff: new Date('2027-01-12T18:00:00Z'), kickoffPrecision: StartPrecision.DATE_TIME });
+    const entered = offersOver([], { startGames: new Map([['missing', [timed]]]), enteredKickoffs: ['game-1'] });
+    const fed = offersOver([], { startGames: new Map([['missing', [timed]]]) });
+
+    const [whileEntered, whileFed] = [
+      (await entered.offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING)])).get('missing'),
+      (await fed.offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING)])).get('missing'),
+    ];
+
+    expect(whileEntered?.kickoffGame?.kickoffOverrideId).toBe('kickoff-game-1');
+    expect(whileFed).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null });
+  });
+
+  it('asks a page\'s start findings\' Games in one read and their standing kickoffs in one more, however many, and nothing for a page with none', async () => {
+    const findings = Array.from({ length: 5 }, (_, index) => startFinding(`missing-${index}`, ProviderSyncFindingKind.GAME_KICKOFF_MISSING));
+    const { offers, reads } = offersOver([], { startGames: new Map(findings.map((finding, index) => [finding.id, [startGame({ id: `game-${index}` })]])) });
+    const empty = offersOver([]);
+
+    await offers.findingOffersOf(findings);
+    await empty.offers.findingOffersOf([startFinding('season', ProviderSyncFindingKind.SEASON_MISSING)]);
+
+    expect([reads, empty.reads]).toEqual([['findStartFindingGames', 'standingOverridesForGames'], []]);
+  });
+
+  it('offers nothing but Reopen on a resolved start finding, asking after no Game', async () => {
+    const { offers, reads } = offersOver([], { startGames: new Map([['missing', [startGame()]]]) });
+
+    const offer = (await offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { status: ProviderSyncFindingStatus.RESOLVED })])).get('missing');
+
+    expect([offer, reads]).toEqual([{ actions: [ProviderSyncFindingAction.REOPEN], kickoffGame: null }, []]);
   });
 });

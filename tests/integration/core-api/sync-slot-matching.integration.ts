@@ -134,13 +134,15 @@ async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() 
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts'>, now: () => Date = () => NOW) {
+function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   return new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [] } : slate,
+    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
@@ -882,6 +884,7 @@ describe('The events sync times a day-only slot from its provider\'s first timed
         listSeasonEvents: async () => events(),
         listLeagueTeams: async () => [],
         listRegularSeasonGames: async () => [],
+        readSeasonScheduleState: async () => null,
         listTimedStarts: async (_sportLeagueId: string, _providerCode: ProviderCode, _providerSeasonId: string, codes: readonly string[]) => {
           asked.push([...codes]);
           return codes.flatMap((code) => {
@@ -1411,7 +1414,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const { league, seasonId } = await weekLeague();
     const team = (externalId: string): ProviderParticipant => ({ externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
     const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; startsAtPrecision: StartPrecision; teams: readonly [string, string] }> = [];
-    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason, listTimedStarts: async () => [] });
+    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason, listTimedStarts: async () => [], readSeasonScheduleState: async () => null });
     const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
 
     await runSync(sync, league.id);

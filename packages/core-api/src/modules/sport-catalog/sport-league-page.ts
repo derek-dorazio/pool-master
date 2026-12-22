@@ -17,14 +17,12 @@ import {
   SportEventParticipantStatus,
   AutoReleaseCheckOutcome,
   autoReleaseWindowOpensAt,
-  compareByEnumOrder,
   nextSlotToStart,
   fieldOrderDecision,
   orderSportLeagueSeasons,
   orderSportLeagueStructure,
   participantAddedByOf,
   ProviderSyncKind,
-  ProviderSyncKindOrder,
   syncMappingsOf,
   syncProviderOf,
   ProviderSyncRunStatus,
@@ -45,7 +43,7 @@ import {
   type SportLeagueSyncs,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
-import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
+import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf } from './sport-league-overview';
 import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
 import type { ProviderDocumentScopes } from '../ingestion/provider-document-scope';
 
@@ -176,10 +174,7 @@ export function buildSportLeagueSyncs(
   latestRuns: readonly SportLeaguePageRun[],
   context: { scoresByWebhook: boolean; syncsRoster: boolean; readsBoxScores: boolean; documentDownloads: DocumentDownloads; rowsOf: SyncRowsOf },
 ): SportLeagueSync[] {
-  return Object.values(ProviderSyncKind)
-    .filter((kind) => kind !== ProviderSyncKind.ROSTER || context.syncsRoster)
-    .filter((kind) => kind !== ProviderSyncKind.BOX_SCORES || context.readsBoxScores)
-    .sort(compareByEnumOrder(ProviderSyncKindOrder))
+  return syncKindsRun(context)
     .map((kind): SportLeagueSync => {
       const mapping = syncProviderOf(league, kind);
       const providerCode = mapping?.providerCode ?? null;

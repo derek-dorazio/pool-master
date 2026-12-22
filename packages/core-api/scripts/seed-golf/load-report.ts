@@ -16,6 +16,8 @@ export type LoadMode = (typeof LoadMode)[keyof typeof LoadMode];
 export const LoadSubject = {
   SPORT_LEAGUE: 'SPORT_LEAGUE',
   PLAYER: 'PLAYER',
+  /** One row per league: its test data roster (`testDataRoster`), the provider league it comes through and the roster's load. */
+  ROSTER: 'ROSTER',
   EVENT: 'EVENT',
   /** One row per event: its field as a whole. */
   FIELD: 'FIELD',
@@ -57,6 +59,7 @@ export interface LoadRow {
 const SUBJECT_LABEL: Record<LoadSubject, string> = {
   SPORT_LEAGUE: 'Sport league',
   PLAYER: 'Player',
+  ROSTER: 'Roster',
   EVENT: 'Event',
   FIELD: 'Field',
   BRACKET: 'Bracket',

@@ -9,6 +9,7 @@
 import { createMatches } from '../../../packages/core-api/src/adapters/match-status';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
+import { syncKindsRun } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import {
   BackgroundJobType,
   JobErrorType,
@@ -667,6 +668,9 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
           // Its Issues number counts the overdue game, the failed sync and its rating job that failed for good, findings needing action, but not the held draft (#3303, #3309).
           expect(row.issueCount).toBe(3);
           expect(row.season).not.toBeNull();
+          // Every sync it runs (no roster or box score sync: no position codes, no player picks) reads the one feed it was mapped to, so the row names it for each and says they are one (#3478).
+          expect(row.syncProviders.map((each) => [each.kind, each.providerCode])).toEqual(syncKindsRun({ syncsRoster: false, readsBoxScores: false }).map((kind) => [kind, ProviderCode.BALLDONTLIE]));
+          expect(row.hasOneSyncProvider).toBe(true);
         }
         return rows.length;
       },

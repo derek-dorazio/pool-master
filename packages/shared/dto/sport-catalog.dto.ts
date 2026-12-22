@@ -288,6 +288,12 @@ export const SportLeagueIssueDtoSchema = z.discriminatedUnion('type', [
 ]).describe('One kind of thing on a sport league that needs a root admin, with a count and every item, each linking to its fix.');
 export type SportLeagueIssueDto = z.infer<typeof SportLeagueIssueDtoSchema>;
 
+const SportLeagueKindProviderDtoSchema = z.object({
+  kind: z.enum(ProviderSyncKind),
+  providerCode: z.enum(ProviderCode),
+  providerName: z.string().describe('The provider\'s name, so no reader looks it up by code.'),
+}).describe('One of a sport league\'s syncs and the provider it reads (#3478).');
+
 export const SportLeagueOverviewDtoSchema = z.object({
   id: z.uuid(),
   sport: z.enum(Sport),
@@ -296,6 +302,8 @@ export const SportLeagueOverviewDtoSchema = z.object({
   name: z.string(),
   providerCode: z.enum(ProviderCode).nullable().describe('The provider that syncs its events. Null when none does.'),
   providerName: z.string().nullable().describe('That provider\'s name, so no reader looks it up by id (#1999). Null when none syncs it.'),
+  syncProviders: z.array(SportLeagueKindProviderDtoSchema).describe('Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").'),
+  hasOneSyncProvider: z.boolean().describe('True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.'),
   isActive: z.boolean().describe('On: offered to customers and synced. Off: hidden and not synced.'),
   syncHealth: z.enum(SportLeagueSyncHealth).describe('From the latest run of each of its syncs (event list, field, live scores and results): OFF while it is off or no provider syncs it; ERROR when any of those runs failed (the SYNC issue names which); NOT_RUN_YET when no sync has run; OK otherwise. A run still under way counts as not failed.'),
   issues: z.array(SportLeagueIssueDtoSchema).describe('Only the types with something to do, always in the order FINDINGS, SYNC, RELEASE. A Game whose result is overdue is a GAME_OVERDUE finding, counted under FINDINGS. Empty when nothing needs attention.'),

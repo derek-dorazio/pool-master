@@ -1095,6 +1095,12 @@ posted start, so the same check watches the starts themselves, under the same ru
   (`enterGameKickoff`, #3066, #3281): the entry is a FILL override of the Game's kickoff (see *A
   root admin's override of a fed value* below), a Game with a standing one raises no
   `GAME_KICKOFF_MISSING`, and the feed's first timed kickoff replaces it.
+- Findings offers that entry on the row itself (#3497, `ENTER_KICKOFF`): a `GAME_KICKOFF_MISSING`
+  on its own Game, a `START_TIME_MISSING` on its slot's earliest placed Game
+  (`kickoffGameOfStartFinding`), and the finding names that Game (`kickoffGame`). It is offered by
+  the one rule Starting soon offers its Game row's entry by (`gameKickoffEnterable`): scheduled
+  with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot
+  with no placed Game offers none; its start takes the slot start override (#3498).
 - `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A
@@ -1480,9 +1486,15 @@ queues the event's field sync; removing a fill clears the value.
 override is keyed by the Season (`sportLeagueSeasonId`, subject `SEASON`), the first subject with
 no event, so its `where` names the league and Season and an action on it queues no event sync. The
 fact is a fill only, and its lock is the Season's row (the EVENTS sync's scope for a Season fact).
-No licensed feed states it; a root admin states it complete through
-`setSportLeagueSeasonScheduleState`, and removing that fill clears it. An all-slots cup crowns only
-once its Season's schedule is complete.
+No licensed feed states it, so the BALLDONTLIE adapter has no `getSeasonScheduleState`, and a root
+admin states it complete through `setSportLeagueSeasonScheduleState`; removing that fill clears it.
+The push provider's EVENTS document may state it (`scheduleState`): the league events sync reads it
+beside the Season's events (`ProviderSeasonScheduleReader.readSeasonScheduleState`) and writes it
+after the Season's events through its owner (`SeasonScheduleStateService.fromFeed`), decided by
+`decideAutoWrite` against a standing fill under the Season's lock, in a unit of work of its own. A
+document that does not say changes nothing; one that agrees closes the fill; one that differs
+replaces it and raises `ADMIN_FILL_REPLACED` (naming no event), and the run's change rows show the
+override it met. An all-slots cup crowns only once its Season's schedule is complete.
 
 **A participant's own facts (#3285).** A participant's name (`PARTICIPANT_NAME`, one value of its
 name with its first and last names), its nationality (`PARTICIPANT_NATIONALITY`) and its status
