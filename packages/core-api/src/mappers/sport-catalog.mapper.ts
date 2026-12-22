@@ -24,6 +24,7 @@ import {
   type SportLeaguePosition,
   type SportLeaguePositionProviderCode,
   type SportLeagueStructure,
+  type SportLeagueSetupCheck,
   type SportLeagueSync,
   type SportLeagueSyncs,
   slotNeedsDates,
@@ -35,6 +36,7 @@ import type {
   SportLeagueDto,
   SportLeagueProviderMappingDto,
   SportLeagueListResponse,
+  SportLeagueSetupCheckListResponse,
   SportLeagueSyncListResponse,
   SportLeagueIssueDto,
   SportLeagueEventOverviewDto,
@@ -151,6 +153,13 @@ export function mapSportLeagueIssueToDto(issue: SportLeagueIssue): SportLeagueIs
 /** A provider league a sport league may sync from (#2064). */
 export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): SyncableProviderLeagueDto {
   return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName, remapTarget: league.remapTarget };
+}
+
+/** A league's setup checks (#3303), as the API judged them. */
+export function mapSportLeagueSetupChecksToResponse(checks: readonly SportLeagueSetupCheck[]): SportLeagueSetupCheckListResponse {
+  return {
+    checks: checks.map(({ key, state, action, actionTargetId, findingId, findingCount }) => ({ key, state, action, actionTargetId, findingId, findingCount })),
+  };
 }
 
 export function mapSportLeagueSyncsToResponse({ provider, offersIdentityMappings, syncs }: SportLeagueSyncs): SportLeagueSyncListResponse {

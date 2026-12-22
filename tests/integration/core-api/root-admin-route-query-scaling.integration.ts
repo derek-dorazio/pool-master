@@ -73,6 +73,7 @@ import {
 import { DAY, get, okBody } from '../list-route-seeds';
 import { failedJob } from '../../support/failed-jobs';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { zSportLeagueSetupCheckListResponse } from '@poolmaster/contract/sdk/schemas';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
@@ -805,6 +806,40 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         expect(body.needsAction).toBe(body.sportLeagues.reduce((sum, league) => sum + league.count, 0));
         return body.sportLeagues.length;
       },
+    });
+  });
+
+  it('GET a sport league\'s setup checks before switch-on: its Seasons with their slots read in one pass, whatever the checks fail on (#3303)', async () => {
+    const prisma = getPrisma();
+    const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: (await golf()).id, name: `Setup Tour ${randomUUID().slice(0, 8)}`, isActive: false } });
+    await syncSeasonsTo(prisma, sportLeague.id, await syncLeagueTo(prisma, sportLeague.id, 'pga'), [2026, 2027]);
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks',
+      fixedBy: 'the setup checks',
+      call: () => get(`/api/v1/sport-leagues/${sportLeague.id}/setup-checks`, rootAdmin),
+      rowsShown: (response) => okBody(response, zSportLeagueSetupCheckListResponse).checks.length,
+      statements: 16,
+    });
+  });
+
+  it('GET a sport league\'s setup checks once switched on: its open findings of every check\'s kinds counted and the first of each read in two statements, not one per check (#3303)', async () => {
+    const prisma = getPrisma();
+    const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: (await golf()).id, name: `Setup Tour ${randomUUID().slice(0, 8)}` } });
+    await syncLeagueTo(prisma, sportLeague.id, 'pga');
+    const at = new Date();
+    for (const kind of [ProviderSyncFindingKind.SEASON_MISSING, ProviderSyncFindingKind.NEXT_SEASON_MISSING, ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN]) {
+      await prisma.providerSyncFinding.create({ data: { kind, severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, firstSeenAt: at, lastSeenAt: at, statusChangedAt: at } });
+    }
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks',
+      fixedBy: 'the setup checks',
+      call: () => get(`/api/v1/sport-leagues/${sportLeague.id}/setup-checks`, rootAdmin),
+      rowsShown: (response) => okBody(response, zSportLeagueSetupCheckListResponse).checks.filter((check) => check.findingCount > 0).length,
+      statements: 7,
     });
   });
 

@@ -177,6 +177,7 @@ import { createContestService, createContestSettlementService } from '../modules
 import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../modules/contest-management/wiring';
 import { LeaguePickerOrderReader } from '../modules/contest-management/picker-order';
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
+import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
@@ -1112,6 +1113,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings: syncFindings }),
     sportLeaguePageService,
+    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeaguePages, findings: adapters.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
     providerIdentityMappingService: providerIdentityMappings,
   });

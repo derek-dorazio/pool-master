@@ -13,6 +13,7 @@ import type {
 import {
   ProviderSyncFindingStatus,
   type ProviderSyncFinding,
+  type SetupCheckOpenFindings,
   ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
@@ -89,6 +90,25 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number> {
     return this.prisma.providerSyncFinding.count({ where: { sportLeagueId: filter.sportLeagueId, severity: filter.severity, status: ProviderSyncFindingStatus.OPEN } });
+  }
+
+  /**
+   * Cases:
+   * - kinds open: each kind's count and its first seen finding
+   * - leaves-others: another league's findings, a resolved one and another kind are left out
+   */
+  async findOpenOfLeagueKinds(sportLeagueId: string, kinds: readonly ProviderSyncFindingKind[]): Promise<SetupCheckOpenFindings[]> {
+    if (kinds.length === 0) return [];
+    const where: Prisma.ProviderSyncFindingWhereInput = { sportLeagueId, status: ProviderSyncFindingStatus.OPEN, kind: { in: [...kinds] } };
+    const [counts, firsts] = await Promise.all([
+      this.prisma.providerSyncFinding.groupBy({ by: ['kind'], where, _count: { _all: true }, orderBy: { kind: 'asc' } }),
+      this.prisma.providerSyncFinding.findMany({ where, distinct: ['kind'], orderBy: [{ kind: 'asc' }, { firstSeenAt: 'asc' }, { id: 'asc' }], select: { id: true, kind: true, seasonSlotId: true } }),
+    ]);
+    const firstOf = new Map(firsts.map((first) => [first.kind, first]));
+    return counts.flatMap((group) => {
+      const first = firstOf.get(group.kind);
+      return first === undefined ? [] : [{ kind: group.kind, count: group._count._all, firstFindingId: first.id, firstSeasonSlotId: first.seasonSlotId }];
+    });
   }
 
   async countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]> {

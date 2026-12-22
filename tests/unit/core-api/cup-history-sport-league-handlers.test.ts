@@ -22,6 +22,7 @@ import { HistorySquadNotFoundError, HistorySquadRequiredError, HistoryService, t
 import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
+import { SportLeagueSetupChecksService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-setup-checks';
 import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
@@ -314,7 +315,7 @@ describe('sport league handlers', () => {
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
     addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
   } satisfies Partial<SeasonAdminService>;
-  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), stubInstance(ProviderIdentityMappingService, identityMappings), () => new Date());
+  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), stubInstance(ProviderIdentityMappingService, identityMappings), stubInstance(SportLeagueSetupChecksService, {}), () => new Date());
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {

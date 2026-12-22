@@ -7,6 +7,7 @@ import type {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatusChange,
   ProviderSyncKind,
+  SetupCheckOpenFindings,
   ProviderRowRef,
 } from '../domain';
 
@@ -82,6 +83,13 @@ export interface ProviderSyncFindingRepository {
    * entry, so the two always agree. One grouped count.
    */
   countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]>;
+  /**
+   * A sport league's OPEN findings of these kinds (#3303), one entry a kind it has open: how many,
+   * and the first seen of them with its slot. What the league's setup checks are once it is
+   * switched on. Two reads, a grouped count and the first of each kind, however many are open;
+   * none for no kinds.
+   */
+  findOpenOfLeagueKinds(sportLeagueId: string, kinds: readonly ProviderSyncFindingKind[]): Promise<SetupCheckOpenFindings[]>;
   /**
    * Resolves, as the system, a league's OPEN WARNING and INFO findings against a Provider, of any
    * kind (#2032): the switch away from it, after which nothing syncs that feed for the league.

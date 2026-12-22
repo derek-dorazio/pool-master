@@ -31201,6 +31201,93 @@
         "additionalProperties": false,
         "description": "A sport the platform runs contests on."
       },
+      "SportLeagueSetupCheckListResponse": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "SWITCHED_ON",
+                    "SYNC_PROVIDERS",
+                    "SEASON_KNOWN",
+                    "SLOTS_MATCHED",
+                    "SLOTS_DATED",
+                    "NEXT_SEASON"
+                  ],
+                  "description": "The check. The web words it."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "PASSED",
+                    "FAILING",
+                    "NOT_CHECKED"
+                  ],
+                  "description": "Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check's home is open, PASSED otherwise."
+                },
+                "action": {
+                  "description": "The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). Null while it passes or is not checked. The web shows the action it is sent and decides nothing.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "SWITCH_ON",
+                    "CHOOSE_SYNC_PROVIDER",
+                    "ADD_SEASON",
+                    "SET_SLOT_DATES",
+                    "OPEN_FINDING",
+                    null
+                  ]
+                },
+                "actionTargetId": {
+                  "description": "What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "findingId": {
+                  "description": "The finding the check is, the first seen of its open findings (`getProviderSyncFinding`); null before switch-on and while none is open.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "findingCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How many of its findings are open; 0 before switch-on. Each also counts in the league's Issues number where its severity needs action."
+                }
+              },
+              "required": [
+                "key",
+                "state",
+                "action",
+                "actionTargetId",
+                "findingId",
+                "findingCount"
+              ],
+              "additionalProperties": false,
+              "description": "One of a sport league's setup checks."
+            },
+            "description": "Every setup check, always all six, in check order."
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "additionalProperties": false,
+        "description": "A sport league's setup checks (#3303)."
+      },
       "SportListResponse": {
         "type": "object",
         "properties": {
@@ -139592,6 +139679,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportLeagueSyncListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/setup-checks": {
+      "get": {
+        "operationId": "listSportLeagueSetupChecks",
+        "summary": "List a sport league's setup checks, each with its state, its one action and the finding it is",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "What must hold for the sport league to run (#3303), always all six checks in check order: switched on, a provider for its syncs, its Season known to the provider, slots matched, Season slots dated, and its next Season added. Before the league is switched on each check is judged by the one function its finding's raiser also asks; once it is on, each check fails while a finding of its home is open, and names the first seen of them. A failing check carries the one action a root admin takes, with its target. The League page's Setup checks card shows it, and Findings lists the same findings. Read from a fixed number of queries, however many Seasons, slots and findings. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "A sport league's setup checks (#3303).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportLeagueSetupCheckListResponse"
                 }
               }
             }

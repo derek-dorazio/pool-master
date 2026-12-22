@@ -12915,6 +12915,41 @@ export type SportDto = {
 };
 
 /**
+ * A sport league's setup checks (#3303).
+ */
+export type SportLeagueSetupCheckListResponse = {
+    /**
+     * Every setup check, always all six, in check order.
+     */
+    checks: Array<{
+        /**
+         * The check. The web words it.
+         */
+        key: 'SWITCHED_ON' | 'SYNC_PROVIDERS' | 'SEASON_KNOWN' | 'SLOTS_MATCHED' | 'SLOTS_DATED' | 'NEXT_SEASON';
+        /**
+         * Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check's home is open, PASSED otherwise.
+         */
+        state: 'PASSED' | 'FAILING' | 'NOT_CHECKED';
+        /**
+         * The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). Null while it passes or is not checked. The web shows the action it is sent and decides nothing.
+         */
+        action: 'SWITCH_ON' | 'CHOOSE_SYNC_PROVIDER' | 'ADD_SEASON' | 'SET_SLOT_DATES' | 'OPEN_FINDING' | null;
+        /**
+         * What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.
+         */
+        actionTargetId: string | null;
+        /**
+         * The finding the check is, the first seen of its open findings (`getProviderSyncFinding`); null before switch-on and while none is open.
+         */
+        findingId: string | null;
+        /**
+         * How many of its findings are open; 0 before switch-on. Each also counts in the league's Issues number where its severity needs action.
+         */
+        findingCount: number;
+    }>;
+};
+
+/**
  * The sports.
  */
 export type SportListResponse = {
@@ -60304,6 +60339,45 @@ export type ListSportLeagueSyncsResponses = {
 };
 
 export type ListSportLeagueSyncsResponse = ListSportLeagueSyncsResponses[keyof ListSportLeagueSyncsResponses];
+
+export type ListSportLeagueSetupChecksData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/setup-checks';
+};
+
+export type ListSportLeagueSetupChecksErrors = {
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSportLeagueSetupChecksError = ListSportLeagueSetupChecksErrors[keyof ListSportLeagueSetupChecksErrors];
+
+export type ListSportLeagueSetupChecksResponses = {
+    /**
+     * A sport league's setup checks (#3303).
+     */
+    200: SportLeagueSetupCheckListResponse;
+};
+
+export type ListSportLeagueSetupChecksResponse = ListSportLeagueSetupChecksResponses[keyof ListSportLeagueSetupChecksResponses];
 
 export type ListSyncableProviderLeaguesData = {
     body?: never;
