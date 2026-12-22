@@ -709,7 +709,7 @@ export class MatchResultService {
     if (eventTakesScores(event, this.deps.now())) return;
     if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
-    throw new SportEventError(`Sport event ${event.id} takes no scores now: it is ${event.status.toLowerCase()} and past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
+    throw new SportEventError(`Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
   }
 
   private refuseUnreleased(event: SportEvent): never {
