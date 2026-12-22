@@ -110,6 +110,25 @@ export async function waitUntilBlockedBy(prisma: PrismaClient, holderPid: number
 }
 
 /**
+ * Waits until `count` sessions are blocked behind the holder's transaction, directly or behind one
+ * another (a writer waiting on a writer that waits on the holder counts); fails if fewer ever are.
+ */
+export async function waitUntilBlockedThrough(prisma: PrismaClient, holderPid: number, count: number): Promise<void> {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    const [{ waiting }] = await prisma.$queryRaw<[{ waiting: bigint }]>`
+      WITH RECURSIVE blocked(pid) AS (
+        SELECT pid FROM pg_stat_activity WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid = ANY(pg_blocking_pids(a.pid))
+      )
+      SELECT count(*)::bigint AS waiting FROM blocked`;
+    if (waiting >= BigInt(count)) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Fewer than ${String(count)} sessions waited on the lock held by backend ${String(holderPid)}`);
+}
+
+/**
  * From inside the holder, whether the contest's entry rows are still free to lock. A writer
  * blocked on the contest row before touching any entry leaves them free; one that already
  * deleted or locked entries does not, and that is the lock order that deadlocks with a draw.

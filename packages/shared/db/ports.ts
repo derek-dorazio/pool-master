@@ -607,9 +607,13 @@ export interface MembershipRepositories {
   squadOwnerInvitations: SquadOwnerInvitationRepository;
 }
 
-/** Runs `work` in one transaction: every write it makes commits when it resolves, none if it throws. */
+/**
+ * Runs `work` in one transaction: every write it makes commits when it resolves, none if it throws.
+ * `jobsOf` names the background jobs its outcome sets off (a join's, #3446), written in the same
+ * transaction after `work`, so a run that rolls back queues none.
+ */
 export interface MembershipTransaction {
-  run<T>(work: (repos: MembershipRepositories) => Promise<T>): Promise<T>;
+  run<T>(work: (repos: MembershipRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T>;
 }
 
 export interface LeagueInvitationRepository {
@@ -666,10 +670,11 @@ export interface LeagueJoinRepositories {
 /**
  * Runs `work` in one transaction (#2405): a new league, its commissioner and their team, or a
  * joiner's membership, team and invitation use, commit together or not at all, so a failed team
- * step never leaves a member with no team or an invitation counted for nobody.
+ * step never leaves a member with no team or an invitation counted for nobody. `jobsOf` names the
+ * background jobs its outcome sets off (a join's, #3446), written in the same transaction.
  */
 export interface LeagueJoinTransaction {
-  run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>): Promise<T>;
+  run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T>;
 }
 
 /** The writes an email invite makes: the invitations, and their invite emails in the outbox. */
@@ -1246,7 +1251,9 @@ export type ContestEntryCreateResult =
   /** The contest already holds its most entries (#947), drafts included: the cap that applied. */
   | { status: 'contestFull'; entriesPerContest: number }
   /** The team already holds the most entries the contest allows a team, drafts included. */
-  | { status: 'squadLimitReached'; entriesPerSquad: number };
+  | { status: 'squadLimitReached'; entriesPerSquad: number }
+  /** The team was deleted while the entry waited on its row (#3532): no entry is written. */
+  | { status: 'squadGone' };
 
 /** What an entry write is checked against besides the draw: the contest's entry cap (#947, #980). */
 export interface ContestEntryCreateLimits {

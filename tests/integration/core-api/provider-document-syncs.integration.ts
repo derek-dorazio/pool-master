@@ -1,8 +1,8 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -127,13 +127,13 @@ async function syncedLeague(providerLeagueCode: string, providerCode: ProviderCo
 function tournamentDocuments(providerLeagueCode: string, externalId: string, placeCode: string) {
   const startDate = new Date(Date.now() + 10 * DAY).toISOString();
   const endDate = new Date(Date.now() + 13 * DAY).toISOString();
-  const source = { providerCode: 'POOLMASTER', providerLeagueCode, shapeVersion: 1 } as const;
-  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, endsAt: endDate }] };
+  const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
+  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }] };
   const round = (participantExternalId: string, strokes: number, scoreToPar: number) => ({ participantExternalId, round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' as const });
   const documents = {
-    events: { ...source, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [theOpen] },
-    field: { ...source, kind: 'FIELD', eventReadId: externalId, event: { ...theOpen, participants: GOLFERS.map((name, index) => ({ externalId: `g-${String(index + 1)}`, name, ranking: index + 1 })) } },
-    scores: { ...source, kind: 'SCORES', eventReadId: externalId, scores: { category: 'GOLF', externalEventId: externalId, rounds: [round('g-1', 70, -2), round('g-2', 72, 0)] } },
+    events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [theOpen] },
+    field: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId, event: { ...theOpen, participants: GOLFERS.map((name, index) => ({ externalId: `g-${String(index + 1)}`, name, ranking: index + 1 })) } },
+    scores: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: externalId, scores: { category: 'GOLF', externalEventId: externalId, rounds: [round('g-1', 70, -2), round('g-2', 72, 0)] } },
   } satisfies Record<string, ProviderDocumentWire>;
   return { startDate, endDate, ...documents };
 }

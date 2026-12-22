@@ -28,33 +28,47 @@ const inPlay = (): EarlierSlot => ({ status: SeasonSlotStatus.IN_PROGRESS, start
 const undated = (): EarlierSlot => ({ status: SeasonSlotStatus.SCHEDULED, startsAt: null, endsAt: null });
 
 describe('slotStartDueAt', () => {
+  it('is the watch horizon before a start that came as a day only, so a missing time is flagged two days ahead even for a contest\'s first slot', () => {
+    const day = at(5 * 24 * HOUR_MS);
+
+    expect(slotStartDueAt({ dayOnlyStart: day, windowStartsAt: null, coveringContests: [{ earlierSlots: [] }] })).toEqual(new Date(day.getTime() - START_WATCH_HORIZON_MS));
+  });
+
+  it('takes the earlier of a day-only start\'s horizon and the slot\'s window start', () => {
+    const day = at(5 * 24 * HOUR_MS);
+    const windowStartsAt = at(-HOUR_MS);
+
+    expect(slotStartDueAt({ dayOnlyStart: day, windowStartsAt, coveringContests: [] })).toEqual(windowStartsAt);
+  });
+
   it('is a slot\'s window start when it is dated by window, whatever its contests\' earlier slots say', () => {
     const windowStartsAt = at(-HOUR_MS);
 
-    expect(slotStartDueAt({ windowStartsAt, coveringContests: [{ earlierSlots: [inPlay()] }] })).toEqual(windowStartsAt);
+    expect(slotStartDueAt({ dayOnlyStart: null, windowStartsAt, coveringContests: [{ earlierSlots: [inPlay()] }] })).toEqual(windowStartsAt);
   });
 
   it('says nothing for a bracket\'s second round while its first round is still being played, so a round whose matchups are not set raises no missing start', () => {
-    expect(slotStartDueAt({ windowStartsAt: null, coveringContests: [{ earlierSlots: [inPlay()] }] })).toBeNull();
+    expect(slotStartDueAt({ dayOnlyStart: null, windowStartsAt: null, coveringContests: [{ earlierSlots: [inPlay()] }] })).toBeNull();
   });
 
   it('is a day after the end of the last earlier slot once every slot played before it has completed', () => {
-    const due = slotStartDueAt({ windowStartsAt: null, coveringContests: [{ earlierSlots: [completed(30 * HOUR_MS), completed(5 * HOUR_MS)] }] });
+    const due = slotStartDueAt({ dayOnlyStart: null, windowStartsAt: null, coveringContests: [{ earlierSlots: [completed(30 * HOUR_MS), completed(5 * HOUR_MS)] }] });
 
     expect(due).toEqual(at(-5 * HOUR_MS + NEXT_START_GRACE_MS));
   });
 
   it('says nothing for a third round while the second round before it is still undated, so only the next slot raises', () => {
-    expect(slotStartDueAt({ windowStartsAt: null, coveringContests: [{ earlierSlots: [completed(30 * HOUR_MS), undated()] }] })).toBeNull();
+    expect(slotStartDueAt({ dayOnlyStart: null, windowStartsAt: null, coveringContests: [{ earlierSlots: [completed(30 * HOUR_MS), undated()] }] })).toBeNull();
   });
 
   it('says nothing for a contest\'s first slot, since no slot before it says when its start is due', () => {
-    expect(slotStartDueAt({ windowStartsAt: null, coveringContests: [{ earlierSlots: [] }] })).toBeNull();
+    expect(slotStartDueAt({ dayOnlyStart: null, windowStartsAt: null, coveringContests: [{ earlierSlots: [] }] })).toBeNull();
   });
 
   it('leaves a cancelled earlier slot out, and takes the earliest due moment over the covering contests', () => {
     const cancelled: EarlierSlot = { status: SeasonSlotStatus.CANCELLED, startsAt: at(HOUR_MS), endsAt: at(HOUR_MS) };
     const due = slotStartDueAt({
+      dayOnlyStart: null,
       windowStartsAt: null,
       coveringContests: [
         { earlierSlots: [completed(2 * HOUR_MS), cancelled] },

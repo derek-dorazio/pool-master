@@ -280,6 +280,7 @@ describe('contest entry handlers', () => {
     ['createMyEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
     ['createMyEntry', new ContestEntryOperationError('No more', 'CONTEST_ENTRY_LIMIT_REACHED'), 409, 'CONTEST_ENTRY_LIMIT_REACHED'],
     ['createMyEntry', new ContestEntryOperationError('Full', 'CONTEST_FULL'), 409, 'CONTEST_FULL'],
+    ['createMyEntry', new ContestEntryOperationError('Gone', 'SQUAD_NOT_FOUND'), 404, 'SQUAD_NOT_FOUND'],
     ['withdrawEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['withdrawEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['withdrawEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],

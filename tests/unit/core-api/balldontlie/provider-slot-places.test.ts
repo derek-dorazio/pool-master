@@ -1,4 +1,4 @@
-import { ProviderSeasonType } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, StartPrecision } from '@poolmaster/shared/domain';
 import { gamePlaceOf, POSTSEASON_FLAG_REQUEST, seasonTypeReads, slotPlaysOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
 import { NFL_GAMES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import { EPL_MATCHES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
@@ -35,15 +35,15 @@ describe('gamePlaceOf (#2182)', () => {
 
 describe('slotPlaysOf', () => {
   it('gives each place once, with its games\' earliest and latest start, the earliest place first', () => {
-    const at = (iso: string) => Date.parse(iso);
+    const timed = (iso: string) => ({ at: new Date(iso), precision: StartPrecision.DATE_TIME });
     expect(slotPlaysOf([
-      { place: post(2), start: at('2027-01-17T21:00:00Z') },
-      { place: post(1), start: at('2027-01-11T01:00:00Z') },
-      { place: post(1), start: at('2027-01-10T18:00:00Z') },
-      { place: post(2), start: at('2027-01-16T21:00:00Z') },
+      { place: post(2), start: timed('2027-01-17T21:00:00Z') },
+      { place: post(1), start: timed('2027-01-11T01:00:00Z') },
+      { place: post(1), start: timed('2027-01-10T18:00:00Z') },
+      { place: post(2), start: timed('2027-01-16T21:00:00Z') },
     ])).toEqual([
-      { place: post(1), startsAt: new Date('2027-01-10T18:00:00Z'), endsAt: new Date('2027-01-11T01:00:00Z') },
-      { place: post(2), startsAt: new Date('2027-01-16T21:00:00Z'), endsAt: new Date('2027-01-17T21:00:00Z') },
+      { place: post(1), startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:00:00Z') },
+      { place: post(2), startsAt: new Date('2027-01-16T21:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-17T21:00:00Z') },
     ]);
   });
 

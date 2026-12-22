@@ -1873,6 +1873,27 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
   });
+
+  it("records an event's own notification on a scheduled Game 1 by its Match's kickoff, not its own stale column: one whose Match kicked off is marked, one whose own column passed but Match is a week ahead is not (#2947)", async () => {
+    const { event, g1, g2 } = await semifinalGames();
+    const receivedAt = new Date('2027-04-03T23:00:00.000Z');
+    const hourBefore = new Date(receivedAt.getTime() - 60 * 60 * 1000);
+    const weekAhead = new Date(receivedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const prisma = getPrisma();
+    const games = await prisma.sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, gameNumber: true, sportEventRoundMatchId: true } });
+    expect(games.map((game) => game.gameNumber)).toEqual([1, 1]);
+    const matchOf = (id: string) => expectDefined(games.find((game) => game.id === id), id).sportEventRoundMatchId;
+    const kickoffs = { [g1]: { match: hourBefore, own: weekAhead }, [g2]: { match: weekAhead, own: hourBefore } };
+    for (const [gameId, kickoff] of Object.entries(kickoffs)) {
+      await prisma.sportEventRoundMatch.update({ where: { id: matchOf(gameId) }, data: { scheduledDate: kickoff.match, scheduledDatePrecision: StartPrecision.DATE_TIME } });
+      await prisma.sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.SCHEDULED, scheduledDate: kickoff.own, scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    }
+
+    await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).recordEventNotification([event.id], receivedAt);
+
+    const marked = await prisma.sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
+    expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
+  });
 });
 
 describe('SYNC_EVENT_SCORES job', () => {

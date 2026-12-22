@@ -6,12 +6,12 @@
 
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, gameKickoffOf, gameKickoffWithPrecisionOf, seasonSlotDueAt, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
-import { seasonSlotInProgressWhere, seasonSlotNotStartedWhere } from './prisma-season-slot-started';
+import { dayOnlySlotsDueInBand, seasonSlotDueWhere, seasonSlotInProgressWhere, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** An event of one of the leagues that their provider syncs (#2338). */
@@ -88,8 +88,8 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: {
         sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
         isTestData: false,
-        status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
-        startsAt: { lt: input.now },
+        // Due to start by the one rule (#3097): a day-only start once its day has begun in its league's zone.
+        AND: [{ status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } }, seasonSlotDueWhere(input.now, await dayOnlySlotsDueInBand(this.prisma, input.now))],
         contestSlots: { some: { contest: ACTIVE_CONTEST } },
         // No event covers it yet, or its event has placed no Game in it.
         OR: [{ eventSlot: null }, { eventSlot: { games: { none: {} } } }],
@@ -152,12 +152,15 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
         isTestData: false,
         status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
-        startsAt: null,
+        // No posted start, or one that is a day only: a missing time (#3097).
+        OR: [{ startsAt: null }, { startsAtPrecision: StartPrecision.DATE }],
         contestSlots: { some: { contest: ACTIVE_CONTEST } },
       },
       select: {
         id: true,
         sportLeagueId: true,
+        startsAt: true,
+        startsAtPrecision: true,
         windowStartsAt: true,
         contestSlots: {
           where: { contest: ACTIVE_CONTEST },
@@ -172,6 +175,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportLeagueId: slot.sportLeagueId,
       seasonSlotId: slot.id,
       windowStartsAt: slot.windowStartsAt,
+      dayOnlyStart: slot.startsAtPrecision === StartPrecision.DATE ? slot.startsAt : null,
       coveringContests: slot.contestSlots.map(({ contest }) => {
         const played = inPlayOrder(contest.seasonSlots);
         const place = played.findIndex(({ seasonSlot }) => seasonSlot.id === slot.id);
@@ -265,11 +269,12 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
 
   async findNextSlots(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<FieldWindowSlot[]> {
     if (input.leagues.length === 0) return [];
-    // A synced slot still to be played (#2977): not cancelled, its posted start after now whatever
-    // the feed's status says (#3010), whose event its league's provider syncs.
+    // A synced slot still to be played (#2977): not cancelled and not due, its posted start after now
+    // whatever the feed's status says (#3010), or a day-only start whose day has not begun (#3097),
+    // whose event its league's provider syncs.
     const unstarted: Prisma.SportLeagueSeasonCompetitionSlotWhereInput = {
       isTestData: false,
-      ...seasonSlotNotStartedWhere(input.now),
+      ...seasonSlotNotDueWhere(input.now, await dayOnlySlotsDueInBand(this.prisma, input.now)),
       eventSlot: { is: { sportEvent: syncedEventOf(input.leagues) } },
     };
     const firsts = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
@@ -291,13 +296,19 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
 
   async findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]> {
     if (input.leagues.length === 0) return [];
-    const groups = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
-      by: ['sportLeagueId'],
-      where: { sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) }, isTestData: false, ...seasonSlotInProgressWhere(input.now) },
-      _min: { startsAt: true },
-      orderBy: { sportLeagueId: 'asc' },
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) }, isTestData: false, ...seasonSlotInProgressWhere(input.now, await dayOnlySlotsDueInBand(this.prisma, input.now)) },
+      select: { sportLeagueId: true, startsAt: true, startsAtPrecision: true, season: { select: { sportLeague: { select: { timeZone: true } } } } },
+      orderBy: [{ sportLeagueId: 'asc' }, { id: 'asc' }],
     });
-    return groups.flatMap((group) => (group._min.startsAt === null ? [] : [{ sportLeagueId: group.sportLeagueId, inProgressSince: group._min.startsAt }]));
+    // In progress since each slot was due (`seasonSlotDueAt`): a day-only start from its day's local midnight (#3097).
+    const since = new Map<string, Date>();
+    for (const slot of slots) {
+      const dueAt = seasonSlotDueAt(slot, slot.season.sportLeague.timeZone);
+      const earliest = since.get(slot.sportLeagueId);
+      if (dueAt !== null && (earliest === undefined || dueAt.getTime() < earliest.getTime())) since.set(slot.sportLeagueId, dueAt);
+    }
+    return [...since].map(([sportLeagueId, inProgressSince]) => ({ sportLeagueId, inProgressSince }));
   }
 
   async findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]> {
@@ -306,7 +317,9 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: { ...gameInPlayWhere(input.now), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
       select: {
         sportEventId: true,
+        gameNumber: true,
         scheduledDate: true,
+        match: { select: { scheduledDate: true } },
         lastProviderNotificationAt: true,
         eventSlot: {
           select: {
@@ -327,7 +340,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         lastHeardAt: null,
         lastScoresChangedAt: null,
       };
-      event.games.push({ scheduledDate: game.scheduledDate, playedAsField: seasonSlot.definition.matchFormat === MatchFormat.FIELD });
+      event.games.push({ scheduledDate: gameKickoffOf(game, game.match), playedAsField: seasonSlot.definition.matchFormat === MatchFormat.FIELD });
       event.lastHeardAt = latest([event.lastHeardAt, game.lastProviderNotificationAt]);
       events.set(game.sportEventId, event);
     }
@@ -348,14 +361,17 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
         status: { in: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED] },
-        scheduledDate: { lt: overdueStartCutoff(input.now) },
+        // By its kickoff: Game 1's is its Match's (#2947).
+        ...gameKickoffWhere({ lt: overdueStartCutoff(input.now) }),
         movedToGameId: null,
         eventSlot: { sportEvent: syncedEventOf(input.leagues) },
       },
       select: {
         sportEventId: true,
         status: true,
+        gameNumber: true,
         scheduledDate: true,
+        match: { select: { scheduledDate: true } },
         eventSlot: { select: { sportEvent: { select: { sportLeagueId: true } } } },
         providerMappings: { select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } }, orderBy: { sportLeagueProviderMappingId: 'asc' } },
       },
@@ -365,7 +381,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportEventId: game.sportEventId,
       sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
       status: game.status,
-      scheduledDate: game.scheduledDate,
+      scheduledDate: gameKickoffOf(game, game.match),
       providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
     }));
   }
