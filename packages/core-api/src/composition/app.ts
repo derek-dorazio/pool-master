@@ -162,6 +162,7 @@ import {
   staggeredDueNotificationsSchedulers,
 } from '../modules/notifications';
 import { SyncRunDetailsRetention, SyncRunRetention } from '../modules/ingestion/persistence/sync-run-retention';
+import { ProviderDocumentRetention } from '../modules/ingestion/persistence/provider-document-retention';
 import { SyncFindingRetention } from '../modules/ingestion/findings/sync-finding-retention';
 import { CurrentSeasonRecompute } from '../modules/sport-catalog/current-season-recompute';
 import { syncFindingsModule } from '../modules/ingestion/findings/routes';
@@ -580,6 +581,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       emailRetention,
       new SyncRunDetailsRetention(adapters.providerSyncRuns),
       new SyncRunRetention(adapters.providerSyncRuns),
+      new ProviderDocumentRetention(adapters.providerDocuments),
       new SyncFindingRetention(adapters.providerSyncFindings),
       new AbandonedDraftRetention(adapters.contests, app.log),
       new BackgroundJobRetention(adapters.backgroundJobs),

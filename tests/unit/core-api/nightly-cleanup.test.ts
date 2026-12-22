@@ -3,6 +3,7 @@ import {
   CLEANUP_BATCH_SIZE,
   NightlyCleanupScheduler,
   deleteInBatches,
+  deleteInPages,
   type NightlyCleanupStep,
   type NightlyCleanupStepName,
 } from '../../../packages/core-api/src/core/nightly-cleanup';
@@ -11,6 +12,7 @@ import {
   SyncRunDetailsRetention,
   SyncRunRetention,
 } from '../../../packages/core-api/src/modules/ingestion/persistence/sync-run-retention';
+import { ProviderDocumentRetention } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-document-retention';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -215,5 +217,35 @@ describe('sync-run retention', () => {
 
     expect(deleted).toBe(0);
     expect(deleteBatchSubmittedBefore).toHaveBeenCalledWith(new Date('2025-10-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE);
+  });
+});
+
+describe('provider document retention (#3372)', () => {
+  const NOW = new Date('2026-10-29T08:00:00.000Z');
+
+  it('reads every page of documents loaded before 30 days ago, each starting where the last ended, even a page that deleted nothing, and counts what each deleted', async () => {
+    const cursor = (id: string) => ({ loadedAt: new Date('2026-09-01T00:00:00.000Z'), id });
+    const pages = [{ deleted: 0, next: cursor('a') }, { deleted: 7, next: cursor('b') }, { deleted: 2, next: null }];
+    const deleteReplacedPageLoadedBefore = jest.fn((_before: Date, _limit: number, _after: ReturnType<typeof cursor> | null) =>
+      Promise.resolve(pages.shift() ?? { deleted: 0, next: null }));
+
+    const deleted = await new ProviderDocumentRetention({ deleteReplacedPageLoadedBefore }).purge(NOW);
+
+    expect(deleted).toBe(9);
+    expect(deleteReplacedPageLoadedBefore.mock.calls).toEqual([
+      [new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE, null],
+      [new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE, cursor('a')],
+      [new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE, cursor('b')],
+    ]);
+  });
+});
+
+describe('deleting in pages', () => {
+  it('runs every page until one names no next, passing each the one before\'s end, and adds up what each deleted', async () => {
+    const pages = [{ deleted: 0, next: 'a' }, { deleted: 4, next: null }];
+    const deletePage = jest.fn((_limit: number, _after: string | null) => Promise.resolve(pages.shift() ?? { deleted: 0, next: null }));
+
+    expect(await deleteInPages(deletePage, 10)).toBe(4);
+    expect(deletePage.mock.calls).toEqual([[10, null], [10, 'a']]);
   });
 });
