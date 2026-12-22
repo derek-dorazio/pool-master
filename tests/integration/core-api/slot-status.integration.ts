@@ -465,9 +465,10 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     expect(games.get(expectDefined(neighbour, 'game'))).toEqual({ status: MatchStatus.SCHEDULED, completedAt: null });
   });
 
-  it('moveGameStatus records play as started on entering IN_PROGRESS, keeps it on a repeat and on to COMPLETED, clears it on a move back to SCHEDULED or POSTPONED, and records the next start anew (#3558)', async () => {
-    const { matchIds } = await week(1);
-    const gameId = expectDefined((await gamesOf(matchIds))[0], 'game').id;
+  it('[leaves-others] moveGameStatus and its startPlayOf record play as started on entering IN_PROGRESS, keep it on a repeat and on to COMPLETED, clear it on a move back to SCHEDULED or POSTPONED, and record the next start anew, leaving the event\'s other Game with none (#3558)', async () => {
+    const { matchIds } = await week(2);
+    const [mine, neighbour] = (await gamesOf(matchIds)).map((game) => game.id);
+    const gameId = expectDefined(mine, 'game');
     const started = new Date('2027-01-10T20:00:00.000Z');
     const move = (to: MatchStatus, at: Date | null, completedAt?: Date | null) => getAppPrisma().$transaction((tx) => moveGameStatus(tx, [gameId], matchStatusMoveTo(to), at, completedAt));
     const playStartedAt = async () => (await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { playStartedAt: true } })).playStartedAt;
@@ -487,6 +488,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     seen.push(await playStartedAt());
 
     expect(seen).toEqual([started, started, started, null, new Date('2027-01-11T01:00:00.000Z'), null]);
+    expect((await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: expectDefined(neighbour, 'game') }, select: { status: true, playStartedAt: true } }))).toEqual({ status: MatchStatus.SCHEDULED, playStartedAt: null });
   });
 
   it('moveGameStatus records no play start for a Game that goes straight from SCHEDULED to COMPLETED, and refuses a move into IN_PROGRESS that names no moment (#3558)', async () => {
