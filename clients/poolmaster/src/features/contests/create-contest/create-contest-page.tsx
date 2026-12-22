@@ -34,6 +34,15 @@ import { contestOfferingReads } from '../use-contest-offerings-query';
  * the new contest's page, where it can still change until it is opened to the league. The draft
  * lives in `useCreateContestForm`; this page loads it, lays out its sections and saves it.
  */
+/**
+ * A pressed submit: the event it was for, and its request, built when the mutation runs so a
+ * refusal of it (no setup, rules out of bounds) shows as the create's error.
+ */
+interface CreateContestSubmission {
+  sportEventId: string;
+  request: () => { leagueId: string; body: CreateContestRequest };
+}
+
 export function CreateContestPage() {
   const logger = getLogger().child({ feature: 'create-contest-page' });
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
@@ -70,8 +79,11 @@ export function CreateContestPage() {
     }
   }, [eventsQuery.error, eventsQuery.isError, leagueCode, logger]);
 
-  const createMutation = useInvalidatingMutation({
-    mutationFn: async (submitted: CreateContestFormValues) => {
+  // The request a submitted form makes, read from this render's league, event, setup and offering.
+  // It is built by the submit of the render the commissioner pressed in and handed to the mutation:
+  // the mutation's own options are refreshed only after that render's effects run, so a press that
+  // lands first would read the render before it, with a setup not yet chosen (#3533).
+  const contestRequestOf = (submitted: CreateContestFormValues): { leagueId: string; body: CreateContestRequest } => {
       if (!league?.id) {
         throw new Error(displayString('page.contests.createLeagueLoading'));
       }
@@ -117,12 +129,18 @@ export function CreateContestPage() {
         // to apply.
         configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
       };
-      const response = await createContest({ path: { id: league.id }, body });
+      return { leagueId: league.id, body };
+  };
+
+  const createMutation = useInvalidatingMutation({
+    mutationFn: async (submission: CreateContestSubmission) => {
+      const { leagueId, body } = submission.request();
+      const response = await createContest({ path: { id: leagueId }, body });
       return response.data.contest.id;
     },
-    onMutate: (submitted) => {
+    onMutate: (submission) => {
       logger.debug(
-        { action: 'contest.create.started', data: { leagueCode, sportEventId: submitted.sportEventId } },
+        { action: 'contest.create.started', data: { leagueCode, sportEventId: submission.sportEventId } },
         'Starting contest create flow',
       );
     },
@@ -214,7 +232,7 @@ export function CreateContestPage() {
       onSubmit={(submitEvent) => {
         createMutation.reset();
         void form.handleSubmit((submitted) => {
-          createMutation.mutate(submitted);
+          createMutation.mutate({ sportEventId: submitted.sportEventId, request: () => contestRequestOf(submitted) });
         })(submitEvent);
       }}
       pendingLabel={displayString('page.contests.createCreating')}
