@@ -134,6 +134,7 @@ export function mapSportLeagueOverviewToDto(overview: SportLeagueOverview): Spor
     issueCount: overview.issueCount,
     season: overview.season === null ? null : { start: overview.season.start.toISOString(), end: overview.season.end.toISOString() },
     nextEventStartsAt: overview.nextEventStartsAt?.toISOString() ?? null,
+    nextEventStartsAtPrecision: overview.nextEventStartsAtPrecision,
     eventCount: overview.eventCount,
   };
 }

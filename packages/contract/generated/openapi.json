@@ -36969,6 +36969,18 @@
             ],
             "format": "date-time"
           },
+          "nextEventStartsAtPrecision": {
+            "description": "How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DATE",
+              "DATE_TIME",
+              null
+            ]
+          },
           "eventCount": {
             "type": "integer",
             "minimum": 0,
@@ -36992,6 +37004,7 @@
           "issueCount",
           "season",
           "nextEventStartsAt",
+          "nextEventStartsAtPrecision",
           "eventCount"
         ],
         "additionalProperties": false,
@@ -37422,6 +37435,18 @@
                   ],
                   "format": "date-time"
                 },
+                "nextEventStartsAtPrecision": {
+                  "description": "How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "DATE",
+                    "DATE_TIME",
+                    null
+                  ]
+                },
                 "eventCount": {
                   "type": "integer",
                   "minimum": 0,
@@ -37445,6 +37470,7 @@
                 "issueCount",
                 "season",
                 "nextEventStartsAt",
+                "nextEventStartsAtPrecision",
                 "eventCount"
               ],
               "additionalProperties": false,

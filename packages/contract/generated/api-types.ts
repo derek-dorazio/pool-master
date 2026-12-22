@@ -16607,6 +16607,11 @@ export interface components {
              * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
              */
             nextEventStartsAt: string | null;
+            /**
+             * @description How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+             * @enum {string|null}
+             */
+            nextEventStartsAtPrecision: "DATE" | "DATE_TIME" | null;
             /** @description Its events, past and upcoming, cancelled ones included. */
             eventCount: number;
         };
@@ -16755,6 +16760,11 @@ export interface components {
                  * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
                  */
                 nextEventStartsAt: string | null;
+                /**
+                 * @description How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+                 * @enum {string|null}
+                 */
+                nextEventStartsAtPrecision: "DATE" | "DATE_TIME" | null;
                 /** @description Its events, past and upcoming, cancelled ones included. */
                 eventCount: number;
             }[];
