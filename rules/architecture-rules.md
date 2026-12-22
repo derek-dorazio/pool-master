@@ -1061,6 +1061,11 @@ when it answers and roll back together when it throws, so no failure leaves half
   delete holds the account's row `FOR UPDATE` (`RowLocks.memberForDelete`, after the active root
   admins' rows) before it counts the league and team rows that block it (#3561), so a join and
   the delete take turns and the delete counts a row inserted first instead of failing on it.
+  Each write route's unit of work takes its signed-in actor's own row `FOR KEY SHARE` as its first
+  lock, right after its lock limit, and answers 401 when the row is gone (#3580); an account
+  deleting itself takes it `FOR UPDATE` there instead. No lock on a user row other than the
+  delete's may be `FOR UPDATE`, so the actor's hold waits on nothing but a delete, and it
+  comes ahead of whatever lock another rule names as a unit's first (a scope lock, a league's row).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

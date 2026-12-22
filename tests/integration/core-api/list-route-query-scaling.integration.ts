@@ -6,6 +6,7 @@
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
+import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition } from '../helpers';
 import {
@@ -232,9 +233,17 @@ async function seedSportLeagueWithSeasons(years: number) {
     const year = LAST_SEEDED_YEAR - offset;
     const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, year);
     const [champion, runnerUp] = await Promise.all(['Champion', 'Runner-up'].map((role) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${role} ${suffix} ${String(year)}`, participantType: 'TEAM' } })));
-    await crownSeasonCompetition(prisma, {
+    const competitionId = await crownSeasonCompetition(prisma, {
       sportLeagueId: sportLeague.id, sportLeagueSeasonId, finalDefinitionId, startsAt: new Date(`${String(year)}-06-11T12:00:00.000Z`),
       eventName: `Scaling Seasons Open ${suffix} ${String(year)}`, champion: expectDefined(champion).id, runnerUp: expectDefined(runnerUp).id, actorUserId: rootAdmin.id,
+    });
+    // An open finding about the final and its event, which the Season list counts on both (#3409).
+    const final = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionId: competitionId }, select: { id: true, eventSlot: { select: { sportEventId: true } } } });
+    await prisma.providerSyncFinding.create({
+      data: {
+        kind: 'EVENT_ROUND_NOT_SCORED', severity: 'WARNING', status: 'OPEN', sportLeagueId: sportLeague.id, seasonSlotId: final.id, sportEventId: expectDefined(final.eventSlot).sportEventId,
+        providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerValue: randomUUID(), firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(),
+      },
     });
   }
   return sportLeague;
@@ -324,13 +333,14 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a sport league's Seasons, each competition's champion named: the same statements for 2 Seasons as for 20", async () => {
+  it("GET a sport league's Seasons, each competition's champion named and each final's covering event with its findings: the same statements for 2 Seasons as for 20 (#3409)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/sport-leagues/{sportLeagueId}/seasons',
       seed: async (years) => ({ sportLeague: await seedSportLeagueWithSeasons(years), viewer: await createTestUser() }),
       call: ({ sportLeague, viewer }) => get(`/api/v1/sport-leagues/${sportLeague.id}/seasons`, viewer),
       rowsShown: (response) => okBody(response, SportLeagueSeasonListResponseSchema).seasons
-        .filter((season) => season.phases.some((phase) => phase.competitions.some((each) => each.championName !== null))).length,
+        .filter((season) => season.phases.some((phase) => phase.competitions.some((each) => each.championName !== null
+          && each.slots.some((slot) => slot.event !== null && slot.event.id === slot.sportEventId && slot.event.openFindingCount === 1 && slot.openFindingCount === 1)))).length,
     });
   });
 
