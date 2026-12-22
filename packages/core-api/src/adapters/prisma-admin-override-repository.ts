@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks, StandingTierPlacement } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -266,6 +266,22 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       relationLoadStrategy: 'join',
     });
     return rows.map(toStanding);
+  }
+
+  /**
+   * Cases: a standing tier override of a valuation in a tier of the slot's set, with its row and the
+   * tier's key; leaves-others: one of a valuation in no tier, a price override, a closed one, and one
+   * of another slot's set are left out.
+   */
+  async standingTierPlacementsIn(sportEventId: string, sportEventSlotId: string): Promise<StandingTierPlacement[]> {
+    const rows = await this.prisma.adminOverride.findMany({
+      // The event as well as the slot, so the read takes the valuations' event index.
+      where: { ...STANDING, fact: AdminOverrideFact.SLOT_VALUATION_TIER, valuation: { sportEventId, sportEventSlotId, tier: { isNot: null } } },
+      select: { id: true, valuation: { select: { sportEventParticipantId: true, tier: { select: { tierKey: true } } } } },
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+    });
+    return rows.flatMap(({ id, valuation }) => (valuation?.tier == null ? [] : [{ overrideId: id, sportEventParticipantId: valuation.sportEventParticipantId, tierKey: valuation.tier.tierKey }]));
   }
 
   /** Cases: an override of any fact keyed to one of the rows, of the kind named. */

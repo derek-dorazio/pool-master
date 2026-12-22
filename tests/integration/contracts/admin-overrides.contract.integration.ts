@@ -9,7 +9,7 @@ import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOv
 import { linkedProviderEvent } from '../../support/event-edition';
 import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { tierSetSlot } from '../../support/event-tier-sets';
+import { defineTiersByHand, tierSetSlot } from '../../support/event-tier-sets';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asWriteRoute } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 
@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'
-  | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf' | 'closeManyByAdmin'>;
+  | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf' | 'standingTierPlacementsIn' | 'closeManyByAdmin'>;
 
 interface World {
   overrides: FieldRowOverrides;
@@ -29,6 +29,10 @@ interface World {
   /** The two rows' valuations in the event's one tier set, in the rows' order (#3287). */
   valuations: [string, string];
   sportEventId: string;
+  /** The event's slot whose tier set the valuations are in. */
+  sportEventSlotId: string;
+  /** Puts a valuation in the set's tier of this key, as a tiering write leaves it. */
+  placeInTier: (valuationId: string, tierKey: string) => Promise<void>;
   adminId: string;
 }
 
@@ -56,15 +60,30 @@ describeRepositoryContract<World>(
       const rows: [string, string] = [await rowOf(), await rowOf()];
       const slot = await tierSetSlot(prisma, event.id);
       const valuationOf = async (rowId: string) => (await prisma.sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: slot.id, sportEventParticipantId: rowId }, select: { id: true } })).id;
-      return { overrides: integrationAdapters().adminOverrides, rows, valuations: [await valuationOf(rows[0]), await valuationOf(rows[1])], sportEventId: event.id, adminId: admin.id };
+      const tierIds = await defineTiersByHand(prisma, slot, [{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
+      const placeInTier = async (valuationId: string, tierKey: string) => {
+        await prisma.sportEventSlotParticipantValuation.update({ where: { id: valuationId }, data: { sportEventSlotTierId: tierIds.get(tierKey) ?? null } });
+      };
+      return { overrides: integrationAdapters().adminOverrides, rows, valuations: [await valuationOf(rows[0]), await valuationOf(rows[1])], sportEventId: event.id, sportEventSlotId: slot.id, placeInTier, adminId: admin.id };
     },
-    inMemory: () => ({
-      overrides: new InMemoryFieldRowOverrides(() => 'event-1', (valuationId) => ({ sportEventId: 'event-1', sportEventParticipantId: valuationId === 'valuation-1' ? 'row-1' : 'row-2', seasonSlotId: 'season-slot-1' })),
-      rows: ['row-1', 'row-2'],
-      valuations: ['valuation-1', 'valuation-2'],
-      sportEventId: 'event-1',
-      adminId: 'admin-1',
-    }),
+    inMemory: () => {
+      const tierOf = new Map<string, string>();
+      return {
+        overrides: new InMemoryFieldRowOverrides(() => 'event-1', (valuationId) => ({
+          sportEventId: 'event-1',
+          sportEventParticipantId: valuationId === 'valuation-1' ? 'row-1' : 'row-2',
+          sportEventSlotId: 'event-slot-1',
+          seasonSlotId: 'season-slot-1',
+          tierKey: tierOf.get(valuationId) ?? null,
+        })),
+        rows: ['row-1', 'row-2'],
+        valuations: ['valuation-1', 'valuation-2'],
+        sportEventId: 'event-1',
+        sportEventSlotId: 'event-slot-1',
+        placeInTier: async (valuationId: string, tierKey: string) => { tierOf.set(valuationId, tierKey); },
+        adminId: 'admin-1',
+      };
+    },
   },
   (world) => {
     describe('AdminOverrideRepository.standingOverridesForFieldRows', () => {
@@ -118,6 +137,25 @@ describeRepositoryContract<World>(
 
         expect(standing.map((override) => [override.id, override.fact, override.subjectId])).toEqual([[price.id, AdminOverrideFact.SLOT_VALUATION_PRICE, mine]]);
         await expect(current.overrides.standingOverridesOnValuationsOf(current.sportEventId, [])).resolves.toEqual([]);
+      });
+    });
+
+    describe('AdminOverrideRepository.standingTierPlacementsIn', () => {
+      it('answers each standing tier override of a valuation in a tier of the slot\'s set with its row and tier key, and none of a valuation in no tier, a price override or a closed one (#3287)', async () => {
+        const current = world();
+        const [mineRow] = current.rows;
+        const [mine, other] = current.valuations;
+        await current.placeInTier(mine, 'tier-2');
+        const placed = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION);
+        await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: mine }, AdminOverrideKind.CORRECTION);
+        // The other row's override stands, but its valuation is in no tier.
+        await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: other }, AdminOverrideKind.CORRECTION);
+
+        await expect(current.overrides.standingTierPlacementsIn(current.sportEventId, current.sportEventSlotId)).resolves.toEqual([
+          { overrideId: placed.id, sportEventParticipantId: mineRow, tierKey: 'tier-2' },
+        ]);
+        await close(current, placed.id);
+        await expect(current.overrides.standingTierPlacementsIn(current.sportEventId, current.sportEventSlotId)).resolves.toEqual([]);
       });
     });
 

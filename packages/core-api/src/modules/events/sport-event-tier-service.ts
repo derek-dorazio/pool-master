@@ -72,7 +72,6 @@ import {
   SportEventStatus,
   AdminOverrideCloseReason,
   AdminOverrideFact,
-  AdminOverrideSubject,
   FactCalculation,
   type HandFactSource,
   AdminOverrideLockScope,
@@ -207,7 +206,7 @@ export interface SportEventTierServiceDeps {
    * A root admin's hand-placed tiers and hand-set prices (#3287): read standing under the event's
    * lock before the calculation writes, and closed when a tier replace drops their tier.
    */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite' | 'standingOverridesOn' | 'closeManyByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite' | 'standingTierPlacementsIn' | 'closeManyByAdmin'>;
   /** Records a hand placement's override beside its value, in the same unit of work. */
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'recordMany'>;
   /** The findings about overrides the calculation met: a hand placement it differs from, a closed one. */
@@ -560,12 +559,15 @@ export class SportEventTierService {
   }): Promise<SportEventTierGroup[]> {
     const { event, slot } = await this.requireEditableSet(input.sportEventId, input.seasonSlotId);
     const dropped = await this.droppedHandPlacements(slot, input.tiers.map((tier) => tier.tierKey));
-    const at = this.deps.now();
-    await this.deps.overrides.closeManyByAdmin(dropped.map(({ overrideId, dropped: { tierKey } }) => ({
-      overrideId,
-      close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: input.admin.userId, closedAt: at, closedValue: TIER.toStored(tierKey) },
-    })));
-    await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
+    // A save that ends no hand placement closes nothing and resolves nothing.
+    if (dropped.length > 0) {
+      const at = this.deps.now();
+      await this.deps.overrides.closeManyByAdmin(dropped.map(({ overrideId, dropped: { tierKey } }) => ({
+        overrideId,
+        close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: input.admin.userId, closedAt: at, closedValue: TIER.toStored(tierKey) },
+      })));
+      await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
+    }
     await this.deps.tiers.replace(slot.id, input.tiers);
     this.deps.logger?.info(
       { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: input.tiers.length, droppedHandPlacements: dropped.length },
@@ -577,22 +579,12 @@ export class SportEventTierService {
     return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
   }
 
-  /** The standing hand placements of the slot's set in a tier `tierKeys` no longer names, each with its override. */
+  /** The standing hand placements of the slot's set in a tier `tierKeys` no longer names, each with its override: one read. */
   private async droppedHandPlacements(slot: SportEventTierSlot, tierKeys: readonly string[]): Promise<Array<{ overrideId: string; dropped: DroppedHandPlacement }>> {
     const kept = new Set(tierKeys);
-    const [existing, valuations] = await Promise.all([
-      this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
-      this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
-    ]);
     // Read without a lock, so the preview reads it too: the replace holds the event's lock already.
-    const standing = await this.deps.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, valuations.map((valuation) => valuation.id));
-    const keyOf = new Map(existing.map((tier) => [tier.id, tier.tierKey]));
-    const overrideOf = new Map(standing.filter((override) => override.fact === AdminOverrideFact.SLOT_VALUATION_TIER).map((override) => [override.subjectId, override.id]));
-    return valuations.flatMap((valuation) => {
-      const overrideId = overrideOf.get(valuation.id);
-      const tierKey = valuation.sportEventSlotTierId === null ? undefined : keyOf.get(valuation.sportEventSlotTierId);
-      return overrideId === undefined || tierKey === undefined || kept.has(tierKey) ? [] : [{ overrideId, dropped: { sportEventParticipantId: valuation.sportEventParticipantId, tierKey } }];
-    });
+    const placements = await this.deps.overrides.standingTierPlacementsIn(slot.sportEventId, slot.id);
+    return placements.flatMap(({ overrideId, sportEventParticipantId, tierKey }) => (kept.has(tierKey) ? [] : [{ overrideId, dropped: { sportEventParticipantId, tierKey } }]));
   }
 
   /**

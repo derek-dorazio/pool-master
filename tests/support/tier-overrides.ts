@@ -15,7 +15,8 @@ export function overrideDepsOf(store: InMemorySportEvents) {
       const valuation = expectDefined(store.valuationRows.find((row) => row.id === valuationId), 'valuation');
       const row = expectDefined(store.field.find((each) => each.id === valuation.sportEventParticipantId), 'field row');
       // In the store an event slot's id is its Season slot's.
-      return { sportEventId: row.sportEventId, sportEventParticipantId: row.id, seasonSlotId: valuation.sportEventSlotId };
+      const tierKey = valuation.sportEventSlotTierId === null ? null : expectDefined(store.tierRows.find((tier) => tier.id === valuation.sportEventSlotTierId), 'tier').tierKey;
+      return { sportEventId: row.sportEventId, sportEventParticipantId: row.id, sportEventSlotId: valuation.sportEventSlotId, seasonSlotId: valuation.sportEventSlotId, tierKey };
     },
   );
   const resolvedOfClosed: string[][] = [];

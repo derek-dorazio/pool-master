@@ -2041,7 +2041,9 @@ async function rewriteValuations(tx: RepositoryTransactionClient, changes: reado
     changesBySlot.set(change.sportEventSlotId, slotChanges);
   }
   if (changesBySlot.size === 0) return;
-  const existing = await tx.sportEventSlotParticipantValuation.findMany({
+  // With the rows, in the same read, whether any override is keyed by each (#3287): each such row
+  // is written in place, the rest rewritten.
+  const read = await tx.sportEventSlotParticipantValuation.findMany({
     where: {
       OR: [...changesBySlot].map(([sportEventSlotId, slotChanges]) => ({
         sportEventSlotId,
@@ -2050,13 +2052,11 @@ async function rewriteValuations(tx: RepositoryTransactionClient, changes: reado
     },
     // Every column a rewritten row keeps; its update time is the rewrite's own.
     omit: { updatedAt: true },
+    include: { adminOverrides: { select: { id: true }, take: 1 } },
+    relationLoadStrategy: 'join',
   });
-  // The rows an override is keyed by, read once: each is written in place, the rest rewritten.
-  const held = existing.length === 0 ? new Set<string>() : new Set((await tx.adminOverride.findMany({
-    where: { sportEventSlotParticipantValuationId: { in: existing.map((row) => row.id) } },
-    select: { sportEventSlotParticipantValuationId: true },
-    distinct: ['sportEventSlotParticipantValuationId'],
-  })).flatMap((row) => (row.sportEventSlotParticipantValuationId === null ? [] : [row.sportEventSlotParticipantValuationId])));
+  const held = new Set(read.filter((row) => row.adminOverrides.length > 0).map((row) => row.id));
+  const existing = read.map(({ adminOverrides: _overrides, ...row }) => row);
   const free = existing.filter((row) => !held.has(row.id));
   if (free.length > 0) {
     await tx.sportEventSlotParticipantValuation.deleteMany({ where: { id: { in: free.map((row) => row.id) } } });
