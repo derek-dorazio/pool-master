@@ -120,25 +120,43 @@ describe('an active seat is only ever on an active team', () => {
       .resolves.toEqual([{ userId: u2.user.id }]);
   });
 
-  it('refuses a co-owner invitation of an account, seating nobody, when a commissioner inactivates the team at the same moment', async () => {
-    const { commissioner, u1, leagueId, squadId } = await teamWithFormerCoOwner('Invite Inactivate Race');
-    const invitee = await createTestUser({ displayName: 'Invite Inactivate Race Invitee' });
+  /**
+   * A commissioner's inactivate and a co-owner invitation of an account, both waiting on the
+   * league's row; `first` waits first, so it takes the row first.
+   */
+  async function inactivateAndInvite(name: string, first: 'INACTIVATE' | 'INVITE') {
+    const { commissioner, u1, leagueId, squadId } = await teamWithFormerCoOwner(name);
+    const invitee = await createTestUser({ displayName: `${name} Invitee` });
     // Both take the league's row lock first; holding it lets each make its reads before it.
     const holder = holdRow((tx) => tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`);
     const pid = await holder.ready;
+    const inactivate = () => getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/inactivate`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+    const invite = () => inviteOwner(u1, leagueId, squadId, invitee.user.email);
 
-    const answers = Promise.all([
-      getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/inactivate`, headers: withoutJsonBodyHeaders(commissioner.headers) }),
-      inviteOwner(u1, leagueId, squadId, invitee.user.email),
-    ]);
+    const firstAnswer = first === 'INACTIVATE' ? inactivate() : invite();
+    await waitUntilBlocked(pid, 1);
+    const secondAnswer = first === 'INACTIVATE' ? invite() : inactivate();
     await waitUntilBlocked(pid, 2);
     await holder.release();
-    const [inactivated, invited] = await answers;
+    const [one, two] = await Promise.all([firstAnswer, secondAnswer]);
+    return { leagueId, squadId, inactivated: first === 'INACTIVATE' ? one : two, invited: first === 'INACTIVATE' ? two : one };
+  }
 
-    // By who goes first: the invitation is refused on an inactive team, or the invitee is seated
-    // and the inactivation, behind it, ends their seat with the rest. Never seated on an inactive team.
+  it('refuses a co-owner invitation of an account with 400 SQUAD_INACTIVE, seating nobody, when a commissioner inactivated the team first', async () => {
+    const { leagueId, squadId, inactivated, invited } = await inactivateAndInvite('Inactivate Then Invite', 'INACTIVATE');
+
     expect(inactivated.statusCode).toBe(200);
-    expect(['201', '400 SQUAD_INACTIVE']).toContain(statusAndCode(invited));
+    expect(statusAndCode(invited)).toBe('400 SQUAD_INACTIVE');
+    await expect(activeSeatsOnInactiveTeams(leagueId)).resolves.toBe(0);
+    await expect(squadStatusOf(squadId)).resolves.toBe('INACTIVE');
+    await expect(getPrisma().squadMembership.count({ where: { squadId, status: 'ACTIVE' } })).resolves.toBe(0);
+  });
+
+  it('ends the seat of a co-owner seated just before a commissioner inactivates the team, with every other owner\'s', async () => {
+    const { leagueId, squadId, inactivated, invited } = await inactivateAndInvite('Invite Then Inactivate', 'INVITE');
+
+    expect(statusAndCode(invited)).toBe('201');
+    expect(inactivated.statusCode).toBe(200);
     await expect(activeSeatsOnInactiveTeams(leagueId)).resolves.toBe(0);
     await expect(squadStatusOf(squadId)).resolves.toBe('INACTIVE');
     await expect(getPrisma().squadMembership.count({ where: { squadId, status: 'ACTIVE' } })).resolves.toBe(0);

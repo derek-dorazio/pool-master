@@ -118,7 +118,7 @@ export class MemberJoinedNotices {
       const position = today.findIndex((join) => join.id === membership.id);
       if (position < 0 || position >= AT_ONCE_PER_DAY) return;
       const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
-      const squadNames = new Map([[`${league.id}:${membership.userId}`, teamName]]);
+      const squadNames = new Map([[membership.userId, teamName]]);
       await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }, members, squadNames);
     } catch (error) {
       this.failedAtOnce(membership, error);
@@ -176,7 +176,8 @@ export class MemberJoinedNotices {
 
   private async joinersSquadNames(leagueId: string, joins: readonly LeagueMembership[]): Promise<ReadonlyMap<string, string>> {
     const squads = await this.deps.squadMemberships.findByLeagueUsersWithSquadName(joins.map((join) => ({ leagueId, userId: join.userId })));
-    return new Map(squads.map((squad) => [`${squad.leagueId}:${squad.userId}`, squad.squadName]));
+    // One notice is one league's, so a joiner's team is found by who they are.
+    return new Map(squads.map((squad) => [squad.userId, squad.squadName]));
   }
 
   private async send(
@@ -188,7 +189,7 @@ export class MemberJoinedNotices {
     const names = new Map(members.map(({ user }) => [user.id, formatPersonName(user)]));
     const joined = joins.map((join): JoinedMember => ({
       name: names.get(join.userId) ?? '',
-      squadName: squadNames.get(`${league.id}:${join.userId}`) ?? null,
+      squadName: squadNames.get(join.userId) ?? null,
     }));
     const membersUrl = buildLeagueMembersAdminUrl(this.deps.appBaseUrl, league.leagueCode);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure

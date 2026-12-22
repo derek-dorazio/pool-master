@@ -29,6 +29,17 @@ describe('seating an owner (#3024)', () => {
     expect(squadRepo.activate).toHaveBeenCalledWith('squad-1');
   });
 
+  it('brings no team back when its seat move lost to another request, answering no seat', async () => {
+    const squadRepo = fakeSquadRepo();
+    const squadMembershipRepo = fakeSquadMembershipRepo({ reactivate: jest.fn().mockResolvedValue({ seat: null, squadStatus: SquadStatus.INACTIVE }) });
+
+    await expect(seatOwner({
+      leagueId: 'league-1', squadId: 'squad-1', userId: 'user-1', now: new Date('2026-12-01'),
+      existingSeat: { ...SEAT, status: 'INACTIVE' }, ifTeamInactive: 'ACTIVATE', squadRepo, squadMembershipRepo,
+    })).resolves.toBeNull();
+    expect(squadRepo.activate).not.toHaveBeenCalled();
+  });
+
   it('writes nothing more for a team its lock read active', async () => {
     const { seat, squadRepo } = seating(SquadStatus.ACTIVE, 'REFUSE');
 

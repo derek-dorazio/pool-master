@@ -105,7 +105,8 @@ export async function seatOwner(input: SeatOwnerInput): Promise<SquadMembership 
     : existingSeat.squadId === input.squadId
       ? await input.squadMembershipRepo.reactivate(existingSeat, input.now)
       : await input.squadMembershipRepo.reseat(existingSeat, input.squadId, input.now);
-  if (written.squadStatus === SquadStatus.INACTIVE) {
+  // Only a seat actually written brings its team back: a guarded move that lost seated nobody.
+  if (written.seat !== null && written.squadStatus === SquadStatus.INACTIVE) {
     // Thrown inside the unit of work, so the seat just written rolls back with it.
     if (input.ifTeamInactive === 'REFUSE') throw new SquadInactiveError();
     await input.squadRepo.activate(input.squadId);

@@ -141,6 +141,23 @@ describe('PrismaSquadMembershipRepository named changes', () => {
       return written;
     }
 
+    it('answers the status the team was left in by the writer it waited for, read after the lock and not before', async () => {
+      const { second, seat } = await seedSeat(SquadMembershipStatus.INACTIVE);
+      const newcomer = await createTestUser();
+      // The other writer moves the team to INACTIVE while it holds the row (a commissioner's
+      // inactivate). A status read before the lock would answer ACTIVE.
+      const holder = holdTransaction(getPrisma(), async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "squads" WHERE id = ${second.id}::uuid FOR UPDATE`;
+        await tx.$executeRaw`UPDATE "squads" SET status = 'INACTIVE' WHERE id = ${second.id}::uuid`;
+      });
+      const pid = await holder.ready;
+      const written = seats().create({ squadId: second.id, leagueId: seat.leagueId, userId: newcomer.user.id, joinedAt: JOINED });
+      await waitUntilBlockedBy(getPrisma(), pid);
+      await holder.release();
+
+      await expect(written).resolves.toMatchObject({ seat: { squadId: second.id }, squadStatus: SquadStatus.INACTIVE });
+    });
+
     it('create', async () => {
       const { second, seat } = await seedSeat(SquadMembershipStatus.INACTIVE);
       const newcomer = await createTestUser();
