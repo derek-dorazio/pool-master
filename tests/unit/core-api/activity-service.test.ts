@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
-import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderCode, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import type { BackgroundJobRepository } from '@poolmaster/shared/db';
+import { ACTIVITY_ATTENTION, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderCode, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 
@@ -17,6 +18,9 @@ function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEven
 function build(jobs: BackgroundJob[] = []) {
   const findActivity = jest.fn().mockResolvedValue(jobs);
   const findAttentionActivity = jest.fn().mockResolvedValue(jobs);
+  const findOpenFailedOfTypes = jest.fn().mockResolvedValue(jobs);
+  const closeFailed = jest.fn<ReturnType<BackgroundJobRepository['closeFailed']>, Parameters<BackgroundJobRepository['closeFailed']>>();
+  const countOpenFailedOfTypesByScope = jest.fn<ReturnType<BackgroundJobRepository['countOpenFailedOfTypesByScope']>, Parameters<BackgroundJobRepository['countOpenFailedOfTypesByScope']>>();
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
     { id: 'run-2', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'COMPLETED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
@@ -28,13 +32,13 @@ function build(jobs: BackgroundJob[] = []) {
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
   ));
   const service = new ActivityService({
-    jobs: { findActivity, findAttentionActivity },
+    jobs: { findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findLinks: findEvents },
     sportLeagues: { findByIds: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findAttentionActivity, findByBackgroundJobIds, findEvents, findLeagues };
+  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findLeagues };
 }
 
 describe('ActivityService', () => {
@@ -156,6 +160,55 @@ describe('ActivityService', () => {
   it('refuses to retry a job that is not FAILED with 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist with 404 ACTIVITY_JOB_NOT_FOUND (#2432)', async () => {
     await expect(build([]).service.retried('job-1', { outcome: 'NOT_FAILED' })).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
     await expect(build([]).service.retried('job-1', { outcome: 'NOT_FOUND' })).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
+  });
+
+  it('lets a root admin close a FAILED job and no other, deciding it once for every row (#3309)', async () => {
+    const { service } = build();
+    const statuses = [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED, BackgroundJobStatus.CLOSED];
+
+    const rows = await service.present(statuses.map((status) => ({ ...job(`job-${status}`), status })));
+
+    expect(rows.map((row) => [row.job.status, row.canClose])).toEqual([
+      [BackgroundJobStatus.QUEUED, false], [BackgroundJobStatus.RUNNING, false], [BackgroundJobStatus.SUCCEEDED, false], [BackgroundJobStatus.FAILED, true], [BackgroundJobStatus.CLOSED, false],
+    ]);
+  });
+
+  it('lists the open failures of the job types whose failure needs a root admin, each as its Activity row (#3309)', async () => {
+    const failed = { ...job('job-1', { sportLeagueId: 'league-1' }), status: BackgroundJobStatus.FAILED };
+    const { service, findOpenFailedOfTypes } = build([failed]);
+
+    const listed = await service.listOpenFailures();
+
+    expect(findOpenFailedOfTypes).toHaveBeenCalledWith(backgroundJobTypesNeedingAdmin());
+    expect(listed).toMatchObject([{ job: failed, sportLeague: { id: 'league-1', name: 'NBA' }, canRetry: true, canClose: true }]);
+  });
+
+  it('counts the open failures needing a root admin per sport league, a job on an event in its event\'s league and one about neither apart, without reading the jobs whole (#3309)', async () => {
+    const { service, countOpenFailedOfTypesByScope, findEvents, findByBackgroundJobIds } = build();
+    countOpenFailedOfTypesByScope.mockResolvedValue([
+      { sportLeagueId: 'league-1', sportEventId: null, count: 2 },
+      { sportLeagueId: null, sportEventId: 'event-1', count: 1 },
+      { sportLeagueId: 'league-2', sportEventId: null, count: 1 },
+      { sportLeagueId: null, sportEventId: null, count: 3 },
+    ]);
+
+    const counts = await service.countOpenFailuresByLeague();
+
+    expect(countOpenFailedOfTypesByScope).toHaveBeenCalledWith(backgroundJobTypesNeedingAdmin());
+    expect(findEvents).toHaveBeenCalledWith(['event-1']);
+    expect(findByBackgroundJobIds).not.toHaveBeenCalled();
+    expect(counts).toEqual([{ sportLeagueId: 'league-1', count: 2 }, { sportLeagueId: 'league-2', count: 2 }, { sportLeagueId: null, count: 3 }]);
+  });
+
+  it('closes a FAILED job as the root admin who asked, now, answering it as its Activity row, and refuses one not FAILED with 409 and a missing one with 404 (#3309)', async () => {
+    const closedJob = { ...job('job-1'), status: BackgroundJobStatus.CLOSED, closedAt: NOW };
+    const { service, closeFailed } = build([]);
+    closeFailed.mockResolvedValueOnce({ outcome: 'CLOSED', job: closedJob }).mockResolvedValueOnce({ outcome: 'NOT_FAILED' }).mockResolvedValueOnce({ outcome: 'NOT_FOUND' });
+
+    expect(await service.close('job-1', 'admin-1')).toMatchObject({ job: closedJob, canRetry: false, canClose: false });
+    expect(closeFailed).toHaveBeenCalledWith('job-1', { closedByUserId: 'admin-1', now: NOW });
+    await expect(service.close('job-1', 'admin-1')).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
+    await expect(service.close('job-1', 'admin-1')).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
   it('answers a job whose league or event is gone with no name rather than failing', async () => {

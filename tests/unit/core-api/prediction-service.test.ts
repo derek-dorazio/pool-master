@@ -24,6 +24,7 @@ import {
   TiebreakerKind,
   type ContestTiebreaker,
   type SeasonSlotPoll,
+  BackgroundJobSubjectKind,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
@@ -673,6 +674,7 @@ const eventRebuildJob = (sportEventId: string) => ({
   sportEventId,
   runAt: undefined,
   start: SYSTEM_START,
+  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
 });
 
 const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
@@ -699,6 +701,7 @@ const contestRebuildJob = (contestId: string) => ({
   dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
   runAt: undefined,
   start: SYSTEM_START,
+  subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
 });
 
 describe('PredictionService — what follows a week that moves status, from the domain event map (#1435, #1946)', () => {

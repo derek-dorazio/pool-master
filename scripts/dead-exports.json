@@ -137,7 +137,7 @@
   "own:packages/shared/domain/field-ordering.ts": 1,
   "own:packages/shared/domain/sports/registry.ts": 1,
   "own:packages/shared/domain/tier-profiles.ts": 2,
-  "own:packages/shared/dto/activity.dto.ts": 8,
+  "own:packages/shared/dto/activity.dto.ts": 7,
   "own:packages/shared/dto/auth.dto.ts": 5,
   "own:packages/shared/dto/billing.dto.ts": 8,
   "own:packages/shared/dto/bracket-seats.dto.ts": 3,
