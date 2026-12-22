@@ -15,7 +15,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, seasonSlotEndsBy } from '@poolmaster/shared/domain';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** The daily check's one move: an OPEN year is settled. */
@@ -29,9 +29,6 @@ const SETTLE: ChampionshipYearStatusMove<typeof ChampionshipYearStatus.SETTLED> 
 export function ensureChampionshipYear(db: RepositoryClient | RepositoryTransactionClient, year: number): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.championshipYear.createMany({ data: [{ id: year, status: CHAMPIONSHIP_YEAR_INITIAL_STATUS }], skipDuplicates: true });
 }
-
-/** A Season with no counted slot: nothing to play, so nothing to date. */
-const NO_SLOTS = { _count: { _all: 0, endsAt: 0 }, _max: { endsAt: null } } as const;
 
 export class PrismaChampionshipYearRepository implements ChampionshipYearRepository {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -58,25 +55,31 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     const [seasons, slots] = await Promise.all([
       this.prisma.sportLeagueSeason.findMany({
         where: { championshipYear: { in: [...years] } },
-        select: { id: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.SCORES, { providerLeague: { select: { statCorrectionHours: true } } }) } } },
+        select: { id: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { timeZone: true, syncProviders: kindSyncSelect(ProviderSyncKind.SCORES, { providerLeague: { select: { statCorrectionHours: true } } }) } } },
       }),
       this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
-        by: ['sportLeagueSeasonId'],
+        // By precision too: a day-only end is read as the end of its last day in the league's zone (#3570).
+        by: ['sportLeagueSeasonId', 'endsAtPrecision'],
         where: { season: { championshipYear: { in: [...years] } }, isTestData: false, status: { not: SeasonSlotStatus.CANCELLED } },
         _count: { _all: true, endsAt: true },
         _max: { endsAt: true },
-        orderBy: { sportLeagueSeasonId: 'asc' },
+        orderBy: [{ sportLeagueSeasonId: 'asc' }, { endsAtPrecision: 'asc' }],
       }),
     ]);
-    const slotsBySeason = new Map(slots.map((row) => [row.sportLeagueSeasonId, row]));
+    const slotsBySeason = new Map<string, typeof slots>();
+    for (const row of slots) slotsBySeason.set(row.sportLeagueSeasonId, [...(slotsBySeason.get(row.sportLeagueSeasonId) ?? []), row]);
     for (const season of seasons) {
-      const grouped = slotsBySeason.get(season.id) ?? NO_SLOTS;
+      const grouped = slotsBySeason.get(season.id) ?? [];
+      const ends = grouped.flatMap((row) => {
+        const endsBy = seasonSlotEndsBy({ endsAt: row._max.endsAt, endsAtPrecision: row.endsAtPrecision }, season.sportLeague.timeZone);
+        return endsBy === null ? [] : [endsBy.getTime()];
+      });
       const rows = byYear.get(season.championshipYear) ?? [];
       rows.push({
         sportLeagueId: season.sportLeagueId,
-        slotCount: grouped._count._all,
-        datedSlotCount: grouped._count.endsAt,
-        latestEndsAt: grouped._max.endsAt,
+        slotCount: grouped.reduce((sum, row) => sum + row._count._all, 0),
+        datedSlotCount: grouped.reduce((sum, row) => sum + row._count.endsAt, 0),
+        latestEndsAt: ends.length === 0 ? null : new Date(Math.max(...ends)),
         statCorrectionHours: kindMappingOf(season.sportLeague.syncProviders)?.providerLeague.statCorrectionHours ?? 0,
       });
       byYear.set(season.championshipYear, rows);

@@ -332,7 +332,7 @@ export class InMemorySportEvents {
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
           startsAtPrecision: slot.startsAtPrecision,
-          endsAt: slot.endsAt,
+          endsAt: slot.endsAt, endsAtPrecision: slot.endsAt === null ? null : StartPrecision.DATE_TIME,
           status: slot.status,
           // As the migrations set the definitions: a tournament ranks a field, every other slot is a meeting.
           matchFormat: this.slotMatchFormats.get(slot.id) ?? (slot.slotKind === SlotKind.TOURNAMENT ? MatchFormat.FIELD : MatchFormat.HEAD_TO_HEAD),

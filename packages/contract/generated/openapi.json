@@ -7665,322 +7665,6 @@
         "additionalProperties": false,
         "description": "One championship year."
       },
-      "ChampionshipYearDto": {
-        "type": "object",
-        "properties": {
-          "year": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "isOver": {
-            "type": "boolean",
-            "description": "True once the league's year is closed (#2021)."
-          },
-          "leaders": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "squadId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "squadName": {
-                  "type": "string",
-                  "description": "The squad's current name."
-                },
-                "squadIconKey": {
-                  "type": "string",
-                  "enum": [
-                    "CAPTAIN_SMILE_SUNSET",
-                    "CAPTAIN_SMILE_FIELD",
-                    "CAPTAIN_SMILE_OCEAN",
-                    "CAPTAIN_SMILE_MIDNIGHT",
-                    "CAPTAIN_SMILE_CANDY",
-                    "CAPTAIN_WINK_SUNSET",
-                    "CAPTAIN_WINK_FIELD",
-                    "CAPTAIN_WINK_OCEAN",
-                    "CAPTAIN_WINK_MIDNIGHT",
-                    "CAPTAIN_WINK_CANDY",
-                    "CHAMPION_BEARD_SUNSET",
-                    "CHAMPION_BEARD_FIELD",
-                    "CHAMPION_BEARD_OCEAN",
-                    "CHAMPION_BEARD_MIDNIGHT",
-                    "CHAMPION_BEARD_CANDY",
-                    "MAVERICK_MASK_SUNSET",
-                    "MAVERICK_MASK_FIELD",
-                    "MAVERICK_MASK_OCEAN",
-                    "MAVERICK_MASK_MIDNIGHT",
-                    "MAVERICK_MASK_CANDY",
-                    "STARFACE_SUNSET",
-                    "STARFACE_FIELD",
-                    "STARFACE_OCEAN",
-                    "STARFACE_MIDNIGHT",
-                    "STARFACE_CANDY",
-                    "HELMET_STRIPE_SUNSET",
-                    "HELMET_STRIPE_FIELD",
-                    "HELMET_STRIPE_OCEAN",
-                    "HELMET_STRIPE_MIDNIGHT",
-                    "HELMET_STRIPE_CANDY",
-                    "HELMET_BOLT_SUNSET",
-                    "HELMET_BOLT_FIELD",
-                    "HELMET_BOLT_OCEAN",
-                    "HELMET_BOLT_MIDNIGHT",
-                    "HELMET_BOLT_CANDY",
-                    "HELMET_HORN_SUNSET",
-                    "HELMET_HORN_FIELD",
-                    "HELMET_HORN_OCEAN",
-                    "HELMET_HORN_MIDNIGHT",
-                    "HELMET_HORN_CANDY",
-                    "HELMET_WING_SUNSET",
-                    "HELMET_WING_FIELD",
-                    "HELMET_WING_OCEAN",
-                    "HELMET_WING_MIDNIGHT",
-                    "HELMET_WING_CANDY",
-                    "HELMET_GRID_SUNSET",
-                    "HELMET_GRID_FIELD",
-                    "HELMET_GRID_OCEAN",
-                    "HELMET_GRID_MIDNIGHT",
-                    "HELMET_GRID_CANDY",
-                    "GOLF_BAG_SUNSET",
-                    "GOLF_BAG_FIELD",
-                    "GOLF_BAG_OCEAN",
-                    "GOLF_BAG_MIDNIGHT",
-                    "GOLF_BAG_CANDY",
-                    "WHISTLE_BADGE_SUNSET",
-                    "WHISTLE_BADGE_FIELD",
-                    "WHISTLE_BADGE_OCEAN",
-                    "WHISTLE_BADGE_MIDNIGHT",
-                    "WHISTLE_BADGE_CANDY",
-                    "STOPWATCH_BADGE_SUNSET",
-                    "STOPWATCH_BADGE_FIELD",
-                    "STOPWATCH_BADGE_OCEAN",
-                    "STOPWATCH_BADGE_MIDNIGHT",
-                    "STOPWATCH_BADGE_CANDY",
-                    "MEGAPHONE_SUNSET",
-                    "MEGAPHONE_FIELD",
-                    "MEGAPHONE_OCEAN",
-                    "MEGAPHONE_MIDNIGHT",
-                    "MEGAPHONE_CANDY",
-                    "FOAM_FINGER_SUNSET",
-                    "FOAM_FINGER_FIELD",
-                    "FOAM_FINGER_OCEAN",
-                    "FOAM_FINGER_MIDNIGHT",
-                    "FOAM_FINGER_CANDY",
-                    "BULL_HEAD_SUNSET",
-                    "BULL_HEAD_FIELD",
-                    "BULL_HEAD_OCEAN",
-                    "BULL_HEAD_MIDNIGHT",
-                    "BULL_HEAD_CANDY",
-                    "LUCKY_DUCK_SUNSET",
-                    "LUCKY_DUCK_FIELD",
-                    "LUCKY_DUCK_OCEAN",
-                    "LUCKY_DUCK_MIDNIGHT",
-                    "LUCKY_DUCK_CANDY",
-                    "TURBO_TURTLE_SUNSET",
-                    "TURBO_TURTLE_FIELD",
-                    "TURBO_TURTLE_OCEAN",
-                    "TURBO_TURTLE_MIDNIGHT",
-                    "TURBO_TURTLE_CANDY",
-                    "FIRE_PIZZA_SUNSET",
-                    "FIRE_PIZZA_FIELD",
-                    "FIRE_PIZZA_OCEAN",
-                    "FIRE_PIZZA_MIDNIGHT",
-                    "FIRE_PIZZA_CANDY",
-                    "BANANA_BAT_SUNSET",
-                    "BANANA_BAT_FIELD",
-                    "BANANA_BAT_OCEAN",
-                    "BANANA_BAT_MIDNIGHT",
-                    "BANANA_BAT_CANDY"
-                  ],
-                  "description": "The squad's built-in team icon."
-                }
-              },
-              "required": [
-                "squadId",
-                "squadName",
-                "squadIconKey"
-              ],
-              "additionalProperties": false,
-              "description": "A squad named on the championship: a leader, a champion or a tile holder."
-            },
-            "description": "The squads in 1st, several on a tie: the champions once the year is over, the leaders before."
-          }
-        },
-        "required": [
-          "year",
-          "isOver",
-          "leaders"
-        ],
-        "additionalProperties": false,
-        "description": "One year of the league championship, with who won or leads it."
-      },
-      "ChampionshipYearListResponse": {
-        "type": "object",
-        "properties": {
-          "years": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "year": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "isOver": {
-                  "type": "boolean",
-                  "description": "True once the league's year is closed (#2021)."
-                },
-                "leaders": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "squadId": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "squadName": {
-                        "type": "string",
-                        "description": "The squad's current name."
-                      },
-                      "squadIconKey": {
-                        "type": "string",
-                        "enum": [
-                          "CAPTAIN_SMILE_SUNSET",
-                          "CAPTAIN_SMILE_FIELD",
-                          "CAPTAIN_SMILE_OCEAN",
-                          "CAPTAIN_SMILE_MIDNIGHT",
-                          "CAPTAIN_SMILE_CANDY",
-                          "CAPTAIN_WINK_SUNSET",
-                          "CAPTAIN_WINK_FIELD",
-                          "CAPTAIN_WINK_OCEAN",
-                          "CAPTAIN_WINK_MIDNIGHT",
-                          "CAPTAIN_WINK_CANDY",
-                          "CHAMPION_BEARD_SUNSET",
-                          "CHAMPION_BEARD_FIELD",
-                          "CHAMPION_BEARD_OCEAN",
-                          "CHAMPION_BEARD_MIDNIGHT",
-                          "CHAMPION_BEARD_CANDY",
-                          "MAVERICK_MASK_SUNSET",
-                          "MAVERICK_MASK_FIELD",
-                          "MAVERICK_MASK_OCEAN",
-                          "MAVERICK_MASK_MIDNIGHT",
-                          "MAVERICK_MASK_CANDY",
-                          "STARFACE_SUNSET",
-                          "STARFACE_FIELD",
-                          "STARFACE_OCEAN",
-                          "STARFACE_MIDNIGHT",
-                          "STARFACE_CANDY",
-                          "HELMET_STRIPE_SUNSET",
-                          "HELMET_STRIPE_FIELD",
-                          "HELMET_STRIPE_OCEAN",
-                          "HELMET_STRIPE_MIDNIGHT",
-                          "HELMET_STRIPE_CANDY",
-                          "HELMET_BOLT_SUNSET",
-                          "HELMET_BOLT_FIELD",
-                          "HELMET_BOLT_OCEAN",
-                          "HELMET_BOLT_MIDNIGHT",
-                          "HELMET_BOLT_CANDY",
-                          "HELMET_HORN_SUNSET",
-                          "HELMET_HORN_FIELD",
-                          "HELMET_HORN_OCEAN",
-                          "HELMET_HORN_MIDNIGHT",
-                          "HELMET_HORN_CANDY",
-                          "HELMET_WING_SUNSET",
-                          "HELMET_WING_FIELD",
-                          "HELMET_WING_OCEAN",
-                          "HELMET_WING_MIDNIGHT",
-                          "HELMET_WING_CANDY",
-                          "HELMET_GRID_SUNSET",
-                          "HELMET_GRID_FIELD",
-                          "HELMET_GRID_OCEAN",
-                          "HELMET_GRID_MIDNIGHT",
-                          "HELMET_GRID_CANDY",
-                          "GOLF_BAG_SUNSET",
-                          "GOLF_BAG_FIELD",
-                          "GOLF_BAG_OCEAN",
-                          "GOLF_BAG_MIDNIGHT",
-                          "GOLF_BAG_CANDY",
-                          "WHISTLE_BADGE_SUNSET",
-                          "WHISTLE_BADGE_FIELD",
-                          "WHISTLE_BADGE_OCEAN",
-                          "WHISTLE_BADGE_MIDNIGHT",
-                          "WHISTLE_BADGE_CANDY",
-                          "STOPWATCH_BADGE_SUNSET",
-                          "STOPWATCH_BADGE_FIELD",
-                          "STOPWATCH_BADGE_OCEAN",
-                          "STOPWATCH_BADGE_MIDNIGHT",
-                          "STOPWATCH_BADGE_CANDY",
-                          "MEGAPHONE_SUNSET",
-                          "MEGAPHONE_FIELD",
-                          "MEGAPHONE_OCEAN",
-                          "MEGAPHONE_MIDNIGHT",
-                          "MEGAPHONE_CANDY",
-                          "FOAM_FINGER_SUNSET",
-                          "FOAM_FINGER_FIELD",
-                          "FOAM_FINGER_OCEAN",
-                          "FOAM_FINGER_MIDNIGHT",
-                          "FOAM_FINGER_CANDY",
-                          "BULL_HEAD_SUNSET",
-                          "BULL_HEAD_FIELD",
-                          "BULL_HEAD_OCEAN",
-                          "BULL_HEAD_MIDNIGHT",
-                          "BULL_HEAD_CANDY",
-                          "LUCKY_DUCK_SUNSET",
-                          "LUCKY_DUCK_FIELD",
-                          "LUCKY_DUCK_OCEAN",
-                          "LUCKY_DUCK_MIDNIGHT",
-                          "LUCKY_DUCK_CANDY",
-                          "TURBO_TURTLE_SUNSET",
-                          "TURBO_TURTLE_FIELD",
-                          "TURBO_TURTLE_OCEAN",
-                          "TURBO_TURTLE_MIDNIGHT",
-                          "TURBO_TURTLE_CANDY",
-                          "FIRE_PIZZA_SUNSET",
-                          "FIRE_PIZZA_FIELD",
-                          "FIRE_PIZZA_OCEAN",
-                          "FIRE_PIZZA_MIDNIGHT",
-                          "FIRE_PIZZA_CANDY",
-                          "BANANA_BAT_SUNSET",
-                          "BANANA_BAT_FIELD",
-                          "BANANA_BAT_OCEAN",
-                          "BANANA_BAT_MIDNIGHT",
-                          "BANANA_BAT_CANDY"
-                        ],
-                        "description": "The squad's built-in team icon."
-                      }
-                    },
-                    "required": [
-                      "squadId",
-                      "squadName",
-                      "squadIconKey"
-                    ],
-                    "additionalProperties": false,
-                    "description": "A squad named on the championship: a leader, a champion or a tile holder."
-                  },
-                  "description": "The squads in 1st, several on a tie: the champions once the year is over, the leaders before."
-                }
-              },
-              "required": [
-                "year",
-                "isOver",
-                "leaders"
-              ],
-              "additionalProperties": false,
-              "description": "One year of the league championship, with who won or leads it."
-            },
-            "description": "Every year with a counted contest, newest first; years with none are left out."
-          }
-        },
-        "required": [
-          "years"
-        ],
-        "additionalProperties": false,
-        "description": "The league championship's years."
-      },
       "ChampionshipClosingSlotDto": {
         "type": "object",
         "properties": {
@@ -36923,6 +36607,48 @@
               "null"
             ]
           },
+          "syncProviders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES"
+                  ]
+                },
+                "providerCode": {
+                  "type": "string",
+                  "enum": [
+                    "BALLDONTLIE",
+                    "POOLMASTER",
+                    "TEST_DATA"
+                  ]
+                },
+                "providerName": {
+                  "type": "string",
+                  "description": "The provider's name, so no reader looks it up by code."
+                }
+              },
+              "required": [
+                "kind",
+                "providerCode",
+                "providerName"
+              ],
+              "additionalProperties": false,
+              "description": "One of a sport league's syncs and the provider it reads (#3478)."
+            },
+            "description": "Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it (\"Off: no provider\")."
+          },
+          "hasOneSyncProvider": {
+            "type": "boolean",
+            "description": "True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them."
+          },
           "isActive": {
             "type": "boolean",
             "description": "On: offered to customers and synced. Off: hidden and not synced."
@@ -37260,6 +36986,8 @@
           "name",
           "providerCode",
           "providerName",
+          "syncProviders",
+          "hasOneSyncProvider",
           "isActive",
           "syncHealth",
           "issues",
@@ -37331,6 +37059,48 @@
                     "string",
                     "null"
                   ]
+                },
+                "syncProviders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "EVENTS",
+                          "FIELD",
+                          "SCORES",
+                          "ROSTER",
+                          "BOX_SCORES"
+                        ]
+                      },
+                      "providerCode": {
+                        "type": "string",
+                        "enum": [
+                          "BALLDONTLIE",
+                          "POOLMASTER",
+                          "TEST_DATA"
+                        ]
+                      },
+                      "providerName": {
+                        "type": "string",
+                        "description": "The provider's name, so no reader looks it up by code."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "providerCode",
+                      "providerName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One of a sport league's syncs and the provider it reads (#3478)."
+                  },
+                  "description": "Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it (\"Off: no provider\")."
+                },
+                "hasOneSyncProvider": {
+                  "type": "boolean",
+                  "description": "True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them."
                 },
                 "isActive": {
                   "type": "boolean",
@@ -37669,6 +37439,8 @@
                 "name",
                 "providerCode",
                 "providerName",
+                "syncProviders",
+                "hasOneSyncProvider",
                 "isActive",
                 "syncHealth",
                 "issues",
@@ -99530,25 +99302,6 @@
         "additionalProperties": false,
         "description": "Which season's cups to list."
       },
-      "CupSeasonListResponse": {
-        "type": "object",
-        "properties": {
-          "championshipYears": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            },
-            "description": "Championship years with a cup to show, newest first; empty before the league has a contest."
-          }
-        },
-        "required": [
-          "championshipYears"
-        ],
-        "additionalProperties": false,
-        "description": "The championship years in which a league has cups."
-      },
       "CupStandingRowDto": {
         "type": "object",
         "properties": {
@@ -123516,7 +123269,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  2
+                  3
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -123664,6 +123417,14 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
+                              "endsAtPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                              },
                               "teams": {
                                 "description": "For a game with no place: the provider's ids of the teams playing it.",
                                 "readOnly": true,
@@ -123689,7 +123450,8 @@
                               "place",
                               "startsAt",
                               "startsAtPrecision",
-                              "endsAt"
+                              "endsAt",
+                              "endsAtPrecision"
                             ],
                             "description": "One place the event's games are in, with its games' earliest and latest start."
                           },
@@ -123889,6 +123651,14 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
+                              "endsAtPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                              },
                               "teams": {
                                 "description": "For a game with no place: the provider's ids of the teams playing it.",
                                 "readOnly": true,
@@ -123914,7 +123684,8 @@
                               "place",
                               "startsAt",
                               "startsAtPrecision",
-                              "endsAt"
+                              "endsAt",
+                              "endsAtPrecision"
                             ],
                             "description": "One place the event's games are in, with its games' earliest and latest start."
                           },
@@ -124165,7 +123936,7 @@
             "description": "A Season's schedule: what the league events sync reads.",
             "example": {
               "kind": "EVENTS",
-              "shapeVersion": 2,
+              "shapeVersion": 3,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "providerSeasonId": "example-season",
@@ -124184,7 +123955,8 @@
                       },
                       "startsAt": "2027-03-04T17:00:00.000Z",
                       "startsAtPrecision": "DATE_TIME",
-                      "endsAt": "2027-03-07T23:00:00.000Z"
+                      "endsAt": "2027-03-07T23:00:00.000Z",
+                      "endsAtPrecision": "DATE_TIME"
                     }
                   ]
                 }
@@ -124203,7 +123975,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  2
+                  3
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -124349,6 +124121,14 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endsAtPrecision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                            },
                             "teams": {
                               "description": "For a game with no place: the provider's ids of the teams playing it.",
                               "readOnly": true,
@@ -124374,7 +124154,8 @@
                             "place",
                             "startsAt",
                             "startsAtPrecision",
-                            "endsAt"
+                            "endsAt",
+                            "endsAtPrecision"
                           ],
                           "description": "One place the event's games are in, with its games' earliest and latest start."
                         },
@@ -124844,6 +124625,14 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endsAtPrecision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                            },
                             "teams": {
                               "description": "For a game with no place: the provider's ids of the teams playing it.",
                               "readOnly": true,
@@ -124869,7 +124658,8 @@
                             "place",
                             "startsAt",
                             "startsAtPrecision",
-                            "endsAt"
+                            "endsAt",
+                            "endsAtPrecision"
                           ],
                           "description": "One place the event's games are in, with its games' earliest and latest start."
                         },
@@ -125232,7 +125022,7 @@
             "description": "One event's field and, where they are listed, its games: what the event field sync reads.",
             "example": {
               "kind": "FIELD",
-              "shapeVersion": 2,
+              "shapeVersion": 3,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "eventReadId": "example-event-1",
@@ -125250,7 +125040,8 @@
                     },
                     "startsAt": "2027-03-04T17:00:00.000Z",
                     "startsAtPrecision": "DATE_TIME",
-                    "endsAt": "2027-03-07T23:00:00.000Z"
+                    "endsAt": "2027-03-07T23:00:00.000Z",
+                    "endsAtPrecision": "DATE_TIME"
                   }
                 ],
                 "participants": [
@@ -135752,77 +135543,6 @@
         }
       }
     },
-    "/api/v1/leagues/{id}/cups/seasons": {
-      "get": {
-        "operationId": "listCupSeasons",
-        "summary": "List the seasons with cups",
-        "tags": [
-          "Cups"
-        ],
-        "description": "The seasons in which the league has a contest a cup lists (drafts left out), newest first: with the championship's years, the years the Championships page offers. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "x-roles": [
-          "LEAGUE_MEMBER",
-          "ROOT_ADMIN"
-        ],
-        "x-rate-limit": {
-          "perMinute": 300,
-          "per": "user"
-        },
-        "responses": {
-          "200": {
-            "description": "The championship years in which a league has cups.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CupSeasonListResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/leagues/{id}/cups/{cupId}/projection": {
       "get": {
         "operationId": "getCupProjection",
@@ -136000,77 +135720,6 @@
             }
           },
           "404": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/championship/": {
-      "get": {
-        "operationId": "listChampionshipYears",
-        "summary": "List championship years",
-        "tags": [
-          "Championship"
-        ],
-        "description": "Every year the league has a counted contest in, newest first, with the squads in 1st: the champions of a year that is over, the leaders of the current one. Years with no counted contest are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CHAMPIONSHIP, PAST_YEARS (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "x-roles": [
-          "LEAGUE_MEMBER",
-          "ROOT_ADMIN"
-        ],
-        "x-rate-limit": {
-          "perMinute": 300,
-          "per": "user"
-        },
-        "responses": {
-          "200": {
-            "description": "The league championship's years.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChampionshipYearListResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
             "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {

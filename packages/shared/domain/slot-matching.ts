@@ -15,7 +15,7 @@
 import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, StartPrecision, type SlotKind } from '@poolmaster/contract';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
-import { dayOnlyStartDay } from './lock-time';
+import { DAY_MS, dayOnlyDay } from './lock-time';
 import { seasonSlotDueAt } from './sport-event-status';
 
 /**
@@ -61,6 +61,8 @@ export interface ProviderSlotPlay {
   /** How precisely the feed states `startsAt` (#3097): DATE when its earliest game is a day only. */
   startsAtPrecision: StartPrecision;
   endsAt: Date;
+  /** How precisely the feed states `endsAt` (#3570): DATE when it is a last day only (a tournament's `end_date`). */
+  endsAtPrecision: StartPrecision;
   /**
    * A game with no place: the provider's feed ids of the teams playing it. A window takes its dates
    * from it, and is confirmed by it, only when every one is on the event's field (#2012).
@@ -103,6 +105,8 @@ export interface SyncSeasonSlot {
   /** How precise `startsAt` is (#3097); null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
+  /** How precise `endsAt` is (#3570); null exactly when it is. */
+  endsAtPrecision: StartPrecision | null;
   /**
    * Whether its event has placed a Game with a kickoff in it (#2689): its dates then follow those
    * Games (`SeasonSlotDatesService`), the one source, and the sync's plays date only a slot with none.
@@ -217,16 +221,24 @@ export function placePlaysByBracket(
     const gameIds = games.flatMap((game) => game.gameIds ?? []);
     // The slot's play is its games' span; their teams were only how it was found.
     const start = earliestStart(games.map((game) => ({ at: game.startsAt, precision: game.startsAtPrecision })));
+    const end = latestStart(games.map((game) => ({ at: game.endsAt, precision: game.endsAtPrecision })));
     return {
       place,
       startsAt: start.at,
       startsAtPrecision: start.precision,
-      endsAt: new Date(Math.max(...games.map((game) => game.endsAt.getTime()))),
+      endsAt: end.at,
+      endsAtPrecision: end.precision,
       ...(gameIds.length > 0 && { gameIds }),
     };
   });
   return [...left, ...coded].sort((one, other) => one.startsAt.getTime() - other.startsAt.getTime());
 }
+
+/**
+ * A date window's end is a stated, exclusive instant (`SlotWindow.endsAt`, set by migration or a root
+ * admin), never a day (#3570): a slot placed by its window ends at that instant.
+ */
+const WINDOW_END_PRECISION = StartPrecision.DATE_TIME;
 
 /**
  * Matches each play to the Season slot whose SEASON_PLACE or PROVIDER_CODE mapping names its
@@ -331,7 +343,7 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     if (span !== null) matches.matched.push({ slot, play: span, fromGames: true, games });
     // A window with none of its own games: the window states only its days, so its start is a day
     // (DATE), and the slot's start time is missing until a game of its own is placed (#3097).
-    else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: window.endsAt }, fromGames: false, games });
+    else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: window.endsAt, endsAtPrecision: WINDOW_END_PRECISION }, fromGames: false, games });
   }
   return matches;
 }
@@ -381,8 +393,8 @@ function inConference(slot: SyncSeasonSlot, teams: readonly string[]): boolean {
 function spanOf(games: readonly ProviderSlotPlay[]): ProviderSlotPlay | null {
   if (games.length === 0) return null;
   const start = earliestStart(games.map((game) => ({ at: game.startsAt, precision: game.startsAtPrecision })));
-  const ends = games.map((game) => game.endsAt.getTime());
-  return { place: null, startsAt: start.at, startsAtPrecision: start.precision, endsAt: new Date(Math.max(...ends)) };
+  const end = latestStart(games.map((game) => ({ at: game.endsAt, precision: game.endsAtPrecision })));
+  return { place: null, startsAt: start.at, startsAtPrecision: start.precision, endsAt: end.at, endsAtPrecision: end.precision };
 }
 
 /**
@@ -398,12 +410,40 @@ export function earliestStart(starts: readonly StartWithPrecision[]): StartWithP
   }, first);
 }
 
+/**
+ * The latest of several starts or ends with their precisions (#3570), as a slot's end takes its
+ * Games' latest: by stored instant, a timed one winning a tie, as `earliestStart` does. A day-only
+ * one is compared by its stored day; it is read as a time only through `seasonSlotEndsBy`.
+ */
+export function latestStart(starts: readonly StartWithPrecision[]): StartWithPrecision {
+  const [first, ...rest] = starts;
+  if (first === undefined) throw new Error('latestStart needs at least one start');
+  return rest.reduce((latest, start) => {
+    const after = start.at.getTime() - latest.at.getTime();
+    return after > 0 || (after === 0 && start.precision === StartPrecision.DATE_TIME) ? start : latest;
+  }, first);
+}
+
 /** What a slot's games do to its dates (`slotDatesChange`). */
 export type SlotDatesChange =
   /** The slot takes the play's span. */
-  | { kind: 'MOVE'; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }
+  | { kind: 'MOVE'; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }
   /** A COMPLETED slot keeps its dates although a game of its falls outside them: a root admin's finding. */
   | { kind: 'CHANGED_AFTER_COMPLETED' };
+
+/**
+ * Whether an end is no later than another (#3570): by their stored days when either is a day only (a
+ * day names its whole day, which no zone-free reader can turn into a time), else by instant.
+ */
+function endsWithin(end: StartWithPrecision, bound: StartWithPrecision): boolean {
+  if (end.precision === StartPrecision.DATE || bound.precision === StartPrecision.DATE) return storedDay(end.at) <= storedDay(bound.at);
+  return end.at <= bound.at;
+}
+
+/** The calendar day a stored instant falls on in UTC: the day a day-only value names. */
+function storedDay(at: Date): number {
+  return Math.floor(at.getTime() / DAY_MS);
+}
 
 /**
  * A slot's dates from its games (#2003, #2005): the play's earliest and latest start, or null when
@@ -412,15 +452,25 @@ export type SlotDatesChange =
  * start is the feed's, honestly, both ways, even once it has passed: the slot's lock, not its start,
  * closes its picks, and a passed lock never moves (#3078).
  */
-export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'status'>, play: Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt'>): SlotDatesChange | null {
+export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision' | 'status'>, play: Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>): SlotDatesChange | null {
   if (slot.status === SeasonSlotStatus.COMPLETED) {
     // A COMPLETED slot always has dates, its games' once played; one without any has every game
     // outside it, and is reported on every sync until a root admin looks at it.
-    const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt && play.endsAt <= slot.endsAt;
+    const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt
+      && endsWithin({ at: play.endsAt, precision: play.endsAtPrecision }, { at: slot.endsAt, precision: slot.endsAtPrecision ?? StartPrecision.DATE_TIME });
     return inside ? null : { kind: 'CHANGED_AFTER_COMPLETED' };
   }
-  const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.startsAtPrecision === play.startsAtPrecision && slot.endsAt?.getTime() === play.endsAt.getTime();
-  return same ? null : { kind: 'MOVE', startsAt: play.startsAt, startsAtPrecision: play.startsAtPrecision, endsAt: play.endsAt };
+  const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.startsAtPrecision === play.startsAtPrecision
+    && slot.endsAt?.getTime() === play.endsAt.getTime() && slot.endsAtPrecision === play.endsAtPrecision;
+  return same ? null : { kind: 'MOVE', startsAt: play.startsAt, startsAtPrecision: play.startsAtPrecision, endsAt: play.endsAt, endsAtPrecision: play.endsAtPrecision };
+}
+
+/**
+ * A play's end kept no earlier than a timed start it takes (#2781, #3570): a one-day play whose start
+ * is now a time ends at that time, a timed end; any later end stands as it came.
+ */
+function endNotBefore(play: Pick<ProviderSlotPlay, 'endsAt' | 'endsAtPrecision'>, startsAt: Date): Pick<ProviderSlotPlay, 'endsAt' | 'endsAtPrecision'> {
+  return play.endsAt < startsAt ? { endsAt: startsAt, endsAtPrecision: StartPrecision.DATE_TIME } : { endsAt: play.endsAt, endsAtPrecision: play.endsAtPrecision };
 }
 
 /**
@@ -428,22 +478,22 @@ export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsA
  * date (#2781): the events sync asks its provider for timed starts only until a slot is due
  * (`timedStartCodes`), so a feed that told the time sends only the day again after. A feed dates an
  * event by its venue's calendar, not the league's, so the date is read in any zone
- * (`dayOnlyStartDay(...).anywhere`): an event in Japan for a league on US Eastern tees off on the
+ * (`dayOnlyDay(...).anywhere`): an event in Japan for a league on US Eastern tees off on the
  * fed Thursday though it is Wednesday in the league's zone. A day-only play whose date cannot hold
  * the timed start in any zone is a move and stands, so the slot is missing its time again; a move of
  * one day whose new date's far-east morning still holds the tee time is read as no move, since the
  * feed's day cannot tell the two apart. The
  * sync's plays alone: a slot's Games date it as they are.
  */
-export function playKeepingTimedStart<Play extends Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt'>>(
+export function playKeepingTimedStart<Play extends Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>>(
   slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsAtPrecision'>,
   play: Play,
   timeZone: string,
 ): Play {
   if (slot.startsAt === null || slot.startsAtPrecision !== StartPrecision.DATE_TIME || play.startsAtPrecision !== StartPrecision.DATE) return play;
-  const { anywhere } = dayOnlyStartDay(play.startsAt, timeZone);
+  const { anywhere } = dayOnlyDay(play.startsAt, timeZone);
   const sameDate = slot.startsAt.getTime() >= anywhere.begins.getTime() && slot.startsAt.getTime() < anywhere.ends.getTime();
-  return sameDate ? { ...play, startsAt: slot.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: play.endsAt < slot.startsAt ? slot.startsAt : play.endsAt } : play;
+  return sameDate ? { ...play, startsAt: slot.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, ...endNotBefore(play, slot.startsAt) } : play;
 }
 
 /** A Season slot's start as a provider times it (#2781): the earliest moment its play begins, for the code it names the slot by. */
@@ -494,7 +544,7 @@ export function withTimedStart<Play extends ProviderSlotPlay>(play: Play, timedS
   const startsAt = timedStarts.get(play.place.code);
   if (startsAt === undefined) return play;
   // A one-day play's end is its day as fed, which a tee time that day falls after.
-  return { ...play, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: play.endsAt < startsAt ? startsAt : play.endsAt };
+  return { ...play, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, ...endNotBefore(play, startsAt) };
 }
 
 /**
@@ -531,11 +581,12 @@ export function gameKickoffWithPrecisionOf(
  * season repository's `DATED_GAME_WHERE` restates "has a kickoff" in Prisma for the events sync,
  * so a change to `gameKickoffOf` changes it too.
  */
-export function slotDatesFromKickoffs(kickoffs: readonly (StartWithPrecision | null)[]): { startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date } | null {
+export function slotDatesFromKickoffs(kickoffs: readonly (StartWithPrecision | null)[]): { startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision } | null {
   const starts = kickoffs.filter((kickoff): kickoff is StartWithPrecision => kickoff !== null);
   if (starts.length === 0) return null;
   const start = earliestStart(starts);
-  return { startsAt: start.at, startsAtPrecision: start.precision, endsAt: new Date(Math.max(...starts.map((kickoff) => kickoff.at.getTime()))) };
+  const end = latestStart(starts);
+  return { startsAt: start.at, startsAtPrecision: start.precision, endsAt: end.at, endsAtPrecision: end.precision };
 }
 
 /**

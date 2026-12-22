@@ -22,7 +22,7 @@ const choicesOf = (overrides: Partial<SeasonSlotGameChoices> = {}): SeasonSlotGa
   ...overrides,
 });
 
-const play = (gameId: string, startsAt: string, place: ProviderPlace | null = null) => ({ place, startsAt: new Date(startsAt), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(startsAt), teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
+const play = (gameId: string, startsAt: string, place: ProviderPlace | null = null) => ({ place, startsAt: new Date(startsAt), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(startsAt), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
 
 function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = [], choicesOnRead?: SeasonSlotGameChoices) {
   const writes: unknown[] = [];

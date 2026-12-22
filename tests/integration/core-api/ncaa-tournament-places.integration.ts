@@ -37,7 +37,7 @@ async function slotKindsOf(providerLeagueCode: string, games: readonly ProviderS
   // A placed game is matched by its place alone; a game the vendor has not timed yet takes any time.
   const plays: ProviderSlotPlay[] = games.map((game) => {
     const at = game.scheduledAt?.at ?? UNTIMED;
-    return { place: game.slotPlace ?? null, startsAt: at, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at };
+    return { place: game.slotPlace ?? null, startsAt: at, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at, endsAtPrecision: StartPrecision.DATE_TIME };
   });
 
   const { matched, unmatched } = matchProviderSlots(plays, slots);
