@@ -31,10 +31,10 @@ export function standingOverrideOn(gameId: string, overrides: OverrideFixture<St
   };
 }
 
-/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1. */
-export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string }
+/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, slot slot-1, valuation valuation-1. */
+export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; seasonSlotId?: string; valuationId?: string }
 
-/** A fact with the location of its own subject at the place given: a Game, one side of it, or an Event Field row. */
+/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, or its valuation in one slot. */
 export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): AdminOverrideFactAt {
   const sportEventId = place.sportEventId ?? OVERRIDE_EVENT_ID;
   const game = { sportEventId, gameId: place.gameId ?? 'game-1' };
@@ -49,5 +49,17 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
     case AdminOverrideFact.FIELD_ROW_STATUS:
       return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
+    case AdminOverrideFact.SLOT_VALUATION_TIER:
+    case AdminOverrideFact.SLOT_VALUATION_PRICE:
+      return {
+        fact,
+        where: {
+          subject: AdminOverrideSubject.SLOT_VALUATION,
+          sportEventId,
+          sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1',
+          seasonSlotId: place.seasonSlotId ?? 'slot-1',
+          valuationId: place.valuationId ?? 'valuation-1',
+        },
+      };
   }
 }

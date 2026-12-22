@@ -2082,10 +2082,13 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
   it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286)', async () => {
     const { event, first } = await gamesWithSides();
     const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true } });
+    const eventSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+    const valuation = await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlot.id, sportEventParticipantId: fieldRow.id }, select: { id: true } });
     const subjectIds = {
       sportEventRoundMatchGameId: first.id,
       sportEventRoundMatchGameSideResultId: expectDefined(first.sideResultIds[0], 'side result'),
       sportEventParticipantId: fieldRow.id,
+      sportEventSlotParticipantValuationId: valuation.id,
     };
     const base = { kind: AdminOverrideKind.CORRECTION, enteredAt: ENTERED_AT, note: 'A note' };
     for (const fact of Object.values(AdminOverrideFact)) {
@@ -2093,7 +2096,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       // Each key once: a side's periods and its final share the side result's key (#3284).
       for (const key of new Set(Object.values(AdminOverrideFact).map(adminOverrideSubjectKeyOf))) {
         const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
-        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row)_subject/));
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|valuation)_subject/));
       }
     }
   });

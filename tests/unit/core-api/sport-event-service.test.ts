@@ -1,3 +1,5 @@
+import { CALCULATED_PRICES } from '../../support/calculated-writes';
+import { overrideDepsOf } from '../../support/tier-overrides';
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -99,7 +101,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    tiers: new SportEventTierService({ ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
@@ -1371,7 +1373,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
       source: 'MANUAL',
     })));
     if (priced !== null) {
-      await store.valuationRepo().assignSlotPrices({
+      await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
         slot: store.tierSetSlotOf(event.id),
         pricing: inMemoryStandardPricing(),
         assignments: entries.slice(0, priced).map((entry) => ({ sportEventParticipantId: entry.id, price: 6000, source: 'AUTO_RANKING' })),
@@ -1484,7 +1486,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const withdrawn = store.addToField(event.id, 'participant-withdrawn');
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
     const tier2Id = store.tierRows.filter((tier) => tier.tierKey === 'tier-2').map((tier) => tier.id)[0];
-    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: withdrawn.id, sportEventSlotTierId: tier2Id, tierOrderIndex: 3, source: 'MANUAL' }]);
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: withdrawn.id, sportEventSlotTierId: tier2Id, tierOrderIndex: 3 }]);
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',

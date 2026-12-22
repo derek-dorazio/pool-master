@@ -1,10 +1,13 @@
 /**
- * A root admin's overrides of Event Field rows, kept in memory (#3286): what the field service reads
- * standing and records an entry through, for unit tests of the hand writes.
+ * A root admin's overrides of Event Field rows and of their tier and price in a slot's set, kept in
+ * memory (#3286, #3287): what the field and tier services read standing and record entries through,
+ * for unit tests of the hand writes and of the calculation that keeps them.
  */
 import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository } from '@poolmaster/shared/db';
 import {
+  AdminOverrideFact as AdminOverrideFactValue,
   AdminOverrideStatus,
+  AdminOverrideSubject as AdminOverrideSubjectValue,
   type AdminOverrideCloseReason,
   type AdminOverrideFact,
   type AdminOverrideKey,
@@ -15,15 +18,28 @@ import {
 } from '@poolmaster/shared/domain';
 import { factAt } from './standing-overrides';
 
-type FieldRowOverrides = Pick<AdminOverrideRepository, 'lockScope' | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
+type FieldRowOverrides = Pick<
+  AdminOverrideRepository,
+  | 'lockScope' | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf'
+  | 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'
+>;
+
+/** Where a valuation stands: its event, field row and Season slot. */
+export interface ValuationPlace { sportEventId: string; sportEventParticipantId: string; seasonSlotId: string }
 
 export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Every override opened, standing first and closed after, in the order opened. */
   readonly rows: StandingAdminOverride[] = [];
   readonly closed: Array<{ id: string; reason: AdminOverrideCloseReason; closedValue: AdminOverrideStoredValue | null }> = [];
 
-  /** `eventOf` names the event a field row is on: where an override of it stands. */
-  constructor(private readonly eventOf: (sportEventParticipantId: string) => string) {}
+  /**
+   * `eventOf` names the event a field row is on: where an override of it stands; `valuationOf` where
+   * a valuation stands, for an override of its tier or price.
+   */
+  constructor(
+    private readonly eventOf: (sportEventParticipantId: string) => string,
+    private readonly valuationOf: (valuationId: string) => ValuationPlace = (valuationId) => { throw new Error(`No valuation ${valuationId} in this test.`); },
+  ) {}
 
   /** Each scope locked, in order: an entry takes its event's lock before it reads (#3501). */
   readonly locked: AdminOverrideScope[] = [];
@@ -40,6 +56,14 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
     return this.rows.filter((row) => row.where.subject === subject && subjectIds.includes(row.subjectId));
   }
 
+  async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
+    return this.rows.filter((row) => row.where.sportEventId === scope.sportEventId && facts.includes(row.fact));
+  }
+
+  async standingOverridesOnValuationsOf(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<StandingAdminOverride[]> {
+    return this.rows.filter((row) => row.where.subject === AdminOverrideSubjectValue.SLOT_VALUATION && row.where.sportEventId === sportEventId && sportEventParticipantIds.includes(row.where.sportEventParticipantId));
+  }
+
   async standingOverride(subject: AdminOverrideKey): Promise<StandingAdminOverride | null> {
     return this.rows.find((row) => row.fact === subject.fact && row.subjectId === subject.subjectId) ?? null;
   }
@@ -48,7 +72,7 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
     const { subject } = entry;
     const opened: StandingAdminOverride = {
       id: `override-${String(this.rows.length + this.closed.length + 1)}`,
-      ...factAt(subject.fact, { sportEventId: this.eventOf(subject.subjectId), sportEventParticipantId: subject.subjectId }),
+      ...this.placeOf(subject.fact, subject.subjectId),
       kind: entry.kind,
       status: AdminOverrideStatus.OPEN,
       subjectId: subject.subjectId,
@@ -61,6 +85,22 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
     };
     this.rows.push(opened);
     return opened;
+  }
+
+  async openMany(entries: readonly AdminOverrideEntry[]): Promise<void> {
+    for (const entry of entries) await this.open(entry);
+  }
+
+  async closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<void> {
+    for (const { overrideId, close } of closes) await this.closeByAdmin(overrideId, close);
+  }
+
+  /** A fact's location: on its field row, or on the valuation its subject id names. */
+  private placeOf(fact: AdminOverrideFact, subjectId: string) {
+    if (fact === AdminOverrideFactValue.SLOT_VALUATION_TIER || fact === AdminOverrideFactValue.SLOT_VALUATION_PRICE) {
+      return factAt(fact, { ...this.valuationOf(subjectId), valuationId: subjectId });
+    }
+    return factAt(fact, { sportEventId: this.eventOf(subjectId), sportEventParticipantId: subjectId });
   }
 
   async closeByAdmin(overrideId: string, close: AdminOverrideAdminClose): Promise<boolean> {

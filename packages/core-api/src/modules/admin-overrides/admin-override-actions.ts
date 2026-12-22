@@ -93,9 +93,21 @@ export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> 
   read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<Value>>;
   /** Writes the value in the admin's name through the fact's owner writer, null clearing it. */
   write: (override: AdminOverrideRecord<Fact>, value: Value | null, source: AdminSource, at: Date) => Promise<void>;
-  /** How the feed writes the fact again once a correction of it is removed (#3502); null for a fact only a fill overrides, whose removal clears it. */
-  feed: AdminOverrideFeedAccess<Value, Fact> | null;
+  /** What brings the fact's own value back once a correction of it is removed: the feed (#3502), the calculation (#3287), or nothing for a fact only a fill overrides, whose removal clears it. */
+  afterRemoval: AdminOverrideAfterRemoval<AdminOverrideFeedAccess<Value, Fact>, Fact>;
 }
+
+/**
+ * What follows the removal of a correction of a fact, declared once per fact (rules/domain-model-conventions-rules.md
+ * §17 *A fed value and an admin's override* item 4): read by the offer of Remove and by `remove()`.
+ * - CLEARS: only a fill overrides the fact, and a fill's removal clears its value
+ * - FEED: the feed writes the fact back (#3502), by the event's sync or the value the correction held out
+ * - RECALCULATES: a calculation writes the fact (a tier, a price, #3287), and runs again for the row in the removal
+ */
+export type AdminOverrideAfterRemoval<Feed, Fact extends AdminOverrideFact> =
+  | { kind: 'CLEARS' }
+  | ({ kind: 'FEED' } & Feed)
+  | { kind: 'RECALCULATES'; recalculate: (override: AdminOverrideRecord<Fact>, at: Date) => Promise<void> };
 
 /**
  * How the feed writes a fact back once a correction of it is removed (#3502): the event syncs that
@@ -132,7 +144,7 @@ export interface StoredFactAccess<Fact extends AdminOverrideFact> extends Stored
   recoded: (override: Pick<AdminOverrideRecord, 'id'>, stored: AdminOverrideStoredValue) => AdminOverrideStoredValue;
   read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
   write: (override: AdminOverrideRecord<Fact>, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date) => Promise<void>;
-  feed: AdminOverrideFeedAccess<AdminOverrideStoredValue, Fact> | null;
+  afterRemoval: AdminOverrideAfterRemoval<AdminOverrideFeedAccess<AdminOverrideStoredValue, Fact>, Fact>;
 }
 
 /** Every fact's stored access, by fact. */
@@ -166,7 +178,7 @@ function storedFactAccess<Value, Fact extends AdminOverrideFact>(policy: AdminOv
       return { value: value === null ? null : policy.toStored(value), settledSlot };
     },
     write: (override, value, source, when) => access.write(override, value === null ? null : policy.fromStored(value, override.id), source, when),
-    feed: access.feed === null ? null : storedFeedAccess(policy, access.feed),
+    afterRemoval: access.afterRemoval.kind === 'FEED' ? { kind: 'FEED', ...storedFeedAccess(policy, access.afterRemoval) } : access.afterRemoval,
   };
 }
 
@@ -188,6 +200,8 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.FIELD_ROW_SEED]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], reads[AdminOverrideFact.FIELD_ROW_SEED]),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], reads[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], reads[AdminOverrideFact.FIELD_ROW_STATUS]),
+    [AdminOverrideFact.SLOT_VALUATION_TIER]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER], reads[AdminOverrideFact.SLOT_VALUATION_TIER]),
+    [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], reads[AdminOverrideFact.SLOT_VALUATION_PRICE]),
   };
 }
 
@@ -201,6 +215,8 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.FIELD_ROW_SEED]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], accesses[AdminOverrideFact.FIELD_ROW_SEED]),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], accesses[AdminOverrideFact.FIELD_ROW_STATUS]),
+    [AdminOverrideFact.SLOT_VALUATION_TIER]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER], accesses[AdminOverrideFact.SLOT_VALUATION_TIER]),
+    [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], accesses[AdminOverrideFact.SLOT_VALUATION_PRICE]),
   };
 }
 
@@ -306,6 +322,10 @@ export class AdminOverrideActions {
         // Written once the override has closed, so the feed's value meets no standing override.
         await feedOf(fact, override).write(override, consequence.feedValue, { kind: 'FEED', providerCode: consequence.providerCode }, at);
         break;
+      case AdminOverrideRemoval.RECALCULATES:
+        // Calculated once the override has closed, under the scope lock the removal took, so the calculation's value meets no standing override.
+        await recalculationOf(fact, override).recalculate(override, at);
+        break;
     }
     await this.deps.findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, override.id, admin.userId);
     this.deps.logger?.info({ adminOverrideId: override.id, fact: override.fact, kind: override.kind, removal: consequence.removal, userId: admin.userId }, 'A root admin removed an override');
@@ -385,7 +405,8 @@ export class AdminOverrideActions {
   /**
    * How removing the override brings the feed's value back (#3502; rules/domain-model-conventions-rules.md
    * §17 *A fed value and an admin's override* item 4): the one answer the read offers Remove with
-   * and `remove()` takes. A fill's value is cleared. A correction's comes back by the event's sync
+   * and `remove()` takes. A value a calculation writes (a tier, a price, #3287) is calculated again
+   * for the row, whatever the override's kind. A fill's value is cleared. A correction's comes back by the event's sync
    * while a Sync now of every sync that writes the fact would run (`IngestionService.eventSyncCheckOf`,
    * the one answer Sync now refuses by: the window, the provider running here, the event's id
    * there); otherwise by writing the feed's value the correction held out, as the
@@ -394,15 +415,18 @@ export class AdminOverrideActions {
    */
   private async removalOf(override: AdminOverrideRecord, automaticResettle: AutomaticResettle | null): Promise<AdminOverrideRemovalConsequence | null> {
     const action = ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    const { afterRemoval } = storedFactAccessOf(this.deps.facts, override);
+    // A calculated value is calculated again, a fill's or a correction's alike: the calculation runs here (#3287).
+    if (afterRemoval.kind === 'RECALCULATES') return { action, removal: AdminOverrideRemoval.RECALCULATES, automaticResettle };
     if (override.kind === AdminOverrideKind.FILL) return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle };
-    const { feed } = storedFactAccessOf(this.deps.facts, override);
+    if (afterRemoval.kind === 'CLEARS') return null;
     const event = await this.deps.events.findSyncState(override.where.sportEventId);
-    if (feed === null || event === null) return null;
+    if (event === null) return null;
     // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
-    if ((await this.deps.sync.eventSyncCheckOf({ ...event, id: override.where.sportEventId }, feed.syncKinds)).runs) {
+    if ((await this.deps.sync.eventSyncCheckOf({ ...event, id: override.where.sportEventId }, afterRemoval.syncKinds)).runs) {
       return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
     }
-    const provider = eventFeedRef(event, feed.syncKinds[0]);
+    const provider = eventFeedRef(event, afterRemoval.syncKinds[0]);
     if (override.heldFeedValue === null || override.heldFeedValueAt === null || provider === undefined) return null;
     return { action, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: override.heldFeedValue, feedValueAt: override.heldFeedValueAt, providerCode: provider.providerCode, automaticResettle };
   }
@@ -451,8 +475,14 @@ export class AdminOverrideActions {
 
 /** The fact's feed write-back, which every correction's fact has: a removal that needs it and finds none is a broken wiring, not a refusal. */
 function feedOf<Fact extends AdminOverrideFact>(fact: StoredFactAccess<Fact>, override: AdminOverrideRecord): AdminOverrideFeedAccess<AdminOverrideStoredValue, Fact> {
-  if (fact.feed === null) throw new Error(`Admin override ${override.id} is a correction of ${override.fact}, which no feed writes back.`);
-  return fact.feed;
+  if (fact.afterRemoval.kind !== 'FEED') throw new Error(`Admin override ${override.id} is a correction of ${override.fact}, which no feed writes back.`);
+  return fact.afterRemoval;
+}
+
+/** The fact's calculation, which a removal that recalculates was offered by: none is a broken wiring, not a refusal. */
+function recalculationOf<Fact extends AdminOverrideFact>(fact: StoredFactAccess<Fact>, override: AdminOverrideRecord): Extract<StoredFactAccess<Fact>['afterRemoval'], { kind: 'RECALCULATES' }> {
+  if (fact.afterRemoval.kind !== 'RECALCULATES') throw new Error(`Admin override ${override.id} of ${override.fact} was removed as calculated, which no calculation writes.`);
+  return fact.afterRemoval;
 }
 
 function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction): AdminOverrideError {

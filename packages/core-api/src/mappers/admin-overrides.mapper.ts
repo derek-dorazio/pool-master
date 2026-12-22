@@ -29,6 +29,10 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, oddsToWin: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_STATUS:
       return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.SLOT_VALUATION_TIER:
+      return { fact, tierKey: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.SLOT_VALUATION_PRICE:
+      return { fact, price: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -50,6 +54,8 @@ function toRemovalDto(fact: AdminOverrideFact, overrideId: string, consequence: 
       return { action: consequence.action, removal: consequence.removal, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle };
     case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
       return { action: consequence.action, removal: consequence.removal, feedValue: toValueDto(fact, overrideId, consequence.feedValue), feedValueAt: consequence.feedValueAt.toISOString(), automaticResettle };
+    case AdminOverrideRemoval.RECALCULATES:
+      return { action: consequence.action, removal: consequence.removal, automaticResettle };
   }
 }
 
@@ -130,6 +136,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
     case AdminOverrideSubject.GAME: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId };
     case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, sideNumber: where.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
+    case AdminOverrideSubject.SLOT_VALUATION: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId, seasonSlotId: where.seasonSlotId };
   }
 }
 
@@ -140,5 +147,6 @@ export function toAdminOverrideNamedWhereDto(where: AdminOverrideLocation, event
     case AdminOverrideSubject.GAME: return { subject: where.subject, sportEvent, gameId: where.gameId };
     case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEvent, gameId: where.gameId, sideNumber: where.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEvent, sportEventParticipantId: where.sportEventParticipantId };
+    case AdminOverrideSubject.SLOT_VALUATION: return { subject: where.subject, sportEvent, sportEventParticipantId: where.sportEventParticipantId, seasonSlotId: where.seasonSlotId };
   }
 }

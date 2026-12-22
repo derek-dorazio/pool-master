@@ -1,6 +1,7 @@
-import { SportEventStatus, TierSpread, type BudgetPricingProfile, type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
+import { overrideDepsOf } from '../../support/tier-overrides';
+import { AdminOverrideFact, AdminOverrideKind, SportEventStatus, TierSpread, type BudgetPricingProfile, type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
@@ -15,6 +16,9 @@ import { expectDefined } from '../../support/expect-defined';
 const SYNCED = { providerCode: ProviderCode.BALLDONTLIE, externalId: 'game-week-12' };
 /** The Provider row (`providers.id`) the sync read, as the job's finding is raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+/** A root admin's hand edit on this synced event, with the note it asks for (#3287). */
+const ADMIN = { userId: 'admin-1', note: 'The league published its seeding.' };
+
 const PROVIDER_ROW = { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };
 
 function tierDefinitions(count: number) {
@@ -32,7 +36,9 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     // p-01 has the shortest odds.
     store.addToField(event.id, `p-${String(index).padStart(2, '0')}`, { oddsToWin: index * 5 });
   }
+  const deps = overrideDepsOf(store);
   const tiers = new SportEventTierService({
+    ...deps.wiring,
     now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(),
@@ -45,7 +51,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
   });
   const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined) };
   const valuation = calledVia(new SyncedFieldValuationService({ sportEvents: store.sportEventRepo(), tiers, findings }), viaJobHandler);
-  return { store, event, tiers, valuation, league, findings };
+  return { store, event, tiers, valuation, league, findings, overrides: deps.wiring.overrides };
 }
 
 function tierOf(store: InMemorySportEvents, participantId: string) {
@@ -63,8 +69,8 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     expect(outcome).toEqual({
       outcome: 'VALUED',
       sportEventId: event.id,
-      tiers: { result: 'MADE', basis: 'ODDS', tierCount: 2 },
-      prices: { result: 'MADE', basis: 'ODDS', pricedCount: 4, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID },
+      tiers: { result: 'MADE', basis: 'ODDS', tierCount: 2, heldByHand: 0 },
+      prices: { result: 'MADE', basis: 'ODDS', pricedCount: 4, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 },
     });
     expect(['p-01', 'p-02', 'p-03', 'p-04'].map((id) => tierOf(store, id))).toEqual(['tier-1', 'tier-1', 'tier-2', 'tier-2']);
     expect(store.valuationRows.every((row) => row.tierAssignedSource === 'AUTO_ODDS' && row.priceAssignedSource === 'AUTO_ODDS')).toBe(true);
@@ -92,6 +98,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     const assignTiers = jest.spyOn(valuations, 'assignSlotTiers');
     const assignEventPrices = jest.spyOn(valuations, 'assignSlotPrices');
     const watched = new SportEventTierService({
+    ...overrideDepsOf(store).wiring,
       now: () => new Date(),
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(),
@@ -169,52 +176,47 @@ describe('SyncedFieldValuationService — what a field sync leaves alone', () =>
     expect(store.valuationRows).toEqual([]);
   });
 
-  it('keeps every tier as an admin placed them once one was dragged by hand, while still pricing the field', async () => {
+  it('keeps a tier an admin placed by hand while tiering the rest of the field around it, and counts it held, never as a warning (#3287)', async () => {
     const { store, event, tiers, valuation } = await setup();
     await valuation.value(event.id);
     const longest = expectDefined(store.field.find((row) => row.participantId === 'p-04'));
-    await tiers.replaceTierAssignments({ sportEventId: event.id, assignments: [{ sportEventParticipantId: longest.id, tierKey: 'tier-1', tierOrderIndex: 1 }] });
+    await calledVia(tiers, viaAdmin()).replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: longest.id, tierKey: 'tier-1', tierOrderIndex: 1 }] });
     Object.assign(store.field.find((row) => row.participantId === 'p-03') as object, { oddsToWin: 1 });
 
     const outcome = await valuation.value(event.id);
 
-    expect(outcome).toMatchObject({ tiers: { result: 'KEPT_AS_EDITED' }, prices: { result: 'MADE' } });
+    expect(outcome).toMatchObject({ tiers: { result: 'MADE', heldByHand: 1 }, prices: { result: 'MADE', heldByHand: 0 } });
     expect(tierOf(store, 'p-04')).toBe('tier-1');
-    expect(tierOf(store, 'p-03')).toBe('tier-2');
+    expect(tierOf(store, 'p-03')).toBe('tier-1');
   });
 
-  it('keeps every price as an admin typed them once one was set by hand in the field grid, while still tiering the field', async () => {
-    const { store, event, valuation } = await setup();
+  it('keeps a price an admin set by hand while pricing the rest of the field, and counts it held (#3287)', async () => {
+    const { store, event, valuation, overrides } = await setup();
     await valuation.value(event.id);
     const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'));
-    await store.valuationRepo().assignSlotPrices({
-      slot: store.tierSetSlotOf(event.id),
-      pricing: inMemoryStandardPricing(),
-      assignments: [{ sportEventParticipantId: favourite.id, price: 777, source: 'MANUAL' }],
-    });
+    const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
+    // The grid save's hand price: the value on the row and the override holding it.
+    row.price = 777;
+    await overrides.open({ subject: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: row.id }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: ADMIN.userId, enteredAt: new Date(), note: ADMIN.note });
 
     const outcome = await valuation.value(event.id);
 
-    expect(outcome).toMatchObject({ tiers: { result: 'UNCHANGED' }, prices: { result: 'KEPT_AS_EDITED' } });
-    expect(store.valuationRows.find((row) => row.sportEventParticipantId === favourite.id)?.price).toBe(777);
+    expect(outcome).toMatchObject({ prices: { heldByHand: 1 } });
+    expect(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id)?.price).toBe(777);
   });
 
-  it('warns that participants the field gains after a hand edit have no tier and no price, leaving them for an admin', async () => {
+  it('counts the rows held by hand on the run, and places and prices a participant the field gains after a hand edit with the rest', async () => {
     const { store, event, tiers, valuation } = await setup();
     await valuation.value(event.id);
     const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'));
-    await tiers.replaceTierAssignments({ sportEventId: event.id, assignments: [{ sportEventParticipantId: favourite.id, tierKey: 'tier-2', tierOrderIndex: 1 }] });
-    await store.valuationRepo().assignSlotPrices({
-      slot: store.tierSetSlotOf(event.id),
-      pricing: inMemoryStandardPricing(),
-      assignments: [{ sportEventParticipantId: favourite.id, price: 777, source: 'MANUAL' }],
-    });
+    await calledVia(tiers, viaAdmin()).replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: favourite.id, tierKey: 'tier-2', tierOrderIndex: 1 }] });
     store.addToField(event.id, 'p-late', { oddsToWin: 2 });
 
     const answer = await valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW });
 
-    expect(answer).toMatchObject({ result: { stats: { tiersKeptAsEdited: 1, pricesKeptAsEdited: 1 }, warnings: [{ code: 'FIELD_ROWS_UNTIERED' }, { code: 'FIELD_ROWS_UNPRICED' }] } });
-    expect(tierOf(store, 'p-late')).toBeNull();
+    expect(answer).toMatchObject({ result: { stats: { tiersHeldByHand: 1 }, warnings: [] } });
+    expect(tierOf(store, 'p-late')).not.toBeNull();
+    expect(tierOf(store, 'p-01')).toBe('tier-2');
   });
 
   it('re-makes tiers an admin made with the auto-assign button, since a button press is not a hand edit', async () => {
@@ -330,21 +332,20 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
     await expect(runOf({
       outcome: 'VALUED',
       sportEventId: 'e',
-      tiers: { result: 'MADE', basis: 'ODDS', tierCount: 6 },
-      prices: { result: 'MADE', basis: 'RANKING', pricedCount: 64, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID },
+      tiers: { result: 'MADE', basis: 'ODDS', tierCount: 6, heldByHand: 0 },
+      prices: { result: 'MADE', basis: 'RANKING', pricedCount: 64, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 },
     })).resolves.toEqual({ changedCount: 70, result: { stats: { tiersMadeFromODDS: 6, pricesMadeFromRANKING: 64 }, warnings: [] } });
   });
 
-  it('reports the unchanged and hand-kept sides beside the side it made', async () => {
-    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'UNCHANGED', basis: 'SEED', tierCount: 4 }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID } }))
+  it('reports the unchanged side beside the side it made, and the rows held by hand on each', async () => {
+    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'UNCHANGED', basis: 'SEED', tierCount: 4, heldByHand: 0 }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 } }))
       .resolves.toEqual({ changedCount: 9, result: { stats: { tiersUnchanged: 4, pricesMadeFromSEED: 9 }, warnings: [] } });
-    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'MADE', basis: 'RANKING', tierCount: 3 }, prices: { result: 'KEPT_AS_EDITED', unpriced: 0 } }))
-      .resolves.toEqual({ changedCount: 3, result: { stats: { tiersMadeFromRANKING: 3, pricesKeptAsEdited: 1 }, warnings: [] } });
+    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'MADE', basis: 'RANKING', tierCount: 3, heldByHand: 2 }, prices: { result: 'UNCHANGED', basis: 'RANKING', pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 1 } }))
+      .resolves.toEqual({ changedCount: 3, result: { stats: { tiersMadeFromRANKING: 3, tiersHeldByHand: 2, pricesUnchanged: 9, pricesHeldByHand: 1 }, warnings: [] } });
   });
 
   it.each([
-    [{ outcome: 'VALUED' as const, sportEventId: 'e', tiers: { result: 'UNCHANGED' as const, basis: 'SEED' as const, tierCount: 4 }, prices: { result: 'KEPT_AS_EDITED' as const, unpriced: 0 } }],
-    [{ outcome: 'VALUED' as const, sportEventId: 'e', tiers: { result: 'KEPT_AS_EDITED' as const, untiered: 0 }, prices: { result: 'UNCHANGED' as const, basis: 'RANKING' as const, pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID } }],
+    [{ outcome: 'VALUED' as const, sportEventId: 'e', tiers: { result: 'UNCHANGED' as const, basis: 'SEED' as const, tierCount: 4, heldByHand: 0 }, prices: { result: 'UNCHANGED' as const, basis: 'RANKING' as const, pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 } }],
     [{ outcome: 'SKIPPED' as const, reason: 'LOCKED' as const }],
     [{ outcome: 'SKIPPED' as const, reason: 'NO_EVENT' as const }],
   ])('leaves no Activity row for %j, which changed nothing and warns of nothing', async (outcome) => {
@@ -360,7 +361,7 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
 
   it('reports an event with no tiers as a warning on the run', async () => {
     await expect(runOf({
-      outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'NO_TIERS' }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 3, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID },
+      outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'NO_TIERS' }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 3, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 },
     })).resolves.toMatchObject({ result: { warnings: [expect.objectContaining({ code: 'EVENT_HAS_NO_TIERS' })] } });
   });
 });

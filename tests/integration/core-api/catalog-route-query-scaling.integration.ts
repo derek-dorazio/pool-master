@@ -9,7 +9,7 @@
  * needs one.
  */
 import { randomUUID } from 'crypto';
-import { Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   ParticipantListResponseSchema,
   SportEventBracketResponseSchema,
@@ -34,6 +34,7 @@ import {
 } from '../helpers';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { zSportEventTiersReplacePreviewResponse } from '@poolmaster/contract/sdk/schemas';
 import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -316,6 +317,23 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
       },
       call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, rootAdmin),
       rowsShown: (response) => okBody(response, SportEventTierListResponseSchema).tiers.length,
+    });
+  });
+
+  it("GET a slot's tier list preview: the same statements for 2 hand placements in a dropped tier as for 20 (#3287)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/slots/{seasonSlotId}/tiers/replace-preview',
+      seed: async (placements) => {
+        // Every golfer placed by hand, half of them in T2, the tier the preview drops.
+        const { event, field } = await seedEventWithField(placements * 2);
+        await seedTiers(event.id, field, 2);
+        const valuations = await getPrisma().sportEventSlotParticipantValuation.findMany({ where: { sportEventId: event.id }, select: { id: true } });
+        await getPrisma().adminOverride.createMany({ data: valuations.map(({ id }) => ({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, kind: AdminOverrideKind.CORRECTION, enteredAt: new Date(), note: 'Placed by hand', sportEventSlotParticipantValuationId: id })) });
+        const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+        return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+      },
+      call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/replace-preview?tierKeys=T1`, rootAdmin),
+      rowsShown: (response) => okBody(response, zSportEventTiersReplacePreviewResponse).droppedHandPlacements.length,
     });
   });
 

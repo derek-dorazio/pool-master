@@ -7,10 +7,11 @@
  * are built from the repositories alone, for the Findings page's offered actions too (#3349).
  * Built once, in the composition root.
  */
-import type { SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
 import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import type { AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideFactReads, AdminOverrideFactReadsByFact, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
+import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
@@ -23,12 +24,16 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
+  /** A tier's and a price's are read from the row's valuation, many in one read (#3287). */
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findTierKeysAndPrices'>;
 }
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, AdminOverrideFactReadDeps {
   results: Pick<MatchResultService, 'saveSidePeriodScores' | 'saveSideFinal'>;
   /** A field row's facts are written through the field's hand writes. */
   field: Pick<SportEventParticipantService, 'writeNumberValue' | 'writeStatus' | 'requireEvent'>;
+  /** A tier and a price are written through the tier set's owner, and calculated again by it (#3287). */
+  tiering: Pick<SportEventTierService, 'writeValuationByHand' | 'recalculateValuation'>;
 }
 
 /** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
@@ -115,6 +120,41 @@ function fieldRowReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: Sp
 /** The value of a field row's number column; null where the row has none. */
 const numberOf = (column: FieldRowNumberColumn) => (row: SportEventParticipant): number | null => row[column] ?? null;
 
+/** An override of a valuation's fact: a tier or a price. */
+type ValuationWhere = AdminOverrideWhere<ValuationFact>;
+
+/** A valuation's fact read from its row, many in one read. A tier or price settles nothing: a contest reads them only before it locks. */
+function valuationReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: ValuationTierKeyAndPrice) => Value | null): AdminOverrideFactReads<Value, ValuationFact> {
+  return {
+    readValues: async (overrides: readonly ValuationWhere[]) => {
+      const rows = new Map((await deps.valuations.findTierKeysAndPrices(overrides.map(({ where }) => where.valuationId))).map((row) => [row.id, row]));
+      return new Map(overrides.map((override) => {
+        const row = rows.get(override.where.valuationId);
+        if (row === undefined) throw new Error(`Override ${override.id} names valuation ${override.where.valuationId}, which does not exist.`);
+        return [override.id, valueOf(row)] as const;
+      }));
+    },
+    settledSlotsOf: settlesNothing,
+  };
+}
+
+/**
+ * A valuation's fact (#3287): read from its row, written by hand through the tier set's owner. A
+ * calculated value: a removed override's value is calculated again for the row.
+ */
+function valuationAccess<Value extends string | number>(deps: AdminOverrideFactAccessDeps, fact: ValuationFact, valueOf: (row: ValuationTierKeyAndPrice) => Value | null): AdminOverrideFactAccess<Value, ValuationFact> {
+  const reads = valuationReads(deps, valueOf);
+  return {
+    ...reads,
+    read: async (override) => ({ value: (await reads.readValues([override])).get(override.id) ?? null, settledSlot: () => Promise.resolve(null) }),
+    write: async ({ id, where }, value) => {
+      if (value === null) throw new Error(`Admin override ${id} of a calculated ${fact} was asked to clear it.`);
+      await deps.tiering.writeValuationByHand(where, fact, value);
+    },
+    afterRemoval: { kind: 'RECALCULATES', recalculate: ({ where }, at) => deps.tiering.recalculateValuation(where, fact, at) },
+  };
+}
+
 /**
  * Each fact's reads for many overrides at once (#3349): what each holds now, and the settled slot a
  * change to it leaves behind, each in a fixed number of reads however many overrides. Built from
@@ -140,6 +180,8 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowReads(deps, numberOf('seedNumber')),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowReads(deps, numberOf('oddsToWin')),
     [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowReads(deps, (row) => row.status),
+    [AdminOverrideFact.SLOT_VALUATION_TIER]: valuationReads(deps, (row) => row.tierKey),
+    [AdminOverrideFact.SLOT_VALUATION_PRICE]: valuationReads(deps, (row) => row.price),
   };
 }
 
@@ -156,7 +198,7 @@ function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRo
     },
     write: (override, value, source, at) => deps.field.writeNumberValue(override.where.sportEventId, override.where.sportEventParticipantId, column, value, source, at),
     // A fill is never held against the feed: its removal clears it.
-    feed: null,
+    afterRemoval: { kind: 'CLEARS' },
   };
 }
 
@@ -175,7 +217,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         await writeAdminGameKickoff(deps, { sportEventId: override.where.sportEventId, match, game }, kickoff, source, at);
       },
       // A kickoff comes with its league's game slate, which no event's Sync now runs; it is fill-only, so its removal clears it.
-      feed: null,
+      afterRemoval: { kind: 'CLEARS' },
     },
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       ...reads[AdminOverrideFact.GAME_PERIOD_SCORES],
@@ -188,7 +230,8 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods ?? [], source);
       },
       // A removed correction brings the feed's scores back with the event's score sync, or as the scores the correction held out.
-      feed: {
+      afterRemoval: {
+        kind: 'FEED',
         syncKinds: [ProviderSyncKind.SCORES],
         write: async ({ where }, periods, source) => {
           await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods, source);
@@ -204,7 +247,8 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       write: async ({ where }, final, source) => {
         await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);
       },
-      feed: {
+      afterRemoval: {
+        kind: 'FEED',
         syncKinds: [ProviderSyncKind.SCORES],
         write: async ({ where }, final, source) => {
           await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);
@@ -227,12 +271,15 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
       },
       // A removed correction brings the feed's status back with the event's field sync, or as the status the correction held out.
-      feed: {
+      afterRemoval: {
+        kind: 'FEED',
         syncKinds: [ProviderSyncKind.FIELD],
         write: async ({ where }, status, source, at) => {
           await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
         },
       },
     },
+    [AdminOverrideFact.SLOT_VALUATION_TIER]: valuationAccess(deps, AdminOverrideFact.SLOT_VALUATION_TIER, (row) => row.tierKey),
+    [AdminOverrideFact.SLOT_VALUATION_PRICE]: valuationAccess(deps, AdminOverrideFact.SLOT_VALUATION_PRICE, (row) => row.price),
   };
 }

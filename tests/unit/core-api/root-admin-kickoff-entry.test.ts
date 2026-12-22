@@ -52,6 +52,9 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     },
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
+    // A Game's line enters one fact at a time: no batch of entries.
+    openMany: async () => { throw new Error('A Game entry opens one override at a time.'); },
+    closeManyByAdmin: async () => { throw new Error('A Game entry closes one override at a time.'); },
   };
   const derivations = recordingDerivations();
   const kickoffEntry = calledVia(new RootAdminKickoffEntry({

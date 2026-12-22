@@ -292,7 +292,6 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       path: await tierSetSlotPath(c, eventId),
       body: {
         tiers: [1, 2, 3, 4].map((n) => ({ tierKey: `tier-${n}`, tierNumber: n })),
-        reassignOrphansTo: 'tier-1',
       },
     });
     expect(fourTiers.response?.status).toBe(200);
@@ -331,6 +330,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       client: c,
       path: await tierSetSlotPath(c, eventId),
       body: {
+        note: null,
         assignments: placed.map((e) => (e.id === mover.id
           ? { sportEventParticipantId: e.id, tierKey: 'tier-4', tierOrderIndex: 0 }
           : { sportEventParticipantId: e.id, tierKey: expectDefined(tierKeyById.get(expectDefined(expectDefined(e.valuation).sportEventTierId))), tierOrderIndex: expectDefined(e.valuation).tierOrderIndex ?? 0 })),
@@ -421,7 +421,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expectFunctionalError(await addEventParticipants({ throwOnError: false, client: c, path: { eventId: 'x' }, body: { participantIds: [] } }), deny);
     expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
     expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
-    expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { assignments: [] } }), deny);
+    expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { note: null, assignments: [] } }), deny);
     expectFunctionalError(await applyEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1 }, body: { rows: [] } }), deny);
     expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70 } }), deny);
     expectFunctionalError(await createEvent({

@@ -754,9 +754,10 @@ match differently: test rows carry the feed id ([`SPORT-DATA-LOADING.md`](SPORT-
 While the event is a draft, the field is tiered and priced with no typing
 (`SyncedFieldValuationService`): one field order (odds, then seed, then rank, whichever every
 participant has, then name to break ties), the event's tiers from its league's tier profile, and prices from
-the event's last pricing or the league's pricing profile. Any tier placed by hand freezes tiers
-for that event, and any price typed by hand freezes prices (`tiersKeptAsEdited`,
-`pricesKeptAsEdited`); later field additions then warn `FIELD_ROWS_UNTIERED` / `UNPRICED`.
+the event's last pricing or the league's pricing profile. A tier placed or a price typed by hand
+is an admin override on that row (#3287): the run keeps that row's tier or price and places or
+prices the rest of the field around it (`tiersHeldByHand`, `pricesHeldByHand` count them).
+Removing the override calculates the row again.
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is
 skipped with reason `NO_ORDER` (#2040): a `TIERS_AND_PRICES_NOT_MADE` warning on the job and a

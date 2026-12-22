@@ -1097,6 +1097,11 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      override held; where neither exists, removal is not offered) or keeps it, with a reason, as a final decision recorded on the override. A kept override is
      quiet while the feed repeats the value the admin ruled on, and is flagged again if the
      feed sends a new different value. When the feed comes to agree, the override closes.
+   - A **calculated** fact (`FactSource` SYSTEM: a Season slot's tier placement and price, from
+     the event's tiering and pricing) has no feed. A value an admin sets by hand is an override
+     the calculation keeps: each run decides every row against its standing override and leaves
+     a held row as it is. Removing it calculates that row again (removal `RECALCULATES`); a tier
+     replace that drops the held tier closes the override as released by the admin.
    - Entering the value the feed already has is refused; nothing is overridden.
    - Removing a fill returns the value to missing.
    - **An admin's action and the feed's write of the same subject never interleave:** both take

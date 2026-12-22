@@ -5,11 +5,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { AdminOverrideRepository } from '@poolmaster/shared/db';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideSubject, ProviderCode, Sport, type AdminOverrideKey } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, ProviderCode, Sport, type AdminOverrideKey } from '@poolmaster/shared/domain';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { tierSetSlot } from '../../support/event-tier-sets';
+import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asWriteRoute } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 
 beforeAll(() => setupIntegrationTests());
@@ -18,12 +19,16 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
+type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'
+  | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf' | 'closeManyByAdmin'>;
 
 interface World {
   overrides: FieldRowOverrides;
   /** Two field rows of one event, by id, and the root admin who enters overrides on them. */
   rows: [string, string];
+  /** The two rows' valuations in the event's one tier set, in the rows' order (#3287). */
+  valuations: [string, string];
+  sportEventId: string;
   adminId: string;
 }
 
@@ -48,9 +53,18 @@ describeRepositoryContract<World>(
         return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id }, select: { id: true } })).id;
       };
       const admin = (await createTestUser({ isRootAdmin: true })).user;
-      return { overrides: integrationAdapters().adminOverrides, rows: [await rowOf(), await rowOf()], adminId: admin.id };
+      const rows: [string, string] = [await rowOf(), await rowOf()];
+      const slot = await tierSetSlot(prisma, event.id);
+      const valuationOf = async (rowId: string) => (await prisma.sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: slot.id, sportEventParticipantId: rowId }, select: { id: true } })).id;
+      return { overrides: integrationAdapters().adminOverrides, rows, valuations: [await valuationOf(rows[0]), await valuationOf(rows[1])], sportEventId: event.id, adminId: admin.id };
     },
-    inMemory: () => ({ overrides: new InMemoryFieldRowOverrides(() => 'event-1'), rows: ['row-1', 'row-2'], adminId: 'admin-1' }),
+    inMemory: () => ({
+      overrides: new InMemoryFieldRowOverrides(() => 'event-1', (valuationId) => ({ sportEventId: 'event-1', sportEventParticipantId: valuationId === 'valuation-1' ? 'row-1' : 'row-2', seasonSlotId: 'season-slot-1' })),
+      rows: ['row-1', 'row-2'],
+      valuations: ['valuation-1', 'valuation-2'],
+      sportEventId: 'event-1',
+      adminId: 'admin-1',
+    }),
   },
   (world) => {
     describe('AdminOverrideRepository.standingOverridesForFieldRows', () => {
@@ -72,6 +86,54 @@ describeRepositoryContract<World>(
         const current = world();
         await open(current, rankingOf(current.rows[0]));
         await expect(current.overrides.standingOverridesForFieldRows([], [AdminOverrideFact.FIELD_ROW_RANKING])).resolves.toEqual([]);
+      });
+    });
+
+    describe('AdminOverrideRepository.standingOverridesToWrite', () => {
+      it('answers the event\'s standing overrides of the facts asked, on its rows and their valuations, and none of another fact or a closed one (#3287)', async () => {
+        const current = world();
+        const [mine, other] = current.valuations;
+        const tier = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION);
+        await open(current, rankingOf(current.rows[0]));
+        await close(current, (await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: other }, AdminOverrideKind.CORRECTION)).id);
+
+        // It takes the event's lock, so it runs in a unit of work as its writers do.
+        const standing = await asWriteRoute(() => current.overrides.standingOverridesToWrite({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: current.sportEventId }, [AdminOverrideFact.SLOT_VALUATION_TIER, AdminOverrideFact.SLOT_VALUATION_PRICE]));
+
+        expect(standing.map((override) => [override.id, override.fact, override.subjectId])).toEqual([[tier.id, AdminOverrideFact.SLOT_VALUATION_TIER, mine]]);
+      });
+    });
+
+    describe('AdminOverrideRepository.standingOverridesOnValuationsOf', () => {
+      it('answers the standing tier and price overrides of the named rows\' valuations, none of another row\'s, of the row itself or a closed one (#3287)', async () => {
+        const current = world();
+        const [mineRow] = current.rows;
+        const [mine, other] = current.valuations;
+        const price = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: mine }, AdminOverrideKind.CORRECTION);
+        await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: other }, AdminOverrideKind.CORRECTION);
+        await open(current, rankingOf(mineRow));
+        await close(current, (await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION)).id);
+
+        const standing = await current.overrides.standingOverridesOnValuationsOf(current.sportEventId, [mineRow]);
+
+        expect(standing.map((override) => [override.id, override.fact, override.subjectId])).toEqual([[price.id, AdminOverrideFact.SLOT_VALUATION_PRICE, mine]]);
+        await expect(current.overrides.standingOverridesOnValuationsOf(current.sportEventId, [])).resolves.toEqual([]);
+      });
+    });
+
+    describe('AdminOverrideRepository.closeManyByAdmin', () => {
+      it('closes the named standing overrides together, leaving one not named standing (#3287)', async () => {
+        const current = world();
+        const [first, second] = current.valuations;
+        const one = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first }, AdminOverrideKind.CORRECTION);
+        const two = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: first }, AdminOverrideKind.CORRECTION);
+        const kept = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: second }, AdminOverrideKind.CORRECTION);
+        const closeOf = (overrideId: string) => ({ overrideId, close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: current.adminId, closedAt: ENTERED_AT, closedValue: 'tier-2' } });
+
+        await current.overrides.closeManyByAdmin([closeOf(one.id), closeOf(two.id)]);
+
+        const standing = await current.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, [first, second]);
+        expect(standing.map((override) => override.id)).toEqual([kept.id]);
       });
     });
 

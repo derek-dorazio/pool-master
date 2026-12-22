@@ -598,6 +598,7 @@ export function buildSportEventParticipantView(
     entry: row,
     participant: buildParticipant({ ...participant, id: row.participantId }),
     valuation: null,
+    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
     fieldResults: [],
     matches: [],

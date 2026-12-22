@@ -54,6 +54,10 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: number;
   /** A field row's status in its event. */
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
+  /** A field row's tier in one slot's tier set, by the tier's key (#3287): where in the tier the calculation orders it is not part of the value. */
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: string;
+  /** A field row's price in one slot's tier set (#3287). */
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: number;
 }
 
 /** One fact's policy, codec and equality. */
@@ -167,6 +171,25 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   fromStored: (stored, overrideId) => readStored(z.enum(SportEventParticipantStatus), AdminOverrideFact.FIELD_ROW_STATUS, stored, overrideId),
 };
 
+/**
+ * A field row's tier or price in a slot's tier set (#3287): written by the tiering or pricing
+ * calculation, which re-runs with each field sync, and a correction when a root admin places the
+ * row by hand, so the calculation's differing value is held out until it agrees or the admin
+ * removes the entry. Written by the event's valuation run, so its lock is the event's.
+ */
+function slotValuation<Value extends string | number>(fact: AdminOverrideFact, schema: z.ZodType<Value>): AdminOverrideFactPolicy<Value> {
+  return {
+    policy: AdminOverridePolicy.CORRECT,
+    // The field sync's write is followed by the valuation run that writes it (#1822).
+    syncKind: ProviderSyncKind.FIELD,
+    lockScope: AdminOverrideLockScope.SPORT_EVENT,
+    isFull: () => true,
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(schema, fact, stored, overrideId),
+  };
+}
+
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
@@ -177,6 +200,9 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   // Odds are a decimal (two places): the number, never its spelling.
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: slotValuation(AdminOverrideFact.SLOT_VALUATION_TIER, z.string().min(1)),
+  // A price is a decimal (two places): the number, never its spelling.
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

@@ -5,7 +5,7 @@
  * one only after making the check. Deleted with `TestDataFactSource` by #3290.
  */
 import type { SportEventRepository } from '@poolmaster/shared/db';
-import type { FactSource, TestDataFactSource } from '@poolmaster/shared/domain';
+import type { HandFactSource, TestDataFactSource } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
 export function testDataSourceOf(isTestEvent: boolean, userId: string): TestDataFactSource | null {
@@ -22,7 +22,7 @@ export async function handFactSourceOf(
   sportEventId: string,
   admin: { userId: string; note: string | null },
   noNoteMessage: string,
-): Promise<Exclude<FactSource, { kind: 'FEED' }>> {
+): Promise<HandFactSource> {
   const isTest = await sportEvents.isTestEvent(sportEventId);
   if (isTest === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
   const testData = testDataSourceOf(isTest, admin.userId);

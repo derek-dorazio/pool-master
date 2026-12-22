@@ -21391,7 +21391,6 @@
                             "RACE_RESULT_POSITIONS_INVALID",
                             "RACE_RESULT_ROWS_INVALID",
                             "RATE_LIMITED",
-                            "REASSIGN_TARGET_TIER_NOT_FOUND",
                             "ROOT_ADMIN_ACCESS_REQUIRED",
                             "ROUND_BEYOND_SCHEDULE",
                             "ROUND_NOT_FOUND",
@@ -21507,7 +21506,6 @@
                             "TIEBREAKER_GAME_NOT_IN_SLOT",
                             "TIEBREAKER_GAME_STARTED",
                             "TIER_MISSING",
-                            "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS",
                             "TIER_SIZE_NOT_FOR_RANGES",
                             "TIME_ZONE_UNKNOWN",
                             "UNKNOWN_TIER_KEY",
@@ -22233,6 +22231,48 @@
             ],
             "additionalProperties": false,
             "description": "A field row's status."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "SLOT_VALUATION_TIER"
+                ]
+              },
+              "tierKey": {
+                "type": "string",
+                "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+              }
+            },
+            "required": [
+              "fact",
+              "tierKey"
+            ],
+            "additionalProperties": false,
+            "description": "A field row's tier in one slot's tier set."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "SLOT_VALUATION_PRICE"
+                ]
+              },
+              "price": {
+                "type": "number",
+                "description": "The field row's price in one slot's tier set."
+              }
+            },
+            "required": [
+              "fact",
+              "price"
+            ],
+            "additionalProperties": false,
+            "description": "A field row's price in one slot's tier set."
           }
         ]
       },
@@ -22301,6 +22341,40 @@
             ],
             "additionalProperties": false,
             "description": "A Game's own fact: its kickoff."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "SLOT_VALUATION"
+                ]
+              },
+              "sportEventId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The event its row is in."
+              },
+              "sportEventParticipantId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+              },
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season slot whose tier set the value is in."
+              }
+            },
+            "required": [
+              "subject",
+              "sportEventId",
+              "sportEventParticipantId",
+              "seasonSlotId"
+            ],
+            "additionalProperties": false,
+            "description": "A fact of one field row in one slot's tier set: its tier or its price."
           },
           {
             "type": "object",
@@ -22483,6 +22557,83 @@
             ],
             "additionalProperties": false,
             "description": "A Game's own fact: its kickoff."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "SLOT_VALUATION"
+                ]
+              },
+              "sportEvent": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The event (SportEventDto id)."
+                  },
+                  "name": {
+                    "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "weekName": {
+                    "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "league": {
+                        "type": "string",
+                        "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                      },
+                      "weekNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The week's number in its phase, from 1."
+                      }
+                    },
+                    "required": [
+                      "league",
+                      "weekNumber"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "weekName"
+                ],
+                "additionalProperties": false,
+                "description": "The event its row is in, with its shown name: where its value is seen and changed."
+              },
+              "sportEventParticipantId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+              },
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season slot whose tier set the value is in."
+              }
+            },
+            "required": [
+              "subject",
+              "sportEvent",
+              "sportEventParticipantId",
+              "seasonSlotId"
+            ],
+            "additionalProperties": false,
+            "description": "A fact of one field row in one slot's tier set: its tier or its price."
           },
           {
             "type": "object",
@@ -22792,6 +22943,48 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_TIER"
+                            ]
+                          },
+                          "tierKey": {
+                            "type": "string",
+                            "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "tierKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's tier in one slot's tier set."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_PRICE"
+                            ]
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The field row's price in one slot's tier set."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "price"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's price in one slot's tier set."
                       }
                     ]
                   },
@@ -23126,6 +23319,54 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_TIER"
+                            ]
+                          },
+                          "tierKey": {
+                            "type": "string",
+                            "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "tierKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's tier in one slot's tier set."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_PRICE"
+                            ]
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The field row's price in one slot's tier set."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "price"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's price in one slot's tier set."
                       }
                     ]
                   },
@@ -23222,6 +23463,96 @@
                   },
                   "automaticResettle": {
                     "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "seasonSlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                      },
+                      "resettles": {
+                        "type": "object",
+                        "properties": {
+                          "contests": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many contests."
+                          },
+                          "leagues": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many leagues those contests are in."
+                          }
+                        },
+                        "required": [
+                          "contests",
+                          "leagues"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                      },
+                      "standsYearClosed": {
+                        "type": "object",
+                        "properties": {
+                          "contests": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many contests."
+                          },
+                          "leagues": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many leagues those contests are in."
+                          }
+                        },
+                        "required": [
+                          "contests",
+                          "leagues"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                      }
+                    },
+                    "required": [
+                      "seasonSlotId",
+                      "resettles",
+                      "standsYearClosed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "removal",
+                  "automaticResettle"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "REMOVE_OVERRIDE"
+                    ]
+                  },
+                  "removal": {
+                    "type": "string",
+                    "enum": [
+                      "RECALCULATES"
+                    ],
+                    "description": "A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written."
+                  },
+                  "automaticResettle": {
+                    "description": "The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.",
                     "type": [
                       "object",
                       "null"
@@ -23518,6 +23849,48 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               }
@@ -23750,6 +24123,48 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               },
@@ -23987,6 +24402,54 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               },
@@ -24098,7 +24561,9 @@
               "FIELD_ROW_RANKING",
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
-              "FIELD_ROW_STATUS"
+              "FIELD_ROW_STATUS",
+              "SLOT_VALUATION_TIER",
+              "SLOT_VALUATION_PRICE"
             ],
             "description": "Which fact it overrides."
           },
@@ -24184,6 +24649,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Game's own fact: its kickoff."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION"
+                    ]
+                  },
+                  "sportEventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The event its row is in."
+                  },
+                  "sportEventParticipantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+                  },
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot whose tier set the value is in."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportEventId",
+                  "sportEventParticipantId",
+                  "seasonSlotId"
+                ],
+                "additionalProperties": false,
+                "description": "A fact of one field row in one slot's tier set: its tier or its price."
               },
               {
                 "type": "object",
@@ -24480,6 +24979,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -24717,6 +25264,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -24991,6 +25586,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -25242,6 +25885,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -25482,6 +26173,48 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_TIER"
+                                  ]
+                                },
+                                "tierKey": {
+                                  "type": "string",
+                                  "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "tierKey"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's tier in one slot's tier set."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_PRICE"
+                                  ]
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "description": "The field row's price in one slot's tier set."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "price"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's price in one slot's tier set."
                             }
                           ]
                         },
@@ -25816,6 +26549,54 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_TIER"
+                                  ]
+                                },
+                                "tierKey": {
+                                  "type": "string",
+                                  "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "tierKey"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's tier in one slot's tier set."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_PRICE"
+                                  ]
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "description": "The field row's price in one slot's tier set."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "price"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's price in one slot's tier set."
                             }
                           ]
                         },
@@ -25912,6 +26693,96 @@
                         },
                         "automaticResettle": {
                           "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seasonSlotId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                            },
+                            "resettles": {
+                              "type": "object",
+                              "properties": {
+                                "contests": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many contests."
+                                },
+                                "leagues": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many leagues those contests are in."
+                                }
+                              },
+                              "required": [
+                                "contests",
+                                "leagues"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                            },
+                            "standsYearClosed": {
+                              "type": "object",
+                              "properties": {
+                                "contests": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many contests."
+                                },
+                                "leagues": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many leagues those contests are in."
+                                }
+                              },
+                              "required": [
+                                "contests",
+                                "leagues"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                            }
+                          },
+                          "required": [
+                            "seasonSlotId",
+                            "resettles",
+                            "standsYearClosed"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "action",
+                        "removal",
+                        "automaticResettle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "enum": [
+                            "REMOVE_OVERRIDE"
+                          ]
+                        },
+                        "removal": {
+                          "type": "string",
+                          "enum": [
+                            "RECALCULATES"
+                          ],
+                          "description": "A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written."
+                        },
+                        "automaticResettle": {
+                          "description": "The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.",
                           "type": [
                             "object",
                             "null"
@@ -26208,6 +27079,48 @@
                           ],
                           "additionalProperties": false,
                           "description": "A field row's status."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SLOT_VALUATION_TIER"
+                              ]
+                            },
+                            "tierKey": {
+                              "type": "string",
+                              "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "tierKey"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A field row's tier in one slot's tier set."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SLOT_VALUATION_PRICE"
+                              ]
+                            },
+                            "price": {
+                              "type": "number",
+                              "description": "The field row's price in one slot's tier set."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "price"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A field row's price in one slot's tier set."
                         }
                       ]
                     }
@@ -26440,6 +27353,48 @@
                           ],
                           "additionalProperties": false,
                           "description": "A field row's status."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SLOT_VALUATION_TIER"
+                              ]
+                            },
+                            "tierKey": {
+                              "type": "string",
+                              "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "tierKey"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A field row's tier in one slot's tier set."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SLOT_VALUATION_PRICE"
+                              ]
+                            },
+                            "price": {
+                              "type": "number",
+                              "description": "The field row's price in one slot's tier set."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "price"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A field row's price in one slot's tier set."
                         }
                       ]
                     },
@@ -26677,6 +27632,54 @@
                           ],
                           "additionalProperties": false,
                           "description": "A field row's status."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SLOT_VALUATION_TIER"
+                              ]
+                            },
+                            "tierKey": {
+                              "type": "string",
+                              "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "tierKey"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A field row's tier in one slot's tier set."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SLOT_VALUATION_PRICE"
+                              ]
+                            },
+                            "price": {
+                              "type": "number",
+                              "description": "The field row's price in one slot's tier set."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "price"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A field row's price in one slot's tier set."
                         }
                       ]
                     },
@@ -26820,7 +27823,9 @@
                   "FIELD_ROW_RANKING",
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
-                  "FIELD_ROW_STATUS"
+                  "FIELD_ROW_STATUS",
+                  "SLOT_VALUATION_TIER",
+                  "SLOT_VALUATION_PRICE"
                 ],
                 "description": "Which fact it overrides."
               },
@@ -26906,6 +27911,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "A Game's own fact: its kickoff."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION"
+                        ]
+                      },
+                      "sportEventId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The event its row is in."
+                      },
+                      "sportEventParticipantId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+                      },
+                      "seasonSlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season slot whose tier set the value is in."
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "sportEventId",
+                      "sportEventParticipantId",
+                      "seasonSlotId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A fact of one field row in one slot's tier set: its tier or its price."
                   },
                   {
                     "type": "object",
@@ -27202,6 +28241,54 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               },
@@ -27439,6 +28526,54 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               },
@@ -27713,6 +28848,54 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               },
@@ -27964,6 +29147,54 @@
                     ],
                     "additionalProperties": false,
                     "description": "A field row's status."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_TIER"
+                        ]
+                      },
+                      "tierKey": {
+                        "type": "string",
+                        "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "tierKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's tier in one slot's tier set."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SLOT_VALUATION_PRICE"
+                        ]
+                      },
+                      "price": {
+                        "type": "number",
+                        "description": "The field row's price in one slot's tier set."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "price"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A field row's price in one slot's tier set."
                   }
                 ]
               },
@@ -28204,6 +29435,48 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "A field row's status."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SLOT_VALUATION_TIER"
+                                      ]
+                                    },
+                                    "tierKey": {
+                                      "type": "string",
+                                      "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "tierKey"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A field row's tier in one slot's tier set."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SLOT_VALUATION_PRICE"
+                                      ]
+                                    },
+                                    "price": {
+                                      "type": "number",
+                                      "description": "The field row's price in one slot's tier set."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "price"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A field row's price in one slot's tier set."
                                 }
                               ]
                             },
@@ -28538,6 +29811,54 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "A field row's status."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SLOT_VALUATION_TIER"
+                                      ]
+                                    },
+                                    "tierKey": {
+                                      "type": "string",
+                                      "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "tierKey"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A field row's tier in one slot's tier set."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SLOT_VALUATION_PRICE"
+                                      ]
+                                    },
+                                    "price": {
+                                      "type": "number",
+                                      "description": "The field row's price in one slot's tier set."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "price"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A field row's price in one slot's tier set."
                                 }
                               ]
                             },
@@ -28634,6 +29955,96 @@
                             },
                             "automaticResettle": {
                               "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "seasonSlotId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                                },
+                                "resettles": {
+                                  "type": "object",
+                                  "properties": {
+                                    "contests": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many contests."
+                                    },
+                                    "leagues": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many leagues those contests are in."
+                                    }
+                                  },
+                                  "required": [
+                                    "contests",
+                                    "leagues"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                                },
+                                "standsYearClosed": {
+                                  "type": "object",
+                                  "properties": {
+                                    "contests": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many contests."
+                                    },
+                                    "leagues": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many leagues those contests are in."
+                                    }
+                                  },
+                                  "required": [
+                                    "contests",
+                                    "leagues"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                                }
+                              },
+                              "required": [
+                                "seasonSlotId",
+                                "resettles",
+                                "standsYearClosed"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "removal",
+                            "automaticResettle"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "action": {
+                              "type": "string",
+                              "enum": [
+                                "REMOVE_OVERRIDE"
+                              ]
+                            },
+                            "removal": {
+                              "type": "string",
+                              "enum": [
+                                "RECALCULATES"
+                              ],
+                              "description": "A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written."
+                            },
+                            "automaticResettle": {
+                              "description": "The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.",
                               "type": [
                                 "object",
                                 "null"
@@ -28930,6 +30341,48 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_TIER"
+                                  ]
+                                },
+                                "tierKey": {
+                                  "type": "string",
+                                  "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "tierKey"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's tier in one slot's tier set."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_PRICE"
+                                  ]
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "description": "The field row's price in one slot's tier set."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "price"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's price in one slot's tier set."
                             }
                           ]
                         }
@@ -29162,6 +30615,48 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_TIER"
+                                  ]
+                                },
+                                "tierKey": {
+                                  "type": "string",
+                                  "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "tierKey"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's tier in one slot's tier set."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_PRICE"
+                                  ]
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "description": "The field row's price in one slot's tier set."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "price"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's price in one slot's tier set."
                             }
                           ]
                         },
@@ -29399,6 +30894,54 @@
                               ],
                               "additionalProperties": false,
                               "description": "A field row's status."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_TIER"
+                                  ]
+                                },
+                                "tierKey": {
+                                  "type": "string",
+                                  "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "tierKey"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's tier in one slot's tier set."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SLOT_VALUATION_PRICE"
+                                  ]
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "description": "The field row's price in one slot's tier set."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "price"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A field row's price in one slot's tier set."
                             }
                           ]
                         },
@@ -29547,7 +31090,9 @@
               "FIELD_ROW_RANKING",
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
-              "FIELD_ROW_STATUS"
+              "FIELD_ROW_STATUS",
+              "SLOT_VALUATION_TIER",
+              "SLOT_VALUATION_PRICE"
             ],
             "description": "Which fact it overrides."
           },
@@ -29758,6 +31303,83 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Game's own fact: its kickoff."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION"
+                    ]
+                  },
+                  "sportEvent": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The event (SportEventDto id)."
+                      },
+                      "name": {
+                        "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "weekName": {
+                        "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "league": {
+                            "type": "string",
+                            "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                          },
+                          "weekNumber": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The week's number in its phase, from 1."
+                          }
+                        },
+                        "required": [
+                          "league",
+                          "weekNumber"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "weekName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The event its row is in, with its shown name: where its value is seen and changed."
+                  },
+                  "sportEventParticipantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+                  },
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot whose tier set the value is in."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportEvent",
+                  "sportEventParticipantId",
+                  "seasonSlotId"
+                ],
+                "additionalProperties": false,
+                "description": "A fact of one field row in one slot's tier set: its tier or its price."
               },
               {
                 "type": "object",
@@ -30097,6 +31719,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -30334,6 +32004,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -30579,6 +32297,54 @@
                 ],
                 "additionalProperties": false,
                 "description": "A field row's status."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_TIER"
+                    ]
+                  },
+                  "tierKey": {
+                    "type": "string",
+                    "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "tierKey"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's tier in one slot's tier set."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION_PRICE"
+                    ]
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "The field row's price in one slot's tier set."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "price"
+                ],
+                "additionalProperties": false,
+                "description": "A field row's price in one slot's tier set."
               }
             ]
           },
@@ -30641,7 +32407,9 @@
                     "FIELD_ROW_RANKING",
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
-                    "FIELD_ROW_STATUS"
+                    "FIELD_ROW_STATUS",
+                    "SLOT_VALUATION_TIER",
+                    "SLOT_VALUATION_PRICE"
                   ],
                   "description": "Which fact it overrides."
                 },
@@ -30852,6 +32620,83 @@
                       ],
                       "additionalProperties": false,
                       "description": "A Game's own fact: its kickoff."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION"
+                          ]
+                        },
+                        "sportEvent": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The event (SportEventDto id)."
+                            },
+                            "name": {
+                              "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "weekName": {
+                              "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "league": {
+                                  "type": "string",
+                                  "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                },
+                                "weekNumber": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "The week's number in its phase, from 1."
+                                }
+                              },
+                              "required": [
+                                "league",
+                                "weekNumber"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "weekName"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The event its row is in, with its shown name: where its value is seen and changed."
+                        },
+                        "sportEventParticipantId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+                        },
+                        "seasonSlotId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season slot whose tier set the value is in."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportEvent",
+                        "sportEventParticipantId",
+                        "seasonSlotId"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A fact of one field row in one slot's tier set: its tier or its price."
                     },
                     {
                       "type": "object",
@@ -31191,6 +33036,54 @@
                       ],
                       "additionalProperties": false,
                       "description": "A field row's status."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION_TIER"
+                          ]
+                        },
+                        "tierKey": {
+                          "type": "string",
+                          "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "tierKey"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A field row's tier in one slot's tier set."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION_PRICE"
+                          ]
+                        },
+                        "price": {
+                          "type": "number",
+                          "description": "The field row's price in one slot's tier set."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "price"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A field row's price in one slot's tier set."
                     }
                   ]
                 },
@@ -31428,6 +33321,54 @@
                       ],
                       "additionalProperties": false,
                       "description": "A field row's status."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION_TIER"
+                          ]
+                        },
+                        "tierKey": {
+                          "type": "string",
+                          "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "tierKey"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A field row's tier in one slot's tier set."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION_PRICE"
+                          ]
+                        },
+                        "price": {
+                          "type": "number",
+                          "description": "The field row's price in one slot's tier set."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "price"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A field row's price in one slot's tier set."
                     }
                   ]
                 },
@@ -31673,6 +33614,54 @@
                       ],
                       "additionalProperties": false,
                       "description": "A field row's status."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION_TIER"
+                          ]
+                        },
+                        "tierKey": {
+                          "type": "string",
+                          "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "tierKey"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A field row's tier in one slot's tier set."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION_PRICE"
+                          ]
+                        },
+                        "price": {
+                          "type": "number",
+                          "description": "The field row's price in one slot's tier set."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "price"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A field row's price in one slot's tier set."
                     }
                   ]
                 },
@@ -31989,6 +33978,48 @@
                             ],
                             "additionalProperties": false,
                             "description": "A field row's status."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SLOT_VALUATION_TIER"
+                                ]
+                              },
+                              "tierKey": {
+                                "type": "string",
+                                "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "tierKey"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A field row's tier in one slot's tier set."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SLOT_VALUATION_PRICE"
+                                ]
+                              },
+                              "price": {
+                                "type": "number",
+                                "description": "The field row's price in one slot's tier set."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "price"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A field row's price in one slot's tier set."
                           }
                         ]
                       },
@@ -32323,6 +34354,54 @@
                             ],
                             "additionalProperties": false,
                             "description": "A field row's status."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SLOT_VALUATION_TIER"
+                                ]
+                              },
+                              "tierKey": {
+                                "type": "string",
+                                "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "tierKey"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A field row's tier in one slot's tier set."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SLOT_VALUATION_PRICE"
+                                ]
+                              },
+                              "price": {
+                                "type": "number",
+                                "description": "The field row's price in one slot's tier set."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "price"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A field row's price in one slot's tier set."
                           }
                         ]
                       },
@@ -32419,6 +34498,96 @@
                       },
                       "automaticResettle": {
                         "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "seasonSlotId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                          },
+                          "resettles": {
+                            "type": "object",
+                            "properties": {
+                              "contests": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many contests."
+                              },
+                              "leagues": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many leagues those contests are in."
+                              }
+                            },
+                            "required": [
+                              "contests",
+                              "leagues"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                          },
+                          "standsYearClosed": {
+                            "type": "object",
+                            "properties": {
+                              "contests": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many contests."
+                              },
+                              "leagues": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many leagues those contests are in."
+                              }
+                            },
+                            "required": [
+                              "contests",
+                              "leagues"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                          }
+                        },
+                        "required": [
+                          "seasonSlotId",
+                          "resettles",
+                          "standsYearClosed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "removal",
+                      "automaticResettle"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "REMOVE_OVERRIDE"
+                        ]
+                      },
+                      "removal": {
+                        "type": "string",
+                        "enum": [
+                          "RECALCULATES"
+                        ],
+                        "description": "A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written."
+                      },
+                      "automaticResettle": {
+                        "description": "The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.",
                         "type": [
                           "object",
                           "null"
@@ -32715,6 +34884,48 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_TIER"
+                            ]
+                          },
+                          "tierKey": {
+                            "type": "string",
+                            "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "tierKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's tier in one slot's tier set."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_PRICE"
+                            ]
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The field row's price in one slot's tier set."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "price"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's price in one slot's tier set."
                       }
                     ]
                   }
@@ -32947,6 +35158,48 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_TIER"
+                            ]
+                          },
+                          "tierKey": {
+                            "type": "string",
+                            "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "tierKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's tier in one slot's tier set."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_PRICE"
+                            ]
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The field row's price in one slot's tier set."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "price"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's price in one slot's tier set."
                       }
                     ]
                   },
@@ -33184,6 +35437,54 @@
                         ],
                         "additionalProperties": false,
                         "description": "A field row's status."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_TIER"
+                            ]
+                          },
+                          "tierKey": {
+                            "type": "string",
+                            "description": "The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey)."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "tierKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's tier in one slot's tier set."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SLOT_VALUATION_PRICE"
+                            ]
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The field row's price in one slot's tier set."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "price"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A field row's price in one slot's tier set."
                       }
                     ]
                   },
@@ -33970,7 +36271,9 @@
               "FIELD_ROW_RANKING",
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
-              "FIELD_ROW_STATUS"
+              "FIELD_ROW_STATUS",
+              "SLOT_VALUATION_TIER",
+              "SLOT_VALUATION_PRICE"
             ],
             "description": "The fact it holds; a sync the change moves writes it."
           },
@@ -34125,6 +36428,83 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Game's own fact: its kickoff."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SLOT_VALUATION"
+                    ]
+                  },
+                  "sportEvent": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The event (SportEventDto id)."
+                      },
+                      "name": {
+                        "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "weekName": {
+                        "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "league": {
+                            "type": "string",
+                            "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                          },
+                          "weekNumber": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The week's number in its phase, from 1."
+                          }
+                        },
+                        "required": [
+                          "league",
+                          "weekNumber"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "weekName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The event its row is in, with its shown name: where its value is seen and changed."
+                  },
+                  "sportEventParticipantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+                  },
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot whose tier set the value is in."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportEvent",
+                  "sportEventParticipantId",
+                  "seasonSlotId"
+                ],
+                "additionalProperties": false,
+                "description": "A fact of one field row in one slot's tier set: its tier or its price."
               },
               {
                 "type": "object",
@@ -34419,7 +36799,9 @@
                     "FIELD_ROW_RANKING",
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
-                    "FIELD_ROW_STATUS"
+                    "FIELD_ROW_STATUS",
+                    "SLOT_VALUATION_TIER",
+                    "SLOT_VALUATION_PRICE"
                   ],
                   "description": "The fact it holds; a sync the change moves writes it."
                 },
@@ -34574,6 +36956,83 @@
                       ],
                       "additionalProperties": false,
                       "description": "A Game's own fact: its kickoff."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "SLOT_VALUATION"
+                          ]
+                        },
+                        "sportEvent": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The event (SportEventDto id)."
+                            },
+                            "name": {
+                              "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "weekName": {
+                              "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "league": {
+                                  "type": "string",
+                                  "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                },
+                                "weekNumber": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "The week's number in its phase, from 1."
+                                }
+                              },
+                              "required": [
+                                "league",
+                                "weekNumber"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "weekName"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The event its row is in, with its shown name: where its value is seen and changed."
+                        },
+                        "sportEventParticipantId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The field row (SportEventParticipantDto id) whose tier or price it is."
+                        },
+                        "seasonSlotId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season slot whose tier set the value is in."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportEvent",
+                        "sportEventParticipantId",
+                        "seasonSlotId"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A fact of one field row in one slot's tier set: its tier or its price."
                     },
                     {
                       "type": "object",
@@ -50372,10 +52831,6 @@
               ],
               "additionalProperties": false
             }
-          },
-          "reassignOrphansTo": {
-            "description": "A tierKey from this request; where participants in a removed tier go once a tier was placed by hand, and required then when a removed tier still has participants. Ignored otherwise: the field is placed in the new tiers afresh.",
-            "type": "string"
           }
         },
         "required": [
@@ -50427,10 +52882,23 @@
               "additionalProperties": false
             },
             "description": "The full desired placement, applied all or none."
+          },
+          "note": {
+            "description": "Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier on an event that is not a test event: each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null on a test event, and for a save that only reorders within tiers.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 500,
+            "x-transform": [
+              "trim"
+            ]
           }
         },
         "required": [
-          "assignments"
+          "assignments",
+          "note"
         ],
         "additionalProperties": false,
         "description": "The drag-and-drop tier save."
@@ -50715,6 +53183,58 @@
         "additionalProperties": false,
         "description": "Pricing values to preview on a slot's active field before assigning them (#2107): the same five values autoAssignEventSlotPrices takes, without the profile they started from."
       },
+      "SportEventTiersReplacePreviewQuery": {
+        "type": "object",
+        "properties": {
+          "tierKeys": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "The tier keys the replace would keep (ReplaceSportEventTiersRequest tiers). Repeat the parameter for several."
+          }
+        },
+        "required": [
+          "tierKeys"
+        ],
+        "additionalProperties": false,
+        "description": "The tiers a replace would leave the slot's set with."
+      },
+      "SportEventTiersReplacePreviewResponse": {
+        "type": "object",
+        "properties": {
+          "droppedHandPlacements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventParticipantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The field row (SportEventParticipantDto id) a root admin placed by hand."
+                },
+                "tierKey": {
+                  "type": "string",
+                  "description": "The tier it was placed in, which the replace drops."
+                }
+              },
+              "required": [
+                "sportEventParticipantId",
+                "tierKey"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Each row a root admin placed by hand in a tier the replace drops: its override closes, and the tiering calculation places it with the rest. Empty when every hand placement holds."
+          }
+        },
+        "required": [
+          "droppedHandPlacements"
+        ],
+        "additionalProperties": false,
+        "description": "What replacing the slot's tiers does to its hand placements (#3287)."
+      },
       "SportEventPricePreviewResponse": {
         "type": "object",
         "properties": {
@@ -50776,6 +53296,7 @@
             "maximum": 9007199254740991
           },
           "tierAssignedSource": {
+            "description": "What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.",
             "type": [
               "string",
               "null"
@@ -50785,9 +53306,16 @@
               "AUTO_SEED",
               "AUTO_RANKING",
               "AUTO_RATING",
-              "MANUAL",
               null
             ]
+          },
+          "tierOverrideId": {
+            "description": "The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "price": {
             "description": "Price in a budget contest; null when unpriced.",
@@ -50797,6 +53325,7 @@
             ]
           },
           "priceAssignedSource": {
+            "description": "What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.",
             "type": [
               "string",
               "null"
@@ -50806,9 +53335,16 @@
               "AUTO_SEED",
               "AUTO_RANKING",
               "AUTO_RATING",
-              "MANUAL",
               null
             ]
+          },
+          "priceOverrideId": {
+            "description": "The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
@@ -50816,8 +53352,10 @@
           "sportEventTierId",
           "tierOrderIndex",
           "tierAssignedSource",
+          "tierOverrideId",
           "price",
-          "priceAssignedSource"
+          "priceAssignedSource",
+          "priceOverrideId"
         ],
         "additionalProperties": false,
         "description": "A field row's tier placement and price, each set independently."
@@ -51178,6 +53716,7 @@
                 "maximum": 9007199254740991
               },
               "tierAssignedSource": {
+                "description": "What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.",
                 "type": [
                   "string",
                   "null"
@@ -51187,9 +53726,16 @@
                   "AUTO_SEED",
                   "AUTO_RANKING",
                   "AUTO_RATING",
-                  "MANUAL",
                   null
                 ]
+              },
+              "tierOverrideId": {
+                "description": "The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
               },
               "price": {
                 "description": "Price in a budget contest; null when unpriced.",
@@ -51199,6 +53745,7 @@
                 ]
               },
               "priceAssignedSource": {
+                "description": "What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.",
                 "type": [
                   "string",
                   "null"
@@ -51208,9 +53755,16 @@
                   "AUTO_SEED",
                   "AUTO_RANKING",
                   "AUTO_RATING",
-                  "MANUAL",
                   null
                 ]
+              },
+              "priceOverrideId": {
+                "description": "The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
               }
             },
             "required": [
@@ -51218,8 +53772,10 @@
               "sportEventTierId",
               "tierOrderIndex",
               "tierAssignedSource",
+              "tierOverrideId",
               "price",
-              "priceAssignedSource"
+              "priceAssignedSource",
+              "priceOverrideId"
             ],
             "additionalProperties": false
           },
@@ -51674,6 +54230,7 @@
                       "maximum": 9007199254740991
                     },
                     "tierAssignedSource": {
+                      "description": "What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.",
                       "type": [
                         "string",
                         "null"
@@ -51683,9 +54240,16 @@
                         "AUTO_SEED",
                         "AUTO_RANKING",
                         "AUTO_RATING",
-                        "MANUAL",
                         null
                       ]
+                    },
+                    "tierOverrideId": {
+                      "description": "The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     },
                     "price": {
                       "description": "Price in a budget contest; null when unpriced.",
@@ -51695,6 +54259,7 @@
                       ]
                     },
                     "priceAssignedSource": {
+                      "description": "What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.",
                       "type": [
                         "string",
                         "null"
@@ -51704,9 +54269,16 @@
                         "AUTO_SEED",
                         "AUTO_RANKING",
                         "AUTO_RATING",
-                        "MANUAL",
                         null
                       ]
+                    },
+                    "priceOverrideId": {
+                      "description": "The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     }
                   },
                   "required": [
@@ -51714,8 +54286,10 @@
                     "sportEventTierId",
                     "tierOrderIndex",
                     "tierAssignedSource",
+                    "tierOverrideId",
                     "price",
-                    "priceAssignedSource"
+                    "priceAssignedSource",
+                    "priceOverrideId"
                   ],
                   "additionalProperties": false
                 },
@@ -52083,14 +54657,14 @@
                   ]
                 },
                 "price": {
-                  "description": "A manual price; null clears it.",
+                  "description": "A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null clears it, on a test event only.",
                   "type": [
                     "number",
                     "null"
                   ]
                 },
                 "tierKey": {
-                  "description": "Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.",
+                  "description": "Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.",
                   "type": "string",
                   "minLength": 1
                 }
@@ -52103,7 +54677,7 @@
             "description": "Field rows to patch, all or none. Omitted fields are left alone; null clears (a test event only: on a synced event an entered value is cleared by removing its override)."
           },
           "note": {
-            "description": "Why the admin is entering the values. Required on a synced event when the save changes a ranking, seed or odds, each then a fill the feed's first value replaces (#3286); null on a test event, and for a save of prices and tiers only.",
+            "description": "Why the admin is entering the values. Required on an event that is not a test event when the save changes a ranking, seed or odds (each then a fill the feed's first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287); null on a test event.",
             "type": [
               "string",
               "null"
@@ -52337,6 +54911,7 @@
                     "maximum": 9007199254740991
                   },
                   "tierAssignedSource": {
+                    "description": "What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.",
                     "type": [
                       "string",
                       "null"
@@ -52346,9 +54921,16 @@
                       "AUTO_SEED",
                       "AUTO_RANKING",
                       "AUTO_RATING",
-                      "MANUAL",
                       null
                     ]
+                  },
+                  "tierOverrideId": {
+                    "description": "The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   },
                   "price": {
                     "description": "Price in a budget contest; null when unpriced.",
@@ -52358,6 +54940,7 @@
                     ]
                   },
                   "priceAssignedSource": {
+                    "description": "What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.",
                     "type": [
                       "string",
                       "null"
@@ -52367,9 +54950,16 @@
                       "AUTO_SEED",
                       "AUTO_RANKING",
                       "AUTO_RATING",
-                      "MANUAL",
                       null
                     ]
+                  },
+                  "priceOverrideId": {
+                    "description": "The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -52377,8 +54967,10 @@
                   "sportEventTierId",
                   "tierOrderIndex",
                   "tierAssignedSource",
+                  "tierOverrideId",
                   "price",
-                  "priceAssignedSource"
+                  "priceAssignedSource",
+                  "priceOverrideId"
                 ],
                 "additionalProperties": false
               },
@@ -72160,6 +74752,7 @@
                       "maximum": 9007199254740991
                     },
                     "tierAssignedSource": {
+                      "description": "What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.",
                       "type": [
                         "string",
                         "null"
@@ -72169,9 +74762,16 @@
                         "AUTO_SEED",
                         "AUTO_RANKING",
                         "AUTO_RATING",
-                        "MANUAL",
                         null
                       ]
+                    },
+                    "tierOverrideId": {
+                      "description": "The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     },
                     "price": {
                       "description": "Price in a budget contest; null when unpriced.",
@@ -72181,6 +74781,7 @@
                       ]
                     },
                     "priceAssignedSource": {
+                      "description": "What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.",
                       "type": [
                         "string",
                         "null"
@@ -72190,9 +74791,16 @@
                         "AUTO_SEED",
                         "AUTO_RANKING",
                         "AUTO_RATING",
-                        "MANUAL",
                         null
                       ]
+                    },
+                    "priceOverrideId": {
+                      "description": "The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     }
                   },
                   "required": [
@@ -72200,8 +74808,10 @@
                     "sportEventTierId",
                     "tierOrderIndex",
                     "tierAssignedSource",
+                    "tierOverrideId",
                     "price",
-                    "priceAssignedSource"
+                    "priceAssignedSource",
+                    "priceOverrideId"
                   ],
                   "additionalProperties": false
                 },
@@ -93601,7 +96211,9 @@
                   "FIELD_ROW_RANKING",
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
-                  "FIELD_ROW_STATUS"
+                  "FIELD_ROW_STATUS",
+                  "SLOT_VALUATION_TIER",
+                  "SLOT_VALUATION_PRICE"
                 ],
                 "description": "Which fact the override is of."
               }
@@ -94366,7 +96978,9 @@
                         "FIELD_ROW_RANKING",
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
-                        "FIELD_ROW_STATUS"
+                        "FIELD_ROW_STATUS",
+                        "SLOT_VALUATION_TIER",
+                        "SLOT_VALUATION_PRICE"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -94984,7 +97598,9 @@
                       "FIELD_ROW_RANKING",
                       "FIELD_ROW_SEED",
                       "FIELD_ROW_ODDS_TO_WIN",
-                      "FIELD_ROW_STATUS"
+                      "FIELD_ROW_STATUS",
+                      "SLOT_VALUATION_TIER",
+                      "SLOT_VALUATION_PRICE"
                     ],
                     "description": "Which fact the override is of."
                   }
@@ -95877,7 +98493,9 @@
                         "FIELD_ROW_RANKING",
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
-                        "FIELD_ROW_STATUS"
+                        "FIELD_ROW_STATUS",
+                        "SLOT_VALUATION_TIER",
+                        "SLOT_VALUATION_PRICE"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -96601,7 +99219,9 @@
                             "FIELD_ROW_RANKING",
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
-                            "FIELD_ROW_STATUS"
+                            "FIELD_ROW_STATUS",
+                            "SLOT_VALUATION_TIER",
+                            "SLOT_VALUATION_PRICE"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -125221,7 +127841,9 @@
                             "FIELD_ROW_RANKING",
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
-                            "FIELD_ROW_STATUS"
+                            "FIELD_ROW_STATUS",
+                            "SLOT_VALUATION_TIER",
+                            "SLOT_VALUATION_PRICE"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -137761,7 +140383,7 @@
         "tags": [
           "Events"
         ],
-        "description": "The slot's optional override of the tiers it copied from its sport league's tier profile. While no tier was placed by hand, the field is placed in the new tiers at once, as auto-assign does. Once one was (MANUAL), places are kept and 409 TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS answers a removal that would strand participants with no reassignOrphansTo. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The slot's optional override of the tiers it copied from its sport league's tier profile. The field is placed in the new tiers at once, as auto-assign does (#3287): a participant placed by hand in a tier the new list keeps stays there; one placed by hand in a tier it drops has its override closed in the admin's name and is placed with the rest. previewEventSlotTiersReplace says which first. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -137851,6 +140473,119 @@
             }
           },
           "422": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/slots/{seasonSlotId}/tiers/replace-preview": {
+      "get": {
+        "operationId": "previewEventSlotTiersReplace",
+        "summary": "Preview what replacing a sport event slot's tiers does to its hand placements",
+        "tags": [
+          "Events"
+        ],
+        "description": "Each participant a root admin placed by hand in a tier the new list drops (#3287): replaceEventSlotTiers closes those overrides and places the participants with the rest. A read: nothing is written, so a locked set may be read. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "in": "query",
+            "name": "tierKeys",
+            "required": true,
+            "description": "The tier keys the replace would keep (ReplaceSportEventTiersRequest tiers). Repeat the parameter for several."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "What replacing the slot's tiers does to its hand placements (#3287).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportEventTiersReplacePreviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {
@@ -137999,7 +140734,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls this route. Kept on purpose (#3081): It is the only writer of a hand-placed tier. Until #3109 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a save that moves a participant on an event that is not a test event with no note. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. No screen calls this route. Kept on purpose (#3081): It is the only writer of a hand-placed tier. Until #3109 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

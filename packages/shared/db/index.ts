@@ -283,6 +283,8 @@ export type {
   SeasonSlateScope,
   SportRepository,
   TierAssignment,
+  HandTierPlacement,
+  ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
 } from './sport-catalog-ports';

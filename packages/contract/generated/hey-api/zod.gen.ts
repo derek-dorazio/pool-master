@@ -7617,7 +7617,6 @@ export const zProviderSyncRunDetailDto = z.object({
                     'RACE_RESULT_POSITIONS_INVALID',
                     'RACE_RESULT_ROWS_INVALID',
                     'RATE_LIMITED',
-                    'REASSIGN_TARGET_TIER_NOT_FOUND',
                     'ROOT_ADMIN_ACCESS_REQUIRED',
                     'ROUND_BEYOND_SCHEDULE',
                     'ROUND_NOT_FOUND',
@@ -7733,7 +7732,6 @@ export const zProviderSyncRunDetailDto = z.object({
                     'TIEBREAKER_GAME_NOT_IN_SLOT',
                     'TIEBREAKER_GAME_STARTED',
                     'TIER_MISSING',
-                    'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS',
                     'TIER_SIZE_NOT_FOR_RANGES',
                     'TIME_ZONE_UNKNOWN',
                     'UNKNOWN_TIER_KEY',
@@ -7944,6 +7942,14 @@ export const zAdminOverrideValueDto = z.union([
             'ELIMINATED',
             'DISQUALIFIED'
         ])
+    }),
+    z.object({
+        fact: z.enum(['SLOT_VALUATION_TIER']),
+        tierKey: z.string()
+    }),
+    z.object({
+        fact: z.enum(['SLOT_VALUATION_PRICE']),
+        price: z.number()
     })
 ]);
 
@@ -7961,6 +7967,12 @@ export const zAdminOverrideWhereDto = z.union([
         subject: z.enum(['GAME']),
         sportEventId: z.uuid(),
         gameId: z.uuid()
+    }),
+    z.object({
+        subject: z.enum(['SLOT_VALUATION']),
+        sportEventId: z.uuid(),
+        sportEventParticipantId: z.uuid(),
+        seasonSlotId: z.uuid()
     }),
     z.object({
         subject: z.enum(['FIELD_ROW']),
@@ -7997,6 +8009,19 @@ export const zAdminOverrideNamedWhereDto = z.union([
             }).nullable()
         }),
         gameId: z.uuid()
+    }),
+    z.object({
+        subject: z.enum(['SLOT_VALUATION']),
+        sportEvent: z.object({
+            id: z.uuid(),
+            name: z.string().nullable(),
+            weekName: z.object({
+                league: z.string(),
+                weekNumber: z.int().gte(1).lte(9007199254740991)
+            }).nullable()
+        }),
+        sportEventParticipantId: z.uuid(),
+        seasonSlotId: z.uuid()
     }),
     z.object({
         subject: z.enum(['FIELD_ROW']),
@@ -8063,6 +8088,14 @@ export const zAdminOverrideConsequenceDto = z.union([
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ]),
             feedValueAt: z.iso.datetime(),
@@ -8124,6 +8157,14 @@ export const zAdminOverrideConsequenceDto = z.union([
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ]).nullable(),
             automaticResettle: z.object({
@@ -8141,6 +8182,21 @@ export const zAdminOverrideConsequenceDto = z.union([
         z.object({
             action: z.enum(['REMOVE_OVERRIDE']),
             removal: z.enum(['CLEARS_VALUE']),
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
+        }),
+        z.object({
+            action: z.enum(['REMOVE_OVERRIDE']),
+            removal: z.enum(['RECALCULATES']),
             automaticResettle: z.object({
                 seasonSlotId: z.uuid(),
                 resettles: z.object({
@@ -8199,6 +8255,14 @@ export const zAdminOverrideConsequenceDto = z.union([
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ])
     }),
@@ -8247,6 +8311,14 @@ export const zAdminOverrideConsequenceDto = z.union([
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]),
         replaces: z.union([
@@ -8292,6 +8364,14 @@ export const zAdminOverrideConsequenceDto = z.union([
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         automaticResettle: z.object({
@@ -8323,7 +8403,9 @@ export const zAdminOverrideDto = z.object({
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
-        'FIELD_ROW_STATUS'
+        'FIELD_ROW_STATUS',
+        'SLOT_VALUATION_TIER',
+        'SLOT_VALUATION_PRICE'
     ]),
     kind: z.enum(['FILL', 'CORRECTION']),
     status: z.enum([
@@ -8342,6 +8424,12 @@ export const zAdminOverrideDto = z.object({
             subject: z.enum(['GAME']),
             sportEventId: z.uuid(),
             gameId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SLOT_VALUATION']),
+            sportEventId: z.uuid(),
+            sportEventParticipantId: z.uuid(),
+            seasonSlotId: z.uuid()
         }),
         z.object({
             subject: z.enum(['FIELD_ROW']),
@@ -8398,6 +8486,14 @@ export const zAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     heldFeedValue: z.union([
@@ -8443,6 +8539,14 @@ export const zAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     heldFeedValueAt: z.iso.datetime().nullable(),
@@ -8497,6 +8601,14 @@ export const zAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     closeReason: z.enum([
@@ -8548,6 +8660,14 @@ export const zAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     actions: z.array(z.union([
@@ -8598,6 +8718,14 @@ export const zAdminOverrideDto = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ]),
                 feedValueAt: z.iso.datetime(),
@@ -8659,6 +8787,14 @@ export const zAdminOverrideDto = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ]).nullable(),
                 automaticResettle: z.object({
@@ -8676,6 +8812,21 @@ export const zAdminOverrideDto = z.object({
             z.object({
                 action: z.enum(['REMOVE_OVERRIDE']),
                 removal: z.enum(['CLEARS_VALUE']),
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
+            }),
+            z.object({
+                action: z.enum(['REMOVE_OVERRIDE']),
+                removal: z.enum(['RECALCULATES']),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({
@@ -8734,6 +8885,14 @@ export const zAdminOverrideDto = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ])
         }),
@@ -8782,6 +8941,14 @@ export const zAdminOverrideDto = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ]),
             replaces: z.union([
@@ -8827,6 +8994,14 @@ export const zAdminOverrideDto = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ]).nullable(),
             automaticResettle: z.object({
@@ -8861,7 +9036,9 @@ export const zAdminOverrideResponse = z.object({
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
-            'FIELD_ROW_STATUS'
+            'FIELD_ROW_STATUS',
+            'SLOT_VALUATION_TIER',
+            'SLOT_VALUATION_PRICE'
         ]),
         kind: z.enum(['FILL', 'CORRECTION']),
         status: z.enum([
@@ -8880,6 +9057,12 @@ export const zAdminOverrideResponse = z.object({
                 subject: z.enum(['GAME']),
                 sportEventId: z.uuid(),
                 gameId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['SLOT_VALUATION']),
+                sportEventId: z.uuid(),
+                sportEventParticipantId: z.uuid(),
+                seasonSlotId: z.uuid()
             }),
             z.object({
                 subject: z.enum(['FIELD_ROW']),
@@ -8936,6 +9119,14 @@ export const zAdminOverrideResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         heldFeedValue: z.union([
@@ -8981,6 +9172,14 @@ export const zAdminOverrideResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         heldFeedValueAt: z.iso.datetime().nullable(),
@@ -9035,6 +9234,14 @@ export const zAdminOverrideResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         closeReason: z.enum([
@@ -9086,6 +9293,14 @@ export const zAdminOverrideResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         actions: z.array(z.union([
@@ -9136,6 +9351,14 @@ export const zAdminOverrideResponse = z.object({
                                 'ELIMINATED',
                                 'DISQUALIFIED'
                             ])
+                        }),
+                        z.object({
+                            fact: z.enum(['SLOT_VALUATION_TIER']),
+                            tierKey: z.string()
+                        }),
+                        z.object({
+                            fact: z.enum(['SLOT_VALUATION_PRICE']),
+                            price: z.number()
                         })
                     ]),
                     feedValueAt: z.iso.datetime(),
@@ -9197,6 +9420,14 @@ export const zAdminOverrideResponse = z.object({
                                 'ELIMINATED',
                                 'DISQUALIFIED'
                             ])
+                        }),
+                        z.object({
+                            fact: z.enum(['SLOT_VALUATION_TIER']),
+                            tierKey: z.string()
+                        }),
+                        z.object({
+                            fact: z.enum(['SLOT_VALUATION_PRICE']),
+                            price: z.number()
                         })
                     ]).nullable(),
                     automaticResettle: z.object({
@@ -9214,6 +9445,21 @@ export const zAdminOverrideResponse = z.object({
                 z.object({
                     action: z.enum(['REMOVE_OVERRIDE']),
                     removal: z.enum(['CLEARS_VALUE']),
+                    automaticResettle: z.object({
+                        seasonSlotId: z.uuid(),
+                        resettles: z.object({
+                            contests: z.int().gte(0).lte(9007199254740991),
+                            leagues: z.int().gte(0).lte(9007199254740991)
+                        }),
+                        standsYearClosed: z.object({
+                            contests: z.int().gte(0).lte(9007199254740991),
+                            leagues: z.int().gte(0).lte(9007199254740991)
+                        })
+                    }).nullable()
+                }),
+                z.object({
+                    action: z.enum(['REMOVE_OVERRIDE']),
+                    removal: z.enum(['RECALCULATES']),
                     automaticResettle: z.object({
                         seasonSlotId: z.uuid(),
                         resettles: z.object({
@@ -9272,6 +9518,14 @@ export const zAdminOverrideResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ])
             }),
@@ -9320,6 +9574,14 @@ export const zAdminOverrideResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ]),
                 replaces: z.union([
@@ -9365,6 +9627,14 @@ export const zAdminOverrideResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ]).nullable(),
                 automaticResettle: z.object({
@@ -9399,7 +9669,9 @@ export const zStandingAdminOverrideDto = z.object({
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
-        'FIELD_ROW_STATUS'
+        'FIELD_ROW_STATUS',
+        'SLOT_VALUATION_TIER',
+        'SLOT_VALUATION_PRICE'
     ]),
     kind: z.enum(['FILL', 'CORRECTION']),
     status: z.enum(['OPEN', 'KEPT_OVER_FEED']),
@@ -9446,6 +9718,19 @@ export const zStandingAdminOverrideDto = z.object({
                 }).nullable()
             }),
             gameId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SLOT_VALUATION']),
+            sportEvent: z.object({
+                id: z.uuid(),
+                name: z.string().nullable(),
+                weekName: z.object({
+                    league: z.string(),
+                    weekNumber: z.int().gte(1).lte(9007199254740991)
+                }).nullable()
+            }),
+            sportEventParticipantId: z.uuid(),
+            seasonSlotId: z.uuid()
         }),
         z.object({
             subject: z.enum(['FIELD_ROW']),
@@ -9509,6 +9794,14 @@ export const zStandingAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     heldFeedValue: z.union([
@@ -9554,6 +9847,14 @@ export const zStandingAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     heldFeedValueAt: z.iso.datetime().nullable(),
@@ -9600,6 +9901,14 @@ export const zStandingAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_TIER']),
+            tierKey: z.string()
+        }),
+        z.object({
+            fact: z.enum(['SLOT_VALUATION_PRICE']),
+            price: z.number()
         })
     ]).nullable(),
     lastSyncRunId: z.uuid().nullable(),
@@ -9619,7 +9928,9 @@ export const zStandingAdminOverridesResponse = z.object({
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
-            'FIELD_ROW_STATUS'
+            'FIELD_ROW_STATUS',
+            'SLOT_VALUATION_TIER',
+            'SLOT_VALUATION_PRICE'
         ]),
         kind: z.enum(['FILL', 'CORRECTION']),
         status: z.enum(['OPEN', 'KEPT_OVER_FEED']),
@@ -9666,6 +9977,19 @@ export const zStandingAdminOverridesResponse = z.object({
                     }).nullable()
                 }),
                 gameId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['SLOT_VALUATION']),
+                sportEvent: z.object({
+                    id: z.uuid(),
+                    name: z.string().nullable(),
+                    weekName: z.object({
+                        league: z.string(),
+                        weekNumber: z.int().gte(1).lte(9007199254740991)
+                    }).nullable()
+                }),
+                sportEventParticipantId: z.uuid(),
+                seasonSlotId: z.uuid()
             }),
             z.object({
                 subject: z.enum(['FIELD_ROW']),
@@ -9729,6 +10053,14 @@ export const zStandingAdminOverridesResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         heldFeedValue: z.union([
@@ -9774,6 +10106,14 @@ export const zStandingAdminOverridesResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         heldFeedValueAt: z.iso.datetime().nullable(),
@@ -9820,6 +10160,14 @@ export const zStandingAdminOverridesResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_TIER']),
+                tierKey: z.string()
+            }),
+            z.object({
+                fact: z.enum(['SLOT_VALUATION_PRICE']),
+                price: z.number()
             })
         ]).nullable(),
         lastSyncRunId: z.uuid().nullable(),
@@ -9888,6 +10236,14 @@ export const zAdminOverrideActionResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ]),
                 feedValueAt: z.iso.datetime(),
@@ -9949,6 +10305,14 @@ export const zAdminOverrideActionResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_TIER']),
+                        tierKey: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['SLOT_VALUATION_PRICE']),
+                        price: z.number()
                     })
                 ]).nullable(),
                 automaticResettle: z.object({
@@ -9966,6 +10330,21 @@ export const zAdminOverrideActionResponse = z.object({
             z.object({
                 action: z.enum(['REMOVE_OVERRIDE']),
                 removal: z.enum(['CLEARS_VALUE']),
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
+            }),
+            z.object({
+                action: z.enum(['REMOVE_OVERRIDE']),
+                removal: z.enum(['RECALCULATES']),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({
@@ -10024,6 +10403,14 @@ export const zAdminOverrideActionResponse = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ])
         }),
@@ -10072,6 +10459,14 @@ export const zAdminOverrideActionResponse = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ]),
             replaces: z.union([
@@ -10117,6 +10512,14 @@ export const zAdminOverrideActionResponse = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_TIER']),
+                    tierKey: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['SLOT_VALUATION_PRICE']),
+                    price: z.number()
                 })
             ]).nullable(),
             automaticResettle: z.object({
@@ -10360,7 +10763,9 @@ export const zSyncProviderChangeOverrideDto = z.object({
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
-        'FIELD_ROW_STATUS'
+        'FIELD_ROW_STATUS',
+        'SLOT_VALUATION_TIER',
+        'SLOT_VALUATION_PRICE'
     ]),
     where: z.union([
         z.object({
@@ -10387,6 +10792,19 @@ export const zSyncProviderChangeOverrideDto = z.object({
                 }).nullable()
             }),
             gameId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SLOT_VALUATION']),
+            sportEvent: z.object({
+                id: z.uuid(),
+                name: z.string().nullable(),
+                weekName: z.object({
+                    league: z.string(),
+                    weekNumber: z.int().gte(1).lte(9007199254740991)
+                }).nullable()
+            }),
+            sportEventParticipantId: z.uuid(),
+            seasonSlotId: z.uuid()
         }),
         z.object({
             subject: z.enum(['FIELD_ROW']),
@@ -10481,7 +10899,9 @@ export const zSyncProviderChangeDto = z.object({
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
-            'FIELD_ROW_STATUS'
+            'FIELD_ROW_STATUS',
+            'SLOT_VALUATION_TIER',
+            'SLOT_VALUATION_PRICE'
         ]),
         where: z.union([
             z.object({
@@ -10508,6 +10928,19 @@ export const zSyncProviderChangeDto = z.object({
                     }).nullable()
                 }),
                 gameId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['SLOT_VALUATION']),
+                sportEvent: z.object({
+                    id: z.uuid(),
+                    name: z.string().nullable(),
+                    weekName: z.object({
+                        league: z.string(),
+                        weekNumber: z.int().gte(1).lte(9007199254740991)
+                    }).nullable()
+                }),
+                sportEventParticipantId: z.uuid(),
+                seasonSlotId: z.uuid()
             }),
             z.object({
                 subject: z.enum(['FIELD_ROW']),
@@ -14520,8 +14953,7 @@ export const zReplaceSportEventTiersRequest = z.object({
     tiers: z.array(z.object({
         tierKey: z.string().min(1),
         tierNumber: z.int().gte(1).lte(9007199254740991)
-    })).min(1),
-    reassignOrphansTo: z.string().optional()
+    })).min(1)
 });
 
 /**
@@ -14539,7 +14971,8 @@ export const zReplaceSportEventTierAssignmentsRequest = z.object({
         sportEventParticipantId: z.uuid(),
         tierKey: z.string(),
         tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991)
-    })).min(1)
+    })).min(1),
+    note: z.string().min(1).max(500).nullable()
 });
 
 /**
@@ -14602,6 +15035,23 @@ export const zSportEventPricePreviewQuery = z.object({
 });
 
 /**
+ * The tiers a replace would leave the slot's set with.
+ */
+export const zSportEventTiersReplacePreviewQuery = z.object({
+    tierKeys: z.array(z.string().min(1)).min(1)
+});
+
+/**
+ * What replacing the slot's tiers does to its hand placements (#3287).
+ */
+export const zSportEventTiersReplacePreviewResponse = z.object({
+    droppedHandPlacements: z.array(z.object({
+        sportEventParticipantId: z.uuid(),
+        tierKey: z.string()
+    }))
+});
+
+/**
  * What pricing a slot's active field with the values sent would charge its best and worst participant (#2107). Nothing is written.
  */
 export const zSportEventPricePreviewResponse = z.object({
@@ -14621,17 +15071,17 @@ export const zSportEventParticipantValuationDto = z.object({
         'AUTO_ODDS',
         'AUTO_SEED',
         'AUTO_RANKING',
-        'AUTO_RATING',
-        'MANUAL'
+        'AUTO_RATING'
     ]).nullable(),
+    tierOverrideId: z.uuid().nullable(),
     price: z.number().nullable(),
     priceAssignedSource: z.enum([
         'AUTO_ODDS',
         'AUTO_SEED',
         'AUTO_RANKING',
-        'AUTO_RATING',
-        'MANUAL'
-    ]).nullable()
+        'AUTO_RATING'
+    ]).nullable(),
+    priceOverrideId: z.uuid().nullable()
 });
 
 /**
@@ -14724,17 +15174,17 @@ export const zSportEventParticipantDto = z.object({
             'AUTO_ODDS',
             'AUTO_SEED',
             'AUTO_RANKING',
-            'AUTO_RATING',
-            'MANUAL'
+            'AUTO_RATING'
         ]).nullable(),
+        tierOverrideId: z.uuid().nullable(),
         price: z.number().nullable(),
         priceAssignedSource: z.enum([
             'AUTO_ODDS',
             'AUTO_SEED',
             'AUTO_RANKING',
-            'AUTO_RATING',
-            'MANUAL'
-        ]).nullable()
+            'AUTO_RATING'
+        ]).nullable(),
+        priceOverrideId: z.uuid().nullable()
     }).nullable(),
     standing: z.object({
         id: z.uuid(),
@@ -14835,17 +15285,17 @@ export const zSportEventParticipantListResponse = z.object({
                 'AUTO_ODDS',
                 'AUTO_SEED',
                 'AUTO_RANKING',
-                'AUTO_RATING',
-                'MANUAL'
+                'AUTO_RATING'
             ]).nullable(),
+            tierOverrideId: z.uuid().nullable(),
             price: z.number().nullable(),
             priceAssignedSource: z.enum([
                 'AUTO_ODDS',
                 'AUTO_SEED',
                 'AUTO_RANKING',
-                'AUTO_RATING',
-                'MANUAL'
-            ]).nullable()
+                'AUTO_RATING'
+            ]).nullable(),
+            priceOverrideId: z.uuid().nullable()
         }).nullable(),
         standing: z.object({
             id: z.uuid(),
@@ -14992,17 +15442,17 @@ export const zSportEventParticipantResponse = z.object({
                 'AUTO_ODDS',
                 'AUTO_SEED',
                 'AUTO_RANKING',
-                'AUTO_RATING',
-                'MANUAL'
+                'AUTO_RATING'
             ]).nullable(),
+            tierOverrideId: z.uuid().nullable(),
             price: z.number().nullable(),
             priceAssignedSource: z.enum([
                 'AUTO_ODDS',
                 'AUTO_SEED',
                 'AUTO_RANKING',
-                'AUTO_RATING',
-                'MANUAL'
-            ]).nullable()
+                'AUTO_RATING'
+            ]).nullable(),
+            priceOverrideId: z.uuid().nullable()
         }).nullable(),
         standing: z.object({
             id: z.uuid(),
@@ -18816,17 +19266,17 @@ export const zContestLeaderboardResponse = z.object({
                 'AUTO_ODDS',
                 'AUTO_SEED',
                 'AUTO_RANKING',
-                'AUTO_RATING',
-                'MANUAL'
+                'AUTO_RATING'
             ]).nullable(),
+            tierOverrideId: z.uuid().nullable(),
             price: z.number().nullable(),
             priceAssignedSource: z.enum([
                 'AUTO_ODDS',
                 'AUTO_SEED',
                 'AUTO_RANKING',
-                'AUTO_RATING',
-                'MANUAL'
-            ]).nullable()
+                'AUTO_RATING'
+            ]).nullable(),
+            priceOverrideId: z.uuid().nullable()
         }).nullable(),
         standing: z.object({
             id: z.uuid(),
@@ -24024,7 +24474,9 @@ export const zProviderSyncFindingDto = z.object({
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
-            'FIELD_ROW_STATUS'
+            'FIELD_ROW_STATUS',
+            'SLOT_VALUATION_TIER',
+            'SLOT_VALUATION_PRICE'
         ])
     }).nullable(),
     competition: z.object({
@@ -24317,7 +24769,9 @@ export const zProviderSyncFindingListResponse = z.object({
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
-                'FIELD_ROW_STATUS'
+                'FIELD_ROW_STATUS',
+                'SLOT_VALUATION_TIER',
+                'SLOT_VALUATION_PRICE'
             ])
         }).nullable(),
         competition: z.object({
@@ -24556,7 +25010,9 @@ export const zProviderSyncFindingResponse = z.object({
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
-                'FIELD_ROW_STATUS'
+                'FIELD_ROW_STATUS',
+                'SLOT_VALUATION_TIER',
+                'SLOT_VALUATION_PRICE'
             ])
         }).nullable(),
         competition: z.object({
@@ -24868,7 +25324,9 @@ export const zSeasonSlotGamesDto = z.object({
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
-                'FIELD_ROW_STATUS'
+                'FIELD_ROW_STATUS',
+                'SLOT_VALUATION_TIER',
+                'SLOT_VALUATION_PRICE'
             ])
         }).nullable(),
         competition: z.object({
@@ -25120,7 +25578,9 @@ export const zSeasonSlotGamesResponse = z.object({
                     'FIELD_ROW_RANKING',
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
-                    'FIELD_ROW_STATUS'
+                    'FIELD_ROW_STATUS',
+                    'SLOT_VALUATION_TIER',
+                    'SLOT_VALUATION_PRICE'
                 ])
             }).nullable(),
             competition: z.object({
@@ -34823,7 +35283,9 @@ export const zFindingsListResponse = z.object({
                     'FIELD_ROW_RANKING',
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
-                    'FIELD_ROW_STATUS'
+                    'FIELD_ROW_STATUS',
+                    'SLOT_VALUATION_TIER',
+                    'SLOT_VALUATION_PRICE'
                 ])
             }).nullable(),
             competition: z.object({

@@ -9533,7 +9533,7 @@ export type ProviderSyncRunDetailDto = {
                 /**
                  * The domain refusal's code behind the warning, worded by error.<CODE>: for a refused games slate, e.g. BRACKET_INVALID. Null when the warning has no refusal behind it.
                  */
-                reasonCode: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH' | 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' | 'ACCOUNT_DELETE_REQUIRES_INACTIVE' | 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_LAST_ROOT_ADMIN' | 'ACCOUNT_STATUS_CHANGED' | 'ACCOUNT_SUSPENDED' | 'ACCOUNT_USERNAME_TAKEN' | 'ACTIVITY_JOB_NOT_FAILED' | 'ACTIVITY_JOB_NOT_FOUND' | 'ACTIVITY_WINDOW_INVALID' | 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' | 'ADMIN_OVERRIDE_NOTE_REQUIRED' | 'ADMIN_OVERRIDE_NOT_FOUND' | 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' | 'ADMIN_OVERRIDE_SAME_AS_FEED' | 'ADMIN_OVERRIDE_YEAR_CLOSED' | 'AUTH_ACCESS_TOKEN_INVALID' | 'AUTH_CSRF_INVALID' | 'AUTH_SESSION_REQUIRED' | 'BAD_REQUEST' | 'BOX_SCORE_GAME_NOT_FOUND' | 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE' | 'BOX_SCORE_TEAM_NOT_IN_GAME' | 'BRACKET_INVALID' | 'BRACKET_MATCH_NOT_FOUND' | 'BRACKET_NOT_RESEEDED' | 'BRACKET_ROUND_ALREADY_PLAYED' | 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_SEATS_SET_IN_FUTURE' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | 'BRACKET_SEAT_GROUP_FIXED' | 'BRACKET_SEAT_GROUP_REQUIRED' | 'BRACKET_SEAT_GROUP_SEED_TAKEN' | 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN' | 'BRACKET_SEED_GROUP_UNKNOWN' | 'BUSY_TRY_AGAIN' | 'CHAMPIONSHIP_PROFILE_NOT_FOUND' | 'CHAMPIONSHIP_YEAR_CLOSED' | 'CLIENT_LOG_BATCH_TOO_LARGE' | 'CLIENT_LOG_RATE_LIMITED' | 'CONTEST_ALREADY_RUNNING' | 'CONTEST_BRACKET_SINGLE_EVENT' | 'CONTEST_BUDGET_FIELD_OUT_OF_RANGE' | 'CONTEST_BUDGET_SALARY_CAP_MISMATCH' | 'CONTEST_BUDGET_UNFILLABLE' | 'CONTEST_CLUTCH_CARD_NOT_OFFERED' | 'CONTEST_CLUTCH_CARD_SINGLE_EVENT' | 'CONTEST_CONFIGURATION_INVALID' | 'CONTEST_CONFIGURATION_LOCKED' | 'CONTEST_CONFIGURATION_REQUIRED' | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS' | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT' | 'CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' | 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' | 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS' | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT' | 'CONTEST_COVERAGE_NO_LISTED_SLOT' | 'CONTEST_COVERAGE_SLOT_NOT_CHOSEN' | 'CONTEST_COVERAGE_SLOT_NOT_COVERABLE' | 'CONTEST_DELETE_STATUS_INVALID' | 'CONTEST_DRAW_ALREADY_RUN' | 'CONTEST_DRAW_ENTRIES_CHANGED' | 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' | 'CONTEST_DRAW_FIELD_TOO_SMALL' | 'CONTEST_DRAW_NOT_OPEN' | 'CONTEST_DRAW_NO_ENTRIES' | 'CONTEST_DRAW_SINGLE_EVENT' | 'CONTEST_ENTRY_FIELD_NOT_LOADED' | 'CONTEST_ENTRY_LIMIT_FIXED' | 'CONTEST_ENTRY_LIMIT_REACHED' | 'CONTEST_ENTRY_LOCKED' | 'CONTEST_ENTRY_NAME_DUPLICATE' | 'CONTEST_ENTRY_NOT_FOUND' | 'CONTEST_EVENTS_LEAGUE_MISMATCH' | 'CONTEST_EVENTS_LOCKED' | 'CONTEST_EVENTS_SEASON_MISMATCH' | 'CONTEST_EVENT_ALREADY_STARTED' | 'CONTEST_EVENT_GAME_UNDECIDED' | 'CONTEST_EVENT_HAS_NO_GAMES' | 'CONTEST_EVENT_NOT_A_BRACKET' | 'CONTEST_EVENT_NOT_IN_CONTEST' | 'CONTEST_EVENT_NOT_PRICED' | 'CONTEST_EVENT_REQUIRED' | 'CONTEST_EVENT_SPREAD_MISSING' | 'CONTEST_EXPANSION_BAND_UNAVAILABLE' | 'CONTEST_EXPANSION_CLOSED' | 'CONTEST_EXPANSION_NOT_ABOVE_CAP' | 'CONTEST_FIELD_NOT_DECIDED' | 'CONTEST_FIRST_GAME_STARTED' | 'CONTEST_FORMAT_MISMATCH' | 'CONTEST_FORMAT_NOT_ALLOWED' | 'CONTEST_FULL' | 'CONTEST_LEADERBOARD_PICKS_HIDDEN' | 'CONTEST_LEADERBOARD_SCORING_MISMATCH' | 'CONTEST_NOT_DRAFT' | 'CONTEST_NOT_FOUND' | 'CONTEST_NOT_RANDOM_DRAW' | 'CONTEST_PICKS_NOT_TIERED' | 'CONTEST_RULES_CONTEST_TYPE_MISMATCH' | 'CONTEST_SAME_FORMAT_RUNNING' | 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED' | 'CONTEST_SLOT_NOT_IN_CONTEST' | 'CONTEST_SPREAD_NOT_OFFERED' | 'CONTEST_SQUARES_GAME_INVALID' | 'CONTEST_SQUARES_GAME_REQUIRED' | 'CONTEST_SQUARES_GAME_STARTED' | 'CONTEST_SQUARES_SINGLE_EVENT' | 'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE' | 'CONTEST_TIER_FIELD_OUT_OF_RANGE' | 'CUP_CROWNED' | 'CUP_CUSTOM_POINTS_INVALID' | 'CUP_NOT_FOUND' | 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' | 'EMAIL_CHANGE_UNDO_LINK_INVALID' | 'EMAIL_CHANGE_UNDO_RATE_LIMITED' | 'EMAIL_EVENT_UNVERIFIED' | 'EMAIL_UNSUBSCRIBE_LINK_INVALID' | 'ENTRY_ACCESS_DENIED' | 'ENTRY_COMPLETE' | 'ENTRY_LINEUP_INCOMPLETE' | 'ENTRY_OVER_BUDGET' | 'EVENT_HAS_CONTESTS' | 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_PAGE_NOT_FOUND' | 'EVENT_PARTICIPANT_HAS_PICKS' | 'EVENT_PARTICIPANT_IN_BRACKET' | 'EVENT_PARTICIPANT_NOT_FOUND' | 'EVENT_ROUNDS_FROM_SLOTS' | 'EVENT_SCORING_FAMILY_MISMATCH' | 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS' | 'EVENT_SYNC_KIND_UNAVAILABLE' | 'FIELD_HAS_NO_ORDER' | 'FIELD_ROW_VALUE_FROM_FEED' | 'FST_ERR_VALIDATION' | 'GAME_KICKOFF_FED' | 'GAME_KICKOFF_GAME_NOT_FOUND' | 'GAME_KICKOFF_TEST_EVENT' | 'GAME_NOT_UNDER_WAY' | 'INTERNAL_ERROR' | 'INVALID_CREDENTIALS' | 'INVALID_CURRENT_PASSWORD' | 'INVALID_REFRESH_TOKEN' | 'LEAGUE_ALREADY_ACTIVE' | 'LEAGUE_ALREADY_INACTIVE' | 'LEAGUE_ALREADY_MEMBER' | 'LEAGUE_CODE_CONFLICT' | 'LEAGUE_CODE_RESERVED' | 'LEAGUE_DELETE_CONFIRMATION_MISMATCH' | 'LEAGUE_DELETE_REQUIRES_INACTIVE' | 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' | 'LEAGUE_FEATURE_SWITCHED_OFF' | 'LEAGUE_INACTIVE' | 'LEAGUE_INVITATION_ALREADY_ACCEPTED' | 'LEAGUE_INVITATION_EMAIL_MISMATCH' | 'LEAGUE_INVITATION_EXHAUSTED' | 'LEAGUE_INVITATION_EXPIRED' | 'LEAGUE_INVITATION_NOT_CANCELLABLE' | 'LEAGUE_INVITATION_NOT_FOUND' | 'LEAGUE_INVITATION_NOT_RESENDABLE' | 'LEAGUE_INVITATION_REVOKED' | 'LEAGUE_LAST_COMMISSIONER_REQUIRED' | 'LEAGUE_MEMBERSHIP_INACTIVE' | 'LEAGUE_MEMBERSHIP_REQUIRED' | 'LEAGUE_MEMBER_ALREADY_INACTIVE' | 'LEAGUE_MEMBER_INACTIVE' | 'LEAGUE_MEMBER_NOT_FOUND' | 'LEAGUE_MEMBER_ROLE_UNCHANGED' | 'LEAGUE_NOT_FOUND' | 'LEAGUE_PERMISSION_DENIED' | 'LEAGUE_PLAN_CHANGED' | 'LEAGUE_PLAN_NOT_AVAILABLE' | 'LOCALE_UNKNOWN' | 'MATCH_ALREADY_PLAYED' | 'MATCH_CANCELLED' | 'MATCH_IN_BRACKET' | 'MATCH_PERIOD_INVALID' | 'MATCH_RESULT_INVALID' | 'MATCH_SIDES_NOT_SET' | 'MATCH_SPREAD_LOCKED' | 'MATCH_SPREAD_REQUIRED' | 'PARTICIPANT_FEED_ID_REQUIRED' | 'PARTICIPANT_FEED_ID_TAKEN' | 'PARTICIPANT_IN_USE' | 'PARTICIPANT_NOT_FOUND' | 'PARTICIPANT_NOT_IN_EVENT' | 'PARTICIPANT_NOT_SELECTABLE' | 'PARTICIPANT_UNAVAILABLE' | 'PASSWORD_CONFIRMATION_MISMATCH' | 'PASSWORD_RESET_LINK_INVALID' | 'PASSWORD_RESET_RATE_LIMITED' | 'PAYMENTS_CHECKOUT_UNAVAILABLE' | 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' | 'PICK_FED_SIDE_BY_SEAT' | 'PICK_SEAT_NOT_FED' | 'PLAN_FEATURE_NOT_INCLUDED' | 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED' | 'PLATFORM_PRICING_PROFILE_CODE_TAKEN' | 'PLATFORM_PRICING_PROFILE_INVALID' | 'PLATFORM_PRICING_PROFILE_IN_USE' | 'PLATFORM_PRICING_PROFILE_NAME_TAKEN' | 'PLATFORM_PRICING_PROFILE_NOT_FOUND' | 'PLATFORM_RATING_PROFILE_NOT_FOUND' | 'PLATFORM_SCORING_PROFILE_NOT_FOUND' | 'PLATFORM_TIER_PROFILE_CODE_TAKEN' | 'PLATFORM_TIER_PROFILE_INVALID' | 'PLATFORM_TIER_PROFILE_IN_USE' | 'PLATFORM_TIER_PROFILE_NAME_TAKEN' | 'PLATFORM_TIER_PROFILE_NOT_FOUND' | 'PLAYER_TIER_PROFILE_NOT_BY_RATING' | 'PLAY_IN_DECIDED' | 'PLAY_IN_LINK_CYCLE' | 'PLAY_IN_LINK_LISTED_TWICE' | 'PLAY_IN_LINK_MATCH_NOT_IN_SLOT' | 'PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND' | 'PLAY_IN_LINK_SEAT_TAKEN' | 'PLAY_IN_LINK_SIDE_NOT_OPEN' | 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN' | 'PLAY_IN_LINK_TARGET_INVALID' | 'PLAY_IN_LINK_TARGET_TAKEN' | 'POINTS_PROFILE_NOT_ALLOWED' | 'PREDICTION_CONFIDENCE_INVALID' | 'PREDICTION_ENTRY_ELIMINATED' | 'PREDICTION_GAME_NOT_FOUND' | 'PREDICTION_GAME_NOT_IN_SLATE' | 'PREDICTION_GAME_STARTED' | 'PREDICTION_ONE_PICK_REQUIRED' | 'PREDICTION_SLATE_NOT_SET' | 'PREDICTION_TEAM_ALREADY_USED' | 'PREDICTION_TEAM_NOT_IN_GAME' | 'PREDICTION_TIEBREAKER_MISSING' | 'PREDICTION_WEEK_INCOMPLETE' | 'PRICE_MISSING' | 'PRICING_CONFIG_INVALID' | 'PROFILE_FIRST_SOURCES_DIFFER' | 'PROVIDER_CLUTCH_CARD_RUNNING' | 'PROVIDER_DOCUMENT_EVENT_REQUIRED' | 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' | 'PROVIDER_DOCUMENT_NOT_LOADED' | 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN' | 'PROVIDER_DOCUMENT_SHAPE_VERSION' | 'PROVIDER_DOCUMENT_UNREADABLE' | 'PROVIDER_LEAGUES_NOT_ADDABLE' | 'PROVIDER_LEAGUE_CODE_TAKEN' | 'PROVIDER_LEAGUE_DISABLED' | 'PROVIDER_LEAGUE_NOT_FOUND' | 'PROVIDER_LEAGUE_REFUSED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'PROVIDER_NAMES_ITS_OWN_VALUES' | 'PROVIDER_NOT_CALLED' | 'PROVIDER_NOT_FOUND' | 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT' | 'PROVIDER_REMAP_KINDS_DIFFER' | 'PROVIDER_REMAP_NOT_A_SWITCH' | 'PROVIDER_SEASON_ID_SET' | 'PROVIDER_SEASON_ID_TAKEN' | 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_SWITCH_NOT_READY' | 'PROVIDER_TAKES_NO_DOCUMENTS' | 'PROVIDER_WEBHOOK_SECRET_MISSING' | 'PROVIDER_WEBHOOK_UNVERIFIED' | 'RACE_RESULT_FIELD_INCOMPLETE' | 'RACE_RESULT_POSITIONS_INVALID' | 'RACE_RESULT_ROWS_INVALID' | 'RATE_LIMITED' | 'REASSIGN_TARGET_TIER_NOT_FOUND' | 'ROOT_ADMIN_ACCESS_REQUIRED' | 'ROUND_BEYOND_SCHEDULE' | 'ROUND_NOT_FOUND' | 'ROUND_SCORE_ROWS_UNRESOLVED' | 'ROUND_THRU_BEYOND_HOLES' | 'ROUND_VALUES_REQUIRED' | 'SEARCH_TERM_REQUIRED' | 'SEASON_DATES_INVALID' | 'SEASON_EXISTS' | 'SEASON_NOT_AFTER_LATEST' | 'SEASON_OVERLAPS' | 'SEASON_SLOTS_NOT_ONE_SEASON' | 'SEASON_SLOT_GAME_NOT_IN_FEED' | 'SEASON_SLOT_LOCK_PASSED' | 'SEASON_SLOT_NOT_COMPLETED' | 'SEASON_SLOT_NOT_CURRENT' | 'SEASON_SLOT_NOT_FOUND' | 'SEASON_SLOT_NOT_TEST' | 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' | 'SEASON_SLOT_TAKEN' | 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES' | 'SEASON_SLOT_TAKES_NO_WINDOW' | 'SEASON_SLOT_WINDOW_INVALID' | 'SEASON_SLOT_WINDOW_LOCKED' | 'SEASON_SLOT_WINDOW_OVERLAPS' | 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' | 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' | 'SEASON_TEAM_LISTED_TWICE' | 'SEASON_TEAM_NOT_IN_LEAGUE' | 'SEED_GROUP_LISTED_TWICE' | 'SEED_GROUP_NOT_IN_COMPETITION' | 'SEED_GROUP_NOT_NAMED_PER_SEASON' | 'SELECTION_DEALT_BY_DRAW' | 'SETTINGS_CONFLICT' | 'SETTINGS_GROUP_NOT_FOUND' | 'SETTINGS_INVALID' | 'SETTINGS_KEY_MISMATCH' | 'SIGN_IN_RATE_LIMITED' | 'SIGN_UP_RATE_LIMITED' | 'SLOT_COMPETITION_NOT_IN_SEASON' | 'SLOT_DEFINITION_NOT_FOUND' | 'SLOT_HOLDS_NO_TIER_SET' | 'SLOT_NAME_PATTERN_TAKEN' | 'SPORT_EVENT_BRACKET_LOCKED' | 'SPORT_EVENT_FIELD_NOT_LOADED' | 'SPORT_EVENT_FILTER_REQUIRED' | 'SPORT_EVENT_GAMES_LOCKED' | 'SPORT_EVENT_HAS_NO_SLOT' | 'SPORT_EVENT_NOT_BRACKET' | 'SPORT_EVENT_NOT_DRAFT' | 'SPORT_EVENT_NOT_FOUND' | 'SPORT_EVENT_NOT_READY' | 'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_NOT_TEST_DATA' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' | 'SPORT_EVENT_SEEDS_FROM_SEATS' | 'SPORT_EVENT_SEEDS_LOCKED' | 'SPORT_EVENT_SLOT_NOT_FOUND' | 'SPORT_EVENT_TAKES_NO_SCORES' | 'SPORT_EVENT_TIERS_LOCKED' | 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING' | 'SPORT_LEAGUE_HAS_NO_SEASON' | 'SPORT_LEAGUE_IN_USE' | 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'SPORT_LEAGUE_SEASON_NOT_FOUND' | 'SPORT_LEAGUE_SEASON_NOT_MAPPED' | 'SPORT_PROVIDER_NOT_FOUND' | 'SQUAD_DELETE_HAS_RESULTS' | 'SQUAD_DELETE_REQUIRES_INACTIVE' | 'SQUAD_ID_REQUIRED' | 'SQUAD_INACTIVE' | 'SQUAD_MEMBERSHIP_CONFLICT' | 'SQUAD_NAME_REQUIRED' | 'SQUAD_NAME_TAKEN' | 'SQUAD_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS' | 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED' | 'SQUAD_OWNER_INVITATION_DUPLICATE' | 'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH' | 'SQUAD_OWNER_INVITATION_EXPIRED' | 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' | 'SQUAD_OWNER_INVITATION_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_NOT_PENDING' | 'SQUAD_OWNER_INVITATION_REVOKED' | 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS' | 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN' | 'SQUAD_OWNER_REQUIRED' | 'SQUAD_OWNER_RESOLUTION_FAILED' | 'SQUAD_OWNER_SCOPE_FORBIDDEN' | 'SQUARES_ALREADY_DRAWN' | 'SQUARES_BOX_LIMIT_REACHED' | 'SQUARES_BOX_NOT_CLAIMED' | 'SQUARES_BOX_TAKEN' | 'SQUARES_CLAIMING_CLOSED' | 'SQUARES_DRAW_CLOSED' | 'SYNC_FINDING_ACTION_NOT_OFFERED' | 'SYNC_FINDING_NOT_FOUND' | 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE' | 'SYNC_FINDING_STATUS_CHANGED' | 'SYNC_FINDING_WAIVE_NOTE_REQUIRED' | 'SYNC_KIND_NOT_OFFERED' | 'SYNC_PROVIDER_EVENTS_REQUIRED' | 'SYNC_RUN_NOT_FOUND' | 'SYSTEM_EMAIL_NOT_SENT' | 'TEST_DATA_NOT_ALLOWED' | 'TEST_PARTICIPANT_FEED_ID' | 'TEST_PARTICIPANT_NOT_ON_TEST_SLOT' | 'TEST_SERIES_GAME_INVALID' | 'TEST_SLOT_ENDS_BEFORE_START' | 'TEST_SLOT_LABEL_TAKEN' | 'TIEBREAKER_GAME_NOT_ELIGIBLE' | 'TIEBREAKER_GAME_NOT_IN_SLOT' | 'TIEBREAKER_GAME_STARTED' | 'TIER_MISSING' | 'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS' | 'TIER_SIZE_NOT_FOR_RANGES' | 'TIME_ZONE_UNKNOWN' | 'UNKNOWN_TIER_KEY' | 'USER_NOT_FOUND' | 'USER_READ_FORBIDDEN' | 'USER_WRITE_FORBIDDEN' | null;
+                reasonCode: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH' | 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' | 'ACCOUNT_DELETE_REQUIRES_INACTIVE' | 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_LAST_ROOT_ADMIN' | 'ACCOUNT_STATUS_CHANGED' | 'ACCOUNT_SUSPENDED' | 'ACCOUNT_USERNAME_TAKEN' | 'ACTIVITY_JOB_NOT_FAILED' | 'ACTIVITY_JOB_NOT_FOUND' | 'ACTIVITY_WINDOW_INVALID' | 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' | 'ADMIN_OVERRIDE_NOTE_REQUIRED' | 'ADMIN_OVERRIDE_NOT_FOUND' | 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' | 'ADMIN_OVERRIDE_SAME_AS_FEED' | 'ADMIN_OVERRIDE_YEAR_CLOSED' | 'AUTH_ACCESS_TOKEN_INVALID' | 'AUTH_CSRF_INVALID' | 'AUTH_SESSION_REQUIRED' | 'BAD_REQUEST' | 'BOX_SCORE_GAME_NOT_FOUND' | 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE' | 'BOX_SCORE_TEAM_NOT_IN_GAME' | 'BRACKET_INVALID' | 'BRACKET_MATCH_NOT_FOUND' | 'BRACKET_NOT_RESEEDED' | 'BRACKET_ROUND_ALREADY_PLAYED' | 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_SEATS_SET_IN_FUTURE' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | 'BRACKET_SEAT_GROUP_FIXED' | 'BRACKET_SEAT_GROUP_REQUIRED' | 'BRACKET_SEAT_GROUP_SEED_TAKEN' | 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN' | 'BRACKET_SEED_GROUP_UNKNOWN' | 'BUSY_TRY_AGAIN' | 'CHAMPIONSHIP_PROFILE_NOT_FOUND' | 'CHAMPIONSHIP_YEAR_CLOSED' | 'CLIENT_LOG_BATCH_TOO_LARGE' | 'CLIENT_LOG_RATE_LIMITED' | 'CONTEST_ALREADY_RUNNING' | 'CONTEST_BRACKET_SINGLE_EVENT' | 'CONTEST_BUDGET_FIELD_OUT_OF_RANGE' | 'CONTEST_BUDGET_SALARY_CAP_MISMATCH' | 'CONTEST_BUDGET_UNFILLABLE' | 'CONTEST_CLUTCH_CARD_NOT_OFFERED' | 'CONTEST_CLUTCH_CARD_SINGLE_EVENT' | 'CONTEST_CONFIGURATION_INVALID' | 'CONTEST_CONFIGURATION_LOCKED' | 'CONTEST_CONFIGURATION_REQUIRED' | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS' | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT' | 'CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' | 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' | 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS' | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT' | 'CONTEST_COVERAGE_NO_LISTED_SLOT' | 'CONTEST_COVERAGE_SLOT_NOT_CHOSEN' | 'CONTEST_COVERAGE_SLOT_NOT_COVERABLE' | 'CONTEST_DELETE_STATUS_INVALID' | 'CONTEST_DRAW_ALREADY_RUN' | 'CONTEST_DRAW_ENTRIES_CHANGED' | 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' | 'CONTEST_DRAW_FIELD_TOO_SMALL' | 'CONTEST_DRAW_NOT_OPEN' | 'CONTEST_DRAW_NO_ENTRIES' | 'CONTEST_DRAW_SINGLE_EVENT' | 'CONTEST_ENTRY_FIELD_NOT_LOADED' | 'CONTEST_ENTRY_LIMIT_FIXED' | 'CONTEST_ENTRY_LIMIT_REACHED' | 'CONTEST_ENTRY_LOCKED' | 'CONTEST_ENTRY_NAME_DUPLICATE' | 'CONTEST_ENTRY_NOT_FOUND' | 'CONTEST_EVENTS_LEAGUE_MISMATCH' | 'CONTEST_EVENTS_LOCKED' | 'CONTEST_EVENTS_SEASON_MISMATCH' | 'CONTEST_EVENT_ALREADY_STARTED' | 'CONTEST_EVENT_GAME_UNDECIDED' | 'CONTEST_EVENT_HAS_NO_GAMES' | 'CONTEST_EVENT_NOT_A_BRACKET' | 'CONTEST_EVENT_NOT_IN_CONTEST' | 'CONTEST_EVENT_NOT_PRICED' | 'CONTEST_EVENT_REQUIRED' | 'CONTEST_EVENT_SPREAD_MISSING' | 'CONTEST_EXPANSION_BAND_UNAVAILABLE' | 'CONTEST_EXPANSION_CLOSED' | 'CONTEST_EXPANSION_NOT_ABOVE_CAP' | 'CONTEST_FIELD_NOT_DECIDED' | 'CONTEST_FIRST_GAME_STARTED' | 'CONTEST_FORMAT_MISMATCH' | 'CONTEST_FORMAT_NOT_ALLOWED' | 'CONTEST_FULL' | 'CONTEST_LEADERBOARD_PICKS_HIDDEN' | 'CONTEST_LEADERBOARD_SCORING_MISMATCH' | 'CONTEST_NOT_DRAFT' | 'CONTEST_NOT_FOUND' | 'CONTEST_NOT_RANDOM_DRAW' | 'CONTEST_PICKS_NOT_TIERED' | 'CONTEST_RULES_CONTEST_TYPE_MISMATCH' | 'CONTEST_SAME_FORMAT_RUNNING' | 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED' | 'CONTEST_SLOT_NOT_IN_CONTEST' | 'CONTEST_SPREAD_NOT_OFFERED' | 'CONTEST_SQUARES_GAME_INVALID' | 'CONTEST_SQUARES_GAME_REQUIRED' | 'CONTEST_SQUARES_GAME_STARTED' | 'CONTEST_SQUARES_SINGLE_EVENT' | 'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE' | 'CONTEST_TIER_FIELD_OUT_OF_RANGE' | 'CUP_CROWNED' | 'CUP_CUSTOM_POINTS_INVALID' | 'CUP_NOT_FOUND' | 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' | 'EMAIL_CHANGE_UNDO_LINK_INVALID' | 'EMAIL_CHANGE_UNDO_RATE_LIMITED' | 'EMAIL_EVENT_UNVERIFIED' | 'EMAIL_UNSUBSCRIBE_LINK_INVALID' | 'ENTRY_ACCESS_DENIED' | 'ENTRY_COMPLETE' | 'ENTRY_LINEUP_INCOMPLETE' | 'ENTRY_OVER_BUDGET' | 'EVENT_HAS_CONTESTS' | 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_PAGE_NOT_FOUND' | 'EVENT_PARTICIPANT_HAS_PICKS' | 'EVENT_PARTICIPANT_IN_BRACKET' | 'EVENT_PARTICIPANT_NOT_FOUND' | 'EVENT_ROUNDS_FROM_SLOTS' | 'EVENT_SCORING_FAMILY_MISMATCH' | 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS' | 'EVENT_SYNC_KIND_UNAVAILABLE' | 'FIELD_HAS_NO_ORDER' | 'FIELD_ROW_VALUE_FROM_FEED' | 'FST_ERR_VALIDATION' | 'GAME_KICKOFF_FED' | 'GAME_KICKOFF_GAME_NOT_FOUND' | 'GAME_KICKOFF_TEST_EVENT' | 'GAME_NOT_UNDER_WAY' | 'INTERNAL_ERROR' | 'INVALID_CREDENTIALS' | 'INVALID_CURRENT_PASSWORD' | 'INVALID_REFRESH_TOKEN' | 'LEAGUE_ALREADY_ACTIVE' | 'LEAGUE_ALREADY_INACTIVE' | 'LEAGUE_ALREADY_MEMBER' | 'LEAGUE_CODE_CONFLICT' | 'LEAGUE_CODE_RESERVED' | 'LEAGUE_DELETE_CONFIRMATION_MISMATCH' | 'LEAGUE_DELETE_REQUIRES_INACTIVE' | 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' | 'LEAGUE_FEATURE_SWITCHED_OFF' | 'LEAGUE_INACTIVE' | 'LEAGUE_INVITATION_ALREADY_ACCEPTED' | 'LEAGUE_INVITATION_EMAIL_MISMATCH' | 'LEAGUE_INVITATION_EXHAUSTED' | 'LEAGUE_INVITATION_EXPIRED' | 'LEAGUE_INVITATION_NOT_CANCELLABLE' | 'LEAGUE_INVITATION_NOT_FOUND' | 'LEAGUE_INVITATION_NOT_RESENDABLE' | 'LEAGUE_INVITATION_REVOKED' | 'LEAGUE_LAST_COMMISSIONER_REQUIRED' | 'LEAGUE_MEMBERSHIP_INACTIVE' | 'LEAGUE_MEMBERSHIP_REQUIRED' | 'LEAGUE_MEMBER_ALREADY_INACTIVE' | 'LEAGUE_MEMBER_INACTIVE' | 'LEAGUE_MEMBER_NOT_FOUND' | 'LEAGUE_MEMBER_ROLE_UNCHANGED' | 'LEAGUE_NOT_FOUND' | 'LEAGUE_PERMISSION_DENIED' | 'LEAGUE_PLAN_CHANGED' | 'LEAGUE_PLAN_NOT_AVAILABLE' | 'LOCALE_UNKNOWN' | 'MATCH_ALREADY_PLAYED' | 'MATCH_CANCELLED' | 'MATCH_IN_BRACKET' | 'MATCH_PERIOD_INVALID' | 'MATCH_RESULT_INVALID' | 'MATCH_SIDES_NOT_SET' | 'MATCH_SPREAD_LOCKED' | 'MATCH_SPREAD_REQUIRED' | 'PARTICIPANT_FEED_ID_REQUIRED' | 'PARTICIPANT_FEED_ID_TAKEN' | 'PARTICIPANT_IN_USE' | 'PARTICIPANT_NOT_FOUND' | 'PARTICIPANT_NOT_IN_EVENT' | 'PARTICIPANT_NOT_SELECTABLE' | 'PARTICIPANT_UNAVAILABLE' | 'PASSWORD_CONFIRMATION_MISMATCH' | 'PASSWORD_RESET_LINK_INVALID' | 'PASSWORD_RESET_RATE_LIMITED' | 'PAYMENTS_CHECKOUT_UNAVAILABLE' | 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' | 'PICK_FED_SIDE_BY_SEAT' | 'PICK_SEAT_NOT_FED' | 'PLAN_FEATURE_NOT_INCLUDED' | 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED' | 'PLATFORM_PRICING_PROFILE_CODE_TAKEN' | 'PLATFORM_PRICING_PROFILE_INVALID' | 'PLATFORM_PRICING_PROFILE_IN_USE' | 'PLATFORM_PRICING_PROFILE_NAME_TAKEN' | 'PLATFORM_PRICING_PROFILE_NOT_FOUND' | 'PLATFORM_RATING_PROFILE_NOT_FOUND' | 'PLATFORM_SCORING_PROFILE_NOT_FOUND' | 'PLATFORM_TIER_PROFILE_CODE_TAKEN' | 'PLATFORM_TIER_PROFILE_INVALID' | 'PLATFORM_TIER_PROFILE_IN_USE' | 'PLATFORM_TIER_PROFILE_NAME_TAKEN' | 'PLATFORM_TIER_PROFILE_NOT_FOUND' | 'PLAYER_TIER_PROFILE_NOT_BY_RATING' | 'PLAY_IN_DECIDED' | 'PLAY_IN_LINK_CYCLE' | 'PLAY_IN_LINK_LISTED_TWICE' | 'PLAY_IN_LINK_MATCH_NOT_IN_SLOT' | 'PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND' | 'PLAY_IN_LINK_SEAT_TAKEN' | 'PLAY_IN_LINK_SIDE_NOT_OPEN' | 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN' | 'PLAY_IN_LINK_TARGET_INVALID' | 'PLAY_IN_LINK_TARGET_TAKEN' | 'POINTS_PROFILE_NOT_ALLOWED' | 'PREDICTION_CONFIDENCE_INVALID' | 'PREDICTION_ENTRY_ELIMINATED' | 'PREDICTION_GAME_NOT_FOUND' | 'PREDICTION_GAME_NOT_IN_SLATE' | 'PREDICTION_GAME_STARTED' | 'PREDICTION_ONE_PICK_REQUIRED' | 'PREDICTION_SLATE_NOT_SET' | 'PREDICTION_TEAM_ALREADY_USED' | 'PREDICTION_TEAM_NOT_IN_GAME' | 'PREDICTION_TIEBREAKER_MISSING' | 'PREDICTION_WEEK_INCOMPLETE' | 'PRICE_MISSING' | 'PRICING_CONFIG_INVALID' | 'PROFILE_FIRST_SOURCES_DIFFER' | 'PROVIDER_CLUTCH_CARD_RUNNING' | 'PROVIDER_DOCUMENT_EVENT_REQUIRED' | 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' | 'PROVIDER_DOCUMENT_NOT_LOADED' | 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN' | 'PROVIDER_DOCUMENT_SHAPE_VERSION' | 'PROVIDER_DOCUMENT_UNREADABLE' | 'PROVIDER_LEAGUES_NOT_ADDABLE' | 'PROVIDER_LEAGUE_CODE_TAKEN' | 'PROVIDER_LEAGUE_DISABLED' | 'PROVIDER_LEAGUE_NOT_FOUND' | 'PROVIDER_LEAGUE_REFUSED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'PROVIDER_NAMES_ITS_OWN_VALUES' | 'PROVIDER_NOT_CALLED' | 'PROVIDER_NOT_FOUND' | 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT' | 'PROVIDER_REMAP_KINDS_DIFFER' | 'PROVIDER_REMAP_NOT_A_SWITCH' | 'PROVIDER_SEASON_ID_SET' | 'PROVIDER_SEASON_ID_TAKEN' | 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_SWITCH_NOT_READY' | 'PROVIDER_TAKES_NO_DOCUMENTS' | 'PROVIDER_WEBHOOK_SECRET_MISSING' | 'PROVIDER_WEBHOOK_UNVERIFIED' | 'RACE_RESULT_FIELD_INCOMPLETE' | 'RACE_RESULT_POSITIONS_INVALID' | 'RACE_RESULT_ROWS_INVALID' | 'RATE_LIMITED' | 'ROOT_ADMIN_ACCESS_REQUIRED' | 'ROUND_BEYOND_SCHEDULE' | 'ROUND_NOT_FOUND' | 'ROUND_SCORE_ROWS_UNRESOLVED' | 'ROUND_THRU_BEYOND_HOLES' | 'ROUND_VALUES_REQUIRED' | 'SEARCH_TERM_REQUIRED' | 'SEASON_DATES_INVALID' | 'SEASON_EXISTS' | 'SEASON_NOT_AFTER_LATEST' | 'SEASON_OVERLAPS' | 'SEASON_SLOTS_NOT_ONE_SEASON' | 'SEASON_SLOT_GAME_NOT_IN_FEED' | 'SEASON_SLOT_LOCK_PASSED' | 'SEASON_SLOT_NOT_COMPLETED' | 'SEASON_SLOT_NOT_CURRENT' | 'SEASON_SLOT_NOT_FOUND' | 'SEASON_SLOT_NOT_TEST' | 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' | 'SEASON_SLOT_TAKEN' | 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES' | 'SEASON_SLOT_TAKES_NO_WINDOW' | 'SEASON_SLOT_WINDOW_INVALID' | 'SEASON_SLOT_WINDOW_LOCKED' | 'SEASON_SLOT_WINDOW_OVERLAPS' | 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' | 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' | 'SEASON_TEAM_LISTED_TWICE' | 'SEASON_TEAM_NOT_IN_LEAGUE' | 'SEED_GROUP_LISTED_TWICE' | 'SEED_GROUP_NOT_IN_COMPETITION' | 'SEED_GROUP_NOT_NAMED_PER_SEASON' | 'SELECTION_DEALT_BY_DRAW' | 'SETTINGS_CONFLICT' | 'SETTINGS_GROUP_NOT_FOUND' | 'SETTINGS_INVALID' | 'SETTINGS_KEY_MISMATCH' | 'SIGN_IN_RATE_LIMITED' | 'SIGN_UP_RATE_LIMITED' | 'SLOT_COMPETITION_NOT_IN_SEASON' | 'SLOT_DEFINITION_NOT_FOUND' | 'SLOT_HOLDS_NO_TIER_SET' | 'SLOT_NAME_PATTERN_TAKEN' | 'SPORT_EVENT_BRACKET_LOCKED' | 'SPORT_EVENT_FIELD_NOT_LOADED' | 'SPORT_EVENT_FILTER_REQUIRED' | 'SPORT_EVENT_GAMES_LOCKED' | 'SPORT_EVENT_HAS_NO_SLOT' | 'SPORT_EVENT_NOT_BRACKET' | 'SPORT_EVENT_NOT_DRAFT' | 'SPORT_EVENT_NOT_FOUND' | 'SPORT_EVENT_NOT_READY' | 'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_NOT_TEST_DATA' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' | 'SPORT_EVENT_SEEDS_FROM_SEATS' | 'SPORT_EVENT_SEEDS_LOCKED' | 'SPORT_EVENT_SLOT_NOT_FOUND' | 'SPORT_EVENT_TAKES_NO_SCORES' | 'SPORT_EVENT_TIERS_LOCKED' | 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING' | 'SPORT_LEAGUE_HAS_NO_SEASON' | 'SPORT_LEAGUE_IN_USE' | 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'SPORT_LEAGUE_SEASON_NOT_FOUND' | 'SPORT_LEAGUE_SEASON_NOT_MAPPED' | 'SPORT_PROVIDER_NOT_FOUND' | 'SQUAD_DELETE_HAS_RESULTS' | 'SQUAD_DELETE_REQUIRES_INACTIVE' | 'SQUAD_ID_REQUIRED' | 'SQUAD_INACTIVE' | 'SQUAD_MEMBERSHIP_CONFLICT' | 'SQUAD_NAME_REQUIRED' | 'SQUAD_NAME_TAKEN' | 'SQUAD_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS' | 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED' | 'SQUAD_OWNER_INVITATION_DUPLICATE' | 'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH' | 'SQUAD_OWNER_INVITATION_EXPIRED' | 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' | 'SQUAD_OWNER_INVITATION_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_NOT_PENDING' | 'SQUAD_OWNER_INVITATION_REVOKED' | 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS' | 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN' | 'SQUAD_OWNER_REQUIRED' | 'SQUAD_OWNER_RESOLUTION_FAILED' | 'SQUAD_OWNER_SCOPE_FORBIDDEN' | 'SQUARES_ALREADY_DRAWN' | 'SQUARES_BOX_LIMIT_REACHED' | 'SQUARES_BOX_NOT_CLAIMED' | 'SQUARES_BOX_TAKEN' | 'SQUARES_CLAIMING_CLOSED' | 'SQUARES_DRAW_CLOSED' | 'SYNC_FINDING_ACTION_NOT_OFFERED' | 'SYNC_FINDING_NOT_FOUND' | 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE' | 'SYNC_FINDING_STATUS_CHANGED' | 'SYNC_FINDING_WAIVE_NOTE_REQUIRED' | 'SYNC_KIND_NOT_OFFERED' | 'SYNC_PROVIDER_EVENTS_REQUIRED' | 'SYNC_RUN_NOT_FOUND' | 'SYSTEM_EMAIL_NOT_SENT' | 'TEST_DATA_NOT_ALLOWED' | 'TEST_PARTICIPANT_FEED_ID' | 'TEST_PARTICIPANT_NOT_ON_TEST_SLOT' | 'TEST_SERIES_GAME_INVALID' | 'TEST_SLOT_ENDS_BEFORE_START' | 'TEST_SLOT_LABEL_TAKEN' | 'TIEBREAKER_GAME_NOT_ELIGIBLE' | 'TIEBREAKER_GAME_NOT_IN_SLOT' | 'TIEBREAKER_GAME_STARTED' | 'TIER_MISSING' | 'TIER_SIZE_NOT_FOR_RANGES' | 'TIME_ZONE_UNKNOWN' | 'UNKNOWN_TIER_KEY' | 'USER_NOT_FOUND' | 'USER_READ_FORBIDDEN' | 'USER_WRITE_FORBIDDEN' | null;
                 /**
                  * Audit text as the run recorded it, for investigation only; never shown as the warning's wording.
                  */
@@ -9803,6 +9803,18 @@ export type AdminOverrideValueDto = {
      * The field row's status in its event.
      */
     status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+} | {
+    fact: 'SLOT_VALUATION_TIER';
+    /**
+     * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+     */
+    tierKey: string;
+} | {
+    fact: 'SLOT_VALUATION_PRICE';
+    /**
+     * The field row's price in one slot's tier set.
+     */
+    price: number;
 };
 
 /**
@@ -9832,6 +9844,20 @@ export type AdminOverrideWhereDto = {
      * The Game whose fact it is.
      */
     gameId: string;
+} | {
+    subject: 'SLOT_VALUATION';
+    /**
+     * The event its row is in.
+     */
+    sportEventId: string;
+    /**
+     * The field row (SportEventParticipantDto id) whose tier or price it is.
+     */
+    sportEventParticipantId: string;
+    /**
+     * The Season slot whose tier set the value is in.
+     */
+    seasonSlotId: string;
 } | {
     subject: 'FIELD_ROW';
     /**
@@ -9915,6 +9941,42 @@ export type AdminOverrideNamedWhereDto = {
      * The Game whose fact it is.
      */
     gameId: string;
+} | {
+    subject: 'SLOT_VALUATION';
+    /**
+     * The event its row is in, with its shown name: where its value is seen and changed.
+     */
+    sportEvent: {
+        /**
+         * The event (SportEventDto id).
+         */
+        id: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
+    };
+    /**
+     * The field row (SportEventParticipantDto id) whose tier or price it is.
+     */
+    sportEventParticipantId: string;
+    /**
+     * The Season slot whose tier set the value is in.
+     */
+    seasonSlotId: string;
 } | {
     subject: 'FIELD_ROW';
     /**
@@ -10024,6 +10086,18 @@ export type AdminOverrideConsequenceDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     };
     /**
      * When the feed sent feedValue.
@@ -10136,6 +10210,18 @@ export type AdminOverrideConsequenceDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -10180,6 +10266,47 @@ export type AdminOverrideConsequenceDto = {
     removal: 'CLEARS_VALUE';
     /**
      * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+     */
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
+} | {
+    action: 'REMOVE_OVERRIDE';
+    /**
+     * A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written.
+     */
+    removal: 'RECALCULATES';
+    /**
+     * The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.
      */
     automaticResettle: {
         /**
@@ -10281,6 +10408,18 @@ export type AdminOverrideConsequenceDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     };
 } | {
     action: 'PUT_VALUE_BACK';
@@ -10350,6 +10489,18 @@ export type AdminOverrideConsequenceDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     };
     /**
      * What the fact holds now, the feed's value; null for none.
@@ -10417,6 +10568,18 @@ export type AdminOverrideConsequenceDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -10465,7 +10628,7 @@ export type AdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -10501,6 +10664,20 @@ export type AdminOverrideDto = {
          * The Game whose fact it is.
          */
         gameId: string;
+    } | {
+        subject: 'SLOT_VALUATION';
+        /**
+         * The event its row is in.
+         */
+        sportEventId: string;
+        /**
+         * The field row (SportEventParticipantDto id) whose tier or price it is.
+         */
+        sportEventParticipantId: string;
+        /**
+         * The Season slot whose tier set the value is in.
+         */
+        seasonSlotId: string;
     } | {
         subject: 'FIELD_ROW';
         /**
@@ -10596,6 +10773,18 @@ export type AdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -10663,6 +10852,18 @@ export type AdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * When the feed first sent the value now held out; null with heldFeedValue.
@@ -10747,6 +10948,18 @@ export type AdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * Why it closed; null while it stands.
@@ -10818,6 +11031,18 @@ export type AdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
@@ -10894,6 +11119,18 @@ export type AdminOverrideDto = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         };
         /**
          * When the feed sent feedValue.
@@ -11006,6 +11243,18 @@ export type AdminOverrideDto = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -11050,6 +11299,47 @@ export type AdminOverrideDto = {
         removal: 'CLEARS_VALUE';
         /**
          * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written.
+         */
+        removal: 'RECALCULATES';
+        /**
+         * The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -11151,6 +11441,18 @@ export type AdminOverrideDto = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         };
     } | {
         action: 'PUT_VALUE_BACK';
@@ -11220,6 +11522,18 @@ export type AdminOverrideDto = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         };
         /**
          * What the fact holds now, the feed's value; null for none.
@@ -11287,6 +11601,18 @@ export type AdminOverrideDto = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -11344,7 +11670,7 @@ export type AdminOverrideResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -11380,6 +11706,20 @@ export type AdminOverrideResponse = {
              * The Game whose fact it is.
              */
             gameId: string;
+        } | {
+            subject: 'SLOT_VALUATION';
+            /**
+             * The event its row is in.
+             */
+            sportEventId: string;
+            /**
+             * The field row (SportEventParticipantDto id) whose tier or price it is.
+             */
+            sportEventParticipantId: string;
+            /**
+             * The Season slot whose tier set the value is in.
+             */
+            seasonSlotId: string;
         } | {
             subject: 'FIELD_ROW';
             /**
@@ -11475,6 +11815,18 @@ export type AdminOverrideResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -11542,6 +11894,18 @@ export type AdminOverrideResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * When the feed first sent the value now held out; null with heldFeedValue.
@@ -11626,6 +11990,18 @@ export type AdminOverrideResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * Why it closed; null while it stands.
@@ -11697,6 +12073,18 @@ export type AdminOverrideResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
@@ -11773,6 +12161,18 @@ export type AdminOverrideResponse = {
                  * The field row's status in its event.
                  */
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            } | {
+                fact: 'SLOT_VALUATION_TIER';
+                /**
+                 * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+                 */
+                tierKey: string;
+            } | {
+                fact: 'SLOT_VALUATION_PRICE';
+                /**
+                 * The field row's price in one slot's tier set.
+                 */
+                price: number;
             };
             /**
              * When the feed sent feedValue.
@@ -11885,6 +12285,18 @@ export type AdminOverrideResponse = {
                  * The field row's status in its event.
                  */
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            } | null | {
+                fact: 'SLOT_VALUATION_TIER';
+                /**
+                 * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+                 */
+                tierKey: string;
+            } | null | {
+                fact: 'SLOT_VALUATION_PRICE';
+                /**
+                 * The field row's price in one slot's tier set.
+                 */
+                price: number;
             } | null;
             /**
              * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -11929,6 +12341,47 @@ export type AdminOverrideResponse = {
             removal: 'CLEARS_VALUE';
             /**
              * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+             */
+            automaticResettle: {
+                /**
+                 * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+                 */
+                resettles: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+                /**
+                 * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+                 */
+                standsYearClosed: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+            } | null;
+        } | {
+            action: 'REMOVE_OVERRIDE';
+            /**
+             * A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written.
+             */
+            removal: 'RECALCULATES';
+            /**
+             * The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.
              */
             automaticResettle: {
                 /**
@@ -12030,6 +12483,18 @@ export type AdminOverrideResponse = {
                  * The field row's status in its event.
                  */
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            } | {
+                fact: 'SLOT_VALUATION_TIER';
+                /**
+                 * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+                 */
+                tierKey: string;
+            } | {
+                fact: 'SLOT_VALUATION_PRICE';
+                /**
+                 * The field row's price in one slot's tier set.
+                 */
+                price: number;
             };
         } | {
             action: 'PUT_VALUE_BACK';
@@ -12099,6 +12564,18 @@ export type AdminOverrideResponse = {
                  * The field row's status in its event.
                  */
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            } | {
+                fact: 'SLOT_VALUATION_TIER';
+                /**
+                 * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+                 */
+                tierKey: string;
+            } | {
+                fact: 'SLOT_VALUATION_PRICE';
+                /**
+                 * The field row's price in one slot's tier set.
+                 */
+                price: number;
             };
             /**
              * What the fact holds now, the feed's value; null for none.
@@ -12166,6 +12643,18 @@ export type AdminOverrideResponse = {
                  * The field row's status in its event.
                  */
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            } | null | {
+                fact: 'SLOT_VALUATION_TIER';
+                /**
+                 * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+                 */
+                tierKey: string;
+            } | null | {
+                fact: 'SLOT_VALUATION_PRICE';
+                /**
+                 * The field row's price in one slot's tier set.
+                 */
+                price: number;
             } | null;
             /**
              * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -12223,7 +12712,7 @@ export type StandingAdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -12315,6 +12804,42 @@ export type StandingAdminOverrideDto = {
          * The Game whose fact it is.
          */
         gameId: string;
+    } | {
+        subject: 'SLOT_VALUATION';
+        /**
+         * The event its row is in, with its shown name: where its value is seen and changed.
+         */
+        sportEvent: {
+            /**
+             * The event (SportEventDto id).
+             */
+            id: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+        };
+        /**
+         * The field row (SportEventParticipantDto id) whose tier or price it is.
+         */
+        sportEventParticipantId: string;
+        /**
+         * The Season slot whose tier set the value is in.
+         */
+        seasonSlotId: string;
     } | {
         subject: 'FIELD_ROW';
         /**
@@ -12432,6 +12957,18 @@ export type StandingAdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -12499,6 +13036,18 @@ export type StandingAdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * When the feed first sent the value now held out; null with heldFeedValue.
@@ -12570,6 +13119,18 @@ export type StandingAdminOverrideDto = {
          * The field row's status in its event.
          */
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    } | null | {
+        fact: 'SLOT_VALUATION_TIER';
+        /**
+         * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+         */
+        tierKey: string;
+    } | null | {
+        fact: 'SLOT_VALUATION_PRICE';
+        /**
+         * The field row's price in one slot's tier set.
+         */
+        price: number;
     } | null;
     /**
      * The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
@@ -12596,7 +13157,7 @@ export type StandingAdminOverridesResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -12688,6 +13249,42 @@ export type StandingAdminOverridesResponse = {
              * The Game whose fact it is.
              */
             gameId: string;
+        } | {
+            subject: 'SLOT_VALUATION';
+            /**
+             * The event its row is in, with its shown name: where its value is seen and changed.
+             */
+            sportEvent: {
+                /**
+                 * The event (SportEventDto id).
+                 */
+                id: string;
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * The field row (SportEventParticipantDto id) whose tier or price it is.
+             */
+            sportEventParticipantId: string;
+            /**
+             * The Season slot whose tier set the value is in.
+             */
+            seasonSlotId: string;
         } | {
             subject: 'FIELD_ROW';
             /**
@@ -12805,6 +13402,18 @@ export type StandingAdminOverridesResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -12872,6 +13481,18 @@ export type StandingAdminOverridesResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * When the feed first sent the value now held out; null with heldFeedValue.
@@ -12943,6 +13564,18 @@ export type StandingAdminOverridesResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
@@ -13052,6 +13685,18 @@ export type AdminOverrideActionResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         };
         /**
          * When the feed sent feedValue.
@@ -13164,6 +13809,18 @@ export type AdminOverrideActionResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -13208,6 +13865,47 @@ export type AdminOverrideActionResponse = {
         removal: 'CLEARS_VALUE';
         /**
          * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written.
+         */
+        removal: 'RECALCULATES';
+        /**
+         * The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -13309,6 +14007,18 @@ export type AdminOverrideActionResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         };
     } | {
         action: 'PUT_VALUE_BACK';
@@ -13378,6 +14088,18 @@ export type AdminOverrideActionResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         };
         /**
          * What the fact holds now, the feed's value; null for none.
@@ -13445,6 +14167,18 @@ export type AdminOverrideActionResponse = {
              * The field row's status in its event.
              */
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        } | null | {
+            fact: 'SLOT_VALUATION_TIER';
+            /**
+             * The key of the tier the field row is in, in its slot's tier set (SportEventTierDto tierKey).
+             */
+            tierKey: string;
+        } | null | {
+            fact: 'SLOT_VALUATION_PRICE';
+            /**
+             * The field row's price in one slot's tier set.
+             */
+            price: number;
         } | null;
         /**
          * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -13829,7 +14563,7 @@ export type SyncProviderChangeOverrideDto = {
     /**
      * The fact it holds; a sync the change moves writes it.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
     /**
      * Where the override's value is, by the kind of row it is keyed by.
      */
@@ -13901,6 +14635,42 @@ export type SyncProviderChangeOverrideDto = {
          * The Game whose fact it is.
          */
         gameId: string;
+    } | {
+        subject: 'SLOT_VALUATION';
+        /**
+         * The event its row is in, with its shown name: where its value is seen and changed.
+         */
+        sportEvent: {
+            /**
+             * The event (SportEventDto id).
+             */
+            id: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+        };
+        /**
+         * The field row (SportEventParticipantDto id) whose tier or price it is.
+         */
+        sportEventParticipantId: string;
+        /**
+         * The Season slot whose tier set the value is in.
+         */
+        seasonSlotId: string;
     } | {
         subject: 'FIELD_ROW';
         /**
@@ -14039,7 +14809,7 @@ export type SyncProviderChangeDto = {
         /**
          * The fact it holds; a sync the change moves writes it.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
         /**
          * Where the override's value is, by the kind of row it is keyed by.
          */
@@ -14111,6 +14881,42 @@ export type SyncProviderChangeDto = {
              * The Game whose fact it is.
              */
             gameId: string;
+        } | {
+            subject: 'SLOT_VALUATION';
+            /**
+             * The event its row is in, with its shown name: where its value is seen and changed.
+             */
+            sportEvent: {
+                /**
+                 * The event (SportEventDto id).
+                 */
+                id: string;
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * The field row (SportEventParticipantDto id) whose tier or price it is.
+             */
+            sportEventParticipantId: string;
+            /**
+             * The Season slot whose tier set the value is in.
+             */
+            seasonSlotId: string;
         } | {
             subject: 'FIELD_ROW';
             /**
@@ -20975,10 +21781,6 @@ export type ReplaceSportEventTiersRequest = {
         tierKey: string;
         tierNumber: number;
     }>;
-    /**
-     * A tierKey from this request; where participants in a removed tier go once a tier was placed by hand, and required then when a removed tier still has participants. Ignored otherwise: the field is placed in the new tiers afresh.
-     */
-    reassignOrphansTo?: string;
 };
 
 /**
@@ -21003,6 +21805,10 @@ export type ReplaceSportEventTierAssignmentsRequest = {
         tierKey: string;
         tierOrderIndex: number;
     }>;
+    /**
+     * Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier on an event that is not a test event: each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null on a test event, and for a save that only reorders within tiers.
+     */
+    note: string | null;
 };
 
 /**
@@ -21146,6 +21952,35 @@ export type SportEventPricePreviewQuery = {
 };
 
 /**
+ * The tiers a replace would leave the slot's set with.
+ */
+export type SportEventTiersReplacePreviewQuery = {
+    /**
+     * The tier keys the replace would keep (ReplaceSportEventTiersRequest tiers). Repeat the parameter for several.
+     */
+    tierKeys: Array<string>;
+};
+
+/**
+ * What replacing the slot's tiers does to its hand placements (#3287).
+ */
+export type SportEventTiersReplacePreviewResponse = {
+    /**
+     * Each row a root admin placed by hand in a tier the replace drops: its override closes, and the tiering calculation places it with the rest. Empty when every hand placement holds.
+     */
+    droppedHandPlacements: Array<{
+        /**
+         * The field row (SportEventParticipantDto id) a root admin placed by hand.
+         */
+        sportEventParticipantId: string;
+        /**
+         * The tier it was placed in, which the replace drops.
+         */
+        tierKey: string;
+    }>;
+};
+
+/**
  * What pricing a slot's active field with the values sent would charge its best and worst participant (#2107). Nothing is written.
  */
 export type SportEventPricePreviewResponse = {
@@ -21176,12 +22011,26 @@ export type SportEventParticipantValuationDto = {
      * Order within the tier.
      */
     tierOrderIndex: number | null;
-    tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+    /**
+     * What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.
+     */
+    tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+    /**
+     * The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.
+     */
+    tierOverrideId: string | null;
     /**
      * Price in a budget contest; null when unpriced.
      */
     price: number | null;
-    priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+    /**
+     * What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.
+     */
+    priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+    /**
+     * The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.
+     */
+    priceOverrideId: string | null;
 };
 
 /**
@@ -21350,12 +22199,26 @@ export type SportEventParticipantDto = {
          * Order within the tier.
          */
         tierOrderIndex: number | null;
-        tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+        /**
+         * What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.
+         */
+        tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+        /**
+         * The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.
+         */
+        tierOverrideId: string | null;
         /**
          * Price in a budget contest; null when unpriced.
          */
         price: number | null;
-        priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+        /**
+         * What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.
+         */
+        priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+        /**
+         * The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.
+         */
+        priceOverrideId: string | null;
     } | null;
     /**
      * Null until the participant has a scored round, or a race result.
@@ -21560,12 +22423,26 @@ export type SportEventParticipantListResponse = {
              * Order within the tier.
              */
             tierOrderIndex: number | null;
-            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.
+             */
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+            /**
+             * The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.
+             */
+            tierOverrideId: string | null;
             /**
              * Price in a budget contest; null when unpriced.
              */
             price: number | null;
-            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.
+             */
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+            /**
+             * The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.
+             */
+            priceOverrideId: string | null;
         } | null;
         /**
          * Null until the participant has a scored round, or a race result.
@@ -21709,16 +22586,16 @@ export type UpdateSportEventParticipantsRequest = {
          */
         oddsToWin?: number | null;
         /**
-         * A manual price; null clears it.
+         * A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null clears it, on a test event only.
          */
         price?: number | null;
         /**
-         * Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.
+         * Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.
          */
         tierKey?: string;
     }>;
     /**
-     * Why the admin is entering the values. Required on a synced event when the save changes a ranking, seed or odds, each then a fill the feed's first value replaces (#3286); null on a test event, and for a save of prices and tiers only.
+     * Why the admin is entering the values. Required on an event that is not a test event when the save changes a ranking, seed or odds (each then a fill the feed's first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287); null on a test event.
      */
     note: string | null;
 };
@@ -21841,12 +22718,26 @@ export type SportEventParticipantResponse = {
              * Order within the tier.
              */
             tierOrderIndex: number | null;
-            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.
+             */
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+            /**
+             * The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.
+             */
+            tierOverrideId: string | null;
             /**
              * Price in a budget contest; null when unpriced.
              */
             price: number | null;
-            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.
+             */
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+            /**
+             * The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.
+             */
+            priceOverrideId: string | null;
         } | null;
         /**
          * Null until the participant has a scored round, or a race result.
@@ -30215,12 +31106,26 @@ export type ContestLeaderboardResponse = {
              * Order within the tier.
              */
             tierOrderIndex: number | null;
-            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.
+             */
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+            /**
+             * The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation's tier stands.
+             */
+            tierOverrideId: string | null;
             /**
              * Price in a budget contest; null when unpriced.
              */
             price: number | null;
-            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.
+             */
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | null;
+            /**
+             * The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation's price stands.
+             */
+            priceOverrideId: string | null;
         } | null;
         /**
          * Null until the participant has a scored round, or a race result.
@@ -40520,7 +41425,7 @@ export type ProviderSyncFindingDto = {
         /**
          * Which fact the override is of.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
     } | null;
     /**
      * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40796,7 +41701,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41007,7 +41912,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41373,7 +42278,7 @@ export type SeasonSlotGamesDto = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41639,7 +42544,7 @@ export type SeasonSlotGamesResponse = {
                 /**
                  * Which fact the override is of.
                  */
-                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
             } | null;
             /**
              * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -52458,7 +53363,7 @@ export type FindingsListResponse = {
                 /**
                  * Which fact the override is of.
                  */
-                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SLOT_VALUATION_TIER' | 'SLOT_VALUATION_PRICE';
             } | null;
             /**
              * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -59125,6 +60030,55 @@ export type ReplaceEventSlotTiersResponses = {
 };
 
 export type ReplaceEventSlotTiersResponse = ReplaceEventSlotTiersResponses[keyof ReplaceEventSlotTiersResponses];
+
+export type PreviewEventSlotTiersReplaceData = {
+    body?: never;
+    path: {
+        eventId: string;
+        seasonSlotId: string;
+    };
+    query: {
+        /**
+         * The tier keys the replace would keep (ReplaceSportEventTiersRequest tiers). Repeat the parameter for several.
+         */
+        tierKeys: Array<string>;
+    };
+    url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/tiers/replace-preview';
+};
+
+export type PreviewEventSlotTiersReplaceErrors = {
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    429: ErrorEnvelope;
+};
+
+export type PreviewEventSlotTiersReplaceError = PreviewEventSlotTiersReplaceErrors[keyof PreviewEventSlotTiersReplaceErrors];
+
+export type PreviewEventSlotTiersReplaceResponses = {
+    /**
+     * What replacing the slot's tiers does to its hand placements (#3287).
+     */
+    200: SportEventTiersReplacePreviewResponse;
+};
+
+export type PreviewEventSlotTiersReplaceResponse = PreviewEventSlotTiersReplaceResponses[keyof PreviewEventSlotTiersReplaceResponses];
 
 export type AutoAssignEventSlotTiersData = {
     body: AutoAssignSportEventTiersRequest;
