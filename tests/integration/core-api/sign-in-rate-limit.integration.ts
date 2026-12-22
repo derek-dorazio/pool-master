@@ -6,7 +6,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { cleanupTestData, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, setupIntegrationTests, teardownIntegrationTests, setIntegrationFirstRootAdminSignIn } from '../helpers';
 
 const SIGN_INS_PER_ADDRESS = 5;
 const SIGN_INS_PER_IDENTIFIER = 3;
@@ -37,6 +37,7 @@ beforeEach(async () => {
     POOLMASTER_DISABLE_AUTO_START: 'true',
   });
   // Imported only now: the env above must be in place before the entry point loads.
+  setIntegrationFirstRootAdminSignIn('sign-in-rate-limit');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   app = buildApp();
   await app.ready();

@@ -38,6 +38,11 @@ if [ ! -f "$PROJECT_ROOT/.env" ]; then
   sed -i.bak "s|^JWT_SECRET=$|JWT_SECRET=${generated_jwt_secret}|" "$PROJECT_ROOT/.env"
   rm -f "$PROJECT_ROOT/.env.bak"
   echo -e "       Generated a local JWT_SECRET ${DIM}(48 random bytes)${RESET}"
+  # The root admin the API makes on the empty database (#3293): its password, in .env only.
+  generated_admin_password="$(node -e "console.log(require('crypto').randomBytes(12).toString('hex'))")"
+  sed -i.bak "s|^FIRST_ROOT_ADMIN_PASSWORD=$|FIRST_ROOT_ADMIN_PASSWORD=${generated_admin_password}|" "$PROJECT_ROOT/.env"
+  rm -f "$PROJECT_ROOT/.env.bak"
+  echo -e "       Generated the first root admin's password ${DIM}(FIRST_ROOT_ADMIN_PASSWORD in .env)${RESET}"
 else
   echo -e "${CYAN}[1/4]${RESET} .env exists ${DIM}(skipping)${RESET}"
 fi

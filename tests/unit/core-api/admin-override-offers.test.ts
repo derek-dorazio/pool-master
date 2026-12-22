@@ -21,6 +21,7 @@ import {
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
 import { storedFactReads, type AdminOverrideFactReads } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 
 // Which actions an override offers now (#3349): the one rule the override's own read and the
 // Findings rows share, so a finding never offers what the override's read refuses.
@@ -31,7 +32,7 @@ const FINAL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const KICKOFF_AT = { at: new Date('2027-01-12T18:00:00Z'), precision: StartPrecision.DATE_TIME };
 
-function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord {
+function record(overrides: OverrideFixture<AdminOverrideRecord> = {}): AdminOverrideRecord {
   return {
     id: 'override-1',
     fact: AdminOverrideFact.GAME_PERIOD_SCORES,
@@ -53,7 +54,7 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
 }
 
 /** A fill the feed replaced with another value, closed with what it held. */
-function replacedFill(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord {
+function replacedFill(overrides: OverrideFixture<AdminOverrideRecord> = {}): AdminOverrideRecord {
   return record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: PERIODS.toStored(quarters(7, 3)), ...overrides });
 }
 
@@ -73,7 +74,7 @@ const SETTLED_SLOT: SlotStatusState = {
  */
 function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePeriodScore[] | null; final?: SideFinalScore | null; standing?: StandingAdminOverride[]; settled?: { yearClosed: boolean } } = {}) {
   const reads: string[] = [];
-  const reading = <Value, Subject extends AdminOverrideSubject>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Subject> => ({
+  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Fact> => ({
     readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
     settledSlotsOf: (asked) => { reads.push(`${name} settled`); return Promise.resolve(new Map(asked.map(({ id }) => [id, settles && state.settled !== undefined ? SETTLED_SLOT : null] as const))); },
   });
@@ -127,7 +128,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
 
   it('offers only acknowledging a replaced fill whose value the fact already holds again, or of a fact an admin may only fill in', async () => {
     const same = replacedFill();
-    const kickoff = replacedFill({ id: 'override-2', fact: AdminOverrideFact.GAME_KICKOFF, closedValue: KICKOFF.toStored({ ...KICKOFF_AT, at: new Date('2027-01-12T20:00:00Z') }) });
+    const kickoff = replacedFill({ id: 'override-2', ...factAt(AdminOverrideFact.GAME_KICKOFF), closedValue: KICKOFF.toStored({ ...KICKOFF_AT, at: new Date('2027-01-12T20:00:00Z') }) });
     const { offers } = offersOver([same, kickoff], { periods: quarters(7, 3) });
 
     const actions = await offers.findingActionsOf([findingOf(same, ProviderSyncFindingKind.ADMIN_FILL_REPLACED), findingOf(kickoff, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]);
@@ -161,7 +162,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
 
   it('answers a whole page in one read of the overrides, one value read per fact asked and one read of what stands, however many rows', async () => {
     const fills = Array.from({ length: 6 }, (_, index) => replacedFill({ id: `fill-${index}`, subjectId: `side-result-${index}` }));
-    const kickoffs = Array.from({ length: 3 }, (_, index) => replacedFill({ id: `kickoff-${index}`, fact: AdminOverrideFact.GAME_KICKOFF, subjectId: `game-${index}`, closedValue: KICKOFF.toStored({ ...KICKOFF_AT, at: new Date('2027-01-12T20:00:00Z') }) }));
+    const kickoffs = Array.from({ length: 3 }, (_, index) => replacedFill({ id: `kickoff-${index}`, ...factAt(AdminOverrideFact.GAME_KICKOFF), subjectId: `game-${index}`, closedValue: KICKOFF.toStored({ ...KICKOFF_AT, at: new Date('2027-01-12T20:00:00Z') }) }));
     const { offers, reads } = offersOver([...fills, ...kickoffs], { periods: quarters(7, 4) });
 
     await offers.findingActionsOf([...fills, ...kickoffs].map((override) => findingOf(override, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)));
@@ -172,7 +173,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
 
   it('answers a page of every fact in one value read and one settled-slot read per fact asked, and one read of the closed years, however many rows', async () => {
     const periods = Array.from({ length: 4 }, (_, index) => record({ id: `periods-${index}`, subjectId: `side-result-${index}` }));
-    const finals = Array.from({ length: 4 }, (_, index) => replacedFill({ id: `final-${index}`, fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: `final-result-${index}`, closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) }));
+    const finals = Array.from({ length: 4 }, (_, index) => replacedFill({ id: `final-${index}`, ...factAt(AdminOverrideFact.GAME_SIDE_SCORE), subjectId: `final-result-${index}`, closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) }));
     const { offers, reads } = offersOver([...periods, ...finals], { final: { score: 24, shootoutScore: null }, settled: { yearClosed: false } });
 
     await offers.findingActionsOf([
@@ -186,7 +187,7 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
 
 describe('AdminOverrideOffers, a side\'s final score', () => {
   it('offers putting a replaced final score back while it differs from the score the Game holds, and only acknowledging once the Game holds it again', async () => {
-    const fill = replacedFill({ fact: AdminOverrideFact.GAME_SIDE_SCORE, closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) });
+    const fill = replacedFill({ ...factAt(AdminOverrideFact.GAME_SIDE_SCORE), closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) });
     const differs = offersOver([fill], { final: { score: 24, shootoutScore: null } });
     const same = offersOver([fill], { final: { score: 21, shootoutScore: null } });
 
