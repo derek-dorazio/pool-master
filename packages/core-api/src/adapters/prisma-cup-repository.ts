@@ -3,7 +3,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
+import type { CupContest, CupContestFinish, CupCrownResult, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
 import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
@@ -66,6 +66,8 @@ const CUP_CONTEST_SELECT = {
 } satisfies Prisma.ContestSelect;
 
 type CupContestRow = Prisma.ContestGetPayload<{ select: typeof CUP_CONTEST_SELECT }>;
+
+const NOT_CROWNED = { status: 'notCrowned' } as const satisfies CupCrownResult;
 
 /** Contests with the cup each counts toward, by first event start: the contest's Season names it (#2014). */
 function toCupContests(rows: readonly CupContestRow[]): LeagueCupContest[] {
@@ -306,22 +308,23 @@ export class PrismaCupRepository implements CupRepository {
   async crown(
     cupId: string,
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-  ): Promise<Cup | null> {
-    return this.prisma.$transaction(async (tx) => {
+  ): Promise<CupCrownResult> {
+    return this.prisma.$transaction(async (tx): Promise<CupCrownResult> => {
       // The league and the teams its standings name first, by key share, before the cup (#3572):
       // a league's delete holds the league and then its teams, then takes its cups, so a crowning
       // and a delete take turns there (`architecture-rules.md` §5). A league a delete took first is
-      // gone with its cup: nothing to crown.
+      // gone with its cup: nothing to crown. A team its standings name that a delete took first
+      // (#3592) leaves them out of date: nothing written, and the caller works them out again.
       const cup = await tx.cup.findUnique({ where: { id: cupId }, select: { leagueId: true } });
-      if (cup === null) return null;
-      if (!(await this.locks.leagueAndTeams(cup.leagueId, crowning.standings.map((standing) => standing.squadId)))) return null;
+      if (cup === null) return NOT_CROWNED;
+      const held = await this.locks.leagueAndTeams(cup.leagueId, crowning.standings.map((standing) => standing.squadId));
+      if (!held.league) return NOT_CROWNED;
+      if (held.goneSquadIds.length > 0) return { status: 'standingsOutOfDate' };
       // Guarded on OPEN, so of two crownings racing only one writes.
       const moved = await moveCupStatus(tx, cupId, CROWN, { crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId });
-      if (!moved) {
-        return null;
-      }
+      if (!moved) return NOT_CROWNED;
       await tx.cupStanding.createMany({ data: crowning.standings.map((standing) => ({ ...standing, cupId })) });
-      return toCup(await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT }));
+      return { status: 'crowned', cup: toCup(await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT })) };
     });
   }
 }

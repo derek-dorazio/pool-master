@@ -925,17 +925,22 @@ when it answers and roll back together when it throws, so no failure leaves half
   never opens or passes a transaction: repositories are built with the app's client
   (`unitOfWorkClient`), which hands each call to the open unit of work. A `$transaction(fn)`
   inside one joins it.
-- **A write outside one throws** `WriteOutsideUnitOfWorkError`: a GET that writes, or a timer that
-  forgot its unit of work, fails loudly instead of committing part of something. The named
-  exception is a read that stores what it derived from committed rows (a stale leaderboard it
-  computed again): `storeFromRead(reason, …)`.
+- **A write outside one throws** `WriteOutsideUnitOfWorkError` (a 500 coded
+  `WRITE_OUTSIDE_UNIT_OF_WORK`, logged with the route, the model and the operation): a GET that
+  writes, or a timer that forgot its unit of work, fails loudly instead of committing part of
+  something. The named exception is a read that stores what it derived from committed rows (a
+  stale leaderboard it computed again): `storeFromRead(reason, …)`.
 - **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
   certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
   commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same
   transaction and sent after it. Work that calls out between its writes commits each write alone
   until it is split into fetch, then one unit of work: `writesCommitOneByOne(reason, …)`, whose
   reason names the ticket that splits it; the job types still on that list are
-  `JOB_COMMITS_EACH_WRITE`.
+  `JOB_COMMITS_EACH_WRITE`. Every adapter that leaves the process (the sports data provider, the
+  mail provider, SNS, the CDN) wraps its one transport call in `leavingTheProcess(what, …)`
+  (`core/outbound.ts`), the one way out: inside a unit of work it throws
+  `OutboundCallInUnitOfWorkError` (`OUTBOUND_CALL_IN_UNIT_OF_WORK`) before the call starts. There is
+  no way to allow one: a call that meets it is split out of its unit.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
   own, so no transaction runs long.
 - **A failure that keeps a record.** A write a refusal or a failure must not take with it (a
@@ -1026,7 +1031,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   commissioner's expansion only in an active league), which only a lock a status move waits for
   can make current (#3571). A cup's crowning takes the same key shares on its cup's league and on
   the teams its standings name (`RowLocks.leagueAndTeams`, the method settlement uses) before it
-  moves the cup, and crowns nothing when a delete took the league first (#3572).
+  moves the cup, and crowns nothing when a delete took the league first (#3572), or works its standings out once more when a delete took a team they name (#3592).
+  An account's row comes after league, team and contest, and after the active root admins' rows:
+  a join or a seat takes its key-share lock on the account last, when it inserts its row under the
+  league's and team's locks, and an account's delete takes no league, team or contest lock. The
+  delete holds the account's row `FOR UPDATE` (`RowLocks.memberForDelete`, after the active root
+  admins' rows) before it counts the league and team rows that block it (#3561), so a join and
+  the delete take turns and the delete counts a row inserted first instead of failing on it.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

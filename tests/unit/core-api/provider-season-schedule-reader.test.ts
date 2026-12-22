@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonScheduleState, StartPrecision } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
@@ -333,6 +333,27 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
     await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listPlayoffSeeds('nope', '2026'))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('ProviderSeasonScheduleReader.readSeasonScheduleState (#2644)', () => {
+  const pga = () => prismaOf(leagueRow('pga'));
+
+  it('asks the league\'s events provider whether the Season\'s schedule is complete, for its provider league and the provider\'s Season id', async () => {
+    const getSeasonScheduleState = jest.fn().mockResolvedValue(SeasonScheduleState.COMPLETE);
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonScheduleState });
+
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(provider)).readSeasonScheduleState('pga', '2027')).resolves.toBe(SeasonScheduleState.COMPLETE);
+    expect(getSeasonScheduleState).toHaveBeenCalledWith('GOLF', { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027' });
+  });
+
+  it('reads no state from a provider that states none, and refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the read', async () => {
+    const silent = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonScheduleState: undefined });
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonScheduleState: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'PGA TOUR', 401)) });
+
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(silent)).readSeasonScheduleState('pga', '2027')).resolves.toBeNull();
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(refused)).readSeasonScheduleState('pga', '2027'))
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
   });
 });
 

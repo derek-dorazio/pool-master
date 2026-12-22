@@ -1,7 +1,7 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -11,6 +11,7 @@ import { buildProviderAdapters } from '../../../packages/core-api/src/modules/in
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
@@ -128,7 +129,7 @@ function tournamentDocuments(providerLeagueCode: string, externalId: string, pla
   const startDate = new Date(Date.now() + 10 * DAY).toISOString();
   const endDate = new Date(Date.now() + 13 * DAY).toISOString();
   const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
-  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
+  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
   const round = (participantExternalId: string, strokes: number, scoreToPar: number) => ({ participantExternalId, round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' as const });
   const documents = {
     events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [theOpen] },
@@ -860,5 +861,101 @@ describe('what started the jobs a root admin\'s request queues (#3152)', () => {
     expect([syncNow.statusCode, loaded.statusCode]).toEqual([202, 202]);
     expect(await startsOf(fromVendor.sportLeagueId)).toEqual([{ trigger: 'ADMIN', startedByUserId: admin.user.id }]);
     expect(await startsOf(fromDocuments.sportLeagueId)).toEqual([{ trigger: 'ADMIN', startedByUserId: admin.user.id }]);
+  });
+});
+
+/**
+ * What stating a Season's schedule adds to an events sync (#2644): the Season's lock and its state's
+ * read, the standing-override read, and the write of its state.
+ */
+const PINNED_SCHEDULE_STATEMENTS = new Map<string, number>([
+  ['SELECT admin_overrides', 1],
+  ['SELECT sport_league_seasons', 2],
+  ['UPDATE sport_league_seasons', 1],
+]);
+
+describe('a Season\'s schedule its EVENTS document states (#2644)', () => {
+  /** The league's Season's stated schedule, its standing and closed overrides of it, and their findings. */
+  async function scheduleOf(league: { sportLeagueId: string; sportLeagueSeasonId: string }) {
+    const prisma = getPrisma();
+    const { scheduleState } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: league.sportLeagueSeasonId }, select: { scheduleState: true } });
+    const overrides = await prisma.adminOverride.findMany({ where: { sportLeagueSeasonId: league.sportLeagueSeasonId }, select: { kind: true, status: true, closeReason: true }, orderBy: { enteredAt: 'asc' } });
+    const findings = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, adminOverrideId: { not: null } }, select: { kind: true, status: true, sportEventId: true } });
+    return { scheduleState, overrides, findings };
+  }
+
+  function eventsDocument(providerLeagueCode: string, scheduleState?: SeasonScheduleState): ProviderDocumentWire {
+    return {
+      providerCode: 'POOLMASTER', providerLeagueCode, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [],
+      ...(scheduleState !== undefined && { scheduleState }),
+    };
+  }
+
+  function stateComplete(league: { sportLeagueId: string; sportLeagueSeasonId: string }, headers: Record<string, string>) {
+    return getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${league.sportLeagueId}/seasons/${league.sportLeagueSeasonId}/schedule-state`, headers, payload: { scheduleState: SeasonScheduleState.COMPLETE, note: 'The tour published its whole schedule.' } });
+  }
+
+  it('writes nothing for a document that does not say, writes the document\'s COMPLETE and then its INCOMPLETE, and refuses a root admin\'s COMPLETE over the fed INCOMPLETE with 409 SEASON_SCHEDULE_STATE_FED', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+
+    await load(eventsDocument(providerLeague.code), admin.headers);
+    const unsaid = await scheduleOf(league);
+    await load(eventsDocument(providerLeague.code, SeasonScheduleState.COMPLETE), admin.headers);
+    const complete = await scheduleOf(league);
+    await load(eventsDocument(providerLeague.code, SeasonScheduleState.INCOMPLETE), admin.headers);
+    const refused = await stateComplete(league, admin.headers);
+
+    expect([unsaid.scheduleState, complete.scheduleState, (await scheduleOf(league)).scheduleState]).toEqual([null, SeasonScheduleState.COMPLETE, SeasonScheduleState.INCOMPLETE]);
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SEASON_SCHEDULE_STATE_FED']);
+    expect((await scheduleOf(league)).overrides).toEqual([]);
+  });
+
+  it('[by-sync] adds to the events sync only its Season\'s lock, its standing-override read and its one write, however many events the document lists', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    /** What a load of `events` tournaments sends to the Season and override tables, for a document that states `scheduleState` or says nothing. */
+    const scheduleStatements = async (events: number, scheduleState?: SeasonScheduleState) => {
+      const providerLeague = await documentLeague(admin.headers);
+      await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+      const { events: document } = tournamentDocuments(providerLeague.code, 'open', 'open');
+      const listed = Array.from({ length: events }, (_unused, index) => ({ ...document.events[0], externalId: `open-${String(index)}`, name: `Open ${String(index)}` }));
+      const { statements } = await recordStatements(() => load({ ...document, events: listed, ...(scheduleState !== undefined && { scheduleState }) }, admin.headers));
+      return new Map(statementCounts(statements).filter(([target]) => / (sport_league_seasons|admin_overrides)$/.test(target)));
+    };
+    /** What stating the schedule added to the same load, per verb and table. */
+    const added = async (events: number) => {
+      const [stated, unsaid] = [await scheduleStatements(events, SeasonScheduleState.COMPLETE), await scheduleStatements(events)];
+      return new Map([...stated].map(([target, count]) => [target, count - (unsaid.get(target) ?? 0)] as const).filter(([, count]) => count !== 0));
+    };
+
+    const [one, three] = [await added(1), await added(3)];
+
+    // No more for more events: the Season's lock and reads, then the write of its state.
+    expect(three).toEqual(one);
+    expect(one).toEqual(PINNED_SCHEDULE_STATEMENTS);
+  });
+
+  it('closes a root admin\'s COMPLETE as stated when the document agrees, and replaces one the document says is INCOMPLETE, raising ADMIN_FILL_REPLACED about it with no event', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const agreeing = await documentLeague(admin.headers);
+    const agreed = await syncedLeague(agreeing.code, ProviderCode.POOLMASTER);
+    const differing = await documentLeague(admin.headers);
+    const replaced = await syncedLeague(differing.code, ProviderCode.POOLMASTER);
+
+    expect([(await stateComplete(agreed, admin.headers)).statusCode, (await stateComplete(replaced, admin.headers)).statusCode]).toEqual([200, 200]);
+    await load(eventsDocument(agreeing.code, SeasonScheduleState.COMPLETE), admin.headers);
+    await load(eventsDocument(differing.code, SeasonScheduleState.INCOMPLETE), admin.headers);
+
+    expect(await scheduleOf(agreed)).toEqual({
+      scheduleState: SeasonScheduleState.COMPLETE,
+      overrides: [{ kind: AdminOverrideKind.FILL, status: 'CLOSED', closeReason: 'FEED_STATED' }],
+      findings: [],
+    });
+    expect(await scheduleOf(replaced)).toEqual({
+      scheduleState: SeasonScheduleState.INCOMPLETE,
+      overrides: [{ kind: AdminOverrideKind.FILL, status: 'CLOSED', closeReason: 'FEED_STATED' }],
+      findings: [{ kind: 'ADMIN_FILL_REPLACED', status: ProviderSyncFindingStatus.OPEN, sportEventId: null }],
+    });
   });
 });

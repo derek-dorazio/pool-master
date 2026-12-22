@@ -30,6 +30,7 @@ import {
   ProviderEventIdKind,
   ProviderSeasonType,
   ProviderSyncKind,
+  SeasonScheduleState,
   SlotProviderMatchType,
   Sport,
   SportEventParticipantStatus,
@@ -332,6 +333,9 @@ const EventsProviderDocumentShape = z.object({
   regularSeasonGames: z.array(ProviderRegularSeasonGameSchema).optional().describe(
     'The Season\'s regular-season games, for a league whose slots are placed by calendar week. Left out, none is read.',
   ),
+  scheduleState: z.enum(SeasonScheduleState).optional().describe(
+    'Whether `events` is the Season\'s whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.',
+  ),
 }).describe('A Season\'s schedule: what the league events sync reads.');
 
 /** The header every example states; the sample download fills it from the scope asked for. */
@@ -348,6 +352,7 @@ const EVENTS_EXAMPLE: z.input<typeof EventsProviderDocumentShape> = {
   ...EXAMPLE_HEADER,
   providerSeasonId: EXAMPLE_SEASON_ID,
   events: [{ idKind: ProviderEventIdKind.EVENT, externalId: EXAMPLE_EVENT_ID, name: 'Example Event One', startDate: EXAMPLE_STARTS_AT, end: { at: EXAMPLE_ENDS_AT, precision: StartPrecision.DATE_TIME }, providerSlots: EXAMPLE_SLOTS }],
+  scheduleState: SeasonScheduleState.INCOMPLETE,
 };
 const EventsProviderDocumentSchema = EventsProviderDocumentShape.meta({ example: EVENTS_EXAMPLE });
 

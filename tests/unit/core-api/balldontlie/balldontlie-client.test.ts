@@ -12,6 +12,7 @@ import { ProviderPayloadRecorder } from '../../../../packages/core-api/src/modul
 import { pgaTournamentListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { instanceOf } from '../../../support/narrow';
+import { insideUnitOfWork } from '../../../support/unit-of-work';
 
 const BASE_URL = 'https://api.balldontlie.example';
 const rowsSchema = z.object({
@@ -83,6 +84,18 @@ describe('BalldontlieClient', () => {
 
     expect(harness.sent[0].headers.get('authorization')).toBe('test-key');
     expect(harness.sent[0].url).toBe(`${BASE_URL}/pga/v2/tournaments`);
+  });
+
+  it('refuses a request inside a unit of work before anything is sent (#3005), and sends it once outside one', async () => {
+    const harness = setup([Response.json({ data: [] })]);
+    restore = harness.restore;
+
+    await expect(insideUnitOfWork(() => harness.client.get('/pga/v2/tournaments', {}, rowsSchema)))
+      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'balldontlie.get' });
+    expect(harness.sent).toHaveLength(0);
+
+    await harness.client.get('/pga/v2/tournaments', {}, rowsSchema);
+    expect(harness.sent).toHaveLength(1);
   });
 
   it('sends an array query value once per item under the key as given, and leaves undefined values out', async () => {

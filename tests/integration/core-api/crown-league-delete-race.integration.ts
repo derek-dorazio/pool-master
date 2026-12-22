@@ -86,7 +86,7 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     await holder.release();
     const [crownOutcome, deleteOutcome] = await Promise.allSettled([crowned, deletion]);
 
-    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : crownOutcome.value?.id).toBe(cup.id);
+    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : (crownOutcome.value.status === 'crowned' ? crownOutcome.value.cup.id : crownOutcome.value.status)).toBe(cup.id);
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
     await expect(getPrisma().league.findUnique({ where: { id: league.id }, select: { id: true } })).resolves.toBeNull();
     await expect(getPrisma().squad.count({ where: { id: { in: teams.map((team) => team.id) } } })).resolves.toBe(0);
@@ -108,7 +108,7 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     await holder.release();
     const [crownOutcome, deleteOutcome] = await Promise.allSettled([crowned, deletion]);
 
-    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : crownOutcome.value?.id).toBe(cup.id);
+    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : (crownOutcome.value.status === 'crowned' ? crownOutcome.value.cup.id : crownOutcome.value.status)).toBe(cup.id);
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
     await expect(getPrisma().cup.findUnique({ where: { id: cup.id }, select: { id: true } })).resolves.toBeNull();
   });
@@ -129,7 +129,7 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     const [deleteOutcome, crownOutcome] = await Promise.allSettled([deletion, crowned]);
 
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
-    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : crownOutcome.value).toBeNull();
+    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : crownOutcome.value).toEqual({ status: 'notCrowned' });
     await expect(getPrisma().cup.findUnique({ where: { id: cup.id }, select: { id: true } })).resolves.toBeNull();
   });
 
@@ -145,7 +145,7 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     await holder.ready;
 
     try {
-      await expect(cups().crown(cup.id, crowning)).resolves.toMatchObject({ id: cup.id });
+      await expect(cups().crown(cup.id, crowning)).resolves.toMatchObject({ status: 'crowned', cup: { id: cup.id } });
     } finally {
       await holder.release();
     }
@@ -166,8 +166,30 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
     await holder.release();
     const [crownOutcome, deleteOutcome] = await Promise.allSettled([crowned, deletion]);
 
-    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : crownOutcome.value?.id).toBe(cup.id);
+    expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : (crownOutcome.value.status === 'crowned' ? crownOutcome.value.cup.id : crownOutcome.value.status)).toBe(cup.id);
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
     await expect(getPrisma().squad.findUnique({ where: { id: gone.id }, select: { id: true } })).resolves.toBeNull();
+  });
+
+  it('answers the standings out of date and writes nothing, never a failed insert, when a team\'s delete takes the team first and the crowning naming it waits behind it (#3592)', async () => {
+    const { league, teams, cup, crowning, rootAdmin } = await openCupInInactiveLeague();
+    const gone = expectDefined(teams[1], 'the inactive team');
+    // Another session holds the team seats table, so the delete stops there holding the team.
+    const holder = holdTransaction(getPrisma(), async (tx) => {
+      await tx.$executeRaw`LOCK TABLE "squad_memberships" IN ACCESS EXCLUSIVE MODE`;
+    });
+    const holderPid = await holder.ready;
+
+    const deletion = deleteTeam(league.id, gone.id, rootAdmin.headers);
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 1);
+    const crowned = cups().crown(cup.id, crowning);
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
+    await holder.release();
+    const [deleteOutcome, crownOutcome] = await Promise.allSettled([deletion, crowned]);
+
+    expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
+    expect(crownOutcome).toMatchObject({ status: 'fulfilled', value: { status: 'standingsOutOfDate' } });
+    await expect(getPrisma().cup.findUnique({ where: { id: cup.id }, select: { status: true } })).resolves.toEqual({ status: 'OPEN' });
+    await expect(getPrisma().cupStanding.count({ where: { cupId: cup.id } })).resolves.toBe(0);
   });
 });

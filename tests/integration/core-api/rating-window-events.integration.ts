@@ -92,8 +92,11 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
       listLeagueTeams: async () => [],
       listRegularSeasonGames: async (_sportLeagueId, providerSeasonId, span) => { asked.push([providerSeasonId, span]); return games; },
       listTimedStarts: async () => [],
+      readSeasonScheduleState: async () => null,
     },
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [named] },
     slotStatuses: integrationSlotStatuses(prisma),
     seasonTeams: integrationSeasonTeams(prisma),

@@ -78,6 +78,7 @@ import {
   type EmailSender,
   type EmailService,
 } from '../../packages/core-api/src/modules/email';
+import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/email-events-routes';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
@@ -219,7 +220,7 @@ export const integrationEventFieldCache = createEventFieldCache(process.env);
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: PrismaClient = getAppPrisma()) {
-  return buildAdminOverrideOffers(integrationAdapters(prisma));
+  return buildAdminOverrideOffers(integrationAdapters(prisma), () => new Date());
 }
 
 export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adapters {
@@ -427,7 +428,7 @@ export function integrationEventsModuleServices(
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
-    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma) }),
+    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
 }
@@ -624,7 +625,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK)));
 }
 
 /**
@@ -706,7 +707,7 @@ export function integrationSyncFindings(
   const adapters = integrationAdapters(prisma);
   const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: testCurrentJobStart });
   return buildProviderSyncFindingService(adapters, {
-    offers: buildAdminOverrideOffers(adapters),
+    offers: buildAdminOverrideOffers(adapters, now ?? (() => new Date())),
     now: now ?? (() => new Date()),
     providers,
     participants: buildParticipantService(adapters, { domainEvents: testDomainEvents(), now: () => new Date() }),
@@ -831,10 +832,11 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     emailEvents: {
       verifier: new SnsMessageVerifier({ now, fetchCertificate: integrationSns.fetchCertificate }),
       topicArn: TEST_TOPIC_ARN,
-      confirmSubscription: (subscribeUrl) => {
+      // The app's own confirmer over a stand-in transport, so a confirmation inside a unit of work is refused (#3005).
+      confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, () => {
         confirmedSnsSubscriptions.push(subscribeUrl);
-        return Promise.resolve();
-      },
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }),
     },
     eventFieldCache: integrationEventFieldCache,
     leagueMembershipCache,

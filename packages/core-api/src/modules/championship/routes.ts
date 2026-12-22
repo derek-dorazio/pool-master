@@ -38,23 +38,6 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
   const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
   const handlers = createChampionshipHandlers(opts.championshipService, opts.championshipCalendarService);
 
-  fastify.get('/', {
-    schema: {
-      tags: ['Championship'],
-      summary: 'List championship years',
-      description: `Every year the league has a counted contest in, newest first, with the squads in 1st: the champions of a year that is over, the leaders of the current one. Years with no counted contest are left out. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS])}`,
-      operationId: 'listChampionshipYears',
-      response: {
-        200: schemaRef('ChampionshipYearListResponse'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]),
-    handler: handlers.listChampionshipYears,
-  });
-
   fastify.get('/calendar', {
     schema: {
       tags: ['Championship'],

@@ -138,10 +138,18 @@ function isBusy(error: unknown, started: boolean): boolean {
   return error.code === 'P2010' && typeof meta === 'object' && meta !== null && Reflect.get(meta, 'code') === LOCK_NOT_AVAILABLE;
 }
 
-/** A write made with no unit of work open: a GET that writes, or work that forgot to open one. */
+/**
+ * A write made with no unit of work open: a GET that writes, or work that forgot to open one
+ * (#3005). A programming error, so a 500. Its code is listed, so the answer names it and the route
+ * table asserts no read ever answers it; `model` and `operation` (the Prisma model, or `$raw` for a
+ * raw statement, and the method) go to the request's log with the route, and stay out of the answer.
+ */
 class WriteOutsideUnitOfWorkError extends Error {
-  constructor(what: string) {
-    super(`${what} was called outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.`);
+  readonly statusCode = 500;
+  readonly code = 'WRITE_OUTSIDE_UNIT_OF_WORK';
+
+  constructor(readonly model: string, readonly operation: string) {
+    super('A write ran outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.');
     this.name = 'WriteOutsideUnitOfWorkError';
   }
 }
@@ -342,7 +350,7 @@ function readOnlyDelegate(model: string, delegate: object): object {
   return new Proxy(delegate, {
     get(target, method, receiver): unknown {
       if (typeof method === 'string' && WRITE_METHODS.has(method)) {
-        return () => { throw new WriteOutsideUnitOfWorkError(`prisma.${model}.${method}`); };
+        return () => { throw new WriteOutsideUnitOfWorkError(model, method); };
       }
       return Reflect.get(target, method, receiver) as unknown;
     },
@@ -386,7 +394,7 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
       }
       if (typeof property === 'string' && RAW_WRITES.has(property)) {
         if (open) return rawOn(open.tx, property);
-        if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => { throw new WriteOutsideUnitOfWorkError(`prisma.${property}`); };
+        if (writes === 'refuse' && oneByOne.getStore() === undefined) return () => { throw new WriteOutsideUnitOfWorkError('$raw', property); };
         return Reflect.get(target, property, receiver) as unknown;
       }
       if (open && (property === '$queryRaw' || property === '$queryRawUnsafe')) {

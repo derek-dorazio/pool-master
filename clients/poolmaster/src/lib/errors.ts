@@ -127,6 +127,15 @@ export class ApiUnexpectedAnswerError extends Error {
   }
 }
 
+/**
+ * A refusal as `errorDetailsOf` (`@poolmaster/contract/error-details`) reads it: its code and
+ * details, from the SDK's `ApiError` or an error envelope; undefined for anything else (#3557).
+ */
+export function refusalOf(error: unknown): { code?: string; details?: unknown } | undefined {
+  if (error instanceof ApiError) return { code: error.code, details: error.details };
+  return isErrorEnvelope(error) ? error.error : undefined;
+}
+
 const IssuePathsSchema = z.array(z.object({ path: z.array(z.union([z.string(), z.number()])) }));
 
 /**

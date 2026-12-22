@@ -187,8 +187,8 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     restoreEmail: jest.fn().mockResolvedValue(true),
     lockForSessionChange: nothing(),
     lockActiveRootAdmins: many(),
-    countDeleteDependencies: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
-    deleteUserCascade: jest.fn().mockResolvedValue(true),
+    holdForDelete: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
+    deleteUserCascade: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -663,7 +663,7 @@ export function fakeContestEntryRepo(
     findBySquadAndContests: many(),
     countForContest: jest.fn().mockResolvedValue({ submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 }),
     countByContests: jest.fn().mockResolvedValue(new Map()),
-    lockLeagueAndEnteredTeams: nothing(),
+    lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(true),
     countSubmittedByContests: jest.fn().mockResolvedValue(new Map()),
     create: createdEntry(echoCreate('contest-entry')),
     edit: echoUpdate(),

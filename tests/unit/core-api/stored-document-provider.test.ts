@@ -113,6 +113,7 @@ describe('StoredDocumentProvider', () => {
     it.each([
       ['the Season\'s events', (provider: StoredDocumentProvider) => provider.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] })],
       ['the league\'s participants', (provider: StoredDocumentProvider) => provider.getLeagueParticipants(Sport.GOLF, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID })],
+      ['the Season\'s schedule state', (provider: StoredDocumentProvider) => provider.getSeasonScheduleState(Sport.GOLF, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID })],
       ['the regular-season games', (provider: StoredDocumentProvider) => provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date(0), endsAt: new Date() }, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID })],
       ['the roster', (provider: StoredDocumentProvider) => provider.getRoster(Sport.GOLF, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID })],
       ['the box scores', (provider: StoredDocumentProvider) => provider.getBoxScores(Sport.GOLF, { providerLeague: HARBOR_TOUR, eventReadId: 'open-1', providerGameIds: ['game-1'] })],
@@ -154,6 +155,14 @@ describe('StoredDocumentProvider', () => {
 
     await expect(provider.getLeagueParticipants(Sport.GOLF, options)).resolves.toEqual([]);
     await expect(provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date(0), endsAt: new Date('2030-01-01T00:00:00.000Z') }, options)).resolves.toEqual([]);
+  });
+
+  it('answers whether the Season\'s events are its whole schedule as its EVENTS document states it, and null when the document does not say (#2644)', async () => {
+    const options = { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID };
+    const states = await Promise.all([eventsDocumentWire(), eventsDocumentWire({ scheduleState: 'COMPLETE' }), eventsDocumentWire({ scheduleState: 'INCOMPLETE' })]
+      .map((document) => providerOver([document]).provider.getSeasonScheduleState(Sport.GOLF, options)));
+
+    expect(states).toEqual([null, 'COMPLETE', 'INCOMPLETE']);
   });
 
   it('answers the regular-season games starting in the span asked for, its end excluded', async () => {

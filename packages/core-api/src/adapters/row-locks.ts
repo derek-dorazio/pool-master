@@ -78,6 +78,17 @@ export class RowLocks {
   }
 
   /**
+   * The account's row, `FOR UPDATE`, taken by its delete (#3561). Unlike the member's lock it
+   * conflicts with the key-share lock an insert that names the account takes through its foreign
+   * key, so a join or a seat for the account and its delete take turns: the delete counts a row
+   * inserted first, and an insert behind the delete finds the account gone. It also waits for and
+   * blocks the member's lock, so it keeps that lock's order with a refresh.
+   */
+  async memberForDelete(userId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+  }
+
+  /**
    * The active root admins' rows, `FOR NO KEY UPDATE`, in id order; answers their ids (#2474).
    * Every write that can take a root admin out of ACTIVE or out of the role takes it first, so
    * two such writes never deadlock and the second waits for the first to commit. Postgres then
@@ -151,14 +162,17 @@ export class RowLocks {
    * holds the league `FOR UPDATE` and then its teams, and a team's delete holds the team, so either
    * the unit waits for the delete or the delete for the unit, never each for the other. A key share
    * conflicts with nothing but `FOR UPDATE`, so the unit waits for no other writer of those rows.
-   * Answers whether the league is there: false when a delete took it first.
+   * Answers whether the league is there (false when a delete took it first), and which of the
+   * given teams are gone: deleted before, or by a delete this waited for (#3592).
    */
-  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<boolean> {
+  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<LeagueAndTeamsHeld> {
     const league = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR KEY SHARE`;
-    if (squadIds.length > 0) {
-      await this.held().$queryRaw`SELECT id FROM "squads" WHERE id = ANY(${[...squadIds]}::uuid[]) ORDER BY id FOR KEY SHARE`;
-    }
-    return league.length > 0;
+    if (league.length === 0) return { league: false };
+    const asked = [...new Set(squadIds)];
+    if (asked.length === 0) return { league: true, goneSquadIds: [] };
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "squads" WHERE id = ANY(${asked}::uuid[]) ORDER BY id FOR KEY SHARE`;
+    const present = new Set(locked.map((row) => row.id));
+    return { league: true, goneSquadIds: asked.filter((id) => !present.has(id)) };
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
@@ -329,3 +343,6 @@ export class RowLocks {
     await this.held().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
   }
 }
+/** `RowLocks.leagueAndTeams`'s answer: whether the league is there and, when it is, the asked-for teams that are not. */
+export type LeagueAndTeamsHeld = { league: false } | { league: true; goneSquadIds: readonly string[] };
+

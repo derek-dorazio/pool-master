@@ -590,9 +590,8 @@ see:
 
 1. **The rows a review holds.** Every row whose Check says `Review holds it, because …` or
    `Pending: …` is this lens's to read: one question or two behind a method's cases; a reader of
-   whether entries or picks are closed that reads a start in place of the lock; and, while their
-   checks are pending, a write reachable from a GET, a call that leaves the process inside a unit
-   of work, and Prisma outside the adapters.
+   whether entries or picks are closed that reads a start in place of the lock; and a new adapter
+   that leaves the process (item 7).
 2. **The checks' blind spots.** A `where` passed in from another file, or a write's `data` built
    elsewhere, is read as given by the query-case, due-read and guarded-status checks; a call that
    passes an object it did not write out counts as sending every input to the caller check; a
@@ -614,3 +613,7 @@ see:
    a relation? List what points at them and each relation's `onDelete`, and for a new relation
    every writer that deletes its parent, against `rules/model-change-rules.md` *What A Delete
    Takes With It*.
+7. **A new way out of the process.** A new adapter that leaves the process (a vendor's API, a mail
+   or storage service) wraps its one transport call in `leavingTheProcess`, which refuses it inside
+   a unit of work (`rules/architecture-rules.md` §5 *What shares a transaction*); one that calls out
+   unwrapped is a finding.

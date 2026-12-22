@@ -11,6 +11,6 @@
   "include": ["*.ts", "display-strings/**/*", "generated/**/*"],
   // The config is build tooling (`tsconfig.node.json` checks it). The query options and the form
   // schemas are the web app's alone: leaving them out keeps React's query library and the
-  // generated zod definitions out of the API's build.
-  "exclude": ["openapi-ts.config.ts", "generated/hey-api/@tanstack/**/*", "generated/hey-api/zod.gen.ts", "dist"]
+  // generated zod definitions (and `error-details.ts`, which reads them) out of the API's build.
+  "exclude": ["openapi-ts.config.ts", "generated/hey-api/@tanstack/**/*", "generated/hey-api/zod.gen.ts", "error-details.ts", "dist"]
 }

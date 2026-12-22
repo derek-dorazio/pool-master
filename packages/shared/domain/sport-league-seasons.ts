@@ -321,7 +321,9 @@ export function testEventSlotRefusal(
  * An event's dates from the Season slots it covers (#2004): the earliest slot start and the latest
  * slot end with its precision (#3570, by `latestStart`), the end null while any slot has none. Null
  * when no slot has a start yet, and for an event with no slots (golf, racing and tennis until slice
- * 12), which keeps the feed's dates.
+ * 12), which keeps the feed's dates. The latest end compares instants as stored, so a timed end late
+ * on day D counts as later than a day-only end on D (held at 00:00 UTC of D), though the day-only
+ * end is read as the end of D.
  */
 export function eventDatesFromSlots(
   slots: ReadonlyArray<Pick<SportLeagueSeasonSlot, 'startsAt' | 'endsAt' | 'endsAtPrecision'>>,

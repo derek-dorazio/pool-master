@@ -142,7 +142,8 @@ export interface SportLeagueRepository {
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
-   * Ordered by name.
+   * In the platform's sport league order: the sport's display order, then the league's own
+   * (unordered ones after), then name (#3140, #3222). Template reads list leagues in the same order.
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
@@ -1017,6 +1018,12 @@ export interface SportLeagueOverviewLeague {
   syncProviderCode: ProviderCode | null;
   /** That provider's name (#1999). */
   syncProviderName: string | null;
+  /** The provider mapping each synced kind reads (#3288), as `syncProviderOf` takes them. */
+  syncProviders: SportLeagueSyncKindProvider[];
+  /** Whether its roster sync runs, by the condition its Syncs card reads (#3478). */
+  syncsRoster: boolean;
+  /** Whether its box score sync runs, by the condition its Syncs card reads (#3478). */
+  readsBoxScores: boolean;
   isActive: boolean;
 }
 
@@ -1047,6 +1054,7 @@ export interface SportLeagueHeldEvent {
 
 /** Everything the overview is computed from, read in a fixed number of grouped queries. */
 export interface SportLeagueOverviewFacts {
+  /** In the platform's sport league order (#3222): the overview lists them as read. */
   leagues: SportLeagueOverviewLeague[];
   /** The sport leagues with any sync run kept: one with none has not synced yet. */
   leaguesWithSyncRuns: Set<string>;
@@ -1060,9 +1068,10 @@ export interface SportLeagueOverviewFacts {
   /**
    * Each sport league's next start (#2977): the earliest start among its Season slots still to
    * come, a synced slot SCHEDULED whose posted start is after `now` and a test slot by its event
-   * not yet started and not cancelled; absent when none.
+   * not yet started and not cancelled; absent when none. With its precision (#3599): a day-only
+   * start is its day's 00:00 UTC, never a time.
    */
-  nextEventStarts: Map<string, Date>;
+  nextEventStarts: Map<string, StartWithPrecision>;
   /**
    * Each sport league's OPEN sync findings, per severity (#1999); a league with none has no entry.
    * A failed sync whose run is kept is left out, since the Sync chip lists it with its run.
@@ -1840,15 +1849,17 @@ export interface ClutchCardOfferingReader {
   /**
    * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
    * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
-   * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
-   * edit, and then reads the league as the edit left it.
+   * (`UNFINISHED_CONTEST_STATUSES`), the first `STRANDED_CLUTCH_CARDS_NAMED` by name with how many
+   * there are. A player-pick contest being created waits for the edit, and then reads the league as
+   * the edit left it.
    */
-  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContests>;
   /**
-   * The same contests read with no hold (#3536): for a preview, which writes nothing. A change that
-   * writes holds the league first (`holdUnfinishedPlayerPickContests`).
+   * The same contests of the leagues asked about, read with no hold (#3536): for a preview, which
+   * writes nothing, and for a refusal once its leagues are held. A change that writes holds the
+   * league first (`holdUnfinishedPlayerPickContests`).
    */
-  findUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  findUnfinishedPlayerPickContests(sportLeagueIds: readonly string[]): Promise<UnfinishedPlayerPickContests>;
   /**
    * A sync change's hold on the player stats flag of the provider it moves the box scores sync to
    * (#3536): the provider's row `FOR SHARE`, taken before the sport league's
@@ -1860,20 +1871,30 @@ export interface ClutchCardOfferingReader {
    * Turning a provider's player stats off (#3536): holds the provider's row `FOR NO KEY UPDATE`,
    * then the row of each sport league whose box scores sync reads one of its provider leagues, in
    * id order (`architecture-rules.md` §5), then answers each such league, as the Clutch Card offer
-   * judges it, with its player-pick contests not yet finished.
+   * judges it, with how many player-pick contests it has not yet finished.
    */
   holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]>;
 }
 
-/** A sport league whose box scores sync reads a provider, with its unfinished player-pick contests (#3536). */
+/** A sport league whose box scores sync reads a provider, with how many player-pick contests it has not yet finished (#3536). */
 export interface StatsReadingLeague extends ClutchCardLeague {
   id: string;
   name: string;
-  unfinished: UnfinishedPlayerPickContest[];
+  unfinishedCount: number;
 }
 
-/** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */
+/**
+ * Player-pick contests not yet finished (#3557): the first `STRANDED_CLUTCH_CARDS_NAMED` by name,
+ * and how many there are in all.
+ */
+export interface UnfinishedPlayerPickContests {
+  contests: UnfinishedPlayerPickContest[];
+  total: number;
+}
+
 export interface UnfinishedPlayerPickContest {
   id: string;
   name: string;
+  sportLeagueId: string;
+  sportLeagueName: string;
 }

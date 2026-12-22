@@ -1,5 +1,6 @@
 import type { UnitOfWork } from '@poolmaster/shared/db';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { viaJobHandler, type AsyncTestEntryPoint } from './in-memory-background-jobs';
 import { asPrismaClient } from './prisma-double';
 
@@ -35,3 +36,21 @@ export function withUnitOfWork<T extends object>(double: T): T & { $transaction:
  * app's client (#3005): for a unit test whose adapters stand over a Prisma double.
  */
 export const viaJobUnitOfWork: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(asPrismaClient(withUnitOfWork({})), work, JOB_UNIT_OF_WORK));
+
+/**
+ * Runs `work` inside a unit of work open over a Prisma double, as a write route or a job would
+ * have it: for a unit test of code that must refuse to run inside one (a call that leaves the
+ * process, #3005).
+ */
+export function insideUnitOfWork<T>(work: () => Promise<T>): Promise<T> {
+  return unitOfWork(asPrismaClient(withUnitOfWork({})), work, JOB_UNIT_OF_WORK);
+}
+
+/**
+ * The write routes' unit of work as the app builds it, over a Prisma double: for a unit test of a
+ * service that opens its own unit of work after a call that leaves the process (#3005), so the test
+ * can tell, with `inUnitOfWork`, which of its steps ran inside it.
+ */
+export function routeUnitOfWorkOverADouble(): UnitOfWork {
+  return new PrismaUnitOfWork(asPrismaClient(withUnitOfWork({})), ROUTE_UNIT_OF_WORK);
+}

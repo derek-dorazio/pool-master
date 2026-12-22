@@ -3443,6 +3443,36 @@
       "key": "ContestReopenedEmailData",
       "now": 0,
       "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listChampionshipYears",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listCupSeasons",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ChampionshipYearListResponse",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CupSeasonListResponse",
+      "now": 0,
+      "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "compareSportLeagues",
+      "now": 0,
+      "reason": "retired by #3222"
     }
   ]
 }
