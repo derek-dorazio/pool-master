@@ -63,10 +63,13 @@ export TF_VAR_balldontlie_api_key="$(aws secretsmanager get-secret-value --regio
 export TF_VAR_balldontlie_webhook_secret="$(aws secretsmanager get-secret-value --region us-east-2 \
   --secret-id poolmaster-qa-balldontlie-webhook-secret --query SecretString --output text)"
 
-# 3e. The first root admin core-api makes on a database with none: reuse the stored one, or on
-#     the first apply that creates it, the root admin's sign-in (QA's is the e2e admin's)
+# 3e. The first root admin core-api makes on a database with none. Run ONE of these two.
+#     Every apply after the first: reuse the stored password
 export TF_VAR_first_root_admin_password="$(aws secretsmanager get-secret-value --region us-east-2 \
   --secret-id poolmaster-qa-first-root-admin-password --query SecretString --output text)"
+#     The first apply, which creates that secret: paste the value of the POOLMASTER_E2E_ADMIN_PASSWORD
+#     repository secret at the prompt (nothing is shown), so the post-deploy smoke can sign in
+read -rs -p "First root admin password: " TF_VAR_first_root_admin_password && echo && export TF_VAR_first_root_admin_password
 
 # 4. Plan into a file, and read it
 terraform plan -var-file=envs/qa.tfvars -out=qa.plan
@@ -110,6 +113,24 @@ secret exists yet, so that apply creates both. Generate `jwt_secret` with
 `openssl rand -base64 48 | tr -d '\n'`, choose `db_password`, export both as `TF_VAR_*`,
 and store them in the owner's password manager before applying. Every later apply reuses
 them.
+
+- **`first_root_admin_password`** (the `FIRST_ROOT_ADMIN_PASSWORD` setting) — required. Once
+  `poolmaster-<env>-first-root-admin-password` exists, every hand-over reads it back (step 3e,
+  first command). The first apply that adds it uses step 3e's second command instead: for QA,
+  the value of the `POOLMASTER_E2E_ADMIN_PASSWORD` repository secret, so the post-deploy smoke
+  signs in as the admin the API makes. It must pass sign-up's password rule, or core-api refuses
+  to start. The API reads it only on a database with no root admin, and never changes an
+  existing account with it.
+- **`first_root_admin_email`, `first_root_admin_username`** — not secrets, but required with
+  no default, and kept in the owner's git-ignored `envs/<env>.tfvars`. Before QA's first apply
+  with them, add these two lines there. The username is the value of the
+  `POOLMASTER_E2E_ADMIN_IDENTIFIER` repository secret, and the email is an address of the
+  owner's choosing that no other account uses:
+
+  ```hcl
+  first_root_admin_username = "<the POOLMASTER_E2E_ADMIN_IDENTIFIER value>"
+  first_root_admin_email    = "<an address no other account uses>"
+  ```
 
 If `terraform plan` stops to prompt for a variable, a secret is missing: cancel with
 Ctrl-C, never type a new value at the prompt.

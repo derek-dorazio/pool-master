@@ -67,6 +67,16 @@ describe('the first root admin, made at start (#3293)', () => {
     await expect(getPrisma().user.count({ where: { email: second.email } })).resolves.toBe(0);
   });
 
+  it('makes exactly one root admin when two tasks start at once on a platform with none, and both start', async () => {
+    const admin = signIn();
+
+    const outcomes = await Promise.all([starting().start(admin), starting().start(admin)]);
+
+    expect(outcomes.filter(Boolean)).toHaveLength(1);
+    expect(outcomes).toHaveLength(2);
+    await expect(getPrisma().user.count({ where: { isRootAdmin: true, status: 'ACTIVE' } })).resolves.toBe(1);
+  });
+
   it('makes none and starts where a root admin exists and no sign-in is set', async () => {
     await createTestUser({ isRootAdmin: true });
     await expect(starting().start(null)).resolves.toBe(false);
@@ -100,6 +110,32 @@ describe('the first root admin\'s settings (#3293)', () => {
     expect(readFirstRootAdmin(env({}))).toBeNull();
     expect(readFirstRootAdmin(env({ FIRST_ROOT_ADMIN_EMAIL: ' a@b.test ', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value' })))
       .toEqual({ email: 'a@b.test', username: 'admin', password: 'secret value' });
+  });
+
+  it.each([
+    ['a password shorter than sign-up allows', { FIRST_ROOT_ADMIN_PASSWORD: 'short7!' }, 'FIRST_ROOT_ADMIN_PASSWORD'],
+    ['a username with a space', { FIRST_ROOT_ADMIN_USERNAME: 'qzx vwj' }, 'FIRST_ROOT_ADMIN_USERNAME'],
+    ['a username shorter than sign-up allows', { FIRST_ROOT_ADMIN_USERNAME: 'qz' }, 'FIRST_ROOT_ADMIN_USERNAME'],
+    ['an email that is not an email', { FIRST_ROOT_ADMIN_EMAIL: 'not-an-email' }, 'FIRST_ROOT_ADMIN_EMAIL'],
+  ])('refuse %s, as sign-up does, naming the setting and never its value', (_case, broken, setting) => {
+    const values = { FIRST_ROOT_ADMIN_EMAIL: 'a@b.test', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value', ...broken };
+    const refusal = (() => {
+      try {
+        readFirstRootAdmin(env(values));
+        return null;
+      } catch (error: unknown) {
+        return error;
+      }
+    })();
+    if (!(refusal instanceof Error)) throw new Error('Expected the sign-in to be refused');
+    expect(refusal.message).toContain('breaks the rules every account\'s does');
+    expect(refusal.message).toContain(setting);
+    for (const value of Object.values(broken)) expect(refusal.message).not.toContain(value);
+  });
+
+  it('read the sign-in as sign-up would store it: the email trimmed and lower-cased', () => {
+    expect(readFirstRootAdmin(env({ FIRST_ROOT_ADMIN_EMAIL: ' Admin@B.Test ', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value' })))
+      .toEqual({ email: 'admin@b.test', username: 'admin', password: 'secret value' });
   });
 
   it('refuse a sign-in set in part, naming the missing settings and no value', () => {

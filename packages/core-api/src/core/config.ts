@@ -25,6 +25,7 @@
  */
 
 import { BlockList, isIP } from 'node:net';
+import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from '@poolmaster/shared/dto/common.dto';
 
 export class JwtSecretMissingError extends Error {
   constructor() {
@@ -85,7 +86,21 @@ export function readFirstRootAdmin(env: NodeJS.ProcessEnv = process.env): FirstR
   const missing = Object.entries({ email, username, password }).filter(([, value]) => value.length === 0).map(([key]) => FIRST_ROOT_ADMIN_ENV[key as keyof FirstRootAdmin]);
   if (missing.length === 3) return null;
   if (missing.length > 0) throw new Error(`The first root admin is set only in part: ${missing.join(', ')} is not set.`);
-  return { email, username, password };
+  // The rules sign-up applies to every account, so the first root admin is one sign-up would take.
+  // A refusal names the setting and the rule broken, never the value.
+  const parsed = {
+    email: EmailInputSchema.safeParse(email),
+    username: UsernameInputSchema.safeParse(username),
+    password: NewPasswordInputSchema.safeParse(password),
+  };
+  const broken = (Object.keys(parsed) as (keyof FirstRootAdmin)[]).flatMap((key) => {
+    const result = parsed[key];
+    return result.success ? [] : [`${FIRST_ROOT_ADMIN_ENV[key]} ${result.error.issues.map((issue) => issue.message).join('; ')}`];
+  });
+  if (!parsed.email.success || !parsed.username.success || !parsed.password.success) {
+    throw new Error(`The first root admin's sign-in breaks the rules every account's does: ${broken.join('. ')}.`);
+  }
+  return { email: parsed.email.data, username: parsed.username.data, password: parsed.password.data };
 }
 
 // ---------------------------------------------------------------------------
