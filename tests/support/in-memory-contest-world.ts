@@ -49,7 +49,7 @@ import type {
   SquadMembership,
   User,
 } from '@poolmaster/shared/domain';
-import {
+import { LeagueStatus, isActiveLeague,
   entrySlotIdsOf,
   hasSportEventStarted,
   ContestEntryStatus,
@@ -296,7 +296,7 @@ export class InMemoryContestWorld {
     const contest: Contest = {
       id: this.nextId('contest'),
       leagueId,
-      leagueIsActive: this.leagues.get(leagueId)?.isActive ?? true,
+      leagueStatus: this.leagues.get(leagueId)?.status ?? LeagueStatus.ACTIVE,
       name: 'Masters Pool',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -719,6 +719,8 @@ export class InMemoryContestWorld {
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
           && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
+      // A lock: one process has no other writer to wait for.
+      lockEnteredTeams: async () => undefined,
       create: async (input, limits) => {
         // The adapter answers squadGone for a team deleted before it took the team's row (#3532).
         if (!this.squads.has(input.squadId)) return { status: 'squadGone' };
@@ -758,7 +760,7 @@ export class InMemoryContestWorld {
         this.entries.set(entry.id, entry);
         return { status: 'created', entry };
       },
-      update: async (id, updates) => {
+      edit: async (id, updates) => {
         const existing = this.entries.get(id);
         if (!existing) throw new Error(`Record to update not found: entry ${id}`);
         if (updates.name !== undefined && this.entryNameTaken(existing.contestId, existing.squadId, updates.name, id)) throw await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME);
@@ -891,7 +893,7 @@ export class InMemoryContestWorld {
     return fakeLeagueRepo({
       findById: async (id) => this.leagues.get(id) ?? null,
       findByIds: async (ids) => ids.flatMap((id) => this.leagues.get(id) ?? []),
-      findActive: async () => [...this.leagues.values()].filter((league) => league.isActive),
+      findActive: async () => [...this.leagues.values()].filter(isActiveLeague),
     });
   }
 

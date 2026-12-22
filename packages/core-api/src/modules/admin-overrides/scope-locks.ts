@@ -1,0 +1,77 @@
+/**
+ * The one lock a root admin's action on an override and the feed's write of the same fact share
+ * (#3501; rules/domain-model-conventions-rules.md §17 item 4): the lock of the scope the fact's feed
+ * writer works in, named once per fact in the fact policy table (`lockScope`). A root admin's entry
+ * or action takes it before it reads the fact; a feed's write step reads its standing overrides
+ * under it, in the unit of work that writes. So neither comes between the other's read and its
+ * write, and the feed never writes over an entry it did not see.
+ *
+ * It is the first lock in any unit of work that takes it (`architecture-rules.md` §5, the lock
+ * order): a route behind a sync's write step waits at most its lock timeout (#3071).
+ */
+import { isDeepStrictEqual } from 'node:util';
+import type { AdminOverrideRepository } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope, type AdminOverrideFact, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from './fact-policies';
+
+/** The brand of a taken lock: only this module holds the key, so no other code can make one. */
+const TAKEN: unique symbol = Symbol('admin override scope lock taken');
+
+/**
+ * Proof that a unit of work holds a scope's lock for these facts (#3501): what an admin's entry
+ * hands the recorder of its override, so an entry that forgot the lock does not compile.
+ */
+export interface AdminOverrideScopeLock {
+  readonly [TAKEN]: true;
+  readonly scope: AdminOverrideScope;
+  readonly facts: readonly AdminOverrideFact[];
+}
+
+/** Where a fact's value is, as much as its scope is found by: the event, for every scope today. */
+export interface AdminOverrideScopeAt {
+  sportEventId: string;
+}
+
+/** Each kind of scope, built from where the fact is: a new kind does not compile without one. */
+const SCOPE_OF: { readonly [Scope in AdminOverrideLockScope]: (at: AdminOverrideScopeAt) => AdminOverrideScope } = {
+  [AdminOverrideLockScope.SPORT_EVENT]: ({ sportEventId }) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId }),
+};
+
+/** The scope whose lock a fact at this place takes. */
+function adminOverrideScopeOf(fact: AdminOverrideFact, at: AdminOverrideScopeAt): AdminOverrideScope {
+  return SCOPE_OF[ADMIN_OVERRIDE_FACT_POLICIES[fact].lockScope](at);
+}
+
+/** The one scope these facts at one place share; a write step of facts in different scopes is a mistake, and throws. */
+function sharedScopeOf(facts: readonly AdminOverrideFact[], at: AdminOverrideScopeAt): AdminOverrideScope {
+  const [scope, ...others] = facts.map((fact) => adminOverrideScopeOf(fact, at));
+  if (scope === undefined || others.some((other) => !isDeepStrictEqual(other, scope))) throw new Error(`A write step's facts (${facts.join(', ')}) do not share one lock scope.`);
+  return scope;
+}
+
+/**
+ * The standing overrides of these facts in the scope they share, read under its lock (#3501): the
+ * one read a feed's write step makes, in the unit of work that then writes the values and closes
+ * or flags the overrides. With no unit of work open it throws (`RowLocks`), as a lock taken there would be released at once.
+ */
+export function standingOverridesToWrite(
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>,
+  facts: readonly AdminOverrideFact[],
+  at: AdminOverrideScopeAt,
+): Promise<StandingAdminOverride[]> {
+  return overrides.standingOverridesToWrite(sharedScopeOf(facts, at), facts);
+}
+
+/**
+ * Takes the lock of the scope these facts at one place share (#3501), before a root admin's entry
+ * or action reads them, and answers the proof of it. With no unit of work open it throws (`RowLocks`).
+ */
+export async function lockScopeOfFacts(
+  overrides: Pick<AdminOverrideRepository, 'lockScope'>,
+  facts: readonly AdminOverrideFact[],
+  at: AdminOverrideScopeAt,
+): Promise<AdminOverrideScopeLock> {
+  const scope = sharedScopeOf(facts, at);
+  await overrides.lockScope(scope);
+  return { [TAKEN]: true, scope, facts: [...facts] };
+}

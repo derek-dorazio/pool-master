@@ -14,6 +14,7 @@ export const JOB_STATUS_TONES: Record<BackgroundJobStatus, StatusBadgeProps['ton
   [BackgroundJobStatus.RUNNING]: 'info',
   [BackgroundJobStatus.SUCCEEDED]: 'success',
   [BackgroundJobStatus.FAILED]: 'failed',
+  [BackgroundJobStatus.CLOSED]: 'neutral',
 };
 
 /** Who started it, in words: the trigger, and for an admin or a commissioner their name. */

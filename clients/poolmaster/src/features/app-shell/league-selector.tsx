@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { LeagueStatus } from '@poolmaster/contract';
 import { ChevronDown, LogIn } from "lucide-react";
 import type { LeagueDto } from '@/lib/api';
 import { getLogger } from "@/lib/logger";
@@ -112,11 +113,11 @@ export function LeagueSelector({
               </span>
               <DropdownMenuItemText
                 detail={
-                  league.isActive
+                  league.status === LeagueStatus.ACTIVE
                     ? [league.leagueCode, isCommissioner ? displayString('page.appShell.leagueSelectorCommissioner') : null].filter(Boolean).join(" · ")
                     : displayString('page.appShell.leagueSelectorNotCurrentlyActive')
                 }
-                isMuted={!league.isActive}
+                isMuted={league.status !== LeagueStatus.ACTIVE}
                 name={league.name}
               />
               {isCurrent ? <DropdownMenuCheck /> : null}

@@ -45,6 +45,8 @@ export const ActivityJobDtoSchema = z.object({
   result: JsonObjectSchema.nullable().describe('What its handler reported it did, once SUCCEEDED; null when it reported nothing. An events sync reports its created, updated and skipped counts and its run.'),
   syncRunIds: z.array(z.uuid()).describe('The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts.'),
   canRetry: z.boolean().describe('Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again.'),
+  canClose: z.boolean().describe('Whether a root admin may close it without running it again with closeActivityJob (#3309): true for a FAILED job.'),
+  closedAt: DateTimeSchema.nullable().describe('When a root admin CLOSED it; null unless CLOSED.'),
 }).describe('One background job on the Activity grid.');
 export type ActivityJobDto = z.infer<typeof ActivityJobDtoSchema>;
 

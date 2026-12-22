@@ -16,7 +16,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import {
+import { isActiveLeague,
   EmailSubjectKind,
   formatPersonName,
   assertNever,
@@ -536,7 +536,7 @@ export class SquadOwnerInvitationService {
   /** An inactive league is read-only, so it neither issues nor honours owner invitations. */
   private async requireActiveLeague(leagueId: string) {
     const league = await this.leagues.findById(leagueId);
-    if (league && !league.isActive) {
+    if (league && !isActiveLeague(league)) {
       throw new SquadOwnerInvitationOperationError(
         'This league is inactive. Reactivate it before inviting or adding co-owners.',
         'LEAGUE_INACTIVE',

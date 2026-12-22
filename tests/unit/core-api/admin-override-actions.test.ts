@@ -18,6 +18,8 @@ import {
   Sport,
   SportEventParticipantStatus,
   type StartWithPrecision,
+  type AdminOverrideScope,
+  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -79,6 +81,9 @@ const DUE = new Date('2027-01-12T12:30:00Z');
 /** The actions over one stored override, with what each collaborator was asked. */
 function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[] } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
+  // Each scope lock taken, with how many overrides had been read when it was: an action reads its fact under the lock.
+  const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
+  let overrideReads = 0;
   const access = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value, Fact>['syncKinds']): AdminOverrideFactAccess<Value, Fact> => ({
     read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
     settledSlotsOf: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.settled === undefined ? null : SETTLED_SLOT] as const))),
@@ -98,7 +103,8 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   });
   const actions = new AdminOverrideActions({
     overrides: {
-      find: () => Promise.resolve(override),
+      find: () => { overrideReads += 1; return Promise.resolve(override); },
+      lockScope: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); },
       standingOverrides: () => Promise.resolve(state.listed ?? []),
       open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
       keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
@@ -126,7 +132,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     },
     now: () => AT,
   });
-  return { actions, calls };
+  return { actions, calls, locked, overrideReads: () => overrideReads };
 }
 const ADMIN = { userId: 'admin-2', email: 'admin@example.test' };
 const stored = (...scores: number[]) => PERIODS.toStored(quarters(...scores));
@@ -268,6 +274,27 @@ describe('AdminOverrideActions', () => {
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);
     expect(Object.values(placed).map(({ fact, where }) => [fact, where.subject])).toEqual(Object.values(AdminOverrideFact).map((fact) => [fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]]));
+  });
+
+  it.each([
+    ['removing', (actions: AdminOverrideActions) => actions.remove('override-1', ADMIN), record({ kind: AdminOverrideKind.FILL })],
+    ['keeping', (actions: AdminOverrideActions) => actions.keep('override-1', { userId: 'admin-2', note: 'Checked the box score' }), record({ heldFeedValue: stored(3), heldFeedValueAt: AT })],
+  ] as const)('takes the override\'s event lock once, before %s reads the override it decides on (#3501), so a feed\'s write step of the event cannot come between', async (_action, act, override) => {
+    const { actions, locked, overrideReads } = setup(override, { periods: quarters(7), openFinding: true });
+
+    await act(actions);
+
+    // Read once to find its event, locked, then read again under the lock: what the action decides on.
+    expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }, readsBefore: 1 }]);
+    expect(overrideReads()).toBe(2);
+  });
+
+  it('takes no lock for a read of an override and the actions it offers', async () => {
+    const { actions, locked } = setup(record(), { periods: quarters(7) });
+
+    await actions.get('override-1');
+
+    expect(locked).toEqual([]);
   });
 
   it('removes a fill on a settled result with the automatic Re-settle it reaches, and answers the Re-settle the clearing left waiting, read after the write', async () => {

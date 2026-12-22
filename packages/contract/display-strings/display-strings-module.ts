@@ -140,6 +140,7 @@ export type SharedEnums = {
   TeamIconKey: Enums.TeamIconKey;
   SquadMembershipStatus: Enums.SquadMembershipStatus;
   SquadStatus: Enums.SquadStatus;
+  LeagueStatus: Enums.LeagueStatus;
   SquadOwnerInvitationStatus: Enums.SquadOwnerInvitationStatus;
   InviteType: Enums.InviteType;
   InvitationStatus: Enums.InvitationStatus;
@@ -167,6 +168,9 @@ export type SharedEnums = {
   BackgroundJobType: Enums.BackgroundJobType;
   BackgroundJobKind: Enums.BackgroundJobKind;
   BackgroundJobStatus: Enums.BackgroundJobStatus;
+  BackgroundJobFinalFailure: Enums.BackgroundJobFinalFailure;
+  BackgroundJobSubjectKind: Enums.BackgroundJobSubjectKind;
+  FindingsRowSource: Enums.FindingsRowSource;
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;

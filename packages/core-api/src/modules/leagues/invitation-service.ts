@@ -21,7 +21,7 @@ import type {
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
-import {
+import { isActiveLeague,
   EmailSubjectKind,
   assertNever,
   formatPersonName,
@@ -312,7 +312,7 @@ export class InvitationService {
 
   /** An inactive league is read-only, so it neither issues nor honours invitations. */
   private requireActiveLeague(league: League, operation: string): void {
-    if (league.isActive) {
+    if (isActiveLeague(league)) {
       return;
     }
     this.logger?.warn({

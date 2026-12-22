@@ -226,9 +226,9 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
 
   it('fails the job when a failed feed\'s run could not be marked FAILED, so its retry marks the run interrupted (#1445)', async () => {
     const runs = inMemorySyncRuns();
-    const update = expectDefined(runs.update.getMockImplementation());
+    const update = expectDefined(runs.move.getMockImplementation());
     let refuseFailedWrite = true;
-    runs.update.mockImplementation((id, change) => {
+    runs.move.mockImplementation((id, change) => {
       if (change.move.to === ProviderSyncRunStatus.FAILED && refuseFailedWrite) {
         refuseFailedWrite = false;
         return Promise.reject(new Error('connection reset'));

@@ -7,7 +7,7 @@ import type {
   SquadOwnerInvitationRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -152,7 +152,7 @@ function createLeagues() {
       id: 'league-1',
       leagueCode: 'BIGDAWGS',
       name: 'Big Dawgs',
-      isActive: true,
+      status: LeagueStatus.ACTIVE,
     }),
   });
 }

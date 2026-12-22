@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { ContestStatus, LeaguePaymentKind, type Contest } from '@poolmaster/shared/domain';
+import { isActiveLeague, ContestStatus, LeaguePaymentKind, type Contest } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
@@ -55,7 +55,7 @@ export class ContestExpansionService {
     logger.debug({ action: 'contestExpansion.expand.enter', data: { leagueId, contestId, entriesPerContest } }, 'Expanding contest');
     const contest = await this.requireContest(leagueId, contestId);
     const league = await this.deps.leagues.findById(contest.leagueId);
-    if (!league?.isActive) {
+    if (!league || !isActiveLeague(league)) {
       logger.warn({ action: 'contestExpansion.expand.readOnlyInactive', data: { leagueId, contestId } }, 'Refused expansion in an inactive league');
       throw new ContestExpansionError(
         'Inactive leagues are read-only outside lifecycle actions',

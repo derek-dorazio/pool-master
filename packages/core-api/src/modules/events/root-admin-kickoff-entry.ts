@@ -24,7 +24,7 @@ export interface RootAdminKickoffEntryDeps extends GameKickoffWriterDeps {
   sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
-  entries: Pick<AdminOverrideEntries, 'record'>;
+  entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -43,6 +43,8 @@ export class RootAdminKickoffEntry {
     const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
     if (isTest === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     if (isTest) throw new SportEventError(`Sport event ${sportEventId} is a test event: set its kickoffs in its bracket.`, 'GAME_KICKOFF_TEST_EVENT', 409);
+    // The event's lock first, before the kickoff is read (#3501): the field sync's write waits for the entry, or the entry for it.
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId });
     const matches = await this.deps.matches.findBySportEvent(sportEventId);
     const match = matches.find((each) => each.games.some((game) => game.id === gameId));
     const game = match?.games.find((each) => each.id === gameId);
@@ -55,7 +57,7 @@ export class RootAdminKickoffEntry {
 
     const at = this.deps.now();
     await writeAdminGameKickoff(this.deps, { sportEventId, match, game }, entered, source, at);
-    const override = await this.deps.entries.record(subject, decision, source, at);
+    const override = await this.deps.entries.record(lock, subject, decision, source, at);
     this.deps.logger?.info({ sportEventId, gameId, adminOverrideId: override.id, kind: override.kind }, 'A root admin entered a synced Game\'s kickoff; the sync keeps it until the feed sends a timed one');
     return this.deps.matches.findBySportEvent(sportEventId);
   }

@@ -7,7 +7,8 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters } from '../helpers';
+import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { selectSyncProvider, SYNCED_PROVIDER_CODE, syncLeagueTo } from '../../support/league-sync';
@@ -24,7 +25,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { dateOnly, timed } from '../../support/timed-starts';
 import { dateSyncedSlot } from '../../support/test-slots';
-import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 import { FED_FACTS } from '../../support/fed-facts';
@@ -385,7 +385,7 @@ describe('Provider game slate (#1728)', () => {
       await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { isActive: true } });
       const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: KICKOFF, endsAt: new Date(KICKOFF.getTime() + 4 * HOUR) });
-      const watch = new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(getAppPrisma()), overrides: new PrismaAdminOverrideRepository(getAppPrisma()), now: () => new Date(KICKOFF.getTime() - HOUR) });
+      const watch = new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(getAppPrisma()), overrides: integrationAdapters().adminOverrides, now: () => new Date(KICKOFF.getTime() - HOUR) });
 
       expect((await enter(entered)).statusCode).toBe(200);
 
@@ -394,6 +394,20 @@ describe('Provider game slate (#1728)', () => {
       await expect(getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameOne.id }, select: { note: true, enteredByUserId: true, fact: true } }))
         .resolves.toEqual({ note: 'The league published it.', enteredByUserId: admin.user.id, fact: 'GAME_KICKOFF' });
       expect((await watch.list()).slots.flatMap((slot) => slot.games).find((row) => row.id === gameOne.id)).toMatchObject({ kickoffOverrideId: expect.any(String), kickoff: entered });
+    });
+
+    // An admin's entry and the feed's write of the same event never interleave (#3501): each takes
+    // the event's lock first, so while another connection holds it, each waits, then finishes; the
+    // slate then reads the fill it waited for and keeps its kickoff.
+    it('waits for the event\'s lock with both a kickoff entry and the slate\'s write, each finishing once the lock is released, the slate keeping the fill', async () => {
+      const { event, untimed, sync, enter, overrides, kickoff } = await untimedWeek();
+
+      const response = await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), event.id), () => enter(entered));
+      expect(response.statusCode).toBe(200);
+
+      await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), event.id), () => sync([untimed]));
+      expect(await kickoff()).toBe(entered.toISOString());
+      expect(await overrides()).toEqual([['FILL', 'OPEN', null, null]]);
     });
 
     it('refuses an entry with no note, one for a Game not in the event with 404, and the kickoff the Game already has with 409, writing no override', async () => {
@@ -1150,7 +1164,7 @@ describe('Provider game slate (#1728)', () => {
       const rowOf = async (seed: number) => (await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, participantId: participantOf.get(seed) ?? '' }, select: { id: true } })).id;
       const [heldRow, freeRow] = [await rowOf(3), await rowOf(2)];
       const admin = await createTestUser({ isRootAdmin: true });
-      const override = await new PrismaAdminOverrideRepository(getAppPrisma()).open({
+      const override = await integrationAdapters().adminOverrides.open({
         subject: { fact: AdminOverrideFact.FIELD_ROW_SEED, subjectId: heldRow }, kind: 'FILL', enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The league published the seed.',
       });
       const slot = await seats.seasonSlotSeats(semifinal.id);

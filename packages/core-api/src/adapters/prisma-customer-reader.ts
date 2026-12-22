@@ -12,7 +12,7 @@ export class PrismaCustomerReader implements CustomerReader {
   async readLeagueFacts(): Promise<CustomerLeagueFacts> {
     const [leagues, commissioners, memberGroups, contestGroups] = await Promise.all([
       this.prisma.league.findMany({
-        select: { id: true, leagueCode: true, name: true, isActive: true, plan: true, planRenewsAt: true, createdAt: true },
+        select: { id: true, leagueCode: true, name: true, status: true, plan: true, planRenewsAt: true, createdAt: true },
         orderBy: [{ name: 'asc' }, { leagueCode: 'asc' }],
       }),
       // Commissioners in name order: last name, then first name, then user id so equal names

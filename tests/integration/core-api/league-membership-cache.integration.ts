@@ -29,6 +29,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests, leagueMembershipCache, eachCallAsWriteRoute,
   integrationAdapters,
+  asWriteRoute,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
@@ -270,7 +271,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
 describe('league membership cache: deleting a league', () => {
   it('forgets every member of the deleted league kept by this task\'s cache', async () => {
     const { league, commissioner } = await seedLeague();
-    await getPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
+    await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
     const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagueAndUser(league.id, commissioner.id));
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
     const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
@@ -284,7 +285,7 @@ describe('league membership cache: deleting a league', () => {
       contests: integrationAdapters().contests,
     });
 
-    await request(() => service.deleteInactiveLeague(league.id, league.leagueCode));
+    await request(() => asWriteRoute(() => service.deleteInactiveLeague(league.id, league.leagueCode)));
     const after = await request(() => memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(before?.status).toBe(LeagueMembershipStatus.ACTIVE);

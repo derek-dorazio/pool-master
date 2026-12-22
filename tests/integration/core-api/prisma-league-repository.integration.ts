@@ -7,6 +7,8 @@ import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters'
 import { cleanupTestData, getAppPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createLeague } from '../league-fixture';
 import { rowLocksOver } from '../../support/lock-code';
+import { expectDefined } from '../../support/expect-defined';
+import { LeagueStatus } from '@poolmaster/shared/domain';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -45,8 +47,39 @@ describe('PrismaLeagueRepository named changes', () => {
     const other = await createLeague('Untouched League');
     const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
-    await expect(repo.inactivate(league.id)).resolves.toMatchObject({ id: league.id, isActive: false });
-    await expect(repo.activate(league.id)).resolves.toMatchObject({ id: league.id, isActive: true });
-    await expect(repo.findById(other.league.id)).resolves.toMatchObject({ isActive: true });
+    await expect(repo.inactivate(league.id)).resolves.toMatchObject({ id: league.id, status: LeagueStatus.INACTIVE });
+    await expect(repo.activate(league.id)).resolves.toMatchObject({ id: league.id, status: LeagueStatus.ACTIVE });
+    await expect(repo.findById(other.league.id)).resolves.toMatchObject({ status: LeagueStatus.ACTIVE });
+  });
+
+  it('[leaves-others] PrismaLeagueRepository.inactivate (PrismaLeagueRepository.moveStatus) answers null and writes nothing for a league no longer ACTIVE, leaving another league as it was', async () => {
+    const { league } = await createLeague('Lost Inactivate');
+    const other = await createLeague('Untouched By Lost Inactivate');
+    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const inactivated = expectDefined(await repo.inactivate(league.id));
+
+    await expect(repo.inactivate(league.id)).resolves.toBeNull();
+
+    await expect(repo.findById(league.id)).resolves.toMatchObject({ status: LeagueStatus.INACTIVE, updatedAt: inactivated.updatedAt });
+    await expect(repo.findById(other.league.id)).resolves.toMatchObject({ status: LeagueStatus.ACTIVE });
+  });
+
+  it('[leaves-others] PrismaLeagueRepository.activate (PrismaLeagueRepository.moveStatus) answers null and writes nothing for a league no longer INACTIVE, leaving another inactive league inactive', async () => {
+    const { league } = await createLeague('Lost Activate');
+    const other = await createLeague('Untouched By Lost Activate');
+    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    await repo.inactivate(other.league.id);
+
+    await expect(repo.activate(league.id)).resolves.toBeNull();
+
+    await expect(repo.findById(league.id)).resolves.toMatchObject({ status: LeagueStatus.ACTIVE, updatedAt: league.updatedAt });
+    await expect(repo.findById(other.league.id)).resolves.toMatchObject({ status: LeagueStatus.INACTIVE });
+  });
+
+  it('creates every league ACTIVE (LEAGUE_INITIAL_STATUS)', async () => {
+    const { league } = await createLeague('Created Active');
+    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+
+    await expect(repo.findById(league.id)).resolves.toMatchObject({ status: LeagueStatus.ACTIVE });
   });
 });

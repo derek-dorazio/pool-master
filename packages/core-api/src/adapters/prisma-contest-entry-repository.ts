@@ -4,7 +4,7 @@
 
 import type {
   ContestEntryCreate,
-  ContestEntryUpdate,
+  ContestEntryEdit,
   ContestEntryCreateLimits,
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
@@ -146,6 +146,10 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     };
   }
 
+  async lockEnteredTeams(contestId: string): Promise<void> {
+    await this.locks.squadsEnteredIn(contestId);
+  }
+
   /** Refused once the contest is drawn or full, or the team is gone; waits for a draw being recorded (#644). */
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
     // A new entry's name can be one the team already gave another entry by renaming it.
@@ -195,7 +199,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     }));
   }
 
-  async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
+  async edit(id: string, updates: ContestEntryEdit): Promise<ContestEntry> {
     // A roster contest's tiebreaker is kept on the entry's one slot row (#2016), which the entry
     // slot owner writes (#3223), in the same transaction as the name.
     const update = this.prisma.contestEntry.update({

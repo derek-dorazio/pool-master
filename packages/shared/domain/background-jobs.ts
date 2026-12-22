@@ -1,4 +1,4 @@
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type JobErrorType } from '@poolmaster/contract';
+import { BackgroundJobFinalFailure, BackgroundJobKind, type BackgroundJobSubjectKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -47,6 +47,14 @@ export interface BackgroundJob {
   createdAt: Date;
   /** When it SUCCEEDED or FAILED. */
   completedAt?: Date;
+  /**
+   * What its work is about (#3309), from its typed payload through its type's definition
+   * (`BACKGROUND_JOB_SUBJECTS`): a newer success of the same type and subject replaces its failure.
+   * Unset for a type that names none.
+   */
+  subject?: BackgroundJobSubject;
+  /** When a root admin CLOSED it (#3309). */
+  closedAt?: Date;
 }
 
 /** Who started a job from a request (#1861), named as screens name a person. */
@@ -99,6 +107,14 @@ export interface BackgroundJobRequest extends BackgroundJobScope {
   dedupeKey?: string;
   /** What started it (#1861). */
   start: JobStart;
+  /** What its work is about (#3309), set by the queue from the payload; none for a type that names none. */
+  subject?: BackgroundJobSubject;
+}
+
+/** What a job's work is about (#3309): a typed reference to one thing, never a string built from it. */
+export interface BackgroundJobSubject {
+  kind: BackgroundJobSubjectKind;
+  id: string;
 }
 
 /**
@@ -228,6 +244,101 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
+ * What each job type's failure for good means (#3309): NEEDS_ADMIN when no later scheduled run does
+ * its work, so it shows on Findings until it is run again or closed (or, for a type whose definition
+ * names a subject in `BACKGROUND_JOB_SUBJECTS`, until a newer job of the same subject succeeds);
+ * NEXT_RUN_REPLACES when a named later run does the same work. Exhaustive over the type, so a new
+ * type does not compile until it says which. Findings takes its job types from here alone.
+ */
+export const BACKGROUND_JOB_FINAL_FAILURE = {
+  // The sync tick syncs the field again, and a failed sync is its own SYNC_FAILED finding.
+  [BackgroundJobType.SYNC_EVENT_FIELD]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.SYNC_EVENT_SCORES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.SYNC_LEAGUE_EVENTS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.SYNC_LEAGUE_ROSTER]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // Each email job is queued once, by the change it tells of.
+  [BackgroundJobType.CONTEST_STARTED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CONTEST_SETTLED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // A settle is queued once, by the slot or game it settles.
+  [BackgroundJobType.SETTLE_SLOT_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.SETTLE_CONTEST]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.RESETTLE_CONTEST]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.SETTLE_GAME_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // Follow-up work queued once by the write that needs it.
+  [BackgroundJobType.RELEASE_SPORT_EVENT]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.VALUE_SYNCED_FIELD]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // No other run resolves an unmapped-participant finding once its participant is mapped: only this job does.
+  [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.REFRESH_EVENT_LOCKS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.RECHECK_ALL_REMINDERS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.SCORE_GAME_PLAYERS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.CROWN_DUE_CUPS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // A sweep queues it again while its work is still owed.
+  [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // Queued once, by the void or the sync that needs it.
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  [BackgroundJobType.TELL_SETTLED_EVENT_START]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // A sweep queues it again while its work is still owed.
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The five-minute PLAN_PREVIEW_NOTICES sweep reads every league due a reminder and not yet told,
+  // so it queues the league again while the reminder is still due.
+  [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The MEMBER_JOINED_NOTICES sweep queues only yesterday's joins, so once the day has passed no
+  // later run covers a day whose email failed for good.
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // The five-minute COMMISSIONER_NOTICES sweep works every league's due notices out again, untold
+  // ones included, so it queues the league and its notice again while the notice is due.
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // Live standings: the next results write tells the newer standings.
+  [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.CONTEST_LIVE_STANDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The five-minute draft event notices sweep queues every draft due its warning and not told
+  // today, so it queues the event again that day, and the next day's warning tells the same draft.
+  [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The MEMBER_JOINED_NOTICES sweep's next-day email lists every join of the day not told at once,
+  // so a join whose at-once email failed for good is told the next morning.
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+} as const satisfies Record<BackgroundJobType, BackgroundJobFinalFailure>;
+
+/** The job types whose failure for good needs a root admin (#3309): the ones Findings shows. */
+export function backgroundJobTypesNeedingAdmin(): BackgroundJobType[] {
+  return (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEEDS_ADMIN);
+}
+
+/**
+ * How serious an open failed job is on Findings (#3309): an ERROR, as the work it was queued for is
+ * not done until a root admin acts. It needs action while open, so it counts in Issues.
+ */
+export const FAILED_JOB_FINDING_SEVERITY = ProviderSyncFindingSeverity.ERROR;
+
+/**
  * The job types that are provider syncs (#3383): those that record their tries as provider sync
  * runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`), the one fact both read. A job that reads box scores for
  * ratings gives way while one is due, so the feed's own syncs go first.
@@ -239,14 +350,15 @@ export function providerSyncJobTypes(): BackgroundJobType[] {
 /**
  * A job's declared status moves (#3160). A runner claims a QUEUED job, or a RUNNING one whose lease
  * ran out, into RUNNING; a try ends it SUCCEEDED or FAILED, or puts it back QUEUED for a later try;
- * a root admin requeues a FAILED one. SUCCEEDED is final. Written only in the background job
- * repository adapter.
+ * a root admin requeues a FAILED one, or closes it without running it again (#3309). SUCCEEDED and
+ * CLOSED are final. Written only in the background job repository adapter.
  */
 export const BACKGROUND_JOB_STATUS_MOVES = {
   [BackgroundJobStatus.QUEUED]: [BackgroundJobStatus.RUNNING],
   [BackgroundJobStatus.RUNNING]: [BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED],
   [BackgroundJobStatus.SUCCEEDED]: [],
-  [BackgroundJobStatus.FAILED]: [BackgroundJobStatus.QUEUED],
+  [BackgroundJobStatus.FAILED]: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.CLOSED],
+  [BackgroundJobStatus.CLOSED]: [],
 } as const satisfies StatusMoves<BackgroundJobStatus>;
 
 /** The status a job is queued in. */
@@ -266,6 +378,20 @@ export const REQUEUE_FAILED_JOB: BackgroundJobStatusMove<typeof BackgroundJobSta
   from: [BackgroundJobStatus.FAILED],
   to: BackgroundJobStatus.QUEUED,
 };
+
+/**
+ * A root admin's close of a FAILED job without running it again (#3309): its failure is known and
+ * needs nothing more, so it leaves Findings. Recorded with who closed it and when.
+ */
+export const CLOSE_FAILED_JOB: BackgroundJobStatusMove<typeof BackgroundJobStatus.CLOSED> = {
+  from: [BackgroundJobStatus.FAILED],
+  to: BackgroundJobStatus.CLOSED,
+};
+
+/** Whether a root admin may close a job of this status (#3309): one `CLOSE_FAILED_JOB` moves from. */
+export function canCloseBackgroundJob(status: BackgroundJobStatus): boolean {
+  return (CLOSE_FAILED_JOB.from as readonly BackgroundJobStatus[]).includes(status);
+}
 
 /** Whether a root admin may run a job of this status again from Activity: one `REQUEUE_FAILED_JOB` moves from. */
 export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {

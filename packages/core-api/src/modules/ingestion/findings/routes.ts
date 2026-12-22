@@ -14,11 +14,14 @@ import { toProviderSyncFindingCountsDto, toProviderSyncFindingDto, toProviderSyn
 import { requireAuthUser } from '../../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
 import { type ProviderSyncFindingService } from './provider-sync-finding-service';
+import type { FindingsService } from './findings-service';
 import { AccessRole } from '../../../plugins/route-access';
 import type { JobStarter } from '../../background-jobs/background-job-queue';
 
 export interface SyncFindingsModuleOptions {
   syncFindings: ProviderSyncFindingService;
+  /** The Findings read over sync findings and failed jobs (#3309), whose count the counts route answers. */
+  findings: Pick<FindingsService, 'countNeedingAction'>;
   /** Starts the rating job a root admin's Re-run asks for (#3152); the service only builds it. */
   jobs: Pick<JobStarter, 'enqueueAll'>;
 }
@@ -57,12 +60,12 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'Count sync findings that need an action',
-      description: 'The findings that need a root admin\'s action now, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING): the total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so the two always agree. One read.',
+      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, and the background jobs that failed for good and need a root admin (#3309). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league counts in withoutSportLeague. One read.',
       operationId: 'countProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
     },
   }, async (_request, reply) => {
-    const body: z.infer<typeof ProviderSyncFindingCountsResponseSchema> = toProviderSyncFindingCountsDto(await opts.syncFindings.countNeedingAction());
+    const body: z.infer<typeof ProviderSyncFindingCountsResponseSchema> = toProviderSyncFindingCountsDto(await opts.findings.countNeedingAction());
     return reply.send(body);
   });
 

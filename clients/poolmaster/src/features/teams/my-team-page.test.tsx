@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ContestStatus, ContestType, PlanFeature, TeamIconKey } from '@poolmaster/contract';
+import { ContestStatus, ContestType, PlanFeature, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -233,7 +233,7 @@ describe('My team', () => {
   });
 
   it('makes the team read-only while the league is inactive', async () => {
-    primeTeam({ league: { isActive: false } });
+    primeTeam({ league: { status: LeagueStatus.INACTIVE } });
 
     renderTeamRoutes();
 
@@ -926,7 +926,7 @@ describe('My team › Create team', () => {
   });
 
   it('says why the member cannot choose a name while the league is inactive', async () => {
-    primeTeam({ league: { isActive: false }, squadId: null, squads: [] });
+    primeTeam({ league: { status: LeagueStatus.INACTIVE }, squadId: null, squads: [] });
 
     renderTeamRoutes();
 
@@ -1128,7 +1128,7 @@ describe('My team › Edit team', () => {
   });
 
   it('opens the edit form while the league is inactive and shows the API\'s refusal on save, keeping the typed name', async () => {
-    primeTeam({ league: { isActive: false } });
+    primeTeam({ league: { status: LeagueStatus.INACTIVE } });
     updateLeagueSquadMock.mockResolvedValue({
       error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'Inactive leagues are read-only outside lifecycle actions' } },
     });

@@ -24,7 +24,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       return Promise.resolve(made);
     },
     findIdsByCodes: (codes) => Promise.resolve(new Map(rows.filter((row) => codes.includes(row.code)).map((row) => [row.code, row.id]))),
-    update: (id, updates) => {
+    edit: (id, updates) => {
       const row = rows.find((each) => each.id === id);
       if (row === undefined) return Promise.resolve('NOT_FOUND' as const);
       const { connection, ...settings } = updates;

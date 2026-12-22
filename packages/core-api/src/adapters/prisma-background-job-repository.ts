@@ -3,10 +3,11 @@
  */
 
 import type { BackgroundJob as BackgroundJobRow, Prisma, User } from '@prisma/client';
-import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
+import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
+  CLOSE_FAILED_JOB,
   providerSyncJobTypes,
   REQUEUE_FAILED_JOB,
   type BackgroundJobStatusMove,
@@ -305,6 +306,106 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return count === 1 ? { outcome: 'REQUEUED', job: toBackgroundJob(row, row.startedBy) } : { outcome: 'NOT_FAILED' };
   }
 
+  async closeFailed(jobId: string, close: { closedByUserId: string; now: Date }): Promise<BackgroundJobClose> {
+    const { count } = await this.prisma.backgroundJob.updateMany({
+      where: { id: jobId, status: { in: [...CLOSE_FAILED_JOB.from] } },
+      data: { status: CLOSE_FAILED_JOB.to, closedAt: close.now, closedByUserId: close.closedByUserId },
+    });
+    const row = await this.prisma.backgroundJob.findUnique({ where: { id: jobId }, include: { startedBy: { select: STARTED_BY_SELECT } } });
+    if (row === null) return { outcome: 'NOT_FOUND' };
+    return count === 1 ? { outcome: 'CLOSED', job: toBackgroundJob(row, row.startedBy) } : { outcome: 'NOT_FAILED' };
+  }
+
+  async findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]> {
+    if (types.length === 0) return [];
+    const failed = await this.prisma.backgroundJob.findMany({
+      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] } },
+      include: { startedBy: { select: STARTED_BY_SELECT } },
+      orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
+    });
+    const done = await this.doneByNewerSuccess(failed);
+    return failed.filter((row) => !done.has(row.id)).map((row) => toBackgroundJob(row, row.startedBy));
+  }
+
+  async countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]> {
+    if (types.length === 0) return [];
+    const failed = await this.prisma.backgroundJob.findMany({
+      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] } },
+      select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true, sportLeagueId: true, sportEventId: true },
+      orderBy: { id: 'asc' },
+    });
+    const done = await this.doneByNewerSuccess(failed);
+    const counts: BackgroundJobScopeCount[] = [];
+    for (const row of failed) {
+      if (done.has(row.id)) continue;
+      const scope = counts.find((each) => each.sportLeagueId === row.sportLeagueId && each.sportEventId === row.sportEventId);
+      if (scope === undefined) counts.push({ sportLeagueId: row.sportLeagueId, sportEventId: row.sportEventId, count: 1 });
+      else scope.count += 1;
+    }
+    return counts;
+  }
+
+  async deleteBatchFailedOfTypesBefore(types: readonly BackgroundJobType[], cutoff: Date, limit: number): Promise<number> {
+    if (types.length === 0) return 0;
+    const batch = await this.prisma.backgroundJob.findMany({
+      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] }, completedAt: { lt: cutoff } },
+      select: { id: true },
+      orderBy: { completedAt: 'asc' },
+      take: limit,
+    });
+    if (batch.length === 0) return 0;
+    const { count } = await this.prisma.backgroundJob.deleteMany({ where: { id: { in: batch.map((row) => row.id) } } });
+    return count;
+  }
+
+  async deletePageDoneFailedBefore(
+    types: readonly BackgroundJobType[],
+    cutoff: Date,
+    limit: number,
+    after: BackgroundJobPageCursor | null,
+  ): Promise<{ deleted: number; next: BackgroundJobPageCursor | null }> {
+    if (types.length === 0) return { deleted: 0, next: null };
+    const page = await this.prisma.backgroundJob.findMany({
+      where: {
+        status: BackgroundJobStatus.FAILED,
+        type: { in: [...types] },
+        completedAt: { lt: cutoff },
+        ...(after === null ? {} : { OR: [{ completedAt: { gt: after.completedAt } }, { completedAt: after.completedAt, id: { gt: after.id } }] }),
+      },
+      select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true },
+      orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    const last = page.at(-1);
+    if (last?.completedAt == null) return { deleted: 0, next: null };
+    const next = page.length < limit ? null : { completedAt: last.completedAt, id: last.id };
+    const done = await this.doneByNewerSuccess(page);
+    if (done.size === 0) return { deleted: 0, next };
+    const { count } = await this.prisma.backgroundJob.deleteMany({ where: { id: { in: [...done] }, status: BackgroundJobStatus.FAILED } });
+    return { deleted: count, next };
+  }
+
+  /**
+   * The failed jobs among these whose work a newer job of the same type and subject has since done
+   * (#3309): one grouped read of the newest success of each subject. A job with no subject is
+   * never done this way.
+   */
+  private async doneByNewerSuccess(failed: ReadonlyArray<Pick<BackgroundJobRow, 'id' | 'type' | 'subjectKind' | 'subjectId' | 'completedAt'>>): Promise<Set<string>> {
+    const subjects = failed.flatMap((row) => (row.subjectKind === null || row.subjectId === null ? [] : [{ type: row.type, subjectKind: row.subjectKind, subjectId: row.subjectId }]));
+    if (subjects.length === 0) return new Set();
+    const newest = await this.prisma.backgroundJob.groupBy({
+      by: ['type', 'subjectKind', 'subjectId'],
+      where: { status: BackgroundJobStatus.SUCCEEDED, OR: subjects },
+      _max: { completedAt: true },
+      orderBy: [{ type: 'asc' }, { subjectKind: 'asc' }, { subjectId: 'asc' }],
+    });
+    return new Set(failed.filter((row) => {
+      if (row.subjectKind === null || row.completedAt === null) return false;
+      const succeededAt = newest.find((group) => group.type === row.type && group.subjectKind === row.subjectKind && group.subjectId === row.subjectId)?._max.completedAt;
+      return succeededAt != null && succeededAt > row.completedAt;
+    }).map((row) => row.id));
+  }
+
   /**
    * The one writer of a claimed job (#3160): `move` (a declared move from RUNNING, or none to only
    * renew the lease) and the columns that go with it, only while the job is still RUNNING on the
@@ -323,7 +424,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async deleteBatchCompletedBefore(
-    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.FAILED,
+    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.CLOSED,
     cutoff: Date,
     limit: number,
   ): Promise<number> {
@@ -372,6 +473,9 @@ function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreate
     payload: toJsonValue(request.payload),
     ...(request.runAt && { runAt: request.runAt }),
     dedupeKey: request.dedupeKey ?? null,
+    // What its work is about (#3309), from the payload through its type's definition.
+    subjectKind: request.subject?.kind ?? null,
+    subjectId: request.subject?.id ?? null,
     sportLeagueId: request.sportLeagueId ?? null,
     sportEventId: request.sportEventId ?? null,
     trigger: request.start.trigger,
@@ -407,5 +511,7 @@ function toBackgroundJob(row: BackgroundJobRow, startedBy?: StartedByRow | null)
     errorType: row.errorType ?? undefined,
     createdAt: row.createdAt,
     completedAt: row.completedAt ?? undefined,
+    ...(row.subjectKind !== null && row.subjectId !== null && { subject: { kind: row.subjectKind, id: row.subjectId } }),
+    closedAt: row.closedAt ?? undefined,
   };
 }

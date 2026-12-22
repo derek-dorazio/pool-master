@@ -983,6 +983,15 @@ chip. A Game's start here is its kickoff (`gameKickoffOf`: Game 1's is its Match
 slate keeps current, #2947), never Game 1's own column. The scores window (`gameInPlayWhere`) and
 the rating window's order read the same kickoff.
 
+**A day-only kickoff (#3098).** When the feed sends a Game's kickoff as a day only (`StartPrecision.DATE`),
+the Game could start at any moment of that day in its league's time zone. `gameStartSpan` (shared/domain
+`game-overdue.ts`) gives its earliest and latest start: the day's local midnight and the next one, from the
+one owner of a day-only day, `dayOnlyStartDay`. A scheduled day-only Game is due for scores from its day's
+start until the overdue wait after its day ends (`isScheduledGameDueForScores`; the adapter pre-reads the
+day-only Games in a 14 h band and narrows them by that rule). A stuck one is overdue from its day's end plus
+its typical length, not from 00:00 UTC. A scheduled day-only Game gives no "play under way" time
+(`playUnderwaySince`), so it raises no false no-live-scores warning before it really starts.
+
 **Postponed with no new date (#2013).** Only the feed postpones a Game: the scores writer marks it
 `POSTPONED` when its provider says so. A feed that leaves the Game out, a scores job the provider
 turns away rate limited, or one refused by its open circuit, writes nothing, so the Game stays
@@ -1158,7 +1167,11 @@ Manage › Findings (`/manage/findings`, #3308: the root admin's start page and 
 counted per league, by severity, in the Sports page's Issues column. `listProviderSyncFindings`
 sends them errors first, then warnings, then information only, and marks each `needsAction` (OPEN,
 and an ERROR or a WARNING: `providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts
-the same findings for the Findings menu item. The Open tab lists those that need an action, each
+the same findings for the Findings menu item. `listFindings` (`GET /api/v1/ingestion/findings`,
+#3309) is the one Findings read over both sources: these findings, and the background jobs that
+failed for good and need a root admin (`docs/BACKGROUND-JOBS.md` *Activity*), each a row with its
+source; the count includes those jobs, with `withoutSportLeague` for a job about no league.
+`listProviderSyncFindings` retires once the Findings page reads `listFindings`. The Open tab lists those that need an action, each
 closed in its row with the actions the API offers, and shows the information-only ones once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
 (`provider_value`) are there when its kind has them.
 

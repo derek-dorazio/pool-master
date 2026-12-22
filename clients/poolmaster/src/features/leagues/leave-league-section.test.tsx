@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,7 +27,7 @@ function renderLeaveLeague({
   remainingLeagues = [] as ReturnType<typeof buildLeague>[],
 } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const league = buildLeague({ isActive });
+  const league = buildLeague({ status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE });
   if (leagueListCached) {
     queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([league, ...remainingLeagues]));
   }
@@ -71,7 +72,7 @@ describe('Leave league', () => {
     leaveLeagueMock.mockResolvedValue(apiSuccess({ success: true }));
     const { queryClient } = renderLeaveLeague({
       remainingLeagues: [
-        buildLeague({ id: 'league-2', leagueCode: 'ASLEEP', isActive: false }),
+        buildLeague({ id: 'league-2', leagueCode: 'ASLEEP', status: LeagueStatus.INACTIVE }),
         buildLeague({ id: 'league-3', leagueCode: 'AWAKE' }),
       ],
     });
@@ -89,7 +90,7 @@ describe('Leave league', () => {
   it('after leaving their last active league, keeps the member signed in on the welcome page', async () => {
     leaveLeagueMock.mockResolvedValue(apiSuccess({ success: true }));
     renderLeaveLeague({
-      remainingLeagues: [buildLeague({ id: 'league-2', leagueCode: 'ASLEEP', isActive: false })],
+      remainingLeagues: [buildLeague({ id: 'league-2', leagueCode: 'ASLEEP', status: LeagueStatus.INACTIVE })],
     });
 
     await confirmLeave();

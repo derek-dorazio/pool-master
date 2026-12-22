@@ -19,7 +19,7 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
@@ -153,7 +153,6 @@ export class LeagueService {
         leagueCode: input.leagueCode,
         name: input.name,
         description: input.description?.trim() || undefined,
-        isActive: true,
         iconKey: LeagueIconKey.TROPHY,
         // The championship's name until the commissioner renames it (#863).
         cupName: `${input.name} Cup`,
@@ -276,7 +275,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (!league.isActive) {
+    if (!isActiveLeague(league)) {
       this.logger?.warn({
         action: 'league.inactivate.alreadyInactive',
         data: { leagueId },
@@ -287,7 +286,11 @@ export class LeagueService {
       );
     }
 
-    const updatedLeague = await this.deps.leagues.inactivate(leagueId);
+    // Another inactivation can win between the read and the move (#3024): it answers the same.
+    const updatedLeague = await this.deps.leagues.inactivate(leagueId) ?? await this.lostMove(leagueId, 'league.inactivate.alreadyInactive', new LeagueOperationError(
+      'League is already inactive',
+      'LEAGUE_ALREADY_INACTIVE',
+    ));
     this.logger?.info({
       action: 'league.inactivate.success',
       data: { leagueId },
@@ -309,7 +312,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (league.isActive) {
+    if (isActiveLeague(league)) {
       this.logger?.warn({
         action: 'league.activate.alreadyActive',
         data: { leagueId },
@@ -320,7 +323,10 @@ export class LeagueService {
       );
     }
 
-    const updatedLeague = await this.deps.leagues.activate(leagueId);
+    const updatedLeague = await this.deps.leagues.activate(leagueId) ?? await this.lostMove(leagueId, 'league.activate.alreadyActive', new LeagueOperationError(
+      'League is already active',
+      'LEAGUE_ALREADY_ACTIVE',
+    ));
     this.logger?.info({
       action: 'league.activate.success',
       data: { leagueId },
@@ -346,7 +352,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (!league.isActive) {
+    if (!isActiveLeague(league)) {
       this.logger?.warn({
         action: 'league.updateDetails.readOnlyInactive',
         data: { leagueId },
@@ -400,7 +406,7 @@ export class LeagueService {
       this.logger?.warn({ action: 'league.updateCupSettings.notFound', data: { leagueId } }, 'Cannot update cup settings for missing league');
       throw new LeagueNotFoundError(leagueId);
     }
-    if (!league.isActive) {
+    if (!isActiveLeague(league)) {
       this.logger?.warn({ action: 'league.updateCupSettings.readOnlyInactive', data: { leagueId } }, 'Rejected cup settings update for inactive league');
       throw new LeagueOperationError(
         'Inactive leagues are read-only outside lifecycle actions',
@@ -498,7 +504,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (league.isActive) {
+    if (isActiveLeague(league)) {
       this.logger?.warn({
         action: 'league.delete.requiresInactive',
         data: { leagueId },
@@ -525,7 +531,16 @@ export class LeagueService {
       data: { leagueId },
     }, 'Deleting league-owned records');
     // Nothing read while the delete runs is kept, and this task forgets the league's members (#1438).
-    await this.deps.membershipCache.writing(() => this.deps.leagues.deleteLeagueCascade(leagueId));
+    // The delete reads the status again behind the league's row lock (#3024): an activation that
+    // committed since the read above leaves the league standing.
+    const deleted = await this.deps.membershipCache.writing(() => this.deps.leagues.deleteLeagueCascade(leagueId));
+    if (!deleted) {
+      // Activated meanwhile, or deleted by another request that held the row first: 404 for that.
+      await this.lostMove(leagueId, 'league.delete.requiresInactive', new LeagueOperationError(
+        'League must be inactive before it can be permanently deleted',
+        'LEAGUE_DELETE_REQUIRES_INACTIVE',
+      ));
+    }
     this.deps.membershipCache.forgetLeague(leagueId);
     // The league and everything in it are gone: a later read in this request must not find them.
     forgetAllReads();
@@ -545,6 +560,17 @@ export class LeagueService {
 
   async getLeagueByCodeForViewer(leagueCode: string, userId: string): Promise<LeagueForViewer | null> {
     return this.withViewerMembership(await this.findByCode(leagueCode), userId);
+  }
+
+  /**
+   * A status move, or a delete, that found the league no longer in the status it starts from
+   * (#3024): another move won since the first read, so the answer is that move's own refusal, or
+   * 404 when the league has been deleted meanwhile.
+   */
+  private async lostMove(leagueId: string, action: string, refusal: LeagueOperationError): Promise<never> {
+    if (!await this.deps.leagues.findById(leagueId)) throw new LeagueNotFoundError(leagueId);
+    this.logger?.warn({ action, data: { leagueId } }, refusal.message);
+    throw refusal;
   }
 
   private async withViewerMembership(league: League | null, userId: string): Promise<LeagueForViewer | null> {

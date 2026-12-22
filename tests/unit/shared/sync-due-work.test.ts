@@ -1,6 +1,10 @@
 import {
+  dayOnlyStartDay,
   fieldWindowEventIds,
   isQuietFor,
+  isScheduledGameDueForScores,
+  MatchStatus,
+  StartPrecision,
   isQuietWarningDue,
   isSyncDue,
   playUnderwaySince,
@@ -62,17 +66,42 @@ describe('fieldWindowEventIds', () => {
 });
 
 describe('playUnderwaySince', () => {
-  it("is the earliest scheduled start among the event's Games in play, ignoring one with no start", () => {
+  const timed = (offsetMs: number) => ({ at: at(offsetMs), precision: StartPrecision.DATE_TIME });
+  it("is the earliest kickoff among the event's Games in play, ignoring one with no kickoff", () => {
     expect(playUnderwaySince([
-      { scheduledDate: at(-minutes(10)) },
-      { scheduledDate: null },
-      { scheduledDate: at(-minutes(90)) },
-    ])).toEqual(at(-minutes(90)));
+      { status: MatchStatus.SCHEDULED, kickoff: timed(-minutes(10)) },
+      { status: MatchStatus.IN_PROGRESS, kickoff: null },
+      { status: MatchStatus.SCHEDULED, kickoff: timed(-minutes(90)) },
+    ], 'UTC')).toEqual(at(-minutes(90)));
   });
 
-  it('is null when no Game in play has a scheduled start, or there is none', () => {
-    expect(playUnderwaySince([{ scheduledDate: null }])).toBeNull();
-    expect(playUnderwaySince([])).toBeNull();
+  it('is null when no Game in play has a kickoff, or there is none', () => {
+    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: null }], 'UTC')).toBeNull();
+    expect(playUnderwaySince([], 'UTC')).toBeNull();
+  });
+
+  it("reads nothing from a scheduled Game's day-only kickoff, which says only that play may begin that day, and its day's local midnight once the feed has it under way (#3098)", () => {
+    const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
+    expect(playUnderwaySince([{ status: MatchStatus.SCHEDULED, kickoff: day }], 'America/New_York')).toBeNull();
+    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: day }], 'America/New_York')).toEqual(dayOnlyStartDay(day.at, 'America/New_York').begins);
+  });
+});
+
+describe('isScheduledGameDueForScores (#3098)', () => {
+  const NEW_YORK = 'America/New_York';
+  const day = { at: new Date('2027-01-14T00:00:00Z'), precision: StartPrecision.DATE };
+  it("keeps a scheduled day-only Game due for scores from its day's local midnight until the overdue wait after its day's end", () => {
+    expect(isScheduledGameDueForScores(day, NEW_YORK, new Date('2027-01-14T04:59:00Z'))).toBe(false);
+    expect(isScheduledGameDueForScores(day, NEW_YORK, new Date('2027-01-14T05:00:00Z'))).toBe(true);
+    expect(isScheduledGameDueForScores(day, NEW_YORK, new Date('2027-01-15T09:00:00Z'))).toBe(true);
+    expect(isScheduledGameDueForScores(day, NEW_YORK, new Date('2027-01-15T09:01:00Z'))).toBe(false);
+  });
+
+  it('keeps a scheduled timed Game due from its kickoff until the overdue wait after it', () => {
+    const kickoff = { at: new Date('2027-01-14T19:00:00Z'), precision: StartPrecision.DATE_TIME };
+    expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T18:59:00Z'))).toBe(false);
+    expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T23:00:00Z'))).toBe(true);
+    expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T23:01:00Z'))).toBe(false);
   });
 });
 

@@ -93,11 +93,9 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
   const countDeleteDependencies = jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 });
   const users = fakeUserRepo({
     findById: jest.fn().mockResolvedValue(user),
-    update: jest.fn().mockImplementation(async (id: string, updates: Record<string, unknown>) => ({
-      ...(user ?? buildUser()),
-      ...updates,
-      id,
-    })),
+    editProfile: jest.fn().mockImplementation(async (id: string, profile: Record<string, unknown>) => ({ ...(user ?? buildUser()), ...profile, id })),
+    setPreferences: jest.fn().mockImplementation(async (id: string, preferences: Record<string, unknown>) => ({ ...(user ?? buildUser()), ...preferences, id })),
+    setRootAdmin: jest.fn().mockImplementation(async (id: string, isRootAdmin: boolean) => ({ ...(user ?? buildUser()), isRootAdmin, id })),
     lockActiveRootAdmins,
     moveStatus,
     countDeleteDependencies,
@@ -119,7 +117,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
 
     await expect(service.updateProfile(self, 'user-1', renamingTo('renamed')))
       .resolves.toMatchObject({ username: 'renamed' });
-    expect(users.update).toHaveBeenCalled();
+    expect(users.editProfile).toHaveBeenCalled();
   });
 
   it('lets a root admin write somebody else’s record', async () => {
@@ -129,7 +127,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
 
     await expect(service.updateProfile(rootAdmin, 'user-1', renamingTo('corrected')))
       .resolves.toMatchObject({ username: 'corrected' });
-    expect(users.update).toHaveBeenCalled();
+    expect(users.editProfile).toHaveBeenCalled();
   });
 
   it('refuses an ordinary user writing somebody else’s record, before reading it', async () => {
@@ -139,7 +137,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
       .rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
     // Rejected on authority alone — the subject is not even loaded.
     expect(users.findById).not.toHaveBeenCalled();
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.editProfile).not.toHaveBeenCalled();
   });
 
   it('refuses an ordinary user READING somebody else’s record', async () => {
@@ -179,8 +177,8 @@ describe('one profile save writes every field together (#3132)', () => {
 
     await service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: ' NewName ' });
 
-    expect(users.update).toHaveBeenCalledTimes(1);
-    expect(users.update).toHaveBeenCalledWith('user-1', { email: 'user@example.com', firstName: 'Dee', lastName: 'Dorazio', username: 'newname' });
+    expect(users.editProfile).toHaveBeenCalledTimes(1);
+    expect(users.editProfile).toHaveBeenCalledWith('user-1', { email: 'user@example.com', firstName: 'Dee', lastName: 'Dorazio', username: 'newname' });
   });
 
   it('checks a taken username before any write, so the name is not saved without it', async () => {
@@ -190,14 +188,14 @@ describe('one profile save writes every field together (#3132)', () => {
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'taken' }))
       .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', statusCode: 409 });
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.editProfile).not.toHaveBeenCalled();
   });
 
   it.each([
     [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN'],
     [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
   ] as const)('answers a save that lost %s to another account\'s save of the same moment with 409 %s, as the check does', async (key, code) => {
-    const { service } = serviceFor(buildUser(), { update: jest.fn().mockRejectedValue(await takenKeyError(key)) });
+    const { service } = serviceFor(buildUser(), { editProfile: jest.fn().mockRejectedValue(await takenKeyError(key)) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
       .rejects.toMatchObject({ code, statusCode: 409 });
@@ -205,7 +203,7 @@ describe('one profile save writes every field together (#3132)', () => {
 
   it('answers a lost save by the check run again, email first, when the other account now holds both the email and the username', async () => {
     const holder = jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(buildUser({ id: 'someone-else' }));
-    const { service } = serviceFor(buildUser(), { findHolderOtherThan: holder, update: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.USER_USERNAME)) });
+    const { service } = serviceFor(buildUser(), { findHolderOtherThan: holder, editProfile: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.USER_USERNAME)) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
       .rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', statusCode: 409 });
@@ -213,7 +211,7 @@ describe('one profile save writes every field together (#3132)', () => {
 
   it('lets any other failure of the profile write go on as it was', async () => {
     const down = new Error('database down');
-    const { service } = serviceFor(buildUser(), { update: jest.fn().mockRejectedValue(down) });
+    const { service } = serviceFor(buildUser(), { editProfile: jest.fn().mockRejectedValue(down) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' })).rejects.toBe(down);
   });
@@ -224,7 +222,8 @@ describe('one profile save writes every field together (#3132)', () => {
     await expect(service.updateProfile(self, 'user-1', { ...renamingTo('userone'), isRootAdmin: true }))
       .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
     expect(users.findById).not.toHaveBeenCalled();
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.editProfile).not.toHaveBeenCalled();
+    expect(users.setRootAdmin).not.toHaveBeenCalled();
   });
 
   it('changes the role before the profile in the same save, so the last-root-admin lock comes first, then writes the profile', async () => {
@@ -232,10 +231,9 @@ describe('one profile save writes every field together (#3132)', () => {
 
     await service.updateProfile(rootAdmin, 'user-1', { ...renamingTo('userone'), isRootAdmin: true });
 
-    const writes = jest.mocked(users.update).mock.calls.map(([, updates]) => updates);
-    expect(writes).toHaveLength(2);
-    expect(writes[0]).toEqual({ isRootAdmin: true });
-    expect(writes[1]).not.toHaveProperty('isRootAdmin');
+    expect(users.setRootAdmin).toHaveBeenCalledWith('user-1', true);
+    expect(users.editProfile).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(users.setRootAdmin).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(users.editProfile).mock.invocationCallOrder[0] ?? 0);
   });
 
   it('leaves the role alone when the save sends the role the user already has', async () => {
@@ -243,7 +241,7 @@ describe('one profile save writes every field together (#3132)', () => {
 
     await service.updateProfile(rootAdmin, 'user-1', { ...renamingTo('userone'), isRootAdmin: true });
 
-    expect(jest.mocked(users.update).mock.calls.map(([, updates]) => updates)).not.toContainEqual({ isRootAdmin: true });
+    expect(users.setRootAdmin).not.toHaveBeenCalled();
     expect(lockActiveRootAdmins).not.toHaveBeenCalled();
   });
 });
@@ -262,7 +260,7 @@ describe('profile, username and preferences', () => {
     expect(emailChanged.changeEmail).toHaveBeenCalledWith(expect.objectContaining({
       updates: { email: 'updated@example.com', firstName: 'Derek', lastName: 'Dorazio' },
     }));
-    expect(users.update).toHaveBeenCalledWith('user-1', { email: 'user@example.com', firstName: 'Dee', lastName: 'Dorazio' });
+    expect(users.editProfile).toHaveBeenCalledWith('user-1', { email: 'user@example.com', firstName: 'Dee', lastName: 'Dorazio' });
   });
 
   it('rejects an identifier another account holds — including as their EMAIL', async () => {
@@ -279,7 +277,7 @@ describe('profile, username and preferences', () => {
       lastName: 'Dorazio',
       email: 'taken@example.com',
     })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', statusCode: 409 });
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.editProfile).not.toHaveBeenCalled();
   });
 
   it('asks only whether ANOTHER account holds the identifier, so re-saving your own email is allowed', async () => {
@@ -293,7 +291,7 @@ describe('profile, username and preferences', () => {
       email: 'user@example.com',
     })).resolves.toMatchObject({ id: 'user-1' });
     expect(users.findHolderOtherThan).toHaveBeenCalledWith('user@example.com', 'user-1');
-    expect(users.update).toHaveBeenCalled();
+    expect(users.editProfile).toHaveBeenCalled();
   });
 
   it('tells the old address when the account owner changes their email, naming the owner as who changed it', async () => {
@@ -335,7 +333,7 @@ describe('profile, username and preferences', () => {
       .rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN', statusCode: 400 });
     await expect(service.updatePreferences(self, 'user-1', { locale: 'not a locale' }))
       .rejects.toMatchObject({ code: 'LOCALE_UNKNOWN', statusCode: 400 });
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.setPreferences).not.toHaveBeenCalled();
   });
 
   it('writes only the preferences the caller named, and clears the ones passed as null', async () => {
@@ -346,7 +344,7 @@ describe('profile, username and preferences', () => {
       timeFormat: TimeFormat.TWELVE_HOUR,
     });
     // `locale` and `colorScheme` were not named, so they are absent rather than cleared.
-    expect(users.update).toHaveBeenCalledWith('user-1', {
+    expect(users.setPreferences).toHaveBeenCalledWith('user-1', {
       timezone: 'America/New_York',
       timeFormat: TimeFormat.TWELVE_HOUR,
     });
@@ -359,7 +357,7 @@ describe('profile, username and preferences', () => {
     });
     // Blank counts as cleared; a domain enum passes through unmapped, because the adapter owns
     // the row mapping.
-    expect(users.update).toHaveBeenLastCalledWith('user-1', {
+    expect(users.setPreferences).toHaveBeenLastCalledWith('user-1', {
       timezone: null,
       locale: null,
       timeFormat: TimeFormat.TWENTY_FOUR_HOUR,
@@ -368,7 +366,7 @@ describe('profile, username and preferences', () => {
 
     // A null Appearance clears the choice, which the website reads as Match my device.
     await service.updatePreferences(self, 'user-1', { colorScheme: null });
-    expect(users.update).toHaveBeenLastCalledWith('user-1', { colorScheme: null });
+    expect(users.setPreferences).toHaveBeenLastCalledWith('user-1', { colorScheme: null });
   });
 });
 
@@ -445,7 +443,7 @@ describe('writes that end the account\'s sessions with the change', () => {
 
     await operation(service);
 
-    const changes = [...jest.mocked(users.moveStatus).mock.invocationCallOrder, ...jest.mocked(users.update).mock.invocationCallOrder];
+    const changes = [...jest.mocked(users.moveStatus).mock.invocationCallOrder, ...jest.mocked(users.setRootAdmin).mock.invocationCallOrder];
     expect(changes).toHaveLength(1);
     expect(ports.revokeAllOfUser).toHaveBeenCalledTimes(1);
     expect(changes[0]).toBeLessThan(ports.revokeAllOfUser.mock.invocationCallOrder[0] ?? 0);
@@ -639,7 +637,7 @@ describe('the root-admin role', () => {
 
     await expect(service.setRootAdmin(rootAdmin, 'user-1', true)).resolves.toBeUndefined();
 
-    expect(users.update).not.toHaveBeenCalled();
+    expect(users.setRootAdmin).not.toHaveBeenCalled();
     expect(lockActiveRootAdmins).not.toHaveBeenCalled();
   });
 

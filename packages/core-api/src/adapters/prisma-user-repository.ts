@@ -1,5 +1,5 @@
 import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
-import type { UserDeleteDependencyCounts, UserRepository, UserUpdate } from '@poolmaster/shared/db';
+import type { UserDeleteDependencyCounts, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -148,32 +148,44 @@ export class PrismaUserRepository implements UserRepository {
     }));
   }
 
-  /**
-   * A field left out is untouched; a nullable field set to `null` is cleared.
-   *
-   * The `=== null ? null : toPrisma…` arms are the point of `UserUpdate`. Mapping a `null`
-   * through the enum `Record` would return `undefined`, which Prisma reads as "no change" —
-   * so clearing a preference would have silently done nothing.
-   */
-  async update(id: string, updates: UserUpdate): Promise<User> {
+  /** An email or username another account took after the caller's check refuses the write with that key (`takenKeyOf`, #3211). */
+  async editProfile(id: string, profile: UserProfileEdit): Promise<User> {
     const row = await forgettingReads(ReadMemoKey.user, () => refusingTakenKeys(USER_UNIQUE_KEYS, () => this.prisma.user.update({
       where: { id },
       data: {
-        ...(updates.email !== undefined && { email: updates.email }),
-        ...(updates.username !== undefined && { username: updates.username }),
-        ...(updates.firstName !== undefined && { firstName: updates.firstName }),
-        ...(updates.lastName !== undefined && { lastName: updates.lastName }),
-        ...(updates.isRootAdmin !== undefined && { isRootAdmin: updates.isRootAdmin }),
-        ...(updates.timezone !== undefined && { timezone: updates.timezone }),
-        ...(updates.locale !== undefined && { locale: updates.locale }),
-        ...(updates.timeFormat !== undefined && {
-          timeFormat: updates.timeFormat === null ? null : toPrismaTimeFormat(updates.timeFormat),
-        }),
-        ...(updates.colorScheme !== undefined && {
-          colorScheme: updates.colorScheme === null ? null : COLOR_SCHEME_TO_PRISMA[updates.colorScheme],
-        }),
+        email: profile.email,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        ...(profile.username !== undefined && { username: profile.username }),
       },
     })));
+    return mapToUser(row);
+  }
+
+  /**
+   * A preference left out is untouched; one set to `null` is cleared. The `=== null ? null :
+   * toPrisma…` arms are the point: mapping a `null` through the enum `Record` would answer
+   * `undefined`, which Prisma reads as "no change", so clearing would silently do nothing.
+   */
+  async setPreferences(id: string, preferences: UserPreferencesWrite): Promise<User> {
+    const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(preferences.timezone !== undefined && { timezone: preferences.timezone }),
+        ...(preferences.locale !== undefined && { locale: preferences.locale }),
+        ...(preferences.timeFormat !== undefined && {
+          timeFormat: preferences.timeFormat === null ? null : toPrismaTimeFormat(preferences.timeFormat),
+        }),
+        ...(preferences.colorScheme !== undefined && {
+          colorScheme: preferences.colorScheme === null ? null : COLOR_SCHEME_TO_PRISMA[preferences.colorScheme],
+        }),
+      },
+    }));
+    return mapToUser(row);
+  }
+
+  async setRootAdmin(id: string, isRootAdmin: boolean): Promise<User> {
+    const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({ where: { id }, data: { isRootAdmin } }));
     return mapToUser(row);
   }
 

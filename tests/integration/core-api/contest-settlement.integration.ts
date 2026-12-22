@@ -11,7 +11,7 @@ import { integrationSettlementWiring,
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
-  endJobAnswer, integrationAdapters,
+  endJobAnswer, integrationAdapters, asJobUnit,
   viaRootAdminRequest,
 } from '../helpers';
 import { enterGolfRound } from '../golf-rounds';
@@ -361,7 +361,7 @@ describe('golf contest settlement — which contests settle', () => {
     const { league, event, suffix } = await seedCompletedEvent();
     const active = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Still Playing ${suffix}` });
 
-    await expect(service.settleContest(active.id, { settleAt: EVENT_END })).resolves.toEqual({
+    await expect(asJobUnit(() => service.settleContest(active.id, { settleAt: EVENT_END }))).resolves.toEqual({
       contestId: active.id,
       slotsSettled: 0,
       standingsUpserted: 0,
@@ -376,7 +376,7 @@ describe('golf contest settlement — which contests settle', () => {
     const service = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     const missingId = randomUUID();
 
-    await expect(service.settleContest(missingId, { settleAt: EVENT_END })).resolves.toEqual({
+    await expect(asJobUnit(() => service.settleContest(missingId, { settleAt: EVENT_END }))).resolves.toEqual({
       contestId: missingId,
       slotsSettled: 0,
       standingsUpserted: 0,
@@ -432,7 +432,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
   it('reads and writes the same statements to settle a contest of 20 entries as one of 2', async () => {
     const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     const settle = async ({ contestIds }: Awaited<ReturnType<typeof seedEvent>>) => {
-      const { result, statements } = await recordStatements(() => settlement.settleContest(expectDefined(contestIds[0]), { settleAt: EVENT_END }));
+      const { result, statements } = await recordStatements(() => asJobUnit(() => settlement.settleContest(expectDefined(contestIds[0]), { settleAt: EVENT_END })));
       expect(result.completed).toBe(true);
       return statementCounts(statements);
     };

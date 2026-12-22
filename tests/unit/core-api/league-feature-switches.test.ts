@@ -6,7 +6,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { CHAMPIONSHIP_SWITCH_FEATURES, CUPS_SWITCH_FEATURES, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueStatus, CHAMPIONSHIP_SWITCH_FEATURES, CUPS_SWITCH_FEATURES, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFeatureSwitches } from '@poolmaster/shared/db';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
@@ -118,7 +118,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
   });
 
   it('refuses an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, saving nothing', async () => {
-    const { service, saved } = setup({ isActive: false });
+    const { service, saved } = setup({ status: LeagueStatus.INACTIVE });
 
     await expect(service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }))
       .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });

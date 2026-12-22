@@ -187,6 +187,8 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
     result: null,
     syncRunIds: [],
     canRetry: false,
+    canClose: false,
+    closedAt: null,
     ...overrides,
   };
 }

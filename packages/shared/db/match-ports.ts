@@ -68,7 +68,7 @@ export interface MatchSideTeam {
 }
 
 /** What one match edit changes; a value left out keeps what is stored. */
-export interface SportEventRoundMatchPatch {
+export interface SportEventRoundMatchEdit {
   /** The sides whose team changes. */
   sides?: readonly MatchSideTeam[];
   /** Every one of the match's Games' neutral-site flag (#2047), so the match reads what was set. */
@@ -205,7 +205,7 @@ export interface SportEventRoundMatchRepository {
    */
   addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** The edit, at `at` (#3082): a side whose team changes takes it as the time its team was set. */
-  update(id: string, patch: SportEventRoundMatchPatch, at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  edit(id: string, edit: SportEventRoundMatchEdit, at: Date, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * Writes each match's status while it is played, all or none. A match that has since been given
    * a result or cancelled keeps it: only a scheduled, postponed or in-progress match takes one.

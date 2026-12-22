@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { LeagueStatus } from '@poolmaster/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -25,7 +26,7 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const isInactive = !league.isActive;
+  const isInactive = league.status !== LeagueStatus.ACTIVE;
 
   const leaveMutation = useInvalidatingMutation({
     mutationFn: async () => {
@@ -36,7 +37,7 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
       const remainingLeagues = queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) =>
         removeLeague(current, league.id),
       )?.leagues ?? [];
-      const nextLeague = remainingLeagues.find((candidate) => candidate.isActive);
+      const nextLeague = remainingLeagues.find((candidate) => candidate.status === LeagueStatus.ACTIVE);
 
       setIsDialogOpen(false);
       showToast({ title: displayString('page.leagues.leaveLeagueLeft', { name: league.name }), tone: 'success' });

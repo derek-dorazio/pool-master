@@ -56,14 +56,16 @@ afterAll(async () => {
 });
 
 async function createLeague(prisma: ReturnType<typeof getPrisma>, code: string, name: string, isActive = true) {
-  return prisma.league.create({
+  const league = await prisma.league.create({
     data: {
       cupName: 'Test Cup', leagueCode: code,
       name,
-      isActive,
       iconKey: LeagueIconKey.TROPHY,
     },
   });
+  // Inactivated through its owner's move, as a league is (testing-rules §1B).
+  if (!isActive) await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivate(league.id);
+  return league;
 }
 
 describe('identity cluster repositories (#202)', () => {
@@ -276,27 +278,35 @@ describe('identity cluster repositories (#202)', () => {
     });
   });
 
-  describe('UserRepository.update', () => {
-    it('applies the given fields and leaves the rest alone', async () => {
+  describe('UserRepository profile, preference and role writes (#3023)', () => {
+    it('editProfile writes the address and names, keeps the username when none is given, and leaves preferences and the role alone', async () => {
       const repo = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
       const created = await createTestUser({ firstName: 'Before', lastName: 'Change' });
+      await repo.setPreferences(created.user.id, { timezone: 'America/Chicago' });
 
-      const updated = await repo.update(created.user.id, { firstName: 'After' });
+      const updated = await repo.editProfile(created.user.id, { email: created.user.email, firstName: 'After', lastName: 'Changed' });
 
-      expect(updated.firstName).toBe('After');
-      expect(updated.lastName).toBe('Change');
-      expect(updated.email).toBe(created.user.email);
+      expect(updated).toMatchObject({ firstName: 'After', lastName: 'Changed', email: created.user.email, username: created.user.username, timezone: 'America/Chicago' });
+      expect(updated.isRootAdmin).toBe(created.user.isRootAdmin);
+    });
+
+    it('setRootAdmin gives and takes the role and writes nothing else', async () => {
+      const repo = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+      const created = await createTestUser({ firstName: 'Role', lastName: 'Holder' });
+
+      await expect(repo.setRootAdmin(created.user.id, true)).resolves.toMatchObject({ isRootAdmin: true, firstName: 'Role' });
+      await expect(repo.setRootAdmin(created.user.id, false)).resolves.toMatchObject({ isRootAdmin: false, firstName: 'Role' });
     });
 
     it('CLEARS a nullable preference passed as null, and leaves one passed as undefined', async () => {
-      // This is the case `UserUpdate` exists for. Under `Partial<User>` the optional
+      // This is the case `UserPreferencesWrite` exists for. Under `Partial<User>` the optional
       // preferences are `string | undefined`, so "clear my timezone" was inexpressible — and
       // mapping a null through the enum Record returns undefined, which Prisma reads as "no
       // change", so a clear would have silently done nothing.
       const repo = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
       const created = await createTestUser({ lastName: 'Preferences' });
 
-      const set = await repo.update(created.user.id, {
+      const set = await repo.setPreferences(created.user.id, {
         timezone: 'America/New_York',
         locale: 'en-US',
         timeFormat: TimeFormat.TWELVE_HOUR,
@@ -309,7 +319,7 @@ describe('identity cluster repositories (#202)', () => {
         colorScheme: ColorScheme.DARK,
       });
 
-      const cleared = await repo.update(created.user.id, {
+      const cleared = await repo.setPreferences(created.user.id, {
         timezone: null,
         timeFormat: null,
         colorScheme: null,
@@ -322,11 +332,11 @@ describe('identity cluster repositories (#202)', () => {
       expect(cleared.locale).toBe('en-US');
     });
 
-    it('never returns a password hash on the updated user', async () => {
+    it('never returns a password hash on the edited user', async () => {
       const repo = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
       const created = await createTestUser({ lastName: 'Hashless', password: 'TestPass123' });
 
-      const updated = await repo.update(created.user.id, { firstName: 'Still' });
+      const updated = await repo.editProfile(created.user.id, { email: created.user.email, firstName: 'Still', lastName: 'Hashless' });
 
       expect(updated).not.toHaveProperty('passwordHash');
     });
@@ -537,7 +547,7 @@ describe('identity cluster repositories (#202)', () => {
       const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
       const league = await repo.create({
-        leagueCode: `${LEAGUE_CODE_PREFIX}P1`, name: 'Plan Default', isActive: true, iconKey: LeagueIconKey.TROPHY, cupName: 'Plan Default Cup',
+        leagueCode: `${LEAGUE_CODE_PREFIX}P1`, name: 'Plan Default', iconKey: LeagueIconKey.TROPHY, cupName: 'Plan Default Cup',
       });
 
       const fiveMonthsOut = Date.now() + 150 * 24 * 60 * 60 * 1000;

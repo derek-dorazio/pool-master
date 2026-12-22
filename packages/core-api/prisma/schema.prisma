@@ -182,6 +182,11 @@ enum PrismaSquadStatus {
   INACTIVE
 }
 
+enum PrismaLeagueStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum PrismaLeagueInviteType {
   EMAIL
   LINK
@@ -299,6 +304,17 @@ enum PrismaBackgroundJobStatus {
   RUNNING
   SUCCEEDED
   FAILED
+  CLOSED
+}
+
+/// What a failed job's work is about (#3309): BackgroundJobSubjectKind.
+enum PrismaBackgroundJobSubjectKind {
+  CONTEST
+  SEASON_SLOT
+  SPORT_EVENT
+  SPORT_LEAGUE
+  GAME
+  CUP
 }
 
 /// What one system email is about (#2418): EmailSubjectKind.
@@ -1012,6 +1028,7 @@ model User {
   leaguePlanRenewalChanges LeaguePlanRenewalChange[]          @relation("LeaguePlanRenewalChangedBy")
   leaguePayments           LeaguePayment[]                    @relation("LeaguePaymentPayer")
   startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
+  closedBackgroundJobs     BackgroundJob[]                    @relation("BackgroundJobClosedBy")
   syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
   adminOverridesEntered    AdminOverride[]                    @relation("AdminOverrideEnteredBy")
   providerDocumentsLoaded  ProviderDocument[]                 @relation("ProviderDocumentLoadedBy")
@@ -1133,9 +1150,12 @@ model League {
   name                            String
   /// Source: MEMBER (commissioner). Write: UPDATED.
   description                     String?
-  /// False once a commissioner inactivates it, the step before a permanent delete.
+  /// INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent
+  /// delete; ACTIVE again when one activates it. Only an INACTIVE league is deleted, which the
+  /// delete checks behind the league's row lock (#3024). Moves: `LEAGUE_STATUS_MOVES`, written only
+  /// by `PrismaLeagueRepository`.
   /// Source: MEMBER (commissioner) | ADMIN. Write: UPDATED.
-  isActive                        Boolean                   @default(true) @map("is_active")
+  status                          PrismaLeagueStatus        @default(ACTIVE)
   /// Source: MEMBER (commissioner). Write: UPDATED.
   iconKey                         PrismaLeagueIconKey       @default(TROPHY) @map("icon_key")
   /// The points profile every open cup and the open championship year score with (#2035): a
@@ -7652,6 +7672,17 @@ model BackgroundJob {
   /// the job waits to be retried) queues a fresh job.
   /// Source: SYSTEM (the handler that queues it; cleared on claim). Write: UPDATED.
   dedupeKey       String?                   @unique @map("dedupe_key") @db.VarChar(200)
+  /// What the job's work is about (#3309), from its typed payload through its type's definition
+  /// (`BACKGROUND_JOB_SUBJECTS`), never from its dedupe key: a failed job of a type whose failure a
+  /// newer success of its subject replaces leaves Findings once a newer job of the same type and
+  /// subject succeeds. Null for a type whose failure nothing replaces, or that its next run replaces.
+  /// Set with `subjectId` or not at all (a CHECK constraint).
+  /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
+  subjectKind     PrismaBackgroundJobSubjectKind? @map("subject_kind")
+  /// The id of the thing `subjectKind` names. No foreign key: a job outlives what it was about, as
+  /// its scope columns do.
+  /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
+  subjectId       String?                   @map("subject_id") @db.Uuid
   /// The job's scope (#1819), set from its payload when queued (`BACKGROUND_JOB_SCOPES`), so
   /// Activity filters by sport league and event on indexed columns. A job on an event carries the
   /// event; its league is read through the event.
@@ -7682,8 +7713,15 @@ model BackgroundJob {
   createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
   /// Source: SYSTEM (the job runner). Write: ONCE.
   completedAt     DateTime?                 @map("completed_at") @db.Timestamptz
+  /// When a root admin closed it from FAILED without running it again (#3309); null unless CLOSED.
+  /// Source: ADMIN (the close on Findings or Activity). Write: ONCE.
+  closedAt        DateTime?                 @map("closed_at") @db.Timestamptz
+  /// The root admin who closed it (#3309). Null unless CLOSED, and once they are deleted.
+  /// Source: FK (User). Write: ONCE.
+  closedByUserId  String?                   @map("closed_by_user_id") @db.Uuid
 
   startedBy User? @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
+  closedBy  User? @relation("BackgroundJobClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
 
   @@index([status, runAt])
   @@index([status, leaseUntil])
@@ -7692,6 +7730,9 @@ model BackgroundJob {
   @@index([sportLeagueId, createdAt(sort: Desc)])
   @@index([sportEventId, createdAt(sort: Desc)])
   @@index([startedByUserId])
+  @@index([closedByUserId])
+  /// Findings' newer-success check (#3309): the SUCCEEDED jobs of a failed job's type and subject.
+  @@index([subjectKind, subjectId, type, status])
   @@map("background_jobs")
 }
 

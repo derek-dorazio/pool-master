@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
+import { holdSportEventLock, waitsBehind } from '../contest-lock';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -49,6 +50,18 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toEqual([{
       fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.OPEN, closeReason: null, enteredByUserId: admin.user.id, note: 'The tour published his odds.', heldFeedValue: null,
     }]);
+  });
+
+  // An admin's entry and the feed's write of the same event never interleave (#3501): the entry
+  // takes the event's lock first, so while another connection holds it, the save waits, then finishes.
+  it('waits for the event\'s lock with a field save, then writes the value and its FILL once the lock is released', async () => {
+    const { eventId, saveOdds, overrides, row } = await syncedField();
+
+    const saved = await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), eventId), () => saveOdds(25, 'The tour published his odds.'));
+
+    expect(saved.statusCode).toBe(200);
+    await expect(row()).resolves.toMatchObject({ oddsToWin: 25 });
+    await expect(overrides()).resolves.toMatchObject([{ fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.OPEN }]);
   });
 
   it('supersedes the standing fill with a newer entry, closing it and opening one for the new value', async () => {

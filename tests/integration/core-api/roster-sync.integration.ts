@@ -176,7 +176,7 @@ describe('the roster sync', () => {
     let roster: ProviderRosterPlayer[] = [{ externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }];
     const { run, syncRuns } = rosterSync(() => roster);
     const changeRowsOfLastRun = () => {
-      const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { writeDiagnostics: SyncWriteDiagnostics };
+      const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: SyncWriteDiagnostics };
       return details.writeDiagnostics.rows.map(({ entityType, disposition, externalId, before, after }) => ({ entityType, disposition, externalId, before, after }));
     };
 

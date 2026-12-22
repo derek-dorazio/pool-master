@@ -64,9 +64,11 @@ owner that writes it) when either holds:
 - exactly one admin action moves it, and
 - no other write follows when it moves.
 
-`Squad.status` is a status, and so is the league's (a status from #3024's league slice; until then `League.isActive`): a team goes inactive when its last owner leaves
+`Squad.status` is a status: a team goes inactive when its last owner leaves
 and active again when an owner is seated, and a seat write depends on the team's status, so the
 team's seats and its status take the team's row lock in the adapter that writes them (#3024).
+`League.status` is a status too: a commissioner or a root admin moves it, and the league's
+delete depends on it, so the delete reads it behind the league's row lock (#3024).
 `SportLeague.isActive` is a switch: a root admin turns a sport league on or off, and nothing
 follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad;
 a league membership's writers take the league's membership lock in the adapter that writes them,
@@ -78,7 +80,7 @@ Either way the state is a first-class persisted field on the record itself:
 - never hide it inside JSON/settings blobs
 - expose the same field, under the model's name, through shared domain types and DTOs
 
-A reader asks the owner's predicate (`isActiveSquad`, and its league counterpart), never
+A reader asks the owner's predicate (`isActiveSquad`, `isActiveLeague`, `isLeagueReadOnly`), never
 compares the value itself; the web app compares against the contract enum, which is the one
 place the values are named.
 
@@ -1096,6 +1098,12 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.
    - Removing a fill returns the value to missing.
+   - **An admin's action and the feed's write of the same subject never interleave:** both take
+     the subject's lock, and the feed reads its standing overrides under that lock, in the
+     transaction that writes (#3501). The lock is the feed writer's scope, named per fact in the
+     fact policy table (`lockScope`): the sport event's row for every fact an event sync writes.
+     It is the first lock its unit of work takes, in the order `architecture-rules.md` §5 *What
+     shares a transaction* states; the provider fetch happens before the unit opens.
    - **A write that drops a row an override holds keeps the row** (#3499, architecture ruling
      2026-12-22). Before a writer removes rows the feed (or a root admin's seats) no longer names,
      it asks the one shared function (`rowsHeldByOverrides`) which of them a standing override

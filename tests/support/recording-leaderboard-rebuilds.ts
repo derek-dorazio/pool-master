@@ -1,4 +1,4 @@
-import { BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import type { LeaderboardRebuilds } from '../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 
 /** The rebuild job a write of an event's results carries: what the real handler names, for one event. */
@@ -17,6 +17,7 @@ function rebuildJob(subject: 'EVENT' | 'CONTEST', id: string, start: JobStart): 
     payload: { subject, id },
     dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:${subject}:${id}`,
     start,
+    subject: { kind: subject === 'EVENT' ? BackgroundJobSubjectKind.SPORT_EVENT : BackgroundJobSubjectKind.CONTEST, id },
   };
 }
 
