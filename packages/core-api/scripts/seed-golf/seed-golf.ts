@@ -574,7 +574,8 @@ class Loader {
         })),
       },
     }), `Set the Season teams of ${league.name}`);
-    const since = new Date();
+    // Read back a little before now: the job's time is the server's clock, which may run behind the loader's.
+    const since = new Date(Date.now() - CLOCK_SKEW_MARGIN_MS);
     await must(loadProviderDocument({
       client,
       body: {
@@ -1358,6 +1359,8 @@ function siteLeagueOf(sportLeagues: readonly SportLeagueDto[], league: Pick<Spor
 /** How long the run waits for a roster sync it queued, and how often it looks. */
 const ROSTER_SYNC_WAIT_MS = 120_000;
 const ROSTER_SYNC_POLL_MS = 500;
+/** How far the loader reads Activity back from its own clock, for a server whose clock runs behind it. */
+const CLOCK_SKEW_MARGIN_MS = 60_000;
 
 /**
  * Waits until the league's roster syncs queued since `since` have run, as Activity shows them, so
