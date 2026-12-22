@@ -185,6 +185,80 @@ describe('AuthService', () => {
     });
   });
 
+  describe('the first root admin, made at start', () => {
+    const SECRET = { email: ' Admin@Example.com ', username: ' RootAdmin ', password: 'first-admin-secret-9' };
+
+    it('makes nothing and reads no secret when a root admin already exists, so a second start never resets a password', async () => {
+      const create = jest.fn();
+      const users = fakeUserRepo({ findActiveRootAdmins: jest.fn().mockResolvedValue([buildUser({ isRootAdmin: true })]), create });
+
+      await expect(authServiceOver(users).makeFirstRootAdmin(null)).resolves.toBe(false);
+      await expect(authServiceOver(users).makeFirstRootAdmin(SECRET)).resolves.toBe(false);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('refuses to start, naming the settings and never a value, when no root admin exists and no sign-in is set', async () => {
+      const users = fakeUserRepo({ findActiveRootAdmins: jest.fn().mockResolvedValue([]) });
+
+      await expect(authServiceOver(users).makeFirstRootAdmin(null)).rejects.toThrow(/No root admin exists and the first one's sign-in is not set/);
+    });
+
+    it('makes a root admin with the normalized email and username and a hash of the password, and logs only its id', async () => {
+      const create = jest.fn<Promise<User>, [Omit<User, 'id' | 'createdAt' | 'updatedAt'>, { passwordHash: string }]>()
+        .mockImplementation(async (input) => buildUser({ ...input, id: 'admin-1' }));
+      const users = fakeUserRepo({ findActiveRootAdmins: jest.fn().mockResolvedValue([]), findByIdentifier: jest.fn().mockResolvedValue(null), create });
+      const logger = fakeLogger();
+
+      await expect(authServiceOver(users, createPorts(), logger).makeFirstRootAdmin(SECRET)).resolves.toBe(true);
+
+      const [input, credentials] = expectDefined(create.mock.calls[0]);
+      expect(input).toMatchObject({ email: 'admin@example.com', username: 'rootadmin', isRootAdmin: true, authProvider: AuthProvider.EMAIL });
+      expect(credentials.passwordHash).not.toBe(SECRET.password);
+      await expect(bcrypt.compare(SECRET.password, credentials.passwordHash)).resolves.toBe(true);
+      const logged = JSON.stringify([...logger.info.mock.calls, ...logger.warn.mock.calls, ...logger.error.mock.calls, ...logger.debug.mock.calls]);
+      expect(logged).toContain('admin-1');
+      expect(logged).not.toContain(SECRET.password);
+    });
+
+    it.each([
+      ['email', (identifier: string) => identifier === 'admin@example.com'],
+      ['username', (identifier: string) => identifier === 'rootadmin'],
+    ] as const)('refuses to start, and changes no account, when the first root admin\'s %s belongs to another account', async (which, owned) => {
+      const create = jest.fn();
+      const users = fakeUserRepo({
+        findActiveRootAdmins: jest.fn().mockResolvedValue([]),
+        findByIdentifier: jest.fn().mockImplementation(async (identifier: string) => owned(identifier) ? buildUser() : null),
+        create,
+      });
+
+      const refusal: unknown = await authServiceOver(users).makeFirstRootAdmin(SECRET).catch((error: unknown) => error);
+      if (!(refusal instanceof Error)) throw new Error('Expected the start to be refused');
+      expect(refusal.message).toContain(`first root admin's ${which} belongs to another account`);
+      expect(refusal.message).not.toContain(SECRET.password);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('lets another task that made the first root admin at the same moment stand, and makes none itself', async () => {
+      const users = fakeUserRepo({
+        findActiveRootAdmins: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([buildUser({ isRootAdmin: true })]),
+        findByIdentifier: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.USER_EMAIL)),
+      });
+
+      await expect(authServiceOver(users).makeFirstRootAdmin(SECRET)).resolves.toBe(false);
+    });
+
+    it('passes on a failed save that is not a race with another start', async () => {
+      const users = fakeUserRepo({
+        findActiveRootAdmins: jest.fn().mockResolvedValue([]),
+        findByIdentifier: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockRejectedValue(new Error('connection lost')),
+      });
+
+      await expect(authServiceOver(users).makeFirstRootAdmin(SECRET)).rejects.toThrow('connection lost');
+    });
+  });
+
   describe('login', () => {
     it('accepts either the email or the username, through one lookup', async () => {
       const passwordHash = await bcrypt.hash('Password123!', 10);
