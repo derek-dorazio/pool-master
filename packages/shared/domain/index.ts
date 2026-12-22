@@ -82,6 +82,7 @@ export * from './sport-league-page';
 export * from './sport-league-structure';
 export * from './slot-periods';
 export * from './sport-league-seasons';
+export * from './sport-league-setup-checks';
 export * from './slot-matching';
 export * from './ranked-slate';
 export * from './provider-sessions';

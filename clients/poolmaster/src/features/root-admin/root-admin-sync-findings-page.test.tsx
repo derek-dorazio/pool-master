@@ -218,7 +218,7 @@ describe('RootAdminSyncFindingsPage', () => {
     fireEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-1-action-RESOLVE'));
 
     await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { findingId: 'finding-1' }, body: { action: 'RESOLVE' },
+      path: { findingId: 'finding-1' }, body: { action: 'RESOLVE', seenStatus: 'OPEN' },
     })));
     await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mocks.countProviderSyncFindings.mock.calls.length).toBeGreaterThanOrEqual(2));
@@ -236,7 +236,7 @@ describe('RootAdminSyncFindingsPage', () => {
     fireEvent.click(confirm);
 
     await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { findingId: 'finding-1' }, body: { action: 'WAIVE', waiveNote: 'An amateur' },
+      path: { findingId: 'finding-1' }, body: { action: 'WAIVE', seenStatus: 'OPEN', waiveNote: 'An amateur' },
     })));
   });
 
@@ -250,6 +250,18 @@ describe('RootAdminSyncFindingsPage', () => {
     fireEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-1-action-RESOLVE'));
 
     expect(await screen.findByTestId('root-admin-sync-finding-finding-1-action-error')).toHaveTextContent('That can’t be done to this finding now.');
+  });
+
+  it('tells the admin to reload when the finding changed since they opened it, as the API answers SYNC_FINDING_STATUS_CHANGED', async () => {
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({
+      error: { error: { code: 'SYNC_FINDING_STATUS_CHANGED', message: 'Sync finding finding-1 is RESOLVED now; reload it to see what changed.' } },
+      response: { status: 409 },
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-1-action-RESOLVE'));
+
+    expect(await screen.findByTestId('root-admin-sync-finding-finding-1-action-error')).toHaveTextContent('This finding changed since you opened it. Reload to see it now.');
   });
 
   it('opens a finding in view mode with its Details and the actions the API offers, Map participant linking to its page', async () => {
@@ -640,7 +652,7 @@ describe('RootAdminSyncFindingsPage', () => {
     fireEvent.click(screen.getByTestId(`${DIALOG}-RESOLVE`));
 
     await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { findingId: 'finding-1' }, body: { action: 'RESOLVE' },
+      path: { findingId: 'finding-1' }, body: { action: 'RESOLVE', seenStatus: 'OPEN' },
     })));
     await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
   });
@@ -657,7 +669,7 @@ describe('RootAdminSyncFindingsPage', () => {
     fireEvent.click(confirm);
 
     await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { findingId: 'finding-1' }, body: { action: 'WAIVE', waiveNote: 'An amateur' },
+      path: { findingId: 'finding-1' }, body: { action: 'WAIVE', seenStatus: 'OPEN', waiveNote: 'An amateur' },
     })));
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-waive`)).not.toBeInTheDocument());
   });

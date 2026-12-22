@@ -12932,6 +12932,41 @@ export type SportDto = {
 };
 
 /**
+ * A sport league's setup checks (#3303).
+ */
+export type SportLeagueSetupCheckListResponse = {
+    /**
+     * Every setup check, always all six, in check order.
+     */
+    checks: Array<{
+        /**
+         * The check. The web words it.
+         */
+        key: 'SWITCHED_ON' | 'SYNC_PROVIDERS' | 'SEASON_KNOWN' | 'SLOTS_MATCHED' | 'SLOTS_DATED' | 'NEXT_SEASON';
+        /**
+         * Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check's home that needs action (OPEN, ERROR or WARNING, as listProviderSyncFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.
+         */
+        state: 'PASSED' | 'FAILING' | 'NOT_CHECKED';
+        /**
+         * The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Once switched on, the action is the one the kind of the check's finding (findingId) names: ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates, OPEN_FINDING for every other kind. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.
+         */
+        action: 'SWITCH_ON' | 'CHOOSE_SYNC_PROVIDER' | 'ADD_SEASON' | 'SET_SLOT_DATES' | 'OPEN_FINDING' | null;
+        /**
+         * What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.
+         */
+        actionTargetId: string | null;
+        /**
+         * The finding the check is, the earliest seen of its open findings needing action across its kinds (`getProviderSyncFinding`); null before switch-on and while none is open.
+         */
+        findingId: string | null;
+        /**
+         * How many things it fails on: once switched on, its open findings needing action, each also counted in the league's Issues number; before switch-on, the slots needing dates for SLOTS_DATED and 1 for any other failing check. 0 while it passes or is not checked.
+         */
+        failingCount: number;
+    }>;
+};
+
+/**
  * The sports.
  */
 export type SportListResponse = {
@@ -40483,6 +40518,10 @@ export type ChangeProviderSyncFindingStatusRequest = {
      */
     action: 'RESOLVE' | 'WAIVE' | 'REOPEN';
     /**
+     * The finding's status as the admin saw it (ProviderSyncFindingDto.status). The change is made only while the finding still holds it; otherwise 409 SYNC_FINDING_STATUS_CHANGED (#3022).
+     */
+    seenStatus: 'OPEN' | 'RESOLVED' | 'WAIVED';
+    /**
      * Why it is waived: required, and not blank, for WAIVE; ignored otherwise.
      */
     waiveNote?: string;
@@ -50302,6 +50341,10 @@ export type UpcomingStartsResponse = {
              * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
              */
             kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+            /**
+             * Its status as read, which a waive sends as seenStatus (#3022).
+             */
+            status: 'OPEN' | 'RESOLVED' | 'WAIVED';
         }>;
         /**
          * Its Games on the watch, earliest kickoff first, those with none last.
@@ -50366,6 +50409,10 @@ export type UpcomingStartsResponse = {
                  * START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                  */
                 kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'SEED_GROUP_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'FINAL_BOX_SCORE_MISSING' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING' | 'GAME_PLACEMENT_CONFLICT' | 'THIRD_PLACE_SOURCE_MISMATCH' | 'GAME_MATCH_AMBIGUOUS' | 'RESULT_CHANGED_AFTER_SETTLEMENT' | 'EVENT_ROUNDS_UNLISTED' | 'SLOT_HAS_NO_GAMES' | 'CHAMPION_UNDETERMINED' | 'CHAMPION_CHANGED' | 'EVENT_FORMAT_NOT_SCORED' | 'COVERED_EVENT_UNLISTED' | 'EVENT_NAME_MISSING' | 'ROSTER_TEAM_NOT_IN_SEASON' | 'ROSTER_PLAYER_TEAMS_UNSTATED' | 'SEASON_TEAMS_UNSOURCED' | 'START_TIME_MISSING' | 'GAME_KICKOFF_MISSING' | 'SLOT_GAMES_NOT_PLACED_AT_START' | 'GAME_NOT_STARTED_AT_KICKOFF' | 'SLOT_NOT_SETTLED' | 'NEXT_SEASON_MISSING' | 'FEED_DISAGREES_WITH_OVERRIDE' | 'ADMIN_FILL_REPLACED' | 'PROVIDER_LOAD_OVERDUE' | 'PERIOD_SCORES_DISAGREE' | 'CUP_CHANGED_AFTER_CROWNING' | 'CUP_WAITING_ON_CONTEST' | 'FIRST_GAME_NOT_FOUND' | 'REMAP_MAPPING_MISSING' | 'REMAP_GAME_UNMATCHED' | 'REMAP_PLAYER_UNMATCHED' | 'EVENT_START_FLAPPING' | 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST' | 'SWEEPSTAKES_CANNOT_DRAW' | 'CONTEST_NOT_LIVE_AT_SETTLE';
+                /**
+                 * Its status as read, which a waive sends as seenStatus (#3022).
+                 */
+                status: 'OPEN' | 'RESOLVED' | 'WAIVED';
             }>;
         }>;
     }>;
@@ -60321,6 +60368,45 @@ export type ListSportLeagueSyncsResponses = {
 };
 
 export type ListSportLeagueSyncsResponse = ListSportLeagueSyncsResponses[keyof ListSportLeagueSyncsResponses];
+
+export type ListSportLeagueSetupChecksData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/setup-checks';
+};
+
+export type ListSportLeagueSetupChecksErrors = {
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListSportLeagueSetupChecksError = ListSportLeagueSetupChecksErrors[keyof ListSportLeagueSetupChecksErrors];
+
+export type ListSportLeagueSetupChecksResponses = {
+    /**
+     * A sport league's setup checks (#3303).
+     */
+    200: SportLeagueSetupCheckListResponse;
+};
+
+export type ListSportLeagueSetupChecksResponse = ListSportLeagueSetupChecksResponses[keyof ListSportLeagueSetupChecksResponses];
 
 export type ListSyncableProviderLeaguesData = {
     body?: never;

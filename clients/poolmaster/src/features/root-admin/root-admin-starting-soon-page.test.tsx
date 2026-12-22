@@ -34,7 +34,7 @@ bindApiMocks(mocks);
 /** A slot whose Game is still scheduled 52 minutes after kickoff: the alarm. */
 const LATE_GAME = upcomingGame({
   id: 'game-late', watchState: 'NOT_LIVE_AFTER_START', minutesToStart: -52,
-  openFindings: [{ id: 'finding-late', kind: 'GAME_NOT_STARTED_AT_KICKOFF' }], actions: ['SYNC_SCORES', 'WAIVE_FINDING'],
+  openFindings: [{ id: 'finding-late', kind: 'GAME_NOT_STARTED_AT_KICKOFF', status: 'OPEN' }], actions: ['SYNC_SCORES', 'WAIVE_FINDING'],
 });
 const LIVE_GAME = upcomingGame({ id: 'game-live', watchState: 'LIVE', status: 'IN_PROGRESS', minutesToStart: -52 });
 const LATE_SLOT = upcomingSlot({
@@ -45,14 +45,14 @@ const LATE_SLOT = upcomingSlot({
 /** A Game the feed sent its day for, no time. */
 const DAY_ONLY = upcomingGame({
   id: 'game-day', kickoff: '2026-12-11T00:00:00.000Z', kickoffPrecision: 'DATE', watchState: 'START_MISSING',
-  openFindings: [{ id: 'finding-day', kind: 'GAME_KICKOFF_MISSING' }], actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'WAIVE_FINDING', 'OPEN_EVENT'],
+  openFindings: [{ id: 'finding-day', kind: 'GAME_KICKOFF_MISSING', status: 'OPEN' }], actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'WAIVE_FINDING', 'OPEN_EVENT'],
 });
 /** A Game with a kickoff a root admin entered. */
 const ENTERED = upcomingGame({ id: 'game-entered', kickoffOverrideId: 'override-entered', actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'OPEN_EVENT'] });
 const SOON_SLOT = upcomingSlot({ seasonSlotId: 'slot-soon', watchState: 'STARTS_WITHIN_HOUR', minutesToStart: 39 });
 const BOWL = upcomingSlot({
   seasonSlotId: 'slot-bowl', name: 'Gator Bowl', slotKind: 'FINAL', weekNumber: null, startsAt: null, minutesToStart: null,
-  watchState: 'START_MISSING', openFindings: [{ id: 'finding-bowl', kind: 'START_TIME_MISSING' }],
+  watchState: 'START_MISSING', openFindings: [{ id: 'finding-bowl', kind: 'START_TIME_MISSING', status: 'OPEN' }],
   actions: ['SYNC_SCHEDULE', 'SET_SLOT_WINDOW', 'CONFIRM_SLOT_GAMES', 'WAIVE_FINDING', 'OPEN_EVENT'],
   games: [DAY_ONLY, ENTERED],
 });
@@ -331,7 +331,7 @@ describe('RootAdminStartingSoonPage', () => {
     await userEvent.click(waive);
 
     await waitFor(() => expect(mocks.changeProviderSyncFindingStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { findingId: 'finding-late' }, body: { action: 'WAIVE', waiveNote: 'Feed is slow tonight' },
+      path: { findingId: 'finding-late' }, body: { action: 'WAIVE', seenStatus: 'OPEN', waiveNote: 'Feed is slow tonight' },
     })));
   });
 
@@ -401,7 +401,7 @@ describe('RootAdminStartingSoonPage', () => {
 
   it('asks which finding to waive when the line holds more than one, and keeps the dialog open with the reason when refused', async () => {
     mocks.listUpcomingStarts.mockResolvedValue({
-      data: { ...STARTS, slots: [{ ...BOWL, openFindings: [{ id: 'finding-a', kind: 'START_TIME_MISSING' }, { id: 'finding-b', kind: 'SLOT_GAMES_NOT_PLACED_AT_START' }] }] },
+      data: { ...STARTS, slots: [{ ...BOWL, openFindings: [{ id: 'finding-a', kind: 'START_TIME_MISSING', status: 'OPEN' }, { id: 'finding-b', kind: 'SLOT_GAMES_NOT_PLACED_AT_START', status: 'OPEN' }] }] },
     });
     mocks.changeProviderSyncFindingStatus.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
     renderPage();

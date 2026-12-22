@@ -16,6 +16,7 @@ import { DEFAULT_DISPLAY_TIME_ZONE, EmailCategory } from '@poolmaster/shared/dom
 import {
   EMAIL_TEMPLATES,
   SmtpMailDeliveryProvider,
+  TRANSPORT_SEND_LIMIT_MS,
   createMailDeliveryProvider,
   readMailDeliveryConfig,
   renderSystemEmailTemplate,
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
       text: message.text,
       html: message.html,
       metadata: { templateKey },
-    });
+    }, AbortSignal.timeout(TRANSPORT_SEND_LIMIT_MS));
     console.log(`${templateKey}: ${message.subject}`);
   }
   console.log(`Wrote ${String(templateKeys.length)} emails to ${OUTPUT_DIR}${target ? ` and sent each to ${target.label}` : ''}`);
