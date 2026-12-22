@@ -575,6 +575,30 @@ describe('League page', () => {
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-mappings')).not.toBeInTheDocument();
   });
 
+  it('names a Season\'s and a Season slot\'s standing entries by their Season, and the slot by its name or its kind and week, in a provider change\'s preview', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    const sportLeagueSeason = { id: '00000000-0000-4000-8000-0000000000f1', name: '2027' };
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({
+      overrides: [
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000f2', fact: 'SEASON_SCHEDULE_STATE', where: { subject: 'SEASON', sportLeagueSeason }, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE', newProviderValue: 'NOT_READ' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000f3', fact: 'SEASON_SLOT_START', where: { subject: 'SEASON_SLOT', sportLeagueSeason, seasonSlot: { id: '00000000-0000-4000-8000-0000000000f4', name: 'The Masters', slotKind: 'TOURNAMENT', weekNumber: null } }, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE', newProviderValue: 'NOT_READ' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000f5', fact: 'SEASON_SLOT_START', where: { subject: 'SEASON_SLOT', sportLeagueSeason, seasonSlot: { id: '00000000-0000-4000-8000-0000000000f6', name: null, slotKind: 'WEEK', weekNumber: 3 } }, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE', newProviderValue: 'NOT_READ' },
+      ],
+    }) });
+    selectSyncProvidersMock.mockResolvedValue({ data: { covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    const section = await screen.findByTestId('root-admin-league-sync-dialog-provider');
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(within(section).getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+
+    const overrides = await within(section).findByTestId('root-admin-league-sync-dialog-provider-overrides');
+    expect(overrides).toHaveTextContent('2027, The Masters');
+    expect(overrides).toHaveTextContent('2027, Week 3');
+    expect(within(overrides).getAllByRole('row').some((row) => within(row).queryByText('2027') !== null)).toBe(true);
+  });
+
   it('changes the provider of one sync from its row: the API\'s ready preview lists the standing entries it reaches and what the first sync does to each, and Use this provider sends that one kind', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({

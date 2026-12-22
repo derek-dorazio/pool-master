@@ -94,7 +94,7 @@ describe('EnterSlotStartDialog', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <EnterSlotStartDialog name="The Masters" onClose={vi.fn()} slot={{ seasonSlotId: 'slot-1', startsAt: '2027-04-08T00:00:00.000Z' }} />
+        <EnterSlotStartDialog name="The Masters" onClose={vi.fn()} slot={{ seasonSlotId: 'slot-1', startsAt: '2027-04-08T00:00:00.000Z', startsAtPrecision: 'DATE' }} />
       </QueryClientProvider>,
     );
   }
@@ -106,6 +106,30 @@ describe('EnterSlotStartDialog', () => {
 
     expect(await screen.findByTestId(`${SLOT_TEST_ID}-consequence-text`)).toHaveTextContent('3 contests lock at once.');
     expect(mocks.previewSeasonSlotStart).toHaveBeenCalledWith(expect.objectContaining({ path: { seasonSlotId: 'slot-1' } }));
+  });
+
+  it('starts the entry on the day-only start\'s own day, not the evening before, so typing the tee time enters the right day', () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 0, locksAt: null, locksAtOnce: false } });
+
+    openSlotDialog();
+
+    expect(screen.getByTestId(`${SLOT_TEST_ID}-value`)).toHaveValue('2027-04-08T00:00');
+  });
+
+  it('names one contest and the time it locks when it does not lock at once', async () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 1, locksAt: '2027-04-08T12:35:00.000Z', locksAtOnce: false } });
+
+    openSlotDialog();
+
+    expect(await screen.findByTestId(`${SLOT_TEST_ID}-consequence-text`)).toHaveTextContent(/^1 contest locks at .+\.$/);
+  });
+
+  it('says what entering the start does could not be worked out when the preview fails', async () => {
+    mocks.previewSeasonSlotStart.mockRejectedValue(new Error('boom'));
+
+    openSlotDialog();
+
+    expect(await screen.findByText(/could not work out what entering this start does|boom/i)).toBeInTheDocument();
   });
 
   it('says no contest locks by a slot no event plays yet', async () => {

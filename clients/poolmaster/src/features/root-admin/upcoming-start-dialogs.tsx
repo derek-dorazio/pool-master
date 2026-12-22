@@ -2,7 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingAction, type Sport } from '@poolmaster/contract';
+import { ProviderSyncFindingAction, type Sport, type StartPrecision } from '@poolmaster/contract';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import {
   Button,
@@ -17,7 +17,7 @@ import {
   Textarea,
   dateTimeLocalValueToIso,
   showToast,
-  toDateTimeLocalValue,
+  startToDateTimeLocalValue,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
@@ -75,7 +75,7 @@ function EnteredKickoff({ overrideId, sport, testId }: { overrideId: string; spo
 }
 
 /** The Game a kickoff is entered for, as Starting soon's Game row and a start finding's `kickoffGame` (#3497) both name it. */
-export type KickoffEntryGame = Pick<UpcomingStartGame, 'id' | 'kickoff' | 'kickoffOverrideId'>;
+export type KickoffEntryGame = Pick<UpcomingStartGame, 'id' | 'kickoff' | 'kickoffPrecision' | 'kickoffOverrideId'>;
 
 /**
  * Enter kickoff (#3066) for a Game the feed sent no kickoff for, or its day only: typed in the
@@ -84,7 +84,7 @@ export type KickoffEntryGame = Pick<UpcomingStartGame, 'id' | 'kickoff' | 'kicko
  */
 export function EnterKickoffDialog({ eventId, game, name, onClose, sport }: { eventId: string; game: KickoffEntryGame; name: string; onClose: () => void; sport: Sport }) {
   const preferences = useDisplayPreferences();
-  const [value, setValue] = useState(() => toDateTimeLocalValue(game.kickoff, preferences.timeZone));
+  const [value, setValue] = useState(() => startToDateTimeLocalValue(game.kickoff, game.kickoffPrecision, preferences.timeZone));
   const [note, setNote] = useState('');
   const kickoff = dateTimeLocalValueToIso(value, preferences.timeZone);
   const testId = 'root-admin-upcoming-start-kickoff';
@@ -154,6 +154,7 @@ function SlotStartConsequence({ seasonSlotId, startsAt, testId }: { seasonSlotId
 export interface SlotStartEntrySlot {
   seasonSlotId: string;
   startsAt: string | null;
+  startsAtPrecision: StartPrecision | null;
 }
 
 /**
@@ -163,7 +164,7 @@ export interface SlotStartEntrySlot {
  */
 export function EnterSlotStartDialog({ slot, name, onClose }: { slot: SlotStartEntrySlot; name: string; onClose: () => void }) {
   const preferences = useDisplayPreferences();
-  const [value, setValue] = useState(() => toDateTimeLocalValue(slot.startsAt, preferences.timeZone));
+  const [value, setValue] = useState(() => startToDateTimeLocalValue(slot.startsAt, slot.startsAtPrecision, preferences.timeZone));
   const [note, setNote] = useState('');
   const startsAt = dateTimeLocalValueToIso(value, preferences.timeZone);
   const testId = 'root-admin-slot-start';
