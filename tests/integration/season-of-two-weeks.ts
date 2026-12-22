@@ -17,6 +17,7 @@ import {
   contestEntrySlotStatus,
   entrySlotIdsOf,
   matchPlaceOf,
+  type MatchPlace,
 } from '@poolmaster/shared/domain';
 import { buildPredictionService } from '../../packages/core-api/src/composition/services';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
@@ -37,7 +38,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
 import { templateScoringConfigurationId } from '../support/scoring-configuration';
 import { newRulesConfigurationId } from '../support/rules-configuration';
-import { FED_FACTS } from '../support/fed-facts';
+import { TEST_DATA_SOURCE } from '../support/fed-facts';
 
 const HOUR = 60 * 60 * 1000;
 export const GAMES_PER_WEEK = 2;
@@ -204,6 +205,16 @@ export function matchResults() {
   return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminRequest, { recordResult: viaJobHandler });
 }
 
+/**
+ * A correction of one game of the completed season (#3060). The season is a test event, which no
+ * provider syncs, so its results are the root admin's test data (#3278: the feed's write takes
+ * results only while an event takes scores, and a test event's completed slots have no correction
+ * window); the correction goes through the same result writer and raises the same re-settle.
+ */
+export async function correctResult(sportEventId: string, place: MatchPlace, result: Parameters<ReturnType<typeof matchResults>['enterResult']>[2]) {
+  return matchResults().enterResult(sportEventId, place, result, TEST_DATA_SOURCE);
+}
+
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */
 export async function seasonSettled() {
   const season = await seasonPlayed();
@@ -220,7 +231,7 @@ export async function seasonSettled() {
 export async function seasonResettled() {
   const season = await seasonSettled();
   const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
-  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
+  await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
   await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
   await automaticResettlesDueNow(getPrisma(), { sportEventId: season.event.id });

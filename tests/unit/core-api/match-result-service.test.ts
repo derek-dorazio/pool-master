@@ -201,6 +201,25 @@ async function week() {
 const homeWins = { winnerSide: MatchSide.HOME, homeScore: 80, awayScore: 70 };
 const awayWins = { winnerSide: MatchSide.AWAY, homeScore: 70, awayScore: 80 };
 
+describe('MatchResultService.recordResult past its correction window (#3278)', () => {
+  it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) the feed\'s result on an event that takes no scores now: a cancelled one, or one completed past its window', async () => {
+    const cancelled = await setup({ status: SportEventStatus.CANCELLED });
+    const completed = await setup({ status: SportEventStatus.COMPLETED });
+
+    await expect(cancelled.service.recordResult(cancelled.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+    await expect(completed.service.recordResult(completed.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+  });
+
+  it('writes the feed\'s correction on an event completed within its correction window', async () => {
+    const { service, event } = await setup({ status: SportEventStatus.COMPLETED });
+    Object.assign(event, { endDate: AS_OF, syncCorrectionHours: 48 });
+
+    const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+    expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME });
+  });
+});
+
 describe('MatchResultService.recordResult', () => {
   it('completes the match with its winner and scores and puts the winner on its side of the next match', async () => {
     const { service, event, vermont } = await setup();
@@ -474,10 +493,21 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 9 }, homeWins)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses (409 SPORT_EVENT_NOT_RELEASED) a draft, whose pairings can still change', async () => {
+  it('refuses (409 SPORT_EVENT_NOT_RELEASED) a draft bracket, whose pairings can still change', async () => {
     const { service, event } = await setup({ status: SportEventStatus.DRAFT });
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+  });
+
+  it('writes the feed\'s result on a draft week of games, whose pairings are the feed\'s own games, while an admin\'s entry on it is still refused (409 SPORT_EVENT_NOT_RELEASED) (#3278)', async () => {
+    const { service, event } = await week();
+    event.status = SportEventStatus.DRAFT;
+    event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, slotKind: SlotKind.WEEK }));
+
+    const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+    expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 80, awayScore: 70 });
+    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
   });
 
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket, and 404 EVENT_NOT_FOUND an unknown event', async () => {

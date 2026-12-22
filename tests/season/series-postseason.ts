@@ -10,6 +10,7 @@
  */
 import {
   getEventBracket,
+  listEvents,
   getSeasonSlotBracketSeats,
   listCups,
   listEventParticipants,
@@ -20,11 +21,16 @@ import {
   setSeasonSlotBracketSeats,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/contract/sdk';
-import { awaitJobsIdle, must } from './harness';
+import { awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SeriesWorld, type SeriesDialect, type SeriesGameRow, type SeriesTeam } from './world/series-world';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The busy week's day, in a calendar week that has ended; the run's Season starts before it (#3265, #3278). */
+const BUSY_WEEK_DAYS_AGO = 10;
+const SEASON_STARTS_DAYS_AGO = 14;
 
 /** The slot kinds a postseason plays, in the order it plays them: a wave is one kind's matches. */
 const ROUND_ORDER: readonly SeasonSlot['slotKind'][] = ['PLAY_IN', 'ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
@@ -101,8 +107,8 @@ interface LeaguePlay {
 async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSetups, clutchCards = {} }: SeriesPostseason): Promise<void> {
   const year = await championshipYearOfItsOwn(active.admin);
   // The Season's teams are the teams its games name (#2907), and a series league's slate is its
-  // postseason: the vendor lists a regular-season game for every team on the Season's first day,
-  // which the run's Season (moved to start yesterday) holds.
+  // postseason: the vendor lists a regular-season game for every team, which the run's Season
+  // (moved to start two weeks back) holds.
   // A minute ago, so the playoffs usually start in the same calendar week as the last regular-season
   // games, as the NHL's and WNBA's 2025 playoffs did. The vendor marks each playoff game postseason,
   // so none lands in that week's event (#3214), and the row waits for no week to end.
@@ -113,10 +119,19 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
       world.finish(world.schedule(year, 'regular', team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 80, 70);
     }
   }
+  // A week of games is not a knockout (#3265): ten days back, a calendar week the run's Season holds
+  // and that has ended, the first two teams meet twice and the second plays the third, so in that
+  // week's event a pair meets twice and a team plays three times. A Clutch Card league reads a
+  // finished week's Games for its players' ratings, so a later events sync makes the week's event,
+  // still a draft, and its Games take the feed's finals (#3278).
+  const busyDay = new Date(Date.now() - BUSY_WEEK_DAYS_AGO * DAY_MS);
+  const [first, second, third] = world.teams;
+  const busyWeek = [[first, second], [second, first], [second, third]].map(([home, visitor], index) => world.schedule(year, 'regular', home, visitor, new Date(busyDay.getTime() + index * 60 * 60 * 1000)));
+  for (const game of busyWeek) world.finish(game, 80, 70);
   const picksPlayers = Object.keys(clutchCards).length > 0;
   // The roster and box score syncs every minute, so a Clutch Card's players and stats are read in time.
   if (picksPlayers) await must(updateIngestionSchedule({ client: active.admin, body: { ROSTER: { intervals: { IN_SEASON: { intervalMinutes: 1 } } }, BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 1 } } } } }), 'Sync rosters and box scores every minute');
-  const league = await addSyncedSeason(active, dialect.code, dialect.code, year);
+  const league = await addSyncedSeason(active, dialect.code, dialect.code, year, { startsDaysAgo: SEASON_STARTS_DAYS_AGO });
   const seriesGamesOf = (slot: SeasonSlot) => league.slots.find((each) => each.key === slot.key)?.seriesGames ?? 1;
 
   // The vendor names no round, so a series is placed by the bracket match its two teams hold: the
@@ -282,6 +297,7 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
+  await expectWeekPlayedInDraft(active, league, busyWeek.length);
   expect(await openFindings(active.admin)).toEqual([]);
   for (const { castLeague, contests, cards, drawn } of plays) {
     if (drawn === undefined) throw new Error('No wave played a round the random draw covers');
@@ -396,4 +412,29 @@ function earliest(matches: readonly WaveMatch[]): WaveMatch[] {
   const rank = (match: WaveMatch) => ROUND_ORDER.indexOf(match.slotKind);
   const first = Math.min(...matches.map(rank));
   return matches.filter((match) => rank(match) === first);
+}
+
+/**
+ * The busy week's event holds one match per game, each with its two teams, though a pair meets
+ * twice and a team plays three times in it: no game is refused as a team's second (#3265). It is
+ * never released, yet its Games take the feed's finals and complete its slot (#3278), so the
+ * rating windows read them and no Game of it is overdue.
+ */
+async function expectWeekPlayedInDraft(active: SeasonRun, league: SyncedLeague, gameCount: number): Promise<void> {
+  const { events } = await must(listEvents({ client: active.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
+  const weeks = events.filter((event) => event.weekName !== null);
+  expect(weeks).toHaveLength(1);
+  const [week] = weeks;
+  expect(week.status).toBe('DRAFT');
+  const started = Date.now();
+  for (;;) {
+    const slot = (await seasonSlots(active.admin, league)).find((each) => each.sportEventId === week.id);
+    if (slot?.status === 'COMPLETED') break;
+    if (Date.now() - started > 240_000) throw new Error(`The busy week's slot is ${String(slot?.status)}, not COMPLETED`);
+    await sleep(2_000);
+  }
+  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId: week.id } }), "Read the busy week's games");
+  expect(matches).toHaveLength(gameCount);
+  expect(matches.every((match) => match.sides.length === 2 && match.sides.every((side) => side.sportEventParticipantId !== null))).toBe(true);
+  expect(matches.flatMap((match) => match.games.map((game) => game.status))).toEqual(Array.from({ length: gameCount }, () => 'COMPLETED'));
 }

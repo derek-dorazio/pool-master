@@ -210,7 +210,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
   describe('event status', () => {
     it.each(['DRAFT', 'COMPLETED', 'CANCELLED'])(
-      'writes no score to a %s event: a draft is not released, a cancelled one takes none, and a completed one with no stored end has no correction window',
+      'writes no score to a %s golf event: a draft that plays a field or a knockout round is not released, a cancelled one takes none, and a completed one with no stored end has no correction window',
       async (status) => {
         const prisma = {
           sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) },
@@ -337,6 +337,41 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
       expect(result).toBe(persisted);
       expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE }), expect.objectContaining({ id: 'evt-1' }), games);
+    });
+
+    it('hands a draft week of games\' batch to the family writer, since its pairings are the feed\'s own games (#3278)', async () => {
+      const persist = jest.fn().mockResolvedValue(persisted);
+      const draftWeek = { findUnique: jest.fn().mockResolvedValue(storedEvent({
+        id: 'evt-1', status: 'DRAFT',
+        slots: [{ seasonSlot: { definition: { slotKind: 'WEEK', matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' } } } }],
+        sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null) } },
+      })) };
+
+      const result = await publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
+        ...clientDeps(asPrismaClient({ sportEvent: draftWeek })),
+        domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
+        scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist } }),
+      });
+
+      expect(result).toBe(persisted);
+    });
+
+    it('writes no score to a draft with a knockout round, whose bracket can still change (#3278)', async () => {
+      const persist = jest.fn().mockResolvedValue(persisted);
+      const draftBracket = { findUnique: jest.fn().mockResolvedValue(storedEvent({
+        id: 'evt-1', status: 'DRAFT',
+        slots: [{ seasonSlot: { definition: { slotKind: 'SEMIFINAL', matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' } } } }],
+        sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null) } },
+      })) };
+
+      const result = await publishLiveScoreUpdate(games, SCOPE, { now: () => new Date(), findings: NO_FINDINGS,
+        ...clientDeps(asPrismaClient({ sportEvent: draftBracket })),
+        domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
+        scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist } }),
+      });
+
+      expect(result).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
+      expect(persist).not.toHaveBeenCalled();
     });
 
     it('derives each event a batch changed once, with every change reported for it, and none after a batch that changed nothing, so a sync tick that changes nothing reads nothing more (#3111)', async () => {
