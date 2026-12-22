@@ -1246,7 +1246,9 @@ export type ContestEntryCreateResult =
   /** The contest already holds its most entries (#947), drafts included: the cap that applied. */
   | { status: 'contestFull'; entriesPerContest: number }
   /** The team already holds the most entries the contest allows a team, drafts included. */
-  | { status: 'squadLimitReached'; entriesPerSquad: number };
+  | { status: 'squadLimitReached'; entriesPerSquad: number }
+  /** The team was deleted while the entry waited on its row (#3532): no entry is written. */
+  | { status: 'squadGone' };
 
 /** What an entry write is checked against besides the draw: the contest's entry cap (#947, #980). */
 export interface ContestEntryCreateLimits {
