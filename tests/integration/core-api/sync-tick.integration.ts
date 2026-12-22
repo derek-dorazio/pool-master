@@ -137,18 +137,26 @@ async function linkedEventStarting(league: SyncedLeagueRef, startsAt: Date, ends
 /**
  * A Game of the event's first round, in the status and at the start given: its Match and Game
  * created as the feed's Game sync creates them (unplayed), then moved to the status and last
- * heard from as the score sync records them.
+ * heard from as the score sync records them. Game 1's kickoff is its Match's (`gameKickoffOf`), so
+ * the start goes on the Match, sent with its time unless `precision` says a day only. Game 1's own
+ * column holds the same start unless `ownScheduledDate` gives another: a seated bracket's later
+ * round leaves it null, and a moved kickoff leaves it stale (#2947).
  */
-async function gameOf(event: { id: string; sportEventSlotId: string }, game: { status: MatchStatus; scheduledDate: Date | null; lastProviderNotificationAt?: Date | null }) {
+async function gameOf(event: { id: string; sportEventSlotId: string }, game: { status: MatchStatus; scheduledDate: Date | null; precision?: StartPrecision; ownScheduledDate?: Date | null; lastProviderNotificationAt?: Date | null }) {
   const prisma = getPrisma();
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
   const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
   const matchId = randomUUID();
   const gameId = randomUUID();
-  await createMatches(getAppPrisma(), [{ id: matchId, sportEventId: event.id, sportEventRoundId: round.id, matchNumber, status: MATCH_INITIAL_STATUS }]);
+  const precisionOf = (start: Date | null) => (start === null ? null : game.precision ?? timedPrecisionOf(start));
+  const ownScheduledDate = game.ownScheduledDate === undefined ? game.scheduledDate : game.ownScheduledDate;
+  await createMatches(getAppPrisma(), [{
+    id: matchId, sportEventId: event.id, sportEventRoundId: round.id, matchNumber, status: MATCH_INITIAL_STATUS,
+    scheduledDate: game.scheduledDate, scheduledDatePrecision: precisionOf(game.scheduledDate),
+  }]);
   await createGames(getAppPrisma(), [{
     id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status: MATCH_INITIAL_STATUS,
-    scheduledDate: game.scheduledDate, scheduledDatePrecision: timedPrecisionOf(game.scheduledDate),
+    scheduledDate: ownScheduledDate, scheduledDatePrecision: precisionOf(ownScheduledDate),
   }]);
   const feedGame = { id: gameId, sportEventId: event.id, sportEventRoundMatchId: matchId };
   if (game.status !== MATCH_INITIAL_STATUS) await syncGameStatus(prisma, feedGame, game.status);
@@ -313,6 +321,23 @@ describe('the synced events whose Games are due or in play', () => {
     expect(new Set(events.map((event) => event.sportEventId))).toEqual(new Set([atEdge.id, startingNow.id]));
   });
 
+  it("reads a Game 1 by its Match's kickoff, not its own column: one whose own column is null or stale and whose Match is due is read at the Match's kickoff, and one whose own column is due but Match is not is left out (#2947)", async () => {
+    const league = await syncedLeague();
+    const seated = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(seated, { status: MatchStatus.SCHEDULED, scheduledDate: at(-HOUR), ownScheduledDate: null });
+    const movedEarlier = await linkedEventStarting(league, at(-2 * HOUR));
+    await gameOf(movedEarlier, { status: MatchStatus.SCHEDULED, scheduledDate: at(-2 * HOUR), ownScheduledDate: at(24 * HOUR) });
+    const movedLater = await linkedEventStarting(league, at(24 * HOUR));
+    await gameOf(movedLater, { status: MatchStatus.SCHEDULED, scheduledDate: at(24 * HOUR), ownScheduledDate: at(-HOUR) });
+
+    const events = await new PrismaSyncDueWorkReader(getAppPrisma()).findLiveEvents({ leagues: [league], now: NOW });
+
+    expect(new Map(events.map((event) => [event.sportEventId, event.games.map((game) => game.scheduledDate)]))).toEqual(new Map([
+      [seated.id, [at(-HOUR)]],
+      [movedEarlier.id, [at(-2 * HOUR)]],
+    ]));
+  });
+
   it('hears an event last when the provider last notified about any of its due Games, the latest of them', async () => {
     const league = await syncedLeague();
     const live = await linkedEventStarting(league, at(-HOUR));
@@ -357,8 +382,8 @@ describe('when a live event\'s scores last changed (#2094)', () => {
     const { result: events, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findLiveEvents({ leagues: [league], now: NOW }));
 
     expect(events.at(0)?.lastScoresChangedAt).toEqual(at(-40 * 60_000));
-    // The Games with their slots and events, then one grouped read of the runs.
-    expect(statements).toHaveLength(6);
+    // The Games with their Matches (Game 1's kickoff, #2947), slots and events, then one grouped read of the runs.
+    expect(statements).toHaveLength(7);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findLiveEvents' })))).resolves.toEqual([]);
   });
 });
@@ -629,6 +654,21 @@ describe('the Games that may be overdue (#2013)', () => {
       { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.POSTPONED, scheduledDate: postponed.scheduledDate, providerGameIds: [] },
     ]));
     expect(games).toHaveLength(3);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findOverdueGames' })))).resolves.toEqual([]);
+  });
+
+  it("judges a Game 1 by its Match's kickoff, not its own column: one whose own column is null or recent and whose Match started long ago is read at the Match's kickoff, and one whose own column is old but Match recent is left out (#2947)", async () => {
+    const league = await syncedLeague();
+    const event = await linkedEventStarting(league, at(-30 * HOUR));
+    const longAgo = startEnding(OVERDUE_AFTER_MS + HOUR);
+    await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: longAgo, ownScheduledDate: null });
+    await gameOf(event, { status: MatchStatus.IN_PROGRESS, scheduledDate: longAgo, ownScheduledDate: at(-HOUR) });
+    await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: at(-HOUR), ownScheduledDate: longAgo });
+
+    const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [league], now: NOW }));
+
+    expect(games.map((game) => [game.status, game.scheduledDate])).toEqual(expect.arrayContaining([[MatchStatus.SCHEDULED, longAgo], [MatchStatus.IN_PROGRESS, longAgo]]));
+    expect(games).toHaveLength(2);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findOverdueGames' })))).resolves.toEqual([]);
   });
 
