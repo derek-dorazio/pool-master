@@ -24,7 +24,7 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 // contest's points table, and when a runner is left unscored.
 
 const family = getScoringFamilyModule(ScoringFamily.FINISH_POSITION);
-const RACE: FieldScoringEvent = { sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING), roundCount: 1, status: SportEventStatus.COMPLETED, slotDefinitions: [] };
+const RACE: FieldScoringEvent = { sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING), roundCount: 1, cancelledRoundNumbers: [], status: SportEventStatus.COMPLETED, slotDefinitions: [] };
 const WIN_PLACE_SHOW: ContestScoringSettings = {
   scoringDefinition: 'FINISH_POSITION_POINTS',
   settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: -1 },

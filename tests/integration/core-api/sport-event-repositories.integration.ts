@@ -825,6 +825,23 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
   });
 
+  it('answers the rounds the feed called off, each a round whose FIELD Match is CANCELLED, none before the call and none once the feed scores it again (#3359)', async () => {
+    const { fieldGames } = repos();
+    const { event, entry } = await createPopulatedEvent();
+    const round2 = (status: MatchStatus, cancelUnfinished = false) => fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
+      games: [{ roundNumber: 2, status, completedAt: null, sides: [{ ...golferSide(entry.id, 33, -3), periodsCompleted: 9, status: null }] }],
+      standings: [],
+      ...(cancelUnfinished && { cancelUnfinished }),
+    });
+
+    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+    await round2(MatchStatus.IN_PROGRESS, true);
+    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([{ sportEventId: event.id, roundNumber: 2 }]);
+    await round2(MatchStatus.COMPLETED);
+    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+  });
+
   it('refuses a round the event does not have, naming it', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
@@ -992,10 +1009,11 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       { id: unlinked.id, nextSlotStart: unlinked.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
       { id: later.id, nextSlotStart: later.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
     ]));
-    // The events (test events left out in the same read), then their slots and those slots' timing
-    // (#2049), Seasons, leagues, each league's events sync row (#3288), its mapping, the provider leagues
-    // and providers in one read each, however many events there are (#3366).
-    expect(statements).toHaveLength(9);
+    // The day-only slots near now (#3097, whose start day is due by their league's zone), the events (test
+    // events left out in the same read), then their slots and those slots' timing (#2049), Seasons,
+    // leagues, each league's events sync row (#3288), its mapping, the provider leagues and providers in
+    // one read each, however many events there are (#3366).
+    expect(statements).toHaveLength(10);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 

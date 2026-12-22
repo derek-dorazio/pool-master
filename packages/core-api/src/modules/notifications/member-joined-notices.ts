@@ -103,33 +103,31 @@ export class MemberJoinedNotices {
   constructor(private readonly deps: MemberJoinedNoticeDeps) {}
 
   /**
-   * Tells the league's commissioners of `membership`'s join at once, if it is one of the day's
-   * first three. The member has already joined, so a failure is logged rather than thrown.
-   * `teamName` is the team the caller seated them on in the same request, so it is not read again.
+   * The LEAGUE_MEMBER_JOINED_EMAIL job (#3446): tells the league's commissioners of the joiner's
+   * join at once, if it is one of the day's first three and nobody was told of it yet. The join
+   * queued the job in its own transaction, so the member has joined; a failure throws, failing this
+   * job alone, and the runner tries it again. A league no longer active, a joiner who left again,
+   * a join past the day's first three or one told already leaves no row.
    */
-  async tellJoined(membership: LeagueMembership, teamName: string): Promise<void> {
-    try {
-      const league = await this.deps.leagues.findById(membership.leagueId);
-      if (!league || !isActiveLeague(league)) return;
-      // The league's memberships say whether this join is one of the day's first three, and then
-      // name the members the email goes to, so they are read once (#1355).
-      const memberships = await this.deps.memberships.findByLeagues([league.id]);
-      const today = joinsOn(memberships, easternDateOf(membership.joinedAt));
-      const position = today.findIndex((join) => join.id === membership.id);
-      if (position < 0 || position >= AT_ONCE_PER_DAY) return;
-      const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
-      const squadNames = new Map([[membership.userId, teamName]]);
-      await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }, members, squadNames);
-    } catch (error) {
-      this.failedAtOnce(membership, error);
-    }
-  }
-
-  private failedAtOnce(membership: LeagueMembership, error: unknown): void {
-    this.deps.logger?.error({
-      action: 'email.memberJoined.failed',
-      data: { leagueId: membership.leagueId, membershipId: membership.id, error: errorMessage(error) },
-    }, 'Failed to queue the new member joined email');
+  async tellJoined(leagueId: string, userId: string): Promise<BackgroundJobAnswer> {
+    const league = await this.deps.leagues.findById(leagueId);
+    if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
+    // The league's memberships say whether this join is one of the day's first three, and then
+    // name the members the email goes to, so they are read once (#1355).
+    const memberships = await this.deps.memberships.findByLeagues([league.id]);
+    const membership = memberships.find((join) => join.userId === userId);
+    if (membership === undefined) return DISCARD_BACKGROUND_JOB;
+    const today = joinsOn(memberships, easternDateOf(membership.joinedAt));
+    const position = today.findIndex((join) => join.id === membership.id);
+    if (position < 0 || position >= AT_ONCE_PER_DAY) return DISCARD_BACKGROUND_JOB;
+    const about = atOnceAbout(membership);
+    // A retry that comes after the day's next day email listed this join, as not told at once,
+    // tells nobody twice.
+    const nextDay = { kind: EmailSubjectKind.LEAGUE_DAY, leagueId: league.id, day: emailDay(easternDateOf(membership.joinedAt)) } as const;
+    if ((await this.deps.email.toldAbout('LEAGUE_MEMBER_JOINED', [about, nextDay])).some(Boolean)) return DISCARD_BACKGROUND_JOB;
+    const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
+    await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about }, members);
+    return { changedCount: 1, result: { joins: 1 } };
   }
 
   /**
@@ -162,14 +160,14 @@ export class MemberJoinedNotices {
 
   /**
    * One notice's email to its league's commissioners, given the league's members. The member count
-   * and the joiners' squads are read once for it, not once per joiner (#1336); a caller that
-   * seated the joiner names their team instead. A send that fails throws to the caller (#3069).
+   * and the joiners' squads are read once for it, not once per joiner (#1336). A send that fails
+   * throws to the caller (#3069).
    */
-  private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>, known?: ReadonlyMap<string, string>): Promise<void> {
+  private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>): Promise<void> {
     const leagueId = notice.league.id;
     const [counts, squadNames] = await Promise.all([
       this.deps.memberships.countActiveByLeagues([leagueId]),
-      known ?? this.joinersSquadNames(leagueId, notice.joins),
+      this.joinersSquadNames(leagueId, notice.joins),
     ]);
     await this.send(notice, membersByLeague.get(leagueId) ?? [], counts.get(leagueId) ?? 0, squadNames);
   }

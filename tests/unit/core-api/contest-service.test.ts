@@ -220,6 +220,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },
+    fieldGames: { findCalledOffRounds: async () => [] },
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),
@@ -1078,6 +1079,58 @@ describe('ContestService', () => {
         code: 'CONTEST_ENTRY_LIMIT_REACHED',
       });
       expect(entryRepo.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entriesPerSquad: 1 }));
+    });
+
+    it('refuses with SQUAD_NOT_FOUND an entry whose team the repository finds deleted while the entry waited on it (#3532)', async () => {
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
+      const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
+      const contestRepo = createMockContestRepo({
+        findById: jest.fn().mockResolvedValue(contest),
+      });
+      const membershipRepo = createMockMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
+      });
+      const squadMembershipRepo = createMockSquadMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue({
+          id: 'squad-membership-1',
+          squadId: 'squad-1',
+          leagueId: 'league-1',
+          userId: 'user-1',
+          status: SquadMembershipStatus.ACTIVE,
+          joinedAt: new Date('2026-01-01'),
+          createdAt: new Date('2026-01-01'),
+          updatedAt: new Date('2026-01-01'),
+        }),
+      });
+      const entryRepo = createMockEntryRepo({
+        findByContestAndSquad: jest.fn().mockResolvedValue([
+          {
+            id: 'entry-1',
+            contestId: 'contest-1',
+            squadId: 'squad-1',
+            entryNumber: 1,
+            name: "Derek's Squad 1",
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
+            createdAt: new Date('2026-01-01'),
+            updatedAt: new Date('2026-01-01'),
+          },
+        ]),
+      });
+      const service = buildService({
+        contests: contestRepo,
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue({ maxEntriesPerSquad: 1 }),
+        }),
+        memberships: membershipRepo,
+        squads: createMockSquadRepo(),
+        squadMemberships: squadMembershipRepo,
+        entries: entryRepo,
+      });
+      jest.mocked(entryRepo.create).mockResolvedValue({ status: 'squadGone' });
+
+      await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
+        code: 'SQUAD_NOT_FOUND',
+      });
     });
 
     it.each([

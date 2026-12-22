@@ -55,6 +55,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
       return teams === null ? [] : [{
         place: game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week),
         startsAt: new Date(itemAt(times, index, 'game start')),
+        startsAtPrecision: StartPrecision.DATE_TIME,
         endsAt: new Date(itemAt(times, index, 'game start')),
         teams: [teams.homeExternalId, teams.awayExternalId],
         gameIds: [providerGameIdOf(game, path)],

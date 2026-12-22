@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { z } from 'zod';
 import { ProviderEventIdKind, ProviderGameState, ProviderSeasonType, SlotProviderMatchType, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -279,8 +280,8 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025', dateWindow: SPAN });
 
     expect(event.providerSlots.filter((play) => play.place === null)).toEqual([
-      { place: null, startsAt: new Date('2026-03-13T23:30:00.000Z'), endsAt: new Date('2026-03-13T23:30:00.000Z'), teams: ['3103', '3104'], gameIds: ['9001102'] },
-      { place: null, startsAt: new Date('2026-03-14T23:30:00.000Z'), endsAt: new Date('2026-03-14T23:30:00.000Z'), teams: ['3101', '3103'], gameIds: ['9001103'] },
+      { place: null, startsAt: new Date('2026-03-13T23:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-13T23:30:00.000Z'), teams: ['3103', '3104'], gameIds: ['9001102'] },
+      { place: null, startsAt: new Date('2026-03-14T23:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-14T23:30:00.000Z'), teams: ['3101', '3103'], gameIds: ['9001103'] },
     ]);
     expect(event.providerSlots.some((play) => play.place !== null)).toBe(true);
     expect(requestLine(harness.api)).toContain('/ncaab/v1/games?start_date=2026-03-13&end_date=2026-03-15&per_page=100');

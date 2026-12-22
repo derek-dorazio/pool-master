@@ -325,7 +325,7 @@ describe('SDK Functional: Root Admin', () => {
           detailsJson: {
             jobPayload: {
               jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: 'GOLF',
-              status: 'COMPLETED', recordsProcessed: 2, errors: 0, errorLog: [],
+              status: 'COMPLETED', recordsProcessed: 2, errors: 0, errorLog: [], warnings: [],
             },
           },
         },

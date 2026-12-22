@@ -1,5 +1,10 @@
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
+import { MemberJoinedAtOnceJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
 import { expect } from '@jest/globals';
-import { LeagueStatus,
+import {
+  BackgroundJobType,
+  LeagueStatus,
   ContestStatus,
   InvitationStatus,
   InviteType,
@@ -66,7 +71,7 @@ function setup(options: {
   const email = emailServiceOver(options.mail ?? recordingMail().provider, outbox);
   const appBaseUrl = options.appBaseUrl ?? 'http://localhost:5173';
 
-  const service = new InvitationService({ now: () => new Date(),
+  const service = calledVia(new InvitationService({ now: () => new Date(),
     invitations: world.leagueInvitations,
     memberships: world.memberships,
     leagues: world.leagues,
@@ -80,22 +85,28 @@ function setup(options: {
           .map(({ id, name }) => ({ id, name }));
       },
     },
-    memberJoined: options.mail
-      ? new MemberJoinedNotices({
-        memberships: world.memberships,
-        leagues: world.leagues,
-        squadMemberships: world.squadMemberships,
-        users: world.users,
-        email,
-        appBaseUrl,
-      })
-      : { tellJoined: async () => undefined },
+    domainEvents: testDomainEvents(),
     email,
     invitationEmails: world.invitationEmails(outbox),
     squadMemberships: world.squadMemberships,
     ...(options.appBaseUrl ? { appBaseUrl: options.appBaseUrl } : {}),
+  }), viaMemberRequest);
+  const notices = new MemberJoinedNotices({
+    memberships: world.memberships,
+    leagues: world.leagues,
+    squadMemberships: world.squadMemberships,
+    users: world.users,
+    email,
+    appBaseUrl,
   });
-  return { world, commissioner, league, service };
+  /** Runs the at-once joined email jobs the joins queued (#3446), as the job runner does. */
+  const runJoinedJobs = async () => {
+    for (const job of world.queuedJobs.filter((queued) => queued.type === BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL)) {
+      const { leagueId, userId } = MemberJoinedAtOnceJobPayloadSchema.parse(job.payload);
+      await notices.tellJoined(leagueId, userId);
+    }
+  };
+  return { world, commissioner, league, service, runJoinedJobs };
 }
 
 function seedInvitation(
@@ -561,11 +572,12 @@ describe('InvitationService — accepting', () => {
 
   it("tells the league's commissioners at once who joined, as which squad, how many members the league has now, and links Members and owners", async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, appBaseUrl: 'https://app.example.test' });
+    const { world, commissioner, league, service, runJoinedJobs } = setup({ mail: mail.provider, appBaseUrl: 'https://app.example.test' });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ firstName: 'Nia', lastName: 'New', email: 'nia@example.com' });
 
     await service.acceptInvitation(invitation.inviteCode, newcomer.id);
+    await runJoinedJobs();
 
     await deliverQueuedEmail();
     const told = mail.sent.filter((message) => message.metadata.templateKey === 'LEAGUE_MEMBER_JOINED');
@@ -579,11 +591,12 @@ describe('InvitationService — accepting', () => {
 
   it('tells the commissioners at once of only the first three people to join on a day, leaving the fourth for the next day', async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider });
+    const { world, commissioner, league, service, runJoinedJobs } = setup({ mail: mail.provider });
     const link = seedInvitation(world, league, commissioner, { inviteType: InviteType.LINK, email: undefined, maxUses: 0 });
     const joiners = ['Ann', 'Ben', 'Cal', 'Dee'].map((firstName) => world.addUser({ firstName, lastName: 'Joiner' }));
 
     for (const joiner of joiners) await service.acceptInvitation(link.inviteCode, joiner.id);
+    await runJoinedJobs();
 
     await deliverQueuedEmail();
     expect(mail.sent

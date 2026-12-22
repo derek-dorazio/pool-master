@@ -2,7 +2,7 @@
  * Provider documents for tests (#3282): one wire document of each kind, as a load would send it.
  * A test overrides what it is about and leaves the rest.
  */
-import type { ProviderDocumentWire } from '@poolmaster/shared/dto';
+import { type ProviderDocumentWire, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 
 type WireOf<Kind extends ProviderDocumentWire['kind']> = Extract<ProviderDocumentWire, { kind: Kind }>;
 
@@ -28,7 +28,7 @@ export function seasonSlateWire(externalId: string, startDate: string, providerS
 export function eventsDocumentWire(overrides: Partial<WireOf<'EVENTS'>> = {}): WireOf<'EVENTS'> {
   return {
     kind: 'EVENTS',
-    shapeVersion: 1,
+    shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS,
     ...SOURCE,
     providerSeasonId: DOCUMENT_SEASON_ID,
     events: [ownEventWire('open-1', 'The Open', '2026-07-16T00:00:00.000Z', '2026-07-19T00:00:00.000Z')],
@@ -39,7 +39,7 @@ export function eventsDocumentWire(overrides: Partial<WireOf<'EVENTS'>> = {}): W
 export function fieldDocumentWire(overrides: Partial<WireOf<'FIELD'>> = {}): WireOf<'FIELD'> {
   return {
     kind: 'FIELD',
-    shapeVersion: 1,
+    shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD,
     ...SOURCE,
     eventReadId: 'open-1',
     event: {
@@ -56,7 +56,7 @@ export function fieldDocumentWire(overrides: Partial<WireOf<'FIELD'>> = {}): Wir
 export function scoresDocumentWire(overrides: Partial<WireOf<'SCORES'>> = {}): WireOf<'SCORES'> {
   return {
     kind: 'SCORES',
-    shapeVersion: 1,
+    shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES,
     ...SOURCE,
     eventReadId: DOCUMENT_SEASON_ID,
     scores: { category: 'GAME', games: [] },
@@ -67,7 +67,7 @@ export function scoresDocumentWire(overrides: Partial<WireOf<'SCORES'>> = {}): W
 export function rosterDocumentWire(overrides: Partial<WireOf<'ROSTER'>> = {}): WireOf<'ROSTER'> {
   return {
     kind: 'ROSTER',
-    shapeVersion: 1,
+    shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.ROSTER,
     ...SOURCE,
     providerSeasonId: DOCUMENT_SEASON_ID,
     players: [{ externalId: 'p-1', name: 'Cy Reed', teamExternalId: 't-1', teamName: 'Harbor', positionCode: 'G' }],
@@ -78,7 +78,7 @@ export function rosterDocumentWire(overrides: Partial<WireOf<'ROSTER'>> = {}): W
 export function boxScoresDocumentWire(overrides: Partial<WireOf<'BOX_SCORES'>> = {}): WireOf<'BOX_SCORES'> {
   return {
     kind: 'BOX_SCORES',
-    shapeVersion: 1,
+    shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.BOX_SCORES,
     ...SOURCE,
     eventReadId: DOCUMENT_SEASON_ID,
     lines: [{ providerGameId: 'game-1', playerExternalId: 'p-1', playerName: 'Cy Reed', teamExternalId: 't-1', stats: [{ stat: 'PASSING_YARDS', value: 212 }] }],

@@ -1,3 +1,5 @@
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
@@ -228,18 +230,18 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     });
     const a = task();
     const b = task();
-    const invitations = new InvitationService({ now: () => new Date(),
+    const invitations = calledVia(new InvitationService({ now: () => new Date(),
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
       leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache, rowLocksOver(getAppPrisma())),
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      memberJoined: { tellJoined: async () => undefined },
+      domainEvents: testDomainEvents(),
       squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       email: emailServiceInto(),
       invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),
-    });
+    }), viaMemberRequest);
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => b.memberships.inactivate(row.id));

@@ -39,7 +39,7 @@ import {
   buildSquadOwnerInviteUrl,
   type EmailService,
 } from '../email';
-import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
+import { DomainEventType, type DomainEvents, type JobsForBatchWrite } from '../domain-events';
 import { errorMessage } from '../../core/error-message';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -78,8 +78,8 @@ export interface SquadOwnerInvitationServiceDeps extends MembershipRepositories 
   membershipTransaction: MembershipTransaction;
   /** Sends the co-owner invitation (#845 B4) and "you were added as a co-owner" (B5). */
   email: Pick<EmailService, 'send'>;
-  /** Tells the league's commissioners someone joined the league as a co-owner. */
-  memberJoined: Pick<MemberJoinedNotices, 'tellJoined'>;
+  /** A join's follow-ups (#3446): its commissioners' at-once email, queued in the join's transaction. */
+  domainEvents: Pick<DomainEvents, 'collectEach'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
@@ -97,7 +97,7 @@ export class SquadOwnerInvitationService {
   private readonly leagues: Pick<LeagueRepository, 'findById'>;
   private readonly membershipTransaction: MembershipTransaction;
   private readonly email: Pick<EmailService, 'send'>;
-  private readonly memberJoined: Pick<MemberJoinedNotices, 'tellJoined'>;
+  private readonly domainEvents: Pick<DomainEvents, 'collectEach'>;
   private readonly appBaseUrl: string;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -112,7 +112,7 @@ export class SquadOwnerInvitationService {
     this.leagues = deps.leagues;
     this.membershipTransaction = deps.membershipTransaction;
     this.email = deps.email;
-    this.memberJoined = deps.memberJoined;
+    this.domainEvents = deps.domainEvents;
     this.appBaseUrl = deps.appBaseUrl;
     this.logger = deps.logger;
   }
@@ -161,7 +161,8 @@ export class SquadOwnerInvitationService {
     // with no team, or seated on the team while the invitation is still pending. An existing
     // account is seated first and its invitation written already accepted, in one write (#2685:
     // writing it pending and then accepting it put the route over the per-request query budget).
-    const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+    const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
+    const { invitation } = await this.membershipTransaction.run(async (repos) => {
       // An existing account is seated now, so the league's row lock comes first: of the same
       // invitation sent twice at once, the second waits here, then finds the account a member in
       // `provisionOwnerOnSquad` and is refused as a repeat is (#2896). An address with no account
@@ -179,10 +180,10 @@ export class SquadOwnerInvitationService {
           : { status: SharedSquadOwnerInvitationStatus.PENDING }),
       });
       return { invitation, joined };
-    });
+    }, ({ joined }) => followUps.jobsFor(joined ? [joined.userId] : []));
+    followUps.queued();
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
-    if (joined) await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, this.now());
   }
@@ -239,7 +240,8 @@ export class SquadOwnerInvitationService {
     await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
     // One transaction, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
-    const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+    const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
+    const { invitation } = await this.membershipTransaction.run(async (repos) => {
       // Takes the league's row lock first, so a replacement already under way commits before this
       // one reads on.
       await requireCommissionerLeft({
@@ -286,10 +288,10 @@ export class SquadOwnerInvitationService {
         invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id, now),
         joined,
       };
-    });
+    }, ({ joined }) => followUps.jobsFor(joined ? [joined.userId] : []));
+    followUps.queued();
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
-    if (joined) await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, now);
   }
@@ -499,7 +501,8 @@ export class SquadOwnerInvitationService {
     // An account already a member is refused inside the transaction, under the league's row lock
     // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
-    const { accepted, joined } = await this.membershipTransaction.run(async (repos) => {
+    const followUps = await this.joinFollowUps(invitation.leagueId, userId);
+    const { accepted } = await this.membershipTransaction.run(async (repos) => {
       // The league's row lock first, then the invitation read again behind it: of the same accept
       // sent twice at once, both passed the pending check above, and the second waits here and
       // finds the invitation accepted, as an accept sent again afterwards does (#2926).
@@ -516,7 +519,7 @@ export class SquadOwnerInvitationService {
         throw refusedInvitationError((settled && acceptRefusalOf(settled, now)) ?? InvitationRefusal.REVOKED);
       }
       return { accepted, joined };
-    }).catch((error: unknown) => {
+    }, ({ joined }) => followUps.jobsFor([joined.userId])).catch((error: unknown) => {
       // A second accept of this invitation waits on the lock and is refused by the re-read, so it
       // never gets here. A league invite link accepted at the same moment can: that join takes
       // no league lock and may insert this user's membership or team row first (#2869, #2948).
@@ -525,7 +528,7 @@ export class SquadOwnerInvitationService {
       if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
       throw error;
     });
-    await this.memberJoined.tellJoined(joined, squad.name);
+    followUps.queued();
     // The team as read above: seating an owner leaves its name and icon as they were.
     return toInvitationDto(accepted, squad, this.now());
   }
@@ -577,6 +580,14 @@ export class SquadOwnerInvitationService {
         'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT',
       );
     }
+  }
+
+  /**
+   * A join's follow-ups (#3446), collected before its write: the commissioners' at-once email, for
+   * the transaction to write once it knows the account joined. None when no account joins.
+   */
+  private async joinFollowUps(leagueId: string, userId: string | undefined): Promise<JobsForBatchWrite> {
+    return this.domainEvents.collectEach(userId === undefined ? [] : [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId, userId }], (event) => event.userId);
   }
 
   /** Seats `userId` on the squad, bringing them into the league; returns their league membership. */

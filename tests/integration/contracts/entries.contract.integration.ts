@@ -194,6 +194,17 @@ describeRepositoryContract<EntriesWorld>(
         expect(await w.entries.create({ contestId: contest.id, squadId: squad, nameOf: () => 'Third', contestSeasonSlotIds: [] }, { entriesPerContest: () => null, entriesPerSquad: 2 }))
           .toEqual({ status: 'squadLimitReached', entriesPerSquad: 2 });
       });
+
+      it('answers squadGone, writing no entry, for a team that no longer exists (#3532)', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const gone = randomUUID();
+
+        await expect(w.entries.create({ contestId: contest.id, squadId: gone, nameOf: () => 'Late', contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS))
+          .resolves.toEqual({ status: 'squadGone' });
+        await expect(w.entries.countForContest(contest.id)).resolves.toMatchObject({ allEntryCount: 0 });
+      });
     });
 
     describe('ContestEntryRepository.update', () => {

@@ -273,16 +273,18 @@ describe('Joining a league by invitation (#1355)', () => {
     const { squadId } = await getPrisma().squadMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId: joiner.user.id } } });
     expect([pointReads(statements, 'users', joiner.user.id), pointReads(statements, 'squads', squadId)]).toEqual([1, 0]);
     expect(requestCounts(statements)).toEqual([
+      // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
+      ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squads', 1],
       ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
-      ['SELECT league_memberships', 3],
+      ['SELECT league_memberships', 1],
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
-      ['SELECT squad_memberships', 2], // the joined notice is given the joiner's team, not read (#3024)
+      ['SELECT squad_memberships', 2],
       ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
-      ['SELECT users', 2],
+      ['SELECT users', 1],
       ['UPDATE league_invitations', 1],
     ]);
   });
@@ -304,17 +306,19 @@ describe('Adding a co-owner to a team (#1355)', () => {
     expect(response.json<TeamOwnerInvitationResponse>().invitation.status).toBe('ACCEPTED');
     expect([readsWith(statements, 'users', invitee.user.email).length, pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
     expect(requestCounts(statements)).toEqual([
+      // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
+      ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squad_owner_invitations', 1],
       // The commissioner's own membership is kept from setting up the team (#1438), and the
       // invitee's is read once, under the league's row lock (#2896).
-      ['SELECT league_memberships', 3],
+      ['SELECT league_memberships', 1],
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the account is seated (#2896)
-      ['SELECT squad_memberships', 2], // the joined notice is given the joiner's team, not read (#3024)
+      ['SELECT squad_memberships', 2],
       ['SELECT squad_owner_invitations', 1],
-      ['SELECT squads', 2], // the seat takes the team's row lock (#3024), and the notice reads no team
-      ['SELECT users', 3],
+      ['SELECT squads', 2], // the seat takes the team's row lock (#3024)
+      ['SELECT users', 2],
       // The invitation is written once, already accepted: no update follows (#2685).
     ]);
   });
@@ -347,16 +351,18 @@ describe('Adding a co-owner to a team (#1355)', () => {
     const { id: userId } = await getPrisma().user.findUniqueOrThrow({ where: { email } });
     expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([0, 1]);
     expect(requestCounts(statements)).toEqual([
+      // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
+      ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT refresh_tokens', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT users', 1],
-      ['SELECT league_memberships', 3],
+      ['SELECT league_memberships', 1],
       ['SELECT leagues', 2],
-      ['SELECT squad_memberships', 1], // the joined notice is given the joiner's team, not read (#3024)
+      ['SELECT squad_memberships', 1],
       ['SELECT squad_owner_invitations', 2],
-      ['SELECT squads', 2], // the seat takes the team's row lock (#3024), and the notice reads no team
-      ['SELECT users', 4],
+      ['SELECT squads', 2], // the seat takes the team's row lock (#3024)
+      ['SELECT users', 3],
       ['UPDATE squad_owner_invitations', 1],
       // The new account's first sign-in (#1882).
       ['UPDATE users', 1],

@@ -1,11 +1,15 @@
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
+import { MemberJoinedAtOnceJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
 import { expect } from '@jest/globals';
-import { LeagueStatus,
+import {
+  BackgroundJobType,
+  LeagueStatus,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
   SquadOwnerInvitationStatus,
   type League,
-  type LeagueMembership,
   type Squad,
   type User,
   SquadStatus,
@@ -44,7 +48,7 @@ interface League3 {
   outbox: InMemoryEmailMessages;
   email: EmailService;
   /** Each membership the service told the commissioners had joined the league (#903 B6). */
-  toldJoined: LeagueMembership[];
+  toldJoined: () => Array<{ leagueId: string; userId: string }>;
   logger: jest.Mocked<FastifyBaseLogger>;
 }
 
@@ -59,8 +63,7 @@ function leagueWithTwoTeams(): League3 {
   const outbox = inMemoryEmailMessages();
   const email = emailServiceInto(outbox);
   const logger = fakeLogger();
-  const toldJoined: LeagueMembership[] = [];
-  const service = new SquadOwnerInvitationService({ now: () => new Date(),
+  const service = calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: world.ownerInvitations,
     leagueMemberships: world.memberships,
     squads: world.squads,
@@ -69,10 +72,14 @@ function leagueWithTwoTeams(): League3 {
     users: world.users,
     leagues: world.leagues,
     email,
-    memberJoined: { tellJoined: async (membership) => { toldJoined.push(membership); } },
+    domainEvents: testDomainEvents(),
     appBaseUrl: 'https://app.example.test/',
     logger,
-  });
+  }), viaMemberRequest);
+  /** The joins the commissioners are told of at once: the at-once email jobs the joins queued (#3446). */
+  const toldJoined = () => world.queuedJobs
+    .filter((job) => job.type === BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL)
+    .map((job) => MemberJoinedAtOnceJobPayloadSchema.parse(job.payload));
   return { world, league, commissioner, commissionerSquad, owner, ownerSquad, service, outbox, email, toldJoined, logger };
 }
 
@@ -155,7 +162,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       email: 'pat@example.com',
     });
 
-    expect(setup.toldJoined).toEqual([setup.world.membershipOf(setup.league.id, pat.id)]);
+    expect(setup.toldJoined()).toEqual([{ leagueId: setup.league.id, userId: pat.id }]);
   });
 
   it('tells nobody anyone joined when inviting an address with no account, as no one has joined yet', async () => {
@@ -168,7 +175,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       email: 'nobody-yet@example.com',
     });
 
-    expect(setup.toldJoined).toEqual([]);
+    expect(setup.toldJoined()).toEqual([]);
   });
 
   it('leaves an existing account out of the league and records no invitation when seating them on the team fails part way', async () => {
@@ -446,7 +453,7 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     })).rejects.toThrow('database unavailable');
 
     expect(sent(setup)).toEqual([]);
-    expect(setup.toldJoined).toEqual([]);
+    expect(setup.toldJoined()).toEqual([]);
   });
 });
 
@@ -515,7 +522,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(pat.id);
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, pat.id].sort());
-    expect(setup.toldJoined).toEqual([setup.world.membershipOf(setup.league.id, pat.id)]);
+    expect(setup.toldJoined()).toEqual([{ leagueId: setup.league.id, userId: pat.id }]);
   });
 
   it('hands a sole owner\'s team on active with no owner, never asking to inactivate it', async () => {
@@ -781,7 +788,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
       status: LeagueMembershipStatus.ACTIVE,
     });
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, newcomer.id].sort());
-    expect(setup.toldJoined).toEqual([setup.world.membershipOf(setup.league.id, newcomer.id)]);
+    expect(setup.toldJoined()).toEqual([{ leagueId: setup.league.id, userId: newcomer.id }]);
   });
 
   it('leaves the accepting user out of the league and off the team, with the invitation still pending, when marking it accepted fails', async () => {

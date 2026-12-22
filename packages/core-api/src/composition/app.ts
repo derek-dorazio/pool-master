@@ -187,7 +187,7 @@ import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-r
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
-import { memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
+import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from '../modules/notifications/entry-reminders-job-handler';
@@ -624,7 +624,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     joins: adapters.leagueJoinTransaction,
     users: adapters.users,
     contests: adapters.contests,
-    memberJoined,
+    domainEvents,
     squadMemberships: adapters.squadMemberships,
     logger: app.log,
     email,
@@ -671,7 +671,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagues: adapters.leagues,
     membershipTransaction: adapters.membershipTransaction,
     email,
-    memberJoined,
+    domainEvents,
     appBaseUrl,
     logger: app.log,
   });
@@ -972,6 +972,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
+    LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, now),
     LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, now),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, now),

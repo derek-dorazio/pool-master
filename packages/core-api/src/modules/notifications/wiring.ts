@@ -193,7 +193,7 @@ export function createContestExpandedNotices(ports: Pick<NotificationPorts, 'lea
   });
 }
 
-export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEvents' | 'users'>, options: {
+export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEvents' | 'sportLeagues' | 'users'>, options: {
   email: EmailService;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -202,6 +202,7 @@ export function createDraftEventNotices(ports: Pick<NotificationPorts, 'sportEve
 }): DraftEventNotices {
   return new DraftEventNotices({
     sportEvents: ports.sportEvents,
+    sportLeagues: ports.sportLeagues,
     users: ports.users,
     ...options,
   });
@@ -299,7 +300,7 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagueM
  * due and queues the jobs that act on it, so each is built from its due reads and the job starter
  * alone: no email sender and no writer. Each kind's job handler is built apart, for the runner.
  */
-export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
+export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues'>, options: {
   /** The told checks only: the sweeps send nothing. */
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   /** The sweeps' timers start each job (#3152). */
@@ -327,7 +328,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'cont
         jobs,
       }),
     },
-    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ sportEvents: ports.sportEvents, email, jobs, logger }) },
+    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ sportEvents: ports.sportEvents, sportLeagues: ports.sportLeagues, email, jobs, logger }) },
     { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: new MemberJoinedNoticesSweep({ memberships: ports.leagueMemberships, email, readConfig, jobs }) },
     { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: new PlanPreviewNoticesSweep({ leagues: ports.leagues, email, readConfig, jobs }) },
   ];

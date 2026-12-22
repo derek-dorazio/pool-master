@@ -51,7 +51,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS, isActiveSquad } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS, isActiveSquad } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -135,6 +135,8 @@ export interface InMemoryLeagueWorld {
   ownerInvitations: SquadOwnerInvitationRepository;
   /** One all-or-nothing unit over the tables above: a throw inside `run` rolls every table back. */
   transaction: MembershipTransaction;
+  /** The jobs each committed `transaction` or `joins` run wrote, in order (#3446). */
+  queuedJobs: readonly BackgroundJobRequest[];
   /** `PrismaLeagueJoinTransaction` over the tables above: a throw inside `run` rolls every table back. */
   joins: LeagueJoinTransaction;
   /**
@@ -545,18 +547,23 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     });
   }
 
+  /** The jobs each committed run's outcome set off (a join's, #3446), in the order written. */
+  const queuedJobs: BackgroundJobRequest[] = [];
+
   const transaction: MembershipTransaction = {
-    run: async (work) => {
+    run: async (work, jobsOf) => {
       const restores = [users, leagues, memberships, squads, squadMemberships, leagueInvitations, ownerInvitations]
         .map((table) => table.snapshot());
       transactionState.open += 1;
       try {
-        return await work({
+        const result = await work({
           leagueMemberships: transactionView(membershipRepo),
           squads: transactionView(squadRepo),
           squadMemberships: transactionView(squadMembershipRepo),
           squadOwnerInvitations: transactionView(ownerInvitationRepo),
         });
+        if (jobsOf) queuedJobs.push(...jobsOf(result));
+        return result;
       } catch (error) {
         for (const restore of restores) restore();
         throw error;
@@ -567,18 +574,20 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   };
 
   const joins: LeagueJoinTransaction = {
-    run: async (work) => {
+    run: async (work, jobsOf) => {
       const restores = [users, leagues, memberships, squads, squadMemberships, leagueInvitations, ownerInvitations]
         .map((table) => table.snapshot());
       transactionState.open += 1;
       try {
-        return await work({
+        const result = await work({
           leagues: transactionView(leagueRepo),
           leagueMemberships: transactionView(membershipRepo),
           squads: transactionView(squadRepo),
           squadMemberships: transactionView(squadMembershipRepo),
           leagueInvitations: transactionView(leagueInvitationRepo),
         });
+        if (jobsOf) queuedJobs.push(...jobsOf(result));
+        return result;
       } catch (error) {
         for (const restore of restores) restore();
         throw error;
@@ -618,6 +627,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     ownerInvitations: ownerInvitationRepo,
     transaction,
     joins,
+    queuedJobs,
     invitationEmails,
     planChanges,
     planRenewalChanges,

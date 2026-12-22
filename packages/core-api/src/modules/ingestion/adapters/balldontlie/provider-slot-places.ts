@@ -7,7 +7,7 @@
  * an all-star game's week) is not synced, and the sync raises a finding for it.
  */
 
-import { ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem } from '@poolmaster/shared/domain';
+import { earliestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
@@ -143,25 +143,29 @@ export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: 
   return pages.flat();
 }
 
-/** One game as the reduction reads it: its place and its start, in epoch milliseconds. */
+/** One game as the reduction reads it: its place, and its start as precisely as the feed states it (#3097). */
 export interface PlacedGame {
   place: ProviderPlace;
-  start: number;
+  start: StartWithPrecision;
 }
 
 /** The places an event's games are in, each once with its games' earliest and latest start, earliest first. */
 export function slotPlaysOf(games: readonly PlacedGame[]): ProviderSlotPlay[] {
-  const spans: Array<{ place: ProviderPlace; first: number; last: number }> = [];
+  const spans: Array<{ place: ProviderPlace; starts: StartWithPrecision[]; last: number }> = [];
   for (const game of games) {
+    const { start } = game;
     const span = spans.find((each) => samePlace(each.place, game.place));
-    if (span === undefined) spans.push({ place: game.place, first: game.start, last: game.start });
+    if (span === undefined) spans.push({ place: game.place, starts: [start], last: start.at.getTime() });
     else {
-      span.first = Math.min(span.first, game.start);
-      span.last = Math.max(span.last, game.start);
+      span.starts.push(start);
+      span.last = Math.max(span.last, start.at.getTime());
     }
   }
   return spans
-    .map((span) => ({ place: span.place, startsAt: new Date(span.first), endsAt: new Date(span.last) }))
+    .map((span) => {
+      const first = earliestStart(span.starts);
+      return { place: span.place, startsAt: first.at, startsAtPrecision: first.precision, endsAt: new Date(span.last) };
+    })
     .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
 }
 

@@ -105,7 +105,8 @@ function takesLock(game: Pick<EventLockGame, 'status' | 'moved'>): boolean {
 function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockTime[], event: EventLockRule): LockTime | null {
   const fromGames = earliestLock(gameLocks);
   if (fromGames !== null) return fromGames;
-  if (slot.startsAt !== null) return lockTimeOf({ kind: LockSource.START_TIME, startsAt: slot.startsAt }, event.profile, event.timeZone);
+  // A day-only posted start locks by the profile's fallback on that day, as a Game's does (#3097).
+  if (slot.startsAt !== null && slot.startsAtPrecision !== null) return lockTimeOf(lockStartOf({ at: slot.startsAt, precision: slot.startsAtPrecision }), event.profile, event.timeZone);
   if (slot.windowStartsAt !== null) return lockTimeOf({ kind: LockSource.WINDOW, windowStartsAt: slot.windowStartsAt }, event.profile, event.timeZone);
   return null;
 }
