@@ -63,6 +63,7 @@ import {
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type SportEventTierSlot,
+  type StandingAdminOverride,
   type PlatformPricingProfile,
   type PlatformTierProfile,
   TierSpread,
@@ -476,7 +477,7 @@ export class SportEventTierService {
    * recorded on the event's tier-set slot with the tiers (#2044).
    */
   async autoAssignTiers(input: { sportEventId: string; seasonSlotId?: string; tierSize?: number }): Promise<SportEventTierGroup[]> {
-    const { event, slot } = await this.requireEditableSet(input.sportEventId, input.seasonSlotId);
+    const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
     if (input.tierSize !== undefined && (await this.requirePlatformTierProfile(event)).type === TierProfileType.RANGES) {
       throw new SportEventError(
         `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`,
@@ -484,16 +485,17 @@ export class SportEventTierService {
         422,
       );
     }
-    await this.placeFieldInTiers(event, slot, { unordered: 'REFUSE', tierSize: input.tierSize });
+    await this.placeFieldInTiers(event, slot, standing, { unordered: 'REFUSE', tierSize: input.tierSize });
     return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
   }
 
   /**
    * `autoAssignTiers`' placement, for a set already checked editable. `unordered` says what a field
    * with none of the profile's order values does: the button refuses it (409), while a tier list
-   * save, which only places again what it can, leaves the field as it is.
+   * save, which only places again what it can, leaves the field as it is. `standing`: the event's
+   * standing tier and price overrides, read under its lock as the write began.
    */
-  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<void> {
+  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<void> {
     const { tierSize } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
@@ -514,7 +516,7 @@ export class SportEventTierService {
     const { placements: calculated, tierSettings } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
     const { spread } = tierSettings;
     // A hand-placed row keeps its tier and place (#3287); every other row takes the calculation's.
-    const overrides = await this.valuationOverridesOf(slot, tiers);
+    const overrides = await this.valuationOverridesOf(slot, standing, tiers);
     const placements = overrides.tierPlacements(calculated);
     await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: overrides.writeOf(FactCalculation.FIELD_TIERING, this.deps.now()) });
     await this.reportOverrides(event, overrides);
@@ -557,7 +559,7 @@ export class SportEventTierService {
     tiers: readonly SportEventSlotTierDefinition[];
     admin: { userId: string };
   }): Promise<SportEventTierGroup[]> {
-    const { event, slot } = await this.requireEditableSet(input.sportEventId, input.seasonSlotId);
+    const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
     const dropped = await this.droppedHandPlacements(slot, input.tiers.map((tier) => tier.tierKey));
     // A save that ends no hand placement closes nothing and resolves nothing.
     if (dropped.length > 0) {
@@ -575,7 +577,8 @@ export class SportEventTierService {
     );
     // A second write: should it fail, the new tiers stand with the field partly untiered, which the
     // next Auto-assign tiers or field sync places again. A field with no order is left as it is.
-    await this.placeFieldInTiers(event, slot, { unordered: 'LEAVE' });
+    const closed = new Set(dropped.map(({ overrideId }) => overrideId));
+    await this.placeFieldInTiers(event, slot, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE' });
     return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
   }
 
@@ -702,7 +705,7 @@ export class SportEventTierService {
 
   async autoAssignPrices(input: { sportEventId: string; seasonSlotId?: string; pricing: SlotPricing }): Promise<ParticipantValuationView[]> {
     const { sportEventId, pricing } = input;
-    const { event, slot } = await this.requireEditableSet(sportEventId, input.seasonSlotId);
+    const { event, slot, standing } = await this.requireEditableSetWithOverrides(sportEventId, input.seasonSlotId);
     const problem = findBudgetPricingProblem(pricing);
     if (problem) {
       throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
@@ -719,7 +722,8 @@ export class SportEventTierService {
     }
     const { ordered, source } = requireFieldOrder(order, sportEventId);
     // A hand-set price holds (#3287); every other row takes the calculation's.
-    const overrides = await this.valuationOverridesOf(slot, await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD));
+    // A price is decided without the set's tiers.
+    const overrides = await this.valuationOverridesOf(slot, standing, []);
     const assignments = overrides.pricePlacements(pricePlacements(ordered, source, pricing));
     await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments, write: overrides.writeOf(FactCalculation.FIELD_PRICING, this.deps.now()) });
     await this.reportOverrides(event, overrides);
@@ -904,12 +908,13 @@ export class SportEventTierService {
     await this.deps.valuations.assignTiers(slot, [{ sportEventParticipantId: where.sportEventParticipantId, sportEventSlotTierId: tier.id, tierOrderIndex: last + 1 }]);
   }
 
-  /** The standing tier and price overrides of the slot's set, read under the event's lock, against which one calculated write is decided (#3287). */
-  private async valuationOverridesOf(slot: SportEventTierSlot, tiers: readonly SportEventSlotTier[]): Promise<ValuationOverrides> {
-    const [standing, valuations] = await Promise.all([
-      standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId: slot.sportEventId }),
-      this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
-    ]);
+  /**
+   * The event's standing tier and price overrides, read under its lock, against which one
+   * calculated write is decided (#3287). The set's rows are read only when an override stands: with
+   * none, every calculated value is written and nothing is compared.
+   */
+  private async valuationOverridesOf(slot: SportEventTierSlot, standing: readonly StandingAdminOverride[], tiers: readonly SportEventSlotTier[]): Promise<ValuationOverrides> {
+    const valuations = standing.length === 0 ? [] : await this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD);
     return new ValuationOverrides(standing, valuations, tiers);
   }
 
@@ -999,6 +1004,20 @@ export class SportEventTierService {
     // The event's lock first (#3506): the editable check and every read the write decides on come
     // after it, so a field sync's valuation and a release wait for this write, or it for them.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    return this.requireEditable(sportEventId, seasonSlotId);
+  }
+
+  /**
+   * `requireEditableSet` for a write the calculation decides (#3287): the event's lock is taken by
+   * the read of its standing tier and price overrides, which the write is decided against.
+   */
+  private async requireEditableSetWithOverrides(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot; standing: StandingAdminOverride[] }> {
+    const standing = await standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId });
+    return { ...(await this.requireEditable(sportEventId, seasonSlotId)), standing };
+  }
+
+  /** The set's editable check, under the event's lock. */
+  private async requireEditable(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
     try {
       assertTierSetEditable(event, slot, this.deps.now());

@@ -1687,7 +1687,7 @@ describe('Contract verification (root admin)', () => {
       const slotWrites = [
         { method: 'PUT', path: 'tiers', payload: { tiers: [{ tierKey: 'tier-1', tierNumber: 1 }] } },
         { method: 'POST', path: 'tiers/auto-assign', payload: {} },
-        { method: 'PUT', path: 'tiers/assignments', payload: { assignments: [{ sportEventParticipantId: someEntryId, tierKey: 'tier-1', tierOrderIndex: 1 }] } },
+        { method: 'PUT', path: 'tiers/assignments', payload: { assignments: [{ sportEventParticipantId: someEntryId, tierKey: 'tier-1', tierOrderIndex: 1 }], note: null } },
         { method: 'POST', path: 'prices/auto-assign', payload: await standardPricingIn(getPrisma()) },
       ] as const;
       for (const write of slotWrites) {
