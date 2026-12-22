@@ -88,10 +88,6 @@ export interface PendingSetup {
  * offered, so the list only shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // No NCAA roster read: a Clutch Card has no players to pick.
-  { league: 'ncaamb', contestType: 'CLUTCH_CARD', ticket: 2930 },
-  { league: 'ncaawb', contestType: 'CLUTCH_CARD', ticket: 2930 },
-  { league: 'ncaamf', contestType: 'CLUTCH_CARD', ticket: 2930 },
   // The World Cup's one event can't release before its group stage, so none of its contests opens.
   ...(['PICK_EM', 'SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
 ];
