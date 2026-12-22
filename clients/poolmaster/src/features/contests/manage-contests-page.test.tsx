@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -94,7 +95,7 @@ function primeCommonMocks({
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
-    buildLeague({ isActive: leagueActive }),
+    buildLeague({ status: leagueActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE }),
     // Two active teams; a third, inactive one is not counted (#1165).
     { membership: buildLeagueMembership({ role: leagueRole }), activeTeamCount: 2, managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));

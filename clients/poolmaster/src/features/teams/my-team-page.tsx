@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { LeagueStatus } from '@poolmaster/contract';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
 import { buildLeagueTeamEditPath, buildLeagueTeamsPath } from '@/features/leagues/league-routing';
@@ -77,7 +78,7 @@ export function MyTeamPage() {
     );
   }
 
-  const isInactiveLeague = !league.isActive;
+  const isInactiveLeague = league.status !== LeagueStatus.ACTIVE;
 
   if (!myTeam) {
     return (

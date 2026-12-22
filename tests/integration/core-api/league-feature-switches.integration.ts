@@ -15,6 +15,8 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
+  asWriteRoute,
+  integrationAdapters,
 } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { PrismaLeagueFeatureSwitchRepository } from '../../../packages/core-api/src/adapters';
@@ -73,7 +75,7 @@ describe('League championship and cups switches (#2667)', () => {
     await prisma.leagueMembership.create({ data: { leagueId: league.id, userId: member.user.id, role: 'MEMBER', status: 'ACTIVE' } });
 
     expect((await putSwitches(league.id, member, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF })).statusCode).toBe(403);
-    await prisma.league.update({ where: { id: league.id }, data: { isActive: false } });
+    await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
     const inactive = await putSwitches(league.id, commissioner, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF });
     expect(inactive.statusCode).toBe(400);
     expect(inactive.json()).toMatchObject({ error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' } });
@@ -83,7 +85,7 @@ describe('League championship and cups switches (#2667)', () => {
 });
 
 describe('PrismaLeagueFeatureSwitchRepository.save', () => {
-  it('[leaves-others] writes both switches on the one league and its guide step time once, a later save keeping the first time and another league untouched', async () => {
+  it('[leaves-others] writes both switches on the one league and its guide step time once (updateLeague, updateLeaguesWhere), a later save keeping the first time and another league untouched', async () => {
     const prisma = getPrisma();
     const [{ league }, other] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
     const repo = new PrismaLeagueFeatureSwitchRepository(getPrisma());

@@ -2992,6 +2992,18 @@ export const SquadStatusOrder = explicitOrder<SquadStatus>({
   [SquadStatus.INACTIVE]: 1,
 });
 
+/** A league's own lifecycle (#3024): INACTIVE once a commissioner or root admin inactivates it, the step before a delete. */
+export const LeagueStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+export type LeagueStatus = (typeof LeagueStatus)[keyof typeof LeagueStatus];
+/** The order the values are declared in. */
+export const LeagueStatusOrder = explicitOrder<LeagueStatus>({
+  [LeagueStatus.ACTIVE]: 0,
+  [LeagueStatus.INACTIVE]: 1,
+});
+
 /** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const SquadOwnerInvitationStatus = {
   PENDING: 'PENDING',

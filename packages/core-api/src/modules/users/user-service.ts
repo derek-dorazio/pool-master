@@ -146,7 +146,7 @@ export class UserService {
     let updated: User;
     try {
       updated = email === user.email
-        ? await this.users.update(user.id, profile)
+        ? await this.users.editProfile(user.id, profile)
         : await this.emailChanged.changeEmail({
           user,
           updates: profile,
@@ -177,7 +177,7 @@ export class UserService {
 
     // `undefined` means "leave it"; `null` means "clear it". The port keeps that distinction,
     // so this passes the caller's intent straight through.
-    const updated = await this.users.update(user.id, {
+    const updated = await this.users.setPreferences(user.id, {
       ...(updates.timezone !== undefined && { timezone: normalizeOptional(updates.timezone) }),
       ...(updates.locale !== undefined && { locale: normalizeOptional(updates.locale) }),
       ...(updates.timeFormat !== undefined && { timeFormat: updates.timeFormat }),
@@ -481,7 +481,7 @@ export class UserService {
       if (!nextValue) {
         await requireRootAdminLeft(this.users, user, 'Cannot remove the last remaining root admin.');
       }
-      await this.users.update(user.id, { isRootAdmin: nextValue });
+      await this.users.setRootAdmin(user.id, nextValue);
       if (!nextValue) {
         // Demotion revokes sessions so the removed authority cannot be used until re-login.
         await this.refreshTokens.revokeAllOfUser(user.id, this.now(), null);

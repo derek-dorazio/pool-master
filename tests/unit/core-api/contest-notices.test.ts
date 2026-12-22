@@ -760,6 +760,23 @@ describe('ContestNotices', () => {
         expect(outbox.abouts.get(row.id)).toMatchObject({ kind: EmailSubjectKind.CONTEST_LOCK_MOVED, locksAt: SETTLED_LOCK });
       }
     });
+    it('tells a move to an earlier deadline inside the reschedule notice gap at once, not held until the gap ends, when the new lock could pass first (#3471)', async () => {
+      const { contestId, week, seasonSlotId, nora } = openContest();
+      await moveLock(week.id, seasonSlotId, contestId, FIRST_LOCK, LATER_LOCK);
+      await runEventChangedJobs();
+      const told = outbox.rows.length;
+
+      const EARLIER_LOCK = new Date(Date.now() + 2 * 60 * 60 * 1000);
+      await moveLock(week.id, seasonSlotId, contestId, LATER_LOCK, EARLIER_LOCK);
+      const ran = await runEventChangedJobs();
+
+      expect(ran.some((end) => end instanceof RunAgainLater)).toBe(false);
+      expect(outbox.rows.length - told).toBe(2);
+      expect(textTo(nora.user.id)).toContain('now close');
+      for (const row of outbox.rows.slice(told)) {
+        expect(outbox.abouts.get(row.id)).toMatchObject({ kind: EmailSubjectKind.CONTEST_LOCK_MOVED, locksAt: EARLIER_LOCK });
+      }
+    });
   });
 
   describe('sportEventChangedJobs (C6, C7)', () => {

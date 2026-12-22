@@ -9112,9 +9112,13 @@
               "null"
             ]
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the league is currently active for normal write interactions."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
           },
           "iconKey": {
             "type": "string",
@@ -9328,7 +9332,7 @@
           "id",
           "leagueCode",
           "name",
-          "isActive",
+          "status",
           "iconKey",
           "memberCount",
           "activeContestCount",
@@ -9669,9 +9673,13 @@
                   "null"
                 ]
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the league is currently active for normal write interactions."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
               },
               "iconKey": {
                 "type": "string",
@@ -9885,7 +9893,7 @@
               "id",
               "leagueCode",
               "name",
-              "isActive",
+              "status",
               "iconKey",
               "memberCount",
               "activeContestCount",
@@ -9935,9 +9943,13 @@
                   "null"
                 ]
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the league is currently active for normal write interactions."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
               },
               "iconKey": {
                 "type": "string",
@@ -10151,7 +10163,7 @@
               "id",
               "leagueCode",
               "name",
-              "isActive",
+              "status",
               "iconKey",
               "memberCount",
               "activeContestCount",
@@ -10392,9 +10404,13 @@
                     "null"
                   ]
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "Whether the league is currently active for normal write interactions."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
                 },
                 "iconKey": {
                   "type": "string",
@@ -10608,7 +10624,7 @@
                 "id",
                 "leagueCode",
                 "name",
-                "isActive",
+                "status",
                 "iconKey",
                 "memberCount",
                 "activeContestCount",
@@ -21454,6 +21470,7 @@
                             "SPORT_EVENT_SEEDS_FROM_SEATS",
                             "SPORT_EVENT_SEEDS_LOCKED",
                             "SPORT_EVENT_SLOT_NOT_FOUND",
+                            "SPORT_EVENT_TAKES_NO_SCORES",
                             "SPORT_EVENT_TIERS_LOCKED",
                             "SPORT_LEAGUE_CLUTCH_CARD_RUNNING",
                             "SPORT_LEAGUE_HAS_NO_SEASON",
@@ -46091,7 +46108,7 @@
               ],
               "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
             },
-            "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+            "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
           },
           "createdAt": {
             "type": "string",
@@ -47741,7 +47758,7 @@
                     ],
                     "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
                   },
-                  "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+                  "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
                 },
                 "createdAt": {
                   "type": "string",
@@ -49364,7 +49381,7 @@
                   ],
                   "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
                 },
-                "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+                "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
               },
               "createdAt": {
                 "type": "string",
@@ -121351,9 +121368,13 @@
           "name": {
             "type": "string"
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "False for a league a root admin inactivated: read-only outside its lifecycle actions."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
           },
           "plan": {
             "type": "string",
@@ -121418,7 +121439,7 @@
           "id",
           "leagueCode",
           "name",
-          "isActive",
+          "status",
           "plan",
           "commissioners",
           "memberCount",
@@ -121448,9 +121469,13 @@
                 "name": {
                   "type": "string"
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "False for a league a root admin inactivated: read-only outside its lifecycle actions."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it."
                 },
                 "plan": {
                   "type": "string",
@@ -121515,7 +121540,7 @@
                 "id",
                 "leagueCode",
                 "name",
-                "isActive",
+                "status",
                 "plan",
                 "commissioners",
                 "memberCount",

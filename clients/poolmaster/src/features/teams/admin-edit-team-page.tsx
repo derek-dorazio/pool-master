@@ -5,7 +5,7 @@ import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { LoadingState } from '@/features/shared/ui';
 import { EditTeamForm } from './edit-team-form';
 import { useLeagueSquadQuery } from './use-league-squad-query';
-import { SquadStatus } from '@poolmaster/contract';
+import { SquadStatus, LeagueStatus } from '@poolmaster/contract';
 
 /** Commissioner tools › Teams › one team › Edit. */
 export function AdminEditTeamPage() {
@@ -24,7 +24,7 @@ export function AdminEditTeamPage() {
 
   const team = teamQuery.data;
   // A missing, inactive or read-only team goes back to its page, which says why.
-  if (!team || team.status !== SquadStatus.ACTIVE || !league.isActive) {
+  if (!team || team.status !== SquadStatus.ACTIVE || league.status !== LeagueStatus.ACTIVE) {
     return <Navigate replace to={managePath} />;
   }
 

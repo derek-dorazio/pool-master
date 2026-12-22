@@ -430,7 +430,7 @@ describe('UserRepository', () => {
       const answers = await asWriteRoute(async () => {
         const restored = await users().restoreEmail(user.id, holder.email);
         // The refused write undid only itself: a write after it in the same unit of work lands.
-        await users().update(user.id, { firstName: 'Still' });
+        await users().editProfile(user.id, { email: user.email, firstName: 'Still', lastName: user.lastName });
         return restored;
       });
 

@@ -4,7 +4,7 @@ import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-
 import { updateContest } from './prisma-contest-repository';
 import type {
   ContestConfigTemplateRepository,
-  ContestConfigTemplateUpdate,
+  ContestConfigTemplateEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
 } from '@poolmaster/shared/db';
@@ -157,7 +157,7 @@ export class PrismaContestConfigTemplateRepository
     return rows.map(mapContestConfigTemplate);
   }
 
-  async update(id: string, updates: ContestConfigTemplateUpdate): Promise<ContestConfigTemplate> {
+  async edit(id: string, updates: ContestConfigTemplateEdit): Promise<ContestConfigTemplate> {
     return this.prisma.$transaction(async (tx) => {
       const { sportLeagueId, contestType } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { sportLeagueId: true, contestType: true } });
       if (updates.isDefault === true) {

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PlanFeature, Sport } from '@poolmaster/contract';
+import { PlanFeature, Sport, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -193,7 +193,7 @@ function primeMocks({
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
-    buildLeague({ description, isActive, memberCount: 12, activeContestCount: 2, planEntitlements: buildPlanEntitlements({ features }) }),
+    buildLeague({ description, status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, memberCount: 12, activeContestCount: 2, planEntitlements: buildPlanEntitlements({ features }) }),
     {
       membership: buildLeagueMembership({ role }),
       squadMembership: hasTeam ? buildLeagueSquadMember() : null,

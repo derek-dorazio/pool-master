@@ -11,7 +11,7 @@ import {
   type ProviderLeagueSettingsCreate,
   type ProviderLeagueSettingsUpdate,
   type ProviderSettings,
-  type ProviderSettingsUpdate,
+  type ProviderSettingsEdit,
 } from '@poolmaster/shared/domain';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
@@ -47,7 +47,7 @@ class ProviderSettingsError extends Error {
 }
 
 export interface ProviderSettingsServiceDeps {
-  repository: Pick<ProviderSettingsRepository, 'findById' | 'update' | 'updateLeague' | 'createLeague' | 'createIfMissing'>;
+  repository: Pick<ProviderSettingsRepository, 'findById' | 'edit' | 'updateLeague' | 'createLeague' | 'createIfMissing'>;
   /** Whether this environment allows made-up test data (`allowsTestData`). */
   allowsTestData: boolean;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
@@ -64,7 +64,7 @@ export class ProviderSettingsService {
    * switched on while its signing secret is not set here; 422 PROVIDER_NOT_CALLED when a provider
    * with no connection would have one changed or its webhooks switched on.
    */
-  async updateProvider(providerId: string, updates: ProviderSettingsUpdate): Promise<{ provider: ProviderSettings; webhookSecretSet: boolean }> {
+  async updateProvider(providerId: string, updates: ProviderSettingsEdit): Promise<{ provider: ProviderSettings; webhookSecretSet: boolean }> {
     if (updates.webhooksEnabled === true || updates.connection !== undefined) {
       const current = await this.deps.repository.findById(providerId);
       if (current === null) throw notFound(providerId);
@@ -85,7 +85,7 @@ export class ProviderSettingsService {
         );
       }
     }
-    const saved = await this.deps.repository.update(providerId, updates);
+    const saved = await this.deps.repository.edit(providerId, updates);
     if (saved === 'NOT_FOUND') throw notFound(providerId);
     this.deps.logger?.info(
       { action: 'ingestion.providerSettings.updated', providerId, providerCode: saved.code, fields: Object.keys(updates) },

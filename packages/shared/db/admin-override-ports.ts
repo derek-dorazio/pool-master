@@ -98,6 +98,12 @@ export interface AdminOverrideRepository {
    */
   standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]>;
   /**
+   * Every override, of any status, of these Games or of a side of one (#3500): what a bracket
+   * reload asks before it removes matches, since a closed override still offers its actions and
+   * its key refuses the delete. One read for the whole bracket, none for no Games.
+   */
+  overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]>;
+  /**
    * The standing overrides of these facts on any row of a sport league's events (a Game, a side of
    * one, a field row) or on one of its Seasons, each named by its event or Season (#3288, #2644):
    * what a change of the provider of the syncs that write those facts reaches. Oldest entry first.

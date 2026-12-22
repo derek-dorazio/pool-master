@@ -477,8 +477,11 @@ schedule reads either (the tick reads the next slot's field and Games due now). 
 carries its calendar-week slot's week (`ProviderEventScope.weeks`), so the adapter reads it by that
 week (`weekReads`): the week's regular-season games, each a one-game match with no place, with
 their teams as the field, and their scores. The slate places a game with no place in the
-calendar-week slot whose week holds its start. Once the scores complete the slot, its Games count in
-the windows and the box score backfill reads them. A week whose games the feed never finishes (a
+calendar-week slot whose week holds its start. The event stays a draft, but a draft that plays only
+rounds of games takes the feed's scores (`eventTakesScores`, #3278), so its Games take their finals
+and complete the slot while it is unreleased. Once the scores complete the slot, its Games count in
+the windows and the box score backfill reads them. Its field is not tiered or priced: every slot of
+it has started, so no contest can be made on it (*Tiers and prices*). A week whose games the feed never finishes (a
 postponed game) stays named, and its event is read again each run until a root admin completes or
 cancels its slot.
 
@@ -754,8 +757,12 @@ for that event, and any price typed by hand freezes prices (`tiersKeptAsEdited`,
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is
 skipped with reason `NO_ORDER` (#2040): a `TIERS_AND_PRICES_NOT_MADE` warning on the job and a
-`FIELD_HAS_NO_ORDER` finding on the event. A tiering or pricing that fails throws, and the job
-runner tries it again (#3061); the field and games are already written.
+`FIELD_HAS_NO_ORDER` finding on the event. A draft with no slot left to start (`hasSlotLeftToStart`:
+every slot due by `isSeasonSlotDue` or cancelled, a day-only slot due once its day has begun in the
+league's time zone) is skipped with reason `NOTHING_LEFT_TO_START` (#3278): no contest
+can be made on it, so nothing would read its tiers, and the skip resolves its `FIELD_HAS_NO_ORDER`.
+A tiering or pricing that fails throws, and the job runner tries it again (#3061); the field and
+games are already written.
 
 ### Games and brackets
 
@@ -983,6 +990,15 @@ chip. A Game's start here is its kickoff (`gameKickoffOf`: Game 1's is its Match
 slate keeps current, #2947), never Game 1's own column. The scores window (`gameInPlayWhere`) and
 the rating window's order read the same kickoff.
 
+**A day-only kickoff (#3098).** When the feed sends a Game's kickoff as a day only (`StartPrecision.DATE`),
+the Game could start at any moment of that day in its league's time zone. `gameStartSpan` (shared/domain
+`game-overdue.ts`) gives its earliest and latest start: the day's local midnight and the next one, from the
+one owner of a day-only day, `dayOnlyStartDay`. A scheduled day-only Game is due for scores from its day's
+start until the overdue wait after its day ends (`isScheduledGameDueForScores`; the adapter pre-reads the
+day-only Games in a 14 h band and narrows them by that rule). A stuck one is overdue from its day's end plus
+its typical length, not from 00:00 UTC. A scheduled day-only Game gives no "play under way" time
+(`playUnderwaySince`), so it raises no false no-live-scores warning before it really starts.
+
 **Postponed with no new date (#2013).** Only the feed postpones a Game: the scores writer marks it
 `POSTPONED` when its provider says so. A feed that leaves the Game out, a scores job the provider
 turns away rate limited, or one refused by its open circuit, writes nothing, so the Game stays
@@ -1050,7 +1066,11 @@ posted start, so the same check watches the starts themselves, under the same ru
   `endsAt`). One per slot, raised only by this clock-driven check (`findCoveredSlotsAwaitingSettle`).
   Its action is the slot's own Complete move (`COMPLETE_SLOT`, `setEventSlotStatus`). Every settling
   move resolves it in its own transaction (`moveSeasonSlotStatus`), so a rolled-back settle leaves it
-  open; a later run also resolves it once nothing holds it.
+  open; a later run also resolves it once nothing holds it. A slot whose `SETTLE_SLOT_CONTESTS` job
+  failed for good shows once (#3546): while that failure is open on Findings (not run again, not
+  done by a newer settle of the slot, not closed) the check stands down for the slot and resolves
+  this finding, asking the open-failures read Findings uses by the job's typed slot subject; once
+  the failure leaves Findings the check raises it again if the slot is still not settled.
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
@@ -1427,8 +1447,12 @@ cannot end level.
 **Status** is never set by a sync. It bubbles up from the feed's scores (#2013): a Match's
 status moves its Season slot, and the slots move the event, `SCHEDULED → IN_PROGRESS →
 COMPLETED`; settlement and emails follow as jobs. So a score is accepted for an event still
-`SCHEDULED` as well as one `IN_PROGRESS`: the feed's first score is what starts it. Scores for a
-draft or finished event are skipped (`liveScore.publish.eventNotInProgress`).
+`SCHEDULED` as well as one `IN_PROGRESS`: the feed's first score is what starts it. A draft that
+plays only rounds of games (every slot a week of games or a group matchday, `eventPlaysOnlyRoundsOfGames`)
+takes them too (#3278): its pairings are the feed's own games, so its slots follow its Games while
+the event stays a draft. Scores for any other draft, and for a finished event past its correction
+window, are skipped (`liveScore.publish.eventNotInProgress`); the feed's result write
+(`MatchResultService.recordResult`) asks the same rule. An admin's result on a draft is still refused.
 `EventLifecycleScheduler` (every 5 minutes) only takes contests live at their cutoffs on the
 clock, and moves an event covering no slot on its start and end dates.
 

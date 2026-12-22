@@ -68,7 +68,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     findActiveOfLeague: async (sportLeagueId) => listed((row) => row.active && row.sportLeagueId === sportLeagueId),
     findActiveCoveringSlotDefinitions: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
       row.active && row.sportLeagueId === sportLeagueId && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
-    update: async (id, { slotDefinitionIds, ...updates }) => {
+    edit: async (id, { slotDefinitionIds, ...updates }) => {
       const existing = store.get(id);
       if (!existing) throw new Error(`Record to update not found: template ${id}`);
       if (updates.isDefault === true) {

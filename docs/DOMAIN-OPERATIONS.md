@@ -566,8 +566,8 @@ email or settings.** A `MemberUserDto` (id and name) travels on the `LeagueMembe
 | Switch the championship and cups on or off | `commissioner` | A3 · `updateLeagueFeatureSwitches`, `PUT /leagues/:id/feature-switches` (#2667): sets `championshipSwitch` and `cupsSwitch` (both sent, both `ON` at creation). `PlanEntitlementsService.forLeagueRow` takes a switched-off part's features away (championship: `CHAMPIONSHIP`; cups: `CUP_STANDINGS`, `TROPHY_SHELF`) and lists them in `planEntitlements.switchedOff`; their routes answer 403 `LEAGUE_FEATURE_SWITCHED_OFF`. Cups are still made and crowned and the year still closes while off. The first save writes `setupGuideChampionshipsChosenAt` (the guide's `CHOOSE_CHAMPIONSHIPS`). Read-only while inactive (400 `LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE`) |
 | Read the setup guide | `commissioner` | A3 · `getLeagueSetupGuide`, `GET /leagues/:id/setup-guide` (#2705): the new league's steps, each worked out from its rows: `INVITE_MEMBERS` (a member beyond the first joined, an email invitation sent or a join link made, a link nobody has shared included), `CHOOSE_FAVORITES` (#2709: the league has a favorite sport league), `CHOOSE_CHAMPIONSHIPS` (#2667: the switches saved once, `setupGuideChampionshipsChosenAt`), `REVIEW_SETTINGS` (`setupGuideReviewedAt`) and `CREATE_CONTEST` (any contest, a Set up draft included, so the abandoned-draft sweep deleting it makes the step not done again); each done step names the fact that made it done (`doneBy`, with a `count` for members joined, invitations sent and favorites). `isShown` is false once every step is done, once dismissed, or while inactive; League Home shows the guide to commissioners only, from that answer. Three statements |
 | Confirm settings / dismiss the setup guide | `commissioner` | A3 · `confirmLeagueSetupSettings`, `POST /leagues/:id/setup-guide/settings-confirmed`, and `dismissLeagueSetupGuide`, `POST /leagues/:id/setup-guide/dismiss` (#2705): each writes its league-wide timestamp once (a second commissioner's call keeps the first time; nothing reopens the guide) and answers the guide. Read-only while inactive (400 `LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE`). The migration dismissed the guide for every league that already had a contest |
-| Activate / inactivate *(soft)* | `commissioner` | **A3** · `isActive` |
-| Delete permanently *(hard)* | `commissioner` | A3 · `deleteInactiveLeague` — **gated: throws unless already inactive**, and requires typing the `leagueCode` to confirm |
+| Activate / inactivate *(soft)* | `commissioner` | **A3** · `inactivateLeague`, `activateLeague` · `status` (`LEAGUE_STATUS_MOVES`). Each moves only from the status it starts from: a second inactivation answers 400 `LEAGUE_ALREADY_INACTIVE`, a second activation 400 `LEAGUE_ALREADY_ACTIVE`, also when another request's move landed between the check and the write (#3024) |
+| Delete permanently *(hard)* | `commissioner` | A3 · `deleteInactiveLeague` — **gated: throws unless already inactive** (400 `LEAGUE_DELETE_REQUIRES_INACTIVE`, also when the league was activated between the check and the delete: the cascade re-reads the status under the league's row lock, #3024), and requires typing the `leagueCode` to confirm |
 
 ### LeagueMembership — the User↔League edge
 
@@ -1659,7 +1659,7 @@ removed with the searched user list once Customers replaced them (#1896).
 
 Easy to misremember as "soft delete only":
 
-- **Inactivate** moves the record to inactive (a team's `status` to `INACTIVE`; a league's `isActive` to false). This is the normal path.
+- **Inactivate** moves the record to inactive (a team's or a league's `status` to `INACTIVE`). This is the normal path.
 - **Delete permanently** is a real row removal, and it **throws unless the record is already
   inactive**. For a squad it cascades to its entries, picks, owner invitations and
   memberships; for a league it also requires typing the `leagueCode` back. Permanently deleting a league is

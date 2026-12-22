@@ -6,7 +6,7 @@
  * when the tests are type-checked (`npm run typecheck:tests`); removing a `@ts-expect-error` line
  * makes that check fail.
  */
-import type { FedFieldWrite, SeasonScheduleStateWrite, SportEventParticipantFieldUpdates, SportEventRoundMatchGameSync, SportEventRoundMatchPatch, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { FedFieldWrite, SeasonScheduleStateWrite, SportEventParticipantFieldUpdates, SportEventRoundMatchGameSync, SportEventRoundMatchEdit, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { PeriodKind, SeasonScheduleState, StartPrecision, type EnterableFactsWrite } from '@poolmaster/shared/domain';
 import type { BracketMatchEdit } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
@@ -42,7 +42,7 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
     // @ts-expect-error The bracket service's edit: a kickoff with no source.
     const edit: BracketMatchEdit = { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME } } };
     // @ts-expect-error The repository's patch: a kickoff with no source.
-    const patch: SportEventRoundMatchPatch = { kickoff: { scheduled: null } };
+    const patch: SportEventRoundMatchEdit = { kickoff: { scheduled: null } };
     const keepsKickoff: BracketMatchEdit = { isNeutralSite: true };
     expect([edit, patch, keepsKickoff]).toHaveLength(3);
   });

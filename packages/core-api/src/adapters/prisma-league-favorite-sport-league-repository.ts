@@ -7,6 +7,7 @@ import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db'
 import type { EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import type { RepositoryClient } from '../core/repository-client';
+import { updateLeague } from './prisma-league-repository';
 
 export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavoriteSportLeagueRepository {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -45,7 +46,7 @@ export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavorite
         data: settings.favoriteSportLeagueIds.map((sportLeagueId) => ({ leagueId, sportLeagueId })),
         skipDuplicates: true,
       }),
-      this.prisma.league.update({ where: { id: leagueId }, data: { eventEmailDelivery: settings.eventEmailDelivery } }),
+      updateLeague(this.prisma, leagueId, { eventEmailDelivery: settings.eventEmailDelivery }),
     ]));
   }
 }

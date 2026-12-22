@@ -7,6 +7,7 @@
 import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
   LockTime,
@@ -91,7 +92,7 @@ export interface SportLeagueFilters {
 }
 
 /** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -152,7 +153,8 @@ export interface SportLeagueRepository {
    * provider league another task added paces its league like one a migration added.
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
-  update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /** Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023). */
+  edit(id: string, details: SportLeagueEdit): Promise<SportLeague>;
   /**
    * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
    * switch, not a lifecycle: nothing else moves it and nothing follows a move
@@ -235,7 +237,7 @@ export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegmen
 };
 
 /** undefined leaves a field alone; null clears a nullable one. */
-export interface SportEventUpdate {
+export interface SportEventEdit {
   /** Null only from the events sync, for a week event, which stores no name (#2314). */
   name?: string | null;
   venue?: string | null;
@@ -345,6 +347,8 @@ export interface LiveScoreTargetRead {
   scoringFamily: ScoringFamily;
   /** SEATS when any of its slots' competitions takes its field from its seats (10h.2d); an event never crosses competitions. */
   fieldSource: CompetitionFieldSource;
+  /** Each slot it covers, by kind and match format: a draft takes scores when it plays only rounds of games (`eventTakesScores`, #3278). */
+  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
@@ -484,7 +488,7 @@ export interface SportEventRepository {
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
    */
-  update(id: string, updates: SportEventUpdate, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
+  edit(id: string, edit: SportEventEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
   /**
    * The one write of a sport event's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to`, in one guarded write, so of two callers making the same
@@ -527,6 +531,12 @@ export interface SportEventRepository {
    * `slotToStartNext` breaks a tie in start time by it.
    */
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
+  /**
+   * What is still to start on one event is judged from (#3278, `hasSlotLeftToStart`): its sport
+   * league's time zone, a day-only start's day is read in (#3097), and each Season slot it covers
+   * with its status and posted start. Null for an unknown event. One read.
+   */
+  findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null>;
   /**
    * Whether the event is a test event, one covering a test slot (#2074): null when there is no such
    * event. One read, for the admin result writes' guard.
@@ -1112,6 +1122,13 @@ export interface SportLeaguePageEvent {
   slots: SeasonSlotStartTiming[];
   releasedAt: Date | null;
   lastReleaseCheck: AutoReleaseCheck | null;
+}
+
+/** An event's Season slots' start timing and the time zone they are judged in (`findSlotStartTiming`). */
+export interface EventSlotStartTiming {
+  /** Its sport league's IANA time zone (never an office league's). */
+  timeZone: string;
+  slots: SeasonSlotStartTiming[];
 }
 
 /** What the Events grid is computed from, in a fixed number of grouped reads. */
