@@ -474,7 +474,9 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   timer or callback registered outside it does not, so a job queued from one throws.
 - **A table that grows without end gets a retention period and a nightly cleanup step**
   (`core/nightly-cleanup.ts`, #1175). The step lives in the module that owns the table, deletes
-  in bounded batches with plain Prisma (`deleteInBatches`), and is added to the one
+  in bounded batches with plain Prisma (`deleteInBatches`; `deleteInPages`, which pages by a
+  cursor, for a step whose kept rows sit among the rows it reads, so a batch that deletes nothing
+  is not its end, #3372), and is added to the one
   `NightlyCleanupScheduler`, which runs under its own job lock and logs one summary line per run. A
   step deleting rows another writer may change takes their row locks first, as the abandoned
   draft contest step does (#1195), and re-reads its filter under them, so a row that changed

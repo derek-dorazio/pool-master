@@ -88,6 +88,16 @@ describe('loaded provider document retention (#3372)', () => {
     ]);
   });
 
+  it('keeps every document of a scope loaded at the same instant as its newest, and deletes an older one of that scope', async () => {
+    const league = await providerLeague();
+    await load('round, older', league, ROUND, daysAgo(50));
+    await load('round, newest A', league, ROUND, daysAgo(40));
+    await load('round, newest B, same instant', league, ROUND, daysAgo(40));
+
+    expect(await purge()).toBe(1);
+    expect(await keptLabels()).toEqual(['round, newest A', 'round, newest B, same instant']);
+  });
+
   it('deletes nothing on a second run the same night', async () => {
     const league = await providerLeague();
     await load('old', league, ROUND, daysAgo(45));
