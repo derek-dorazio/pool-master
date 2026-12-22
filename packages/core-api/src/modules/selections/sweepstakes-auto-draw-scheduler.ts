@@ -5,8 +5,10 @@
  * lock undrawn, so none plays with nobody dealt a pick.
  *
  * Each sweep reads the open or live, undrawn Sweepstakes with an entry whose covered slot's stored
- * lock has passed within the draw's window (`AUTO_DRAW_WINDOW_MS`; never a start, #2694), as the
- * slot stands now, so a moved lock needs no rescheduling. It draws none itself: it queues one DRAW_SWEEPSTAKES job per due contest,
+ * lock has passed (never a start, #2694), as the slot stands now, so a moved lock needs no
+ * rescheduling. It keeps reading one until it is drawn, however long after its lock (#3107, Derek
+ * 12-22: the draw is random, so a late deal favours no one): a draw the worker missed, or one a
+ * short field held up (its SWEEPSTAKES_CANNOT_DRAW finding stays open meanwhile), deals once it can. It draws none itself: it queues one DRAW_SWEEPSTAKES job per due contest,
  * in one insert, and each job draws through `SelectionService.drawWhenDue`, the draw a
  * commissioner's `runDraw` makes. A draw that throws fails its job, and the next sweep queues a
  * fresh one while the contest is still due: the sweep is the retry. A job's dedupe key keeps one
@@ -20,7 +22,6 @@ import type { ContestRepository, UnitOfWork } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
-import { AUTO_DRAW_WINDOW_MS } from './auto-draw';
 import { drawSweepstakesJob } from './sweepstakes-draw-job';
 
 /** Every minute, so a Sweepstakes draws within a minute of its lock. */
@@ -70,8 +71,7 @@ export class SweepstakesAutoDrawScheduler {
 
 
   private async sweep(): Promise<void> {
-    const now = this.now();
-    const contestIds = await this.options.contests.findSweepstakesDueForDraw({ lockedAfter: new Date(now.getTime() - AUTO_DRAW_WINDOW_MS), now });
+    const contestIds = await this.options.contests.findSweepstakesDueForDraw(this.now());
     if (contestIds.length === 0) return;
     // The Sweepstakes automatic draw sweep's timer starts each contest's draw (a sweep holds the job starter, #3152).
     const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSweepstakesJob(this.options.jobs, contestId)));

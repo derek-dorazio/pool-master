@@ -526,7 +526,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sweeps,
     logger: app.log,
   });
-  // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
+  // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
   const selectionService = buildSelectionService(adapters, {
     now,
