@@ -1494,7 +1494,7 @@ all read the closed years, never the calendar. Squads rank on points, then 1sts,
 | Get a squad's history | `member` | `getSquadHistory`, `GET /leagues/:id/history/squads/:squadId/years` (#872): the squad's medals all time over every contest it placed in, counted or not, shown as "All contests" (its 1sts, 2nds, 3rds and top tens, from `medalsOf`, #2022), its trophy shelf (`TrophyKind` `CHAMPIONSHIP` for a championship finished 1st to 3rd with points in a year that is over, `CUP` for a crowned cup's trophy, each with its `CupTrophy` place), and its year as `getSquadYear` reads it for every year the league has a championship or a cup season in, newest first. A squad of another league is 404 `SQUAD_NOT_FOUND` |
 
 **Hidden by plan (#948).** Each view above belongs to a `PlanFeature`, and its route answers 403 `PLAN_FEATURE_NOT_INCLUDED`, with the
-missing feature in `details.feature` and never a plan name, unless the league's plan has it:
+missing feature in `details.feature` (`PlanFeatureRefusalDetails`, #3557) and never a plan name, unless the league's plan has it:
 `CUP_STANDINGS` for the cup reads, `CHAMPIONSHIP` for the championship,
 `TROPHY_SHELF` for perpetual trophies and a squad's history, `ALL_TIME_SUMMARY`, `RECORD_BOOK`. A championship year the league has closed
 (#2021) also needs `PAST_YEARS` (a cup's, by its own Season, #961), while a year still open after New Year (an NFL year before its

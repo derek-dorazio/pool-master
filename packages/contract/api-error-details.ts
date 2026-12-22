@@ -1,0 +1,49 @@
+/**
+ * The error codes whose envelope carries typed `details` (#3557), and each one's shape: the one
+ * table of them. The API sends `details` for these codes only (a 400's validation issues apart),
+ * and its error classes take details exactly when their code is here, so a listed code cannot be
+ * thrown without its details and any other code cannot be thrown with any. A screen reads them
+ * through `errorDetailsOf` (`@poolmaster/contract/error-details`), never the raw `details`.
+ *
+ * A code is added only with a reader of its details (`rules/service-rules.md` §7 *Error Handling*).
+ * Each shape is a published component, named in the description of every route that answers it.
+ */
+import type { ApiErrorCode } from './api-error-codes';
+import type { AssertTrue } from './assert-never';
+import type { ClutchCardsRunningDetails, PlanFeatureRefusalDetails, ProviderSwitchNotReadyDetails } from './generated/hey-api/types.gen';
+
+export interface ApiErrorDetailsByCode {
+  LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
+  PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
+  PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
+  SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
+}
+
+export type DetailedErrorCode = keyof ApiErrorDetailsByCode;
+
+/** The details a code's envelope carries. */
+export type ApiErrorDetails<C extends DetailedErrorCode> = ApiErrorDetailsByCode[C];
+
+/**
+ * What an error of a code is made with beyond its message: its details for a listed code, nothing
+ * for any other. Spread as an error class's last constructor parameters. (`never`, as a check of
+ * an error's class infers it, takes nothing.)
+ */
+export type ErrorDetailsArgs<C extends ApiErrorCode> = [C] extends [never] ? [] : C extends DetailedErrorCode ? [details: ApiErrorDetails<C>] : [];
+
+const detailedErrorCodes = new Set<string>([
+  'LEAGUE_FEATURE_SWITCHED_OFF',
+  'PLAN_FEATURE_NOT_INCLUDED',
+  'PROVIDER_CLUTCH_CARD_RUNNING',
+  'PROVIDER_SWITCH_NOT_READY',
+  'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
+] satisfies DetailedErrorCode[]);
+
+/** Whether a code's envelope carries typed details. */
+export function isDetailedErrorCode(code: string): code is DetailedErrorCode {
+  return detailedErrorCodes.has(code);
+}
+
+/** Every listed code is an `ApiErrorCode`. */
+export type DetailedCodesAreApiErrorCodes = AssertTrue<DetailedErrorCode extends ApiErrorCode ? true : false>;

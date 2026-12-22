@@ -1842,15 +1842,17 @@ export interface ClutchCardOfferingReader {
   /**
    * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
    * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
-   * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
-   * edit, and then reads the league as the edit left it.
+   * (`UNFINISHED_CONTEST_STATUSES`), the first `STRANDED_CLUTCH_CARDS_NAMED` by name with how many
+   * there are. A player-pick contest being created waits for the edit, and then reads the league as
+   * the edit left it.
    */
-  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContests>;
   /**
-   * The same contests read with no hold (#3536): for a preview, which writes nothing. A change that
-   * writes holds the league first (`holdUnfinishedPlayerPickContests`).
+   * The same contests of the leagues asked about, read with no hold (#3536): for a preview, which
+   * writes nothing, and for a refusal once its leagues are held. A change that writes holds the
+   * league first (`holdUnfinishedPlayerPickContests`).
    */
-  findUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  findUnfinishedPlayerPickContests(sportLeagueIds: readonly string[]): Promise<UnfinishedPlayerPickContests>;
   /**
    * A sync change's hold on the player stats flag of the provider it moves the box scores sync to
    * (#3536): the provider's row `FOR SHARE`, taken before the sport league's
@@ -1862,20 +1864,30 @@ export interface ClutchCardOfferingReader {
    * Turning a provider's player stats off (#3536): holds the provider's row `FOR NO KEY UPDATE`,
    * then the row of each sport league whose box scores sync reads one of its provider leagues, in
    * id order (`architecture-rules.md` §5), then answers each such league, as the Clutch Card offer
-   * judges it, with its player-pick contests not yet finished.
+   * judges it, with how many player-pick contests it has not yet finished.
    */
   holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]>;
 }
 
-/** A sport league whose box scores sync reads a provider, with its unfinished player-pick contests (#3536). */
+/** A sport league whose box scores sync reads a provider, with how many player-pick contests it has not yet finished (#3536). */
 export interface StatsReadingLeague extends ClutchCardLeague {
   id: string;
   name: string;
-  unfinished: UnfinishedPlayerPickContest[];
+  unfinishedCount: number;
 }
 
-/** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */
+/**
+ * Player-pick contests not yet finished (#3557): the first `STRANDED_CLUTCH_CARDS_NAMED` by name,
+ * and how many there are in all.
+ */
+export interface UnfinishedPlayerPickContests {
+  contests: UnfinishedPlayerPickContest[];
+  total: number;
+}
+
 export interface UnfinishedPlayerPickContest {
   id: string;
   name: string;
+  sportLeagueId: string;
+  sportLeagueName: string;
 }

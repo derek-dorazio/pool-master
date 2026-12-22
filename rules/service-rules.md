@@ -568,6 +568,13 @@ All error responses must follow a consistent envelope so frontend clients can ha
 - Error codes must be specific enough for clients and tests to distinguish materially different failures that share the same HTTP status.
 - Human-readable messages must explain the real failure clearly without exposing unsafe internals.
 - When useful, `details` should carry structured machine-readable context rather than ad hoc string blobs.
+- Typed details (#3557): a code whose envelope carries `details` (a 400's validation issues
+  apart) is listed in `ApiErrorDetailsByCode` (`packages/contract/api-error-details.ts`) with
+  its shape, a published component named in the description of each route that answers it.
+  Error classes and `sendError` take details exactly when their code is listed, typed by it, and
+  the global handler sends `details` for listed codes only; the web reads them only through
+  `errorDetailsOf` (`@poolmaster/contract/error-details`). A code is added only with a consumer
+  that reads its details. A list in details is bounded, with its total count beside it.
 - The envelope is `ErrorEnvelopeSchema` in `packages/shared/dto/errors.dto.ts`, published once as the `ErrorEnvelope` component. Route schemas reference it with `schemaRef('ErrorEnvelope')` (spread it with a `description` to name the codes a status carries); never inline it.
 - Fastify's global error handler should format unhandled errors into this envelope where practical, and new route work should not bypass that standard.
 - Route schemas must declare error response shapes for the most relevant statuses such as `400`, `401`, `403`, and `404`.
