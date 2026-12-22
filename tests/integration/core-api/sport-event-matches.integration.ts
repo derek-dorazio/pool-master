@@ -17,6 +17,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import {
   cleanupTestData,
+  createTestUser,
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
@@ -507,6 +508,30 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     expect(seated.sides.map((side) => side.teamSetAt)).toEqual([announced, announced]);
     expect(unknown.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
     expect(final.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
+  });
+
+  it('replaceBracket [leaves-others]: removes the overrides a reload drops and clears the tiebreaker choice of the slots it names, before the delete, leaving another event\'s choice alone (#3500)', async () => {
+    const chosenOn = async () => {
+      const { event, entryOf } = await createBracketEvent();
+      await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf));
+      const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+      const slot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+      const admin = await createTestUser({ isRootAdmin: true });
+      await getPrisma().sportEventSlot.update({ where: { id: slot.id }, data: { tiebreakerGameId: game.id, tiebreakerGameChosenAt: new Date(), tiebreakerGameChosenByUserId: admin.user.id } });
+      const override = await getPrisma().adminOverride.create({ data: { fact: 'GAME_KICKOFF', kind: 'FILL', note: 'Held', enteredAt: new Date(), sportEventRoundMatchGameId: game.id }, select: { id: true } });
+      return { event, entryOf, slot, override };
+    };
+    const reloaded = await chosenOn();
+    const neighbour = await chosenOn();
+    const choiceOf = (slotId: string) => getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slotId }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } });
+    const neighbourChoice = await choiceOf(neighbour.slot.id);
+
+    await repos().matches.replaceBracket(reloaded.event.id, fourTeamBracket(reloaded.entryOf), [], { kept: [], droppedOverrideIds: [reloaded.override.id], droppedTiebreakerSlotIds: [reloaded.slot.id] });
+
+    await expect(choiceOf(reloaded.slot.id)).resolves.toEqual({ tiebreakerGameId: null, tiebreakerGameChosenByUserId: null });
+    await expect(getPrisma().adminOverride.count({ where: { id: reloaded.override.id } })).resolves.toBe(0);
+    await expect(choiceOf(neighbour.slot.id)).resolves.toEqual(neighbourChoice);
+    await expect(getPrisma().adminOverride.count({ where: { id: neighbour.override.id } })).resolves.toBe(1);
   });
 
   it('deletes the bracket with its event', async () => {
