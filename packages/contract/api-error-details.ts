@@ -32,17 +32,18 @@ export type ApiErrorDetails<C extends DetailedErrorCode> = ApiErrorDetailsByCode
  */
 export type ErrorDetailsArgs<C extends ApiErrorCode> = [C] extends [never] ? [] : C extends DetailedErrorCode ? [details: ApiErrorDetails<C>] : [];
 
-const detailedErrorCodes = new Set<string>([
-  'LEAGUE_FEATURE_SWITCHED_OFF',
-  'PLAN_FEATURE_NOT_INCLUDED',
-  'PROVIDER_CLUTCH_CARD_RUNNING',
-  'PROVIDER_SWITCH_NOT_READY',
-  'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
-] satisfies DetailedErrorCode[]);
+/** Every code that carries details, keyed so a code added to the table does not compile until it is here too. */
+const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
+  LEAGUE_FEATURE_SWITCHED_OFF: true,
+  PLAN_FEATURE_NOT_INCLUDED: true,
+  PROVIDER_CLUTCH_CARD_RUNNING: true,
+  PROVIDER_SWITCH_NOT_READY: true,
+  SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,
+};
 
 /** Whether a code's envelope carries typed details. */
 export function isDetailedErrorCode(code: string): code is DetailedErrorCode {
-  return detailedErrorCodes.has(code);
+  return Object.hasOwn(DETAILED_ERROR_CODES, code);
 }
 
 /** Every listed code is an `ApiErrorCode`. */
