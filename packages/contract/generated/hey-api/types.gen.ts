@@ -6367,6 +6367,10 @@ export type FieldRowStatusMovesResponse = {
      */
     sportEventParticipantId: string;
     /**
+     * Whether a move must carry a note saying why: true on every event but a test event, where a move is a root admin's correction of the fed status; setEventParticipantStatus refuses one without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED.
+     */
+    noteRequired: boolean;
+    /**
      * One per status the row's status may move to, each with what the move does.
      */
     moves: Array<{

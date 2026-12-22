@@ -64,7 +64,7 @@ import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-se
 import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
-import { handFactSourceOf } from './test-data-source';
+import { handEntryNeedsNote, handFactSourceOf } from './test-data-source';
 import { rowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -377,9 +377,11 @@ export class SportEventParticipantService implements EventFieldReads {
    * event's field, an unknown event included: the row is checked against the event id, and the
    * event is not read.
    */
-  async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<FieldRowStatusConsequence[]> {
+  async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
-    return this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]);
+    // Whether the move must say why is the rule `setStatus` refuses by (#3510), answered so the confirm never works it out.
+    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId);
+    return { noteRequired, moves: await this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]) };
   }
 
   /**

@@ -8,7 +8,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowStatusMovesResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
@@ -103,9 +103,11 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toMatchObject([{ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN }]);
   });
 
-  it('moves a row\'s status with a CORRECTION override, both in the one move, holding no feed value until the feed states one', async () => {
+  it('offers a synced event\'s status moves as needing a note, then moves a row\'s status with a CORRECTION override, both in the one move, holding no feed value until the feed states one', async () => {
     const { admin, eventId, entryId, overrides, row } = await syncedField();
 
+    const offered = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants/${entryId}/status-moves`, headers: admin.headers });
+    expect(offered.json<FieldRowStatusMovesResponse>().noteRequired).toBe(true);
     const moved = await getApp().inject({
       method: 'POST', url: `/api/v1/events/${eventId}/participants/${entryId}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'He withdrew before the first round.' },
     });

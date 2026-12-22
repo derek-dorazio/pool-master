@@ -5521,6 +5521,7 @@ export const zFieldRowStatusConsequenceDto = z.object({
  */
 export const zFieldRowStatusMovesResponse = z.object({
     sportEventParticipantId: z.uuid(),
+    noteRequired: z.boolean(),
     moves: z.array(z.object({
         toStatus: z.enum([
             'ACTIVE',
