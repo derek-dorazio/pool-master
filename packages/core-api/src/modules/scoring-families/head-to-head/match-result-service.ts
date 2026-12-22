@@ -332,9 +332,9 @@ export class MatchResultService {
    * a new winner once the next match has a result. The feed's own writer: `facts` carries what its
    * write does to the standing overrides of a single game's side scores (#3284), written with it.
    * It writes no derived fact: the score publisher derives the event once after the feed's batch (#3111).
-   * It takes the feed's result while the event takes scores (`eventTakesScores`, the publisher's own
-   * rule, asked again here at the write): so a draft that plays only rounds of games takes it
-   * (#3278), and any other draft answers 409 SPORT_EVENT_NOT_RELEASED, as the admin's entry does.
+   * On a draft it asks the publisher's own rule again at the write (`eventTakesScores`): a draft that
+   * plays only rounds of games takes the result (#3278), and any other draft answers 409
+   * SPORT_EVENT_NOT_RELEASED, as the admin's entry does.
    */
   async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
@@ -699,15 +699,13 @@ export class MatchResultService {
   }
 
   /**
-   * The feed's result is written while the event takes scores (`eventTakesScores`, #3278). A draft
-   * that does not answers 409 SPORT_EVENT_NOT_RELEASED; any other event that takes none now (one
-   * past its correction window, or called off) answers 422 EVENT_SYNC_KIND_UNAVAILABLE, as Sync now does.
+   * A draft takes the feed's result only while it takes scores (`eventTakesScores`, the publisher's
+   * rule, #3278): a draft that plays only rounds of games does; any other draft answers 409
+   * SPORT_EVENT_NOT_RELEASED, its bracket can still change. A released event's result is written as
+   * before: the publisher's correction window already decides which of those batches reach here.
    */
   private requireTakesScores(event: SportEvent): void {
-    if (eventTakesScores(event, this.deps.now())) return;
-    if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
-    this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
-    throw new SportEventError(`Sport event ${event.id} takes no scores now.`, 'EVENT_SYNC_KIND_UNAVAILABLE', 422);
+    if (event.status === SportEventStatus.DRAFT && !eventTakesScores(event, this.deps.now())) this.refuseUnreleased(event);
   }
 
   private refuseUnreleased(event: SportEvent): never {

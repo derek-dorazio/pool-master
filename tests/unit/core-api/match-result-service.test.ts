@@ -490,12 +490,6 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
   });
 
-  it('refuses (422 EVENT_SYNC_KIND_UNAVAILABLE) the feed\'s result on an event that takes no scores now, such as a cancelled one (#3278)', async () => {
-    const { service, event } = await setup({ status: SportEventStatus.CANCELLED });
-
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });
-  });
-
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket, and 404 EVENT_NOT_FOUND an unknown event', async () => {
     const { service, event } = await setup({ sport: Sport.GOLF });
 
