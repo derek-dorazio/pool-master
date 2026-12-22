@@ -1073,6 +1073,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.click(await screen.findByTestId('contest-format-BRACKET'));
     await waitFor(() => expect(screen.getByTestId('contest-event-bb-1')).toBeChecked());
     await submitOnceReady();
+    // The form validates before it sends, which is the slow step on a loaded runner: wait for the
+    // request to go out, then for its refusal to show, each a step of its own (#3533).
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
 
     expect(await screen.findByText('This event has already started, so a contest can no longer be made on it.')).toBeInTheDocument();
   });
