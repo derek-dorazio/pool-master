@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
+  StartPrecision,
   AutoReleaseCheckOutcome,
   LeaguePhase,
   SeasonCompetitionStatus,
@@ -325,6 +326,7 @@ export const SportLeagueOverviewDtoSchema = z.object({
     end: DateTimeSchema.describe('The end of its last event, or its start when it has no end.'),
   }).nullable().describe('The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events.'),
   nextEventStartsAt: DateTimeSchema.nullable().describe('The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.'),
+  nextEventStartsAtPrecision: z.enum(StartPrecision).nullable().describe('How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day\'s 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.'),
   eventCount: z.number().int().min(0).describe('Its events, past and upcoming, cancelled ones included.'),
 }).describe('One sport league on the root admin\'s Sports page: what it is, how its syncs are doing, what needs attention, and when it plays. No contest counts.');
 export type SportLeagueOverviewDto = z.infer<typeof SportLeagueOverviewDtoSchema>;

@@ -1,6 +1,7 @@
 import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import { EmailDeliveryEvents } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import {
   inMemoryEmailMessages,
   inMemoryEmailSuppressions,
@@ -32,7 +33,7 @@ function setup() {
   const outbox = inMemoryEmailMessages();
   const suppressions = inMemoryEmailSuppressions();
   const logger = fakeLogger();
-  const events = new EmailDeliveryEvents({ messages: outbox, suppressions, logger });
+  const events = new EmailDeliveryEvents({ messages: outbox, suppressions, unitOfWork: passThroughUnitOfWork, logger });
   return { outbox, suppressions, logger, events };
 }
 

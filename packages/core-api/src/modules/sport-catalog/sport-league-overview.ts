@@ -79,7 +79,8 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
       ],
       issueCount: needingActionByLeague.get(league.id) ?? 0,
       season: facts.currentSeasonSpans.get(league.id) ?? null,
-      nextEventStartsAt: facts.nextEventStarts.get(league.id) ?? null,
+      nextEventStartsAt: facts.nextEventStarts.get(league.id)?.at ?? null,
+      nextEventStartsAtPrecision: facts.nextEventStarts.get(league.id)?.precision ?? null,
       eventCount: facts.eventCounts.get(league.id) ?? 0,
     };
   });

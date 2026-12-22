@@ -329,7 +329,7 @@ describe('sport league handlers', () => {
     expect(listed.body).toEqual({
       sportLeagues: [{
         id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', isActive: true,
-        syncHealth: 'NOT_RUN_YET', syncProviders: [], hasOneSyncProvider: false, issues: [], issueCount: 0, season: null, nextEventStartsAt: null, eventCount: 2,
+        syncHealth: 'NOT_RUN_YET', syncProviders: [], hasOneSyncProvider: false, issues: [], issueCount: 0, season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null, eventCount: 2,
       }],
     });
   });
