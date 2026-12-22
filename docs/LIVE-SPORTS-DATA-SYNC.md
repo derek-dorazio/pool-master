@@ -1050,7 +1050,11 @@ posted start, so the same check watches the starts themselves, under the same ru
   `endsAt`). One per slot, raised only by this clock-driven check (`findCoveredSlotsAwaitingSettle`).
   Its action is the slot's own Complete move (`COMPLETE_SLOT`, `setEventSlotStatus`). Every settling
   move resolves it in its own transaction (`moveSeasonSlotStatus`), so a rolled-back settle leaves it
-  open; a later run also resolves it once nothing holds it.
+  open; a later run also resolves it once nothing holds it. A slot whose `SETTLE_SLOT_CONTESTS` job
+  failed for good shows once (#3546): while that failure is open on Findings (not run again, not
+  done by a newer settle of the slot, not closed) the check stands down for the slot and resolves
+  this finding, asking the open-failures read Findings uses by the job's typed slot subject; once
+  the failure leaves Findings the check raises it again if the slot is still not settled.
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
