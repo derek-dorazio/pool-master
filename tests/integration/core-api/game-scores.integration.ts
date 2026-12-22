@@ -156,7 +156,7 @@ function neutralSides(sideOne: string | null, sideTwo: string | null) {
   return [
     { sideNumber: 1, sportEventParticipantId: sideOne, homeAway: HomeAway.NONE },
     { sideNumber: 2, sportEventParticipantId: sideTwo, homeAway: HomeAway.NONE },
-  ];
+  ] as const;
 }
 
 /** The event's matches read in home and away: side 2 the home side, side 1 the away side, as the sync places them. */

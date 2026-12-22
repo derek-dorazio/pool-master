@@ -98,7 +98,12 @@ async function createBracketEvent() {
 }
 
 /** A neutral-site match's two sides: side 1 then side 2, each with its team or none yet. */
-function neutralSides(sideOne: string | null, sideTwo: string | null): MatchSideWrite[] {
+/** A match's two sides, each changed the same way. */
+function bothSides(sides: readonly [MatchSideWrite, MatchSideWrite], change: (side: MatchSideWrite) => MatchSideWrite): readonly [MatchSideWrite, MatchSideWrite] {
+  return [change(sides[0]), change(sides[1])];
+}
+
+function neutralSides(sideOne: string | null, sideTwo: string | null): readonly [MatchSideWrite, MatchSideWrite] {
   return [
     { sideNumber: 1, sportEventParticipantId: sideOne, homeAway: HomeAway.NONE },
     { sideNumber: 2, sportEventParticipantId: sideTwo, homeAway: HomeAway.NONE },
@@ -202,7 +207,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const homeAndAway = { ...second, isNeutralSite: false, sides: [
       { sideNumber: 1, sportEventParticipantId: entryOf('Texas').id, homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: entryOf('Houston').id, homeAway: HomeAway.HOME },
-    ] };
+    ] as const };
 
     await repos().matches.replaceBracket(event.id, [first, homeAndAway, final]);
     const matches = await repos().matches.findBySportEvent(event.id);
@@ -477,7 +482,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
   it('keeps the time a side\'s team was set when a placement or an edit names the same team, sets a new team at the time of the write, and clears it with the team', async () => {
     const { event, entryOf } = await createBracketEvent();
     const announced = new Date('2027-03-16T00:00:00.000Z');
-    await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf).map((match) => ({ ...match, sides: match.sides.map((side) => ({ ...side, teamSetAt: side.sportEventParticipantId === null ? null : announced })) })));
+    await repos().matches.replaceBracket(event.id, fourTeamBracket(entryOf).map((match) => ({ ...match, sides: bothSides(match.sides, (side) => ({ ...side, teamSetAt: side.sportEventParticipantId === null ? null : announced })) })));
     const [first, second] = await repos().matches.findBySportEvent(event.id);
     const before = new Date();
 
@@ -496,7 +501,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const announced = new Date('2027-03-16T00:00:00.000Z');
     const [first, ...rest] = fourTeamBracket(entryOf);
 
-    await repos().matches.replaceBracket(event.id, [{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]);
+    await repos().matches.replaceBracket(event.id, [{ ...first, sides: bothSides(first.sides, (side) => ({ ...side, teamSetAt: announced })) }, ...rest]);
 
     const [seated, unknown, final] = await repos().matches.findBySportEvent(event.id);
     expect(seated.sides.map((side) => side.teamSetAt)).toEqual([announced, announced]);

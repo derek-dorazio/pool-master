@@ -17,6 +17,7 @@ import type {
   GameSideScoreWrite,
   MatchResultApply,
   MatchSideTeam,
+  MatchSideWrite,
   MatchStatusWrite,
   ProviderMappedGame,
   SportEventRoundMatchGameRepository,
@@ -117,8 +118,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
    * matches they name are written. The row id of a match is not stable across reloads unless
    * `held` keeps it.
    */
-  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = [], held?: HeldBracket): Promise<void> {
-    const kept = new Map((held?.kept ?? []).map((each) => [each.id, each]));
+  async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = [], held: HeldBracket = NOTHING_HELD): Promise<void> {
+    const kept = new Map(held.kept.map((each) => [each.id, each]));
     const writes: readonly SportEventRoundMatchWrite[] = 'providerCode' in matches ? matches.matches : matches;
     const keptWrites = writes.flatMap((write) => {
       const keep = kept.get(write.id);
@@ -132,14 +133,14 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       // A kept match lets go of the matches it named, which may be removed or renumbered below.
       ...(keptIds.length === 0 ? [] : [updateMatchesWhere(this.prisma, { id: { in: keptIds } }, NO_LINKS)]),
       // The overrides of a held match the reload no longer names, removed as a named step: their keys refuse the delete.
-      ...((held?.droppedOverrideIds.length ?? 0) === 0 ? [] : [this.prisma.adminOverride.deleteMany({ where: { id: { in: [...(held?.droppedOverrideIds ?? [])] } } })]),
+      ...(held.droppedOverrideIds.length === 0 ? [] : [this.prisma.adminOverride.deleteMany({ where: { id: { in: [...held.droppedOverrideIds] } } })]),
       // A slot whose tiebreaker Game goes: its game and who chose it cleared together, so the rule chooses again from a clean row.
-      ...((held?.droppedTiebreakerSlotIds.length ?? 0) === 0 ? [] : [this.prisma.sportEventSlot.updateMany({
-        where: { id: { in: [...(held?.droppedTiebreakerSlotIds ?? [])] } },
+      ...(held.droppedTiebreakerSlotIds.length === 0 ? [] : [this.prisma.sportEventSlot.updateMany({
+        where: { id: { in: [...held.droppedTiebreakerSlotIds] } },
         data: { tiebreakerGameId: null, tiebreakerGameChosenAt: null, tiebreakerGameChosenByUserId: null },
       })]),
       // The event's other head-to-head matches; a FIELD match keeps its side results.
-      this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId, NOT: FIELD_MATCH_WHERE, ...(keptIds.length === 0 ? {} : { id: { notIn: keptIds } }) } }),
+      this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId, NOT: FIELD_MATCH_WHERE, id: { notIn: keptIds } } }),
       // A held match, a few at most, each written in place.
       ...keptWrites.flatMap(({ write, keep }) => keptMatchWrites(this.prisma, write, keep, roundIdOf)),
       ...inserts,
@@ -607,6 +608,17 @@ function linksOf(write: SportEventRoundMatchWrite): MatchColumns {
   return { advancesToMatchId: write.advancesToMatchId, advancesToSideNumber: write.advancesToSideNumber, loserAdvancesToMatchId: write.loserAdvancesToMatchId, loserAdvancesToSideNumber: write.loserAdvancesToSideNumber };
 }
 
+/** A load that holds no match: every match is deleted and inserted again. */
+const NOTHING_HELD: HeldBracket = { kept: [], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] };
+
+/** A kept match's side, written in place: its team, left alone when unchanged (so its time set stays). */
+function keptSideWrite(db: Db, matchId: string, side: MatchSideWrite) {
+  return db.sportEventRoundMatchSide.updateMany({
+    where: { sportEventRoundMatchId: matchId, sideNumber: side.sideNumber, ...otherTeamThan(side.sportEventParticipantId) },
+    data: { sportEventParticipantId: side.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === null ? null : side.teamSetAt ?? null },
+  });
+}
+
 /**
  * A kept match written in place by its reload write (#3500), links aside: its round, number, seed
  * group and kickoff, each side's team (a side keeping its team keeps its time), and its Game 1's
@@ -615,14 +627,20 @@ function linksOf(write: SportEventRoundMatchWrite): MatchColumns {
 function keptMatchWrites(db: Db, write: SportEventRoundMatchWrite, keep: KeptBracketMatch, roundIdOf: ((roundNumber: number) => string) | null) {
   if (roundIdOf === null) throw new Error(`Bracket match ${write.id} is kept with no rounds read.`);
   const kickoff = keep.keepsKickoff ? {} : { scheduledDate: write.scheduledDate, scheduledDatePrecision: write.scheduledDatePrecision };
+  // A match has exactly two sides: each is one named statement.
+  const [side1, side2] = write.sides;
+  const homeAwayOf = (side: MatchSideWrite) => updateSideResultsWhere(db, { sportEventRoundMatchGameId: keep.gameOneId, side: { sideNumber: side.sideNumber } }, { homeAway: side.homeAway });
   return [
     updateMatch(db, write.id, { sportEventRoundId: roundIdOf(write.roundNumber), matchNumber: write.matchNumber, seedGroupId: write.seedGroupId, ...kickoff }),
-    // poolmaster-allow-query-in-loop: a match's two sides
-    ...write.sides.map((side) => db.sportEventRoundMatchSide.updateMany({
-      where: { sportEventRoundMatchId: write.id, sideNumber: side.sideNumber, ...otherTeamThan(side.sportEventParticipantId) },
-      data: { sportEventParticipantId: side.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === null ? null : side.teamSetAt ?? null },
-    })),
+    // A side whose team changes is emptied first, so a team moving to the other side never meets itself there (one team per match).
+    db.sportEventRoundMatchSide.updateMany({
+      where: { sportEventRoundMatchId: write.id, OR: [{ sideNumber: side1.sideNumber, ...otherTeamThan(side1.sportEventParticipantId) }, { sideNumber: side2.sideNumber, ...otherTeamThan(side2.sportEventParticipantId) }] },
+      data: { sportEventParticipantId: null, teamSetAt: null },
+    }),
+    keptSideWrite(db, write.id, side1),
+    keptSideWrite(db, write.id, side2),
     updateGame(db, keep.gameOneId, { isNeutralSite: write.isNeutralSite, ...kickoff, ...(keep.keepsKickoff ? {} : (write.gameOneLock ?? { locksAt: null, lockSource: null })) }),
-    ...write.sides.map((side) => updateSideResultsWhere(db, { sportEventRoundMatchGameId: keep.gameOneId, side: { sideNumber: side.sideNumber } }, { homeAway: side.homeAway })),
+    homeAwayOf(side1),
+    homeAwayOf(side2),
   ];
 }

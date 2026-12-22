@@ -169,11 +169,15 @@ function isFedSide(bracket: readonly SportEventRoundMatch[], matchId: string, si
 
 /** A match being created, on its sides (#2046), in side-number order. */
 /** Each side to write, its team set at its seat's time where it says one, else at `now` (10h.2d); an empty side at none. */
-function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>, now: Date): MatchSideWrite[] {
-  return match.sides.map(({ sideNumber, sportEventParticipantId, homeAway, teamSetAt }) => ({
-    sideNumber, sportEventParticipantId, homeAway, teamSetAt: sportEventParticipantId === null ? null : teamSetAt === undefined ? now : teamSetAt,
-  }))
-    .sort((left, right) => left.sideNumber - right.sideNumber);
+function sidesOfInput(match: Pick<BracketMatchInput, 'sides'> & MatchPlace, now: Date): readonly [MatchSideWrite, MatchSideWrite] {
+  const sideWrite = (sideNumber: number): MatchSideWrite => {
+    const side = match.sides.find((each) => each.sideNumber === sideNumber);
+    // Every load names side 1 and side 2 once each: the request schema, the feed slate and the seated bracket all build both.
+    if (side === undefined) throw new Error(`${describeSide(match, sideNumber)} is missing from the load.`);
+    const { sportEventParticipantId, homeAway, teamSetAt } = side;
+    return { sideNumber, sportEventParticipantId, homeAway, teamSetAt: sportEventParticipantId === null ? null : teamSetAt === undefined ? now : teamSetAt };
+  };
+  return [sideWrite(1), sideWrite(2)];
 }
 
 /** An edit, as the stored match's patch by side. */

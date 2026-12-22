@@ -212,11 +212,12 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
   };
   const held = await tx.sportEventRoundMatchGameSideResult.findMany({
     where: { ...named, adminOverrides: { some: {} } },
-    select: { id: true, sportEventRoundMatchGameId: true, sportEventRoundMatchSideId: true, adminOverrides: { where: { fact: AdminOverrideFact.GAME_SIDE_SCORE, status: { not: AdminOverrideStatus.CLOSED } }, select: { id: true } } },
+    select: { id: true, sportEventRoundMatchSideId: true, adminOverrides: { where: { fact: AdminOverrideFact.GAME_SIDE_SCORE, status: { not: AdminOverrideStatus.CLOSED } }, select: { id: true } } },
   });
-  const heldAt = new Map(held.map((row) => [`${row.sportEventRoundMatchGameId}:${row.sportEventRoundMatchSideId}`, row]));
-  const heldOf = ({ match, sideId }: { match: FieldMatch; sideId: string }) => heldAt.get(`${match.gameId}:${sideId}`);
-  await tx.sportEventRoundMatchGameSideResult.deleteMany({ where: held.length === 0 ? named : { ...named, id: { notIn: held.map((row) => row.id) } } });
+  // A field round's match has one Game, so a side has one result in it: the side's id is the key.
+  const heldBySide = new Map(held.map((row) => [row.sportEventRoundMatchSideId, row]));
+  const heldOf = ({ sideId }: { sideId: string }) => heldBySide.get(sideId);
+  await tx.sportEventRoundMatchGameSideResult.deleteMany({ where: { ...named, id: { notIn: held.map((row) => row.id) } } });
   const columnsOf = (side: FieldGameWrite['sides'][number]) => ({
     score: side.score,
     scoreToPar: side.scoreToPar,

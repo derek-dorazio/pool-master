@@ -216,6 +216,29 @@ describe('PUT /api/v1/events/{eventId}/bracket', () => {
     expect(three - two).toBe(two - one);
   });
 
+  it("keptMatchWrites and keptSideWrite [leaves-others]: a reload that swaps a held match's teams rewrites that match's two sides in place and leaves another event's match sides as they were (#3500)", async () => {
+    const neighbour = await draftEvent({ teams: 4, rounds: 1 });
+    await loadBracket(neighbour.event.id, neighbour.rootAdmin, roundsOfGames(neighbour.field, { rounds: 1, games: 2 }, neighbour.startsAt));
+    const sidesOf = (sportEventId: string) => getPrisma().sportEventRoundMatchSide.findMany({
+      where: { match: { sportEventId } },
+      select: { id: true, sideNumber: true, sportEventParticipantId: true, teamSetAt: true },
+      orderBy: { id: 'asc' },
+    });
+    const neighbourSides = await sidesOf(neighbour.event.id);
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 4, rounds: 1 });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));
+    const held = await gameOf(event.id, 1);
+    await getPrisma().adminOverride.create({ data: { fact: 'GAME_KICKOFF', kind: 'FILL', note: 'Held', enteredAt: new Date(), sportEventRoundMatchGameId: held.id } });
+    const [first = '', second = '', ...rest] = field;
+
+    await loadBracket(event.id, rootAdmin, roundsOfGames([second, first, ...rest], { rounds: 1, games: 2 }, startsAt));
+
+    expect((await gameOf(event.id, 1)).id).toBe(held.id);
+    const heldSides = await getPrisma().sportEventRoundMatchSide.findMany({ where: { match: { sportEventId: event.id, matchNumber: 1 } }, select: { sideNumber: true, sportEventParticipantId: true }, orderBy: { sideNumber: 'asc' } });
+    expect(heldSides).toEqual([{ sideNumber: 1, sportEventParticipantId: first }, { sideNumber: 2, sportEventParticipantId: second }]);
+    await expect(sidesOf(neighbour.event.id)).resolves.toEqual(neighbourSides);
+  });
+
   it("deletes an event whose Games and side results carry overrides, removing the overrides first as the named step, though their keys refuse a delete (#3500)", async () => {
     const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 4, rounds: 1 });
     await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));

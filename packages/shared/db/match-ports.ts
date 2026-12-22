@@ -21,7 +21,7 @@ export interface SportEventRoundMatchWrite {
   roundNumber: number;
   matchNumber: number;
   /** Both sides, side 1 and side 2. */
-  sides: readonly MatchSideWrite[];
+  sides: readonly [MatchSideWrite, MatchSideWrite];
   /** Written onto its Game 1 (#2047): a neutral site is the Game's. */
   isNeutralSite: boolean;
   scheduledDate: Date | null;
@@ -222,6 +222,9 @@ export interface SportEventRoundMatchRepository {
    * A feed's write also gives each Game 1 its provider id at the league's mapping, in the same
    * transaction (#3265); the event's old Games go first, so their ids are free again. A match
    * `held` keeps is written in place, its ids kept, and `held`'s named removals go first (#3500).
+   * The cost is a fixed number of statements, plus about seven for each match an override holds (its
+   * match, its sides emptied where the team changes, then each side, its Game and two side
+   * results, each written in place); never one per match.
    */
   replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[], held?: HeldBracket): Promise<void>;
   /**
