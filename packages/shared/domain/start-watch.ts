@@ -14,7 +14,7 @@
  */
 import { explicitOrderValues, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, StartPrecision, StartWatchAction, StartWatchActionOrder, StartWatchHorizon, StartWatchState } from '@poolmaster/contract';
 import { gameOverdueExpectedEnd, OVERDUE_AFTER_MS } from './game-overdue';
-import type { StartWithPrecision } from './slot-matching';
+import { earliestStart, type StartWithPrecision } from './slot-matching';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -294,24 +294,23 @@ export interface StartFindingGame {
   gameNumber: number;
   /** Its kickoff (`gameKickoffWithPrecisionOf`); null when the feed sent none. */
   kickoff: Date | null;
+  /** How precise the kickoff is (#3068); null with no kickoff. */
+  kickoffPrecision: StartPrecision | null;
 }
 
 /**
  * The Game a start finding's kickoff entry fills (#3497): a GAME_KICKOFF_MISSING finding's own
- * Game, and a START_TIME_MISSING slot's earliest placed Game, by kickoff (none last), then Match
- * and Game number, since that Game's kickoff is the slot's start. Null with none placed: a slot
- * with no Game to fill takes the slot start override instead (#3498). Whether that Game can be
- * filled now is `gameKickoffEnterable`'s.
+ * Game, and a START_TIME_MISSING slot's start Game: its earliest kickoff by the rule a slot's start
+ * is taken by (`earliestStart`, a timed kickoff winning a tie), then Match and Game number, an
+ * undated Game only when none has a kickoff. Null with none placed: a slot with no Game to fill
+ * takes the slot start override instead (#3498). Whether that Game can be filled now is
+ * `gameKickoffEnterable`'s.
  */
 export function kickoffGameOfStartFinding<T extends StartFindingGame>(games: readonly T[]): T | null {
-  const ordered = [...games].sort((left, right) => {
-    if (left.kickoff === null || right.kickoff === null) {
-      const undated = (left.kickoff === null ? 1 : 0) - (right.kickoff === null ? 1 : 0);
-      if (undated !== 0) return undated;
-    } else if (left.kickoff.getTime() !== right.kickoff.getTime()) {
-      return left.kickoff.getTime() - right.kickoff.getTime();
-    }
-    return left.matchNumber - right.matchNumber || left.gameNumber - right.gameNumber;
-  });
-  return ordered[0] ?? null;
+  const dated = games.flatMap((game) => (game.kickoff === null || game.kickoffPrecision === null ? [] : [{ game, start: { at: game.kickoff, precision: game.kickoffPrecision } }]));
+  const first = dated.length === 0 ? null : earliestStart(dated.map(({ start }) => start));
+  const candidates = first === null
+    ? games
+    : dated.filter(({ start }) => start.at.getTime() === first.at.getTime() && start.precision === first.precision).map(({ game }) => game);
+  return [...candidates].sort((left, right) => left.matchNumber - right.matchNumber || left.gameNumber - right.gameNumber)[0] ?? null;
 }

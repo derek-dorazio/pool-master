@@ -72,8 +72,6 @@ export interface StartFindingSubject {
 /** A placed Game a start finding may fill a kickoff for (#3497), with what the offer rule reads. */
 export interface StartFindingGameView extends StartFindingGame {
   sportEventId: string;
-  /** How precise the kickoff is (#3068); null with no kickoff. */
-  kickoffPrecision: StartPrecision | null;
   /** The feed's status. */
   status: MatchStatus;
   /** Its event's status. */

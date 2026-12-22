@@ -74,10 +74,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
         ? [{ id, kind, status, sportEventId, sportLeagueProviderMappingId: mappingId, externalId: providerValue }]
         : [];
     });
-    const findingGameWheres = gameFindings.map((finding): Prisma.SportEventRoundMatchGameWhereInput => ({
-      sportEventId: finding.sportEventId,
-      providerMappings: { some: { sportLeagueProviderMappingId: finding.sportLeagueProviderMappingId, externalId: finding.externalId } },
-    }));
+    const findingGameWheres = gameFindings.map(namedGameWhere);
     // The slots of the Games holding a finding, found from the Games, which their event indexes.
     const findingGameSlots = findingGameWheres.length === 0 ? [] : await this.prisma.sportEventRoundMatchGame.findMany({
       where: { OR: findingGameWheres },
@@ -128,7 +125,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
           status: game.status,
           sides: game.match.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.sportEventParticipant?.participant.name ?? null })),
           openFindings: gameFindings
-            .filter((finding) => finding.sportEventId === game.sportEventId && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId))
+            .filter((finding) => namesGame(finding, game))
             .map((finding) => ({ id: finding.id, kind: finding.kind, status: finding.status })),
           sportEventId: game.sportEventId,
         };
@@ -183,7 +180,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
       orderBy: { id: 'asc' },
     })).flatMap((slot) => (slot.eventSlot === null ? [] : [{ seasonSlotId: slot.id, ...slot.eventSlot }]));
     const wheres: Prisma.SportEventRoundMatchGameWhereInput[] = [
-      ...named.map((finding) => ({ sportEventId: finding.sportEventId, providerMappings: { some: { sportLeagueProviderMappingId: finding.sportLeagueProviderMappingId, externalId: finding.externalId } } })),
+      ...named.map(namedGameWhere),
       ...eventSlots.map((eventSlot) => ({ sportEventId: eventSlot.sportEventId, sportEventSlotId: eventSlot.id })),
     ];
     if (wheres.length === 0) return new Map();
@@ -219,14 +216,31 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
       return { game, view };
     });
     return new Map([
-      ...named.map((finding): [string, StartFindingGameView[]] => [finding.id, views.filter(({ game }) => game.sportEventId === finding.sportEventId
-        && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId)).map(({ view }) => view)]),
+      ...named.map((finding): [string, StartFindingGameView[]] => [finding.id, views.filter(({ game }) => namesGame(finding, game)).map(({ view }) => view)]),
       ...slotFindings.map((finding): [string, StartFindingGameView[]] => {
         const eventSlot = eventSlots.find((each) => each.seasonSlotId === finding.seasonSlotId);
         return [finding.id, eventSlot === undefined ? [] : views.filter(({ game }) => game.sportEventId === eventSlot.sportEventId && game.sportEventSlotId === eventSlot.id).map(({ view }) => view)];
       }),
     ]);
   }
+}
+
+/** A Game finding's Game as it names it (#3064, #3288): its league's events provider's id for it, on its event. */
+interface NamedGame {
+  sportEventId: string;
+  sportLeagueProviderMappingId: string;
+  externalId: string;
+}
+
+/** The Game a Game finding names, as a Game read's filter. */
+function namedGameWhere(named: NamedGame): Prisma.SportEventRoundMatchGameWhereInput {
+  return { sportEventId: named.sportEventId, providerMappings: { some: { sportLeagueProviderMappingId: named.sportLeagueProviderMappingId, externalId: named.externalId } } };
+}
+
+/** Whether a Game read is the one a Game finding names. */
+function namesGame(named: NamedGame, game: { sportEventId: string; providerMappings: ReadonlyArray<{ sportLeagueProviderMappingId: string; externalId: string }> }): boolean {
+  return game.sportEventId === named.sportEventId
+    && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === named.sportLeagueProviderMappingId && mapping.externalId === named.externalId);
 }
 
 /** Earliest start first, undated last. */

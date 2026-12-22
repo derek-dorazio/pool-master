@@ -318,6 +318,19 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
     expect([offer?.actions, offer?.kickoffGame?.id]).toEqual([[ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], 'game-early']);
   });
 
+  it('takes a timed kickoff over a day-only one at the same stored moment as the slot\'s start Game, as a slot\'s start is taken, before Match number', async () => {
+    const sameMoment = new Date('2027-01-12T00:00:00Z');
+    const games = [
+      startGame({ id: 'game-day', matchNumber: 1, kickoff: sameMoment, kickoffPrecision: StartPrecision.DATE }),
+      startGame({ id: 'game-timed', matchNumber: 2, kickoff: sameMoment, kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED }),
+    ];
+    const { offers } = offersOver([], { startGames: new Map([['slot', games]]), enteredKickoffs: ['game-timed'] });
+
+    const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
+
+    expect(offer?.kickoffGame?.id).toBe('game-timed');
+  });
+
   it('offers no entry on a slot with no placed Game, which the slot start override answers instead', async () => {
     const { offers } = offersOver([], { startGames: new Map([['slot', []]]) });
 
