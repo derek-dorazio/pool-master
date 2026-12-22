@@ -11,7 +11,7 @@ import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/s
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { ParticipantType, ProviderSyncKind, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderTimedStart, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncKind, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderTimedStart, type SeasonScheduleState, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -160,6 +160,19 @@ export class ProviderSeasonScheduleReader {
     const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
     if (provider.getLeagueParticipants === undefined) return [];
     return provider.getLeagueParticipants(sportLeague.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
+  }
+
+  /**
+   * Whether one Season's events, as the league's selected EVENTS provider lists them, are its whole
+   * schedule (#2644), asked for by the provider's own id for the Season. Null from a provider that
+   * does not say: no feed of a licensed vendor does, so its leagues' Seasons are stated by a root
+   * admin. Errors as `listSeasonEvents`.
+   */
+  async readSeasonScheduleState(sportLeagueId: string, providerSeasonId: string): Promise<SeasonScheduleState | null> {
+    const sportLeague = await this.feedSourceOf(sportLeagueId);
+    const { provider, mapping } = this.providerFor(sportLeague, ProviderSyncKind.EVENTS);
+    if (provider.getSeasonScheduleState === undefined) return null;
+    return provider.getSeasonScheduleState(sportLeague.sport, { providerLeague: mapping.providerLeague, providerSeasonId }).catch(asScheduleError);
   }
 
   /**

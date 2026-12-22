@@ -49,7 +49,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
       rounds: 4,
       format: CompetitionFormat.INDIVIDUAL_SCORE,
       providerSlots: [
-        { place: vendor('40'), startsAt: new Date('2026-08-06T00:00:00.000Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-08-09T00:00:00.000Z') },
+        { place: vendor('40'), startsAt: new Date('2026-08-06T00:00:00.000Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-08-09T00:00:00.000Z'), endsAtPrecision: StartPrecision.DATE },
       ],
     });
   });

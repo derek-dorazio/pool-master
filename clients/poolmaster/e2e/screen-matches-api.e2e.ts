@@ -14,6 +14,7 @@ import {
   startGame,
   templateFor,
   NotOneGameError,
+  rosteredTeams,
   widestSportLeagues,
   type Call,
   type WorldEvent,
@@ -34,12 +35,13 @@ import { generatePassword } from './helpers/user-session';
  * Lower layers test the API's answer and each component alone; only a browser sees a screen call
  * the wrong route or offer an action the API refuses (`rules/testing-rules.md` §6 *Browser E2E
  * Tests*). The rows come from the contract, not a hand list: the contest types and statuses
- * `ContestDto` declares. A contest type the API serves no template for on this stack (the Clutch
- * Card, offered only by a league with a player-stats feed, #2030) is skipped and says so.
+ * `ContestDto` declares. A contest type the API serves no template for on this stack is skipped
+ * and says so; the Clutch Card is served, its league given a roster by the loader (#3225).
  *
  * The world is built through the API, never the UI (this spec does not test setup): one sport
- * league, the one offering the most contest types; one event of one game between two test teams
- * per slot the rows' templates play; and a league per contest type, each with one contest, its
+ * league, the one offering the most contest types; one event of one game per slot the rows'
+ * templates play, between two of the league's teams with rostered players (so a row that picks
+ * players has a field), or two new test teams in a league with none; and a league per contest type, each with one contest, its
  * commissioner and one member. One test walks the statuses in order, each a step that moves every
  * contest on together; its checks are soft, so a screen wrong in one status still lets the later
  * statuses be checked. Not tagged `@smoke`: it writes data, which only the local stack should see.
@@ -349,7 +351,9 @@ async function buildLeagueEvents(
   }
   console.log(`[screens ${runId}] sport league ${sportLeagueId}; rows ${[...chosen.keys()].join(', ')}; skipped ${[...skipped.keys()].join(', ') || 'none'}`);
 
-  // One event per slot the rows' templates play, shared by every row that plays it.
+  // One event per slot the rows' templates play, shared by every row that plays it, between two of
+  // the league's teams with players where it has any, so a row that picks players has a field.
+  const teamIds = await rosteredTeams(adminCall, sportLeagueId);
   const eventByDefinition = new Map<string, WorldEvent>();
   for (const template of chosen.values()) {
     const definitionId = eventDefinitionOf(template);
@@ -361,6 +365,7 @@ async function buildLeagueEvents(
       label,
       teamNamePrefix: e2eName(`Screens ${eventByDefinition.size + 1}`, runId),
       startsAt: KICKOFF,
+      teamIds,
     });
     created.slots.push({ id: event.seasonSlotId, label, sportLeagueId });
     eventByDefinition.set(definitionId, event);

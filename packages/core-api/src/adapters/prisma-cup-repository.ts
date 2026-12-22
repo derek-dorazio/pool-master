@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client';
 import type { CupContest, CupContestFinish, CupCrownResult, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
 import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
+import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RowLocks } from './row-locks';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
@@ -151,7 +152,7 @@ export class PrismaCupRepository implements CupRepository {
           select: {
             sportLeagueCompetitionSlotId: true,
             status: true,
-            endsAt: true,
+            ...SLOT_END_SELECT,
             windowEndsAt: true,
             eventSlot: { select: { sportEvent: { select: { id: true, name: true } } } },
           },
@@ -166,7 +167,7 @@ export class PrismaCupRepository implements CupRepository {
       slots: season.slots.map((row): CupSeasonSlot => ({
         slotDefinitionId: row.sportLeagueCompetitionSlotId,
         status: row.status,
-        endsAt: row.endsAt ?? row.windowEndsAt,
+        endsAt: slotEndsByOf(row) ?? row.windowEndsAt,
         event: row.eventSlot === null ? null : eventNameIn(names, row.eventSlot.sportEvent.id),
       })),
     }));

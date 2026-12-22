@@ -78,6 +78,17 @@ export class RowLocks {
   }
 
   /**
+   * The account's row, `FOR UPDATE`, taken by its delete (#3561). Unlike the member's lock it
+   * conflicts with the key-share lock an insert that names the account takes through its foreign
+   * key, so a join or a seat for the account and its delete take turns: the delete counts a row
+   * inserted first, and an insert behind the delete finds the account gone. It also waits for and
+   * blocks the member's lock, so it keeps that lock's order with a refresh.
+   */
+  async memberForDelete(userId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+  }
+
+  /**
    * The active root admins' rows, `FOR NO KEY UPDATE`, in id order; answers their ids (#2474).
    * Every write that can take a root admin out of ACTIVE or out of the role takes it first, so
    * two such writes never deadlock and the second waits for the first to commit. Postgres then
