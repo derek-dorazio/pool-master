@@ -7,7 +7,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -393,6 +393,32 @@ describe('PrismaSyncDueWorkReader.findSlotsNoEventPlays (#2644)', () => {
     await prisma.contestSeasonSlot.create({ data: { contestId: contest.id, sportLeagueSeasonId: played.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: covered } });
 
     await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, seasonSlotId: ended, endsAt: at(-HOUR) }]);
+  });
+
+  it('answers an undated slot no event plays only once its Season\'s schedule is stated complete and every real slot an event plays has finished, and never an undated test slot or covered slot (#3505)', async () => {
+    const prisma = getPrisma();
+    const admin = (await createTestUser({ isRootAdmin: true })).user.id;
+    const league = await syncedLeague();
+    const played = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR));
+    const undated = await slotNoEventPlays(played, null);
+    await slotNoEventPlays(played, null, { isTestData: true });
+    const covered = await slotNoEventPlays(played, null);
+    const contest = await contestOver([played.id]);
+    await prisma.contestSeasonSlot.create({ data: { contestId: contest.id, sportLeagueSeasonId: played.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: covered } });
+    const stateSchedule = (scheduleState: SeasonScheduleState | null) => prisma.sportLeagueSeason.update({ where: { id: played.sportLeagueSeasonId }, data: { scheduleState } });
+
+    // The played slot still to finish: an event may still be listed, whatever the Season says.
+    await stateSchedule(SeasonScheduleState.COMPLETE);
+    await expect(read([league])).resolves.toEqual([]);
+
+    await setEventSlotsStatusByHand(prisma, played.id, SeasonSlotStatus.COMPLETED, admin);
+    await stateSchedule(SeasonScheduleState.INCOMPLETE);
+    await expect(read([league])).resolves.toEqual([]);
+    await stateSchedule(null);
+    await expect(read([league])).resolves.toEqual([]);
+
+    await stateSchedule(SeasonScheduleState.COMPLETE);
+    await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, seasonSlotId: undated, endsAt: null }]);
   });
 
   it('reads nothing for no leagues, and reads in the same statements however many leagues and slots', async () => {
