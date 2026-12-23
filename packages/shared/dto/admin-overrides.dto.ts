@@ -79,6 +79,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     status: z.enum(SportEventParticipantStatus).describe('The field row\'s status in its event.'),
   }).describe('A field row\'s status.'),
   z.object({
+    fact: z.literal(AdminOverrideFact.FIELD_ROW_PLACE),
+    position: z.number().int().min(1).describe('The field row\'s place in its event: 1 is best, and a tie shares a place.'),
+    displayPosition: z.string().describe('The place as shown: "3", or "T3" when shared.'),
+  }).describe('A field row\'s place in its event, as its feed states it.'),
+  z.object({
     fact: z.literal(AdminOverrideFact.SEASON_SCHEDULE_STATE),
     scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while more is to be announced.'),
   }).describe('Whether a Season\'s schedule is complete.'),

@@ -49,6 +49,7 @@ import { TestSeriesGameService } from '../../../packages/core-api/src/modules/ev
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
 import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
+import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
@@ -206,6 +207,10 @@ function fakes() {
     golfRoundEntries: { enter: fn(null) },
     raceResultEntries: { enter: fn(null) },
     boxScoreStatEntries: { enter: fn({ entry: null, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
+    placeEntries: {
+      offer: fn({ place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: null }),
+      enter: fn({ place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' }),
+    },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -249,6 +254,7 @@ function fakes() {
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
     raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),
     boxScoreStatEntries: stubInstance(BoxScoreStatEntry, services.boxScoreStatEntries),
+    placeEntries: stubInstance(FieldRowPlaceEntry, services.placeEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),
@@ -622,6 +628,24 @@ describe('results', () => {
 
     expect(services.boxScoreStatEntries.enter).toHaveBeenCalledWith({ sportEventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, [{ stat: SportStat.POINTS, value: 31 }], { userId: admin.userId, note: 'Official scorer changed a basket.' });
     expect(reply.body).toEqual({ participantId: 'player-1', gameId: 'game-1', stats: [{ stat: SportStat.POINTS, value: 31 }], entry: null });
+  });
+
+  it('answers what a field row\'s place entry offers, naming the row', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.getEventParticipantPlace, stubRequest({ params: { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' }, authUser: admin }));
+
+    expect(services.placeEntries.offer).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
+    expect(reply.body).toEqual({ sportEventParticipantId: 'sep-1', place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: null });
+  });
+
+  it('enters a field row\'s place as the root admin\'s own entry with its note, and answers the place and its override', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.enterEventParticipantPlace, stubRequest({ params: { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' }, body: { position: 2, tied: false, note: 'The playoff was won at the second hole.' }, authUser: admin }));
+
+    expect(services.placeEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'sep-1', { position: 2, tied: false }, { userId: admin.userId, note: 'The playoff was won at the second hole.' });
+    expect(reply.body).toEqual({ sportEventParticipantId: 'sep-1', place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' });
   });
 });
 

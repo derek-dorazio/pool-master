@@ -109,6 +109,11 @@ export interface FieldGameRepository {
   findResultsOfGames(gameIds: readonly string[]): Promise<FieldSideResult[]>;
   /** Every standing in the event, by field row. */
   findStandings(sportEventId: string): Promise<FieldStanding[]>;
+  /**
+   * The standings of these field rows, of any events, in one read (#3284): what overrides of a
+   * field row's place read. A row with no standing yet has none in the answer; none for no rows.
+   */
+  findStandingsOfRows(sportEventParticipantIds: readonly string[]): Promise<FieldStanding[]>;
   /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */
   hasFeedFinal(sportEventId: string): Promise<boolean>;
   /**
