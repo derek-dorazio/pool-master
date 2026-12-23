@@ -902,6 +902,7 @@ enum PrismaProviderSyncFindingKind {
   SEASON_SCHEDULE_NOT_COMPLETE
   SLOT_NOT_PLAYED
   EVENT_LISTED_FOR_FINISHED_SLOT
+  SERIES_GAMES_DO_NOT_FIT
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -5206,6 +5207,8 @@ model SportEventRoundMatch {
   predictions     ContestEntryRoundMatchPrediction[]
   games           SportEventRoundMatchGame[]
   sides           SportEventRoundMatchSide[]
+  /// The SERIES_GAMES_DO_NOT_FIT findings about this series (#3656).
+  syncFindings    ProviderSyncFinding[]
 
   // A match is numbered within its round (#2161): each round has its own match 1.
   @@unique([sportEventRoundId, matchNumber])
@@ -6969,7 +6972,7 @@ model SportLeagueSeasonCompetitionSlot {
   /// only, and no Game can carry one (a golf tournament or a race before its first results), a root
   /// admin's fill stands in for the fed start (#3498, AdminOverride SEASON_SLOT_START): the feed's
   /// first timed start, or a placed Game's timed kickoff, replaces it.
-  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started; a fill, `SeasonSlotStartService`). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a hand-made test slot's dates, #3706: one loaded as documents is dated from its Games like any fed slot; now, when a root admin starts it or completes it before it started; a fill, `SeasonSlotStartService`). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
   /// How precise `startsAt` is (#3097): DATE_TIME for a time of day; DATE when the start it was
   /// copied from is a day only (stored at 00:00 UTC of that day). A day-only start is a missing time
@@ -6980,7 +6983,7 @@ model SportLeagueSeasonCompetitionSlot {
   startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
   /// The latest kickoff of the slot's Games, or the last day of play when the feed sends only a day
   /// (stored at 00:00 UTC of that day). Read as a time only through `seasonSlotEndsBy` (#3570).
-  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a hand-made test slot's dates; one loaded as documents follows its Games, #3706). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// How precise `endsAt` is (#3570): DATE_TIME for a time of day; DATE when the end it was copied
   /// from is a day only (a golf tournament's last day). A day-only end means the end of that day in
@@ -7712,8 +7715,9 @@ model ProviderSyncFinding {
   /// Source: SYSTEM (the sync that raises it, again on each raise that gives one). Write: UPDATED.
   reason                   PrismaProviderSyncFindingReason?  @map("reason")
   /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
-  /// ROUNDS_NOT_SCORED: the rounds), or for an EVENT_ROUNDS_MISMATCH the round count its feed
-  /// states (#3653); null otherwise.
+  /// ROUNDS_NOT_SCORED: the rounds), for an EVENT_ROUNDS_MISMATCH the round count its feed
+  /// states (#3653), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games, with any the feed sends
+  /// past the series' length (#3656); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no
@@ -7760,6 +7764,13 @@ model ProviderSyncFinding {
   /// provider_sync_findings_season_check).
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId      String?                           @map("sport_league_season_id") @db.Uuid
+  /// The series match a SERIES_GAMES_DO_NOT_FIT finding is about (#3656): its Games, as the feed
+  /// states them, do not fit it. Part of the subject; null for every other kind, and never null for
+  /// this one (CHECK provider_sync_findings_series_match_check). A bracket reload that keeps the
+  /// match keeps the finding; one that removes the match takes it, and the next score sync raises
+  /// it again on the new match if the Games still do not fit.
+  /// Source: FK (SportEventRoundMatch). Write: ONCE.
+  sportEventRoundMatchId   String?                           @map("sport_event_round_match_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092), and the sync kind a PROVIDER_LOAD_OVERDUE
   /// finding's late document is of (#3282). Part of the subject; null for every other kind, and
   /// never null for these two (CHECK provider_sync_findings_sync_kind_check).
@@ -7801,13 +7812,15 @@ model ProviderSyncFinding {
   sportLeagueCompetition SportLeagueCompetition?           @relation(fields: [sportLeagueId, sportLeagueCompetitionId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_sport_league_competition_id_fkey")
   /// Scoped to the finding's league: the Season is one of its league's (#2644).
   sportLeagueSeason      SportLeagueSeason?                @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_sport_league_season_id_fkey")
+  /// Scoped to the finding's event: the match is one of its event's. A finding has no meaning
+  /// without its match, so it goes with it (model-change-rules: a row no person entered).
+  sportEventRoundMatch   SportEventRoundMatch?             @relation(fields: [sportEventId, sportEventRoundMatchId], references: [sportEventId, id], onDelete: Cascade, map: "provider_sync_findings_sport_event_round_match_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId, adminOverrideId, sportLeagueCompetitionId, sportLeagueSeasonId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId, adminOverrideId, sportLeagueCompetitionId, sportLeagueSeasonId, sportEventRoundMatchId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
-  @@index([sportEventId])
   @@index([providerId])
   @@index([syncRunId])
   @@index([participantId])
@@ -7816,6 +7829,8 @@ model ProviderSyncFinding {
   @@index([adminOverrideId])
   @@index([sportLeagueId, sportLeagueCompetitionId], map: "provider_sync_findings_competition_idx")
   @@index([sportLeagueId, sportLeagueSeasonId], map: "provider_sync_findings_season_idx")
+  /// An event's findings, and a series match's (the cascade's lookup).
+  @@index([sportEventId, sportEventRoundMatchId], map: "provider_sync_findings_series_match_idx")
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])
