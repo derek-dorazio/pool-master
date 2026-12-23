@@ -68,6 +68,13 @@ export interface AdminOverrideKeep {
  * own writes. A sync's effect on an override (`AdminOverrideSyncEffect`) is not here: it rides the
  * fact writer's own command, so it is written in that write's transaction.
  */
+/** A standing hand placement in a slot's tier set (#3287): its override, its field row and the key of the tier it holds the row in. */
+export interface StandingTierPlacement {
+  overrideId: string;
+  sportEventParticipantId: string;
+  tierKey: string;
+}
+
 export interface AdminOverrideRepository {
   /**
    * The standing overrides of these facts on these Games and on their sides: one read for a whole
@@ -91,6 +98,18 @@ export interface AdminOverrideRepository {
    * removes rows.
    */
   standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing overrides of the tiers and prices of these field rows of one event, in every
+   * slot's set (#3287): what a writer asks, beside `standingOverridesOn` the rows themselves, before
+   * it removes field rows. One read however many rows, by the valuations' (event, field row) index.
+   */
+  standingOverridesOnValuationsOf(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing hand placements of one slot's tier set (#3287): each standing tier override whose
+   * valuation is in a tier, with its field row and that tier's key. What a tier list save asks to
+   * learn which placements a dropped tier ends, in one read.
+   */
+  standingTierPlacementsIn(sportEventId: string, sportEventSlotId: string): Promise<StandingTierPlacement[]>;
   /**
    * Every override, of any status, of these Games or of a side of one (#3500): what a bracket
    * reload asks before it removes matches, since a closed override still offers its actions and
@@ -124,8 +143,12 @@ export interface AdminOverrideRepository {
   findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */
   open(entry: AdminOverrideEntry): Promise<StandingAdminOverride>;
+  /** Opens new overrides in one statement (#3287: one save's hand placements). The database refuses a second standing one for a fact and subject. */
+  openMany(entries: readonly AdminOverrideEntry[]): Promise<void>;
   /** Keeps an OPEN correction over the feed; false when it no longer stood OPEN. */
   keepOverFeed(overrideId: string, keep: AdminOverrideKeep): Promise<boolean>;
   /** Closes a standing override in a root admin's name; false when it no longer stood. */
   closeByAdmin(overrideId: string, close: AdminOverrideAdminClose): Promise<boolean>;
+  /** Closes standing overrides in a root admin's name, each with its own close (#3287: one save's superseded hand placements); one that no longer stood is left as it is. */
+  closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<void>;
 }

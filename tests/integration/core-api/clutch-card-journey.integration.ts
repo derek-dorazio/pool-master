@@ -331,7 +331,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     await expect(adapters.playerTierSets.writeSet({
       slot: { id: playoff.finalSlotId, sportEventId: playoff.event.id },
       tiers: [{ tierKey: 'final-1', tierNumber: 1 }],
-      placements: [{ sportEventParticipantId: lateRow.id, tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.MANUAL }],
+      placements: [{ sportEventParticipantId: lateRow.id, tierNumber: 1, tierOrderIndex: 1, source: ValuationSource.AUTO_RATING }],
     })).resolves.toBe(true);
 
     const team = await card.pick(playoff.teamRowOf(0));

@@ -38,6 +38,7 @@ import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { pollRanksOf } from '../../support/poll-ranks';
+import { flatMyEntries } from '../../support/my-entries';
 
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 const WEEK_1 = new Date('2026-09-10T20:00:00.000Z');
@@ -681,10 +682,39 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     context.setNow(BEFORE_KICKOFF);
     const { teammate, entryIds } = onAlicesTeam(context);
 
-    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
 
     expect(mine.entries.map((entry) => entry.id).sort()).toEqual([...entryIds].sort());
     expect(mine.places).toEqual([]);
+  });
+
+  it('answers the viewer\'s entries by contest, each with its place, and gives the contest its best place, the lowest position (#3317)', async () => {
+    const context = setup();
+    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
+    const { teammate } = onAlicesTeam(context);
+
+    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+
+    expect(mine.contests.map((contest) => ({
+      contestId: contest.contestId,
+      places: contest.entries.map(({ entry, place }) => [entry.id, place?.displayPosition ?? null]),
+      bestPlace: contest.bestPlace,
+    }))).toEqual([{
+      contestId: context.contest.id,
+      places: expect.arrayContaining([['entry-alice', 'T1'], ['entry-alice-2', 'T3'], ['entry-alice-3', null]]),
+      bestPlace: { entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false },
+    }]);
+  });
+
+  it('gives a contest none of whose entries is ranked yet no best place (#3317)', async () => {
+    const context = setup();
+    context.setNow(BEFORE_KICKOFF);
+    const { teammate } = onAlicesTeam(context);
+
+    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+
+    expect(mine.contests.map(({ contestId, bestPlace }) => ({ contestId, bestPlace }))).toEqual([{ contestId: context.contest.id, bestPlace: null }]);
+    expect(mine.contests[0]?.entries.every(({ place }) => place === null)).toBe(true);
   });
 
   it('gives each of the viewer\'s ranked entries the place its leaderboard shows, ties as "T1", and leaves out an entry not ranked yet and other teams\' entries', async () => {
@@ -692,7 +722,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
     const { teammate } = onAlicesTeam(context);
 
-    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
     const board = await context.leaderboard();
 
     expect(mine.places).toEqual([
@@ -710,7 +740,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     await context.leaderboard();
     storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
 
-    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
 
     expect(mine.places).toContainEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
     expect(context.world.leaderboardRebuildsAsked).toEqual([[context.contest.id]]);
@@ -736,7 +766,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     // A result the stored board has not been rebuilt for yet: the leaderboard still shows T1.
     context.play(context.week1Games.g2, MatchSide.AWAY, 10, 13);
 
-    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
     const board = await context.leaderboard();
 
     expect(mine.places.find((place) => place.entryId === 'entry-alice')).toEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });

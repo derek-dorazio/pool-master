@@ -432,7 +432,6 @@ enum TierSetKind {
 enum ValuationSource {
   AUTO_ODDS
   AUTO_RANKING
-  MANUAL
   AUTO_SEED
   AUTO_RATING
 }
@@ -790,6 +789,8 @@ enum PrismaAdminOverrideFact {
   PARTICIPANT_NAME
   PARTICIPANT_NATIONALITY
   PARTICIPANT_STATUS
+  SLOT_VALUATION_TIER
+  SLOT_VALUATION_PRICE
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -5625,13 +5626,17 @@ model SportEventSlotParticipantValuation {
   setKind                 TierSetKind      @default(FIELD) @map("set_kind")
   /// Source: FK (SportEventSlotTier). Write: UPDATED.
   sportEventSlotTierId    String?          @map("sport_event_slot_tier_id") @db.Uuid
-  /// Source: COMPUTED (auto-tiering) | ADMIN (manual move). Write: UPDATED.
+  /// Source: COMPUTED (auto-tiering) | ADMIN (a hand placement, held by its AdminOverride). Write: UPDATED.
   tierOrderIndex          Int?             @map("tier_order_index")
-  /// Source: SYSTEM (which of the two wrote the tier). Write: UPDATED.
+  /// The basis the tiering calculation placed it by (#3287): a tier a root admin placed by hand is an
+  /// `AdminOverride` (SLOT_VALUATION_TIER) on this row, and this keeps the calculation's basis.
+  /// Source: SYSTEM (the tiering calculation's basis). Write: UPDATED.
   tierAssignedSource      ValuationSource? @map("tier_assigned_source")
-  /// Source: COMPUTED (`budget-pricing.ts`, from the slot's pricing values) | ADMIN (price edit). Write: UPDATED.
+  /// Source: COMPUTED (`budget-pricing.ts`, from the slot's pricing values) | ADMIN (a hand-set price, held by its AdminOverride). Write: UPDATED.
   price                   Decimal?         @db.Decimal(10, 2)
-  /// Source: SYSTEM (which of the two wrote the price). Write: UPDATED.
+  /// The basis the pricing calculation priced it by (#3287): a price a root admin set by hand is an
+  /// `AdminOverride` (SLOT_VALUATION_PRICE) on this row, and this keeps the calculation's basis.
+  /// Source: SYSTEM (the pricing calculation's basis). Write: UPDATED.
   priceAssignedSource     ValuationSource? @map("price_assigned_source")
   createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz
@@ -5639,6 +5644,8 @@ model SportEventSlotParticipantValuation {
   slot                  SportEventSlot        @relation(fields: [sportEventId, sportEventSlotId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_slot_fkey")
   sportEventParticipant SportEventParticipant @relation(fields: [sportEventId, sportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_field_row_fkey")
   tier                  SportEventSlotTier?   @relation(fields: [sportEventSlotId, setKind, sportEventSlotTierId], references: [sportEventSlotId, setKind, id], onDelete: NoAction, map: "sport_event_slot_valuations_tier_fkey")
+  /// A root admin's hand-placed tier and hand-set price (#3287), standing or closed.
+  adminOverrides        AdminOverride[]
 
   @@unique([sportEventSlotId, sportEventParticipantId])
   @@index([sportEventSlotTierId, tierOrderIndex])
@@ -7502,6 +7509,9 @@ model AdminOverride {
   /// The participant whose own fact this is (#3285): its name, nationality or status; set exactly for the PARTICIPANT_ facts.
   /// Source: FK (Participant). Write: ONCE.
   participantId                        String?                         @map("participant_id") @db.Uuid
+  /// The field row's valuation in one slot's tier set whose tier or price this is (#3287); set exactly for the SLOT_VALUATION_ facts.
+  /// Source: FK (SportEventSlotParticipantValuation). Write: ONCE.
+  sportEventSlotParticipantValuationId String?                         @map("sport_event_slot_participant_valuation_id") @db.Uuid
   /// Null only once that user's row is deleted.
   /// Source: FK (User). Write: ONCE.
   enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
@@ -7561,6 +7571,8 @@ model AdminOverride {
   sportLeagueSeason SportLeagueSeason?                  @relation(fields: [sportLeagueSeasonId], references: [id], onDelete: Restrict)
   /// Restrict (#3285): a participant's delete removes its overrides first, as a named step.
   participant       Participant?                        @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  /// Restrict (#3287): the valuation writer updates a row any override is keyed to in place, never deletes and inserts it, and a deliberate delete removes the row's overrides first.
+  valuation         SportEventSlotParticipantValuation? @relation(fields: [sportEventSlotParticipantValuationId], references: [id], onDelete: Restrict, map: "admin_overrides_valuation_fkey")
   enteredBy         User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy            User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy          User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
@@ -7576,6 +7588,8 @@ model AdminOverride {
   @@index([sportLeagueSeasonId, fact])
   /// A participant's overrides (#3285); the migration adds the partial unique index of its one standing row per fact.
   @@index([participantId, fact])
+  /// A valuation's overrides; the migration adds the partial unique index of its one standing row per fact.
+  @@index([sportEventSlotParticipantValuationId, fact], map: "admin_overrides_valuation_fact_idx")
   /// Each user key has an index, so deleting a user never scans this table to clear it.
   @@index([enteredByUserId])
   @@index([keptByUserId])

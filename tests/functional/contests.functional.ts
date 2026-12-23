@@ -657,7 +657,8 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     // The league-wide read lists it among the viewer's entries in current contests (#1197).
     const myEntriesWithEntry = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
-    expect(myEntriesWithEntry.data.entries.map((entry) => entry.id)).toEqual([enterResponse.data.entry.id]);
+    expect(myEntriesWithEntry.data.contests.map(({ contestId, entries, bestPlace }) => ({ contestId, entryIds: entries.map(({ entry }) => entry.id), bestPlace })))
+      .toEqual([{ contestId: enterResponse.data.contestId, entryIds: [enterResponse.data.entry.id], bestPlace: null }]);
 
     // The league's contest list counts submitted entries only (#481): this one is still an
     // unsubmitted draft with no picks, so it is listed above but not counted.
@@ -693,7 +694,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId } });
     expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], allEntryCount: 0 });
     const myEntriesAfterLeave = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
-    expect(myEntriesAfterLeave.data.entries).toEqual([]);
+    expect(myEntriesAfterLeave.data.contests).toEqual([]);
 
     const listedAfterLeave = await listContests({
       client: commissioner.client,

@@ -27,6 +27,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { flatMyEntries } from '../../support/my-entries';
 
 function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   const world = new InMemoryContestWorld();
@@ -690,12 +691,12 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
     world.contests.set(finished.id, { ...finished, status: ContestStatus.COMPLETED });
 
-    const { entries } = await service.listMyLeagueEntries(league.id, owner.id);
+    const { entries } = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
 
     expect(entries.map((entry) => entry.id).sort()).toEqual([mineOpen.id, mineLive.id].sort());
     expect(entries.find((entry) => entry.id === mineOpen.id)).toMatchObject({ contestId: contest.id, squadName: 'Birdie Brigade', picksCount: 1 });
     expect(entries.every((entry) => entry.participants === undefined)).toBe(true);
-    expect(await service.listMyLeagueEntries(league.id, commissioner.id)).toEqual({ entries: [], places: [] });
+    expect(await service.listMyLeagueEntries(league.id, commissioner.id)).toEqual({ contests: [] });
   });
 
   it('gives no place to the viewer\'s entry in a live squares contest, whose grid has no places until it settles', async () => {
@@ -705,7 +706,7 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     const mine = await service.createEntry(live.id, owner.id);
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE, contestType: ContestType.SQUARES });
 
-    const result = await service.listMyLeagueEntries(league.id, owner.id);
+    const result = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
 
     expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
     expect(result.places).toEqual([]);
@@ -719,7 +720,7 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     const mine = await service.createEntry(live.id, owner.id);
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
 
-    const result = await service.listMyLeagueEntries(league.id, owner.id);
+    const result = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
 
     expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
     expect(result.places).toEqual([]);
@@ -735,7 +736,7 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     world.sportEvents.set(event.id, { ...event, startDate: new Date(Date.now() - 60 * 60 * 1000) });
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
 
-    const result = await service.listMyLeagueEntries(league.id, owner.id);
+    const result = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
 
     expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
     expect(result.places).toEqual([]);

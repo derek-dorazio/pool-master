@@ -5,7 +5,7 @@ import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { firstEntryAction } from '@/features/contests/start-entry-action';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
-import type { MyContestEntries } from '@/features/contests/use-contest-entries';
+import { myContestEntriesOf, type MyContestEntries } from '@/features/contests/use-contest-entries';
 import {
   useBracketLeaderboardQuery,
   useContestLeaderboardQuery,
@@ -145,18 +145,19 @@ function LiveHero({
   // a squares grid has no ranked standings, so its hero shows none.
   const heroStandings = useHeroStandings(contest, mySquadId);
   const standings = heroStandings?.standings ?? null;
-  const bestPlace = myEntries.bestPlaceByContestId.get(contest.id);
+  const mine = myContestEntriesOf(myEntries.contests, contest.id);
+  const bestPlace = mine?.bestPlace ?? undefined;
   const myBestRow = standings && bestPlace
     ? [...standings.rows, ...standings.myRowsBelow].find((row) => row.entryId === bestPlace.entryId)
     : undefined;
   // The contest list counts its progress (#1782): no games read here.
   const progress = describeLiveProgress(contest, locale);
   // A viewer with no entry in it watches it (the approved mock); one in it reads their leaderboard.
-  const isIn = Boolean(myEntries.entriesByContestId.get(contest.id)?.length) || bestPlace !== undefined;
+  const isIn = Boolean(mine?.entries.length);
   const entered = formatNumber(contest.entryCount ?? 0, locale);
 
   // A contest picked week by week still asks for the week taking picks now (#2641).
-  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries.entriesByContestId.get(contest.id), myEntries.placeByEntryId) : null;
+  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest, mine?.entries) : null;
 
   return (
     <HeroTile
@@ -248,22 +249,21 @@ function OpenHero({
 }) {
   const displayPreferences = useDisplayPreferences();
   const testId = `league-home-hero-${contest.id}`;
-  const entries = myEntries.entriesByContestId.get(contest.id);
+  const mine = myContestEntriesOf(myEntries.contests, contest.id);
+  const entries = mine?.entries;
   const step = describeContestNextStep({
-    bestPlace: undefined,
     contest,
     entriesState: myEntries.state,
     hasTeam,
     leagueCode,
-    myEntries: entries,
-    placeByEntryId: myEntries.placeByEntryId,
+    mine,
   });
   // The contest's lock, the one deadline every screen shows (#3079).
   const closesAt = contest.locksAt ?? null;
   const note = step.kind === 'note'
     ? step.note
     : step.kind === 'entered' && entries?.length
-      ? entries.length === 1 && entries[0] ? displayString('page.leagues.homeHeroesEntryIn', { name: entries[0].name }) : displayString('page.leagues.homeHeroesEntriesIn', { n: formatNumber(entries.length, displayPreferences.locale) })
+      ? entries.length === 1 && entries[0] ? displayString('page.leagues.homeHeroesEntryIn', { name: entries[0].entry.name }) : displayString('page.leagues.homeHeroesEntriesIn', { n: formatNumber(entries.length, displayPreferences.locale) })
       : displayString('page.leagues.homeHeroesEntriesSoFar', { count: contest.entryCount ?? 0, n: formatNumber(contest.entryCount ?? 0, displayPreferences.locale) });
 
   return (
