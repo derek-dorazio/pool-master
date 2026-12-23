@@ -6,7 +6,8 @@
  * The Provider's next answer ends the streak and resolves its findings.
  *
  * The provider call policy tells the watch of every call's ending, synchronously; the watch does
- * its database work after, one Provider at a time, so a call never waits on it. The streak is
+ * its database work after, one Provider at a time, so a call never waits on it. Each raise and
+ * each resolve commits in a unit of work of its own (#3683). The streak is
  * held in memory by each task: a task that restarts begins a new one, and resolves what an
  * earlier task left open at the first answer it hears. The Provider's leagues are read when the
  * watch acts, never held (#3383): a refusing Provider's leagues are read at most once a minute,
@@ -15,7 +16,7 @@
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderSyncFindingSeverity, providerRowOf, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
-import type { EventSyncedLeague, ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { EventSyncedLeague, ProviderSettingsRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from '../core/provider-call-policy';
 import type { ProviderSyncFindingService } from './provider-sync-finding-service';
@@ -32,6 +33,11 @@ export interface ProviderRateLimitWatchDeps {
   providers: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
   /** The sport leagues a provider's sync creates events for, each with its mapping and its provider league's pace. */
   syncedLeagues: () => Promise<readonly Pick<EventSyncedLeague, 'id' | 'eventsMapping' | 'providerLeaguePace'>[]>;
+  /**
+   * The unit of work each of its writes commits in (#3683): it runs on a provider call's ending,
+   * outside any request or job, where the app's client refuses a write that opens none.
+   */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -109,7 +115,7 @@ export class ProviderRateLimitWatch {
     this.queue(code, streak, async () => {
       const providerId = (await this.deps.providers.findIdsByCodes([code])).get(code);
       if (providerId === undefined) return;
-      const resolved = await this.deps.findings.resolveProviderRateLimited({ id: providerId, code });
+      const resolved = await this.deps.unitOfWork.run(() => this.deps.findings.resolveProviderRateLimited({ id: providerId, code }));
       if (resolved > 0) {
         this.deps.logger?.info(
           { action: 'ingestion.syncFinding.providerRateLimitEnded', providerId, resolved },
@@ -140,7 +146,8 @@ export class ProviderRateLimitWatch {
     if (provider === null || changed.length === 0) return;
     // The streak ended while the leagues were read: its answer resolves, and nothing is raised.
     if (streak.since !== since) return;
-    await this.deps.findings.raiseProviderRateLimited({ provider, leagues: changed });
+    const leagues = { provider, leagues: changed };
+    await this.deps.unitOfWork.run(() => this.deps.findings.raiseProviderRateLimited(leagues));
     // An answer during the write queues its resolve after this; the next streak starts from nothing.
     if (streak.since !== since) return;
     for (const league of changed) streak.raised.set(league.sportLeagueId, league.severity);
