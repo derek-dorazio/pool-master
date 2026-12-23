@@ -35,9 +35,6 @@ import type {
   SquadRepository,
   UserRepository,
   ContestExpansionRepository,
-  ContestLeaderboardSnapshot,
-  ContestLeaderboardSnapshotKey,
-  ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
@@ -114,15 +111,12 @@ import { toPickEmLeaderboardResponse, type PickEmLeaderboardEntryPickRow, type P
 import { BracketScoringUnavailableError, loadBracketStandings } from './bracket-standings';
 import {
   DEFAULT_BOARD,
-  LEADERBOARD_SNAPSHOT_MAX_AGE_MS,
   LeaderboardKind,
-  isSnapshotCurrent,
-  LEADERBOARD_BOARD_FORMAT,
   leaderboardKindOf,
   nextKickoffAfter,
-  type LeaderboardChanges,
-  type LeaderboardRebuilds,
 } from './leaderboard-snapshots';
+import { LeaderboardCache, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
+import { leaderboardKeysOf } from './leaderboard-keys';
 import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
@@ -186,13 +180,8 @@ import {
   type EmailService,
 } from '../email';
 import { errorMessage } from '../../core/error-message';
-import { storeFromRead } from '../../core/unit-of-work';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
-/** Why a leaderboard GET may write: it stores the stale board it computed again. */
-const STALE_BOARD_STORE = 'a leaderboard read stores the stale board it computed again from committed rows';
-/** Why a read may queue jobs: it asks for the stale stored boards it found to be rebuilt. */
-const STALE_BOARD_REBUILDS = 'a read queues the rebuild of the stale stored boards it found';
 /** Who is reading contests, for what they may see: DRAFT contests are commissioner-only (#117). */
 export interface ContestViewer {
   userId: string;
@@ -282,19 +271,16 @@ export interface ContestServiceDeps {
   email?: EmailService;
   appBaseUrl?: string;
   now: Clock;
-  /** Each contest's leaderboard as last computed (#1435), which every viewer's poll reads. */
-  leaderboardSnapshots: ContestLeaderboardSnapshotRepository<StoredLeaderboard>;
-  /**
-   * How old a snapshot may be before a read computes it again (#1435), for the changes no write
-   * signals (a participant's name, a squad's). Five minutes unless set.
-   */
-  leaderboardSnapshotMaxAgeMs?: number;
-  /**
-   * Where a read that computed boards without storing them asks for the stale stored ones to be
-   * rebuilt (#1788): my entries and a cup's projection, which store nothing themselves so they
-   * cost the same statements however many contests they read.
-   */
-  leaderboardRebuilds: Pick<LeaderboardRebuilds, 'contestsChanged'>;
+  /** The task's one store of computed leaderboards (#3114), which every viewer's poll reads through the cache. */
+  leaderboardStore: LeaderboardStore<ComputedLeaderboard>;
+  /** How long a kept board may last have been current and still be sent while its successor computes (#3114). */
+  leaderboardCacheMaxStaleMs: number;
+}
+
+/** A board as the cache keeps it (#3114): the board, and when time alone changes it. */
+export interface ComputedLeaderboard {
+  stored: StoredLeaderboard;
+  validUntil: Date | null;
 }
 
 /** A stored board, tagged with the leaderboard it is (#1435): a contest has one kind of board. */
@@ -315,8 +301,6 @@ function eventNotInContest(): ContestOperationError {
   return new ContestOperationError('That event is not one this contest covers.', CONTEST_EVENT_NOT_IN_CONTEST);
 }
 
-/** A stored leaderboard as the snapshot table holds it. */
-export type ContestLeaderboardSnapshotRead = ContestLeaderboardSnapshot<StoredLeaderboard>;
 
 /**
  * One entry's row on any kind of board: whose it is, its place (null while it has none), and
@@ -324,14 +308,12 @@ export type ContestLeaderboardSnapshotRead = ContestLeaderboardSnapshot<StoredLe
  */
 type LiveBoardRow = { entryId: string; squadId: string; position: number | null; tied: boolean; displayPosition: string | null; isOut: boolean };
 
-/** A contest's live board rows, and whether they were computed because its stored board is stale (#1788). */
-type LiveBoard = { contestId: string; rows: readonly LiveBoardRow[]; staleStored: boolean };
+/** A contest's live board rows. */
+type LiveBoard = { contestId: string; rows: readonly LiveBoardRow[] };
 
-/** A contest's board with the snapshot version it was read from, for the poll's ETag (#1436). */
+/** A contest's board with the ETag that names it (#1436, #3114): the hash of its inputs' key. */
 export interface LeaderboardRead<Board> {
-  version: number;
-  /** When the stored board began computing: with `version`, names this board for an ETag (#1436). */
-  computedFrom: Date;
+  etag: string;
   board: Board;
 }
 
@@ -343,15 +325,25 @@ export class ContestService {
   private readonly logger: LifecycleLogger;
   private readonly appBaseUrl: string;
   private readonly now: Clock;
-  private readonly snapshotMaxAgeMs: number;
-  /** The boards this service is computing now, by key, so viewers asking at once share one. */
-  private readonly snapshotsInFlight = new Map<string, Promise<ContestLeaderboardSnapshotRead>>();
+  /** Every leaderboard read's one way to a board (#3114): kept per task under its inputs' key. */
+  private readonly leaderboards: LeaderboardCache<BoardSubject, ComputedLeaderboard, ContestService>;
 
   constructor(private readonly deps: ContestServiceDeps) {
     this.logger = deps.logger ?? createNoopLogger();
     this.appBaseUrl = deps.appBaseUrl ?? 'http://localhost:5173';
     this.now = deps.now;
-    this.snapshotMaxAgeMs = deps.leaderboardSnapshotMaxAgeMs ?? LEADERBOARD_SNAPSHOT_MAX_AGE_MS;
+    this.leaderboards = new LeaderboardCache({
+      store: deps.leaderboardStore,
+      readKeys: leaderboardKeysOf(deps.contests),
+      // Boards one getMany computes share reads batched across them (#1315), as a cup's projection does.
+      compute: (subject, batch) => batch.computeBoardOf(subject),
+      newBatch: () => new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now }),
+      validUntilOf: (computed) => computed.validUntil,
+      sizeOf: (computed) => liveBoardRowsOf(computed.stored.board).length,
+      maxStaleMs: deps.leaderboardCacheMaxStaleMs,
+      now: this.now,
+      logger: this.logger,
+    });
   }
 
   /**
@@ -743,68 +735,48 @@ export class ContestService {
 
   /**
    * The places of `entryIds` in the live contests named, as each contest's leaderboard stands
-   * (#1565): read from the stored boards the leaderboards answer from, together, and the ones not
-   * current computed side by side on reads batched across them (#1315), as a cup's projection
-   * does. Those are not stored, so the read costs the same statements however many contests it
-   * names; the stale stored ones are rebuilt by one queued job each, asked for in one write
-   * (#1788). An entry the board does not rank is left out.
+   * (#1565): the boards the leaderboards answer from, through the cache in one key read (#3114),
+   * the ones not kept computed side by side on reads batched across them (#1315), as a cup's
+   * projection does. An entry the board does not rank is left out.
    */
   private async placesOfEntries(contests: readonly Contest[], entryIds: ReadonlySet<string>): Promise<ContestEntryPlaceDto[]> {
     if (contests.length === 0) return [];
-    const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
-    const boards = await Promise.all(contests.map((contest) => batched.boardOrNoneOf(contest)));
-    await this.rebuildStaleStoredBoards(boards);
+    const boards = await this.liveBoardsOf(contests.map((contest) => contest.id), { picksHidden: 'debug' });
     return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition, isOut }) => (
       position === null || displayPosition === null || !entryIds.has(entryId) ? [] : [{ entryId, position, tied, displayPosition, isOut }]
     )));
   }
 
   /**
-   * The contest's live board, as `liveBoardOf` reads it, for my entries' places. No rows while no
-   * picks are revealed. A board that cannot be shown for another reason is logged and has no
-   * rows, so one broken contest leaves the rest listed.
+   * Each contest's live board rows (#1575, #3114), behind both an entry's place in my entries and
+   * a cup's "if it ended now" projection: its default board through the cache, every key in one
+   * read. None for squares, whose grid has no places until it settles, and none ranked while no
+   * picks are revealed. A board that cannot be shown for another reason is logged and has no rows,
+   * so one broken contest leaves the rest listed; any other failure fails the read.
    */
-  private async boardOrNoneOf(contest: Contest): Promise<LiveBoard> {
-    try {
-      return await this.liveBoardOf(contest);
-    } catch (error) {
+  private async liveBoardsOf(contestIds: readonly string[], options: { picksHidden: 'debug' }): Promise<LiveBoard[]> {
+    const contests = new Map((await this.deps.contests.findByIds(contestIds)).map((contest) => [contest.id, contest]));
+    const subjects = contestIds.flatMap((contestId): BoardSubject[] => {
+      const contest = contests.get(contestId);
+      if (contest === undefined) throw new ContestNotFoundError(contestId);
+      const kind = leaderboardKindOf(contest);
+      return kind === null ? [] : [{ contestId, kind, shownSlot: DEFAULT_BOARD }];
+    });
+    const outcomes = await this.leaderboards.getMany(subjects);
+    return contestIds.map((contestId) => {
+      const subject = subjects.find((each) => each.contestId === contestId);
+      const outcome = subject === undefined ? undefined : outcomes.get(subject);
+      if (outcome === undefined) return { contestId, rows: [] };
+      if (outcome.status === 'fulfilled') return { contestId, rows: liveBoardRowsOf(outcome.value.board.stored.board) };
+      const error: unknown = outcome.reason;
       if (!(error instanceof ContestOperationError)) throw error;
       if (error.code === 'CONTEST_LEADERBOARD_PICKS_HIDDEN') {
-        this.logger.debug({ contestId: contest.id }, 'entry places: picks are not revealed yet, so nothing is ranked');
+        this.logger[options.picksHidden]({ contestId }, 'live board: picks are not revealed yet, so nothing is ranked');
       } else {
-        this.logger.warn({ contestId: contest.id, code: error.code }, 'entry places: the leaderboard cannot be shown, so its entries have no place');
+        this.logger.warn({ contestId, code: error.code }, 'live board: the leaderboard cannot be shown, so its entries have no place');
       }
-      return { contestId: contest.id, rows: [], staleStored: false };
-    }
-  }
-
-  /**
-   * The one read of a contest's live places (#1575), behind both an entry's place in my entries
-   * and a cup's "if it ended now" projection: each entry's row on its stored board when current
-   * (#1435), else on the board computed now and not stored, marked when it was computed because
-   * the stored one is stale (#1788). None for squares, whose grid has no places until it settles.
-   * A board that cannot be shown throws as the leaderboard read would.
-   */
-  private async liveBoardOf(contest: Contest): Promise<LiveBoard> {
-    const kind = leaderboardKindOf(contest);
-    if (!kind) return { contestId: contest.id, rows: [], staleStored: false };
-    const stored = await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: DEFAULT_BOARD });
-    const board = stored && isSnapshotCurrent(stored, contest, this.now(), this.snapshotMaxAgeMs) ? boardOfKind(stored.board, kind) : null;
-    if (board) return { contestId: contest.id, rows: liveBoardRowsOf(board), staleStored: false };
-    const { board: computed } = await this.computeStoredLeaderboard(contest, kind, DEFAULT_BOARD);
-    return { contestId: contest.id, rows: liveBoardRowsOf(computed.board), staleStored: stored !== null };
-  }
-
-  /**
-   * Asks, in one write, for the stored boards these reads found stale to be rebuilt (#1788), so
-   * the reads after answer from them. A contest with none stored is computed on its first view,
-   * and asks nothing.
-   */
-  private async rebuildStaleStoredBoards(boards: readonly LiveBoard[]): Promise<void> {
-    const stale = boards.flatMap((board) => (board.staleStored ? [board.contestId] : []));
-    // A read that found stale stored boards asks for them, no write behind it (#1788). This is the
-    // one service still handed a queue (the rebuilds'), until #3114 lands (#3152).
-    if (stale.length > 0) await storeFromRead(STALE_BOARD_REBUILDS, () => this.deps.leaderboardRebuilds.contestsChanged(stale));
+      return { contestId, rows: [] };
+    });
   }
 
   /**
@@ -912,61 +884,23 @@ export class ContestService {
   }
 
   /**
-   * The contest's stored board of `kind` for the shown event when it is current, else one computed
-   * now and stored (#1435): none is stored yet, it is older than the max age, a game or event it
-   * does not show has started since, or the contest changed since. A contest whose board is not of
-   * `kind` computes, which refuses it as that leaderboard's read does.
+   * The contest's board of `kind` for the shown slot, through the cache (#3114): kept while its
+   * inputs' key is unchanged and no start has revealed picks since, else computed now. A contest
+   * whose board is not of `kind` computes, which refuses it as that leaderboard's read does.
    */
   private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
-    const stored = await this.deps.leaderboardSnapshots.find({ contestId: head.id, contestSeasonSlotId: shownSlot });
-    if (stored && isSnapshotCurrent(stored, head, this.now(), this.snapshotMaxAgeMs)) {
-      const board = boardOfKind(stored.board, kind);
-      if (board) return { version: stored.version, computedFrom: stored.computedFrom, board };
-    }
-    // Only a board computed now reads the rest of the contest: its sport, rules and covered slots.
-    const contest = await this.contestOfHead(head);
-    const rebuilt = await this.rebuildLeaderboardSnapshot(contest, kind, shownSlot);
-    const board = boardOfKind(rebuilt.board, kind);
-    if (!board) throw new Error(`Contest ${contest.id} stored a ${rebuilt.board.kind} board for a ${kind} read`);
-    return { version: rebuilt.version, computedFrom: rebuilt.computedFrom, board };
+    const read = await this.leaderboards.get({ contestId: head.id, kind, shownSlot });
+    const board = boardOfKind(read.board.stored, kind);
+    if (!board) throw new Error(`Contest ${head.id} computed a ${read.board.stored.kind} board for a ${kind} read`);
+    return { etag: read.etag, board };
   }
 
-  /**
-   * Computes the contest's board of `kind` for the shown event from the scores as they stand and
-   * stores it, unless a board computed from newer reads was stored meanwhile. Viewers asking at
-   * once share one computation. A board that cannot be shown throws as the read would, and stores
-   * nothing.
-   */
-  private rebuildLeaderboardSnapshot(contest: Contest, kind: LeaderboardKind, shownSlot: string | null): Promise<ContestLeaderboardSnapshotRead> {
-    const key = `${contest.id}:${kind}:${shownSlot ?? 'default'}`;
-    const inFlight = this.snapshotsInFlight.get(key);
-    if (inFlight) return inFlight;
-    const rebuild = (async () => {
-      const computedFrom = this.now();
-      const { board, validUntil } = await this.computeStoredLeaderboard(contest, kind, shownSlot);
-      const write = {
-        contestId: contest.id,
-        contestSeasonSlotId: shownSlot,
-        boardFormat: LEADERBOARD_BOARD_FORMAT,
-        computedFrom,
-        contestUpdatedAt: contest.updatedAt,
-        validUntil,
-        board,
-      };
-      // A newer board stored meanwhile answers instead of this one. The one write a GET makes
-      // (#3005's named exception): the board is derived from rows already committed, and a GET
-      // that finds it stale stores it so the viewers polling it share it.
-      return (await storeFromRead(STALE_BOARD_STORE, () => this.deps.leaderboardSnapshots.save(write)))
-        ?? (await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: shownSlot }))
-        ?? { ...write, version: 1 };
-    })();
-    this.snapshotsInFlight.set(key, rebuild);
-    // Nothing replaces an in-flight rebuild (a second asker shares it), so it is still this one.
-    const settle = () => {
-      this.snapshotsInFlight.delete(key);
-    };
-    rebuild.then(settle, settle);
-    return rebuild;
+  /** One board as the cache computes it: the contest read afresh, after the key (#3114). */
+  private async computeBoardOf(subject: BoardSubject): Promise<ComputedLeaderboard> {
+    const contest = await this.deps.contests.findById(subject.contestId);
+    if (!contest) throw new ContestNotFoundError(subject.contestId);
+    const { board, validUntil } = await this.computeStoredLeaderboard(contest, subject.kind, subject.shownSlot);
+    return { stored: board, validUntil };
   }
 
   /**
@@ -979,7 +913,7 @@ export class ContestService {
     switch (kind) {
       case LeaderboardKind.ROSTER: {
         const shownEvent = shownSlot === DEFAULT_BOARD ? undefined : eventOfCoveredSlot(contest, shownSlot);
-        // A slot no longer covered has no board: its stored one is dropped on rebuild.
+        // A slot no longer covered has no board.
         if (shownEvent === null) throw eventNotInContest();
         const { leaderboard, validUntil } = await this.boardOf(
           contest,
@@ -1000,41 +934,6 @@ export class ContestService {
         return { board: { kind, board: toSurvivorLeaderboardResponse(leaderboard) }, validUntil };
       }
     }
-  }
-
-  /**
-   * Computes again every stored board of the contests named and of the contests on the events
-   * named (#1435), after a write changed what they are computed from. A contest no viewer has read
-   * has none, and is computed on its first read. A board that can no longer be shown is dropped,
-   * so the next read answers why: all such boards in one statement. Each board's failure is logged and leaves the others to finish.
-   * Answers how many boards it wrote or dropped (#1861).
-   */
-  async rebuildLeaderboardSnapshots(changes: LeaderboardChanges): Promise<number> {
-    const keys = await this.deps.leaderboardSnapshots.findKeysByContestsOrEvents(changes.contestIds, changes.sportEventIds);
-    if (keys.length === 0) return 0;
-    const contests = new Map((await this.deps.contests.findByIds([...new Set(keys.map((key) => key.contestId))]))
-      .map((contest) => [contest.id, contest]));
-    // Built side by side on reads batched across them (#1315), as a cup's projection is.
-    const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
-    const outcomes = await Promise.all(keys.map(async (key): Promise<{ key: ContestLeaderboardSnapshotKey; outcome: 'WRITTEN' | 'DROPPED' | null }> => {
-      const contest = contests.get(key.contestId);
-      // A squares contest has no leaderboard (its grid is its board), so none is ever stored.
-      const kind = contest ? leaderboardKindOf(contest) : null;
-      if (!contest || !kind) return { key, outcome: null };
-      try {
-        await batched.rebuildLeaderboardSnapshot(contest, kind, key.contestSeasonSlotId);
-        return { key, outcome: 'WRITTEN' };
-      } catch (error) {
-        // The board's own refusal, thrown by its computation before the one write: the board can
-        // no longer be shown, so it is dropped. Any other failure fails the rebuild (#3069).
-        if (!(error instanceof ContestOperationError)) throw error;
-        this.logger.info({ contestId: key.contestId, contestSeasonSlotId: key.contestSeasonSlotId, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
-        return { key, outcome: 'DROPPED' };
-      }
-    }));
-    // Every board that can no longer be shown is dropped in one statement, however many (#3150).
-    await this.deps.leaderboardSnapshots.deleteAll(outcomes.filter(({ outcome }) => outcome === 'DROPPED').map(({ key }) => key));
-    return outcomes.filter(({ outcome }) => outcome !== null).length;
   }
 
   /**
@@ -1312,34 +1211,17 @@ export class ContestService {
     };
   }
 
-  /** A contest's board for its live positions: none ranked before any picks are revealed. */
-  private async liveBoardForPositionsOf(contestId: string): Promise<LiveBoard> {
-    const contest = await this.deps.contests.findById(contestId);
-    if (!contest) {
-      throw new ContestNotFoundError(contestId);
-    }
-    try {
-      return await this.liveBoardOf(contest);
-    } catch (error) {
-      if (!(error instanceof ContestOperationError) || error.code !== 'CONTEST_LEADERBOARD_PICKS_HIDDEN') throw error;
-      this.logger.debug({ contestId }, 'live positions: picks are not revealed yet, so nothing is ranked');
-      return { contestId, rows: [], staleStored: false };
-    }
-  }
-
   /**
    * Each ranked entry's place in each contest as it stands, by squad and contest id: what a cup's
    * "if it ended now" projection reads (#841), off the same leaderboard the contest page shows.
    * Before any picks are revealed nothing is ranked yet, so a contest's is empty, as it is for
    * squares, whose grid has no places until the contest settles. An entry with nothing scored has
-   * no place and is left out. In the same statements however many contests (#1315): their stored boards are read together (#1435), and the ones not current are built
-   * side by side on reads batched across them, the stale stored ones then rebuilt by jobs asked
-   * for in one write (#1788).
+   * no place and is left out. In the same statements however many contests (#1315): their keys
+   * are read together, and the boards not kept are built side by side on reads batched across them
+   * (#3114).
    */
   async livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>> {
-    const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
-    const boards = await Promise.all(contestIds.map((contestId) => batched.liveBoardForPositionsOf(contestId)));
-    await this.rebuildStaleStoredBoards(boards);
+    const boards = await this.liveBoardsOf(contestIds, { picksHidden: 'debug' });
     return new Map(boards.map((board) => [board.contestId, positionsOn(board)]));
   }
 

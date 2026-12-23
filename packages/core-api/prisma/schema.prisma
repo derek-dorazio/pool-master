@@ -4546,6 +4546,8 @@ model ContestEntrySlotStanding {
 /// a computation from every entry, pick and field row. No history is kept: the row goes with its
 /// contest.
 /// Definitive for: none, a cache of the computed leaderboard.
+/// PENDING REFACTOR #3115: nothing reads or writes it since #3114 (boards are computed on read and
+/// kept by the per-task leaderboard cache); the table is dropped once that is deployed.
 model ContestLeaderboardSnapshot {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.

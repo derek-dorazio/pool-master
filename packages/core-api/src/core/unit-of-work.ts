@@ -208,15 +208,6 @@ export function writesCommitOneByOne<T>(reason: string, work: () => T): T {
 }
 
 /**
- * A write a read may make (#3005's named exception): a store of what it derived from committed
- * rows, such as a stale leaderboard it computed again. Inside a unit of work it joins it; in a GET,
- * each of its writes commits alone. `reason` names what it stores.
- */
-export function storeFromRead<T>(reason: string, work: () => T): T {
-  return scope.getStore() ? work() : writesCommitOneByOne(reason, work);
-}
-
-/**
  * Runs a write that may fail on a constraint the caller answers (a unique key taken, a row still
  * named), so that inside a unit of work its failure undoes only itself: Postgres aborts a whole
  * transaction on a failed statement, and the caller's next query would fail with it. Outside a

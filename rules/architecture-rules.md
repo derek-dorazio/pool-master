@@ -953,8 +953,8 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A write outside one throws** `WriteOutsideUnitOfWorkError` (a 500 coded
   `WRITE_OUTSIDE_UNIT_OF_WORK`, logged with the route, the model and the operation): a GET that
   writes, or a timer that forgot its unit of work, fails loudly instead of committing part of
-  something. The named exception is a read that stores what it derived from committed rows (a
-  stale leaderboard it computed again): `storeFromRead(reason, …)`.
+  something. A read keeps what it derived in memory (the leaderboard cache, #3114), never in a
+  row.
 - **Nothing leaves the process inside one.** A provider fetch, a password hash or a signing
   certificate fetch runs before it; a CDN purge, a runner kick and a cache forget run after the
   commit (`afterCommit`), and never after a rollback. Email is queued as rows in the same

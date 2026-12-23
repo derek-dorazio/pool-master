@@ -17,7 +17,6 @@ import type {
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   ContestExpansionRepository,
-  ContestLeaderboardSnapshotRepository,
   ContestRepository,
   ContestResettleRepository,
   ContestSquaresRepository,
@@ -98,7 +97,6 @@ import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository } 
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
 import { PrismaContestEntryStandingRepository, PrismaContestEntrySlotStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
-import { PrismaContestLeaderboardSnapshotRepository } from '../adapters/prisma-contest-leaderboard-snapshot-repository';
 import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
@@ -160,7 +158,6 @@ import { PrismaSyncDueWorkReader } from '../adapters/prisma-sync-due-work-reader
 import { PrismaUpcomingStartsReader } from '../adapters/prisma-upcoming-starts-reader';
 import { PrismaUserRepository } from '../adapters/prisma-user-repository';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
-import type { StoredLeaderboard } from '../modules/contests/service';
 import { DueRowClaims } from '../adapters/due-row-claims';
 import { RowLocks } from '../adapters/row-locks';
 import type { RepositoryClient } from '../core/repository-client';
@@ -207,7 +204,6 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(prisma);
   const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(prisma);
   const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(prisma);
-  const contestLeaderboardSnapshots: ContestLeaderboardSnapshotRepository<StoredLeaderboard> = new PrismaContestLeaderboardSnapshotRepository(prisma);
   const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(prisma, locks);
   const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(prisma);
   const squares: ContestSquaresRepository = new PrismaSquaresRepository(prisma, locks);
@@ -293,7 +289,6 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
     contestEntryStandings,
     contestEntrySlotStandings,
     standingsEmailPositions,
-    contestLeaderboardSnapshots,
     contestExpansions,
     contestResettles,
     squares,

@@ -907,8 +907,14 @@ export interface ContestSquadYetToEnter {
 export interface ContestLeaderboardInputVersions {
   contestId: string;
   contestUpdatedAt: Date;
+  /** How many entries it holds: a removed entry changes the board though no row's time moves. */
+  entryCount: number;
   /** The latest `updatedAt` of the contest's entries; null while it has none. */
   latestEntryUpdatedAt: Date | null;
+  /** The latest `updatedAt` of its entries' slot rows (a week submitted or sent back to draft); null while none. */
+  latestEntrySlotUpdatedAt: Date | null;
+  /** The latest `updatedAt` of the standings settlement froze, by slot or for the contest; null while none. */
+  latestStandingUpdatedAt: Date | null;
   /** The events its covered slots are played in, each with its results version. */
   events: { sportEventId: string; resultsVersion: number }[];
 }
@@ -994,6 +1000,12 @@ export interface ContestRepository {
    * cover it.
    */
   countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  /**
+   * How many contests in one of `statuses` cover a slot the event is played in, and how many
+   * leagues they are in: the boards a field row's change moves (#3300, #3114). Counts only, two
+   * reads.
+   */
+  countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other

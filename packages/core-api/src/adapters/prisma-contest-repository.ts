@@ -181,14 +181,29 @@ export class PrismaContestRepository implements ContestRepository {
       select: {
         id: true,
         updatedAt: true,
+        _count: { select: { entries: true } },
         entries: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
-        seasonSlots: { select: { seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true } } } } } } } },
+        entryStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+        seasonSlots: {
+          select: {
+            entrySlots: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+            entrySlotStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true } } } } } },
+          },
+        },
       },
     });
+    const latest = (times: readonly Date[]): Date | null => times.reduce<Date | null>((max, at) => (max === null || at > max ? at : max), null);
     return rows.map((row) => ({
       contestId: row.id,
       contestUpdatedAt: row.updatedAt,
+      entryCount: row._count.entries,
       latestEntryUpdatedAt: row.entries[0]?.updatedAt ?? null,
+      latestEntrySlotUpdatedAt: latest(row.seasonSlots.flatMap(({ entrySlots }) => entrySlots.map(({ updatedAt }) => updatedAt))),
+      latestStandingUpdatedAt: latest([
+        ...row.entryStandings.map(({ updatedAt }) => updatedAt),
+        ...row.seasonSlots.flatMap(({ entrySlotStandings }) => entrySlotStandings.map(({ updatedAt }) => updatedAt)),
+      ]),
       events: [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => {
         const event = seasonSlot.eventSlot?.sportEvent;
         return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion }] as const];
@@ -414,6 +429,10 @@ export class PrismaContestRepository implements ContestRepository {
 
   async countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<ContestReach> {
     return this.reachOf(contestsRunBySeasonSlotWhere({ id: slot.seasonSlotId, sportLeagueSeasonId: slot.sportLeagueSeasonId }, statuses));
+  }
+
+  async countOnEvent(sportEventId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
+    return this.reachOf({ status: { in: [...statuses] }, seasonSlots: { some: { seasonSlot: { eventSlot: { sportEventId } } } } });
   }
 
   async countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly ContestStatus[]): Promise<SlotFinishReach> {

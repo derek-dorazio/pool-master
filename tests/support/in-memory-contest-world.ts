@@ -507,7 +507,11 @@ export class InMemoryContestWorld {
         return [{
           contestId,
           contestUpdatedAt: contest.updatedAt,
+          entryCount: entryTimes.length,
           latestEntryUpdatedAt: entryTimes.length === 0 ? null : new Date(Math.max(...entryTimes)),
+          // The world keeps entry slots on their entries and no standings' times.
+          latestEntrySlotUpdatedAt: null,
+          latestStandingUpdatedAt: null,
           events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0 })),
         }];
       }),

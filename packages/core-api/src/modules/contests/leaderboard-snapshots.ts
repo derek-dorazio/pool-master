@@ -1,22 +1,9 @@
 /**
- * Live leaderboards computed once per score write (#1435). Each contest's board is stored as a
- * snapshot, one per contest and shown slot, and every viewer's poll reads that row instead of
- * computing the board from every entry, pick and field row.
- *
- * A write that changes what boards are computed from (an admin's score entry, an event write, a
- * provider sync, live scores, a settlement) tells `LeaderboardRebuilds`, which queues a
- * REBUILD_LEADERBOARDS job for each event or contest touched (#1463). One job waits per subject,
- * so a sync writing hundreds of scores to an event costs one rebuild while it waits, and one more
- * for the writes made while that rebuild runs.
- *
- * The rebuild runs wherever the job runner does (the worker, when tasks are split); the snapshot
- * it stores is read by every task, so a viewer anywhere sees it on their next poll. A read also
- * computes the board itself when the stored one is not current (`isSnapshotCurrent`), which
- * covers the changes no write signals.
+ * What a leaderboard is: its kind, the board a read naming no event gets, and when the next event
+ * it does not show yet starts. The boards themselves are computed on read and kept by
+ * `LeaderboardCache` (#3114), keyed by the versions of what they are computed from.
  */
-import type { ContestLeaderboardSnapshot } from '@poolmaster/shared/db';
 import { ContestType, type Contest, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
-import { readMillisecondsSetting } from '../../core/read-cache';
 
 /** Which leaderboard a stored board is: each contest has one, by how its entries pick. */
 export const LeaderboardKind = {
@@ -63,60 +50,3 @@ export function nextKickoffAfter(
 
 /** The shown slot of the board a read naming no event gets (#2016): the latest event whose picks are revealed. */
 export const DEFAULT_BOARD = null;
-
-/**
- * The format of the boards stored now (#1761). A board stored under an older format is never
- * served: the read computes it again and stores it under this one. The response schema refuses a
- * board missing a field it requires, so a board stored before a deploy that added one would
- * otherwise answer 500 until it aged out.
- *
- * BUMP THIS whenever any leaderboard response shape changes (the roster, bracket, pick'em or
- * survivor board, or a row or week on one), in the same change.
- */
-export const LEADERBOARD_BOARD_FORMAT = 42;
-
-/**
- * How old a stored board may be before a read computes it again: the bound on the changes no
- * write signals, such as a participant's or a squad's new name.
- */
-export const LEADERBOARD_SNAPSHOT_MAX_AGE_MS = 300_000;
-
-/** The max age from `LEADERBOARD_SNAPSHOT_MAX_AGE_MS`, in milliseconds, else 5 minutes. */
-export function readLeaderboardSnapshotMaxAgeMs(env: NodeJS.ProcessEnv): number {
-  return readMillisecondsSetting(env, 'LEADERBOARD_SNAPSHOT_MAX_AGE_MS', LEADERBOARD_SNAPSHOT_MAX_AGE_MS);
-}
-
-/**
- * Whether a stored board still answers a read at `now`: it was stored under the current board
- * format or a newer one, it is younger than `maxAgeMs`, no event it does not show has started since, and the
- * contest has not changed since (its status, its name, its draw).
- */
-export function isSnapshotCurrent(
-  snapshot: Pick<ContestLeaderboardSnapshot<unknown>, 'boardFormat' | 'computedFrom' | 'validUntil' | 'contestUpdatedAt'>,
-  contest: Pick<Contest, 'updatedAt'>,
-  now: Date,
-  maxAgeMs: number,
-): boolean {
-  // A newer format is current too: during a rolling deploy a task still on the older code serves
-  // the newer board (the response drops a field its schema does not name) rather than rebuilding
-  // it under its own format and taking turns with the newer tasks.
-  return snapshot.boardFormat >= LEADERBOARD_BOARD_FORMAT
-    && now.getTime() - snapshot.computedFrom.getTime() < maxAgeMs
-    && (snapshot.validUntil === null || now < snapshot.validUntil)
-    && snapshot.contestUpdatedAt.getTime() === contest.updatedAt.getTime();
-}
-
-/** What `rebuildLeaderboardSnapshots` is told changed. */
-export interface LeaderboardChanges {
-  sportEventIds: readonly string[];
-  contestIds: readonly string[];
-}
-
-/** What a write tells when it changed what leaderboards are computed from. */
-export interface LeaderboardRebuilds {
-  /**
-   * These contests' stored boards are no longer current: rebuild them soon (#1788). What a read
-   * that computes boards without storing them asks, so they are stored for the reads after.
-   */
-  contestsChanged(contestIds: readonly string[]): Promise<void>;
-}
