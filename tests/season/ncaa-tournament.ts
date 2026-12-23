@@ -304,15 +304,14 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
       expect(cards.map((card) => [card.name, winners(card.id)])).toEqual(cards.map((card) => [card.name, keysLeaning(castLeague, 'BEST')]));
       // The league's Clutch Cards make its Clutch Cup, the one cup the tournament's league has. It
       // covers every slot of the Season, and this row plays only the tournament, so the cup stands
-      // open: it counts both cards, and every squad in first place (a shared lead included) leans
-      // BEST. The championship's correction leaves its standings as they were.
+      // open: it counts both cards, and first place is shared by exactly the BEST members, who won
+      // both. The championship's correction leaves its first place as it was.
       const { cups } = await must(listCups({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId }, query: { championshipYear: year } }), `List ${castLeague.name}'s cups`);
       expect(cups.map((cup) => [cup.nameKind, cup.status])).toEqual([['CLUTCH', 'OPEN']]);
       const [clutchCup] = cups;
       expect(clutchCup.contests.map((contest) => contest.contestId).sort()).toEqual(cards.map((card) => card.id).sort());
-      const leaders = clutchCup.standings.filter((row) => row.position === 1).map((row) => castLeague.members.find((member) => member.squadId === row.squadId)?.key);
-      expect(leaders.length).toBeGreaterThan(0);
-      for (const leader of leaders) expect(keysLeaning(castLeague, 'BEST')).toContain(leader);
+      const leaders = clutchCup.standings.filter((row) => row.position === 1).map((row) => castLeague.members.find((member) => member.squadId === row.squadId)?.key ?? row.squadId);
+      expect(leaders.sort()).toEqual([...keysLeaning(castLeague, 'BEST')].sort());
       // The random draw deals every team to some entry, so a member holds the champion.
       const dealt = winners(drawn.id) ?? [];
       expect(dealt.length).toBeGreaterThan(0);
