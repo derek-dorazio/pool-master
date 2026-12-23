@@ -12,7 +12,7 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository, StatGame } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
 import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -43,7 +43,8 @@ export type GameBoxScoreRead =
       planHasStats: true;
       provider: ProviderRowRef;
       sportLeagueId: string;
-      games: StatGame[];
+      /** The Games asked for, by id: the write reads them again, as they stand when it runs. */
+      sportEventRoundMatchGameIds: readonly string[];
       lines: ProviderPlayerGameStats[];
       /** When the read began: a Game final before it was read after its final (#2670). */
       readStartedAt: Date;
@@ -86,12 +87,13 @@ export class GameBoxScoreSync {
 
     // A Game final before the read began is read after its final (#2670).
     const readStartedAt = this.options.now();
+    // Read only to know which Games to ask the provider for: the write reads them again.
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
     const providerGameIds = games.flatMap((game) => (game.providerGameId === null ? [] : [game.providerGameId]));
     const eventReadId = await this.eventReadIdOf(sportEventId);
     try {
       const lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
-      return { planHasStats: true, provider, sportLeagueId, games, lines, readStartedAt };
+      return { planHasStats: true, provider, sportLeagueId, sportEventRoundMatchGameIds, lines, readStartedAt };
     } catch (error) {
       if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_REFUSED') return { planHasStats: false, provider, sportLeagueId };
       throw error;
@@ -100,7 +102,8 @@ export class GameBoxScoreSync {
 
   /**
    * Writes what `read` answered, in the caller's unit of work: the stat rows, their scores and the
-   * findings land together or not at all. A plan without stats raises its one finding; lines
+   * findings land together or not at all. `read` hands over the provider's answer and ids only;
+   * every row of ours the write decides on is read here. A plan without stats raises its one finding; lines
    * resolve it.
    */
   async write(read: GameBoxScoreRead): Promise<GameBoxScoreSyncResult> {
@@ -108,7 +111,10 @@ export class GameBoxScoreSync {
       await this.raisePlanHasNoStats(read.provider, read.sportLeagueId);
       return { planHasStats: false };
     }
-    const { provider, sportLeagueId, games, lines, readStartedAt } = read;
+    const { provider, sportLeagueId, sportEventRoundMatchGameIds, lines, readStartedAt } = read;
+    // The Games as they stand now, not as the fetch saw them: one may have gone final, been settled
+    // or lost its provider id since, and the write decides on each of those.
+    const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: provider.code, sportEventRoundMatchGameIds });
     await this.options.findings.resolveOfLeagueOfProvider(provider, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const written = await this.writer.write({ sportLeagueId, providerCode: provider.code, providerRowId: provider.id, games, lines, readStartedAt });
     return { planHasStats: true, ...written };

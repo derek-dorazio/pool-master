@@ -676,6 +676,121 @@ describe('a job that fetches, then writes (#3005)', () => {
     ]));
     await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: { in: [throwing, callingOut] } } });
   });
+
+  it('writes nothing when the fetch fails, and fetches again on the job\'s next try', async () => {
+    const email = addressOf('fetch-fails-once');
+    const sportEventId = randomUUID();
+    let fetches = 0;
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: {
+        fetch: async () => {
+          fetches += 1;
+          if (fetches === 1) throw new Error('the provider is down');
+          return async () => {
+            await suppress(refusing, email);
+            return { changedCount: 1 };
+          };
+        },
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect({ fetches, suppressed: await suppressed(email) }).toEqual({ fetches: 1, suppressed: false });
+    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true, attempts: true, lastError: true } }))
+      .resolves.toEqual([{ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: expect.stringContaining('the provider is down') as unknown }]);
+
+    await getPrisma().backgroundJob.updateMany({ where: { sportEventId }, data: { runAt: new Date() } });
+    await runner.drain();
+
+    expect({ fetches, suppressed: await suppressed(email) }).toEqual({ fetches: 2, suppressed: true });
+    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true } })).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED }]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+});
+
+describe('a job in parts (#3005)', () => {
+  it('runs each part\'s fetch with no unit of work open and its write in a unit of its own, and commits the closing write with the job\'s outcome', async () => {
+    const [first, second, closing] = ['part-one', 'part-two', 'parts-close'].map(addressOf);
+    const sportEventId = randomUUID();
+    const seen: string[] = [];
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: {
+        parts: async () => ({
+          parts: [
+            {
+              name: 'one',
+              fetch: async () => {
+                seen.push(`one fetch in unit: ${inUnitOfWork()}`);
+                const fetched = await leavingTheProcess('test.call', () => Promise.resolve(first));
+                return async () => {
+                  seen.push(`one write in unit: ${inUnitOfWork()}`);
+                  await suppress(refusing, fetched);
+                };
+              },
+            },
+            {
+              name: 'two',
+              write: async () => {
+                // The first part's unit has committed before the second begins.
+                seen.push(`one committed before two: ${await suppressed(first)}`);
+                await suppress(refusing, second);
+              },
+            },
+          ],
+          close: async (failed) => {
+            seen.push(`close in unit: ${inUnitOfWork()}, failed: ${failed.length}`);
+            await suppress(refusing, closing);
+            return { changedCount: 2 };
+          },
+        }),
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect(seen).toEqual(['one fetch in unit: false', 'one write in unit: true', 'one committed before two: true', 'close in unit: true, failed: 0']);
+    expect([await suppressed(first), await suppressed(second), await suppressed(closing)]).toEqual([true, true, true]);
+    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true, changedCount: true } })).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED, changedCount: 2 }]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+
+  it('undoes a failed part alone, still runs the parts after it, keeps the closing write naming it, and fails the job with that part\'s error', async () => {
+    const [before, failing, after, closing] = ['before-failed', 'failed-part', 'after-failed', 'failed-close'].map(addressOf);
+    const sportEventId = randomUUID();
+    let told: string[] = [];
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: {
+        parts: async () => ({
+          parts: [
+            { name: 'before', write: async () => { await suppress(refusing, before); } },
+            { name: 'failing', write: async () => { await suppress(refusing, failing); throw new Error('this part fails after writing'); } },
+            { name: 'fetch fails', fetch: () => Promise.reject(new Error('this part cannot be fetched')) },
+            { name: 'after', write: async () => { await suppress(refusing, after); } },
+          ],
+          close: async (failed) => {
+            told = failed.map((part) => part.name);
+            await suppress(refusing, closing);
+            return { changedCount: 2 };
+          },
+        }),
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect(told).toEqual(['failing', 'fetch fails']);
+    expect([await suppressed(before), await suppressed(failing), await suppressed(after), await suppressed(closing)]).toEqual([true, false, true, true]);
+    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true, lastError: true } }))
+      .resolves.toEqual([{ status: BackgroundJobStatus.QUEUED, lastError: expect.stringContaining('this part fails after writing') as unknown }]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
 });
 
 describe('unit of work for a job that lost its claim', () => {

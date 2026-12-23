@@ -137,6 +137,7 @@ import { SeasonFirstGameRead } from '../modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../modules/events/league-events-sync';
 import { LeagueRosterSync } from '../modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from '../modules/ingestion/stats/event-box-score-sync';
+import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-sync-run-ledger';
 import { GameBoxScoreSync } from '../modules/ingestion/stats/game-box-score-sync';
 import { activityModule } from '../modules/activity/routes';
 import { requestLimitPlugin } from '../plugins/request-limit';
@@ -879,8 +880,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const eventBoxScoreSync = new EventBoxScoreSync({
     sportLeagues: adapters.sportLeagues,
     boxScores: gameBoxScoreSync,
+    runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),
     runLedger: providerSyncRunLedger,
-    unitOfWork: jobUnitOfWork,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({

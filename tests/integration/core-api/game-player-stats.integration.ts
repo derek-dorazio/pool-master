@@ -32,7 +32,7 @@ import { asJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgro
 import { whileTableRefuses } from '../refused-writes';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -887,6 +887,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const appPrisma = getAppPrisma();
     const findings = integrationSyncFindings(appPrisma);
     const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue });
+    const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings);
     const sync = calledVia(new EventBoxScoreSync({
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       boxScores: calledVia(new GameBoxScoreSync({
@@ -898,14 +899,15 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         findings,
         ...integrationBoxScoreScoring(appPrisma, domainEvents),
       }), viaJobHandler),
-      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
-      unitOfWork: new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK),
+      runLedger,
+      runMarks: new FetchingJobRunMarks(runLedger, new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK)),
     }), viaJobHandler);
     const payload = { sportLeagueId: week.league.id, sportEventId, sportEventRoundMatchGameIds: gameIds };
     // As the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work.
     const jobUnit = new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK);
-    const run = async () => {
+    const run = async (betweenFetchAndWrite: () => Promise<unknown> = async () => undefined) => {
       const write = await sync.fetch(payload, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE });
+      await betweenFetchAndWrite();
       return jobUnit.run(() => viaJobHandler(write));
     };
     return { ...week, gameIds, sportEventId, run };
@@ -915,6 +917,16 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
   /** The Games marked as having had their final box score read, which the read's scoring marks in its unit of work (#2670, #3118). */
   const markedFinal = async (gameIds: readonly string[]) => (await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [...gameIds] }, finalBoxScoreAt: { not: null } }, select: { id: true } }))
     .map((game) => game.id).sort();
+
+  it('marks a Game that went final between the job\'s fetch and its write as read after its final, since the write reads the Games again', async () => {
+    const { gameIds, run } = await finalWeek(() => [passing(291), receiving]);
+    const read = [gameIds[0], gameIds[2]].sort();
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { id: { in: gameIds } }, data: { status: 'IN_PROGRESS', completedAt: null } });
+
+    await run(() => getPrisma().sportEventRoundMatchGame.updateMany({ where: { id: { in: gameIds } }, data: { status: 'COMPLETED', completedAt: FINAL_AT } }));
+
+    expect(await markedFinal(gameIds)).toEqual(read);
+  });
 
   it('[run-twice] a second read of the same box scores rewrites no stat row and scores and marks nothing again', async () => {
     const { league, gameIds, run } = await finalWeek(() => [passing(291), receiving]);

@@ -5,7 +5,7 @@ import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingest
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
 import { buildProviderMapping, buildSportLeague, buildProviderSyncRun } from '../../factories';
 import { syncedBy } from '../../support/selected-mapping';
@@ -70,8 +70,8 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
       asked.push(gameIds);
       return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });
     }),
+    runMarks: new FetchingJobRunMarks(runLedger, passThroughUnitOfWork),
     runLedger,
-    unitOfWork: passThroughUnitOfWork,
   });
   const run = (attempt = 1) => fetchThenWrite(sync.fetch({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', attempt, trigger: JobTrigger.SCHEDULE }));
   return { run, created, updates, checked, asked, interruptedRuns };

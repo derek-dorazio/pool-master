@@ -8,13 +8,13 @@
  * provider's one rate budget.
  *
  * It fetches, then writes (#3005). The fetch starts the run and reads the provider with no unit of
- * work open; the run's start, and its failure when the provider fails, each commit at once in a
- * unit of their own, so Activity shows the run while it reads. The write (the stat rows, their
+ * work open; the run's start, and its failure when the provider fails, are the run's own marks
+ * (`FetchingJobRunMarks`), each committed at once, so Activity shows the run while it reads. The write (the stat rows, their
  * scores, the findings and the run's COMPLETED) is one unit of work with the job's outcome: when it
  * fails nothing of it is kept, and the run is marked FAILED after the rollback.
  */
 
-import type { SportLeagueRepository, UnitOfWork } from '@poolmaster/shared/db';
+import type { SportLeagueRepository } from '@poolmaster/shared/db';
 import {
   syncProviderOf,
   ProviderSyncKind,
@@ -23,8 +23,7 @@ import {
   type ProviderSyncRun,
 } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../../background-jobs/background-job-runner';
-import { keepWhateverTheOutcome } from '../../../core/unit-of-work';
-import type { ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
+import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
 import type { GameBoxScoreRead, GameBoxScoreSync } from './game-box-score-sync';
 import type { GamePlayerStatWriteCounts } from './game-player-stat-writer';
 import { emptySyncWriteDiagnostics, syncChangedRows } from '../core/sync-write-diagnostics';
@@ -33,10 +32,10 @@ import type { SyncEventBoxScoresJobPayload } from './event-box-score-sync-job';
 export interface EventBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   boxScores: Pick<GameBoxScoreSync, 'read' | 'write'>;
-  /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
-  runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
-  /** For the run's own marks while the job fetches: each commits at once, apart from the job's writes. */
-  unitOfWork: Pick<UnitOfWork, 'run'>;
+  /** Starts the job's run and fails it (#2617, #1828): the run's own marks, each committed at once, apart from the job's writes. */
+  runMarks: Pick<FetchingJobRunMarks, 'start'>;
+  /** Completes the run, in the job's unit of work. */
+  runLedger: Pick<ProviderSyncRunLedger, 'completeRun'>;
 }
 
 /** Runs an event's box score sync job for its Games that are due. */
@@ -45,35 +44,32 @@ export class EventBoxScoreSync {
 
   /** The SYNC_EVENT_BOX_SCORES job's fetch: starts its run and reads the provider, writing none of the job's rows. */
   async fetch(payload: SyncEventBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
-    const { runLedger, unitOfWork } = this.options;
-    if (context.attempt > 1) await unitOfWork.run(() => runLedger.failInterruptedRunsOfJob(context.jobId));
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
 
-    const { run, startedAt } = await unitOfWork.run(() => runLedger.startRunOfJob({
+    const marked = await this.options.runMarks.start({
       providerCode: selected.providerCode,
       kind: ProviderSyncKind.BOX_SCORES,
       trigger: context.trigger,
       sportLeagueId: sportLeague.id,
       sportEventId: payload.sportEventId,
-    }, context));
-    const failRun = (error: unknown) => unitOfWork.run(() => runLedger.failRun(run, startedAt, error, { stats: {} }));
+    }, context);
 
     let read: GameBoxScoreRead;
     try {
       read = await this.options.boxScores.read(sportLeague.id, payload.sportEventId, payload.sportEventRoundMatchGameIds);
     } catch (error) {
-      await failRun(error);
+      await marked.fail(error);
       throw error;
     }
     return async () => {
       try {
-        return await this.write(read, run, startedAt);
+        return await this.write(read, marked.run, marked.startedAt);
       } catch (error) {
-        // After the job's unit of work has rolled back: the run was started before it, and still stands.
-        await keepWhateverTheOutcome(() => failRun(error));
+        // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
+        await marked.fail(error);
         throw error;
       }
     };

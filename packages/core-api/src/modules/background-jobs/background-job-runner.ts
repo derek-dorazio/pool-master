@@ -77,22 +77,29 @@ export type BackgroundJobHandlers = {
 /**
  * A job's handler. A function runs whole in the job's one unit of work, so it calls no provider. A
  * job that reads a provider is a `FetchThenWrite` (#3005): the runner runs `fetch` with no unit of
- * work open, then the write it answers in the job's unit of work, with the job's outcome.
+ * work open, then the write it answers in the job's unit of work, with the job's outcome. A job of
+ * several independent parts is `InParts`: the runner runs each part in a unit of work of its own.
+ * No handler opens a unit of work: the type says what the runner does.
  */
 export type BackgroundJobHandler<Payload> =
   | ((payload: Payload, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>)
-  | FetchThenWrite<Payload>;
+  | FetchThenWrite<Payload>
+  | InParts<Payload>;
 
 /**
  * A job in two steps (#3005, `rules/architecture-rules.md` §5 *What shares a transaction*).
  *
  * `fetch` does everything that leaves the process and writes none of the job's rows: with no unit
- * of work open a write throws, so the split is held by structure. The one thing it may record is
- * its own progress others must see at once (a sync run marked IN_PROGRESS, or FAILED when the
- * provider fails), each in a named unit of work of its own through the `UnitOfWork` port.
+ * of work open a write throws, so the split is held by structure. It reads our rows only to know
+ * what to ask, and hands the write the provider's answer and ids, never our rows. The one thing it
+ * may record is its sync run's marks (started, and failed when the provider fails), through the
+ * run's owner (`FetchingJobRunMarks`): `fetch` code holds no unit of work.
  *
- * The write it answers holds what was fetched and runs in the job's unit of work, where a call
- * that leaves the process throws: every row it writes commits with the job's outcome or not at all.
+ * The write it answers runs in the job's unit of work, where a call that leaves the process
+ * throws: every row it writes commits with the job's outcome or not at all. Anything can change
+ * between the two steps, so the write reads again, under its own locks, every row it decides on.
+ *
+ * A `fetch` that fails leaves nothing written but the run's marks, and the retry fetches again.
  */
 export interface FetchThenWrite<Payload> {
   fetch: (payload: Payload, context: BackgroundJobContext) => Promise<JobWrite>;
@@ -100,6 +107,40 @@ export interface FetchThenWrite<Payload> {
 
 /** The second step of a `FetchThenWrite` job: writes what was fetched, in the job's unit of work. */
 export type JobWrite = () => Promise<BackgroundJobAnswer>;
+
+/**
+ * A job of several independent parts (#3005): one Season of a league's events, one of the findings
+ * checks. `parts` runs with no unit of work open and writes nothing: it answers the list of parts
+ * and the closing write.
+ *
+ * The runner owns the loop. For each part in turn it runs the part's `fetch`, if it has one, with
+ * no unit of work open, then the part's write in a unit of work of its own, and renews the job's
+ * lease between parts. A part that fails is undone alone: the parts after it still run. Then the
+ * closing write runs, told which parts failed. When none did, it commits with the job's outcome.
+ * When any did, it commits alone, its answer is not kept, and the job fails with the first failed
+ * part's error, so a retry runs every part again: a part's write is safe to run twice.
+ */
+export interface InParts<Payload> {
+  parts: (payload: Payload, context: BackgroundJobContext) => Promise<JobParts>;
+}
+
+/** What an `InParts` job answers before any part runs. */
+export interface JobParts {
+  parts: readonly JobPart[];
+  /** The closing write: what the job records of the whole (its sync run's outcome), and its answer. */
+  close: (failed: readonly FailedJobPart[]) => Promise<BackgroundJobAnswer>;
+}
+
+/** One part: a write alone, for a part that asks no provider, or a fetch answering its write. */
+export type JobPart =
+  | { name: string; write: () => Promise<void>; fetch?: undefined }
+  | { name: string; fetch: () => Promise<() => Promise<void>>; write?: undefined };
+
+/** A part whose fetch or write threw, and what it threw. */
+export interface FailedJobPart {
+  name: string;
+  error: unknown;
+}
 
 /**
  * A failure no retry can fix (#1819), such as a provider whose plan refuses the league: the job is
@@ -328,7 +369,9 @@ export class BackgroundJobRunner {
       // fetches first, with no unit of work open, and its write is the step that runs in the unit.
       const write: JobWrite = typeof handler === 'function'
         ? () => handler(parsed.data, context)
-        : await this.options.starts.runJobHandler(() => handler.fetch(parsed.data, context));
+        : 'fetch' in handler
+          ? await this.options.starts.runJobHandler(() => handler.fetch(parsed.data, context))
+          : await this.runParts(await this.options.starts.runJobHandler(() => handler.parts(parsed.data, context)), context, refs);
       const run = () => this.options.starts.runJobHandler(write);
       // The jobs the answer queues and its outcome commit together: a try that lost its claim
       // queues none. Where the handler's writes share that unit of work (every job but the ones
@@ -368,8 +411,38 @@ export class BackgroundJobRunner {
         data: { ...refs, durationMs: this.now().getTime() - startedAt },
       }, 'Background job succeeded');
     } catch (err) {
+      if (err instanceof ClaimLostError) {
+        this.lostClaim(job);
+        return;
+      }
       await this.recordFailure(job, err);
     }
+  }
+
+  /**
+   * Runs an `InParts` job's parts, each fetch with no unit of work open and each write in a unit of
+   * its own, and answers the closing write for the job's unit of work. A failed part is logged and
+   * the rest still run; with any failed, the closing write commits here, alone, and the first
+   * failure is thrown, so the job fails as that error would fail it.
+   */
+  private async runParts(plan: JobParts, context: BackgroundJobContext, refs: Record<string, unknown>): Promise<JobWrite> {
+    const { unitOfWork, starts } = this.options;
+    const failed: FailedJobPart[] = [];
+    for (const [index, part] of plan.parts.entries()) {
+      // Another task holds the job now: it runs the parts, and this try stops.
+      if (index > 0 && !await context.renewLease()) throw new ClaimLostError();
+      try {
+        const write = part.fetch === undefined ? part.write : await starts.runJobHandler(part.fetch);
+        await unitOfWork.run(() => starts.runJobHandler(write));
+      } catch (error) {
+        failed.push({ name: part.name, error });
+        this.options.logger?.error({ action: 'backgroundJobs.partFailed', data: { ...refs, part: part.name }, err: error }, 'A part of a background job failed; its other parts still run');
+      }
+    }
+    const [firstFailure] = failed;
+    if (firstFailure === undefined) return () => plan.close(failed);
+    await unitOfWork.run(() => starts.runJobHandler(() => plan.close(failed)));
+    throw firstFailure.error;
   }
 
   /**

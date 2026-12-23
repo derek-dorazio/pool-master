@@ -969,14 +969,28 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A job that reads a provider fetches, then writes.** Its handler is a `FetchThenWrite`
   (`background-job-runner.ts`): the runner runs `fetch` with no unit of work open, then the write
   it answers in the job's one unit of work with the job's outcome. The two refusals above hold the
-  split: a write in the fetch throws, and a call out in the write throws. The fetch records only
-  its own progress others must see at once (its sync run started, or failed when the provider
-  fails), each in a named unit of work of its own through the `UnitOfWork` port; a write that
-  fails marks the run FAILED with `keepWhateverTheOutcome`, after the rollback. A job of several
-  parts (a league's Seasons, a remap's steps) fetches and writes each part in its own unit of
-  work, renewing its lease between them, and each part's test shows that part whole. Each split
-  job has an integration test in which the write's last statement is refused and none of its
-  rows stay.
+  split: a write in the fetch throws, and a call out in the write throws. No handler opens a unit
+  of work: the handler's type says what the runner does.
+  - **The write decides on what it reads under its own locks.** Anything can change between the
+    two steps. `fetch` reads our rows only to know what to ask the provider, and hands over the
+    provider's answer and ids, never our rows. Every row the write decides on (a standing
+    override, a status, what already exists) it reads again inside its unit, after its lock.
+  - **The run's marks are the only writes outside the unit.** A sync run's start, and its failure,
+    commit at once so Activity shows the run while the provider is read and a failed run outlives
+    the rollback of the job's writes. They sit behind the run's owner (`FetchingJobRunMarks`), so
+    `fetch` code never holds a `UnitOfWork`.
+  - A failed `fetch` leaves nothing written but the run's marks, and the retry fetches again. A
+    failed write undoes the whole unit.
+  - **A job of several independent parts is `InParts`** (a league's Seasons, the findings checks).
+    The handler answers the list of parts, each a write or a fetch answering its write, and a
+    closing write. The runner owns the loop: each part's fetch with no unit open, its write in a
+    unit of its own, the lease renewed between parts, then the closing write. A failed part is
+    undone alone and the parts after it still run; the closing write is told which failed, and the
+    job fails with the first failed part's error, so its retry runs every part again. With no
+    failure the closing write commits with the job's outcome. A parts job that outgrows its lease
+    fans out one job per part; it does not take savepoints.
+  - Each split job has an integration test in which the write's last statement is refused and none
+    of its rows stay, and one job shows a change made between the two steps being read by the write.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
   own, so no transaction runs long.
 - **A failure that keeps a record.** A write a refusal or a failure must not take with it (a
