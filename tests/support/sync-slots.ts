@@ -110,6 +110,68 @@ export async function unmappedSlotFor(
   return { definitionId, key };
 }
 
+/** A postseason round's slot definition a test asks for: its kind and, for a seated round, its bracket seats as `[seed, matchNumber, startingSideNumber]` in one league-wide seed group. */
+export interface TestRoundDefinition {
+  slotKind: 'PLAY_IN' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL';
+  /** A best-of series of this many games; by default one game. */
+  seriesGames?: number;
+  seats?: readonly (readonly [number, number, number])[];
+}
+
+/**
+ * A postseason's round slot definitions with no provider mapping row (#3290), in one competition
+ * of code `competitionCode`, each played by one Season slot in each of `seasonIds` and listed by an
+ * active contest template, with the seats a seated round has in one league-wide seed group coded
+ * `LEAGUE` and copied to each Season slot with no team, as a migration and the Season's start give
+ * a league with a bracket. Answers each round's definition key, round 1 first.
+ */
+export async function unmappedRoundSlotsFor(
+  prisma: Db & Pick<PrismaClient, 'sportLeagueCompetitionSeedGroup' | 'sportLeagueCompetitionSlotBracketSeat' | 'sportLeagueSeasonCompetitionSlotBracketSeat'>,
+  input: { sportLeagueId: string; seasonIds: readonly string[]; competitionCode: string; rounds: readonly TestRoundDefinition[] },
+): Promise<string[]> {
+  const { sportLeagueId } = input;
+  const competition = await competitionFor(prisma, { sportLeagueId, phase: 'POSTSEASON', code: input.competitionCode, orderIndex: await nextOrderIndex(prisma, sportLeagueId, 'POSTSEASON') });
+  const keys: string[] = [];
+  let seedGroupId: string | undefined;
+  for (const round of input.rounds) {
+    const { definitionId, seasonSlotIds } = await slotDefinitionFor(prisma, { sportLeagueId, seasonIds: input.seasonIds, mapping: null, competition, slotKind: round.slotKind, seriesGames: round.seriesGames });
+    const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true, sportLeagueCompetitionId: true } });
+    keys.push(definition.key);
+    if (round.seats === undefined) continue;
+    seedGroupId ??= (await prisma.sportLeagueCompetitionSeedGroup.create({
+      data: { sportLeagueId, sportLeagueCompetitionId: definition.sportLeagueCompetitionId, code: 'LEAGUE', name: 'League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
+      select: { id: true },
+    })).id;
+    const groupId = seedGroupId;
+    await prisma.sportLeagueCompetitionSlotBracketSeat.createMany({
+      data: round.seats.map(([seed, matchNumber, startingSideNumber]) => ({ sportLeagueCompetitionId: definition.sportLeagueCompetitionId, sportLeagueCompetitionSlotId: definitionId, seedGroupId: groupId, seed, matchNumber, startingSideNumber })),
+    });
+    const definitionSeats = await prisma.sportLeagueCompetitionSlotBracketSeat.findMany({ where: { sportLeagueCompetitionSlotId: definitionId }, select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } });
+    const seasonSlots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: seasonSlotIds } }, select: { id: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true } });
+    await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.createMany({
+      data: seasonSlots.flatMap((slot) => definitionSeats.map((seat) => ({
+        sportLeagueId,
+        sportLeagueCompetitionId: definition.sportLeagueCompetitionId,
+        sportLeagueCompetitionSlotId: definitionId,
+        sportLeagueSeasonCompetitionSlotId: slot.id,
+        sportLeagueSeasonId: slot.sportLeagueSeasonId,
+        sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
+        isTestData: false,
+        definitionSeatId: seat.id,
+        seedGroupId: seat.seedGroupId,
+        seed: seat.seed,
+        matchNumber: seat.matchNumber,
+        startingSideNumber: seat.startingSideNumber,
+      }))),
+    });
+  }
+  return keys;
+}
+
+function seriesOf(games: number | undefined): { seriesFormat: 'SINGLE_GAME' | 'BEST_OF'; seriesGames: number } {
+  return games === undefined || games === 1 ? { seriesFormat: 'SINGLE_GAME', seriesGames: 1 } : { seriesFormat: 'BEST_OF', seriesGames: games };
+}
+
 type SlotMappingInput =
   | { sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE' | 'CALENDAR_WEEK'; value: string | null; seasonPlace?: { seasonType: ProviderSeasonType; place: number | null } }
   /** No mapping row: the definition is not yet mapped to any provider's value. */
@@ -121,6 +183,10 @@ async function slotDefinitionFor(
     sportLeagueId: string;
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
+    /** A postseason round's kind; by default a TOURNAMENT, or a WEEK where `weekNumber` is given. */
+    slotKind?: TestRoundDefinition['slotKind'];
+    /** A best-of series of this many games; by default one game. */
+    seriesGames?: number;
     /** The competition the definition is in, when the caller made it; otherwise found by `competitionCode`. */
     competition?: TestCompetition;
   },
@@ -140,12 +206,11 @@ async function slotDefinitionFor(
       sportLeagueCompetitionId: competition.competitionId,
       // A definition key is upper-case letters, digits and underscores, never the provider's code.
       key: `SYNC_SLOT_${String(process.pid)}_${String(++definitionCount)}`,
-      ...(input.weekNumber === undefined ? { slotKind: 'TOURNAMENT' as const } : { slotKind: 'WEEK' as const, weekNumber: input.weekNumber }),
+      ...(input.weekNumber === undefined ? { slotKind: input.slotKind ?? 'TOURNAMENT' as const } : { slotKind: 'WEEK' as const, weekNumber: input.weekNumber }),
       awardsTrophy: false,
       squaresEligible: false,
       isNeutralSite: false,
-      seriesFormat: 'SINGLE_GAME',
-      seriesGames: 1,
+      ...seriesOf(input.seriesGames),
       pairing: 'FIXED',
       matchFormat,
       canEndTied: false,
@@ -191,7 +256,7 @@ async function slotDefinitionFor(
     ids.push((await prisma.sportLeagueSeasonCompetitionSlot.create({
       data: {
         sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonCompetitionId: seasonCompetitionId, sportLeagueCompetitionSlotId: definition.id,
-        seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
+        ...seriesOf(input.seriesGames), pairing: 'FIXED',
         ...(input.window && { windowStartsAt: input.window.startsAt, windowEndsAt: input.window.endsAt, windowStatus: input.window.status }),
       },
       select: { id: true },
