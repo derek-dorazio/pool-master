@@ -1,5 +1,7 @@
-# Load test data into QA (#1850): the test seeds, rolling "Test-" events made from last season's
-# with their made-up odds, tiers, prices and results, or a test slate. Real events and fields
+# Load test data (old files) into QA (#1850), until #3290 D deletes the old loader: the files that
+# are not committed document sets yet, as rolling "Test-" events made from last season's with
+# their made-up odds, tiers, prices and results, and optionally test players with contests.
+# For a league that has a committed set, use the "Load test data" workflow (load-test-data.yml). Real events and fields
 # never come from a file: the provider sync creates them. Rebuilding QA goes reset, then turn on
 # each sport league's sync (its events and fields arrive), then this run
 # (docs/SPORT-DATA-LOADING.md, "Rebuilding QA").
@@ -15,15 +17,11 @@
 # file again reports everything as a skip. The loader reads the site's environment first and
 # refuses anything but a test target.
 #
-# A test slate (test-slates/<sport league>.json) fills the field of one event already on the
-# site, named in `event`, for trying contests before the real field is out. With
-# `replace_field` it removes every field row the slate does not list rather than withdrawing
-# it; a row a contest entry has picked is withdrawn instead.
 # `all_test_data` loads every test seed in the folder in one run, in place of `file`.
 # `with_participants` also loads test players, a league per sport league, contests on its next
 # events and a submitted entry from each player. Like every load, both are safe to run again.
 # See docs/SPORT-DATA-LOADING.md.
-name: Load test data
+name: Load test data (old files, until #3290 D)
 
 on:
   workflow_dispatch:
@@ -39,14 +37,6 @@ on:
           - dry-run
           - apply
         default: dry-run
-      event:
-        description: Test slate only, the name of the event whose field it fills
-        type: string
-        default: ''
-      replace_field:
-        description: Test slate only, replace the participant field instead of filling it in
-        type: boolean
-        default: false
       all_test_data:
         description: Load every test seed (not the test slates); file is ignored
         type: boolean
@@ -65,7 +55,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: qa-seed-golf
+  # One group with "Load test data", so a run of each never writes to QA at the same time.
+  group: load-test-data
   cancel-in-progress: false
 
 jobs:
@@ -80,8 +71,6 @@ jobs:
       # Inputs go through the environment, never into the script text.
       LOAD_FILE: ${{ inputs.file }}
       LOAD_MODE: ${{ inputs.mode }}
-      LOAD_EVENT: ${{ inputs.event }}
-      LOAD_REPLACE_FIELD: ${{ inputs.replace_field }}
       LOAD_ALL_TEST_DATA: ${{ inputs.all_test_data }}
       LOAD_WITH_PARTICIPANTS: ${{ inputs.with_participants }}
       LOAD_EVENTS_PER_LEAGUE: ${{ inputs.events_per_league }}
@@ -105,8 +94,6 @@ jobs:
             args+=(--all-test-data)
           else
             args+=(--file "$LOAD_FILE")
-            if [ -n "$LOAD_EVENT" ]; then args+=(--event "$LOAD_EVENT"); fi
-            if [ "$LOAD_REPLACE_FIELD" = "true" ]; then args+=(--replace-field); fi
           fi
           if [ "$LOAD_WITH_PARTICIPANTS" = "true" ]; then args+=(--with-participants); fi
           npm run seed:golf -- "${args[@]}" 2>&1 | tee load.log

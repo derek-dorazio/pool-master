@@ -13,6 +13,10 @@ facts come from is [`SPORT-DATA-SOURCES.md`](SPORT-DATA-SOURCES.md).
 
 ## Loading test data
 
+> **Retiring.** This loader is replaced by committed document sets loaded through the `TEST_DATA`
+> provider ([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed
+> sets*), and is deleted once every file is a set. On QA, *Load test data* sends the sets, and *Load test data (old files, until #3290 D)* runs this loader.
+
 Every file in `packages/core-api/scripts/seed-golf/` is test data: last season as played, with
 made-up odds, loaded a few re-dated "Test-" events at a time. It goes in through the same admin
 API as the Manage screens, and no migration, deploy or reset loads it. Every run reads the
@@ -22,15 +26,19 @@ A league switched off for want of a feed keeps its file, and the file still load
 signs in as a root admin, who sees inactive leagues, so its events can be tried by hand while
 members never see them. The league comes back on by migration once a provider feeds it (#2072).
 
-- **QA:** *Actions → Load test data → Run workflow*, choosing the branch that has the file,
-  the `file` (a path inside `packages/core-api/scripts/seed-golf/`, default
-  `golf-2026.json`) or `all_test_data`, and the `mode`. It signs in as the E2E root admin.
-- **Locally:** with the API running, `POOLMASTER_SEED_BASE_URL=http://localhost:3000
+- **QA:** a league with a committed document set loads through *Load test data*
+  ([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed sets*).
+  A file not converted yet, and test players with contests (`with_participants`), load through
+  *Actions → Load test data (old files, until #3290 D) → Run workflow*, with the `file` (a path
+  inside `packages/core-api/scripts/seed-golf/`) or `all_test_data`, and the `mode`. It signs in
+  as the E2E root admin.
+- **Locally, until this loader is removed (#3290):** with the API running, `POOLMASTER_SEED_BASE_URL=http://localhost:3000
   POOLMASTER_SEED_ADMIN_IDENTIFIER=<root admin> POOLMASTER_SEED_ADMIN_PASSWORD=<password>
   npm run seed:golf -- --file golf-2026.json --mode apply`.
 
-**Rebuilding QA.** Reset the database, turn on each synced league's sync and let it run, then
-run *Load test data*. The sync puts the real events and fields on first, creating each feed
+**Rebuilding QA** is now [`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Rebuilding
+QA after a reset*. With this loader, locally: reset the database, turn on each synced league's
+sync and let it run, then run the loader. The sync puts the real events and fields on first, creating each feed
 participant it does not know; the load then finds those participants by their feed ids rather
 than creating a second (*Feed ids* below). Reset QA only on the owner's word.
 
@@ -214,7 +222,7 @@ pushing.
 
 ### Loading every test file, with test players
 
-Two options on *Load test data* load more than one file's events.
+Two options of the old-files workflow (locally, of `npm run seed:golf`) load more than one file's events.
 
 - **`all_test_data`** loads every test data file in the folder in one run, in place of `file`
   (the test slates are left out, since each fills one named event). A file that fails is
@@ -235,8 +243,8 @@ Two options on *Load test data* load more than one file's events.
 
 ### A few "Test-" events at a time
 
-A test seed holds a whole season or playoff as played, but a run through *Load test data*
-(one file, or `all_test_data`) loads only a few of its events, so test events stay a handful
+A test seed holds a whole season or playoff as played, but a run of the loader
+(one file, or `--all-test-data`) loads only a few of its events, so test events stay a handful
 beside the real ones and always lie just ahead (#1524). The rule is
 `selectTestSeedEvents` in `seed-golf-data.ts`:
 
@@ -299,8 +307,8 @@ for trying contests only.
 Its envelope says `testData` with `contents` `PLAYERS` and `FIELDS` and no events; any sport
 in the registry can have one.
 
-Run *Load test data* with the slate as `file` (`test-slates/pga-tour.json`) and the event's
-name in `event`. The sport league and the event must already exist; a slate never creates
+Run the loader with the slate as `--file` (`test-slates/pga-tour.json`) and the event's
+name in `--event`. The sport league and the event must already exist; a slate never creates
 either, and only touches an event that has not started. Its players join the league if they
 are new and fill the field in the file's order, at their rankings. Without `replace_field` it
 fills in like any field load: a player the slate leaves out is withdrawn. With
