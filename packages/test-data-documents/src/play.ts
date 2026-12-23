@@ -32,11 +32,14 @@ export function playedThrough(set: DocumentSet, input: { readonly through: strin
   );
 }
 
-type ProviderSlot = { readonly startsAt: string };
+type ProviderSlot = { readonly startsAt: string; readonly startsAtPrecision: 'DATE' | 'DATE_TIME' };
 
-/** The slots with each one that starts by `through` restated to start a moment ago. */
+/**
+ * The slots with each one that starts by `through` restated to start a moment ago, to the time: a
+ * feed reports a start that has happened by its time, though it listed the day alone before (#3290).
+ */
 function restatedSlots<Slot extends ProviderSlot>(slots: readonly Slot[], started: (at: string) => boolean, restated: string): Slot[] {
-  return slots.map((slot) => (started(slot.startsAt) ? { ...slot, startsAt: restated } : slot));
+  return slots.map((slot) => (started(slot.startsAt) ? { ...slot, startsAt: restated, startsAtPrecision: 'DATE_TIME' } : slot));
 }
 
 function restatedDocument(document: TestDataDocument, started: (at: string) => boolean, restated: string): TestDataDocument {
@@ -53,9 +56,9 @@ function restatedDocument(document: TestDataDocument, started: (at: string) => b
         ...(games !== undefined && {
           games: games.map((match) => ({
             ...match,
-            ...(match.scheduledAt !== null && started(match.scheduledAt.at) && { scheduledAt: { ...match.scheduledAt, at: restated } }),
+            ...(match.scheduledAt !== null && started(match.scheduledAt.at) && { scheduledAt: { ...match.scheduledAt, at: restated, precision: 'DATE_TIME' as const } }),
             // A series states each game after its first with its own start.
-            games: match.games.map((game) => (game.startsAt !== undefined && started(game.startsAt.at) ? { ...game, startsAt: { ...game.startsAt, at: restated } } : game)),
+            games: match.games.map((game) => (game.startsAt !== undefined && started(game.startsAt.at) ? { ...game, startsAt: { ...game.startsAt, at: restated, precision: 'DATE_TIME' as const } } : game)),
           })),
         }),
       },
