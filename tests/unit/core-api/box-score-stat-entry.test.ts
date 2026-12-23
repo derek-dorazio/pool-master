@@ -60,15 +60,18 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     }
     return { placed: true as const, rows: rows.filter((row) => row.participantId === input.participantId) };
   });
-  const removeAdminStat = jest.fn(async (_input: { sportLeagueId: string; game: StatGame; statRowId: string }) => undefined);
+  const emptyAdminStat = jest.fn(async (_input: { sportLeagueId: string; game: StatGame; statRowId: string }) => undefined);
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; note: string }> = [];
+  /** How many overrides each open call opened. */
+  const openCalls: number[] = [];
+  const closed: Array<{ overrideId: string; close: { reason: string; closedValue: AdminOverrideStoredValue | null } }> = [];
   const overrides = {
     lock: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : ''}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => null,
-    open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(GAME_ID, { id: `opened-${String(opened.length)}`, kind: opening.kind, ...factAt(AdminOverrideFact.GAME_PLAYER_STAT) }); },
-    closeByAdmin: async (_id: string, _close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => true,
-    openMany: async () => { throw new Error('A stat entry opens one override per stat, each with its own write'); },
-    closeManyByAdmin: async () => { throw new Error('A stat entry closes no overrides together'); },
+    open: async (): Promise<StandingAdminOverride> => { throw new Error('A stat entry opens its stats\' overrides together, in one call'); },
+    closeByAdmin: async (): Promise<boolean> => { throw new Error('A stat entry closes the overrides it replaces together, in one call'); },
+    openMany: async (openings: ReadonlyArray<(typeof opened)[number]>) => { opened.push(...openings); openCalls.push(openings.length); },
+    closeManyByAdmin: async (closes: ReadonlyArray<{ overrideId: string; close: { reason: string; closedValue: AdminOverrideStoredValue | null } }>) => { closed.push(...closes); return closes.map(({ overrideId }) => overrideId); },
     standingOverridesToWrite: async () => standing,
   };
   const service = new BoxScoreStatEntry({
@@ -84,13 +87,13 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     sportLeagues: {
       findById: async (id: string) => buildSportLeague({ id, syncProviders: boxScoreProvider === null ? [] : [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: buildProviderMapping({ providerCode: boxScoreProvider }) }] }),
     },
-    writer: { writeAdminStats, removeAdminStat },
+    writer: { writeAdminStats, emptyAdminStat },
     overrides,
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });
-  return { service, writeAdminStats, removeAdminStat, opened, steps, asked: settled.asked };
+  return { service, writeAdminStats, emptyAdminStat, opened, openCalls, closed, steps, asked: settled.asked };
 }
 
 function expectRow(row: StoredGamePlayerStatRow | undefined): StoredGamePlayerStatRow {
@@ -101,8 +104,8 @@ function expectRow(row: StoredGamePlayerStatRow | undefined): StoredGamePlayerSt
 const PLACE = { sportEventId: EVENT_ID, gameId: GAME_ID, participantId: PLAYER };
 
 describe('BoxScoreStatEntry.enter', () => {
-  it('saves corrected and new stats on a synced event as the admin\'s, opening a CORRECTION on the fed stat\'s row and a FILL on the new one, each with the admin and the note', async () => {
-    const { service, writeAdminStats, opened } = entry();
+  it('saves corrected and new stats on a synced event as the admin\'s, opening a CORRECTION on the fed stat\'s row and a FILL on the new one, each with the admin and the note, in one open call', async () => {
+    const { service, writeAdminStats, opened, openCalls } = entry();
 
     const answered = await service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }, { stat: SportStat.RECEPTIONS, value: 2 }], ADMIN);
 
@@ -111,6 +114,7 @@ describe('BoxScoreStatEntry.enter', () => {
       expect.objectContaining({ subject: { fact: AdminOverrideFact.GAME_PLAYER_STAT, subjectId: 'row-RUSHING_YARDS' }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: 'admin-1', note: NOTE }),
       expect.objectContaining({ subject: { fact: AdminOverrideFact.GAME_PLAYER_STAT, subjectId: 'row-new-RECEPTIONS' }, kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', note: NOTE }),
     ]);
+    expect(openCalls).toEqual([2]);
     expect(answered.entry).toEqual(NOTHING_SETTLED);
     expect(answered.stats).toEqual([{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 1 }, { stat: SportStat.RUSHING_YARDS, value: 121 }, { stat: SportStat.RECEPTIONS, value: 2 }].sort((a, b) => SportStatOrder.orderIndex[a.stat] - SportStatOrder.orderIndex[b.stat]));
   });
@@ -189,24 +193,24 @@ describe('BoxScoreStatEntry.writeStat, an override action\'s write of one stat',
   const STAT_PLACE = { ...PLACE, stat: SportStat.RUSHING_YARDS };
 
   it('writes a value back through the box score writer with the action\'s source', async () => {
-    const { service, writeAdminStats, removeAdminStat } = entry();
+    const { service, writeAdminStats, emptyAdminStat } = entry();
     const source: FactSource = { kind: 'ADMIN', userId: 'admin-1', note: NOTE };
 
     await service.writeStat(STAT_PLACE, 121, source);
 
     expect(writeAdminStats).toHaveBeenCalledWith(expect.objectContaining({ participantId: PLAYER, stats: [{ stat: SportStat.RUSHING_YARDS, value: 121 }], source }));
-    expect(removeAdminStat).not.toHaveBeenCalled();
+    expect(emptyAdminStat).not.toHaveBeenCalled();
   });
 
-  it('takes a removed fill\'s stat away by its stored row, and does nothing when the row is already gone', async () => {
-    const { service, removeAdminStat, writeAdminStats } = entry();
+  it('empties a removed fill\'s stat by its stored row, and does nothing for a stat not stated', async () => {
+    const { service, emptyAdminStat, writeAdminStats } = entry();
     const source: FactSource = { kind: 'ADMIN', userId: 'admin-1', note: NOTE };
 
     await service.writeStat(STAT_PLACE, null, source);
     await service.writeStat({ ...STAT_PLACE, stat: SportStat.RECEPTIONS }, null, source);
 
-    expect(removeAdminStat).toHaveBeenCalledTimes(1);
-    expect(removeAdminStat).toHaveBeenCalledWith({ sportLeagueId: LEAGUE_ID, game: GAME, statRowId: 'row-RUSHING_YARDS' });
+    expect(emptyAdminStat).toHaveBeenCalledTimes(1);
+    expect(emptyAdminStat).toHaveBeenCalledWith({ sportLeagueId: LEAGUE_ID, game: GAME, statRowId: 'row-RUSHING_YARDS' });
     expect(writeAdminStats).not.toHaveBeenCalled();
   });
 });

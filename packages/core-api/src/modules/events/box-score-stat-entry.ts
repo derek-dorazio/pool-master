@@ -50,9 +50,9 @@ export interface BoxScoreStatEntryDeps {
   stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findGameStats' | 'findLeagueParticipantIds'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
-  writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'removeAdminStat'>;
+  writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
-  entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
+  entries: Pick<AdminOverrideEntries, 'recordMany' | 'lockFor'>;
   /** What the entry's change does to a settled slot: refused in a closed year, else the Re-settle it is followed by. */
   consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'>;
   now: Clock;
@@ -95,7 +95,7 @@ export class BoxScoreStatEntry {
     for (const { stat, value } of stats) {
       const row = rowOf(stat);
       const override = row === undefined ? null : standing.find((each) => each.subjectId === row.id) ?? null;
-      // A stat can be absent: removing an override the feed holds nothing against takes it away, so no value is unstated.
+      // A stat can be unstated: removing an override the feed holds nothing against empties it, so no value is unstated.
       const decision = decideAdminEntry(GAME_PLAYER_STAT, override, row?.value ?? null, value, null);
       if (decision.refused !== null) {
         throw refusalError(decision.refused, {
@@ -109,21 +109,21 @@ export class BoxScoreStatEntry {
     }
     const prepared = await this.deps.consequences.beforeWrite([{ sportEventId, seasonSlotIds: [game.seasonSlotId], changedGames: [] }]);
     const rows = await this.write(game, participantId, stats, source);
-    const at = this.deps.now();
-    for (const { stat } of stats) {
+    // Every stat's override in one call, however many the list names: each its own override, with the one note.
+    await this.deps.entries.recordMany(lock, stats.map(({ stat }) => {
       const row = rows.find((each) => each.stat === stat);
       const decision = decisions.get(stat);
       if (row === undefined || decision === undefined) throw new Error(`Player ${participantId} has no ${stat} in Game ${gameId} after it was saved.`);
-      await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.GAME_PLAYER_STAT, subjectId: row.id }), decision, source, at);
-    }
+      return { subject: adminOverrideKeyOf({ fact: AdminOverrideFact.GAME_PLAYER_STAT, subjectId: row.id }), decision };
+    }), source, this.deps.now());
     this.deps.logger?.info({ sportEventId, gameId, participantId, stats: stats.length }, 'A root admin entered a player\'s box score stats on a real event; the feed leaves them to the admin');
     return { entry: await this.deps.consequences.afterWrite(prepared), stats: lineOf(rows) };
   }
 
   /**
    * One stat's value written by an override's action (#3284): a correction's or the feed's value
-   * written back, through the same writer. Null takes the stat away (a removed fill: the feed
-   * never sent one), with the overrides that name its row, as its key refuses the delete.
+   * written back, through the same writer. Null empties the stat (a removed fill: the feed never
+   * sent one): its row stays with the overrides that keyed it, and reads as a stat not stated.
    */
   async writeStat(place: PlayerStatPlace, value: number | null, source: FactSource): Promise<void> {
     const game = await this.requireGame(place);
@@ -132,7 +132,7 @@ export class BoxScoreStatEntry {
       return;
     }
     const row = (await this.deps.stats.findGameStats([place.gameId])).find((each) => each.participantId === place.participantId && each.stat === place.stat);
-    if (row !== undefined) await this.deps.writer.removeAdminStat({ sportLeagueId: game.sportLeagueId, game, statRowId: row.id });
+    if (row !== undefined) await this.deps.writer.emptyAdminStat({ sportLeagueId: game.sportLeagueId, game, statRowId: row.id });
   }
 
   /** The provider the event's league reads box scores from; null where none is selected, or the event is gone. */

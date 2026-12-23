@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 /**
@@ -1002,10 +1003,8 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
   });
 });
 
-/** The statements of a one-stat entry on a real event (#3284), pinned. */
-const PINNED_ONE_STAT_ENTRY = 55;
-/** The statements each further stat of an entry adds: its override's own record. */
-const PER_STAT_OVERRIDE_RECORD = 4;
+/** The statements of a stat list's entry on a real event (#3284), pinned: however many stats it names. */
+const PINNED_STAT_LIST_ENTRY = 52;
 
 describe('a player\'s box score stat a root admin enters on a real event (#3284)', () => {
   /** A real week with one Chiefs player whose first read sends 3 touchdowns and 291 yards, a root admin, and the entry and removal routes. */
@@ -1090,16 +1089,51 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
   });
 
-  it('takes a removed fill\'s stat away with its override, as the feed never sent it, leaving the player\'s other stats', async () => {
-    const { enter, remove, overrides, values } = await enteredWeek();
+  it('[late-data] empties a removed fill\'s stat and keeps its row, closing the fill as released and still read in its history, scoring the player as before the fill, and writes the feed\'s later value into the same row', async () => {
+    const { league, read, enter, remove, overrides, values } = await enteredWeek();
+    // The league's profile weights receptions, so the fill moves the player's score.
+    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
+    await read([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.PASSING_YARDS, value: 291 }]);
+    const scores = async () => (await scoreRows(league.id)).map((row) => `${row.profile.code}=${String(row.value)}`).sort();
     expect((await enter([{ stat: SportStat.RECEPTIONS, value: 2 }])).statusCode).toBe(200);
+    // 3 touchdowns at 6 and 291 yards at 1 per 10 are 47; the 2 receptions filled at 1 each make 49.
+    expect(await scores()).toEqual(['REDZONE=49']);
+    const filled = await getPrisma().sportEventRoundMatchGamePlayerStat.findFirstOrThrow({ where: { sportLeagueId: league.id, stat: SportStat.RECEPTIONS }, select: { id: true } });
     const [{ id }] = await overrides();
 
     const removed = await remove(id);
 
     expect(removed.statusCode).toBe(200);
-    expect(await values()).toEqual(['PASSING_TOUCHDOWNS=3', 'PASSING_YARDS=291']);
-    expect(await overrides()).toEqual([]);
+    expect(await values()).toEqual(['PASSING_TOUCHDOWNS=3', 'PASSING_YARDS=291', 'RECEPTIONS=null']);
+    expect(await overrides()).toEqual([expect.objectContaining({ id, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, playerStat: { stat: SportStat.RECEPTIONS } })]);
+    expect(await scores()).toEqual(['REDZONE=47']);
+
+    await read([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.PASSING_YARDS, value: 291 }, { stat: SportStat.RECEPTIONS, value: 1 }]);
+
+    await expect(getPrisma().sportEventRoundMatchGamePlayerStat.findMany({ where: { sportLeagueId: league.id, stat: SportStat.RECEPTIONS }, select: { id: true, value: true } })).resolves.toEqual([{ id: filled.id, value: 1 }]);
+    expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED })]);
+  });
+
+  it('fills an emptied stat again in the same row, and empties a corrected stat the feed stops sending once the correction is removed, as no row is', async () => {
+    const { league, read, enter, remove, overrides, values } = await enteredWeek();
+    expect((await enter([{ stat: SportStat.RECEPTIONS, value: 2 }])).statusCode).toBe(200);
+    const filled = await getPrisma().sportEventRoundMatchGamePlayerStat.findFirstOrThrow({ where: { sportLeagueId: league.id, stat: SportStat.RECEPTIONS }, select: { id: true } });
+    const [fill] = await overrides();
+    expect((await remove(fill.id)).statusCode).toBe(200);
+
+    const again = await enter([{ stat: SportStat.RECEPTIONS, value: 3 }]);
+
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ stats: [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.RECEPTIONS, value: 3 }, { stat: SportStat.PASSING_YARDS, value: 291 }] });
+    await expect(getPrisma().sportEventRoundMatchGamePlayerStat.findMany({ where: { sportLeagueId: league.id, stat: SportStat.RECEPTIONS }, select: { id: true, value: true } })).resolves.toEqual([{ id: filled.id, value: 3 }]);
+    expect((await overrides()).map((each) => each.status)).toEqual([AdminOverrideStatus.CLOSED, AdminOverrideStatus.OPEN]);
+
+    expect((await enter([{ stat: SportStat.PASSING_YARDS, value: 300 }])).statusCode).toBe(200);
+    const correction = (await overrides()).find((each) => each.playerStat?.stat === SportStat.PASSING_YARDS);
+    expect((await remove(expectDefined(correction).id)).statusCode).toBe(200);
+    await read([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }]);
+
+    expect(await values()).toEqual(['PASSING_TOUCHDOWNS=3', 'PASSING_YARDS=null', 'RECEPTIONS=3']);
   });
 
   it('refuses stats without a note, the value the player already holds, and a player with no rows in the Game who is not a side of it, writing nothing', async () => {
@@ -1119,15 +1153,28 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     expect(roster).toHaveLength(1);
   });
 
-  it('[leaves-others] PrismaGamePlayerStatRepository.removeStatRow takes one stat row and its overrides away, leaving the player\'s other stats in the Game', async () => {
+  it('[leaves-others] PrismaGamePlayerStatRepository.emptyStatValue empties one stat row and keeps it with its override, leaving the player\'s other stats in the Game', async () => {
     const { enter, overrides, values, game } = await enteredWeek();
     expect((await enter([{ stat: SportStat.RECEPTIONS, value: 2 }])).statusCode).toBe(200);
     const row = await getPrisma().sportEventRoundMatchGamePlayerStat.findFirstOrThrow({ where: { sportEventRoundMatchGameId: game.id, stat: SportStat.RECEPTIONS }, select: { id: true } });
+    const before = await overrides();
 
-    await getAppPrisma().$transaction(() => new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).removeStatRow({ sportEventRoundMatchGameId: game.id, statRowId: row.id }));
+    await getAppPrisma().$transaction(() => new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).emptyStatValue({ sportEventRoundMatchGameId: game.id, statRowId: row.id }));
 
-    expect(await values()).toEqual(['PASSING_TOUCHDOWNS=3', 'PASSING_YARDS=291']);
+    expect(await values()).toEqual(['PASSING_TOUCHDOWNS=3', 'PASSING_YARDS=291', 'RECEPTIONS=null']);
+    expect(await overrides()).toEqual(before);
+  });
+
+  it('deletes an event whose Game holds an emptied stat with its closed override, the overrides first', async () => {
+    const { enter, remove, overrides, event } = await enteredWeek();
+    expect((await enter([{ stat: SportStat.RECEPTIONS, value: 2 }])).statusCode).toBe(200);
+    const [fill] = await overrides();
+    expect((await remove(fill.id)).statusCode).toBe(200);
+
+    await integrationAdapters(getAppPrisma()).sportEvents.delete(event.id);
+
     expect(await overrides()).toEqual([]);
+    await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
   });
 
   it('deletes an event whose Game holds a stat override, its overrides first', async () => {
@@ -1140,20 +1187,20 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     await expect(getPrisma().sportEvent.findUnique({ where: { id: event.id } })).resolves.toBeNull();
   });
 
-  it('enters a list of stats in a pinned count of statements, each further stat adding only its own override\'s record', async () => {
-    const statementsOf = async (stats: SportStat[]) => {
+  it('enters a list of stats in a pinned count of statements, the same for 2 stats as for every stat the feed never sent: every stat\'s override is recorded in one call', async () => {
+    const statementsOf = async (stats: readonly SportStat[]) => {
       const { enter } = await enteredWeek();
       const { result, statements } = await recordStatements(() => enter(stats.map((stat) => ({ stat, value: 1 }))));
       expect(result.statusCode).toBe(200);
       return statements.map((statement) => statement.sql);
     };
+    const unsent = Object.values(SportStat).filter((stat) => stat !== SportStat.PASSING_TOUCHDOWNS && stat !== SportStat.PASSING_YARDS);
 
-    const one = await statementsOf([SportStat.RECEPTIONS]);
-    const three = await statementsOf([SportStat.RECEPTIONS, SportStat.RUSHING_YARDS, SportStat.RUSHING_TOUCHDOWNS]);
+    const two = await statementsOf(unsent.slice(0, 2));
+    const all = await statementsOf(unsent);
 
-    expect(one.length).toBe(PINNED_ONE_STAT_ENTRY);
-    // Each further stat records its own override, as each is its own fact; the Game's rows are written and scored once.
-    expect(three.length - one.length).toBe(2 * PER_STAT_OVERRIDE_RECORD);
-
+    expect(unsent.length).toBeGreaterThan(10);
+    expect(two.length).toBe(PINNED_STAT_LIST_ENTRY);
+    expect(all.length).toBe(two.length);
   });
 });

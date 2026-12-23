@@ -144,7 +144,7 @@ async function settledSlotOfRound(deps: AdminOverrideFactReadDeps, sportEventId:
 /** An override of one stat of a player's box score (#3284). */
 type StatWhere = AdminOverrideWhere<typeof AdminOverrideFact.GAME_PLAYER_STAT>;
 
-/** Each stat override's value: its Games' stat rows in one read; null where the player has no row of the stat (a fill removed, or not yet written). */
+/** Each stat override's value: its Games' stated stats in one read; null where the player's stat is not stated (a fill removed, or not yet written). */
 async function statValuesOf(deps: Pick<AdminOverrideFactReadDeps, 'boxScores'>, overrides: readonly StatWhere[]): Promise<Map<string, number | null>> {
   if (overrides.length === 0) return new Map();
   const rows = await deps.boxScores.findGameStats([...new Set(overrides.map(({ where }) => where.gameId))]);
@@ -655,7 +655,9 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         const [values, { match }] = await Promise.all([statValuesOf(deps, [override]), gameOf(deps, override)]);
         return { value: values.get(override.id) ?? null, settledSlot: () => settledSlotOfChange(deps, statChangeOf(override.where.sportEventId)(match), match) };
       },
-      // A removed fill takes the stat away (null): the feed never sent one.
+      // A fill creates the stat's row, through the box score writer, before its override keys it.
+      // A removed fill empties the stat (null): the row stays, as every row an override has keyed,
+      // and reads as a stat not stated.
       write: ({ where }, value, source) => deps.boxScoreStats.writeStat(where, value, source),
       // No event sync reads box scores (the sync tick reads the Games contests cover): a removed
       // correction writes the feed's value it held out now, or the box score sync's next write of the stat brings it.
