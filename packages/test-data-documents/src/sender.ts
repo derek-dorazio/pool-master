@@ -86,8 +86,13 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     else others.set(kind, selected.providerLeagueName);
   }
   const unselected = [...kinds].filter((kind) => !taken.has(kind) && !others.has(kind));
-  if (unselected.length > 0) {
-    await must(selectSyncProviders({ client, path: { sportLeagueId: league.id }, body: { providerLeagueId, syncKinds: unselected } }), `Sync ${league.name}'s ${unselected.join(', ')} from test data`);
+  // The events sync goes first and alone: a kind such as the roster is offered only once the
+  // identity mappings name the league's positions at the provider league, and those are written
+  // only for a league one of whose syncs already reads it (#3290).
+  const first = unselected.includes('EVENTS') ? ['EVENTS' as const] : unselected;
+  for (const syncKinds of [first, unselected.filter((kind) => !first.includes(kind))]) {
+    if (syncKinds.length === 0) continue;
+    await must(selectSyncProviders({ client, path: { sportLeagueId: league.id }, body: { providerLeagueId, syncKinds } }), `Sync ${league.name}'s ${syncKinds.join(', ')} from test data`);
     await must(writeSportLeagueProviderIdentityMappings({ client, path: { sportLeagueId: league.id } }), `Write ${league.name}'s identity mappings`);
   }
   const events = set.documents.find(({ document }) => document.kind === 'EVENTS')?.document as DocumentOf<'EVENTS'> | undefined;

@@ -19,7 +19,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
     createIfMissing: (provider) => {
       const existing = rows.find((row) => row.code === provider.code);
       if (existing !== undefined) return Promise.resolve(existing);
-      const made: ProviderSettings = { ...provider, id: `provider-${provider.code}`, connection: null, webhooksEnabled: false, hasPlayerStats: false, isEnabled: true, leagues: [] };
+      const made: ProviderSettings = { ...provider, id: `provider-${provider.code}`, connection: null, webhooksEnabled: false, isEnabled: true, leagues: [] };
       rows = [...rows, made];
       return Promise.resolve(made);
     },
