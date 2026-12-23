@@ -9,9 +9,10 @@ sender share it and neither can reach the database through it.
 
 | Part | What it does |
 |---|---|
-| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts` first). It names no league: every value comes from the description. A writer states every value its family's real feed states, so test data runs the fed path (stroke play: each golfer's leaderboard place). |
+| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts`; `head-to-head.ts` for two teams meeting in games: a week's slate or a bracket's matches, a series' games, shoot-outs and called-off games). It names no league: every value comes from the description. A writer states every value its family's real feed states, so test data runs the fed path (stroke play: each golfer's leaderboard place). |
 | `src/shift.ts` | Moves every instant of a document by a whole number of weeks. Which values are instants is read from the contract's schema of a load, never from a list of field names. |
 | `src/document-set.ts`, `src/read-set.ts` | A document set: a folder with a `manifest.json` (provenance, the sport league by URL segment, the provider league, the documents in load order, each SCORES document's due moment) and its documents. Any document the contract would refuse fails when the set is read. |
+| `src/set-seats.ts`, `src/seats.ts` | A set's optional `seats.json`: each seated postseason's teams by seed group and seed, or by play-in match and side, its seed groups' names and its play-in links. A game feed sends no seeds, so the sender keys them in through the root admin's seat routes, as the set-bracket-seeds skill does. |
 | `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |
 | `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates. |
 
@@ -32,7 +33,11 @@ sender share it and neither can reach the database through it.
    document as last loaded (`getNewestProviderDocument`), never from the time of the run. A day-only
    date stays at the start of its day and every game keeps its weekday; across a clock change a
    local start drifts by an hour, which test data accepts.
-5. It sends each document in order, unless:
+5. Where the set has `seats.json`, once the EVENTS (and ROSTER) documents have loaded and before
+   anything else, it seats each event's teams through the seat routes, writing only seats, names
+   and links that differ (never removing a seat), and stops, naming the event, when the event's
+   SEATS_FILLED ready check still fails: a short `seats.json` is a set to fix.
+6. It sends each document in order, unless:
    - its moment has not passed (`NOT_DUE`);
    - a later document of the same sync and event is due too, which restates all of it
      (`SUPERSEDED`): a run never sends an event's scores backwards;
