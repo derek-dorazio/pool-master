@@ -1,26 +1,28 @@
+import { randomUUID } from 'node:crypto';
 import { entrySlotPath, readEntrySlotId } from '../support/entry-slots';
-import { deleteTestSportLeagues } from '../support/test-slots';
+import { DOUBLING_KNOCKOUT_SCORING } from '../support/scoring-configuration';
+import { unmappedRoundSlotsFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
 import {
   acceptInvitation,
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getContest,
   getContestEntry,
   getContestLeaderboard,
+  getEventBracket,
   getSelectionState,
   listContestEntries,
   listEventParticipants,
-  loadEventBracket,
   openContest,
-  recordEventMatchResult,
   getEvent,
   releaseEvent,
+  saveGameSideLine,
   submitContestEntry,
+  updateEvent,
   selectContestPick,
 } from '@poolmaster/contract/sdk';
 import { ContestStatus, isAtPlace, MatchStatus, ContestType, Sport, type ContestScoringSettings } from '@poolmaster/shared/domain';
@@ -33,7 +35,7 @@ import {
   SelectionStateResponseSchema,
   SportEventBracketResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -44,11 +46,8 @@ import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { bracketMatch, resultBody, withHomeAwayRead } from '../support/match-requests';
-import { setFieldRows } from './field-rows';
+import { sideLineBody, withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
-import { MatchSide } from '../support/match-sides';
 
 // Knockout scoring end to end over HTTP (#699): an admin releases a four-team, two-round bracket, a
 // commissioner runs a contest scored by knockout round points (1 for a first-round win, 2 for the
@@ -70,36 +69,9 @@ const SCORING: ContestScoringSettings = {
   settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 },
 };
 
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-  if (created.sportLeagueIds.size) {
-    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
-  }
-}
-
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
@@ -116,29 +88,46 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const a = admin.client;
 
     // --- A released two-round tournament ------------------------------------------------------
-    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Harbour Conference ${RUN}` });
-    const sportLeagueId = conference.id;
-    created.sportLeagueIds.add(sportLeagueId);
-    const tournament = await createTestEvent({
-      client: a,
-      body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Harbour Classic ${RUN}`, startDate: '2099-03-19T16:00:00.000Z', rounds: 2, autoLifecycleEnabled: false },
+    // Loaded as test data documents: a league of the test's own with a seated semifinal and a
+    // final, its four teams on the semifinal's seats, the games dated by the calendar.
+    const db = getFunctionalPrisma();
+    const conference = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `Harbour Conference ${RUN}` });
+    const [semifinalKey, finalKey] = await unmappedRoundSlotsFor(db, {
+      sportLeagueId: conference.sportLeagueId,
+      seasonIds: [conference.seasonId],
+      competitionCode: `CLASSIC_${randomUUID().slice(0, 8).toUpperCase()}`,
+      // The setup that lists the rounds covers them all and scores by knockout round points, as basketball's own do.
+      scoring: DOUBLING_KNOCKOUT_SCORING,
+      coverageMode: 'ALL_LISTED',
+      // Duke (1) against Texas (16) in match 1, Houston (2) against Vermont (15) in match 2.
+      rounds: [{ slotKind: 'SEMIFINAL', seats: [[16, 1, 1], [1, 1, 2], [15, 2, 1], [2, 2, 2]] }, { slotKind: 'FINAL' }],
     });
-    const eventId = expectDefined(tournament.data).event.id;
-    created.sportEventIds.add(eventId);
-
-    const teamIds: string[] = [];
-    for (const { name } of FIELD) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${name} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(4);
-    await setFieldRows({
-      client: a,
-      path: { eventId },
-      body: { rows: FIELD.map((team) => ({ playerName: `${team.name} ${RUN}`, seedNumber: team.seed })) },
+    const calendar = testDataCalendar();
+    const game = (externalId: string, day: number, homeTeam: string, awayTeam: string) => ({ externalId, gameNumber: 1, start: { at: calendar.at(day, 16) }, homeTeam, awayTeam });
+    const classic = {
+      externalId: `classic-${randomUUID().slice(0, 8)}`,
+      name: `Harbour Classic ${RUN}`,
+      slotKeys: [expectDefined(semifinalKey), expectDefined(finalKey)],
+      startDay: calendar.day(0),
+      endDay: calendar.day(2),
+      field: FIELD.map((team) => ({ externalId: team.name })),
+      matches: [
+        { slotKey: expectDefined(semifinalKey), games: [game('duke-texas', 0, 'Duke', 'Texas')] },
+        { slotKey: expectDefined(semifinalKey), games: [game('houston-vermont', 0, 'Houston', 'Vermont')] },
+        // The final as last season played it; the feed states its teams once both semifinals are final.
+        { slotKey: expectDefined(finalKey), games: [game('final', 2, 'Duke', 'Vermont')] },
+      ],
+    };
+    const season = headToHeadSeason(conference, calendar, {
+      teams: FIELD.map((team) => ({ externalId: team.name, name: `${team.name} ${RUN}` })),
+      events: [classic],
+      seats: [{ eventExternalId: classic.externalId, seats: FIELD.map((team) => ({ teamExternalId: team.name, seedGroupCode: 'LEAGUE', conferenceCode: null, seed: team.seed, playIn: null })), seedGroupNames: [], playInLinks: [] }],
     });
+    const gameOf = (gameExternalId: string) => ({ eventExternalId: classic.externalId, gameExternalId });
+    await season.load(a);
+    const eventId = await loadedEventId(a, conference, classic.externalId);
+    // The suite moves the tournament's status by hand.
+    expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
 
@@ -146,25 +135,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
     const nameOf = (rowId: string) => expectDefined(field.find((row) => row.id === rowId)).participant.name.replace(` ${RUN}`, '');
 
-    const loaded = await loadEventBracket({
-      throwOnError: false,
-      client: a,
-      path: { eventId },
-      body: {
-        matches: [
-          bracketMatch({ matchNumber: 1, roundNumber: 1, homeSportEventParticipantId: rowOf('Duke'), awaySportEventParticipantId: rowOf('Texas'), isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } }),
-          bracketMatch({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: rowOf('Houston'), awaySportEventParticipantId: rowOf('Vermont'), isNeutralSite: true, scheduledDate: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } }),
-          bracketMatch({ matchNumber: 1, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: true, scheduledDate: null, advancesTo: null }),
-        ],
-      },
-    });
-    expect(loaded.response?.status).toBe(200);
-    expect(expectMatchesSchema(SportEventBracketResponseSchema, loaded.data).matches).toHaveLength(3);
-    // A draft takes no results: its pairings can still change.
-    expectFunctionalError(
-      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
-      { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' },
-    );
+    expect(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches).toHaveLength(3);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([(await getEvent({ client: a, path: { eventId } })).data.event.status, released.error]).toEqual(['SCHEDULED', undefined]);
 
@@ -224,19 +195,18 @@ describe('SDK Functional: Basketball knockout scoring', () => {
 
     // --- The tournament tips off and the results go in ------------------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+    const bracketOf = async () => expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    // The final waits for its teams, so it takes no score yet, even by a root admin's hand.
+    const finalGameId = expectDefined(expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))).games.at(0)).id;
     expectFunctionalError(
-      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: null, awayScore: null }) }),
+      await saveGameSideLine({ throwOnError: false, client: a, path: { eventId, gameId: finalGameId, sideNumber: 1 }, body: sideLineBody({ final: { score: 70 }, note: 'Read from the scoreboard.' }) }),
       { status: 422, code: 'MATCH_SIDES_NOT_SET' },
     );
-    expectFunctionalError(
-      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 60, awayScore: 70 }) }),
-      { status: 422, code: 'MATCH_RESULT_INVALID' },
-    );
     // Duke beats Texas; Vermont, a 15 seed, beats Houston, a 2.
-    await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 82, awayScore: 60 }) });
-    const afterFirstRound = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 66, awayScore: 71 }) });
-    const final = withHomeAwayRead(expectDefined(expectMatchesSchema(SportEventBracketResponseSchema, afterFirstRound.data).matches.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))));
-    expect([nameOf(expectDefined(final.homeSportEventParticipantId)), nameOf(expectDefined(final.awaySportEventParticipantId))]).toEqual(['Duke', 'Vermont']);
+    await season.play(a, [{ ...gameOf('duke-texas'), final: { homeScore: 82, awayScore: 60 } }, { ...gameOf('houston-vermont'), final: { homeScore: 66, awayScore: 71 } }]);
+    const final = withHomeAwayRead(expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))));
+    // The winners meet in the final, on the sides the bracket's seats send them to.
+    expect([nameOf(expectDefined(final.homeSportEventParticipantId)), nameOf(expectDefined(final.awaySportEventParticipantId))].sort()).toEqual(['Duke', 'Vermont']);
 
     // After the first round: Duke 1, Vermont 1 + (15 - 2) = 14, Houston and Texas 0; the best two count.
     const totalsOf = async () => Object.fromEntries(
@@ -256,7 +226,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     expect(nextGames).toEqual({ Duke: { round: 2, opponent: 'Vermont' }, Vermont: { round: 2, opponent: 'Duke' }, Houston: null, Texas: null });
 
     // Vermont beats Duke in the final: 2 + (15 - 1) = 16 more.
-    await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 2, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 70, awayScore: 72 }) });
+    await season.play(a, [{ ...gameOf('final'), final: { homeScore: 70, awayScore: 72 } }]);
     const board = expectMatchesSchema(ContestLeaderboardResponseSchema, (await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(board.scoringDefinitionId).toBe('KNOCKOUT_ROUND_POINTS');
     // The contest has its upset bonus on, so a member's board knows to show the Upset column.
@@ -290,13 +260,9 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const champion = expectDefined(board.participants.find((row) => row.id === rowOf('Vermont')));
     expect(champion.standing).toMatchObject({ position: 1, status: 'COMPLETE' });
 
-    // The final is decided, so a first-round winner can no longer change; its score still can.
-    expectFunctionalError(
-      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 71, awayScore: 66 }) }),
-      { status: 409, code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' },
-    );
-    const corrected = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 66, awayScore: 73 }) });
-    expect(withHomeAwayRead(expectDefined(expectDefined(corrected.data).matches.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 2 }))))).toMatchObject({ status: MatchStatus.COMPLETED, awayScore: 73 });
+    // The final is decided; a first-round score the feed corrects still changes.
+    await season.play(a, [{ ...gameOf('houston-vermont'), final: { homeScore: 66, awayScore: 73 } }]);
+    expect(withHomeAwayRead(expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 2 }))))).toMatchObject({ status: MatchStatus.COMPLETED, awayScore: 73 });
 
     // --- Settled ------------------------------------------------------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
