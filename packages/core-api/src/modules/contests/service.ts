@@ -335,8 +335,8 @@ export class ContestService {
     this.leaderboards = new LeaderboardCache({
       store: deps.leaderboardStore,
       readKeys: leaderboardKeysOf(deps.contests),
-      // Boards one getMany computes share reads batched across them (#1315), as a cup's projection does.
-      compute: (subject, batch) => batch.computeBoardOf(subject),
+      // Boards one getMany computes share reads batched across them (#1315), as a cup's projection does; a get reads its own.
+      compute: (subject, batch) => (batch ?? this).computeBoardOf(subject),
       newBatch: () => new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now }),
       validUntilOf: (computed) => computed.validUntil,
       sizeOf: (computed) => liveBoardRowsOf(computed.stored.board).length,
@@ -741,7 +741,7 @@ export class ContestService {
    */
   private async placesOfEntries(contests: readonly Contest[], entryIds: ReadonlySet<string>): Promise<ContestEntryPlaceDto[]> {
     if (contests.length === 0) return [];
-    const boards = await this.liveBoardsOf(contests.map((contest) => contest.id), { picksHidden: 'debug' });
+    const boards = await this.liveBoardsOf(contests, { picksHidden: 'debug' });
     return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition, isOut }) => (
       position === null || displayPosition === null || !entryIds.has(entryId) ? [] : [{ entryId, position, tied, displayPosition, isOut }]
     )));
@@ -754,13 +754,11 @@ export class ContestService {
    * picks are revealed. A board that cannot be shown for another reason is logged and has no rows,
    * so one broken contest leaves the rest listed; any other failure fails the read.
    */
-  private async liveBoardsOf(contestIds: readonly string[], options: { picksHidden: 'debug' }): Promise<LiveBoard[]> {
-    const contests = new Map((await this.deps.contests.findByIds(contestIds)).map((contest) => [contest.id, contest]));
-    const subjects = contestIds.flatMap((contestId): BoardSubject[] => {
-      const contest = contests.get(contestId);
-      if (contest === undefined) throw new ContestNotFoundError(contestId);
+  private async liveBoardsOf(contests: readonly Pick<Contest, 'id' | 'contestType'>[], options: { picksHidden: 'debug' }): Promise<LiveBoard[]> {
+    const contestIds = contests.map((contest) => contest.id);
+    const subjects = contests.flatMap((contest): BoardSubject[] => {
       const kind = leaderboardKindOf(contest);
-      return kind === null ? [] : [{ contestId, kind, shownSlot: DEFAULT_BOARD }];
+      return kind === null ? [] : [{ contestId: contest.id, kind, shownSlot: DEFAULT_BOARD }];
     });
     const outcomes = await this.leaderboards.getMany(subjects);
     return contestIds.map((contestId) => {
@@ -1221,7 +1219,12 @@ export class ContestService {
    * (#3114).
    */
   async livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>> {
-    const boards = await this.liveBoardsOf(contestIds, { picksHidden: 'debug' });
+    const contests = new Map((await this.deps.contests.findByIds(contestIds)).map((contest) => [contest.id, contest]));
+    const boards = await this.liveBoardsOf(contestIds.map((contestId) => {
+      const contest = contests.get(contestId);
+      if (contest === undefined) throw new ContestNotFoundError(contestId);
+      return contest;
+    }), { picksHidden: 'debug' });
     return new Map(boards.map((board) => [board.contestId, positionsOn(board)]));
   }
 

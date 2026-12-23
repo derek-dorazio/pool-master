@@ -1,4 +1,4 @@
-import { asTestLaidJob, viaJobHandler, calledVia } from '../../support/in-memory-background-jobs';
+import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
@@ -58,7 +58,7 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
-import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
+import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -2327,12 +2327,12 @@ describe('ContestEntrySlotStandingRepository', () => {
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 7,
     };
-    const rebuild = asTestLaidJob(() => rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id));
+    const rebuild = eventLiveStandingsJob(event.id, TEST_JOB_START);
     const rebuilds = () => prisma.backgroundJob.findMany({ where: { dedupeKey: rebuild.dedupeKey } });
 
     await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
     const [written] = await rebuilds();
-    expect(written).toMatchObject({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: LeaderboardRebuildSubject.EVENT, id: event.id } });
+    expect(written).toMatchObject({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: event.id } });
     await expect(prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id } })).resolves.toBe(1);
 
     await prisma.backgroundJob.deleteMany({ where: { dedupeKey: rebuild.dedupeKey } });

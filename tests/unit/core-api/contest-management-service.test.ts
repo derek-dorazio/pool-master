@@ -5,7 +5,6 @@ import { LeagueStatus,
   ContestOpening,
   ContestOpeningReason,
   type ContestCoveredSlot,
-  BackgroundJobType,
   ContestStatus,
   type ContestRules,
   type ContestScoring,
@@ -939,9 +938,9 @@ describe('ContestManagementService', () => {
         openedAt: CONTEST_MANAGEMENT_TEST_NOW,
         nextReminderAt: CONTEST_MANAGEMENT_TEST_NOW,
       }));
-      // The move carries only its boards' rebuild (#1973): the new contest email is told apart.
+      // The move carries no job (#1973, #3114): the new contest email is told apart, and a read computes its board.
       const jobsOf = expectDefined(jest.mocked(contestCoreRepo.moveStatus).mock.calls[0]?.[1].jobs);
-      expect(jobsOf(['contest-1']).map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS]);
+      expect(jobsOf(['contest-1'])).toEqual([]);
       expect(opened.status).toBe(ContestStatus.OPEN);
     });
 

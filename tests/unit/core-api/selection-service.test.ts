@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -16,7 +16,7 @@ import type { ContestEntryPickRepository, ContestEntryPickWithParticipant } from
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
-import { commissionerStart, inMemoryBackgroundJobs, testCurrentJobStart, SYSTEM_START, calledVia, viaCommissioner, viaMemberRequest } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaCommissioner, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { dealRandomDraw } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -1368,7 +1368,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       drawnByUserId: 'user-commissioner',
       sportEventId: EVENT_ID,
       entries: expected.entries,
-      jobs: [contestRebuildJob(CONTEST_ID, commissionerStart('user-commissioner'))],
+      jobs: [],
     });
     const dealt = expected.entries.flatMap((drawn) => drawn.sportEventParticipantIds);
     expect(dealt).toHaveLength(4);
@@ -1847,31 +1847,19 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   });
 });
 
-/** A contest's leaderboard rebuild, as the domain event map names it for an entry's status move. */
-const contestRebuildJob = (contestId: string, start: JobStart) => ({
-  type: BackgroundJobType.REBUILD_LEADERBOARDS,
-  payload: { subject: 'CONTEST', id: contestId },
-  dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
-  runAt: undefined,
-  start,
-  subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
-});
-
-describe('SelectionService — what follows an entry that moves status, from the domain event map (#1969)', () => {
+describe('SelectionService — what follows an entry that moves status, from the domain event map (#1969, #3114)', () => {
   const COMPLETE = [pick('pick-a', 'p-a', 'sep-a'), pick('pick-d', 'p-d', 'sep-d')];
   const ONE_PER_TIER = { rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } };
   const submit = { contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID };
 
-  it('writes the contest\'s leaderboard rebuild with a submitted lineup and wakes the runner once, and writes none when a submit repeats', async () => {
+  it('writes no job and wakes nothing with a submitted lineup, since a read computes the contest\'s board (#3114)', async () => {
     const { service, writtenJobs, wakes } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
 
     await service.submitEntry(submit);
-    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, SYSTEM_START)]);
-    expect(wakes).toHaveBeenCalledTimes(1);
-
     await service.submitEntry(submit);
-    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, SYSTEM_START)]);
-    expect(wakes).toHaveBeenCalledTimes(1);
+
+    expect(writtenJobs).toEqual([]);
+    expect(wakes).not.toHaveBeenCalled();
   });
 
   it('writes no rebuild and wakes nothing for a submit the lineup refuses', async () => {
@@ -1883,7 +1871,7 @@ describe('SelectionService — what follows an entry that moves status, from the
     expect(wakes).not.toHaveBeenCalled();
   });
 
-  it('writes the contest\'s leaderboard rebuild with a pick change that sends a submitted lineup back to draft, and none with one that keeps it submitted', async () => {
+  it('writes no job with a pick change that sends a submitted lineup back to draft, nor with one that keeps it submitted (#3114)', async () => {
     const kept = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
     await kept.service.selectPick(pickChange({ sportEventParticipantId: 'sep-c' }));
     expect(kept.writtenJobs).toEqual([]);
@@ -1891,11 +1879,11 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     const reopened = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
     await reopened.service.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
-    expect(reopened.writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, SYSTEM_START)]);
-    expect(reopened.wakes).toHaveBeenCalledTimes(1);
+    expect(reopened.writtenJobs).toEqual([]);
+    expect(reopened.wakes).not.toHaveBeenCalled();
   });
 
-  it('writes the contest\'s leaderboard rebuild with a random draw, which submits every entry, and wakes the runner once', async () => {
+  it('writes no job with a random draw, which submits every entry, and wakes nothing (#3114)', async () => {
     const { service, writtenJobs, wakes } = setup({
       contest: { contestType: ContestType.RANDOM_DRAW },
       configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
@@ -1904,8 +1892,8 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     await service.runDraw({ contestId: CONTEST_ID, actorUserId: 'user-commissioner' });
 
-    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, commissionerStart('user-commissioner'))]);
-    expect(wakes).toHaveBeenCalledTimes(1);
+    expect(writtenJobs).toEqual([]);
+    expect(wakes).not.toHaveBeenCalled();
   });
 });
 

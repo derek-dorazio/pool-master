@@ -321,7 +321,6 @@ export function integrationContestService(prisma: PrismaClient = getAppPrisma(),
     fieldCache: integrationEventFieldCache,
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
-    leaderboardRebuildJobs: integrationBackgroundJobs(prisma).queue,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });

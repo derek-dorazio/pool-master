@@ -60,7 +60,7 @@ function setup(options: { maxBoards?: number; maxStaleMs?: number; store?: InMem
   let nowMs = T0.getTime();
   const keys = new Map<string, LeaderboardKey>();
   const rows = new Map<string, string[]>();
-  const calls = { keyReads: 0, computes: [] as string[], batches: [] as number[] };
+  const calls = { keyReads: 0, computes: [] as string[], batches: [] as (number | null)[] };
   let batches = 0;
   const lines: LogLine[] = [];
   const log = (level: LogLine['level']) => (line: unknown) => {
@@ -135,7 +135,7 @@ describe('LeaderboardCache', () => {
 
     expect(first.board).toEqual({ rows: ['ann', 'bob'] });
     expect(second).toEqual(first);
-    expect(calls).toEqual({ keyReads: 2, computes: ['contest-1'], batches: [1] });
+    expect(calls).toEqual({ keyReads: 2, computes: ['contest-1'], batches: [null] });
   });
 
   it('never sends a kept board once its validUntil has passed: the read waits for a new board, under a new ETag though the key is the same (#3114)', async () => {
@@ -155,16 +155,19 @@ describe('LeaderboardCache', () => {
     expect(after.etag).not.toBe(before.etag);
   });
 
-  it('hands every board one getMany computes the same batch, and each get a batch of its own (#3114)', async () => {
+  it('hands every board one getMany computes the same batch, a later getMany another, and a get none, since it computes one board (#3114)', async () => {
     const { cache, calls, set } = setup();
     set('contest-1', { structural: 's1', results: 'r1' }, ['ann']);
     set('contest-2', { structural: 's1', results: 'r1' }, ['bob']);
     set('contest-3', { structural: 's1', results: 'r1' }, ['cy']);
 
+    set('contest-4', { structural: 's1', results: 'r1' }, ['dee']);
+
     await cache.getMany([subjectOf('contest-1'), subjectOf('contest-2')]);
     await cache.get(subjectOf('contest-3'));
+    await cache.getMany([subjectOf('contest-4')]);
 
-    expect(calls.batches).toEqual([1, 1, 2]);
+    expect(calls.batches).toEqual([1, 1, null, 2]);
   });
 
   it('shares one computation between readers asking for the same key at once', async () => {
@@ -363,8 +366,8 @@ describe('LeaderboardCache', () => {
   it('does not replace a kept board with one whose computation began earlier', async () => {
     const store = new InMemoryLeaderboardStore<Board>(10);
     const key = { structural: 's1', results: 'r2' };
-    const newer = { key, etag: 'newer', computedAt: new Date(T0.getTime() + 1_000), currentAt: T0, board: { rows: ['new'] } };
-    const older = { key: { structural: 's1', results: 'r1' }, etag: 'older', computedAt: T0, currentAt: T0, board: { rows: ['old'] } };
+    const newer = { key, etag: 'newer', computedAt: new Date(T0.getTime() + 1_000), currentAt: T0, validUntil: null, board: { rows: ['new'] } };
+    const older = { key: { structural: 's1', results: 'r1' }, etag: 'older', computedAt: T0, currentAt: T0, validUntil: null, board: { rows: ['old'] } };
 
     await store.keep(CONTEST, newer);
     await store.keep(CONTEST, older);
@@ -374,7 +377,7 @@ describe('LeaderboardCache', () => {
 
   it('leaves a board\'s last-current moment alone when the confirmation names another board', async () => {
     const store = new InMemoryLeaderboardStore<Board>(10);
-    const kept = { key: { structural: 's1', results: 'r1' }, etag: 'kept', computedAt: T0, currentAt: T0, board: { rows: [] } };
+    const kept = { key: { structural: 's1', results: 'r1' }, etag: 'kept', computedAt: T0, currentAt: T0, validUntil: null, board: { rows: [] } };
     await store.keep(CONTEST, kept);
     const later = new Date(T0.getTime() + 5_000);
 

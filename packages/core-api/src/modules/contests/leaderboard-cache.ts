@@ -183,11 +183,11 @@ export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board, Batch
   readKeys(subjects: readonly Subject[]): Promise<Map<Subject, LeaderboardKey>>;
   /**
    * The subject's board from the rows as they stand. Everything it uses is read here, after the
-   * key. `batch` is the one `newBatch` gave the get or getMany that asked, so boards computed
-   * together can share their reads.
+   * key. `batch` is the one `newBatch` gave the getMany that asked, so boards computed together
+   * can share their reads; null for a get, which computes one board on its own.
    */
-  compute(subject: Subject, batch: Batch): Promise<Board>;
-  /** What the boards one get or getMany computes share (batched reads); none when absent. */
+  compute(subject: Subject, batch: Batch | null): Promise<Board>;
+  /** What the boards one getMany computes share (batched reads); none when absent. */
   newBatch?: () => Batch;
   /** When time alone changes the board (#3114): a kept board is not sent from then on. Null when never. */
   validUntilOf(board: Board): Date | null;
@@ -214,11 +214,11 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   /** The subject's board: kept when its key is unchanged, else as the file comment says. */
   async get(subject: Subject): Promise<CachedLeaderboard<Board>> {
     const keys = await this.keysOf([subject]);
-    return this.boardFor(subject, keyIn(keys, subject), this.newBatch());
+    return this.boardFor(subject, keyIn(keys, subject), null);
   }
 
-  private newBatch(): Batch {
-    return this.deps.newBatch?.() as Batch;
+  private newBatch(): Batch | null {
+    return this.deps.newBatch?.() ?? null;
   }
 
   /**
@@ -241,7 +241,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
     return outsideReadMemo(() => this.deps.readKeys(subjects));
   }
 
-  private async boardFor(subject: Subject, key: LeaderboardKey, batch: Batch): Promise<CachedLeaderboard<Board>> {
+  private async boardFor(subject: Subject, key: LeaderboardKey, batch: Batch | null): Promise<CachedLeaderboard<Board>> {
     // A unit of work sees its own uncommitted rows, which no other reader may be handed.
     if (inUnitOfWork()) return answerOf(await this.computeBoard(subject, key, batch, ComputedFor.READ));
 
@@ -263,12 +263,12 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   }
 
   /** Starts the new board's computation without waiting for it; its failure is logged where it is computed. */
-  private computeBehind(subject: Subject, key: LeaderboardKey, batch: Batch): void {
+  private computeBehind(subject: Subject, key: LeaderboardKey, batch: Batch | null): void {
     outsideRequest(() => this.computeShared(subject, key, batch, ComputedFor.BACKGROUND)).catch(() => undefined);
   }
 
   /** The computation of `subject`'s board under `key` that is under way, else a new one, kept when it lands. */
-  private computeShared(subject: Subject, key: LeaderboardKey, batch: Batch, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
+  private computeShared(subject: Subject, key: LeaderboardKey, batch: Batch | null, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
     const flight = JSON.stringify([placeOf(subject), key.structural, key.results]);
     const underWay = this.inFlight.get(flight);
     if (underWay !== undefined) return underWay;
@@ -287,7 +287,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   }
 
   /** Computes the board, logging the contest, kind, milliseconds, statements and size (#3089 §4). */
-  private computeBoard(subject: Subject, key: LeaderboardKey, batch: Batch, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
+  private computeBoard(subject: Subject, key: LeaderboardKey, batch: Batch | null, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
     const computedAt = this.deps.now();
     const startedAt = performance.now();
     return countingQueriesOf(async (usage) => {

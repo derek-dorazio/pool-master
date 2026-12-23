@@ -39,7 +39,6 @@ import {
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
 import {
@@ -64,7 +63,6 @@ import { newScoringConfigurationId, newScoringConfigurationIds, templateScoringC
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
-import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
 
 // No mocks.
@@ -211,9 +209,9 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
 /**
  * The time a case seeded by `seedMyLiveEntries` may take. Its seed is most of it: 22 live contests
  * over 44 events of their own, each with tiers, entries, picks and frozen standings, and 22 boards
- * built through the leaderboard route for 'stored' and 'stale'. Measured: about 7 s a case locally
+ * built through the leaderboard route for 'kept' and 'late'. Measured: about 7 s a case locally
  * (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
- * one 'stale' run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
+ * one such run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
  * own, so a read per event still shows as growth. 90 s is about 12 times the local time, three
  * times what the shard that timed out needed.
  */
@@ -223,11 +221,11 @@ const LIVE_ENTRIES_CASE_TIMEOUT_MS = 90_000;
  * A league whose commissioner's team has a submitted entry in each of `contests` ACTIVE golf
  * contests, each over a major of its own that is played, its standings frozen, and one under way,
  * with a rival team's entry beside it, so every contest's leaderboard ranks the viewer's entry.
- * With `boards` 'stored', each contest's leaderboard has been read once, so its board is stored;
- * with 'stale', that stored board is then stale, as every one is after a deploy that bumps the
- * board format (#1788); with 'computed', none is stored.
+ * With `boards` 'kept', each contest's leaderboard has been read once, so this task keeps its board
+ * (#3114); with 'late', the events' results have moved since, so each kept board is late and is
+ * computed again in the background; with 'computed', none is kept.
  */
-async function seedMyLiveEntries({ contests, boards }: { contests: number; boards: 'computed' | 'stored' | 'stale' }) {
+async function seedMyLiveEntries({ contests, boards }: { contests: number; boards: 'computed' | 'kept' | 'late' }) {
   const prisma = getPrisma();
   const seeded = await seedMyEntries({ contests: 0, events: 0 });
   const mySquad = await prisma.squad.findFirstOrThrow({ where: { leagueId: seeded.league.id } });
@@ -283,8 +281,9 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
   if (boards !== 'computed') {
     for (const contestId of contestIds) await get(`/api/v1/contests/${contestId}/leaderboard`, seeded.viewer);
   }
-  if (boards === 'stale') {
-    await boardsStoredByAnEarlierDeploy(prisma, contestIds, { boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });
+  if (boards === 'late') {
+    // As a score write moves them (#3113): every covered event's results have a new version.
+    await prisma.sportEvent.updateMany({ where: { slots: { some: { seasonSlot: { contestSlots: { some: { contestId: { in: contestIds } } } } } } }, data: { resultsVersion: { increment: 1 } } });
   }
   return seeded;
 }
@@ -685,19 +684,19 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
-  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards stored (#1565)", async () => {
+  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards kept (#1565, #3114)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (contests) => seedMyLiveEntries({ contests, boards: 'stored' }),
+      seed: (contests) => seedMyLiveEntries({ contests, boards: 'kept' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
-  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their stored boards stale, asking for every rebuild in one write (#1788)", async () => {
+  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their kept boards late, each computed again in the background (#3114)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (contests) => seedMyLiveEntries({ contests, boards: 'stale' }),
+      seed: (contests) => seedMyLiveEntries({ contests, boards: 'late' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
     });

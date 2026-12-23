@@ -29,7 +29,6 @@ import {
   ContestOperationError,
   ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
-import { LEADERBOARD_BOARD_FORMAT, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import {
   EIGHT_SEEDS,
   eightTeamBracket,
@@ -37,16 +36,13 @@ import {
   type GameResult,
 } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
-import { placeOnStoredBoard, storeUnderOlderBoardFormat, type InMemoryLeaderboardSnapshots } from '../../support/in-memory-leaderboard-snapshots';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { TEST_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
-import { fakeLogger } from '../../support/fake-logger';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
-import { buildPickEmLeaderboard } from '../../factories';
 import { MatchSide } from '../../support/match-sides';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
@@ -480,179 +476,6 @@ describe('ContestService.getBracketLeaderboard', () => {
   });
 });
 
-describe('Stored bracket leaderboards (#1435)', () => {
-  it('rebuilds nothing, and reads no contest, when no board of the changed contests or events is stored', async () => {
-    const context = setup();
-    const findByIds = jest.spyOn(context.deps.contests, 'findByIds');
-
-    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(0);
-    expect(findByIds).not.toHaveBeenCalled();
-  });
-
-  it('skips a stored board whose contest is gone, counting it as unchanged', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    context.world.contests.delete(context.contest.id);
-
-    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [], contestIds: [context.contest.id] })).resolves.toBe(0);
-    expect(context.world.leaderboardSnapshots.rows.size).toBe(1);
-  });
-
-  it('skips a stored board of a contest that keeps no leaderboard (a squares grid), counting it as unchanged', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.SQUARES });
-
-    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [], contestIds: [context.contest.id] })).resolves.toBe(0);
-    expect(context.world.leaderboardSnapshots.rows.size).toBe(1);
-  });
-
-  it('drops a stored board that can no longer be shown, so the next read answers why, and counts it', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    // The event moved back before its start: its picks are hidden again.
-    context.setNow(BEFORE_START);
-
-    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(1);
-    expect(context.world.leaderboardSnapshots.rows.size).toBe(0);
-  });
-
-  it('drops every stored board that can no longer be shown in one delete, however many there are, and counts each', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    const slotKey = { contestId: context.contest.id, contestSeasonSlotId: 'a covered slot' };
-    const defaultKey = { contestId: context.contest.id, contestSeasonSlotId: null };
-    jest.spyOn(context.deps.leaderboardSnapshots, 'findKeysByContestsOrEvents').mockResolvedValue([defaultKey, slotKey]);
-    const deleteAll = jest.spyOn(context.deps.leaderboardSnapshots, 'deleteAll');
-    context.setNow(BEFORE_START);
-
-    await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).resolves.toBe(2);
-    expect(deleteAll.mock.calls).toEqual([[[defaultKey, slotKey]]]);
-  });
-
-  it('fails the rebuild when a board\'s write fails for another reason, so its job is tried again, and keeps the stored board (#3069)', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    const service = calledVia(new ContestService({ ...context.deps, logger: fakeLogger() }), viaMemberRequest);
-    jest.spyOn(context.deps.leaderboardSnapshots, 'save').mockRejectedValue(new Error('connection reset'));
-    context.setNow(new Date(DURING.getTime() + 60_000));
-
-    await expect(service.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] })).rejects.toThrow('connection reset');
-    expect(context.world.leaderboardSnapshots.rows.size).toBe(1);
-  });
-
-  it('computes the board once for two viewers asking together, and both read the one stored version', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    const save = jest.spyOn(context.deps.leaderboardSnapshots, 'save');
-
-    const [first, second] = await Promise.all([
-      context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id),
-      context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id),
-    ]);
-
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(second).toEqual(first);
-  });
-
-  it('answers the newer board stored meanwhile when its own write loses to it', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    const newer = { ...expectDefined([...context.world.leaderboardSnapshots.rows.values()].at(0)), version: 7 };
-    jest.spyOn(context.deps.leaderboardSnapshots, 'save').mockResolvedValue(null);
-    // No current board is read first, so the read computes; then the newer one is read back.
-    jest.spyOn(context.deps.leaderboardSnapshots, 'find').mockResolvedValueOnce(null).mockResolvedValueOnce(newer);
-
-    const read = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-
-    expect(read.version).toBe(7);
-  });
-
-  it('answers its own board as version 1 when its write is refused and no stored board can be read back', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    const stored = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    jest.spyOn(context.deps.leaderboardSnapshots, 'save').mockResolvedValue(null);
-    jest.spyOn(context.deps.leaderboardSnapshots, 'find').mockResolvedValue(null);
-
-    const read = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-
-    expect(read.version).toBe(1);
-    expect(read.board).toEqual(stored.board);
-  });
-
-  it('refuses a board of another kind read back in place of the one it wrote', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK);
-    jest.spyOn(context.deps.leaderboardSnapshots, 'save').mockResolvedValue(null);
-    jest.spyOn(context.deps.leaderboardSnapshots, 'find')
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        contestId: context.contest.id,
-        contestSeasonSlotId: null,
-        boardFormat: LEADERBOARD_BOARD_FORMAT,
-        version: 2,
-        computedFrom: DURING,
-        contestUpdatedAt: T0,
-        validUntil: null,
-        board: { kind: LeaderboardKind.PICK_EM, board: buildPickEmLeaderboard() },
-      });
-
-    await expect(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id))
-      .rejects.toThrow(`Contest ${context.contest.id} stored a PICK_EM board for a BRACKET read`);
-  });
-
-  it('answers the next poll from the stored board until a result is saved, then from the board rebuilt with that result', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
-    const first = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-
-    context.play(FINAL_T1_70_66);
-    const unsignalled = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    context.setNow(new Date(DURING.getTime() + 60_000));
-    await context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [context.sportEvent.id], contestIds: [] });
-    const rebuilt = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-
-    // A result no write told of stays off the stored board; the rebuild the write asks for shows it.
-    expect(unsignalled).toEqual(first);
-    expect(rebuilt.version).toBe(first.version + 1);
-    expect(rebuilt.board.finalTotalPoints).toBe(136);
-    expect(rebuilt.board.entries.map((row) => [row.entryName, row.points])).toEqual([['Alice', 12], ['Bob', 12], ['Cara', 5]]);
-  });
-
-  it('computes again and stores tagged a current row stored before boards were tagged, rather than answering its untagged board', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
-    const first = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    // A row as the first slice stored it: the board alone, with no kind beside it.
-    const [key, row] = expectDefined([...context.world.leaderboardSnapshots.rows.entries()].at(0));
-    const untyped: InMemoryLeaderboardSnapshots<unknown> = context.world.leaderboardSnapshots;
-    untyped.rows.set(key, { ...row, board: row.board.board });
-    context.setNow(new Date(DURING.getTime() + 60_000));
-
-    const read = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-
-    expect(read.version).toBe(first.version + 1);
-    expect(read.board).toEqual(first.board);
-    expect(expectDefined(context.world.leaderboardSnapshots.rows.get(key)).board.kind).toBe(LeaderboardKind.BRACKET);
-  });
-
-  it('stores no board while picks are hidden, so the first read after the start computes it', async () => {
-    const context = setup({ contestStatus: ContestStatus.OPEN });
-    context.setNow(BEFORE_START);
-
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id).catch(() => undefined);
-
-    expect(context.world.leaderboardSnapshots.rows.size).toBe(0);
-  });
-});
-
 describe('ContestService — roster reads and writes a prediction contest refuses', () => {
   it('refuses the roster leaderboard of a bracket contest with CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup();
@@ -703,28 +526,6 @@ describe('ContestService.livePositionsOfMany, for one contest', () => {
       { squadId: squadOf(context, 'entry-bob'), position: 1 },
       { squadId: squadOf(context, 'entry-cara'), position: 3 },
     ]);
-  });
-
-  it('gives a cup the stored bracket board\'s places while it is current, rather than computing the board again (#1575)', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
-    await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    // Cara's place on the stored board only: a computed board would rank her third.
-    placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 2);
-
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toContainEqual({ squadId: squadOf(context, 'entry-cara'), position: 2 });
-  });
-
-  it('computes the bracket board again, rather than answering from the stored one, when that was stored under an older board format (#1761)', async () => {
-    const context = setup();
-    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
-    const computed = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
-    // A place only the stored board holds: a read answering from it would show it.
-    placeOnStoredBoard(context.world.leaderboardSnapshots, context.contest.id, 'entry-cara', 2);
-    storeUnderOlderBoardFormat(context.world.leaderboardSnapshots, context.contest.id);
-
-    expect((await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board).toEqual(computed);
-    expect([...context.world.leaderboardSnapshots.rows.values()].map((row) => row.boardFormat)).toEqual([LEADERBOARD_BOARD_FORMAT]);
   });
 
   it('ranks nobody while picks are hidden, rather than refusing, since a contest not under way has no places yet', async () => {
