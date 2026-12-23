@@ -43,7 +43,6 @@ import type {
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
-import type { EmailMessageRepository } from './email-ports';
 
 // --- Identity ---
 
@@ -324,6 +323,12 @@ export interface LeagueRepository {
   /** Replaces the league's name, description and icon. Its code is its web address and never changes. */
   replaceDetails(id: string, details: LeagueDetails): Promise<League>;
   /**
+   * Replaces the league's cup name, points and championship profiles and Hall of Lame switch
+   * (#2035). A league's own custom points profile is made first, in the same unit of work, so a
+   * failed league write leaves no profile nothing names.
+   */
+  replaceCupSettings(id: string, settings: LeagueCupSettings): Promise<League>;
+  /**
    * Makes the league read-only (inactive), by the move ACTIVE to INACTIVE; null when it was not
    * ACTIVE when the write ran (another inactivation won, or it is gone).
    */
@@ -417,9 +422,11 @@ export interface LeagueMembershipRepository {
    */
   findByLeague(leagueId: string): Promise<LeagueMembership[]>;
   /**
-   * Takes the league's row lock until the transaction this repository runs in ends (#2409), so
-   * two writes that each check the league's commissioners take turns. Only meaningful through a
-   * membership transaction's repository.
+   * Takes the league's row lock until the open unit of work ends (#2409), so two writes that each
+   * check the league's commissioners, or each seat one account, take turns. The request's
+   * remembered memberships, teams and seats are forgotten once it is held: what was read before
+   * the lock may have changed while this waited, so a read behind it is never one remembered
+   * before it. Throws with no unit of work open, where the lock would be released at once.
    */
   lockLeague(leagueId: string): Promise<void>;
   /**
@@ -460,8 +467,9 @@ export interface LeagueMembershipRepository {
    * and the two status moves below take the league's membership lock (`lockLeague`) themselves before they write
    * (#3503), so no caller can skip it: a membership begun or ended and a seat taken for that
    * member take turns, and a writer that reads behind the lock sees what the other committed.
+   * `jobs` are the follow-ups of the join (its commissioners' notice, #3446), written with it.
    */
-  create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueMembership>;
+  create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>, jobs?: readonly BackgroundJobRequest[]): Promise<LeagueMembership>;
   /**
    * Gives an ACTIVE member a new role in the league, behind the league's membership lock as the
    * writers above (#3503). Null when the membership is not ACTIVE by then: a leave or removal won.
@@ -470,8 +478,9 @@ export interface LeagueMembershipRepository {
   /**
    * Brings a former member back as an ACTIVE MEMBER joined at `joinedAt`, in one write that
    * applies only while the membership is still INACTIVE. Null when it is not: another join won.
+   * `jobs` are the join's follow-ups, written with it and only when it applied.
    */
-  rejoinAsMember(membership: MembershipInLeague, joinedAt: Date): Promise<LeagueMembership | null>;
+  rejoinAsMember(membership: MembershipInLeague, joinedAt: Date, jobs?: readonly BackgroundJobRequest[]): Promise<LeagueMembership | null>;
   /** Ends an ACTIVE membership (INACTIVE), guarded as `rejoinAsMember` is. Null when it was not ACTIVE. */
   inactivate(membership: MembershipInLeague): Promise<LeagueMembership | null>;
 }
@@ -637,30 +646,6 @@ export interface SquadOwnerInvitationRepository {
   acceptPending(id: string, acceptance: { acceptedBy: string; acceptedAt: Date }): Promise<SquadOwnerInvitation | null>;
 }
 
-/**
- * The repositories a league-membership change writes through, all bound to one transaction.
- *
- * Ending a membership touches up to four tables: the league membership, the squad membership,
- * the squad's `status`, and the squad's pending co-owner invitations. They commit together or
- * not at all, so a failure part way never leaves a member removed while their team keeps open
- * invitations, or a team inactive while it is being handed to a new owner.
- */
-export interface MembershipRepositories {
-  leagueMemberships: LeagueMembershipRepository;
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  squadOwnerInvitations: SquadOwnerInvitationRepository;
-}
-
-/**
- * Runs `work` in one transaction: every write it makes commits when it resolves, none if it throws.
- * `jobsOf` names the background jobs its outcome sets off (a join's, #3446), written in the same
- * transaction after `work`, so a run that rolls back queues none.
- */
-export interface MembershipTransaction {
-  run<T>(work: (repos: MembershipRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T>;
-}
-
 export interface LeagueInvitationRepository {
   findById(id: string): Promise<LeagueInvitation | null>;
   /**
@@ -697,72 +682,6 @@ export interface LeagueInvitationRepository {
     invitation: LeagueInvitation,
     acceptance: { acceptedBy: string; acceptedAt: Date } | null,
   ): Promise<LeagueInvitation | null>;
-}
-
-/**
- * The writes that make someone a league member (#2405): the league when it is new, the
- * membership, their team, and the invitation's use when they joined by one.
- */
-export interface LeagueJoinRepositories {
-  leagues: Pick<LeagueRepository, 'create'>;
-  /** `lockLeague` and the membership read behind it serialize joins to one league (#2948). */
-  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'rejoinAsMember' | 'lockLeague' | 'findByLeagueAndUser'>;
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
-}
-
-/**
- * Runs `work` in one transaction (#2405): a new league, its commissioner and their team, or a
- * joiner's membership, team and invitation use, commit together or not at all, so a failed team
- * step never leaves a member with no team or an invitation counted for nobody. `jobsOf` names the
- * background jobs its outcome sets off (a join's, #3446), written in the same transaction.
- */
-export interface LeagueJoinTransaction {
-  run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T>;
-}
-
-/** The writes an email invite makes: the invitations, and their invite emails in the outbox. */
-export interface InvitationEmailRepositories {
-  invitations: Pick<LeagueInvitationRepository, 'createMany'>;
-  emails: Pick<EmailMessageRepository, 'recordMany'>;
-}
-
-/**
- * Runs `work` in one transaction (#1357): the invitations and their emails commit together or not
- * at all, so a failed email write never leaves invitations nobody was emailed, which a second
- * paste of the same list would skip as pending.
- */
-export interface InvitationEmailTransaction {
-  run<T>(work: (repos: InvitationEmailRepositories) => Promise<T>): Promise<T>;
-}
-
-/** An undo link for one email change (#903 A5), stored only as its hash. */
-export interface EmailChangeUndoTokenIssue {
-  /** Chosen by the caller, so the email about the link can name it before the write. */
-  id: string;
-  userId: string;
-  tokenHash: string;
-  oldEmail: string;
-  expiresAt: Date;
-  createdAt: Date;
-  /** The account's undo rows created before this are deleted. */
-  pruneBefore: Date;
-}
-
-export interface EmailChangeRepositories {
-  users: Pick<UserRepository, 'editProfile'>;
-  undoTokens: { issue(token: EmailChangeUndoTokenIssue): Promise<void> };
-  emails: Pick<EmailMessageRepository, 'recordMany'>;
-}
-
-/**
- * Runs `work` in one transaction (#2680): an account's new email address, its undo link and the
- * notice to the old address commit together or not at all, so the address never changes without
- * the old one being told and given the way back.
- */
-export interface EmailChangeTransaction {
-  run<T>(work: (repos: EmailChangeRepositories) => Promise<T>): Promise<T>;
 }
 
 // --- Sport & Participant ---

@@ -1,4 +1,5 @@
 export type {
+  EmailChangeUndoTokenIssue,
   EmailChangeUndoTokenRepository,
   LiveEmailChangeUndoLink,
   PasswordResetTokenIssue,
@@ -73,11 +74,6 @@ export type {
   ContestRepository,
   ContestSquadYetToEnter,
   SeasonSlotOfSeason,
-  EmailChangeRepositories,
-  EmailChangeTransaction,
-  EmailChangeUndoTokenIssue,
-  InvitationEmailRepositories,
-  InvitationEmailTransaction,
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   MembershipReadOptions,
@@ -88,10 +84,6 @@ export type {
   LeagueRepository,
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
-  MembershipRepositories,
-  MembershipTransaction,
-  LeagueJoinRepositories,
-  LeagueJoinTransaction,
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
   ParticipantFeedId,
@@ -340,7 +332,7 @@ export type {
   CupSeason,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueCupSettingsWriter, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,

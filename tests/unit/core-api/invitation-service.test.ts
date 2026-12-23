@@ -33,8 +33,7 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadRepo,
   fakeUserRepo,
-  passThroughInvitationEmails,
-  withPassThroughJoins,
+  withTeamRepos,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
@@ -42,10 +41,9 @@ import { fakeLogger } from '../../support/fake-logger';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
 
-/** An email service and the invitation transaction over the same outbox, as the routes wire them. */
-function withEmail(mail: MailDeliveryProvider, invitations: Pick<LeagueInvitationRepository, 'createMany'>) {
-  const outbox = inMemoryEmailMessages();
-  return { email: emailServiceOver(mail, outbox), invitationEmails: passThroughInvitationEmails(invitations, outbox) };
+/** An email service over an outbox of its own. */
+function withEmail(mail: MailDeliveryProvider) {
+  return { email: emailServiceOver(mail, inMemoryEmailMessages()) };
 }
 
 /** A quiet mail delivery: every send succeeds, for a test about something other than its email. */
@@ -60,21 +58,20 @@ const JOINERS_TEAM: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSqua
 };
 
 /**
- * The service's deps as the routes wire them: pass-through joins, the joiner's team, and an
+ * The service's deps as the routes wire them: the team repositories, the joiner's team, and an
  * email service over a quiet outbox when the test names none (#2637: the service always has one).
  */
 function invitationDeps(
-  deps: Omit<InvitationServiceDeps, 'joins' | 'email' | 'invitationEmails' | 'squadMemberships'>
-    & Partial<Pick<InvitationServiceDeps, 'email' | 'invitationEmails'>>
+  deps: Omit<InvitationServiceDeps, 'email' | 'squads' | 'squadMemberships'>
+    & Partial<Pick<InvitationServiceDeps, 'email'>>
     & { squads?: SquadRepository; squadMemberships?: SquadMembershipRepository },
 ): InvitationServiceDeps {
-  const { squadMemberships, email, invitationEmails, ...rest } = deps;
-  const quiet = withEmail(QUIET_MAIL, deps.invitations);
+  const { email, ...rest } = deps;
   return {
-    ...withPassThroughJoins({ ...rest, ...(squadMemberships === undefined ? {} : { squadMemberships }) }),
-    squadMemberships: squadMemberships ?? JOINERS_TEAM,
-    email: email ?? quiet.email,
-    invitationEmails: invitationEmails ?? quiet.invitationEmails,
+    ...withTeamRepos(rest),
+    // The joiner's team as the welcome email names it, unless the test brings its own seats.
+    ...(deps.squadMemberships === undefined ? { squadMemberships: fakeSquadMembershipRepo(JOINERS_TEAM) } : {}),
+    email: email ?? withEmail(QUIET_MAIL).email,
   };
 }
 
@@ -215,7 +212,6 @@ describe('InvitationService', () => {
           })),
         }),
         email: emailServiceOver(mailDelivery, outbox),
-        invitationEmails: passThroughInvitationEmails(invitationRepo, outbox),
         appBaseUrl: 'https://app.primetimecommissioner.com/',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
@@ -262,7 +258,6 @@ describe('InvitationService', () => {
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         email: emailServiceOver(mailDelivery, outbox),
-        invitationEmails: passThroughInvitationEmails(invitationRepo, outbox),
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
@@ -286,18 +281,14 @@ describe('InvitationService', () => {
       })]);
     });
 
-    it('writes the invitations and their invite emails through one transaction, never the service\'s own outbox, each email naming its invitation', async () => {
+    it('writes the invitations in one write and then their invite emails, each email naming its invitation', async () => {
       const invitationRepo = createMockInvitationRepo();
       const ownOutbox = inMemoryEmailMessages();
-      const transactionOutbox = inMemoryEmailMessages();
-      const transaction = passThroughInvitationEmails(invitationRepo, transactionOutbox);
-      const run = jest.spyOn(transaction, 'run');
       const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
-        invitations: createMockInvitationRepo(),
+        invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         email: emailServiceOver({ providerName: 'smtp', send: jest.fn() }, ownOutbox),
-        invitationEmails: transaction,
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
@@ -309,12 +300,10 @@ describe('InvitationService', () => {
         invitedBy: 'owner-1',
       });
 
-      expect(run).toHaveBeenCalledTimes(1);
       expect(jest.mocked(invitationRepo.createMany).mock.calls.map(([rows]) => rows.map((row) => row.email)))
         .toEqual([['alice@example.com', 'bob@example.com']]);
-      expect(transactionOutbox.rows.map((row) => [row.recipientEmail, row.invitationId]))
+      expect(ownOutbox.rows.map((row) => [row.recipientEmail, row.invitationId]))
         .toEqual(result.sent.map(({ invitation }) => [invitation.email, invitation.id]));
-      expect(ownOutbox.rows).toEqual([]);
     });
 
     it('refuses to invite into a league that does not exist, creating nothing, since its name and code are the email\'s sender', async () => {
@@ -541,7 +530,7 @@ describe('InvitationService', () => {
           domainEvents: testDomainEvents(),
           appBaseUrl: 'https://app.example.com',
         }),
-        ...(mailDelivery ? withEmail(mailDelivery, invitationRepo) : {}),
+        ...(mailDelivery ? withEmail(mailDelivery) : {}),
       }), viaMemberRequest);
       return { invitationRepo, service };
     }
@@ -766,7 +755,7 @@ describe('InvitationService', () => {
       expect(membershipRepo.create).toHaveBeenCalledTimes(1);
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
       expect(squadMembershipRepo.create).toHaveBeenCalledTimes(1);
-      expect(membershipRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: LeagueRole.MEMBER, userId: 'new-user' }));
+      expect(membershipRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: LeagueRole.MEMBER, userId: 'new-user' }), [expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'new-user' } })]);
       expect(invitationRepo.recordUse).toHaveBeenCalled();
     });
 
@@ -914,7 +903,7 @@ describe('InvitationService', () => {
         }),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        ...withEmail(mailDelivery, invitationRepo),
+        ...withEmail(mailDelivery),
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
@@ -963,7 +952,7 @@ describe('InvitationService', () => {
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
-        ...withEmail(mailDelivery, createMockInvitationRepo()),
+        ...withEmail(mailDelivery),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
@@ -995,7 +984,7 @@ describe('InvitationService', () => {
         leagues: createMockLeagueRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        ...withEmail(mailDelivery, createMockInvitationRepo()),
+        ...withEmail(mailDelivery),
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
@@ -1068,7 +1057,7 @@ describe('InvitationService', () => {
       await service.acceptInvitation('valid-code', 'returning-user');
 
       expect(membershipRepo.create).not.toHaveBeenCalled();
-      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership, expect.any(Date));
+      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership, expect.any(Date), [expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'returning-user' } })]);
       expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'inactive-squad-membership-id' }), expect.any(Date));
     });
 

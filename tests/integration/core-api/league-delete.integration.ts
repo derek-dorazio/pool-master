@@ -8,11 +8,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   PrismaChampionshipProfileRepository,
-  PrismaLeagueCupSettingsTransaction,
-  PrismaLeagueJoinTransaction,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaPointsProfileRepository,
+  PrismaSquadMembershipRepository,
+  PrismaSquadRepository,
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
@@ -33,11 +33,10 @@ function leagueService(): LeagueService {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+    squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
-    cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
     contests: integrationAdapters().contests,
   });
 }

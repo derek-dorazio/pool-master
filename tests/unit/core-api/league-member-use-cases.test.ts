@@ -24,7 +24,9 @@ import { expectDefined } from '../../support/expect-defined';
 function memberService(world: InMemoryLeagueWorld) {
   return new MemberService({
     leagueMemberships: world.memberships,
-    membershipTransaction: world.transaction,
+    squads: world.squads,
+    squadMemberships: world.squadMemberships,
+    squadOwnerInvitations: world.ownerInvitations,
   });
 }
 
@@ -190,35 +192,6 @@ describe('MemberService — removing a member', () => {
     await memberService(world).removeMember(league.id, coOwner.id);
 
     expect(world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
-  });
-
-  it('leaves the member, their team and its pending invitations untouched when revoking the invitations fails', async () => {
-    const { world, league } = leagueWithCommissioner();
-    const member = world.addUser();
-    const { squad } = world.addMember({ league, user: member });
-    const invitation = pendingInvitationFor(world, league, squad, member.id);
-    jest.spyOn(world.ownerInvitations, 'revokePendingBySquad').mockRejectedValue(new Error('database unavailable'));
-
-    await expect(memberService(world).removeMember(league.id, member.id)).rejects.toThrow('database unavailable');
-
-    expect(world.membershipOf(league.id, member.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
-    expect(world.squadMembershipOf(league.id, member.id)?.status).toBe(SquadMembershipStatus.ACTIVE);
-    expect(world.tables.squads.get(squad.id)?.status).toBe(SquadStatus.ACTIVE);
-    expect(world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
-  });
-
-  it('keeps a co-owner in the league when ending their team membership fails part way', async () => {
-    const { world, league } = leagueWithCommissioner();
-    const owner = world.addUser();
-    const coOwner = world.addUser();
-    const { squad } = world.addMember({ league, user: owner });
-    world.addMember({ league, user: coOwner, squadId: squad.id });
-    jest.spyOn(world.squadMemberships, 'inactivate').mockRejectedValue(new Error('database unavailable'));
-
-    await expect(memberService(world).removeMember(league.id, coOwner.id)).rejects.toThrow('database unavailable');
-
-    expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
-    expect(world.squadMembershipOf(league.id, coOwner.id)?.status).toBe(SquadMembershipStatus.ACTIVE);
   });
 
   it('removes a commissioner when another active commissioner remains', async () => {

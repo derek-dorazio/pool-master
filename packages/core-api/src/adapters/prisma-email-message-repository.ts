@@ -347,12 +347,11 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
 }
 
 /**
- * `recordMany` on any client, so a caller can record its emails in its own transaction with the
- * rows they are about (#1357). An email with a typed subject (#2418) is written with its subject
+ * `recordMany`'s write. An email with a typed subject (#2418) is written with its subject
  * in that subject's table, whose unique key refuses a repeat: a repeat's row is removed again in
  * the same transaction, and the email recorded before answers for it.
  */
-export async function recordEmailMessages(
+async function recordEmailMessages(
   db: RepositoryClient | RepositoryTransactionClient,
   inputs: readonly EmailMessageRecord[],
 ): Promise<EmailMessageRecordState[]> {

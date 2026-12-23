@@ -13,7 +13,7 @@
  * a later change can't undo the undo; a link from an earlier change still works, so changing the
  * address twice can't shut the first owner out.
  *
- * The change, its undo link and the queued email to the old address are one transaction (#2680):
+ * The change, its undo link and the queued email to the old address are one unit of work (#2680):
  * when any of them cannot be written, none is, and the caller gets the error with the old address
  * still in place. An address that never told its old owner would defeat the guard.
  */
@@ -23,7 +23,6 @@ import bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  EmailChangeTransaction,
   EmailChangeUndoTokenRepository,
   PasswordResetTokenRepository,
   RefreshTokenRepository,
@@ -69,13 +68,11 @@ export interface EmailChange {
 }
 
 export interface EmailChangeUndoServiceDeps {
-  users: Pick<UserRepository, 'findHolderOtherThan' | 'restoreEmail'>;
+  users: Pick<UserRepository, 'findHolderOtherThan' | 'restoreEmail' | 'editProfile'>;
   userCredentials: Pick<UserCredentialsRepository, 'replacePasswordHash'>;
   emailChangeUndoTokens: EmailChangeUndoTokenRepository;
   passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen'>;
   refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>;
-  /** The change, its undo link and its notice's outbox write, in one transaction (#2680). */
-  emailChanges: EmailChangeTransaction;
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -99,7 +96,7 @@ export class EmailChangeUndoService {
 
   /**
    * Changes the account's profile to `change.updates`, issues an undo link and queues it to the old
-   * address, all in one transaction (#2680). A failed write throws, and nothing is changed.
+   * address, all in the request's one unit of work (#2680). A failed write throws, and nothing is changed.
    * Answers the account after the change.
    */
   async changeEmail(change: EmailChange): Promise<User> {
@@ -108,7 +105,16 @@ export class EmailChangeUndoService {
     const token = randomBytes(32).toString('base64url');
     // Chosen here, so the email can be about the link before the link is written.
     const undoTokenId = randomUUID();
-    let updated: User | undefined;
+    const updated = await this.deps.users.editProfile(user.id, updates);
+    await this.deps.emailChangeUndoTokens.issue({
+      id: undoTokenId,
+      userId: user.id,
+      tokenHash: hashResetToken(token),
+      oldEmail,
+      expiresAt: new Date(changedAt.getTime() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS),
+      createdAt: changedAt,
+      pruneBefore: new Date(changedAt.getTime() - UNDO_ROW_RETENTION_DAYS * DAY_MS),
+    });
     const [email] = await this.deps.email.sendMany(EmailTemplateKey.EMAIL_CHANGED, [{
       to: { ...emailRecipientOf(user), email: oldEmail },
       about: { kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: undoTokenId },
@@ -121,22 +127,9 @@ export class EmailChangeUndoService {
         undoUrl: buildUndoUrl(this.deps.appBaseUrl, token),
         undoDays: EMAIL_CHANGE_UNDO_LINK_DAYS,
       },
-    }], (records) => this.deps.emailChanges.run(async ({ users, undoTokens, emails }) => {
-      updated = await users.editProfile(user.id, updates);
-      await undoTokens.issue({
-        id: undoTokenId,
-        userId: user.id,
-        tokenHash: hashResetToken(token),
-        oldEmail,
-        expiresAt: new Date(changedAt.getTime() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS),
-        createdAt: changedAt,
-        pruneBefore: new Date(changedAt.getTime() - UNDO_ROW_RETENTION_DAYS * DAY_MS),
-      });
-      return emails.recordMany(records);
-    }));
-    // sendMany writes through its record step whenever it has an email to record; if it ever
-    // returned early instead, the address would be unchanged with no error, so that fails here.
-    if (updated === undefined || email === undefined) throw new Error(`Recorded no email change for user ${user.id}`);
+    }]);
+    // One email in, one state out: an address changed with no notice recorded must fail the change.
+    if (email === undefined) throw new Error(`Recorded no email change notice for user ${user.id}`);
     if (email.status === EmailMessageStatus.SKIPPED) {
       this.deps.logger?.warn({
         action: 'userService.emailChanged.emailSkipped',

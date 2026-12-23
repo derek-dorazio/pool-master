@@ -109,12 +109,8 @@ export function createRegisterAndAcceptOwnerInvitationHandler(
    * stranded account behind. Then the account is created with the INVITED email — never one the
    * caller supplies — and only then is the invitation accepted with the new user's id.
    *
-   * Known limit, stated rather than hidden: the account creation and the membership writes are not
-   * one transaction, because the repositories hold their own Prisma client and take no transaction
-   * client. If provisioning failed after registration the invitee would hold an account with no
-   * league — a legitimate state that logs in fine and can be re-invited, not a corrupt one, and it
-   * does not break the league/squad membership invariant. Making it atomic needs the repository
-   * refactor in #211.
+   * The account and the membership writes land together: the route runs in one unit of work, so a
+   * failure while seating the invitee leaves no account behind.
    */
   async function registerAndAcceptInvitation(
     request: FastifyRequest<{

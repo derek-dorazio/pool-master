@@ -14,7 +14,7 @@ import {
   LeagueService,
   type UpdateLeagueCupSettingsInput,
 } from '../../../packages/core-api/src/modules/leagues/service';
-import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
@@ -30,9 +30,9 @@ const ALL_FEATURES: ReadonlySet<PlanFeature> = new Set(Object.values(PlanFeature
  * stored, and which typed error each refusal raises.
  */
 
-/** The profile repositories, and a pass-through cup settings transaction over the world's leagues. */
-function profileDeps(world: InMemoryLeagueWorld, pointsProfiles: InMemoryPointsProfiles) {
-  return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings({ replaceCupSettings: async (id, cup) => world.tables.leagues.patch(id, cup) }, pointsProfiles) };
+/** The profile repositories. */
+function profileDeps(pointsProfiles: InMemoryPointsProfiles) {
+  return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() };
 }
 
 /** No active contests to count, for a test that reads no league list. */
@@ -42,9 +42,9 @@ function serviceFor(world: InMemoryLeagueWorld, extra: { contests?: Pick<Contest
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: world.leagues,
     memberships: world.memberships,
-    joins: world.joins,
+    squads: world.squads, squadMemberships: world.squadMemberships,
     users: world.users,
-    ...profileDeps(world, new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
+    ...profileDeps(new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
     contests: extra.contests ?? NO_CONTEST_COUNTS,
   });
 }
@@ -347,7 +347,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, joins: world.joins, users: world.users, ...profileDeps(world, pointsProfiles), contests: NO_CONTEST_COUNTS });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles), contests: NO_CONTEST_COUNTS });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;

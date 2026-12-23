@@ -16,12 +16,8 @@
  *   - `users.findActiveByLeague` → users with an ACTIVE membership, as the port documents
  *   - `leagueInvitations.findByEmail` / `ownerInvitations.findPendingByLeagueAndEmail` → PENDING
  *
- * `transaction` stands in for `PrismaMembershipTransaction`, and `joins` for
- * `PrismaLeagueJoinTransaction`: it hands the work views of these
- * repositories and, if the work throws, restores every table to what it held when the work
- * began. A test makes a later write throw and asserts that the earlier ones did not stick.
- * While a transaction is open, a write through the world's own repositories rather than the
- * views throws, because against Postgres that write would commit even when the work rolls back.
+ * It keeps no transaction: a use case's writes share the request's or job's unit of work, which
+ * the integration suite proves through the routes (a later write fails, the earlier did not stick).
  *
  * The Prisma adapters behind these ports are tested against Postgres in the integration suite.
  */
@@ -31,10 +27,6 @@ import type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   LeagueRepository,
-  EmailMessageRepository,
-  InvitationEmailTransaction,
-  LeagueJoinTransaction,
-  MembershipTransaction,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadDetails,
@@ -133,17 +125,8 @@ export interface InMemoryLeagueWorld {
   squadMemberships: SquadMembershipRepository;
   leagueInvitations: LeagueInvitationRepository;
   ownerInvitations: SquadOwnerInvitationRepository;
-  /** One all-or-nothing unit over the tables above: a throw inside `run` rolls every table back. */
-  transaction: MembershipTransaction;
-  /** The jobs each committed `transaction` or `joins` run wrote, in order (#3446). */
+  /** The follow-up jobs each join wrote with its membership, in order (#3446). */
   queuedJobs: readonly BackgroundJobRequest[];
-  /** `PrismaLeagueJoinTransaction` over the tables above: a throw inside `run` rolls every table back. */
-  joins: LeagueJoinTransaction;
-  /**
-   * `PrismaInvitationEmailTransaction` over these invitations and `emails`: a throw inside `run`
-   * rolls the invitations back. The outbox is not rolled back, so a test fails its write.
-   */
-  invitationEmails(emails: Pick<EmailMessageRepository, 'recordMany'>): InvitationEmailTransaction;
   /** Every plan change logged, by `leagues.changePlan` or the move to Free, oldest first. */
   planChanges: Array<{ leagueId: string; fromPlan: LeaguePlan; toPlan: LeaguePlan; changeReason: LeaguePlanChangeReason; changedById: string | null }>;
   /** Every renewal date move the extend methods logged, oldest first. */
@@ -185,6 +168,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const planChanges: InMemoryLeagueWorld['planChanges'] = [];
   const planRenewalChanges: InMemoryLeagueWorld['planRenewalChanges'] = [];
   const memberships = new Table<LeagueMembership>('membership');
+  /** The follow-up jobs each join wrote with its membership (#3446), in the order written. */
+  const queuedJobs: BackgroundJobRequest[] = [];
   const squads = new Table<Squad>('squad');
   const squadMemberships = new Table<SquadMembership>('squad-membership');
   const leagueInvitations = new Table<LeagueInvitation>('league-invitation');
@@ -266,6 +251,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       ...row,
     }),
     replaceDetails: async (id, details) => leagues.patch(id, details),
+    replaceCupSettings: async (id, settings) => leagues.patch(id, settings),
     // A move only from the status it starts from, as the adapter's guarded write does.
     inactivate: async (id) => leagues.get(id)?.status === LeagueStatus.ACTIVE ? leagues.patch(id, { status: LeagueStatus.INACTIVE }) : null,
     activate: async (id) => leagues.get(id)?.status === LeagueStatus.INACTIVE ? leagues.patch(id, { status: LeagueStatus.ACTIVE }) : null,
@@ -339,18 +325,21 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findActiveJoinedSince: async (since) => memberships
       .where((row) => isActiveMembership(row) && row.joinedAt >= since)
       .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id)),
-    create: async (row) => {
+    create: async (row, jobs = []) => {
       if (memberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: membership for ${row.userId} in ${row.leagueId} exists`);
       }
+      queuedJobs.push(...jobs);
       return memberships.insert({ ...row, status: LEAGUE_MEMBERSHIP_INITIAL_STATUS });
     },
     changeRole: async ({ id }, role) => memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
       ? memberships.patch(id, { role })
       : null,
-    rejoinAsMember: async ({ id }, joinedAt) => memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
-      ? memberships.patch(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })
-      : null,
+    rejoinAsMember: async ({ id }, joinedAt, jobs = []) => {
+      if (memberships.get(id)?.status !== LeagueMembershipStatus.INACTIVE) return null;
+      queuedJobs.push(...jobs);
+      return memberships.patch(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt });
+    },
     inactivate: async ({ id }) => memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
       ? memberships.patch(id, { status: LeagueMembershipStatus.INACTIVE })
       : null,
@@ -502,127 +491,6 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       : null,
   };
 
-  const transactionState = { open: 0, delegating: 0 };
-
-  /** Refuses a write made while a transaction is open unless it came through a transaction view. */
-  function outsideTransactionGuard<A extends unknown[], T>(
-    label: string,
-    write: (...args: A) => Promise<T>,
-  ): (...args: A) => Promise<T> {
-    return async (...args) => {
-      if (transactionState.open > 0 && transactionState.delegating === 0) {
-        throw new Error(`${label} wrote outside the open membership transaction`);
-      }
-      return write(...args);
-    };
-  }
-
-  membershipRepo.create = outsideTransactionGuard('memberships.create', membershipRepo.create.bind(membershipRepo));
-  membershipRepo.changeRole = outsideTransactionGuard('memberships.changeRole', membershipRepo.changeRole.bind(membershipRepo));
-  membershipRepo.rejoinAsMember = outsideTransactionGuard('memberships.rejoinAsMember', membershipRepo.rejoinAsMember.bind(membershipRepo));
-  membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate.bind(membershipRepo));
-  squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create.bind(squadRepo));
-  squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails.bind(squadRepo));
-  squadRepo.inactivateIfOwnerless = outsideTransactionGuard('squads.inactivateIfOwnerless', squadRepo.inactivateIfOwnerless.bind(squadRepo));
-  squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate.bind(squadRepo));
-  squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create.bind(squadMembershipRepo));
-  squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate.bind(squadMembershipRepo));
-  squadMembershipRepo.reseat = outsideTransactionGuard('squadMemberships.reseat', squadMembershipRepo.reseat.bind(squadMembershipRepo));
-  squadMembershipRepo.inactivate = outsideTransactionGuard('squadMemberships.inactivate', squadMembershipRepo.inactivate.bind(squadMembershipRepo));
-  ownerInvitationRepo.create = outsideTransactionGuard('ownerInvitations.create', ownerInvitationRepo.create.bind(ownerInvitationRepo));
-  ownerInvitationRepo.revokePending = outsideTransactionGuard('ownerInvitations.revokePending', ownerInvitationRepo.revokePending.bind(ownerInvitationRepo));
-  ownerInvitationRepo.acceptPending = outsideTransactionGuard('ownerInvitations.acceptPending', ownerInvitationRepo.acceptPending.bind(ownerInvitationRepo));
-  ownerInvitationRepo.revokePendingBySquad = outsideTransactionGuard('ownerInvitations.revokePendingBySquad', ownerInvitationRepo.revokePendingBySquad.bind(ownerInvitationRepo));
-
-  /**
-   * The repository a transaction's work sees. Each call is looked up on the world's repository
-   * when it is made, so a test's `jest.spyOn` on that repository still injects its failure here.
-   */
-  function transactionView<R extends object>(repo: R): R {
-    return new Proxy(repo, {
-      get(target, property) {
-        const value: unknown = Reflect.get(target, property);
-        if (typeof value !== 'function') return value;
-        const method = value as (...args: unknown[]) => Promise<unknown>;
-        return async (...args: unknown[]): Promise<unknown> => {
-          transactionState.delegating += 1;
-          try {
-            return await method.apply(target, args);
-          } finally {
-            transactionState.delegating -= 1;
-          }
-        };
-      },
-    });
-  }
-
-  /** The jobs each committed run's outcome set off (a join's, #3446), in the order written. */
-  const queuedJobs: BackgroundJobRequest[] = [];
-
-  const transaction: MembershipTransaction = {
-    run: async (work, jobsOf) => {
-      const restores = [users, leagues, memberships, squads, squadMemberships, leagueInvitations, ownerInvitations]
-        .map((table) => table.snapshot());
-      transactionState.open += 1;
-      try {
-        const result = await work({
-          leagueMemberships: transactionView(membershipRepo),
-          squads: transactionView(squadRepo),
-          squadMemberships: transactionView(squadMembershipRepo),
-          squadOwnerInvitations: transactionView(ownerInvitationRepo),
-        });
-        if (jobsOf) queuedJobs.push(...jobsOf(result));
-        return result;
-      } catch (error) {
-        for (const restore of restores) restore();
-        throw error;
-      } finally {
-        transactionState.open -= 1;
-      }
-    },
-  };
-
-  const joins: LeagueJoinTransaction = {
-    run: async (work, jobsOf) => {
-      const restores = [users, leagues, memberships, squads, squadMemberships, leagueInvitations, ownerInvitations]
-        .map((table) => table.snapshot());
-      transactionState.open += 1;
-      try {
-        const result = await work({
-          leagues: transactionView(leagueRepo),
-          leagueMemberships: transactionView(membershipRepo),
-          squads: transactionView(squadRepo),
-          squadMemberships: transactionView(squadMembershipRepo),
-          leagueInvitations: transactionView(leagueInvitationRepo),
-        });
-        if (jobsOf) queuedJobs.push(...jobsOf(result));
-        return result;
-      } catch (error) {
-        for (const restore of restores) restore();
-        throw error;
-      } finally {
-        transactionState.open -= 1;
-      }
-    },
-  };
-
-  function invitationEmails(emails: Pick<EmailMessageRepository, 'recordMany'>): InvitationEmailTransaction {
-    return {
-      run: async (work) => {
-        const restore = leagueInvitations.snapshot();
-        transactionState.open += 1;
-        try {
-          return await work({ invitations: transactionView(leagueInvitationRepo), emails });
-        } catch (error) {
-          restore();
-          throw error;
-        } finally {
-          transactionState.open -= 1;
-        }
-      },
-    };
-  }
-
   let userSequence = 0;
   let leagueSequence = 0;
 
@@ -634,10 +502,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     squadMemberships: squadMembershipRepo,
     leagueInvitations: leagueInvitationRepo,
     ownerInvitations: ownerInvitationRepo,
-    transaction,
-    joins,
     queuedJobs,
-    invitationEmails,
     planChanges,
     planRenewalChanges,
     tables: { users, leagues, memberships, squads, squadMemberships, leagueInvitations, ownerInvitations },
