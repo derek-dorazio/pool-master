@@ -912,7 +912,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     documents: adapters.providerDocuments,
     failedJobs: adapters.backgroundJobs,
     findings: syncFindings,
-    logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = buildEventSyncJobs(adapters, {
@@ -999,7 +998,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
     SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
     SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
-    CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
+    CHECK_PROVIDER_FINDINGS: { parts: (payload) => providerFindingsCheck.parts(payload) },
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),

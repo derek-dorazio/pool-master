@@ -47,7 +47,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: false,
-  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: true,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: false,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: false,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: false,
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: false,

@@ -4,6 +4,7 @@
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
+import type { FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 
 /** Where the write step runs: nowhere in particular for a test over fakes, the job's unit of work over a database. */
@@ -41,4 +42,27 @@ export function boxScoresAnswering(answer: SyncGames): Pick<GameBoxScoreSync, 'r
       return Promise.resolve(answered);
     },
   };
+}
+
+/**
+ * An `InParts` job's parts and closing write, run as the runner runs them (#3005): each part's
+ * fetch, then its write in `unitOfWork`, one after another, a failed part not stopping the rest;
+ * then the closing write, told which failed. With any failed, the first failure is thrown after
+ * the closing write, as the runner fails the job with it.
+ */
+export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer> {
+  const plan = await planning;
+  const failed: FailedJobPart[] = [];
+  for (const part of plan.parts) {
+    try {
+      const write = part.fetch === undefined ? part.write : await part.fetch();
+      await unitOfWork.run(write);
+    } catch (error) {
+      failed.push({ name: part.name, error });
+    }
+  }
+  const answer = await unitOfWork.run(() => plan.close(failed));
+  const first = failed.at(0);
+  if (first !== undefined) throw first.error;
+  return answer;
 }

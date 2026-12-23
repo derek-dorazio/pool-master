@@ -71,7 +71,6 @@
  * more, so its open Game and slot findings resolve on the next run.
  */
 
-import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { BackgroundJobRepository, CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
@@ -103,8 +102,8 @@ import {
   itemAt,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
-import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../background-jobs/background-job-outcome';
-import { PermanentBackgroundJobError } from '../../background-jobs/background-job-runner';
+import { DISCARD_BACKGROUND_JOB } from '../../background-jobs/background-job-outcome';
+import { PermanentBackgroundJobError, type JobParts } from '../../background-jobs/background-job-runner';
 import type { ProviderRegistry } from '../core/provider-registry';
 import { syncedLeagueMappings, type SyncedLeagueMapping } from '../synced-leagues';
 import type { CheckProviderFindingsJobPayload } from './provider-findings-job';
@@ -120,7 +119,6 @@ export interface ProviderFindingsCheckOptions {
   failedJobs: Pick<BackgroundJobRepository, 'findOpenFailedOfTypes'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveSeasonFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
   now: Clock;
-  logger?: FastifyBaseLogger;
 }
 
 /** A league the check reads, with its provider league's settings read with it each run (#3384). */
@@ -162,36 +160,40 @@ export class ProviderFindingsCheck {
   /**
    * @jobRunner CHECK_PROVIDER_FINDINGS
    *
-   * Raises and resolves the provider's findings at the time the job runs. Each check runs though
-   * another fails; one that fails is logged, and the job then fails for good with no runner retry:
-   * the next tick, a minute later, queues a fresh one. A run that opened and resolved nothing
-   * leaves no row (#1865).
+   * Raises and resolves the provider's findings at the time the job runs, one check per part
+   * (#3005): the runner runs each check's reads and its raises and resolves in a unit of work of
+   * its own, one after another, so a check that fails is undone alone and the others' findings
+   * still commit. A failed check fails the job for good with no runner retry: the next tick, a
+   * minute later, queues a fresh one. A run that opened and resolved nothing leaves no row (#1865).
    */
-  async run(payload: CheckProviderFindingsJobPayload): Promise<BackgroundJobAnswer> {
+  async parts(payload: CheckProviderFindingsJobPayload): Promise<JobParts> {
     const now = this.now();
     const [config, leagues] = await Promise.all([this.options.schedule.getConfig(), this.leaguesOf(payload)]);
-    if (leagues.length === 0) return DISCARD_BACKGROUND_JOB;
+    if (leagues.length === 0) return { parts: [], close: () => Promise.resolve(DISCARD_BACKGROUND_JOB) };
     // A group holds at least one league, and every league in it names the same provider row.
     const checks = [...groupBy(leagues, (league) => league.providerRowId)].flatMap(([, providerLeagues]) => this.checksOf(providerRowOf(itemAt(providerLeagues, 0, 'league of the provider')), providerLeagues, config, now));
-    const outcomes = await Promise.allSettled(checks.map(({ check }) => check()));
     const counts: CheckCounts = { opened: 0, resolved: 0 };
-    const failures: unknown[] = [];
-    outcomes.forEach((outcome, index) => {
-      if (outcome.status === 'fulfilled') {
-        counts.opened += outcome.value.opened;
-        counts.resolved += outcome.value.resolved;
-        return;
-      }
-      failures.push(outcome.reason);
-      const { action, provider, message } = itemAt(checks, index, 'findings check');
-      this.options.logger?.error({ action, data: { providerRowId: provider.id }, err: outcome.reason }, message);
-    });
-    if (failures.length > 0) {
-      throw new PermanentBackgroundJobError(`${failures.length} of the provider's findings checks failed`, { cause: failures[0] });
-    }
-    const changedCount = counts.opened + counts.resolved;
-    if (changedCount === 0) return DISCARD_BACKGROUND_JOB;
-    return { changedCount, result: { providerCode: payload.providerCode, opened: counts.opened, resolved: counts.resolved } };
+    return {
+      parts: checks.map(({ action, provider, message, check }) => ({
+        name: `${action}:${provider.id}`,
+        write: async () => {
+          let done: CheckCounts;
+          try {
+            done = await check();
+          } catch (error) {
+            // No retry: the next tick's check runs it again.
+            throw new PermanentBackgroundJobError(message, { cause: error });
+          }
+          counts.opened += done.opened;
+          counts.resolved += done.resolved;
+        },
+      })),
+      close: () => {
+        const changedCount = counts.opened + counts.resolved;
+        if (changedCount === 0) return Promise.resolve(DISCARD_BACKGROUND_JOB);
+        return Promise.resolve({ changedCount, result: { providerCode: payload.providerCode, opened: counts.opened, resolved: counts.resolved } });
+      },
+    };
   }
 
   /** The checks of one feed's leagues: the Game and slot findings always, the others while their syncs are on. */
