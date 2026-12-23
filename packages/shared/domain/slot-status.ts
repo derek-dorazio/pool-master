@@ -162,9 +162,14 @@ const ADMIN_SLOT_STATUS_MOVES: { readonly [From in SeasonSlotStatus]: readonly E
   [SeasonSlotStatus.CANCELLED]: [],
 };
 
-/** The statuses a root admin may set a slot to from `status`, in the order they come. */
-export function adminSlotStatusMoves(status: SeasonSlotStatus): readonly AdminSlotStatusTarget[] {
-  return ADMIN_SLOT_STATUS_MOVES[status];
+/**
+ * The statuses a root admin may set a slot to from `status`, in the order they come: the one rule
+ * for both the event's slot route and the Season's (#2644). A slot no event plays cannot start, as
+ * nothing is played in it, so it may only be completed or cancelled.
+ */
+export function adminSlotStatusMoves(status: SeasonSlotStatus, { playedByEvent }: { playedByEvent: boolean }): readonly AdminSlotStatusTarget[] {
+  const moves = ADMIN_SLOT_STATUS_MOVES[status];
+  return playedByEvent ? moves : moves.filter((move) => move !== SeasonSlotStatus.IN_PROGRESS);
 }
 
 /**

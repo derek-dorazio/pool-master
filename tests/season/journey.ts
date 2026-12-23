@@ -4,7 +4,7 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
@@ -59,6 +59,19 @@ export async function stateScheduleComplete(run: SeasonRun, league: Pick<SyncedL
     path: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId },
     body: { scheduleState: 'COMPLETE', note: 'The league published its whole schedule.' },
   }), `State ${league.name}'s schedule complete`);
+}
+
+/**
+ * A root admin completes a Season slot no event plays through the API (#2644): a real slot the
+ * import made no event for, such as a week played before the league was synced, which nothing else
+ * finishes and which `SLOT_NOT_PLAYED` names once its fed end has passed.
+ */
+export async function finishSlotNoEventPlays(run: SeasonRun, league: Pick<SyncedLeague, 'id' | 'name' | 'seasonId'>, seasonSlotId: string): Promise<void> {
+  await must(setSeasonSlotStatus({
+    client: run.admin,
+    path: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, seasonSlotId },
+    body: { toStatus: 'COMPLETED' },
+  }), `Complete ${league.name}'s slot ${seasonSlotId}, which no event plays`);
 }
 
 /** As `addSyncedSeason`, from any provider's league: the fake vendor's or one of a provider that takes loaded documents. */

@@ -1094,8 +1094,9 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    - A **correction** is held. While the feed sends a different value, the run raises a warning
      that stays until a root admin removes the override (the feed's value is then written, by
      the feed's next sync where the event can still be synced, else from the feed value the
-     override held; where neither exists, removal is not offered, except for a fact whose row is
-     never empty, below) or keeps it, with a reason, as a final decision recorded on the override. A kept override is
+     override held, or by the feed's next write where no run can be queued for it (a
+     participant's own facts, #3285); where none of these exists, removal is not offered, except
+     for a fact whose row is never empty, below) or keeps it, with a reason, as a final decision recorded on the override. A kept override is
      quiet while the feed repeats the value the admin ruled on, and is flagged again if the
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.
@@ -1111,7 +1112,8 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      the subject's lock, and the feed reads its standing overrides under that lock, in the
      transaction that writes (#3501). The lock is the feed writer's scope, named per fact in the
      fact policy table (`lockScope`): the sport event's row for every fact an event sync writes,
-     taken through the one scope-lock port (`ScopeLocks`, #3555).
+     and the participant's own row for a participant's facts, which three syncs write (#3285),
+     each taken through the one scope-lock port (`ScopeLocks`, #3555).
      It is the first lock its unit of work takes, in the order `architecture-rules.md` §5 *What
      shares a transaction* states; the provider fetch happens before the unit opens.
    - **A write that drops a row an override holds keeps the row** (#3499, architecture ruling

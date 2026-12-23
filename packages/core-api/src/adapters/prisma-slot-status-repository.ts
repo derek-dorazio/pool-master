@@ -5,7 +5,7 @@
  */
 
 import { PrismaSeasonSlotStatus, PrismaStartPrecision, type Prisma } from '@prisma/client';
-import type { SeasonSlotStatusMoveWrite, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
+import type { SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { moveSeasonSlotStatus, updateSeasonSlotsWhere } from './season-slot-status';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
@@ -52,6 +52,22 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
       await insertBackgroundJobs(tx, jobs);
       return true;
     });
+  }
+
+  async findSeasonSlot(seasonSlotId: string): Promise<SeasonSlotStatusState | null> {
+    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
+      where: { id: seasonSlotId },
+      select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, status: true, isTestData: true, eventSlot: { select: { sportEventId: true } } },
+    });
+    return slot === null ? null : {
+      seasonSlotId: slot.id,
+      sportLeagueId: slot.sportLeagueId,
+      sportLeagueSeasonId: slot.sportLeagueSeasonId,
+      seasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
+      status: slot.status,
+      isTestData: slot.isTestData,
+      sportEventId: slot.eventSlot?.sportEventId ?? null,
+    };
   }
 
   async findUnplayedCandidate(seasonSlotId: string): Promise<UnplayedSlotCandidate | null> {

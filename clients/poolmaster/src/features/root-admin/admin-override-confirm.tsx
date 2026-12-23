@@ -39,6 +39,12 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
+    case AdminOverrideFact.PARTICIPANT_NAME:
+      return <span>{value.name}</span>;
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY:
+      return <span>{value.nationality}</span>;
+    case AdminOverrideFact.PARTICIPANT_STATUS:
+      return <span>{enumLabel('ParticipantStatus', value.status)}</span>;
     default:
       return assertNever(value);
   }
@@ -79,6 +85,8 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
               {automaticResettleText(consequence.automaticResettle)}
             </>
           );
+        case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
+          return <>Your correction is closed. Your value stays until the feed next writes it, which can&apos;t be asked for now.{automaticResettleText(consequence.automaticResettle)}</>;
         case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
           return (
             <>

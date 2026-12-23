@@ -448,6 +448,17 @@ export function integrationAdminLockTimes(prisma: PrismaClient = getAppPrisma(),
   return buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: notices, logger, now: () => new Date() });
 }
 
+/** A job's unit of work, as the app's runner opens one: what a sync's own write steps run in when a test builds the sync. */
+export function integrationJobUnitOfWork(prisma: PrismaClient = getAppPrisma()): PrismaUnitOfWork {
+  return new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
+}
+
+/** What a roster sync reads a player's name and its standing overrides through, and the unit of work it writes in (#3285). */
+export function integrationRosterParticipants(prisma: PrismaClient = getAppPrisma()) {
+  const adapters = integrationAdapters(prisma);
+  return { participants: adapters.participants, adminOverrides: adapters.adminOverrides, unitOfWork: integrationJobUnitOfWork(prisma) };
+}
+
 /** The participants routes' service, as index.ts builds it (#3004). */
 export function integrationParticipantService(prisma: PrismaClient, domainEvents: DomainEvents, logger: FastifyBaseLogger = fakeLogger()): AppParticipantService {
   return buildParticipantService(integrationAdapters(prisma), { domainEvents, now: () => new Date(), logger });
@@ -574,6 +585,7 @@ export function integrationAdminSlotStatuses(
     now: () => new Date(),
     domainEvents,
     derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
   }), viaRootAdminRequest);
 }
 

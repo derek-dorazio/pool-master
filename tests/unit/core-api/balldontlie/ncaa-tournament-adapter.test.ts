@@ -293,7 +293,7 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     const options = { providerLeague: balldontlieLeague('ncaab'), seasonTypes: mappedSeasonTypes('ncaab'), providerSeasonId: '2025' };
 
     const [event] = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { ...options, dateWindow: SPAN });
-    expect([event.startDate, event.endDate]).toEqual([new Date('2026-03-13T23:30:00.000Z'), new Date('2026-03-14T23:30:00.000Z')]);
+    expect([event.startDate, event.end?.at]).toEqual([new Date('2026-03-13T23:30:00.000Z'), new Date('2026-03-14T23:30:00.000Z')]);
 
     await expect(harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, options)).resolves.toEqual([]);
   });

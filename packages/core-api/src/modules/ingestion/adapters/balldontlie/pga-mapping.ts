@@ -65,7 +65,8 @@ export function toSportEvent(tournament: PgaTournament, sport: Sport, path: stri
     venue: tournament.course_name ?? undefined,
     location: location || undefined,
     startDate: toUtcDate(tournament.start_date),
-    endDate: tournament.end_date ? toUtcDate(tournament.end_date) : undefined,
+    // The vendor states a tournament's last day, never its time: a day only (#3570).
+    ...(tournament.end_date && { end: { at: toUtcDate(tournament.end_date), precision: StartPrecision.DATE } }),
     rounds: tournament.rounds.length > 0 ? tournament.rounds.length : undefined,
     format: competitionFormatOf(tournament.format_type),
     // A tournament's place is the vendor's id for it.

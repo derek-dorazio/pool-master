@@ -15,7 +15,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit } from '../helpers';
+import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -74,7 +74,7 @@ const play = (place: ProviderPlace, start: string, end = start): { place: Provid
 function slateEvent(externalId: string, name: string | null, plays: ReturnType<typeof play>[], idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT): SlateEvent {
   const starts = plays.map((each) => each.startsAt.getTime());
   const ends = plays.map((each) => each.endsAt.getTime());
-  return { externalId, idKind, name, venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...ends)), providerSlots: plays };
+  return { externalId, idKind, name, venue: null, startDate: new Date(Math.min(...starts)), end: { at: new Date(Math.max(...ends)), precision: StartPrecision.DATE_TIME }, providerSlots: plays };
 }
 
 /** A golf tournament, its four rounds listed by the feed (#2355). */
@@ -147,6 +147,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
+    unitOfWork: integrationJobUnitOfWork(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
@@ -867,7 +868,7 @@ const windowOf = (from: string, to: string, status: TestSlotWindow['status']): T
 function seasonSlate(plays: ReturnType<typeof kickoff>[]): SlateEvent {
   const starts = plays.map((each) => each.startsAt.getTime());
   // The Season's slate, named by the vendor's season id (10h.2d): its events are found by their slots.
-  return { externalId: '2027', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...starts)), providerSlots: plays };
+  return { externalId: '2027', idKind: ProviderEventIdKind.SEASON_SLATE, name: null, venue: null, startDate: new Date(Math.min(...starts)), end: { at: new Date(Math.max(...starts)), precision: StartPrecision.DATE_TIME }, providerSlots: plays };
 }
 
 describe('The events sync times a day-only slot from its provider\'s first timed start (#2781)', () => {
@@ -1551,7 +1552,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   /** Sets the provider's feed to the season's slate of `plays`, as the college football adapter sends it. */
   const feedOf = (plays: ReturnType<typeof kickoff>[]) => {
     const slate = seasonSlate(plays);
-    feed.events = [{ ...feedSlate(slate), providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, providerLeagueCode: 'ncaaf', venue: undefined, endDate: slate.endDate ?? undefined }];
+    feed.events = [{ ...feedSlate(slate), providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, providerLeagueCode: 'ncaaf', venue: undefined, end: slate.end ?? undefined }];
     return slate;
   };
   const titleWeekend = () => windowedLeague([
@@ -1588,7 +1589,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const { games } = await persistence.persistEventDetailWithDiagnostics({
-      ...feedSlate(slate), providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
+      ...feedSlate(slate), providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, venue: undefined, end: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
       games: [game('sec-title', 'sec-1', 'sec-2'), game('army-navy', 'army', 'navy'), game('quarterfinal', 'seed-1', 'seed-4')],
     }, { sportEventId: event.id, providerRowId: PROVIDER_ROW_ID });
@@ -1664,7 +1665,7 @@ describe('The events sync places a series playoffs\' games by the bracket match 
   const slate = (plays: ReturnType<typeof series>[]) => {
     const starts = plays.map((each) => each.startsAt.getTime());
     const ends = plays.map((each) => each.endsAt.getTime());
-    return { externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'NBA Playoffs', venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...ends)), providerSlots: plays };
+    return { externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'NBA Playoffs', venue: null, startDate: new Date(Math.min(...starts)), end: { at: new Date(Math.max(...ends)), precision: StartPrecision.DATE_TIME }, providerSlots: plays };
   };
 
   /**
@@ -2112,7 +2113,7 @@ describe('the sync jobs run twice over the same feed', () => {
   const team = (externalId: string): ProviderParticipant => ({ externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
   /** Week 5's detail as the feed sends it: four teams and two games coded to the week. */
   const weekFiveDetail = (externalId: string): SportEventDetail => ({
-    ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, endDate: undefined,
+    ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, end: undefined,
     participants: ['kc', 'buf', 'bal', 'pit'].map(team),
     games: [
       { games: [{ providerGameId: 'g-kc-buf', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'buf', awayExternalId: 'kc' }, scheduledAt: timed(new Date('2027-10-07T00:15:00Z')) },

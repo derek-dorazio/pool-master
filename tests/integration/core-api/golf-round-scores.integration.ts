@@ -655,7 +655,7 @@ describe('SportEventRepository', () => {
       expect(target).toEqual({
         id: event.id,
         status: SportEventStatus.IN_PROGRESS,
-        endDate: null,
+        endsBy: null,
         syncCorrectionHours: null,
         sportLeagueId: sportLeagueSeason.sportLeagueId,
         sport: Sport.GOLF,

@@ -1985,6 +1985,26 @@ export const ProviderSyncFindingKind = {
    */
   EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
   /**
+   * A Season whose every slot an event plays has started or finished, and whose schedule no source
+   * has stated complete (#2644). An all-slots cup (a Season or Clutch cup) waits for that statement
+   * before it crowns, so a league that publishes its whole schedule needs a root admin to state it.
+   * WARNING, one per Season, raised by the findings check under the league's events provider. A
+   * slot no event plays does not count (SLOT_NOT_PLAYED is about those). Stating the schedule
+   * complete resolves it in that write; the check resolves the rest once a slot still to start
+   * appears.
+   */
+  SEASON_SCHEDULE_NOT_COMPLETE: 'SEASON_SCHEDULE_NOT_COMPLETE',
+  /**
+   * A real Season slot no event plays, still SCHEDULED after its fed end (#2644): the import made no
+   * event for it (the provider's event had started when the league was synced, or no template lists
+   * it), so nothing moves its status and every cup covering it waits for good. WARNING, one per
+   * slot, raised by the findings check under the league's events provider. A slot an active contest
+   * covers is SLOT_HAS_NO_GAMES instead, and a slot with no dates is not raised. A root admin's
+   * status move for the slot resolves it in that write; the check resolves it once an event takes
+   * the slot.
+   */
+  SLOT_NOT_PLAYED: 'SLOT_NOT_PLAYED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -4358,6 +4378,12 @@ export const AdminOverrideFact = {
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
+  /** A participant's name, with its first and last names, as one value (#3285): the feed writes the three together. The subject is the participant. */
+  PARTICIPANT_NAME: 'PARTICIPANT_NAME',
+  /** A participant's nationality (#3285). The subject is the participant. */
+  PARTICIPANT_NATIONALITY: 'PARTICIPANT_NATIONALITY',
+  /** A participant's status in its sport league: active or inactive (#3285); not a field row's status in an event. The subject is the participant. */
+  PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4370,6 +4396,9 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
+  [AdminOverrideFact.PARTICIPANT_NAME]: 8,
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 9,
+  [AdminOverrideFact.PARTICIPANT_STATUS]: 10,
 });
 
 /**
@@ -4385,6 +4414,8 @@ export const AdminOverrideSubject = {
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
   SEASON: 'SEASON',
+  /** A sport league's participant (#3285): its name, nationality and status. In no event and no Season. */
+  PARTICIPANT: 'PARTICIPANT',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4393,6 +4424,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
+  [AdminOverrideSubject.PARTICIPANT]: 4,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
@@ -4457,6 +4489,11 @@ export const AdminOverrideRemoval = {
   /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
   WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
   /**
+   * A correction of a fact no sync can be queued for (a participant's own fact, #3285), holding no
+   * feed value: the value stays until the feed's next write of the fact, by a sync selected for the league.
+   */
+  FEEDS_NEXT_WRITE: 'FEEDS_NEXT_WRITE',
+  /**
    * A correction holding out no feed value, of a fact whose row is never empty (#3510): the fact's
    * unstated value is written now, and the feed's sync of the event queued where it would still run.
    */
@@ -4468,5 +4505,6 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.CLEARS_VALUE]: 0,
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
-  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 3,
+  [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
+  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 4,
 });

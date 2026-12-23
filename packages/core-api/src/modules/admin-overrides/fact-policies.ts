@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -56,16 +56,37 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
   /** Whether a Season's schedule is complete (#2644). */
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: SeasonScheduleState;
+  /** A participant's name with its first and last names (#3285), as one value: the feed writes the three together. */
+  [AdminOverrideFact.PARTICIPANT_NAME]: ParticipantName;
+  /** A participant's nationality (#3285). */
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: string;
+  /** A participant's status in its sport league (#3285). */
+  [AdminOverrideFact.PARTICIPANT_STATUS]: ParticipantStatus;
+}
+
+/** The parts of a participant's name, each compared on its own (#3285). */
+const PARTICIPANT_NAME_PARTS = ['name', 'firstName', 'lastName'] as const;
+
+/**
+ * A participant's name as one value (#3285): the name it is shown by, and its first and last
+ * names where it has them (a player; a team has none). One fact, so a correction never leaves the
+ * feed's first and last names disagreeing with the corrected name.
+ */
+export interface ParticipantName {
+  name: string;
+  firstName: string | null;
+  lastName: string | null;
 }
 
 /** One fact's policy, codec and equality. */
 export interface AdminOverrideFactPolicy<Value> {
   policy: AdminOverridePolicy;
   /**
-   * The sync that writes the fact (#3288): a change of the provider that sync reads reaches the
-   * fact's standing overrides. Each sync kind reads its own provider, so a fact names exactly one.
+   * The syncs that write the fact (#3288): a change of the provider any of them reads reaches the
+   * fact's standing overrides. Most facts have one; a participant's facts (#3285) are written by
+   * every sync that sends its league's participants (an event's field, a Season's teams, the roster).
    */
-  syncKind: ProviderSyncKind;
+  syncKinds: readonly [ProviderSyncKind, ...ProviderSyncKind[]];
   /**
    * The scope the fact's feed writer works in (#3501): its lock is the one a root admin's action
    * on the fact and that writer's write step both take, and the scope the writer reads the fact's
@@ -108,7 +129,7 @@ function readStored<Value>(schema: z.ZodType<Value>, fact: AdminOverrideFact, st
 const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
   policy: AdminOverridePolicy.FILL,
   // The event sync writes a Game's kickoff with its schedule.
-  syncKind: ProviderSyncKind.EVENTS,
+  syncKinds: [ProviderSyncKind.EVENTS],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
   isFull: (value) => value.precision === StartPrecision.DATE_TIME,
   // The same instant at another precision is another value: a day is not that day's midnight kickoff.
@@ -120,7 +141,7 @@ const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
 const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   policy: AdminOverridePolicy.CORRECT,
   // The score sync writes a side's period scores.
-  syncKind: ProviderSyncKind.SCORES,
+  syncKinds: [ProviderSyncKind.SCORES],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
   isFull: (value) => value.length > 0,
   // The whole set agrees or it does not: the same periods, each with the same points.
@@ -132,7 +153,7 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
 const sideScore: AdminOverrideFactPolicy<SideFinalScore> = {
   policy: AdminOverridePolicy.CORRECT,
   // The score sync writes a side's score in each Game, and a single game's final through its result.
-  syncKind: ProviderSyncKind.SCORES,
+  syncKinds: [ProviderSyncKind.SCORES],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
   // Any score the feed states is the whole value.
   isFull: () => true,
@@ -149,7 +170,7 @@ const storedWholeNumber = z.coerce.number().int();
 function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): AdminOverrideFactPolicy<number> {
   return {
     policy: AdminOverridePolicy.FILL,
-    syncKind: ProviderSyncKind.FIELD,
+    syncKinds: [ProviderSyncKind.FIELD],
     lockScope: AdminOverrideLockScope.SPORT_EVENT,
     isFull: () => true,
     equal: (a, b) => a === b,
@@ -161,7 +182,7 @@ function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): Adm
 /** A field row's status (#3286): fed by the field sync, a correction when a root admin sets it. */
 const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   policy: AdminOverridePolicy.CORRECT,
-  syncKind: ProviderSyncKind.FIELD,
+  syncKinds: [ProviderSyncKind.FIELD],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
   isFull: () => true,
   equal: (a, b) => a === b,
@@ -176,13 +197,34 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
  */
 const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
   policy: AdminOverridePolicy.FILL,
-  syncKind: ProviderSyncKind.EVENTS,
+  syncKinds: [ProviderSyncKind.EVENTS],
   lockScope: AdminOverrideLockScope.SEASON,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,
   fromStored: (stored, overrideId) => readStored(z.enum(SeasonScheduleState), AdminOverrideFact.SEASON_SCHEDULE_STATE, stored, overrideId),
 };
+
+/**
+ * The syncs that send a sport league's participants (#3285): an event's field, a Season's teams
+ * with its events, and the roster's players. Each writes a participant's name, nationality and
+ * status as its feed states them, under the participants' own row locks, as nothing else is
+ * common to the three.
+ */
+const PARTICIPANT_SYNC_KINDS = [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.ROSTER] as const;
+
+/** A participant's own fact (#3285): fed by its league's participant syncs, a correction when a root admin enters it. */
+function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equal' | 'toStored' | 'fromStored'>): AdminOverrideFactPolicy<Value> {
+  return {
+    policy: AdminOverridePolicy.CORRECT,
+    syncKinds: PARTICIPANT_SYNC_KINDS,
+    lockScope: AdminOverrideLockScope.PARTICIPANT,
+    isFull: () => true,
+    ...codec,
+  };
+}
+
+const participantNameSchema = z.object({ name: z.string().min(1), firstName: z.string().nullable(), lastName: z.string().nullable() });
 
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
@@ -195,11 +237,27 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: seasonScheduleState,
+  // The three names compare as one triple, part by part: a name the feed agrees with but whose first or last name differs is still held out.
+  [AdminOverrideFact.PARTICIPANT_NAME]: participantFact<ParticipantName>({
+    equal: (a, b) => PARTICIPANT_NAME_PARTS.every((part) => a[part] === b[part]),
+    toStored: ({ name, firstName, lastName }) => ({ name, firstName, lastName }),
+    fromStored: (stored, overrideId) => readStored(participantNameSchema, AdminOverrideFact.PARTICIPANT_NAME, stored, overrideId),
+  }),
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: participantFact<string>({
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(z.string().min(1), AdminOverrideFact.PARTICIPANT_NATIONALITY, stored, overrideId),
+  }),
+  [AdminOverrideFact.PARTICIPANT_STATUS]: participantFact<ParticipantStatus>({
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(z.enum(ParticipantStatus), AdminOverrideFact.PARTICIPANT_STATUS, stored, overrideId),
+  }),
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */
 export function adminOverrideFactsWrittenBy(syncKinds: readonly ProviderSyncKind[]): AdminOverrideFact[] {
-  return Object.values(AdminOverrideFact).filter((fact) => syncKinds.includes(ADMIN_OVERRIDE_FACT_POLICIES[fact].syncKind));
+  return Object.values(AdminOverrideFact).filter((fact) => ADMIN_OVERRIDE_FACT_POLICIES[fact].syncKinds.some((kind) => syncKinds.includes(kind)));
 }
 
 /**

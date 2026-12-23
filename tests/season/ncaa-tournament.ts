@@ -452,12 +452,17 @@ function earliest(matches: readonly WaveMatch[]): WaveMatch[] {
 /**
  * The open findings the row does not expect: the conference tournaments, which this row does not
  * play, wait for their dates and their conferences' teams (a warning about each of their slots);
+ * the question whether the Season's schedule is complete, once the tournament is over (#2644);
  * anything else is unexpected.
  */
 function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, tournament: readonly SeasonSlot[]) {
   const tournamentSlotIds = new Set(tournament.map((slot) => slot.id));
   return findings.flatMap((finding) => {
     const waiting = (finding.kind === 'SLOT_DATES_NEEDED' || finding.kind === 'CONFERENCE_TEAMS_MISSING') && finding.seasonSlot !== null && !tournamentSlotIds.has(finding.seasonSlot.id);
-    return waiting ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
+    // The row plays only the tournament: the Season's other slots never get an event, so once the
+    // tournament's slots have finished the root admin is asked whether the Season's schedule is
+    // complete (#2644), on the findings check's next run. It is not, and the row leaves it open.
+    const scheduleAsked = finding.kind === 'SEASON_SCHEDULE_NOT_COMPLETE';
+    return waiting || scheduleAsked ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
   });
 }

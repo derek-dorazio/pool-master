@@ -1,3 +1,4 @@
+import { ProviderCode } from '@poolmaster/shared/domain';
 /**
  * #3302 — the roster sync and the player rating job write the same Season roster rows. Each takes
  * the rows it writes in one order (id order), so the two running at once on one Season wait for
@@ -14,6 +15,9 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { rowLocksOver } from '../../support/lock-code';
+
+/** A roster write that met no standing override of a player's name (#3285). */
+const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -84,7 +88,7 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     // The sync moves the lower row's player (to forward) and marks both players seen.
     const rosterSync = new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-      newPlayers: [], renamedPlayers: [], newRows: [],
+      newPlayers: [], renamedPlayers: [], enterableFacts: FEED_NAMES_NO_OVERRIDES, newRows: [],
       movedRows: [{ participantId: low.participantId, seasonTeamId, sportLeaguePositionId: forwardId }],
       seenPlayerIds: [low.participantId, high.participantId], seenAt: new Date(), jobs: [],
     });
