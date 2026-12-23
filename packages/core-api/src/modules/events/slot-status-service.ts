@@ -40,7 +40,7 @@ export interface SlotStatusServiceDeps {
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   /** The one writer of Season competition status (#2158): an unplayed week's cancel moves its competition (#3111). */
   competitions: Pick<SeasonCompetitionStatusService, 'refreshCompetition'>;
-  /** The unplayed week's cancel and its competition's move, one unit of work: the events sync commits each write (#3111). */
+  /** The unplayed week's cancel and its competition's move, one unit of work (#3111): its caller's, where one is open. */
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now: Clock;

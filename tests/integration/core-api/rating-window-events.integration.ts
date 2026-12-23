@@ -21,7 +21,7 @@ import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/sr
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderRegularSeasonGame, ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { OPENER_2026, OPENER_2027, TIME_ZONE, weeklyLeague } from '../../support/weekly-league';
-import {
+import { asJobUnit,
   cleanupTestData,
   getAppPrisma,
   getPrisma,
@@ -154,7 +154,7 @@ function busyWeekOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
  */
 async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game: ProviderRegularSeasonGame; scores: readonly [number, number]; state?: ProviderGameState }>, logger?: FastifyBaseLogger) {
   const { queue } = integrationBackgroundJobs();
-  return viaJobHandler(() => publishLiveScoreUpdate(
+  return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(
     {
       category: 'GAME',
       games: finals.map(({ game, scores, state }) => ({
@@ -173,7 +173,7 @@ async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game:
       derivations: integrationEventDerivations(),
       ...(logger && { logger }),
     },
-  ));
+  )));
 }
 
 /** Each of the event's Games, by the provider id it holds: its match's teams by provider id and its final score by side. */

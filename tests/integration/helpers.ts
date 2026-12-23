@@ -257,8 +257,8 @@ export function eachCallAsWriteRoute<Repo extends object>(repo: Repo, methods: r
 }
 
 /**
- * Runs `work` as the job runner runs a handler whose type commits in one unit of work
- * (`JOB_COMMITS_EACH_WRITE` false): its writes land together and its row locks hold until the end.
+ * Runs `work` as the job runner runs a handler, in one unit of work (#3005): its writes land
+ * together and its row locks hold until the end.
  */
 export function asJobUnit<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
   return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);

@@ -4,7 +4,8 @@
  * `leavingTheProcess`, inside the adapter, around its one transport call. Inside an open unit of
  * work it throws before the call: a transaction is never held across a network call, and nothing
  * leaves the process for a write that may still roll back. A call made before the unit opens, in an
- * `afterCommit` hook, or between the writes of work that commits each write on its own is outside
+ * `afterCommit` hook, or between the writes of work that commits each write on its own (the email
+ * sender; no job does) is outside
  * any unit and goes ahead. There is no way to allow one inside: such a call is split out of its unit
  * (fetch, then write; or queue it as a job written in the unit) (`architecture-rules.md` §5
  * *What shares a transaction*).

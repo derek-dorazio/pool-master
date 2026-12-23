@@ -5,6 +5,7 @@
  */
 
 import { LeagueProviderNotResolvedError, ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
+import { readThenWritten } from '../../support/fetch-then-write';
 import { EventFeedSync } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { IngestionCallbacks } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -213,7 +214,7 @@ describe('EventFeedSync', () => {
 
       const feeds = new EventFeedSync(registry, callbacks, () => new Date());
       const scope = feedScope('pga', null);
-      const job = await feeds.pollLiveScores('GOLF', ProviderCode.BALLDONTLIE, 'evt-1', 'sport-event-evt-1', scope);
+      const job = await readThenWritten(feeds.fetchEventScores('GOLF', ProviderCode.BALLDONTLIE, 'evt-1', 'sport-event-evt-1', scope));
 
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(1);

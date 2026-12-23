@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { providerRowOf, type ProviderCode, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -146,6 +146,10 @@ export async function publishLiveScoreUpdate(
   // 2/3. The event the sync is about (#2182), never one re-found by the provider's id for it: one
   // provider event can reach several competitions' events (#2154). With its league and sport,
   // through its Season, then the per-category persistence path.
+  // The event's lock first (#3005): whether the event takes scores is decided on its status, which
+  // a root admin's write and the event's own writers change under this lock, so it is read under
+  // it. The family's writer takes the same lock again, at no cost, as its own first step.
+  await deps.ports.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: scope.sportEventId });
   const sportEvent = await deps.ports.sportEvents.findLiveScoreTarget(scope.sportEventId);
   if (!sportEvent) {
     deps.logger?.warn(

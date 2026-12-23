@@ -362,7 +362,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   });
   backgroundJobs.runWith({
     SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
+    SYNC_EVENT_SCORES: { fetch: (payload, context) => eventSyncJobs.fetchScores(payload, context) },
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
   });
 

@@ -911,8 +911,8 @@ export class SportEventService {
     }
     // The new events, their slots' dates and what both move (each event's locks and tiebreaker
     // games, #3078) are one unit of work (#3111): each event derives once, after its slots are dated,
-    // so a new event's locks read its first starts. The sync commits each write, so a derivation that
-    // failed after its write committed would never run again.
+    // so a new event's locks read its first starts. A derivation that fails takes its write back
+    // with it, and the next sync writes both.
     const { written, slotStartFills } = await this.deps.derivations.writeAndDerive(async () => {
       const at = this.now();
       const fills = await this.slotStartFills(input.sportLeagueSeasonId, fedStarts);

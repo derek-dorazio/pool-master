@@ -71,7 +71,7 @@ flowchart LR
   subgraph Core["ingestion/core"]
     K[SyncTick<br/>one minute, one write]
     J[EventSyncJobs<br/>SYNC_EVENT_FIELD / SYNC_EVENT_SCORES]
-    S[EventFeedSync<br/>pollLiveScores / runEventFieldSync]
+    S[EventFeedSync<br/>fetchEventScores / fetchEventField]
     E[LeagueEventsSync]
     R[ProviderRegistry]
     L[provider_sync_runs]
@@ -1382,18 +1382,23 @@ The actions a finding offers come from the API (`actions` on each finding); the 
 
 ```mermaid
 sequenceDiagram
-  participant S as EventFeedSync.pollLiveScores
+  participant S as EventFeedSync.fetchEventScores
   participant A as BalldontlieAdapter.getLiveScores
   participant P as publishLiveScoreUpdate
   participant F as Scoring family writer
-  S->>A: getLiveScores(externalId)
+  S->>A: getLiveScores(externalId), with no unit of work open
   A->>A: route to the reader of the league the feed scope names
   A-->>S: LiveScoreResult {GOLF | GAME | RACE}
+  Note over S,P: the job's one unit of work starts here (#3005)
   S->>P: onLiveScores(result, { sportEventId, providerId })
   P->>P: Zod-validate; read the job's event by our id; skip unless SCHEDULED or IN_PROGRESS
   P->>F: the event's scoring family's writer, if it accepts the category
   F-->>P: rows + REBUILD_LEADERBOARDS job, one transaction
 ```
+
+The scores job fetches, then writes (`docs/BACKGROUND-JOBS.md` *Running*): the scores, what they
+derive, their findings and the run's COMPLETED record commit together with the job's outcome, or
+none do, and the run is then marked FAILED for the next try.
 
 The family is the event's sport league's (`scoringFamilyForEvent`).
 
