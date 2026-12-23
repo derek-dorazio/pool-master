@@ -218,12 +218,15 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     expect(await load(admin.client, league.id, fieldDocument)).toBe(1);
     const loadedField = await field();
     expect(loadedField.map((row) => [row.participant.name, row.status])).toEqual(GOLFERS.map((name) => [`${name} ${RUN}`, 'ACTIVE']));
+    // The field it wrote is a result its boards read: the event has a new results version (#3113).
+    const [fielded] = await events();
+    expect(fielded).toMatchObject({ id: event.id, name: theOpen.name });
 
     // The same documents again: the newest of each scope states what the last did, so nothing changes,
     // and the EVENTS load removes no one from the field.
     await load(admin.client, league.id, eventsDocument);
     await load(admin.client, league.id, fieldDocument);
-    expect(await events()).toEqual([event]);
+    expect(await events()).toEqual([fielded]);
     expect(await field()).toEqual(loadedField);
     await expect(database.providerDocument.count({ where: { providerLeague: { code: providerLeagueCode } } })).resolves.toBe(4);
 
