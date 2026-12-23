@@ -8,6 +8,7 @@ import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, Provide
 import { PositionProviderCodeMeaning, ProviderSyncKind, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { inSyncKindOrder } from './prisma-sync-provider';
+import { REAL_EVENT } from './prisma-synced-event';
 
 /** A slot mapping's match columns for a place: a vendor id, or a season type and the vendor's place in it. */
 function placeColumns(place: ProviderPlace) {
@@ -29,8 +30,9 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
         id: true,
         name: true,
         syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } } } } },
-        // An event its events provider names by an id of its own; a Season slate's events have none (#2338).
-        sportEvents: { where: { providerMappings: { some: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.EVENTS } } } } } }, select: { id: true }, orderBy: { id: 'asc' } },
+        // An event its events provider names by an id of its own; a Season slate's events have none
+        // (#2338). Real ones only: a test event's ids are written by its load alone (#3290).
+        sportEvents: { where: { providerMappings: { some: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.EVENTS } } } } }, ...REAL_EVENT }, select: { id: true }, orderBy: { id: 'asc' } },
         competitionSlots: { select: { id: true, key: true }, orderBy: { key: 'asc' } },
         positions: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
         conferences: {
@@ -45,8 +47,8 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
         seasons: { select: { id: true }, orderBy: { id: 'asc' } },
       },
     }),
-    // A moved Game's place is its newer one's.
-    this.prisma.sportEventRoundMatchGame.findMany({ where: { match: { sportEvent: { sportLeagueId } }, movedToGameId: null }, select: { id: true }, orderBy: { id: 'asc' } })]);
+    // A moved Game's place is its newer one's. A test event's Games are left to its load (#3290).
+    this.prisma.sportEventRoundMatchGame.findMany({ where: { match: { sportEvent: { sportLeagueId, ...REAL_EVENT } }, movedToGameId: null }, select: { id: true }, orderBy: { id: 'asc' } })]);
     if (league === null) return null;
     const syncMappings = new Map(inSyncKindOrder(league.syncProviders).map(({ sportLeagueProviderMapping: mapping }) => [mapping.id, { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider }]));
     return {

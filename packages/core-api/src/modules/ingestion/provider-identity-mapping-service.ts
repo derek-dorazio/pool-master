@@ -3,7 +3,9 @@
  * own keys (`Provider.namesOurKeys`), writes there the provider mapping row of each of the league's
  * slot definitions, positions, conferences, divisions and seed groups, whose provider value is the
  * definition's own key or code, and the id of each of its Seasons, events, participants and Games,
- * which is its own id (#3288). A licensed feed's rows carry the feed's values and are set another
+ * which is its own id (#3288). A test event's and its Games' ids are left to its load: a test event
+ * is not a standing thing of the league, and one made by hand holds no id, so no sync feeds it
+ * (#3290; the skip reads `REAL_EVENT`). A licensed feed's rows carry the feed's values and are set another
  * way; this is the mapping tables' first caller, and supplies only the values. A provider switch's
  * re-map onto a provider naming our keys writes the same rows through `applyAt`, so the switch has
  * nothing to match (#3288 slice c3).

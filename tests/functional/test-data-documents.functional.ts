@@ -96,7 +96,7 @@ async function must<T>(call: Promise<{ data?: T; response?: Response }>): Promis
 const outcomes = (rows: Awaited<ReturnType<typeof sendDocumentSet>>) => rows.map((row) => [row.kind, row.outcome]);
 
 describe('SDK Functional: test data sent as documents', () => {
-  it('loads a set with its dates moved by whole weeks, holds its scores until the event is released, then loads them, and a run with nothing new sends nothing', async () => {
+  it('loads a set with its dates moved by whole weeks onto a test slot it makes for each event, holds its scores until the event is released, then loads them, and a run with nothing new sends nothing', async () => {
     const client = await rootAdmin();
     const database = getFunctionalPrisma();
     // Last season's tournament moves 52 weeks, to start three days from now. The sync makes no
@@ -111,6 +111,9 @@ describe('SDK Functional: test data sent as documents', () => {
     ]);
     const stored = await database.sportEvent.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true, startDate: true } });
     expect(stored.startDate.getTime() - Date.parse(`${event.startDay}T00:00:00.000Z`)).toBe(52 * WEEK);
+    // It lands on a test slot the sender made for its definition, never on the definition's synced slot.
+    const slots = await database.sportEventSlot.findMany({ where: { sportEventId: stored.id }, select: { seasonSlot: { select: { isTestData: true, label: true } } } });
+    expect(slots.map(({ seasonSlot }) => seasonSlot)).toEqual([{ isTestData: true, label: event.externalId }]);
 
     // A later run, two days and an hour into the tournament: the move is read back from the loaded
     // EVENTS document, not worked out from the new time, and rounds 1 and 2 are due.

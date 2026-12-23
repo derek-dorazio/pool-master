@@ -1,4 +1,5 @@
 import { EventGrouping, EventNameSetBy, SlotKind, type EventName, type EventNameFields } from '@poolmaster/contract';
+import { EVENT_FACT_SYNC_KINDS, takesHandTestData, type HandEntryState } from './hand-entry';
 
 /** A slot definition an event covers, as its shown name reads it. */
 export interface EventNameSlot {
@@ -31,8 +32,8 @@ export function eventNameOf(event: { readonly id: string; readonly name: string 
  */
 export type EventNameShape =
   | {
-    /** A test slot's event (#2004) is made by hand, and named by the root admin who made it. */
-    readonly isTestData: boolean;
+    /** Whether it is a test event (#2004), and the kinds a provider feeds it by: a test event no provider names is named by the root admin who made it. */
+    readonly handEntry: HandEntryState;
     readonly eventGrouping: typeof EventGrouping.EVENT_PER_SLOT;
     /** The kind of the one slot it plays. */
     readonly slotKind: SlotKind;
@@ -40,7 +41,7 @@ export type EventNameShape =
     readonly slotName: string | null;
   }
   | {
-    readonly isTestData: boolean;
+    readonly handEntry: HandEntryState;
     readonly eventGrouping: typeof EventGrouping.ONE_EVENT;
     /** The competition's proper name, which names its one event (#2182); null for none. */
     readonly competitionName: string | null;
@@ -62,7 +63,7 @@ export type EventNameSource =
  * row owns would make a second owner of it.
  */
 export function eventNameSourceOf(shape: EventNameShape): EventNameSource {
-  if (shape.isTestData) return { setBy: EventNameSetBy.ADMIN };
+  if (takesHandTestData(shape.handEntry, EVENT_FACT_SYNC_KINDS)) return { setBy: EventNameSetBy.ADMIN };
   switch (shape.eventGrouping) {
     case EventGrouping.EVENT_PER_SLOT:
       if (shape.slotName !== null) return { setBy: EventNameSetBy.SLOT_DEFINITION, name: shape.slotName };

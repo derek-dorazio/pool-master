@@ -4,15 +4,16 @@
  * its note; a name only where the feed sets it; a test event's written as sent.
  */
 import { expect } from '@jest/globals';
-import type { EventNameShape, SportEvent } from '@poolmaster/shared/domain';
-import { AdminOverrideFact, AdminOverrideKind, EventGrouping, EventNameSetBy, SlotKind } from '@poolmaster/shared/domain';
+import type { EventNameShape, HandEntryState, SportEvent } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, EventGrouping, EventNameSetBy, ProviderSyncKind, SlotKind } from '@poolmaster/shared/domain';
 import { eventOwnFacts } from '../../support/in-memory-sport-events';
 
 const EVENT_ID = 'event-1';
 const ADMIN = { userId: 'admin-1', note: 'The feed still has last year\'s course.' };
 /** An edit that sends only the event's own facts. */
 const ALONE = { sendsOtherFields: false };
-const FEED_NAMED: EventNameShape = { isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null };
+const SYNCED: HandEntryState = { testEvent: false, fedKinds: [ProviderSyncKind.EVENTS] };
+const FEED_NAMED: EventNameShape = { handEntry: SYNCED, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null };
 
 function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null = 'Royal Troon') {
   const event = { id: EVENT_ID, name: 'The Open', venue: venue ?? undefined } as SportEvent;
@@ -85,9 +86,9 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
   });
 
   it('refuses a name its competition, its slot definition or its week sets with 409 naming that owner, and still takes the venue alone', async () => {
-    const competition = setup({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
-    const bowl = setup({ isTestData: false, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.FINAL, slotName: 'Rose Bowl' });
-    const week = setup({ isTestData: false, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.WEEK, slotName: null });
+    const competition = setup({ handEntry: SYNCED, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
+    const bowl = setup({ handEntry: SYNCED, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.FINAL, slotName: 'Rose Bowl' });
+    const week = setup({ handEntry: SYNCED, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.WEEK, slotName: null });
 
     await expect(competition.eventFacts.enter(EVENT_ID, { name: 'Ryder Cup 2027' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_COMPETITION', statusCode: 409 });
     await expect(bowl.eventFacts.enter(EVENT_ID, { name: 'Granddaddy Bowl' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION', statusCode: 409 });
@@ -99,7 +100,7 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
   });
 
   it('writes a test event\'s name and a cleared venue as sent, as no feed\'s, with no note and no override', async () => {
-    const { eventFacts, opened, writes } = setup({ isTestData: true, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
+    const { eventFacts, opened, writes } = setup({ handEntry: { testEvent: true, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
 
     await eventFacts.enter(EVENT_ID, { name: 'Test Open', venue: null }, { userId: 'admin-1', note: null }, ALONE);
 
