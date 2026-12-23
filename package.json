@@ -104,7 +104,7 @@
     "lint:service": "npm run -s lint:service:core-api && npm run -s lint:service:packages && npm run -s lint:service:tests-unit && npm run -s lint:service:tests-integration && npm run -s lint:service:tests-rest",
     "lint:service:core-api": "npm run -s api:refresh && eslint 'packages/core-api/**/*.ts' --max-warnings 0",
     "lint:service:packages": "npm run -s api:refresh && eslint 'packages/**/*.ts' 'scripts/**/*.ts' --ignore-pattern 'packages/core-api/**' --max-warnings 0",
-    "lint:service:tests-unit": "npm run -s api:refresh && eslint 'tests/unit/**/*.{ts,tsx}' --max-warnings 0 && echo 'THROWAWAY (#3674 proof): this pass fails on purpose' && exit 1",
+    "lint:service:tests-unit": "npm run -s api:refresh && eslint 'tests/unit/**/*.{ts,tsx}' --max-warnings 0",
     "lint:service:tests-integration": "npm run -s api:refresh && eslint 'tests/integration/**/*.{ts,tsx}' --max-warnings 0",
     "lint:service:tests-rest": "npm run -s api:refresh && eslint 'tests/**/*.{ts,tsx}' --ignore-pattern 'tests/unit/**' --ignore-pattern 'tests/integration/**' --max-warnings 0",
     "lint:webapp": "npm run -s api:refresh && eslint 'clients/poolmaster/src/**/*.{ts,tsx}' 'clients/poolmaster/e2e/**/*.ts' 'clients/poolmaster/*.config.ts' 'clients/poolmaster/.storybook/*.{ts,tsx}' --max-warnings 0",
