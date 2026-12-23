@@ -7,7 +7,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ParticipantRepository,
   ParticipantProviderMappingRepository,
-  ParticipantSearchFilters,
 } from '@poolmaster/shared/db';
 import type {
   Participant,
@@ -47,8 +46,7 @@ export interface UpdateParticipantInput {
 }
 
 export interface SearchParticipantsInput {
-  query?: string;
-  filters: ParticipantSearchFilters;
+  sportLeagueId: string;
 }
 
 // --- Service ---
@@ -72,9 +70,9 @@ export class ParticipantService {
 
   /** The whole result for the query and filters — narrowed, never paged (§16). */
   async search(input: SearchParticipantsInput): Promise<Participant[]> {
-    const participants = await this.participantRepo.search(input.query ?? '', input.filters);
+    const participants = await this.participantRepo.ofSportLeague(input.sportLeagueId);
     this.logger?.info(
-      { action: 'participants.search.success', data: { query: input.query ?? '', filters: input.filters, count: participants.length } },
+      { action: 'participants.search.success', data: { sportLeagueId: input.sportLeagueId, count: participants.length } },
       'Searched participants',
     );
     return participants;

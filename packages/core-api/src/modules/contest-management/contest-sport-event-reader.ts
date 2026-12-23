@@ -154,13 +154,11 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return slot !== undefined && (await playerSets.findBuiltSlotIds([slot.id])).has(slot.id);
     },
     findKnockoutProblem: async (sportEventId) => {
-      const [games, entries] = await Promise.all([matches.findBySportEvent(sportEventId), field.findBySportEvent(sportEventId)]);
-      const played = games.filter((match) => match.status !== MatchStatus.CANCELLED);
-      // An event with a knockout game plays a knockout round, so only one without reads its rounds
-      // (#2241): whether it plays none, or its knockout games are not placed yet.
-      const eventRounds = knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId);
-      const seeds = knockoutSeeds(entries);
-      return withSeats(sportEventId, knockoutGames(played), entries, (byes, fedSeats) => findKnockoutProblem(played, seeds, eventRounds, byes, fedSeats));
+      // Knockout round points read each win's round, never a link between games (#3722). An event
+      // with a knockout game plays a knockout round, so only one without reads its rounds (#2241):
+      // whether it plays none, or its knockout games are not placed yet.
+      const played = (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED);
+      return findKnockoutProblem(knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId));
     },
     findSquaresGameChoices: async (sportEventId, now) => squaresGameChoices(await matches.findBySportEvent(sportEventId), now),
     findCutoffTimings: async (sportEvents, cutoff) => {

@@ -352,7 +352,8 @@ export function findBracketProblem(
   }
   const rounds = [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
   // The final is the game of the final's round (#2006), never the last round's.
-  const finalRounds = finalRoundsOfMatches(bracket);
+  // A bracket contest's entry picks every game to the final, so its final is where the links end (#3722).
+  const finalRounds = finalRoundsOfMatches(bracket, null);
   const finals = bracket.filter((match) => finalRounds.has(match.roundNumber));
   if (finals.length !== 1) {
     return `its final has ${finals.length} games, not one`;
@@ -376,43 +377,17 @@ export function findBracketProblem(
 }
 
 /**
- * Whether an event's games are a slate of one-off games (#2225): every game in one round of a
- * TOURNAMENT slot, none whose winner moves on, such as a season's bowl games. Each is its own
- * final, so knockout round points score a win at the round's one value. A regular-season week's
- * games are not one (#715), nor a knockout's first round placed before its later rounds are
- * linked: their slots are WEEK and knockout-round kinds.
+ * Why knockout round points cannot score an event's games, or null when they can (#2225, #3722):
+ * a win scores the value of the round its Game states (the event's own round the Game sits in, a
+ * fed fact, held by the match's required round), so the event must play a knockout round, and
+ * nothing more is asked. No link between its games is: a fed draw's links are never known ahead
+ * (a Slam draw, a cup drawn each year), and its games are never ordered by date or number to guess
+ * them. A bracket contest, whose entry picks every game ahead, asks for its bracket apart
+ * (`findBracketProblem`). `rounds` are the event's rounds, or its games, which each carry their
+ * round's slot: a soccer tournament's group matchdays play no knockout round (#2241).
  */
-function isOneRoundSlate(games: ReadonlyArray<Pick<SportEventRoundMatch, 'roundNumber' | 'advancesToMatchId' | 'slot'>>): boolean {
-  return games.length > 0
-    && new Set(games.map((game) => game.roundNumber)).size === 1
-    && games.every((game) => game.advancesToMatchId === null && game.slot.slotKind === SlotKind.TOURNAMENT);
-}
-
-/**
- * Why knockout round points cannot score an event's games, or null when they can (#2225): a
- * win scores its round's value, so the event must play a knockout round, and its knockout
- * rounds' games must be a bracket (`findBracketProblem`) or a slate of one-off games
- * (`isOneRoundSlate`). Only knockout-round games are judged (`playsKnockoutRounds`, #2241): a
- * soccer tournament's group matchdays and its third-place play-off score nothing. An event whose
- * knockout rounds have no games yet, such as a tournament before its group stage ends, passes:
- * its rounds are its slots', and its bracket is checked as the sync places it. A bracket pick'em
- * still needs a bracket: its entry picks every game to the one final.
- */
-export function findKnockoutProblem(
-  games: readonly SportEventRoundMatch[],
-  seedOf: ReadonlyMap<string, number | null>,
-  rounds: ReadonlyArray<{ slot: { slotKind: SlotKind } }>,
-  reseedByes: readonly ReseedBye[] = [],
-  fedSeats: readonly FedSeat[] = [],
-): string | null {
-  if (!rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) {
-    return 'it plays no knockout round';
-  }
-  const knockout = knockoutGames(games);
-  if (knockout.length === 0) {
-    return null;
-  }
-  return isOneRoundSlate(knockout) ? null : findBracketProblem(knockout, seedOf, reseedByes, fedSeats);
+export function findKnockoutProblem(rounds: ReadonlyArray<{ slot: { slotKind: SlotKind } }>): string | null {
+  return rounds.some((round) => playsKnockoutRounds(round.slot.slotKind)) ? null : 'it plays no knockout round';
 }
 
 /** Whether a game is a play-in's, played in a PLAY_IN slot to fill the bracket's seats (#2369). */
@@ -513,7 +488,8 @@ export function scoreBracketPicks(
 
 /** The bracket's final, its one game of the final's round (#2006); null while that round has not one game. */
 export function bracketFinal(bracket: readonly SportEventRoundMatch[]): SportEventRoundMatch | null {
-  const finalRounds = finalRoundsOfMatches(bracket);
+  // A bracket contest's: its final is where its links end (#3722).
+  const finalRounds = finalRoundsOfMatches(bracket, null);
   const finals = bracket.filter((match) => finalRounds.has(match.roundNumber));
   return soleItem(finals) ?? null;
 }
@@ -524,7 +500,8 @@ export function bracketFinal(bracket: readonly SportEventRoundMatch[]): SportEve
  * the final's round.
  */
 export function bracketTiebreakerGame(bracket: readonly SportEventRoundMatch[]): SportEventRoundMatch | null {
-  const finalRounds = finalRoundsOfMatches(bracket);
+  // A bracket contest's: its final is where its links end (#3722).
+  const finalRounds = finalRoundsOfMatches(bracket, null);
   return slotTiebreakerGame(bracket.filter((match) => finalRounds.has(match.roundNumber)));
 }
 
