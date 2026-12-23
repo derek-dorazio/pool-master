@@ -18,6 +18,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
+import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
@@ -1838,6 +1839,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         providerGames: stubInstance(ProviderGameSlateService, {}),
         testBoxScores: stubInstance(TestBoxScoreService, {}),
         testSeriesGames: stubInstance(TestSeriesGameService, {}),
+        golfRoundEntries: stubInstance(GolfRoundEntry, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, { listUpcomingEvents: () => Promise.resolve([]) }),

@@ -440,6 +440,7 @@ export const enUS = {
       GAME_KICKOFF: 'Kickoff',
       GAME_PERIOD_SCORES: 'Period scores',
       GAME_SIDE_SCORE: 'Final score',
+      STROKE_PLAY_ROUND: 'Round score',
       FIELD_ROW_RANKING: 'Ranking',
       FIELD_ROW_SEED: 'Seed',
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',
@@ -477,6 +478,10 @@ export const enUS = {
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
       FEEDS_NEXT_WRITE: 'Waits for the feed\'s next write',
       WRITES_UNSTATED_VALUE: 'Puts the starting value back',
+    },
+    AdminEntryReach: {
+      SETTLED_RESULT: 'A result',
+      SEASON_SCHEDULE: 'A Season\'s schedule',
     },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',
@@ -1714,6 +1719,7 @@ export const enUS = {
     ROUND_SCORE_ROWS_UNRESOLVED: 'Some score rows do not name one participant on the field.',
     ROUND_THRU_BEYOND_HOLES: 'Holes completed cannot be more than the round has. Playoff holes are not part of a round.',
     ROUND_VALUES_REQUIRED: 'A new round needs both its strokes and its score to par.',
+    ROUND_VALUE_FEED_ONLY: 'On a synced event, a golfer\'s cut and finish time come from the feed and cannot be entered.',
     SEARCH_TERM_REQUIRED: 'Choose a sport league, or type a few more characters.',
     SEASON_SCHEDULE_STATE_FED: 'The feed says more of this Season\'s schedule is to come, so it is changed through the feed\'s document.',
     SEASON_SLOTS_NOT_ONE_SEASON: 'A test event\'s slots must all be in one Season.',

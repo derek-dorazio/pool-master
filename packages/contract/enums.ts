@@ -4365,6 +4365,8 @@ export const AdminOverrideFact = {
   GAME_PERIOD_SCORES: 'GAME_PERIOD_SCORES',
   /** One side's final score in a Game, with its shoot-out kicks where a shoot-out settled it. The subject is the Game side result. */
   GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
+  /** A competitor's round of stroke play in a FIELD Game: strokes, to par, holes thru and how it ended (#3284). The subject is the Game side result. */
+  STROKE_PLAY_ROUND: 'STROKE_PLAY_ROUND',
   /** A field row's ranking in the event (#3286). The subject is the field row. */
   FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
   /** A field row's seed in the event (#3286). The subject is the field row. */
@@ -4388,14 +4390,15 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_KICKOFF]: 0,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
   [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
-  [AdminOverrideFact.FIELD_ROW_RANKING]: 3,
-  [AdminOverrideFact.FIELD_ROW_SEED]: 4,
-  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
-  [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
-  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
-  [AdminOverrideFact.PARTICIPANT_NAME]: 8,
-  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 9,
-  [AdminOverrideFact.PARTICIPANT_STATUS]: 10,
+  [AdminOverrideFact.STROKE_PLAY_ROUND]: 3,
+  [AdminOverrideFact.FIELD_ROW_RANKING]: 4,
+  [AdminOverrideFact.FIELD_ROW_SEED]: 5,
+  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
+  [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
+  [AdminOverrideFact.PARTICIPANT_NAME]: 9,
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 10,
+  [AdminOverrideFact.PARTICIPANT_STATUS]: 11,
 });
 
 /**
@@ -4504,4 +4507,21 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
   [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
   [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 4,
+});
+
+/**
+ * What a root admin's entry reaches (#3284 F4): which member of the one entry consequence an
+ * entry route answers, so each names only what its fact can do.
+ */
+export const AdminEntryReach = {
+  /** A result of play (a side's line, a golfer's round): the automatic Re-settle of a settled slot it changes. */
+  SETTLED_RESULT: 'SETTLED_RESULT',
+  /** A Season's stated schedule (#2644): the all-slots cups it lets go. */
+  SEASON_SCHEDULE: 'SEASON_SCHEDULE',
+} as const;
+export type AdminEntryReach = (typeof AdminEntryReach)[keyof typeof AdminEntryReach];
+/** The order the values are declared in. */
+export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
+  [AdminEntryReach.SETTLED_RESULT]: 0,
+  [AdminEntryReach.SEASON_SCHEDULE]: 1,
 });

@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 /**
  * A Season's stated schedule against Postgres (#2644): the root admin routes that read and state it,
  * the override that holds a root admin's statement, its removal, and the repository reads behind them.
@@ -93,7 +94,7 @@ describe('GET and PUT /api/v1/sport-leagues/:id/seasons/:id/schedule-state (#264
     const read = zSeasonScheduleStateResponse.parse(before.json());
     const entry = zSetSeasonScheduleStateResponse.parse(stated.json());
     expect(read).toEqual({ scheduleState: null, adminOverrideId: null, completeConsequence: { openCupCount: 1, unfinishedSlotCount: 1 } });
-    expect(entry.consequence).toEqual(read.completeConsequence);
+    expect(entry.entry).toEqual({ reach: AdminEntryReach.SEASON_SCHEDULE, ...read.completeConsequence });
     expect(zSeasonScheduleStateResponse.parse(after.json())).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: entry.adminOverrideId, completeConsequence: null });
   });
 
