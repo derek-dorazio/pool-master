@@ -516,12 +516,12 @@ export class StrokePlayResultService {
    * write. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet: a place comes with a result.
    */
   async writePlace(sportEventId: string, sportEventParticipantId: string, place: FieldRowPlace | null, source: FactSource, at: Date): Promise<void> {
+    // The event's lock before the standing the write is decided on is read (#3113).
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const [standing] = await this.deps.fieldGames.findStandingsOfRows([sportEventParticipantId]);
     if (standing === undefined) {
       throw new StrokePlayResultError(`Field row ${sportEventParticipantId} of sport event ${sportEventId} has no standing yet.`, 'EVENT_PLACE_NO_STANDING', 409);
     }
-    // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
-    const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [],
       standings: [{
@@ -533,11 +533,14 @@ export class StrokePlayResultService {
         position: place?.position ?? null,
         displayPosition: place?.displayPosition ?? null,
       }],
-      jobs: rebuild.jobs,
+      jobs: [],
       writtenAt: at,
       enterableFacts: unheldFactsWriteOf(source, at),
     });
-    rebuild.queued();
+    // The results step rebuilds the event's boards and gives it its new results version (#3113);
+    // the place as it stands, written again, changes no result and the event keeps its version.
+    const moved = standing.position !== (place?.position ?? null) || standing.displayPosition !== (place?.displayPosition ?? null);
+    await this.deps.derivations.afterWrite([sportEventId], [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
   }
 
   // ===========================================================================

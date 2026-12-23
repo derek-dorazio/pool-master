@@ -587,6 +587,19 @@ describe('game scores from a provider', () => {
       return { ...linked, admin, games, correct, views };
     };
 
+    it('gives the event one new results version for a corrected final that decides the series, and none for the same final sent again (#3113)', async () => {
+      const { event, correct } = await seriesOf([1, 2, 3, 4], [4]);
+      const moved = await resultsVersionsSince([event.id]);
+
+      expect((await correct(4, 91)).statusCode).toBe(200);
+      const [afterEntry] = await moved();
+      expect(afterEntry).toBeGreaterThan(0);
+      const again = await correct(4, 91);
+
+      expect(again.statusCode).toBe(409);
+      await expect(moved()).resolves.toEqual([afterEntry]);
+    });
+
     it('decides a series still on that the corrected Game wins, at four from its Games, and sends its winner on', async () => {
       const { correct, views, entryOf } = await seriesOf([1, 2, 3, 4], [4]);
       expect((await views())[0]).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 3, awayScore: 1 });

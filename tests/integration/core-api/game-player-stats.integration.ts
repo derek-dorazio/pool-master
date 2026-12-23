@@ -1050,6 +1050,22 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     expect(await values()).toEqual(['PASSING_TOUCHDOWNS=4', 'PASSING_YARDS=305']);
   });
 
+  it('gives the event its new results version with a root admin\'s stat, and none for a read that sends the feed\'s stats again as stored (#3113)', async () => {
+    const { league, event, read, enter } = await enteredWeek();
+    // The league's contests score players by a profile, so the stats are results its Games' scores are worked from.
+    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
+    await read([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.PASSING_YARDS, value: 291 }]);
+    const moved = await resultsVersionsSince([event.id]);
+
+    expect((await enter([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }])).statusCode).toBe(200);
+    const [afterEntry] = await moved();
+    expect(afterEntry).toBeGreaterThan(0);
+    // The feed's count again: the correction holds it out, and the yards are as stored.
+    await read([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.PASSING_YARDS, value: 291 }]);
+
+    await expect(moved()).resolves.toEqual([afterEntry]);
+  });
+
   it('fills a stat the feed never sent, on the side the player\'s rows are on, and writes the feed\'s value over it once the feed sends one', async () => {
     const { read, enter, overrides, values } = await enteredWeek();
 

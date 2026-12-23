@@ -680,6 +680,20 @@ describe('Golf round scores — a root admin\'s place on a synced event (#3284)'
   }
   const NOTE = 'The playoff was won at the second extra hole.';
 
+  it('gives the event its new results version with a root admin\'s place, and none for the same place entered again (#3113)', async () => {
+    const { event, tick, enter } = await syncedPlace('place-version');
+    await tick(-4, { position: 2, tied: true });
+    const moved = await resultsVersionsSince([event.id]);
+
+    expect((await enter({ position: 1, tied: false, note: NOTE })).statusCode).toBe(200);
+    const [afterEntry] = await moved();
+    expect(afterEntry).toBeGreaterThan(0);
+    const again = await enter({ position: 1, tied: false, note: NOTE });
+
+    expect(again.statusCode).toBe(409);
+    await expect(moved()).resolves.toEqual([afterEntry]);
+  });
+
   it('offers the place of a golfer the feed placed, then opens a correction with the note that the score sync keeps while the feed states another place, raising FEED_DISAGREES_WITH_OVERRIDE', async () => {
     const { tick, enter, offer, overrides, placeOf, findingsOf } = await syncedPlace('place-held');
     await tick(-4, { position: 2, tied: true });

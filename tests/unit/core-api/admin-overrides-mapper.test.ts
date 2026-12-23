@@ -4,7 +4,9 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideRemoval,
+  GameSideStatus,
   ProviderCode,
+  SeasonScheduleState,
   AdminOverrideStatus,
   AdminOverrideSubject,
   adminOverrideKeyOf,
@@ -181,6 +183,24 @@ describe('toAdminOverrideResponse', () => {
       heldFeedValue: { fact: AdminOverrideFact.GAME_PLAYER_STAT, value: 112 },
       periodsDifferingFromFeed: [],
     });
+  });
+
+  it('answers a golfer\'s round, a runner\'s race result, a field row\'s place and a Season\'s schedule each in its own shape, the stored value read back whole (#3284, #2644)', () => {
+    const fieldRow = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: '66666666-6666-4666-8666-666666666666' } as const;
+    const season = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
+    const answered = (override: AdminOverrideRecord, value: unknown) => toAdminOverrideResponse({ override, value, consequences: [], yearClosed: false }).adminOverride.value;
+
+    expect([
+      answered(record({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, where: SIDE_ONE }), { strokes: 70, scoreToPar: -2, thru: 18, status: GameSideStatus.FINISHED }),
+      answered(record({ fact: AdminOverrideFact.RACE_RESULT, where: SIDE_ONE }), { status: GameSideStatus.FINISHED, position: 3 }),
+      answered(record({ fact: AdminOverrideFact.FIELD_ROW_PLACE, where: fieldRow }), { position: 2, displayPosition: 'T2' }),
+      answered(record({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, where: season }), SeasonScheduleState.COMPLETE),
+    ]).toEqual([
+      { fact: AdminOverrideFact.STROKE_PLAY_ROUND, strokes: 70, scoreToPar: -2, thru: 18, status: GameSideStatus.FINISHED },
+      { fact: AdminOverrideFact.RACE_RESULT, status: GameSideStatus.FINISHED, position: 3 },
+      { fact: AdminOverrideFact.FIELD_ROW_PLACE, position: 2, displayPosition: 'T2' },
+      { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, scheduleState: SeasonScheduleState.COMPLETE },
+    ]);
   });
 
   it('answers each number fact of an Event Field row in its own shape (#3286)', () => {

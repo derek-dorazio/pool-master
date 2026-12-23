@@ -436,7 +436,8 @@ describe('StrokePlayResultService — provider sync', () => {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-ben', participantId: ben.id, sportLeagueId: ben.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt });
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
-    const service = calledVia(new StrokePlayResultService({ overrides, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
+    const derivations = recordingDerivations();
+    const service = calledVia(new StrokePlayResultService({ overrides, derivations, now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -446,7 +447,7 @@ describe('StrokePlayResultService — provider sync', () => {
       storesGolfRoundScores: eventStoresGolfRoundScores,
       logger,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
-    return { store, service, event, anaEntry, benEntry, logger, fieldGames };
+    return { store, service, event, anaEntry, benEntry, logger, fieldGames, derivations };
   }
 
   const update = (participantExternalId: string, round: number, scoreToPar: number) => ({
@@ -594,6 +595,17 @@ describe('StrokePlayResultService — provider sync', () => {
     await service.writePlace(event.id, anaEntry.id, null, admin, new Date());
     expect(expectDefined(standingOf(store, anaEntry.id))).toMatchObject({ position: null, displayPosition: null, total: before.total });
     await expect(service.writePlace(event.id, 'field-row-none', { position: 1, displayPosition: '1' }, admin, new Date())).rejects.toMatchObject({ code: 'EVENT_PLACE_NO_STANDING', statusCode: 409 });
+  });
+
+  it('hands a root admin\'s changed place to the results step, and nothing for the place written again as it stands (#3113)', async () => {
+    const { service, event, anaEntry, derivations } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 1, displayPosition: '1' });
+    const admin = { kind: 'ADMIN' as const, userId: 'admin-1', note: 'Won the playoff.' };
+    derivations.results.length = 0;
+
+    await service.writePlace(event.id, anaEntry.id, { position: 2, displayPosition: 'T2' }, admin, new Date());
+    await service.writePlace(event.id, anaEntry.id, { position: 2, displayPosition: 'T2' }, admin, new Date());
+
+    expect(derivations.results).toEqual([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }]);
   });
 
   it('skips and logs a round the event does not have, so the golfer keeps their 72-hole score', async () => {
