@@ -1441,12 +1441,16 @@ It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is 
 - **In between.** A push starts no season run, so the new head has no `season-suite` check and
   `protect-main` holds the merge as waiting for it. A missing run never counts as a pass. The
   implementer runs the rows the change can reach locally on each push (§3).
-- **Before merge.** After the approval, merge `main` into the branch and push (the `land-a-pr`
-  skill), then start the gate on the branch:
+- **Before merge.** Once review has approved and the head is green, start the gate on the branch
+  as it stands:
   `gh api -X POST repos/derek-dorazio/pool-master/actions/workflows/season-gate.yml/dispatches -f ref=<branch>`.
-  Wait for `season-suite` and every season row on that head to pass, then squash. A dispatch
-  before the main merge proves nothing about what merges. The same call re-runs a failed opening
-  run, and a newer dispatch on the branch cancels an older one.
+  The dispatched run plays the branch merged with the latest `main`, as the squash will land it,
+  so `main` is pushed into the branch only when the trial merge conflicts or `main` changed
+  something the PR depends on (the `land-a-pr` skill). Wait for `season-suite` and every season row
+  on that head to pass, then squash. The same call re-runs a failed opening run, and a newer
+  dispatch on the branch cancels an older one. A branch cut before `season-gate.yml` reached `main`
+  has no gate to dispatch: a green `season-suite` it already has on its head still counts, and
+  otherwise it merges `main` in first.
 - **After merge.** Each push to `main` runs the gate too, and a red one is read like any red main
   (the `fix-broken-ci` skill).
 

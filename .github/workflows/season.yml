@@ -17,6 +17,14 @@ on:
     - cron: '17 7 * * *'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      merge-main:
+        description: >-
+          Play the branch merged with the latest main, as the squash would land it, rather than the
+          branch as it stands. The season suite gate sets it on a dispatch before merge, so the run
+          proves what merges without a push of main into the branch. A conflict fails the run.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +52,14 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.merge-main && 0 || 1 }}
+      - name: Merge the latest main, as the squash would land it
+        if: inputs.merge-main
+        run: |
+          git fetch --no-tags origin main
+          git -c user.name=season-gate -c user.email=season-gate@users.noreply.github.com merge --no-edit origin/main
+          echo "playing $(git rev-parse --short HEAD^1) merged with main $(git rev-parse --short origin/main)"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -86,6 +102,14 @@ jobs:
       POOLMASTER_SERVICE_VERSION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.merge-main && 0 || 1 }}
+      - name: Merge the latest main, as the squash would land it
+        if: inputs.merge-main
+        run: |
+          git fetch --no-tags origin main
+          git -c user.name=season-gate -c user.email=season-gate@users.noreply.github.com merge --no-edit origin/main
+          echo "playing $(git rev-parse --short HEAD^1) merged with main $(git rev-parse --short origin/main)"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

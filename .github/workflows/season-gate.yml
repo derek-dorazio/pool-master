@@ -4,9 +4,11 @@
 # runs on every push (ci.yml).
 #
 # - Opened (or reopened) into main: the opening run.
-# - Before merge: the implementer merges main into the branch, pushes, then dispatches this
+# - Before merge: once review has approved and the head is green, the implementer dispatches this
 #   workflow on the branch, waits for `season-suite` to go green, and squashes (the land-a-pr
-#   skill). The same dispatch re-runs a failed opening run.
+#   skill). The dispatched run plays the branch merged with the latest main, so main needs no push
+#   into the branch unless the trial merge conflicts or main changed something the PR depends on.
+#   The same dispatch re-runs a failed opening run.
 #      gh api -X POST repos/{owner}/{repo}/actions/workflows/season-gate.yml/dispatches -f ref=<branch>
 # - A push to main: the signal after merge, read like any red main (the fix-broken-ci skill).
 #
@@ -38,8 +40,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
-  changes:
-    name: changes
+  # Not named `changes`: that is one of CI's required checks, and a check of the same name from
+  # this workflow could stand in for it on a head.
+  season-changes:
+    name: season-changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -63,10 +67,13 @@ jobs:
 
   season-rows:
     name: season
-    needs: [changes]
+    needs: [season-changes]
     # An unfinished `changes` leaves `season` empty, and `!= 'false'` runs the rows (#778).
-    if: ${{ !cancelled() && needs.changes.outputs.season != 'false' }}
+    if: ${{ !cancelled() && needs.season-changes.outputs.season != 'false' }}
     uses: ./.github/workflows/season.yml
+    with:
+      # A dispatch on a branch plays it merged with the latest main, as the squash will land it.
+      merge-main: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
 
   # The required check. `always()`, so it reports on every run and is never a skipped job (a skipped
   # required check counts as passing). Green only when the rows passed, or when `changes` finished
@@ -75,13 +82,13 @@ jobs:
     name: season-suite
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, season-rows]
+    needs: [season-changes, season-rows]
     if: ${{ always() }}
     steps:
       - name: Every season row passed, or the change touches nothing the suite covers
         env:
-          CHANGES: ${{ needs.changes.result }}
-          SEASON: ${{ needs.changes.outputs.season }}
+          CHANGES: ${{ needs.season-changes.result }}
+          SEASON: ${{ needs.season-changes.outputs.season }}
           ROWS: ${{ needs.season-rows.result }}
         run: |
           echo "changes: $CHANGES (season: ${SEASON:-unknown}), season rows: $ROWS"
