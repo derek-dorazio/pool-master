@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
-import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
+import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto, MyContestEntriesInContestDto } from '@/lib/api';
 import {
   buildLeagueContestEntryPath,
   buildLeagueContestPath,
@@ -65,11 +65,10 @@ function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: re
 export function describeOpenSlotPicks(
   leagueCode: string,
   contest: ContestDto,
-  myEntries: readonly ContestEntryDto[] | undefined,
-  placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>,
+  myEntries: MyContestEntriesInContestDto['entries'] | undefined,
 ): EntryEditStep | null {
   const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contest.openPickSlotId);
-  const stillIn = myEntries?.filter((entry) => placeByEntryId.get(entry.id)?.isOut !== true) ?? [];
+  const stillIn = (myEntries ?? []).filter(({ place }) => place?.isOut !== true).map(({ entry }) => entry);
   if (slot === undefined || !stillIn.length) return null;
   const isSubmitted = stillIn.some((entry) => entrySlotStatus(entry, slot) === ContestEntryStatus.SUBMITTED);
   const label = isSubmitted
@@ -80,27 +79,23 @@ export function describeOpenSlotPicks(
 
 /** What the viewer can do next in a current contest, from their team's entries in it. */
 export function describeContestNextStep({
-  bestPlace,
   contest,
   entriesState,
   hasTeam,
   leagueCode,
-  myEntries,
-  placeByEntryId,
+  mine,
 }: {
-  bestPlace: ContestEntryPlaceDto | undefined;
   contest: ContestDto;
   entriesState: MyEntriesState;
   hasTeam: boolean;
   leagueCode: string;
-  myEntries: readonly ContestEntryDto[] | undefined;
-  /** Each of the team's live entries' place, which says whether a survivor entry is out. */
-  placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>;
+  /** The team's entries in the contest, each with its place, and its best place, as the API answers them (#3317). */
+  mine: MyContestEntriesInContestDto | undefined;
 }): ContestNextStep {
   if (contest.status === ContestStatus.ACTIVE) {
     // Until the entries are known, a pick prompt could point at the wrong entry.
-    const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries, placeByEntryId) : null;
-    return { kind: 'standing', place: bestPlace ?? null, picks };
+    const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest, mine?.entries) : null;
+    return { kind: 'standing', place: mine?.bestPlace ?? null, picks };
   }
   // Whether the contest takes entries now is the API's answer (#2881).
   if (contest.entriesOpen !== true) {
@@ -115,8 +110,8 @@ export function describeContestNextStep({
   }
   // Whether another entry can start is the API's answer (#2633): it knows the team's entry limit.
   const canEnter = contest.canEnter === true;
-  if (myEntries?.length) {
-    return { kind: 'entered', canAddEntry: canEnter, edit: describeEditStep(leagueCode, contest, myEntries) };
+  if (mine?.entries.length) {
+    return { kind: 'entered', canAddEntry: canEnter, edit: describeEditStep(leagueCode, contest, mine.entries.map(({ entry }) => entry)) };
   }
   if (canEnter) return { kind: 'start' };
   // Whether the contest is full is the API's answer too (#3133).

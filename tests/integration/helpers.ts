@@ -570,6 +570,7 @@ export function integrationAdminSlotStatuses(
     now: () => new Date(),
     domainEvents,
     derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
   }), viaRootAdminRequest);
 }
 
@@ -636,7 +637,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK)));
 }
 
 /**
@@ -658,6 +659,13 @@ export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(
 export const viaFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
 
 /**
+ * A score sync's write as the score publisher runs it: inside the batch's one unit of work, where a
+ * golf round write takes its event's lock before it reads the standing round overrides (#3501).
+ * For a test that calls `persistRoundUpdatesForSportEvent` itself.
+ */
+export const viaScoreSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
+
+/**
  * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
  * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
  * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
@@ -670,7 +678,7 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
     matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
-    strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
+    strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
     // A seat write runs in its route's unit of work, and a seated field follows its seats in the

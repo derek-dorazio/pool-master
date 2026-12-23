@@ -1041,7 +1041,7 @@ describe('test seed results as games are played', () => {
   });
 
   describe('the slots a run sets by hand to take a test event a step', () => {
-    const slot = (id: string, status: SeasonSlotStatus) => ({ id, status, allowedStatusMoves: adminSlotStatusMoves(status) });
+    const slot = (id: string, status: SeasonSlotStatus) => ({ id, status, allowedStatusMoves: adminSlotStatusMoves(status, { playedByEvent: true }) });
 
     it('starts only the first slot of an event none of whose slots has started, and none once its results started one', () => {
       expect(testSlotsToSet([slot('r1', SeasonSlotStatus.SCHEDULED), slot('r2', SeasonSlotStatus.SCHEDULED)], 'IN_PROGRESS').map((each) => each.id)).toEqual(['r1']);

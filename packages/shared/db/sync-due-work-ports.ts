@@ -129,6 +129,19 @@ export interface LeagueSlotInProgressView {
   inProgressSince: Date;
 }
 
+/** A Season whose every real slot an event plays has started or finished, with its schedule not stated complete (#2644). */
+export interface SeasonScheduleUnstatedView {
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+}
+
+/** A real Season slot no event plays and no active contest covers, still scheduled past its fed end (#2644). */
+export interface SlotNoEventPlaysView {
+  sportLeagueId: string;
+  seasonSlotId: string;
+  endsAt: Date;
+}
+
 /** One Season's span, as the tick reads it to tell whether its league is in season (`syncSeasonStateOf`). */
 export interface SeasonSpanView {
   sportLeagueId: string;
@@ -189,6 +202,20 @@ export interface SyncDueWorkReader {
    * SLOT_HAS_NO_GAMES once it ended.
    */
   findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]>;
+  /**
+   * The leagues' Seasons whose schedule is not stated COMPLETE (null or INCOMPLETE), with at least
+   * one real slot an event plays and none of those still SCHEDULED (#2644). Statuses only: a slot
+   * no event plays never counts here, and a test slot never does. In one read.
+   * Due: none by the clock; the check raises SEASON_SCHEDULE_NOT_COMPLETE for each.
+   */
+  findSeasonsWithNoSlotToStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<SeasonScheduleUnstatedView[]>;
+  /**
+   * The leagues' real Season slots no event plays and no active contest covers, still SCHEDULED,
+   * whose fed end is before `now` (#2644). A slot with no end is left out (#3505), and a test slot
+   * never is. In one read.
+   * Due: a slot whose fed end has passed: the check raises SLOT_NOT_PLAYED.
+   */
+  findSlotsNoEventPlays(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SlotNoEventPlaysView[]>;
   /**
    * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,
    * played by an event whose every Match is decided (COMPLETED or CANCELLED) or which the feed

@@ -719,10 +719,10 @@ export class ContestService {
    * contests (#1197), without their picks: what league home, the Contests page's "My entries"
    * and My team show, in a fixed number of reads however many contests are current.
    */
-  async listMyLeagueEntries(leagueId: string, userId: string): Promise<{ entries: ContestEntryDto[]; places: ContestEntryPlaceDto[] }> {
+  async listMyLeagueEntries(leagueId: string, userId: string): Promise<MyLeagueEntries> {
     const squadId = await this.findActiveSquadId(leagueId, userId);
     if (!squadId) {
-      return { entries: [], places: [] };
+      return { contests: [] };
     }
     const contests = await this.deps.contests.findByLeague(leagueId, ACTIVE_LEAGUE_CONTEST_STATUSES);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
@@ -738,7 +738,7 @@ export class ContestService {
         ? [toContestEntryDto({ ...withContestSlotOrder(row, contest), picksCount: pickCounts.get(row.id) ?? 0 }, { name: row.squadName })]
         : [];
     });
-    return { entries, places };
+    return { contests: myEntriesByContest(contests, entries, places) };
   }
 
   /**
@@ -2603,4 +2603,24 @@ function earlierLock(a: Date | null, b: Date | null): Date | null {
 function contestTimesOf(windows: readonly EventWindow<SportEvent>[]): ContestTimes {
   const first = windows.at(0);
   return { locksAt: first?.window.startDate ?? null, startsAt: first?.startsAt ?? null };
+}
+
+/** The viewer's entries across a league's current contests, by contest (#3317). */
+export interface MyLeagueEntries {
+  contests: { contestId: string; entries: { entry: ContestEntryDto; place: ContestEntryPlaceDto | null }[]; bestPlace: ContestEntryPlaceDto | null }[];
+}
+
+/**
+ * The viewer's entries grouped by contest, in the contests' order, each with its place and the
+ * contest's best place among them (#3317): the lowest position, the first in entry order where two
+ * share it. A contest the viewer has no entry in is left out.
+ */
+function myEntriesByContest(contests: readonly Pick<Contest, 'id'>[], entries: readonly ContestEntryDto[], places: readonly ContestEntryPlaceDto[]): MyLeagueEntries['contests'] {
+  const placeOf = new Map(places.map((place) => [place.entryId, place]));
+  return contests.flatMap((contest) => {
+    const mine = entries.filter((entry) => entry.contestId === contest.id).map((entry) => ({ entry, place: placeOf.get(entry.id) ?? null }));
+    if (mine.length === 0) return [];
+    const bestPlace = mine.reduce<ContestEntryPlaceDto | null>((best, { place }) => (place !== null && (best === null || place.position < best.position) ? place : best), null);
+    return [{ contestId: contest.id, entries: mine, bestPlace }];
+  });
 }

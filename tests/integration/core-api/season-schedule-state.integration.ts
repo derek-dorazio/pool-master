@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 /**
  * A Season's stated schedule against Postgres (#2644): the root admin routes that read and state it,
  * the override that holds a root admin's statement, its removal, and the repository reads behind them.
@@ -10,20 +11,26 @@ import {
   AdminOverrideStatus,
   AdminOverrideSubject,
   BackgroundJobType,
+  JobTrigger,
   ProviderCode,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  ProviderSyncFindingStatus,
   SeasonScheduleState,
   SeasonSlotStatus,
   Sport,
 } from '@poolmaster/shared/domain';
-import { zErrorEnvelope, zSeasonScheduleStateResponse, zSetSeasonScheduleStateResponse, zStandingAdminOverridesResponse } from '@poolmaster/contract/sdk/schemas';
+import { zErrorEnvelope, zSlotStatusMovesResponse, zSeasonScheduleStateResponse, zSetSeasonScheduleStateResponse, zStandingAdminOverridesResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import { systemJobRequests } from '../../support/failed-jobs';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testSlotIdIn } from '../../support/test-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { rowLocksOver } from '../../support/lock-code';
+import { expectFixedQueries } from '../query-scaling';
 import {
   asWriteRoute,
   cleanupTestData,
@@ -87,7 +94,7 @@ describe('GET and PUT /api/v1/sport-leagues/:id/seasons/:id/schedule-state (#264
     const read = zSeasonScheduleStateResponse.parse(before.json());
     const entry = zSetSeasonScheduleStateResponse.parse(stated.json());
     expect(read).toEqual({ scheduleState: null, adminOverrideId: null, completeConsequence: { openCupCount: 1, unfinishedSlotCount: 1 } });
-    expect(entry.consequence).toEqual(read.completeConsequence);
+    expect(entry.entry).toEqual({ reach: AdminEntryReach.SEASON_SCHEDULE, ...read.completeConsequence });
     expect(zSeasonScheduleStateResponse.parse(after.json())).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: entry.adminOverrideId, completeConsequence: null });
   });
 
@@ -229,6 +236,98 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#
       id: mine.id,
       named: { subject: AdminOverrideSubject.SEASON, sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonName: name },
     }]);
+  });
+});
+
+describe('a Season\'s SEASON_SCHEDULE_NOT_COMPLETE finding resolves with its statement (#2644)', () => {
+  it('[leaves-others] resolveSeasonScheduleNotCompleteIn: PrismaSportLeagueSeasonRepository.writeScheduleState of COMPLETE resolves its own Season\'s open finding in the write, leaving another Season\'s open, and INCOMPLETE resolves none', async () => {
+    const mine = await seasonWithCup();
+    const other = await seasonWithCup();
+    const incomplete = await seasonWithCup();
+    const findingOf = (season: { sportLeagueId: string; sportLeagueSeasonId: string }) => ({
+      kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: season.sportLeagueId, sportEventId: null,
+      sportLeagueSeasonId: season.sportLeagueSeasonId, providerId: null, providerValue: null, providerValueName: null,
+    });
+    await integrationAdapters().providerSyncFindings.raise([findingOf(mine), findingOf(other), findingOf(incomplete)], new Date());
+    const write = (sportLeagueSeasonId: string, scheduleState: SeasonScheduleState) => integrationAdapters().sportLeagueSeasons.writeScheduleState({
+      sportLeagueSeasonId, scheduleState, enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.POOLMASTER }, at: new Date(), overrideEffects: [] },
+    }, []);
+
+    await write(mine.sportLeagueSeasonId, SeasonScheduleState.COMPLETE);
+    await write(incomplete.sportLeagueSeasonId, SeasonScheduleState.INCOMPLETE);
+
+    const rows = await getPrisma().providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueSeasonId: { in: [mine, other, incomplete].map((season) => season.sportLeagueSeasonId) } }, select: { sportLeagueSeasonId: true, status: true } });
+    expect(new Map(rows.map((row) => [row.sportLeagueSeasonId, row.status]))).toEqual(new Map([
+      [mine.sportLeagueSeasonId, ProviderSyncFindingStatus.RESOLVED],
+      [other.sportLeagueSeasonId, ProviderSyncFindingStatus.OPEN],
+      [incomplete.sportLeagueSeasonId, ProviderSyncFindingStatus.OPEN],
+    ]));
+  });
+});
+
+describe('a Season\'s SEASON_SCHEDULE_NOT_COMPLETE finding and a statement that rolls back (#2644)', () => {
+  it('stays open, with the Season unstated, when the COMPLETE write rolls back on a job it cannot queue', async () => {
+    const season = await seasonWithCup();
+    await integrationAdapters().providerSyncFindings.raise([{
+      kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: season.sportLeagueId, sportEventId: null,
+      sportLeagueSeasonId: season.sportLeagueSeasonId, providerId: null, providerValue: null, providerValueName: null,
+    }], new Date());
+    const crown = systemJobRequests(getAppPrisma()).request(
+      BackgroundJobType.CROWN_DUE_CUPS,
+      { of: CrownDueCupsOf.SEASON, sportLeagueId: season.sportLeagueId, sportLeagueSeasonId: season.sportLeagueSeasonId },
+      { dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.SEASON}:${season.sportLeagueSeasonId}` },
+    );
+    // Started by a person who is not there: the job's insert breaks its key, last in the write.
+    const unqueueable = { ...crown, start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() } };
+
+    await expect(integrationAdapters().sportLeagueSeasons.writeScheduleState({
+      sportLeagueSeasonId: season.sportLeagueSeasonId,
+      scheduleState: SeasonScheduleState.COMPLETE,
+      enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.POOLMASTER }, at: new Date(), overrideEffects: [] },
+    }, [unqueueable])).rejects.toThrow();
+
+    await expect(getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: season.sportLeagueSeasonId }, select: { scheduleState: true } })).resolves.toEqual({ scheduleState: null });
+    await expect(getPrisma().providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueSeasonId: season.sportLeagueSeasonId }, select: { status: true } }))
+      .resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+  });
+});
+
+describe('PrismaSlotStatusRepository.findSeasonSlot (#2644)', () => {
+  it('reads one Season slot by its id with its league, Season, competition and status, and the event that plays it or null; null for no such slot', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, sportLeagueSeasonId } = await seasonWithCup();
+    const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 8, 1)), new Date(Date.UTC(YEAR, 8, 4)), false);
+    const played = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 9, 1)), new Date(Date.UTC(YEAR, 9, 4)), false);
+    const event = await createEventOnSlots(prisma, { name: `Played ${randomUUID().slice(0, 8)}`, sportLeagueId, sportLeagueSeasonId, seasonSlotIds: [played] });
+    const slots = integrationAdapters().slotStatuses;
+    const competitionOf = async (id: string) => (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonCompetitionId: true } })).sportLeagueSeasonCompetitionId;
+
+    await expect(slots.findSeasonSlot(unplayed)).resolves.toEqual({
+      seasonSlotId: unplayed, sportLeagueId, sportLeagueSeasonId, seasonCompetitionId: await competitionOf(unplayed), status: SeasonSlotStatus.SCHEDULED, isTestData: false, sportEventId: null,
+    });
+    await expect(slots.findSeasonSlot(played)).resolves.toMatchObject({ seasonSlotId: played, sportEventId: event.id });
+    await expect(slots.findSeasonSlot(randomUUID())).resolves.toBeNull();
+  });
+});
+
+describe('GET /api/v1/sport-leagues/:id/seasons/:id/slots/:id/status-moves (#2644)', () => {
+  it('offers a real slot no event plays its completion and its cancellation in a fixed number of statements', async () => {
+    const { sportLeagueId, sportLeagueSeasonId, admin } = await seasonWithCup();
+    const unplayed = await testSlotIdIn(getPrisma(), sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 8, 1)), new Date(Date.UTC(YEAR, 8, 4)), false);
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/slots/{seasonSlotId}/status-moves',
+      fixedBy: 'the statuses a root admin may set a slot no event plays to (adminSlotStatusMoves)',
+      call: () => getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}/seasons/${sportLeagueSeasonId}/slots/${unplayed}/status-moves`, headers: admin.headers }),
+      rowsShown: (response) => {
+        expect(response.statusCode).toBe(200);
+        const { moves } = zSlotStatusMovesResponse.parse(response.json());
+        expect(moves.map((move) => move.toStatus)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+        return moves.length;
+      },
+      // The slot with the event that plays it (two), then the contests and leagues a finish reaches, counted once for both moves (four).
+      statements: 6,
+    });
   });
 });
 

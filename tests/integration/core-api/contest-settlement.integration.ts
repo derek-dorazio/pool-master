@@ -1,3 +1,4 @@
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { SeasonSlotStatus, Sport, type Contest, type ContestScoring } from '@poolmaster/shared/domain';
@@ -13,6 +14,7 @@ import { integrationSettlementWiring,
   teardownIntegrationTests,
   endJobAnswer, integrationAdapters, asJobUnit,
   viaRootAdminRequest,
+  viaScoreSyncUnit,
 } from '../helpers';
 import { enterGolfRound } from '../golf-rounds';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -245,8 +247,8 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // #246 — the freeze. A late provider correction (Winner A's -7 becomes +10, which would
     // drop the winner's best-2 total to +1 and tie it with the runner-up) followed by the event
     // being settled again must not rewrite a COMPLETED contest's result.
-    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler })
-      .updateRoundScore(event.id, 1, expectDefined(participants[0], 'winner').id, { strokes: 298, scoreToPar: 10 });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
+      .updateRoundScore(event.id, 1, expectDefined(participants[0], 'winner').id, { strokes: 298, scoreToPar: 10 }, TEST_DATA_SOURCE);
     const second = await settleEventEach(service, event.id);
 
     // The COMPLETED contest is not settled again; the two it could not score are tried again, and fail again.

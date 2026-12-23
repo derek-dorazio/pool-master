@@ -141,6 +141,14 @@ admin may state it complete. A document's `COMPLETE` closes a root admin's state
 with; its `INCOMPLETE` replaces one, and the Findings page shows `ADMIN_FILL_REPLACED` about it.
 The field is optional, so the shape version stays 2.
 
+`scheduleState` says whether `events` is the Season's whole schedule (#2644): `COMPLETE` when no
+event will be added, `INCOMPLETE` while more are to be announced. A cup over every slot of the
+Season (a Season Cup, a Clutch Cup) crowns only once its Season's schedule is `COMPLETE`. Leave it
+out when the league has not said: the sync then leaves the Season's schedule as it is, and a root
+admin may state it complete. A document's `COMPLETE` closes a root admin's statement it agrees
+with; its `INCOMPLETE` replaces one, and the Findings page shows `ADMIN_FILL_REPLACED` about it.
+The field is optional, so the shape version stays 2.
+
 ```json
 {
   "kind": "EVENTS",
