@@ -1,5 +1,4 @@
-import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, League, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
-import type { LeagueCupSettings } from './ports';
+import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
@@ -235,29 +234,6 @@ export interface PointsProfileRepository {
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;
   /** Deletes a league's own profile nothing names any more: 0 once deleted, how many name it when it stays, null when no league owns that id (a platform profile, or gone). */
   deleteUnlessUsed(id: string): Promise<number | null>;
-}
-
-/**
- * The league write a cup settings change makes, only ever inside `LeagueCupSettingsTransaction`
- * with the points profile it may make, so it is not on `LeagueRepository`.
- */
-export interface LeagueCupSettingsWriter {
-  /** Replaces the league's cup name, points and championship profiles and Hall of Lame switch. */
-  replaceCupSettings(id: string, settings: LeagueCupSettings): Promise<League>;
-}
-
-/** The writes a change of a league's points profile makes together (#2035). */
-export interface LeagueCupSettingsRepositories {
-  leagues: LeagueCupSettingsWriter;
-  pointsProfiles: Pick<PointsProfileRepository, 'findOrCreateForLeague'>;
-}
-
-/**
- * Runs `work` in one transaction (#2035): the league's own custom points profile and the league
- * row naming it commit together, so a failed league write never leaves a profile nothing names.
- */
-export interface LeagueCupSettingsTransaction {
-  run<T>(work: (repos: LeagueCupSettingsRepositories) => Promise<T>): Promise<T>;
 }
 
 /** Championship profiles (#2035): seeded by migration, select-only. */

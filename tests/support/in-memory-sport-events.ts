@@ -47,8 +47,14 @@ import type {
   PlatformTierProfileRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
+import type { AdminOverrideEntry } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
+import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
+import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
+import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
+import { factAt } from './standing-overrides';
+import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { type CompetitionFormat, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
@@ -161,6 +167,50 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
 export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
   held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
 };
+
+/**
+ * An event's own name and venue (#3285) in a unit test: their one entry over the store's events,
+ * with the overrides it opens kept in memory, read by the entry and the events sync alike.
+ */
+export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings'> & { opened: StandingAdminOverride[] } {
+  const opened: StandingAdminOverride[] = [];
+  const overrides = {
+    standingOverridesToWrite: async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => opened.filter((row) => facts.includes(row.fact) && 'sportEventId' in scope && 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId),
+    standingOverridesOf: async (keys: readonly AdminOverrideKey[]) => opened.filter((row) => keys.some((key) => key.fact === row.fact && key.subjectId === row.subjectId)),
+  };
+  const open = async (entry: AdminOverrideEntry): Promise<StandingAdminOverride> => {
+        const row: StandingAdminOverride = {
+          id: `event-override-${String(opened.length + 1)}`,
+          ...factAt(entry.subject.fact, { sportEventId: entry.subject.subjectId }),
+          kind: entry.kind,
+          status: AdminOverrideStatus.OPEN,
+          subjectId: entry.subject.subjectId,
+          enteredByUserId: entry.enteredByUserId,
+          enteredAt: entry.enteredAt,
+          note: entry.note,
+          keptAgainstFeedValue: null,
+          heldFeedValue: null,
+          heldFeedValueAt: null,
+        };
+        opened.push(row);
+        return row;
+  };
+  const entries = new AdminOverrideEntries({
+    overrides: {
+      open,
+      openMany: async (many) => { for (const entry of many) await open(entry); },
+      closeByAdmin: async () => false,
+      closeManyByAdmin: async () => [],
+    },
+    scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
+  });
+  return {
+    eventFacts: new EventFactEntries({ sportEvents, overrides, entries, now: () => new Date() }),
+    overrides,
+    findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
+    opened,
+  };
+}
 
 /** One process, no other writer: an event's row lock has nothing to wait for (#3555, #3506). */
 export const UNCONTENDED_SCOPE_LOCKS: { scopeLocks: ScopeLocks } = {
@@ -878,6 +928,17 @@ export class InMemorySportEvents {
       },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
       coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
+      // The store keeps no competitions: an event is one a ONE_EVENT competition with no proper name
+      // makes, so the feed sets a synced event's name, and a test event's is its admin's.
+      findNameShape: async (id) => (this.events.some((event) => event.id === id)
+        ? { isTestData: (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData), eventGrouping: EventGrouping.ONE_EVENT, competitionName: null }
+        : null),
+      writeFacts: async ({ sportEventId, values }) => {
+        const event = this.events.find((row) => row.id === sportEventId);
+        if (event === undefined) throw new Error(`No sport event ${sportEventId}.`);
+        if (values.name !== undefined) event.name = values.name;
+        if (values.venue !== undefined) event.venue = values.venue ?? undefined;
+      },
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
       // active league whose selected mapping names the provider, but a test event.

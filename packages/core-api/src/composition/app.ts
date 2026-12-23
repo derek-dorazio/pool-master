@@ -627,11 +627,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const leagueService = new LeagueService({ now: now, membershipCache: leagueMembershipCache,
     leagues: adapters.leagues,
     memberships: adapters.leagueMemberships,
-    joins: adapters.leagueJoinTransaction,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
     users: adapters.users,
     pointsProfiles: adapters.pointsProfiles,
     championshipProfiles: adapters.championshipProfiles,
-    cupSettings: adapters.leagueCupSettingsTransaction,
     contests: adapters.contests,
     logger: app.log,
   });
@@ -639,19 +639,20 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     invitations: adapters.leagueInvitations,
     memberships: adapters.leagueMemberships,
     leagues: adapters.leagues,
-    joins: adapters.leagueJoinTransaction,
+    squads: adapters.squads,
     users: adapters.users,
     contests: adapters.contests,
     domainEvents,
     squadMemberships: adapters.squadMemberships,
     logger: app.log,
     email,
-    invitationEmails: adapters.invitationEmailTransaction,
     appBaseUrl,
   });
   const memberService = new MemberService({
     leagueMemberships: adapters.leagueMemberships,
-    membershipTransaction: adapters.membershipTransaction,
+    squads: adapters.squads,
+    squadMemberships: adapters.squadMemberships,
+    squadOwnerInvitations: adapters.squadOwnerInvitations,
     logger: app.log,
   });
   const memberDirectoryService = new MemberDirectoryService(adapters.leagueMemberships, adapters.users);
@@ -677,7 +678,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagueMemberships: adapters.leagueMemberships,
     users: adapters.users,
     standings: adapters.contestEntryStandings,
-    membershipTransaction: adapters.membershipTransaction,
+    squadOwnerInvitations: adapters.squadOwnerInvitations,
     logger: app.log,
   });
   const squadOwnerInvitationService = new SquadOwnerInvitationService({ now: now,
@@ -687,7 +688,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
     leagues: adapters.leagues,
-    membershipTransaction: adapters.membershipTransaction,
     email,
     domainEvents,
     appBaseUrl,
@@ -1190,7 +1190,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

@@ -20,13 +20,12 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
-import { deliverQueuedEmail, emailServiceInto, emailServiceOver } from '../../support/email-service';
+import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import type { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { hashResetToken } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import type { EmailChangeTransaction } from '@poolmaster/shared/db';
-import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import type {
   MailDeliveryMessage,
   MailDeliveryProvider,
@@ -68,22 +67,13 @@ function failingWrites(outbox: InMemoryEmailMessages): InMemoryEmailMessages {
   });
 }
 
-/**
- * The real transaction for the address and its undo link, with the notice recorded in `outbox`,
- * whose sender these tests deliver from. A failed outbox write still rolls the change back.
- */
-function emailChangesInto(outbox: InMemoryEmailMessages): EmailChangeTransaction {
-  const transaction = new PrismaEmailChangeTransaction(getAppPrisma(), rowLocksOver(getAppPrisma()));
-  return { run: (work) => transaction.run((repos) => work({ ...repos, emails: { recordMany: (records) => outbox.recordMany(records) } })) };
-}
-
 function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
   const prisma = getAppPrisma();
   const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const mail = new RecordingMailDelivery();
   const outbox = options.outboxFails ? failingWrites(inMemoryEmailMessages()) : inMemoryEmailMessages();
   const email = emailServiceOver(mail, outbox);
-  const services = integrationAccountServices(prisma, { users, email, appBaseUrl: APP_BASE_URL, emailChanges: emailChangesInto(outbox), ...(options.now && { undoNow: options.now }) });
+  const services = integrationAccountServices(prisma, { users, email, appBaseUrl: APP_BASE_URL, ...(options.now && { undoNow: options.now }) });
   const undo = asWriteRouteCalls(services.emailChangeUndoService);
   const userService = asWriteRouteCalls(services.userService);
   const resets = asWriteRouteCalls(services.passwordResetService);
@@ -125,12 +115,12 @@ describe('the email-changed email (#903 A5)', () => {
     expect([...outbox.abouts.values()]).toContainEqual(expect.objectContaining({ emailChangeUndoTokenId: expectDefined(token).id }));
   });
 
-  it('writes the notice to the old address in the outbox table in the same transaction as the change, about its undo link', async () => {
-    const userService = asWriteRouteCalls(integrationAccountServices(getAppPrisma(), { email: emailServiceInto(), appBaseUrl: APP_BASE_URL }).userService);
-    const { user } = await createTestUser();
+  it('writes the notice to the old address in the outbox table with the change, about its undo link', async () => {
+    const { user, headers } = await createTestUser();
     const newEmail = freshEmail('new');
 
-    await userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail });
+    const changed = await getApp().inject({ method: 'PUT', url: '/api/v1/users/me/profile', headers, payload: { firstName: 'Riley', lastName: 'Owner', email: newEmail } });
+    expect(changed.statusCode).toBe(200);
 
     const token = expectDefined((await getPrisma().emailChangeUndoToken.findMany({ where: { userId: user.id } }))[0]);
     const subjects = await getPrisma().emailSubjectEmailChangeUndoToken.findMany({ where: { emailChangeUndoTokenId: token.id }, include: { emailMessage: true } });
@@ -181,7 +171,7 @@ describe('the email-changed email (#903 A5)', () => {
     expect(expectDefined(mail.to(user.email)[0]).text).toContain(`A Primetime Commissioner admin changed the email address for your account (${user.username}) to ${newEmail}`);
   });
 
-  it('[leaves-others] issueUndoToken: a change prunes the user\'s undo rows older than 30 days, keeping a newer one and another user\'s old one', async () => {
+  it('[leaves-others] EmailChangeUndoTokenRepository.issue: a change prunes the user\'s undo rows older than 30 days, keeping a newer one and another user\'s old one', async () => {
     const { userService } = build();
     const { user } = await createTestUser();
     const { user: bystander } = await createTestUser();

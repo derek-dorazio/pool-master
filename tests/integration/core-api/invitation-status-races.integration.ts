@@ -13,7 +13,6 @@ import { calledVia, viaMemberRequest } from '../../support/in-memory-background-
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import type { MembershipTransaction } from '@poolmaster/shared/db';
 import {
   InvitationStatus,
   InviteType,
@@ -23,12 +22,9 @@ import {
   SquadOwnerInvitationStatus,
 } from '@poolmaster/shared/domain';
 import {
-  PrismaInvitationEmailTransaction,
   PrismaLeagueInvitationRepository,
-  PrismaLeagueJoinTransaction,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaMembershipTransaction,
   PrismaSquadMembershipRepository,
   PrismaSquadOwnerInvitationRepository,
   PrismaSquadRepository,
@@ -38,6 +34,7 @@ import { InvitationService } from '../../../packages/core-api/src/modules/league
 import { SquadOwnerInvitationService } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import { emailServiceInto } from '../../support/email-service';
 import {
+  asWriteRouteCalls,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -133,29 +130,27 @@ async function ownerInvitation(leagueId: string, squadId: string, invitedBy: str
   });
 }
 
-function leagueInvitationService(invitations: PrismaLeagueInvitationRepository = new PrismaLeagueInvitationRepository(getAppPrisma())): InvitationService {
+function leagueInvitationService(invitations: PrismaLeagueInvitationRepository = new PrismaLeagueInvitationRepository(getAppPrisma())) {
   const prisma = getAppPrisma();
-  return calledVia(new InvitationService({ now: () => new Date(),
+  return asWriteRouteCalls(calledVia(new InvitationService({ now: () => new Date(),
     invitations,
     memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
-    joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     contests: { findOpenByLeague: async () => [] },
     domainEvents: testDomainEvents(),
     squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
     email: emailServiceInto(),
-    invitationEmails: new PrismaInvitationEmailTransaction(prisma),
     appBaseUrl: 'https://app.example.test',
-  }), viaMemberRequest);
+  }), viaMemberRequest));
 }
 
 function ownerInvitationService(overrides: {
   invitations?: PrismaSquadOwnerInvitationRepository;
-  membershipTransaction?: MembershipTransaction;
-} = {}): SquadOwnerInvitationService {
+} = {}) {
   const prisma = getAppPrisma();
-  return calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
+  return asWriteRouteCalls(calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: overrides.invitations ?? new PrismaSquadOwnerInvitationRepository(prisma),
     leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
@@ -163,10 +158,9 @@ function ownerInvitationService(overrides: {
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
     domainEvents: testDomainEvents(),
-    membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',
-  }), viaMemberRequest);
+  }), viaMemberRequest));
 }
 
 const activeLeagueMembers = (leagueId: string, userId: string) =>
@@ -244,17 +238,11 @@ describe('a co-owner invitation revoked while it is accepted', () => {
     const { leagueId, squadId, commissionerId, invitee } = await leagueWithInvitee('Owner Accept After Revoke');
     const invitation = await ownerInvitation(leagueId, squadId, commissionerId, invitee.email);
     let revoked: string = 'not run';
-    const transaction = new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
-    const holdingAccept: MembershipTransaction = {
-      run: (work) => transaction.run((repos) => work({
-        ...repos,
-        squadOwnerInvitations: heldAfterFirst(repos.squadOwnerInvitations, 'findById', async () => {
-          revoked = await outcomeOf(ownerInvitationService().revokeInvitation(leagueId, invitation.id));
-        }),
-      })),
-    };
+    const holdingAccept = heldAfterFirst(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), 'findById', async () => {
+      revoked = await outcomeOf(ownerInvitationService().revokeInvitation(leagueId, invitation.id));
+    });
 
-    const accepted = await outcomeOf(ownerInvitationService({ membershipTransaction: holdingAccept }).acceptInvitation(invitation.inviteCode, invitee.id));
+    const accepted = await outcomeOf(ownerInvitationService({ invitations: holdingAccept }).acceptInvitation(invitation.inviteCode, invitee.id));
 
     expect({ accepted, revoked }).toEqual({ accepted: 'SQUAD_OWNER_INVITATION_REVOKED', revoked: 'done' });
     await expect(getPrisma().squadOwnerInvitation.findUniqueOrThrow({ where: { id: invitation.id } })).resolves.toMatchObject({ status: SquadOwnerInvitationStatus.REVOKED });

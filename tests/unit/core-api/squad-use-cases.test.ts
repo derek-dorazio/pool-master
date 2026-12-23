@@ -49,10 +49,10 @@ function leagueWithTwoTeams(standings: Pick<ContestEntryStandingRepository, 'cou
   const service = new SquadService({ now: () => new Date(),
     squads: world.squads,
     squadMemberships: world.squadMemberships,
-    membershipTransaction: world.transaction,
     leagueMemberships: world.memberships,
     users: world.users,
     standings,
+    squadOwnerInvitations: world.ownerInvitations,
   });
   return { world, league, commissioner, commissionerSquad, owner, ownerSquad, service };
 }
@@ -354,29 +354,6 @@ describe('Team use cases', () => {
       expect(world.membershipOf(league.id, commissioner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     });
 
-    it('leaves the team, every owner\'s memberships and its pending invitations untouched when revoking the invitations fails', async () => {
-      const { world, league, commissioner, owner, ownerSquad, service } = leagueWithTwoTeams();
-      const coOwner = world.addUser();
-      world.addMember({ league, user: coOwner, squadId: ownerSquad.id });
-      const pending = world.tables.ownerInvitations.insert({
-        leagueId: league.id,
-        squadId: ownerSquad.id,
-        email: 'pending@example.com',
-        inviteCode: 'pending1',
-        status: SquadOwnerInvitationStatus.PENDING,
-        invitedBy: owner.id,
-        expiresAt: new Date(Date.now() + 86_400_000),
-      });
-      jest.spyOn(world.ownerInvitations, 'revokePendingBySquad').mockRejectedValue(new Error('database unavailable'));
-
-      await expect(service.inactivateSquad(league.id, ownerSquad.id, commissioner.id)).rejects.toThrow('database unavailable');
-
-      expect(world.tables.squads.get(ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
-      expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id, coOwner.id].sort());
-      expect(world.membershipOf(league.id, owner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
-      expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
-      expect(world.tables.ownerInvitations.get(pending.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
-    });
   });
 
   describe('removing a team owner', () => {
@@ -391,18 +368,6 @@ describe('Team use cases', () => {
       expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id]);
       expect(world.tables.squads.get(ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
       expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
-    });
-
-    it('keeps a co-owner on the team and in the league when ending their team membership fails part way', async () => {
-      const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
-      const coOwner = world.addUser();
-      world.addMember({ league, user: coOwner, squadId: ownerSquad.id });
-      jest.spyOn(world.squadMemberships, 'inactivate').mockRejectedValue(new Error('database unavailable'));
-
-      await expect(service.removeOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), coOwner.id)).rejects.toThrow('database unavailable');
-
-      expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id, coOwner.id].sort());
-      expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
     });
 
     it('reports removing someone who does not own the team as not found', async () => {

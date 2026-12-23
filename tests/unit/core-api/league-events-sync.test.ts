@@ -381,6 +381,35 @@ describe('LeagueEventsSync', () => {
       expect(jobs.rows).toHaveLength(0);
     });
 
+    it('answers the events sync of one Season a removed event correction asks for, with its provider, and no job where the provider has no id for the Season (#3285)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf({ next: { providerSeasonId: null } });
+      const pga = syncedLeague(seasons, {}, own);
+      const { sync } = build({ leagues: [pga], seasons, wakes: false });
+
+      // The removal is a root admin's action: its job start is the admin's.
+      const asked = (sportLeagueSeasonId: string) => withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() }, () => sync.seasonSyncOf(pga.id, sportLeagueSeasonId));
+      const current = await asked(own.current.id);
+      const unmapped = await asked(own.next.id);
+
+      expect([current?.providerCode, current?.job?.payload]).toEqual([ProviderCode.BALLDONTLIE, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }]);
+      expect(unmapped).toEqual({ providerCode: ProviderCode.BALLDONTLIE, job: null });
+    });
+
+    it('answers no events sync for a league that does not exist, one no provider syncs, or a Season that is not the league\'s (#3285)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const unsynced = syncedLeague(seasons, { syncProviders: [] });
+      const { sync } = build({ leagues: [pga, unsynced], seasons, wakes: false });
+
+      await expect(Promise.all([
+        sync.seasonSyncOf(randomUUID(), own.current.id),
+        sync.seasonSyncOf(unsynced.id, own.current.id),
+        sync.seasonSyncOf(pga.id, randomUUID()),
+      ])).resolves.toEqual([null, null, null]);
+    });
+
     it('refuses a Season that is not the league\'s with 404 SPORT_LEAGUE_SEASON_NOT_FOUND and one the provider has no id for with 422 SPORT_LEAGUE_SEASON_NOT_MAPPED, queueing nothing', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf({ next: { providerSeasonId: null } });

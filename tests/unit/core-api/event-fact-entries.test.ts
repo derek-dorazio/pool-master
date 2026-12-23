@@ -1,0 +1,114 @@
+/**
+ * A root admin's entry of an event's own name and venue (#3285; rules/domain-model-conventions-rules.md
+ * §17 *A fed value and an admin's override*): a correction of what the feed writes, recorded with
+ * its note; a name only where the feed sets it; a test event's written as sent.
+ */
+import { expect } from '@jest/globals';
+import type { EventNameShape, SportEvent } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, EventGrouping, EventNameSetBy, SlotKind } from '@poolmaster/shared/domain';
+import { eventOwnFacts } from '../../support/in-memory-sport-events';
+
+const EVENT_ID = 'event-1';
+const ADMIN = { userId: 'admin-1', note: 'The feed still has last year\'s course.' };
+/** An edit that sends only the event's own facts. */
+const ALONE = { sendsOtherFields: false };
+const FEED_NAMED: EventNameShape = { isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null };
+
+function setup(shape: EventNameShape | null = FEED_NAMED, venue: string | null = 'Royal Troon') {
+  const event = { id: EVENT_ID, name: 'The Open', venue: venue ?? undefined } as SportEvent;
+  const writes: unknown[] = [];
+  const sportEvents = {
+    findById: async (id: string) => (id === EVENT_ID ? event : null),
+    findNameShape: async (id: string) => (id === EVENT_ID ? shape : null),
+    writeFacts: async (write: { sportEventId: string; values: { name?: string; venue?: string | null }; enterableFacts: { source: unknown } }) => {
+      writes.push([write.sportEventId, write.values, write.enterableFacts.source]);
+      if (write.values.name !== undefined) event.name = write.values.name;
+      if (write.values.venue !== undefined) event.venue = write.values.venue ?? undefined;
+    },
+  };
+  const { eventFacts, opened } = eventOwnFacts(sportEvents);
+  return { event, eventFacts, opened, writes };
+}
+
+describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () => {
+  it('corrects a fed name and venue as one write in the admin\'s name, and records a correction of each with the note', async () => {
+    const { eventFacts, opened, writes } = setup();
+
+    await eventFacts.enter(EVENT_ID, { name: 'The 153rd Open', venue: 'Royal Portrush' }, ADMIN, ALONE);
+
+    expect(writes).toEqual([[EVENT_ID, { name: 'The 153rd Open', venue: 'Royal Portrush' }, { kind: 'ADMIN', ...ADMIN }]]);
+    expect(opened.map(({ fact, kind, subjectId, note }) => ({ fact, kind, subjectId, note }))).toEqual([
+      { fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, subjectId: EVENT_ID, note: ADMIN.note },
+      { fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.CORRECTION, subjectId: EVENT_ID, note: ADMIN.note },
+    ]);
+  });
+
+  it('fills an event the feed gives no venue as a fill, not a correction', async () => {
+    const { eventFacts, opened } = setup(FEED_NAMED, null);
+
+    await eventFacts.enter(EVENT_ID, { venue: 'Royal Troon' }, ADMIN, ALONE);
+
+    expect(opened.map(({ fact, kind }) => ({ fact, kind }))).toEqual([{ fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.FILL }]);
+  });
+
+  it('refuses a name and venue sent as the fed event holds them with 409 ADMIN_OVERRIDE_SAME_AS_FEED, writing nothing', async () => {
+    const { eventFacts, opened, writes } = setup();
+
+    await expect(eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Troon' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+
+    expect([writes, opened]).toEqual([[], []]);
+  });
+
+  it('leaves out a name and venue sent as held, with no note and no refusal, when the edit also changes another field', async () => {
+    const { eventFacts, opened, writes } = setup();
+
+    await eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Troon' }, { userId: 'admin-1', note: null }, { sendsOtherFields: true });
+
+    expect([writes, opened]).toEqual([[], []]);
+  });
+
+  it('enters only the changed fact, with its note, when the other is sent as the event holds it', async () => {
+    const { eventFacts, opened, writes } = setup();
+
+    await eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Portrush' }, ADMIN, ALONE);
+
+    expect(writes).toEqual([[EVENT_ID, { venue: 'Royal Portrush' }, { kind: 'ADMIN', ...ADMIN }]]);
+    expect(opened.map(({ fact }) => fact)).toEqual([AdminOverrideFact.EVENT_VENUE]);
+  });
+
+  it('refuses a changed fed name or venue without a note with 422, and a cleared venue with 409 asking for the override\'s removal', async () => {
+    const { eventFacts, writes } = setup();
+
+    await expect(eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(eventFacts.enter(EVENT_ID, { venue: null }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    expect(writes).toEqual([]);
+  });
+
+  it('refuses a name its competition, its slot definition or its week sets with 409 naming that owner, and still takes the venue alone', async () => {
+    const competition = setup({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
+    const bowl = setup({ isTestData: false, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.FINAL, slotName: 'Rose Bowl' });
+    const week = setup({ isTestData: false, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.WEEK, slotName: null });
+
+    await expect(competition.eventFacts.enter(EVENT_ID, { name: 'Ryder Cup 2027' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_COMPETITION', statusCode: 409 });
+    await expect(bowl.eventFacts.enter(EVENT_ID, { name: 'Granddaddy Bowl' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION', statusCode: 409 });
+    await expect(week.eventFacts.enter(EVENT_ID, { name: 'Week 5 Special' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION', statusCode: 409 });
+    await week.eventFacts.enter(EVENT_ID, { venue: 'Lambeau Field' }, ADMIN, ALONE);
+
+    expect([competition.writes, bowl.writes, week.writes]).toEqual([[], [], [[EVENT_ID, { venue: 'Lambeau Field' }, { kind: 'ADMIN', ...ADMIN }]]]);
+    await expect(week.eventFacts.nameSourceOf(EVENT_ID)).resolves.toEqual({ setBy: EventNameSetBy.SLOT_DEFINITION, name: null });
+  });
+
+  it('writes a test event\'s name and a cleared venue as sent, as no feed\'s, with no note and no override', async () => {
+    const { eventFacts, opened, writes } = setup({ isTestData: true, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'Ryder Cup' });
+
+    await eventFacts.enter(EVENT_ID, { name: 'Test Open', venue: null }, { userId: 'admin-1', note: null }, ALONE);
+
+    expect([writes, opened]).toEqual([[[EVENT_ID, { name: 'Test Open', venue: null }, { kind: 'UNFED', userId: 'admin-1' }]], []]);
+  });
+
+  it('404s an event that does not exist', async () => {
+    const { eventFacts } = setup();
+
+    await expect(eventFacts.enter('no-such-event', { venue: 'Anywhere' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+});

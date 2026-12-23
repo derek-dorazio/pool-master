@@ -14,13 +14,14 @@ import {
   putBackAdminOverrideValue,
   removeAdminOverride,
   setSportLeagueSeasonScheduleState,
+  updateEvent,
   updateEventParticipants,
 } from '@poolmaster/contract/sdk';
 import { linkedProviderEvent } from '../support/event-edition';
 import { participantLeagueIdForSport } from '../support/participant-league';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { createMatchRow } from '../support/match-rows';
-import { syncLeagueTo } from '../support/league-sync';
+import { syncLeagueTo, syncMappingIdOf } from '../support/league-sync';
 import { sportPlay } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
 import { dateSyncedSlot, deleteTestSportLeagues, testSlotIdIn } from '../support/test-slots';
@@ -45,6 +46,8 @@ afterEach(async () => {
   await getFunctionalPrisma().sportEventRound.deleteMany({ where: ofLeagues });
   await deleteFieldRowsAndOverrides(getFunctionalPrisma(), ofLeagues);
   await getFunctionalPrisma().participant.deleteMany({ where: { id: { in: createdParticipantIds.splice(0) } } });
+  // An event's own overrides restrict its delete too (#3285).
+  await getFunctionalPrisma().adminOverride.deleteMany({ where: ofLeagues });
   await getFunctionalPrisma().sportEvent.deleteMany({ where: { sportLeagueId: { in: createdSportLeagueIds } } });
   await deleteTestSportLeagues(getFunctionalPrisma(), createdSportLeagueIds.splice(0));
   await cleanupFunctionalData();
@@ -197,6 +200,34 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     });
     expect(removed).toEqual({ adminOverrideId: overrideId, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: eventId, sportEventParticipantId: rowId }, consequence: read.actions[0], resettleQueued: null });
     await expect(getFunctionalPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId }, select: { oddsToWin: true } })).resolves.toEqual({ oddsToWin: null });
+  });
+
+  it('corrects a synced event\'s name with a note through the event edit, lists the correction named by its event with what removing it would do, and removing it answers that same consequence; a member is refused with 403 and a change without a note with 422 (#3285)', async () => {
+    const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
+    await promoteToRootAdmin(admin);
+    const member = await buildRegisteredUser({ displayName: 'Override Member' });
+    const { eventId } = await golferWithNoOdds();
+    // The event's Season has the provider's id for it, so its events sync can run.
+    const database = getFunctionalPrisma();
+    const { sportLeagueId, sportLeagueSeasonId } = await database.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
+    const sportLeagueProviderMappingId = await syncMappingIdOf(database, sportLeagueId);
+    if (sportLeagueProviderMappingId === null) throw new Error('fixture: the league has no events provider');
+    await database.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId, sportLeagueSeasonId, sportLeagueProviderMappingId, providerSeasonId: 'fapi-season' } });
+    const note = 'The tour renamed it this week.';
+
+    const forbidden = await updateEvent({ throwOnError: false, client: member.client, path: { eventId }, body: { name: 'Renamed By Anyone', note } });
+    const noNote = await updateEvent({ throwOnError: false, client: admin.client, path: { eventId }, body: { name: 'The Override Open' } });
+    const corrected = (await updateEvent({ client: admin.client, path: { eventId }, body: { name: 'The Override Open', note } })).data;
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find((each) => each.where.subject === AdminOverrideSubject.EVENT && each.where.sportEvent.id === eventId);
+    const read = (await getAdminOverride({ client: admin.client, path: { overrideId: standing?.id ?? '' } })).data.adminOverride;
+    const removed = (await removeAdminOverride({ client: admin.client, path: { overrideId: read.id } })).data;
+
+    expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expectFunctionalError(noNote, { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    expect(corrected.event.name).toBe('The Override Open');
+    expect(standing).toMatchObject({ fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, note, where: { subject: AdminOverrideSubject.EVENT, sportEvent: { id: eventId } }, value: { fact: AdminOverrideFact.EVENT_NAME, name: 'The Override Open' } });
+    expect(read.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: null, automaticResettle: null }]);
+    expect(removed).toMatchObject({ adminOverrideId: read.id, where: { subject: AdminOverrideSubject.EVENT, sportEventId: eventId }, consequence: read.actions[0] });
   });
 
   it('states a Season\'s schedule complete with a note, answering the consequence its read offered, lists it as a standing override named by its Season, and removing it leaves the Season unstated; a member is refused with 403 (#2644)', async () => {

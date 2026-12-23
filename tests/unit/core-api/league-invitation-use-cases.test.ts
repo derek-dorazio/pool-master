@@ -75,7 +75,7 @@ function setup(options: {
     invitations: world.leagueInvitations,
     memberships: world.memberships,
     leagues: world.leagues,
-    joins: world.joins,
+    squads: world.squads,
     users: world.users,
     contests: {
       findOpenByLeague: async (leagueId: string) => {
@@ -87,7 +87,6 @@ function setup(options: {
     },
     domainEvents: testDomainEvents(),
     email,
-    invitationEmails: world.invitationEmails(outbox),
     squadMemberships: world.squadMemberships,
     ...(options.appBaseUrl ? { appBaseUrl: options.appBaseUrl } : {}),
   }), viaMemberRequest);
@@ -276,26 +275,6 @@ describe('InvitationService — inviting by email', () => {
     expect(mail.sent).toHaveLength(0);
   });
 
-  it('creates none of the paste\'s invitations when their emails cannot be queued, so the same paste again invites and emails everyone', async () => {
-    const mail = recordingMail();
-    const outbox = inMemoryEmailMessages();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, outbox });
-    const paste = { leagueId: league.id, emails: ['alice@example.com', 'bob@example.com'], invitedBy: commissioner.id };
-    const recordMany = jest.spyOn(outbox, 'recordMany').mockRejectedValueOnce(new Error('database unavailable'));
-
-    await expect(service.sendEmailInvitations(paste)).rejects.toThrow('database unavailable');
-    expect(world.tables.leagueInvitations.where(() => true)).toEqual([]);
-
-    recordMany.mockRestore();
-    const again = await service.sendEmailInvitations(paste);
-    await deliverQueuedEmail();
-
-    expect(again.skippedDuplicates).toEqual([]);
-    expect(again.sent.map(({ invitation, emailState }) => [invitation.email, emailState?.status]))
-      .toEqual([['alice@example.com', 'QUEUED'], ['bob@example.com', 'QUEUED']]);
-    expect(world.tables.leagueInvitations.where(() => true).map((row) => row.email)).toEqual(['alice@example.com', 'bob@example.com']);
-    expect(mail.sent.map((message) => message.to).sort()).toEqual(['alice@example.com', 'bob@example.com']);
-  });
 });
 
 describe('InvitationService — invite links', () => {

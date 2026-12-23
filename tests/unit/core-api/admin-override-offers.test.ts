@@ -144,6 +144,9 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       // A tier and a price settle nothing either: a released event's are locked.
       [AdminOverrideFact.SLOT_VALUATION_TIER]: reading('tier', 'TIER_1', false),
       [AdminOverrideFact.SLOT_VALUATION_PRICE]: reading('price', 900, false),
+      // Nor an event's own name or venue.
+      [AdminOverrideFact.EVENT_NAME]: reading('event name', 'The Open', false),
+      [AdminOverrideFact.EVENT_VENUE]: reading('venue', 'Royal Troon', false),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {
