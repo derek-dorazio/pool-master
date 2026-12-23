@@ -83,7 +83,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     expect(suggestLeagueCode('A')).toBe('A');
   });
 
-  it('pool-master-rop.23: creates a league by syncing the shell league list without refetching it', async () => {
+  it('pool-master-rop.23: creates a league and reads the leagues list again, so the shell lists it where the API now offers it', async () => {
     const createdLeague = buildLeague({
       id: 'league-1',
       leagueCode: 'BIGDAWGS',
@@ -100,7 +100,8 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     const onCreated = vi.fn();
     const leaguesQueryFn = vi
       .fn<() => Promise<LeagueListCache>>()
-      .mockResolvedValue({ leagues: [], memberships: [], commissionerLeagueIds: [] });
+      .mockResolvedValueOnce({ leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] })
+      .mockResolvedValue({ leagues: [createdLeague], memberships: [], commissionerLeagueIds: [createdLeague.id], offeredLeagueIds: [createdLeague.id], runningLeagueIds: [createdLeague.id], runsOnlyInactiveLeagues: false, openContests: [] });
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -140,7 +141,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('BIGDAWGS'));
     await waitFor(() => expect(screen.getByTestId('league-list-state')).toHaveTextContent('BIGDAWGS'));
-    expect(leaguesQueryFn).toHaveBeenCalledTimes(1);
+    expect(leaguesQueryFn).toHaveBeenCalledTimes(2);
     expect(queryClient.getQueryData<LeagueListCache>(listLeaguesQueryKey())?.leagues).toEqual([
       buildLeague({
         id: 'league-1',

@@ -18,7 +18,8 @@ import {
 } from "@/features/shared/ui";
 import { buildLeagueWebAddress, rememberRecentLeagueCode } from "./league-routing";
 import { suggestLeagueCode } from "./create-league-form";
-import { seedLeagueContext, syncLeagueCaches } from "./league-cache";
+import { seedLeagueContext } from "./league-cache";
+import { leagueListReads } from "./use-leagues-query";
 import { ApiError, hasErrorCode } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 
@@ -135,7 +136,6 @@ export function CreateLeagueModal({
         },
         "Created league successfully",
       );
-      syncLeagueCaches(queryClient, league);
       // The new league's page reads this cache on arrival and now finds it populated.
       seedLeagueContext(queryClient, context);
       rememberRecentLeagueCode(league.leagueCode);
@@ -143,7 +143,8 @@ export function CreateLeagueModal({
       form.reset();
       onCreated(league.leagueCode);
     },
-    invalidates: [],
+    // The leagues list is read again: the API, not this form, says which lists the new league is on (#3169).
+    invalidates: leagueListReads(),
     onError: (error, values) => {
       const payload = {
         action: "league.create.failed",

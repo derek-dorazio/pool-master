@@ -21,9 +21,10 @@ import { readsOf } from '@/lib/api-reads';
  * What did change is that neither cache holds a bare league any more, because neither read
  * returns one:
  *
- * - the leagues list read holds `{ leagues, memberships, commissionerLeagueIds }` — the list
- *   plus the viewer's own memberships among them and the leagues they are a commissioner of,
- *   once (A8's one set-shaped exception; the ids are the API's answer, #2962).
+ * - the leagues list read holds `{ leagues, memberships, commissionerLeagueIds, ... }` — the list
+ *   plus the viewer's own memberships among them, and the API's lists of which leagues they run
+ *   and which each screen offers (A8's one set-shaped exception; #2962, #3169). A cache write
+ *   never works those lists out: it only replaces a league already listed, or drops one.
  * - the league-context read (by code or by id) holds the league-context response — the league plus
  *   the viewer's edges in it.
  *
@@ -33,18 +34,15 @@ import { readsOf } from '@/lib/api-reads';
  */
 export type LeagueListCache = LeagueListResponse;
 
+/** The list with a listed league's row replaced; a league the list does not hold waits for its next read. */
 export function upsertLeague(
   cache: LeagueListCache | undefined,
   nextLeague: LeagueDto,
-): LeagueListCache {
-  if (!cache) {
-    return { leagues: [nextLeague], memberships: [], commissionerLeagueIds: [] };
-  }
+): LeagueListCache | undefined {
+  if (!cache) return undefined;
 
   const existingIndex = cache.leagues.findIndex((league) => league.id === nextLeague.id);
-  if (existingIndex === -1) {
-    return { ...cache, leagues: [...cache.leagues, nextLeague] };
-  }
+  if (existingIndex === -1) return cache;
 
   const nextLeagues = [...cache.leagues];
   nextLeagues[existingIndex] = nextLeague;
@@ -54,15 +52,17 @@ export function upsertLeague(
 export function removeLeague(
   cache: LeagueListCache | undefined,
   leagueId: string,
-): LeagueListCache {
-  if (!cache) {
-    return { leagues: [], memberships: [], commissionerLeagueIds: [] };
-  }
+): LeagueListCache | undefined {
+  if (!cache) return undefined;
 
+  const others = (ids: readonly string[]) => ids.filter((id) => id !== leagueId);
   return {
+    ...cache,
     leagues: cache.leagues.filter((league) => league.id !== leagueId),
     memberships: cache.memberships.filter((membership) => membership.leagueId !== leagueId),
-    commissionerLeagueIds: cache.commissionerLeagueIds.filter((id) => id !== leagueId),
+    commissionerLeagueIds: others(cache.commissionerLeagueIds),
+    offeredLeagueIds: others(cache.offeredLeagueIds),
+    runningLeagueIds: others(cache.runningLeagueIds),
   };
 }
 

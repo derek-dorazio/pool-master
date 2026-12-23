@@ -138,6 +138,20 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.findByLeagues', () => {
+      it('answers the contests of the leagues named in the statuses named, oldest first, not another league\'s', async () => {
+        const w = world();
+        const first = await w.league();
+        const second = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const older = await w.contest(first, [event.id]);
+        await w.contest(first, [event.id], { status: ContestStatus.ACTIVE });
+        const newer = await w.contest(second, [event.id]);
+        await w.contest(await w.league(), [event.id]);
+        expect(ids(await w.contests.findByLeagues([first, second], [ContestStatus.OPEN]))).toEqual([older, newer]);
+      });
+    });
+
     describe('ContestRepository.findCurrentByLeague', () => {
       it('answers the league\'s unfinished contests newest first, leaving out a draft that can no longer open', async () => {
         const w = world();

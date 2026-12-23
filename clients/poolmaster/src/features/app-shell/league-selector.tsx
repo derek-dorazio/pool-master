@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueStatus } from '@poolmaster/contract';
 import { ChevronDown, LogIn } from "lucide-react";
-import type { LeagueDto } from '@/lib/api';
+import type { LeagueDto, LeagueOpenContestsDto } from '@/lib/api';
+import { LeagueOpenContests } from '@/features/leagues/league-open-contests';
 import { getLogger } from "@/lib/logger";
 import {
   cn,
@@ -17,7 +18,6 @@ import {
 } from "@/features/shared/ui";
 import {
   buildLeaguePath,
-  getLeagueSelectorOptions,
   rememberRecentLeagueCode,
 } from "@/features/leagues/league-routing";
 import { LeagueIcon } from "@/features/leagues/league-icon";
@@ -31,6 +31,10 @@ type LeagueSelectorProps = {
   // each league row.
   commissionerLeagueIds: ReadonlySet<string>;
   leagues: LeagueDto[];
+  /** The leagues the selector lists, as the API offers them (#3169). */
+  offeredLeagues: LeagueDto[];
+  /** What each league has open, as the leagues list answers it (#3169). */
+  openContestsByLeagueId: ReadonlyMap<string, LeagueOpenContestsDto>;
   onCreateLeague: () => void;
   /** Opens the join-by-code form (#3436): the way into another league for someone already in one. */
   onJoinLeague: () => void;
@@ -47,6 +51,8 @@ export function LeagueSelector({
   className,
   commissionerLeagueIds,
   leagues,
+  offeredLeagues: selectorLeagues,
+  openContestsByLeagueId,
   onCreateLeague,
   onJoinLeague,
   onNavigate,
@@ -56,7 +62,6 @@ export function LeagueSelector({
   });
   const activeLeague =
     leagues.find((league) => league.leagueCode === activeLeagueCode) ?? null;
-  const selectorLeagues = getLeagueSelectorOptions(leagues, commissionerLeagueIds);
 
   return (
     <DropdownMenu>
@@ -114,7 +119,7 @@ export function LeagueSelector({
               <DropdownMenuItemText
                 detail={
                   league.status === LeagueStatus.ACTIVE
-                    ? [league.leagueCode, isCommissioner ? displayString('page.appShell.leagueSelectorCommissioner') : null].filter(Boolean).join(" · ")
+                    ? <ActiveLeagueDetail isCommissioner={isCommissioner} open={openContestsByLeagueId.get(league.id)} />
                     : displayString('page.appShell.leagueSelectorNotCurrentlyActive')
                 }
                 isMuted={league.status !== LeagueStatus.ACTIVE}
@@ -169,5 +174,17 @@ export function LeagueSelector({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** An active league's line under its name: Commissioner where the viewer runs it, then what it has open. Never its code (ux-rules). */
+function ActiveLeagueDetail({ isCommissioner, open }: { isCommissioner: boolean; open: LeagueOpenContestsDto | undefined }) {
+  if (!isCommissioner && open === undefined) return null;
+  return (
+    <>
+      {isCommissioner ? displayString('page.appShell.leagueSelectorCommissioner') : null}
+      {isCommissioner && open !== undefined ? " · " : null}
+      <LeagueOpenContests open={open} />
+    </>
   );
 }
