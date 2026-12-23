@@ -48,4 +48,12 @@ describe('gamesHeldByOverrides', () => {
 
     await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override season is of a Season, read as a Game\'s.');
   });
+
+  it('fails naming an override of a participant or of an event\'s own fact, which a read of Games never answers', async () => {
+    const participant = recordAt('participant', factAt(AdminOverrideFact.PARTICIPANT_NAME));
+    const eventFact = recordAt('event', factAt(AdminOverrideFact.EVENT_VENUE));
+
+    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [participant] }, ['game-1'])).rejects.toThrow('Admin override participant is of a participant, read as a Game\'s.');
+    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [eventFact] }, ['game-1'])).rejects.toThrow('Admin override event is of an event\'s own fact, read as a Game\'s.');
+  });
 });
