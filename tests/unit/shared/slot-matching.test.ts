@@ -4,7 +4,7 @@ import { post, reg, vendor } from '../../support/provider-places';
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerPlace: ProviderPlace | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window' | 'status'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, startsAtPrecision: dates.startsAt === undefined ? null : StartPrecision.DATE_TIME, endsAt: dates.endsAt ?? null, endsAtPrecision: dates.endsAt === undefined ? null : StartPrecision.DATE_TIME, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
+  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, testLabel: null, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, startsAtPrecision: dates.startsAt === undefined ? null : StartPrecision.DATE_TIME, endsAt: dates.endsAt ?? null, endsAtPrecision: dates.endsAt === undefined ? null : StartPrecision.DATE_TIME, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
@@ -443,6 +443,13 @@ describe('eventGroupOf', () => {
 
     expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.EVENT_PER_SLOT })).toBe('week-1');
     expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.ONE_EVENT })).toBe('regular-season');
+  });
+
+  it('keys test slots by the label they share, so one test event of a semifinal and a final is one group whatever its competition\'s grouping (#3290)', () => {
+    const semifinal = { ...slot('semifinal', reg(1)), seasonCompetitionId: 'playoffs', testLabel: 'playoffs-2026' };
+    const final = { ...slot('final', reg(2)), seasonCompetitionId: 'playoffs', testLabel: 'playoffs-2026' };
+
+    expect([eventGroupOf({ ...semifinal, eventGrouping: EventGrouping.EVENT_PER_SLOT }), eventGroupOf({ ...final, eventGrouping: EventGrouping.ONE_EVENT })]).toEqual(['playoffs-2026', 'playoffs-2026']);
   });
 });
 

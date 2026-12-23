@@ -33,7 +33,7 @@ function semifinals(): PlayoffGame[] {
 function seasonSlot(seasonSlotId: string, providerPlace: ProviderPlace | null, calendarWeek: SyncSeasonSlot['calendarWeek'] = null): SyncSeasonSlot {
   return {
     seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null,
-    providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: false, sportEventId: null, eventGrouping: EventGrouping.EVENT_PER_SLOT, seasonCompetitionId: 'competition', competitionName: null,
+    providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: false, sportEventId: null, eventGrouping: EventGrouping.EVENT_PER_SLOT, testLabel: null, seasonCompetitionId: 'competition', competitionName: null,
     restOfPhase: false, startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, datedByGames: false, window: null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek,
   };
 }

@@ -116,6 +116,11 @@ export interface SyncSeasonSlot {
   seasonCompetitionId: string;
   /** Whether its competition's slots make one event or one each (#2182). */
   eventGrouping: EventGrouping;
+  /**
+   * A test slot's label (#2004), which names the one test event its documents make on it: a test
+   * event's slots are those labelled alike (#3290). Null for a synced slot.
+   */
+  testLabel: string | null;
   /** Its competition's own proper name, which names the event the sync makes for it; null for none (#2154). */
   competitionName: string | null;
   /**
@@ -690,9 +695,11 @@ export function placeSlotsByName(
 }
 
 /**
- * The Season slots that make one event together (#2182), by an id they share: the slot's Season
+ * The Season slots that make one event together (#2182), by an id they share: test slots by the
+ * label they share (#3290), whatever their competition's grouping; otherwise the slot's Season
  * competition when its slots make one event, or the slot itself when each is an event of its own.
  */
-export function eventGroupOf(slot: Pick<SyncSeasonSlot, 'eventGrouping' | 'seasonCompetitionId' | 'seasonSlotId'>): string {
+export function eventGroupOf(slot: Pick<SyncSeasonSlot, 'eventGrouping' | 'seasonCompetitionId' | 'seasonSlotId' | 'testLabel'>): string {
+  if (slot.testLabel !== null) return slot.testLabel;
   return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? slot.seasonSlotId : slot.seasonCompetitionId;
 }
