@@ -45,7 +45,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
-import {
+import { asJobUnit,
   cleanupTestData,
   getAppPrisma,
   getPrisma,
@@ -168,7 +168,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
 function publish(sportEventId: string, games: GameScoreUpdate[]) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
-  return viaJobHandler(() => publishLiveScoreUpdate(
+  return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(
     { category: 'GAME', games },
     { sportEventId },
     {
@@ -180,7 +180,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
       findings: integrationSyncFindings(),
       derivations: integrationEventDerivations(),
     },
-  ));
+  )));
 }
 
 /** Runs the queued void jobs as the app's runner does, answering any other job the write queued with no change. */

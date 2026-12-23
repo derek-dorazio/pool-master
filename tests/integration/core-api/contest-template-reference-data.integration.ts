@@ -40,10 +40,8 @@ const ROSTER_CONTEST_TYPES = Object.values(ContestType).filter(isRosterContestTy
 const TEAM_ROSTER_CONTEST_TYPES = ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType));
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestConfigTemplateDtoSchema } from '@poolmaster/shared/dto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PrismaContestConfigTemplateRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { isTestSlate, parseSportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { COMMITTED_SETS, readCommittedSet, setFoldersAt } from '@poolmaster/test-data-documents';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { scoreKnockoutField } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import { expectDefined } from '../../support/expect-defined';
@@ -1389,23 +1387,16 @@ describe('Every seeded sport league\'s default templates and their names (#802)'
   });
 });
 
-const SPORT_DATA_DIR = join(__dirname, '../../../packages/core-api/scripts/seed-golf');
-
 // Every sport league can be tried by hand end to end (rules/architecture-rules.md §6 *Manual-testing
-// seed data goes through the admin API*): the migrations seed it, so a test data file of its last
-// season as played has to load it. Test cleanup keeps only the leagues a template names, so in
-// practice this checks every league with a template, as the suite above does. A slate fills one
-// event's field and does not count.
+// seed data goes through the admin API*): the migrations seed it, so a committed test data set of
+// its last season as played has to load it (#3290). Test cleanup keeps only the leagues a template
+// names, so in practice this checks every league with a template, as the suite above does.
 describe('Every seeded sport league\'s test data', () => {
-  it('has a test data file of its last season as played for every sport league the migrations seed, so no league reaches QA with nothing to try', async () => {
-    const covered = new Set(readdirSync(SPORT_DATA_DIR)
-      .filter((name) => name.endsWith('.json'))
-      .map((name) => parseSportDataFile(JSON.parse(readFileSync(join(SPORT_DATA_DIR, name), 'utf8')) as unknown))
-      .filter((file) => !isTestSlate(file))
-      .flatMap((file) => file.scope.sportLeagues.map((league) => `${file.scope.sport} ${league}`)));
-    const leagues = await getPrisma().sportLeague.findMany({ include: { sport: true }, orderBy: { name: 'asc' } });
+  it('has a committed test data set of its last season as played for every sport league the migrations seed, so no league reaches QA with nothing to try', async () => {
+    const covered = new Set(setFoldersAt(COMMITTED_SETS, '.').map((folder) => readCommittedSet(folder).manifest.sportLeagueUrlSegment));
+    const leagues = await getPrisma().sportLeague.findMany({ select: { urlSegment: true }, orderBy: { urlSegment: 'asc' } });
 
-    expect(leagues.map((league) => `${league.sport.sport} ${league.name}`).filter((key) => !covered.has(key))).toEqual([]);
+    expect(leagues.map((league) => league.urlSegment).filter((segment) => !covered.has(segment))).toEqual([]);
   });
 });
 
@@ -1737,12 +1728,14 @@ describe('Seeded knockout round points cover every round a template lists', () =
     });
   }
 
-  it('lists the play-in round the MLS and Champions League bracket templates score first, among more than fifty bracket-wide knockout templates', async () => {
+  it('lists the play-in round the Champions League bracket template scores first, and starts the MLS one at Round One, whose seat its Wild Card fills, among more than fifty bracket-wide knockout templates', async () => {
     const templates = await bracketTemplates();
+    const roundsOf = (templateKey: string) => templates.filter(({ template }) => template.templateKey === templateKey).map(({ rounds }) => rounds);
 
     expect(templates.length).toBeGreaterThan(50);
-    expect(templates.filter(({ template }) => ['mls-bracket-doubling', 'champions-league-bracket-doubling'].includes(template.templateKey)).map(({ rounds }) => rounds))
-      .toEqual(Array.from({ length: 2 }, () => [SlotKind.PLAY_IN, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]));
+    expect(roundsOf('champions-league-bracket-doubling')).toEqual([[SlotKind.PLAY_IN, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]]);
+    // A play-in round is no round of a bracket (#2014): MLS's Wild Card winner is picked as its Round One seat (#3693).
+    expect(roundsOf('mls-bracket-doubling')).toEqual([[SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]]);
   });
 
   it('scores a champion who wins every round a knockout template lists the sum of each round\'s points, the final its last, in every league', async () => {

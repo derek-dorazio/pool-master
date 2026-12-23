@@ -10,6 +10,7 @@ import {
   AdminOverrideKind,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  ProviderCode,
   SeasonSlotStatus,
   Sport,
   SportEventStatus,
@@ -20,6 +21,8 @@ import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/sr
 import { seedFootballWeek } from '../list-route-seeds';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testSlotIdIn } from '../../support/test-slots';
+import { createEventOnSlots } from '../../support/slotted-events';
+import { selectSyncProvider } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
   asWriteRoute,
@@ -121,6 +124,50 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
     await expect(slotStart(underWay.seasonSlotId)).resolves.toMatchObject({ startsAt: DAY, startsAtPrecision: StartPrecision.DATE });
   });
 
+  it('enters a start on a test slot loaded as documents as on any fed slot, and refuses one its documents timed with 409 SEASON_SLOT_START_FED, where a test slot made by hand answers 409 SEASON_SLOT_START_TEST_SLOT (#3706)', async () => {
+    const prisma = getPrisma();
+    const loaded = await dayOnlySlot({ isTestData: true });
+    const timed = await dayOnlySlot({ isTestData: true });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: timed.seasonSlotId }, data: { startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME } });
+    const byHand = await dayOnlySlot({ isTestData: true });
+    // The PoolMaster provider names our keys, as the test data provider does; it is always seeded.
+    const ourKeys = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+    const code = `td-${randomUUID().slice(0, 12)}`;
+    const providerLeague = await prisma.providerLeague.create({
+      data: {
+        provider: { connect: { id: ourKeys.id } }, code, name: `Test data ${code}`, sport: { connect: { sport: Sport.GOLF } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
+      },
+      select: { id: true },
+    });
+    try {
+      // The loaded slots' events hold the ids their load wrote at it, and every sync of their leagues reads it; the hand-made one's event holds none.
+      for (const slot of [loaded, timed, byHand]) {
+        const event = await createEventOnSlots(prisma, { name: `Open ${code}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [slot.seasonSlotId] });
+        if (slot === byHand) continue;
+        const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: slot.sportLeagueId, providerLeagueId: providerLeague.id }, select: { id: true } });
+        await selectSyncProvider(prisma, slot.sportLeagueId, mapping.id);
+        await prisma.sportEventProviderMapping.create({ data: { sportEventId: event.id, providerId: ourKeys.id, sportLeagueProviderMappingId: mapping.id, externalId: event.id } });
+      }
+
+      const responses = [await enter(loaded.url, loaded.admin.headers), await enter(timed.url, timed.admin.headers), await enter(byHand.url, byHand.admin.headers)];
+
+      expect(responses.map((response) => [response.statusCode, response.statusCode === 200 ? null : zErrorEnvelope.parse(response.json()).error.code])).toEqual([
+        [200, null],
+        [409, 'SEASON_SLOT_START_FED'],
+        [409, 'SEASON_SLOT_START_TEST_SLOT'],
+      ]);
+      await expect(slotStart(loaded.seasonSlotId)).resolves.toMatchObject({ startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME });
+      await expect(slotStart(byHand.seasonSlotId)).resolves.toMatchObject({ startsAt: DAY, startsAtPrecision: StartPrecision.DATE });
+    } finally {
+      await prisma.adminOverride.deleteMany({ where: { seasonSlotId: loaded.seasonSlotId } });
+      await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+      await prisma.sportEventProviderMapping.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+      await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: providerLeague.id } });
+      await prisma.providerLeague.delete({ where: { id: providerLeague.id } });
+    }
+  });
+
   it('refuses a slot with a Game placed in it with 409 SEASON_SLOT_START_GAMES_PLACED, writing nothing, since its Game carries the kickoff', async () => {
     const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.UTC(2027, 8, 12, 17)), status: SportEventStatus.SCHEDULED });
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
@@ -190,7 +237,7 @@ describe('PrismaSportLeagueSeasonRepository.findSlotStartTargets (#3498)', () =>
     const targets = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSlotStartTargets([seasonSlotId, randomUUID()]);
 
     expect(targets).toEqual([{
-      seasonSlotId, sportLeagueId, sportLeagueSeasonId, isTestData: false, status: SeasonSlotStatus.SCHEDULED,
+      seasonSlotId, sportLeagueId, sportLeagueSeasonId, datedByHand: false, status: SeasonSlotStatus.SCHEDULED,
       start: { at: DAY, precision: StartPrecision.DATE }, end: { at: new Date(Date.UTC(2027, 3, 11)), precision: StartPrecision.DATE },
       sportEventId: null, hasPlacedGames: false,
     }]);

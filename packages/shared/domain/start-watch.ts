@@ -325,7 +325,7 @@ export function kickoffGameOfStartFinding<T extends StartFindingGame>(games: rea
 
 /** Why a root admin may not enter a Season slot's start now (#3498). */
 export const SlotStartEntryRefusal = {
-  /** A test slot's dates are a root admin's own, set with the slot. */
+  /** A test slot made by hand: its dates are a root admin's own, set with the slot (`isSlotDatedByHand`). One loaded as documents is fed, and is refused or offered as any fed slot (#3706). */
   TEST_SLOT: 'TEST_SLOT',
   /** A Game is placed on the slot: its start follows its Games, and a Game's kickoff is entered instead (#3497). */
   GAMES_PLACED: 'GAMES_PLACED',
@@ -338,7 +338,8 @@ export type SlotStartEntryRefusal = (typeof SlotStartEntryRefusal)[keyof typeof 
 
 /** A Season slot as the start entry offer reads it (#3498). */
 export interface SlotStartEntryFacts {
-  isTestData: boolean;
+  /** Its dates are a root admin's, set with the slot: a test slot no provider feeds the start of (`isSlotDatedByHand`, #3706). */
+  datedByHand: boolean;
   status: SeasonSlotStatus;
   /** Whether a Game of the slot's event is placed on it. */
   hasPlacedGames: boolean;
@@ -351,12 +352,12 @@ export interface SlotStartEntryFacts {
 /**
  * Whether a root admin may enter a Season slot's start now (#3498), and if not why: the one offer
  * rule, for the entry itself and for the Findings row of the start finding that names the slot. A
- * scheduled slot that is no test slot and has no Game placed, whose start is missing or a day only,
+ * scheduled slot not dated by hand (a test slot loaded as documents is fed, as any fed slot, #3706) with no Game placed, whose start is missing or a day only,
  * or is a root admin's entry that can still be corrected. A slot with a Game takes the Game's
  * kickoff entry instead, so the two never date one slot differently.
  */
 export function slotStartEntryRefusalOf(slot: SlotStartEntryFacts): SlotStartEntryRefusal | null {
-  if (slot.isTestData) return SlotStartEntryRefusal.TEST_SLOT;
+  if (slot.datedByHand) return SlotStartEntryRefusal.TEST_SLOT;
   if (slot.hasPlacedGames) return SlotStartEntryRefusal.GAMES_PLACED;
   if (slot.status !== SeasonSlotStatus.SCHEDULED) return SlotStartEntryRefusal.NOT_SCHEDULED;
   if (slot.start?.precision === StartPrecision.DATE_TIME && !slot.startEntered) return SlotStartEntryRefusal.FED;

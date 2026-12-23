@@ -10,7 +10,7 @@ import {
   PickWindow,
   areContestEntriesOpen,
   areEventPicksOpen,
-  areEventPicksRevealed,
+  areEventPicksRevealed, picksRevealOf,
   areMatchPicksOpen,
   areMatchPicksRevealed,
   contestCutoff,
@@ -96,13 +96,22 @@ describe('areEventPicksRevealed — who may see one event\'s picks', () => {
     },
   );
 
-  it('reveals a started event\'s picks on an ACTIVE contest but keeps a later event\'s picks hidden', () => {
+  it('reveals a window\'s picks on an ACTIVE contest once its lock passes, and keeps a later window\'s and one the feed calls under way before its lock hidden (#3706)', () => {
     const contest = { status: ContestStatus.ACTIVE };
 
     expect(areEventPicksRevealed(contest, played, NOW)).toBe(true);
     expect(areEventPicksRevealed(contest, teedOffLate, NOW)).toBe(true);
-    expect(areEventPicksRevealed(contest, inProgressEarly, NOW)).toBe(true);
+    expect(areEventPicksRevealed(contest, inProgressEarly, NOW)).toBe(false);
     expect(areEventPicksRevealed(contest, later, NOW)).toBe(false);
+  });
+
+  it('says when a hidden window is revealed: at its lock, and at no time once revealed or while it has no lock (#3706)', () => {
+    const contest = { status: ContestStatus.ACTIVE };
+
+    expect(picksRevealOf(contest, later, NOW)).toEqual({ revealed: false, revealsAt: later.startDate });
+    expect(picksRevealOf({ status: ContestStatus.OPEN }, upcoming, NOW)).toEqual({ revealed: false, revealsAt: upcoming.startDate });
+    expect(picksRevealOf(contest, teedOffLate, NOW)).toEqual({ revealed: true, revealsAt: null });
+    expect(picksRevealOf(contest, { status: SportEventStatus.SCHEDULED, startDate: null }, NOW)).toEqual({ revealed: false, revealsAt: null });
   });
 
   it('reveals every event\'s picks once the contest is COMPLETED, an unplayed one too', () => {

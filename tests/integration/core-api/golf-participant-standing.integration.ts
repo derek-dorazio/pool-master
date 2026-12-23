@@ -2,7 +2,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import {
+import { asJobUnit,
   cleanupTestData,
   getPrisma,
   setupIntegrationTests,
@@ -16,7 +16,7 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps));
+const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(() => asJobUnit(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps)));
 import { expectDefined } from '../../support/expect-defined';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';

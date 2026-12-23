@@ -1,4 +1,5 @@
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
+import { executeFeedRun } from '../../support/fetch-then-write';
 /**
  * Sync findings (#1999) against real Postgres: one row per kind and subject however often the sync
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
@@ -1061,7 +1062,7 @@ describe('the failed sync finding (#2092)', () => {
     };
 
     const firstField = await submitted('FIELD');
-    await expect(ledger.executeFeedRun(firstField, async () => { throw new Error('provider down'); })).rejects.toThrow('provider down');
+    await expect(executeFeedRun(ledger, firstField, async () => { throw new Error('provider down'); })).rejects.toThrow('provider down');
     const secondField = await submitted('FIELD');
     await ledger.failRun(secondField, new Date(), new Error('Interrupted'));
 
@@ -1070,10 +1071,10 @@ describe('the failed sync finding (#2092)', () => {
     }]);
     expect(await syncChip()).toMatchObject({ count: 1, items: [{ syncKind: 'FIELD', target: { type: 'SYNC_RUN', id: secondField.id }, label: expect.stringContaining('Interrupted') }] });
 
-    await ledger.executeFeedRun(await submitted('SCORES'), async () => completedJob());
+    await executeFeedRun(ledger, await submitted('SCORES'), async () => completedJob());
     expect((await failedFindings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
 
-    await ledger.executeFeedRun(await submitted('FIELD'), async () => completedJob());
+    await executeFeedRun(ledger, await submitted('FIELD'), async () => completedJob());
     expect((await failedFindings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
     expect(await syncChip()).toBeNull();
   });
@@ -1137,7 +1138,7 @@ describe('the failed sync finding (#2092)', () => {
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
       startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
-    await ledger.executeFeedRun(await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
+    await executeFeedRun(ledger, await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 
     expect((await failedFindings()).map((row) => [row.syncKind, row.status])).toEqual([['FIELD', ProviderSyncFindingStatus.RESOLVED], ['SCORES', ProviderSyncFindingStatus.OPEN]]);
   });

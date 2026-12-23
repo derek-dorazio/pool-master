@@ -7,6 +7,7 @@
  */
 
 import { JobTrigger, Sport, type ProviderSyncRun, ProviderCode } from '@poolmaster/shared/domain';
+import { executeFeedRun } from '../../support/fetch-then-write';
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
@@ -159,7 +160,7 @@ async function runAndReadPayload(input: {
     throw new Error('Expected a sync run to be created.');
   }
 
-  await ledger.executeFeedRun(syncRun, async () => input.job);
+  await executeFeedRun(ledger, syncRun, async () => input.job);
   const { outcomeCode, errorMessage, stats, changedCount, errorCount } = rowFor(syncRun);
   return { outcomeCode, errorMessage, stats, changedCount, errorCount, ...detailsFor(syncRun) };
 }

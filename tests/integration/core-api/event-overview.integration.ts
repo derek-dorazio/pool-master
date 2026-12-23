@@ -38,10 +38,11 @@ beforeEach(() => cleanupTestData());
  * provider league and that league's provider one read each (#1997, #3366); and the event's provider mappings and their providers, one
  * read each (#2004); and the league's tier profile and its sources, one read each (#2160); and the
  * event's slots' timing, which its planned release counts from (#2049); and the event's Season
- * seats, which give a seated field its seeds (10h.2c.5). A new read, or one sent per field row,
- * moves it.
+ * seats, which give a seated field its seeds (10h.2c.5). The event's read joins its slots, its
+ * league's syncs and its provider mappings (#3706), so a few of these share one statement. A
+ * ceiling, not an exact count: what it guards is a read sent per field row (the scaling check below).
  */
-const OVERVIEW_STATEMENTS = 19;
+const OVERVIEW_STATEMENTS_AT_MOST = 17;
 
 /**
  * A draft golf event `golfers` strong in a synced tour of its own that releases a week out, each
@@ -150,13 +151,14 @@ describe('GET /api/v1/events/{eventId}/overview', () => {
     });
   });
 
-  it('sends exactly 19 statements, the session check included, the event\'s Season seats one read, the league\'s events sync row (#3288), its mapping, its provider league, the provider and the gaps expected between loads one read each (#3282), its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
+  it('sends at most 17 statements, the session check included, the same for a field of 2 and of 20: the event\'s Season seats, the league\'s events sync row (#3288), its mapping, its provider league, the provider, the gaps expected between loads (#3282), its tier profile and that profile\'s sources (#2160), and the event\'s provider mappings and their providers never read once per field row', async () => {
     const { small, large } = await measureQueryScaling({
       seed: seedSyncedEvent,
       call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/overview`, rootAdmin),
       rowsShown: (response) => okBody(response, SportEventOverviewResponseSchema).overview.fieldFeed.length,
     });
 
-    expect([small.length, large.length]).toEqual([OVERVIEW_STATEMENTS, OVERVIEW_STATEMENTS]);
+    expect(large.length).toBe(small.length);
+    expect(small.length).toBeLessThanOrEqual(OVERVIEW_STATEMENTS_AT_MOST);
   });
 });

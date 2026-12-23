@@ -1,19 +1,14 @@
 import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
-  addEventParticipants,
-  applyEventRaceResults,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getContest,
   getContestLeaderboard,
-  listContestConfigTemplates,
   listEventParticipants,
-  listSportLeagues,
   openContest,
   getEvent,
   releaseEvent,
@@ -21,9 +16,11 @@ import {
   submitContestEntry,
   selectContestPick,
   getContestConfiguration,
+  updateEvent,
+  type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
+import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { buildLeagueWithCommissioner, buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -31,104 +28,73 @@ import {
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
-import { byParticipantId, setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 
-// Auto racing end to end over HTTP (#624): an admin builds a race in the seeded NASCAR Cup Series
-// and loads its field's rankings by upload, a commissioner runs a contest from the series' default
-// tiered template (its NASCAR points table comes with it), two entries pick one driver from each
-// of the five tiers, the admin enters the official finishing order, and the board and the settled
-// contest score each entry by NASCAR Cup Series points. Then Formula 1 (#625): a race set to four
-// tiers, a contest from the series' default budget template, scored by F1 points.
+// Auto racing end to end over HTTP (#624): the Brickyard 400 loads from the committed NASCAR Cup
+// Series set (#3290) into a series of the test's own, its field ranked as the documents state. A
+// commissioner runs a contest from the series' default tiered template (its NASCAR points table
+// comes with it), two entries pick one driver from each of the five tiers, the official finishing
+// order loads through the scores sync, and the board and the settled contest score each entry by
+// NASCAR Cup Series points. Then Formula 1 (#625): the Austrian Grand Prix from the committed
+// Formula 1 set, set to four tiers, a contest from the series' default budget template, scored by
+// F1 points with four drivers out of the race.
 
 const RUN = `auto-${Date.now()}`;
 const NASCAR_CUP_POINTS = [40, 35, ...Array.from({ length: 34 }, (_, index) => 34 - index), 1, 1, 1, 1];
-// Six drivers, best ranked first. Tiered from ranking one to a tier, the fifth tier takes the last
-// two, so the two entries differ only in Elliott or Hamlin.
-const DRIVERS = ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott', 'Hamlin'];
-// Larson wins (40), Byron second (35), Blaney third (34), Hamlin fourth (33), Elliott fifth (32),
-// and Bell does not finish (0).
-const FINISH: Record<string, number | null> = { Larson: 1, Byron: 2, Blaney: 3, Hamlin: 4, Elliott: 5, Bell: null };
-
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
+// The four best ranked drivers of the race's 39, one to a tier; the fifth tier takes the rest.
+const TOP_RANKED = ['Denny Hamlin', 'Ryan Blaney', 'Tyler Reddick', 'Ty Gibbs'];
+// The official order the set states for the drivers the entries pick.
+const FINISH: Record<string, number> = {
+  'Corey Heim': 1, 'Christopher Bell': 2, 'Denny Hamlin': 5, 'Tyler Reddick': 10, 'Ty Gibbs': 12, 'Ryan Blaney': 26,
 };
 
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    // The seeded series stays: only this run's event series goes with its race.
-    await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    // A race is a FIELD match in its event (#2008); its sides hold the field rows.
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-}
+const created = { sportEventIds: new Set<string>() };
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  const db = getFunctionalPrisma();
+  await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: [...created.sportEventIds] } } } });
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
+/** One race of a committed set loaded into a series of the test's own, with its lifecycle held: answers the series, the set and the race's id. */
+async function loadedRace(a: Client, input: { setFolder: string; eventExternalId: string; slotKey: string; name: string }) {
+  const { league, set } = await committedEventLeague(getFunctionalPrisma(), {
+    setFolder: input.setFolder, eventExternalId: input.eventExternalId, slotKeys: [input.slotKey], name: input.name,
+  });
+  // The race and its field load first, a few days out, since release refuses a started event.
+  await sendCommittedSet(a, set, 'BEFORE_PLAY');
+  const eventId = await loadedEventId(a, league, input.eventExternalId);
+  created.sportEventIds.add(eventId);
+  await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
+  return { set, eventId };
+}
+
 describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
-  it('scores and settles two tiered entries by NASCAR Cup Series points from the series\' default template', async () => {
+  it('scores and settles two tiered entries by NASCAR Cup Series points on the loaded official order, from the series\' tiered template', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Control' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    // --- The seeded series, a race in it, and its field ----------------------------------------
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    expect(series.map((league) => league.name).sort()).toEqual(['Formula 1', 'IndyCar', 'NASCAR Cup Series']);
-    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
-
-    const race = await createTestEvent({
-      client: a,
-      body: { sportLeagueId: nascar.id, championshipYear: 2099, name: `Harbour 400 ${RUN}`, startDate: '2099-02-15T19:30:00.000Z', autoLifecycleEnabled: false },
-    });
-    expect(race.response?.status).toBe(201);
-    const eventId = expectDefined(race.data).event.id;
-    created.sportEventIds.add(eventId);
+    // --- The race and its field, loaded from the committed set ---------------------------------
+    const { set, eventId } = await loadedRace(a, { setFolder: 'auto-racing-2026/nascar', eventExternalId: 'brickyard-400', slotKey: 'BRICKYARD_400', name: `NASCAR Cup Series ${RUN}` });
     // A race is one round, with the sport's five tiers.
-    expect(expectDefined(race.data).event.roundCount).toBe(1);
-
-    const driverIds: string[] = [];
-    for (const driver of DRIVERS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `${driver} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      driverIds.push(id);
-    }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: driverIds } })).data.added).toBe(6);
-
-    // The admin uploads each driver's ranking (odds come only from the feed), then tiers and prices follow from it.
-    const upload = await setFieldRows({
-      client: a,
-      path: { eventId },
-      body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${RUN}`, ranking: index + 1 })) },
-    });
-    expect(upload.response?.status).toBe(200);
+    expect(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.roundCount).toBe(1);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-    const driverOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name.replace(` ${RUN}`, '');
-    const fieldRowOf = (driver: string) => expectDefined(field.find((row) => row.participant.name === `${driver} ${RUN}`)).id;
+    expect(field).toHaveLength(39);
+    const driverOf = (fieldRowId: string) => expectDefined(field.find((row) => row.id === fieldRowId)).participant.name;
+    const fieldRowOf = (driver: string) => expectDefined(field.find((row) => row.participant.name === driver), driver).id;
     const tierOf = (driver: string) => expectDefined(field.find((row) => row.id === fieldRowOf(driver))?.valuation?.sportEventTierId);
-    expect(new Set(DRIVERS.map(tierOf)).size).toBe(5);
-    expect(tierOf('Elliott')).toBe(tierOf('Hamlin'));
+    expect(new Set(field.map((row) => row.valuation?.sportEventTierId)).size).toBe(5);
+    expect(new Set(TOP_RANKED.map(tierOf)).size).toBe(4);
+    expect(tierOf('Corey Heim')).toBe(tierOf('Christopher Bell'));
 
     // --- A contest from the NASCAR series' default template ------------------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Crew Chief', leagueName: `Pit Row ${RUN}` });
@@ -136,27 +102,18 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    // The series' own templates, never IndyCar's.
-    const templates = expectDefined((await listContestConfigTemplates({
-      client: commissioner.client,
-      query: { sportLeagueId: nascar.id },
-    })).data).templates
-      .filter((template) => template.contestFormat === ContestFormat.ROSTER);
-    expect(templates.map((template) => template.templateKey).sort()).toEqual([
-      'nascar-cup-budget-points', 'nascar-cup-random-draw-points', 'nascar-cup-tiered-points',
-    ]);
-    const tieredTemplate = expectDefined(templates.find((template) => template.isDefault), 'the series default');
-    expect(tieredTemplate.templateKey).toBe('nascar-cup-tiered-points');
+    // The series' default setup, in the test's series: its NASCAR points table comes with it.
+    const templateId = await copyOfSeededTemplate([eventId], 'nascar-cup-tiered-points');
 
     const contest = await createContest({
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
-        name: `Harbour 400 Picks ${RUN}`,
+        name: `Brickyard 400 Picks ${RUN}`,
         sportEventIds: [eventId],
         contestType: ContestType.TIERED,
-        templateId: tieredTemplate.id,
+        templateId,
       },
     });
     expect(contest.response?.status).toBe(201);
@@ -180,34 +137,29 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
-    const commissionerEntryId = await enterWith(commissioner.client, ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott']);
-    const memberEntryId = await enterWith(member.client, ['Larson', 'Byron', 'Bell', 'Blaney', 'Hamlin']);
+    const commissionerEntryId = await enterWith(commissioner.client, [...TOP_RANKED, 'Corey Heim']);
+    const memberEntryId = await enterWith(member.client, [...TOP_RANKED, 'Christopher Bell']);
 
-    // --- The race runs, and the official finishing order goes in ---------------------------
+    // --- The race runs, and its official order loads through the scores sync -----------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    const rows = await byParticipantId(a, eventId, DRIVERS.map((driver) => ({
-      playerName: `${driver} ${RUN}`,
-      resultStatus: FINISH[driver] === null ? 'DID_NOT_FINISH' as const : 'FINISHED' as const,
-      finishPosition: FINISH[driver],
-      startPosition: null,
-    })));
-    const official = await applyEventRaceResults({ throwOnError: false, client: a, path: { eventId }, body: { isOfficial: true, rows } });
-    expect(official.response?.status).toBe(200);
-    expect(Object.fromEntries(expectDefined(official.data).participants.map((row) => [driverOf(row.id), row.race?.finishPosition ?? null])))
-      .toEqual(FINISH);
+    await sendCommittedSet(a, set, 'AFTER_PLAY');
+    const results = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
+    const finishOf = Object.fromEntries(results.map((row) => [driverOf(row.id), row.race?.finishPosition ?? null]));
+    expect(Object.fromEntries(Object.keys(FINISH).map((driver) => [driver, finishOf[driver]]))).toEqual(FINISH);
 
     // --- The board, then the settled contest --------------------------------------------------
-    // Commissioner: 40 + 35 + 0 + 34 + 32 (Elliott fifth) = 141. Member: Hamlin fourth for 33, so 142.
+    // Both: 32 (Hamlin fifth) + 11 (Blaney 26th) + 27 (Reddick tenth) + 25 (Gibbs twelfth) = 95.
+    // Commissioner: Heim won for 40, so 135. Member: Bell second for 35, so 130.
     const expected = {
-      [memberEntryId]: { totalScore: 142, displayPosition: '1' },
-      [commissionerEntryId]: { totalScore: 141, displayPosition: '2' },
+      [commissionerEntryId]: { totalScore: 135, displayPosition: '1' },
+      [memberEntryId]: { totalScore: 130, displayPosition: '2' },
     };
     const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
       Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
-    expect(board.entries.map((entry) => entry.entryId)).toEqual([memberEntryId, commissionerEntryId]);
+    expect(board.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
@@ -217,44 +169,21 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
 });
 
 const FORMULA_1_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
-// Eight drivers, best ranked first, so the first is priced highest and the last five lowest.
-const F1_DRIVERS = ['Verstappen', 'Leclerc', 'Norris', 'Piastri', 'Hamilton', 'Russell', 'Sainz', 'Alonso'];
-// Norris wins (25), Piastri second (18), Verstappen third (15), Leclerc fourth (12), Russell
-// fifth (10), Alonso sixth (8), Hamilton seventh (6), and Sainz does not finish (0).
+// The official order the set states for the drivers the entries pick: Sainz and Stroll were out
+// of the race.
 const F1_FINISH: Record<string, number | null> = {
-  Norris: 1, Piastri: 2, Verstappen: 3, Leclerc: 4, Russell: 5, Alonso: 6, Hamilton: 7, Sainz: null,
+  'George Russell': 1, 'Kimi Antonelli': 3, 'Oscar Piastri': 4, 'Isack Hadjar': 6, 'Lando Norris': 7,
+  'Liam Lawson': 9, 'Arvid Lindblad': 10, 'Gabriel Bortoleto': 11, 'Carlos Sainz': null, 'Lance Stroll': null,
 };
 
 describe('SDK Functional: Auto racing Formula 1 points', () => {
-  it('scores and settles two budget entries by F1 points from the Formula 1 default template, on a race set to four tiers', async () => {
+  it('scores and settles two budget entries by F1 points on the loaded classification from the Formula 1 budget template, on a race set to four tiers', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    const formula1 = expectDefined(series.find((league) => league.name === 'Formula 1'), 'the seeded Formula 1 series');
 
-    // --- A grand prix, its field, four tiers and prices -------------------------------------------
-    const race = await createTestEvent({
-      client: a,
-      body: { sportLeagueId: formula1.id, championshipYear: 2099, name: `Harbour Grand Prix ${RUN}`, startDate: '2099-05-24T13:00:00.000Z', autoLifecycleEnabled: false },
-    });
-    expect(race.response?.status).toBe(201);
-    const eventId = expectDefined(race.data).event.id;
-    created.sportEventIds.add(eventId);
-
-    const driverIds: string[] = [];
-    for (const driver of F1_DRIVERS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId: formula1.id, participantType: 'INDIVIDUAL', name: `${driver} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      driverIds.push(id);
-    }
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: driverIds } })).data.added).toBe(8);
-    expect((await setFieldRows({
-      client: a,
-      path: { eventId },
-      body: { rows: F1_DRIVERS.map((driver, index) => ({ playerName: `${driver} ${RUN}`, ranking: index + 1 })) },
-    })).response?.status).toBe(200);
+    // --- A grand prix and its field from the committed set, four tiers and prices --------------
+    const { set, eventId } = await loadedRace(a, { setFolder: 'auto-racing-2026/f1', eventExternalId: 'austrian-grand-prix', slotKey: 'AUSTRIAN_GRAND_PRIX', name: `Formula 1 ${RUN}` });
 
     // A Formula 1 race is set to four tiers on the event's Tiers card, over the sport's five.
     const fourTiers = await replaceEventSlotTiers({
@@ -271,8 +200,9 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-    const fieldRowOf = (driver: string) => expectDefined(field.find((row) => row.participant.name === `${driver} ${RUN}`));
-    expect(new Set(F1_DRIVERS.map((driver) => fieldRowOf(driver).valuation?.sportEventTierId)).size).toBe(4);
+    expect(field).toHaveLength(22);
+    const fieldRowOf = (driver: string) => expectDefined(field.find((row) => row.participant.name === driver), driver);
+    expect(new Set(field.map((row) => row.valuation?.sportEventTierId)).size).toBe(4);
 
     // --- A contest from the Formula 1 default: the budget preset ---------------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Team Principal', leagueName: `Paddock ${RUN}` });
@@ -280,26 +210,18 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    const templates = expectDefined((await listContestConfigTemplates({
-      client: commissioner.client,
-      query: { sportLeagueId: formula1.id },
-    })).data).templates
-      .filter((template) => template.contestFormat === ContestFormat.ROSTER);
-    expect(templates.map((template) => template.templateKey).sort()).toEqual([
-      'formula-1-budget-points', 'formula-1-random-draw-points', 'formula-1-tiered-points',
-    ]);
-    const budgetTemplate = expectDefined(templates.find((template) => template.templateKey === 'formula-1-budget-points'), 'the Formula 1 budget template');
-    expect(budgetTemplate.isDefault).toBe(true);
+    // The series' default setup, in the test's series: its F1 points table comes with it.
+    const templateId = await copyOfSeededTemplate([eventId], 'formula-1-budget-points');
 
     const contest = await createContest({
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
       body: {
-        name: `Harbour Grand Prix Picks ${RUN}`,
+        name: `Austrian Grand Prix Picks ${RUN}`,
         sportEventIds: [eventId],
         contestType: ContestType.BUDGET_PICK,
-        templateId: budgetTemplate.id,
+        templateId,
       },
     });
     expect(contest.response?.status).toBe(201);
@@ -321,32 +243,22 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
-    // The five cheapest, and the favourite in place of Piastri.
-    const commissionerEntryId = await enterWith(commissioner.client, ['Piastri', 'Hamilton', 'Russell', 'Sainz', 'Alonso']);
-    const memberEntryId = await enterWith(member.client, ['Verstappen', 'Hamilton', 'Russell', 'Sainz', 'Alonso']);
+    const commissionerEntryId = await enterWith(commissioner.client, ['George Russell', 'Oscar Piastri', 'Liam Lawson', 'Gabriel Bortoleto', 'Carlos Sainz']);
+    const memberEntryId = await enterWith(member.client, ['Kimi Antonelli', 'Isack Hadjar', 'Lando Norris', 'Arvid Lindblad', 'Lance Stroll']);
 
-    // --- The grand prix runs, and its classification goes in --------------------------------------
+    // --- The grand prix runs, and its classification loads through the scores sync -----------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    const official = await applyEventRaceResults({
-      throwOnError: false,
-      client: a,
-      path: { eventId },
-      body: {
-        isOfficial: true,
-        rows: await byParticipantId(a, eventId, F1_DRIVERS.map((driver) => ({
-          playerName: `${driver} ${RUN}`,
-          resultStatus: F1_FINISH[driver] === null ? 'DID_NOT_FINISH' as const : 'FINISHED' as const,
-          finishPosition: F1_FINISH[driver],
-          startPosition: null,
-        }))),
-      },
-    });
-    expect(official.response?.status).toBe(200);
+    await sendCommittedSet(a, set, 'AFTER_PLAY');
+    const results = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
+    const finishOf = Object.fromEntries(results.map((row) => [row.participant.name, row.race?.finishPosition ?? null]));
+    expect(Object.fromEntries(Object.keys(F1_FINISH).map((driver) => [driver, finishOf[driver]]))).toEqual(F1_FINISH);
 
-    // Commissioner: 18 + 6 + 10 + 0 + 8 = 42. Member: Verstappen third for 15, so 39.
+    // Commissioner: 25 (Russell won) + 12 (Piastri fourth) + 2 (Lawson ninth) + 0 (Bortoleto
+    // eleventh) + 0 (Sainz out) = 39. Member: 15 (Antonelli third) + 8 (Hadjar sixth) + 6 (Norris
+    // seventh) + 1 (Lindblad tenth) + 0 (Stroll out) = 30.
     const expected = {
-      [commissionerEntryId]: { totalScore: 42, displayPosition: '1' },
-      [memberEntryId]: { totalScore: 39, displayPosition: '2' },
+      [commissionerEntryId]: { totalScore: 39, displayPosition: '1' },
+      [memberEntryId]: { totalScore: 30, displayPosition: '2' },
     };
     const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore?: number | null }>) =>
       Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));

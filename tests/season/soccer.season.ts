@@ -4,7 +4,7 @@
  * matches played through the sync and the contests settled. See `season.season.ts` for what the
  * suite proves and `README.md` for how a run is built.
  */
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SoccerWorld } from './world/soccer-world';
@@ -19,11 +19,11 @@ afterAll(async () => {
 });
 
 /**
- * The run's open findings, as kind and severity: the one expected warning only on this league's own
+ * Open findings, as kind and severity: the one expected warning only on this league's own
  * events, any other finding as it is.
  */
-async function findingsOf(admin: SeasonRun['admin'], eventIds: ReadonlySet<string>) {
-  return (await openFindings(admin)).map((finding) => {
+function asKinds(findings: Awaited<ReturnType<typeof openFindings>>, eventIds: ReadonlySet<string>) {
+  return findings.map((finding) => {
     const kind = `${finding.kind} ${finding.severity}`;
     return EXPECTED_WARNINGS.includes(kind) && eventIds.has(finding.sportEvent?.id ?? '') ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, event: finding.sportEvent?.id };
   });
@@ -46,7 +46,7 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   const events = await syncAndRelease(run, league, runAutoReleaseSweep);
   const eventIds = new Set(events.map((event) => event.id));
   // The warning is raised on this league's events, and nothing else is.
-  const raised = await findingsOf(run.admin, eventIds);
+  const raised = asKinds(await openFindings(run.admin), eventIds);
   expect(raised.length).toBeGreaterThan(0);
   expect(raised.filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
   const released = events.filter((event) => event.status !== 'DRAFT');
@@ -85,11 +85,18 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up in tw
   await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.matches, to));
   for (const match of world.matches) world.finish(match, 2, 1);
   await syncScores(run, released.map((event) => event.id));
+  // Every matchweek has now kicked off and the feed never states the schedule complete, so the
+  // findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that run,
+  // so it reads its findings after it every time, not only when a tick happened to come first.
+  const checkedSince = new Date();
+  await awaitJob(run.admin, 'CHECK_PROVIDER_FINDINGS', checkedSince);
 
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);
   expect(run.vendor.failures).toEqual([]);
-  expect((await findingsOf(run.admin, eventIds)).filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
+  const findings = await openFindings(run.admin);
+  expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
+  expect(asKinds(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), eventIds).filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
   for (const { castLeague, pickEm, survivor, skipper } of plays) {
     const winners = await settledWinners(castLeague, year, [pickEm.id, survivor.id], 60_000);
     expect(winners(pickEm.id)).toEqual(keysLeaning(castLeague, 'BEST'));

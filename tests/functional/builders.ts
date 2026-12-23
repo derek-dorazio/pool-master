@@ -1,5 +1,6 @@
 import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
+import type { ContestConfigTemplate } from '@prisma/client';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
@@ -251,11 +252,33 @@ export async function contestTemplateFor(
   const omit = { id: true, createdAt: true, updatedAt: true } as const;
   const source = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order, omit })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order, omit });
+  return copiedTemplate(sportEventIds, source);
+}
+
+/**
+ * A copy of the seeded template `templateKey` in the first event's league, fitted to the events: a
+ * run's own test league holds no templates, so a suite that checks a particular seeded setup (its
+ * scoring table, its tiers) plays a copy of it, as the migration that adds a league seeds them.
+ */
+export async function copyOfSeededTemplate(sportEventIds: readonly string[], templateKey: string): Promise<string> {
+  const omit = { id: true, createdAt: true, updatedAt: true } as const;
+  // The seeded row, never an earlier run's copy, which keeps its key.
+  return copiedTemplate(sportEventIds, await getFunctionalPrisma().contestConfigTemplate.findFirstOrThrow({ where: { templateKey }, orderBy: { createdAt: 'asc' }, omit }));
+}
+
+async function copiedTemplate(
+  sportEventIds: readonly string[],
+  source: Omit<ContestConfigTemplate, 'id' | 'createdAt' | 'updatedAt'>,
+): Promise<string> {
+  const prisma = getFunctionalPrisma();
+  const firstId = sportEventIds.at(0);
+  if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
+  const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true } });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One
   // over several events covers each one's listed slot.
   const copy = await prisma.contestConfigTemplate.create({
     data: {
-      ...source, sportLeagueId: first.sportLeagueId, active: true,
+      ...source, sportLeagueId, active: true,
       // The copy keeps the seeded template's tiebreaker and rules, on configurations of its own (#2018, #2120).
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
       rulesConfigurationId: await copiedRulesConfigurationId(prisma, source.rulesConfigurationId),
