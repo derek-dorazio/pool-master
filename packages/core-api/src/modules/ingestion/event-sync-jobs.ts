@@ -161,6 +161,8 @@ export class EventSyncJobs {
       } catch (error) {
         // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
         await marked.fail(error);
+        // A Sync now's run is not run again once FAILED, so its job ends here; a job's own run is tried again.
+        if (payload.of === EventSyncOf.SUBMITTED_RUN) throw new PermanentBackgroundJobError(`Sync run ${marked.run.id}'s field write failed`, { cause: error });
         throw error;
       }
     };

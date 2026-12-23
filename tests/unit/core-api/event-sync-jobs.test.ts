@@ -402,6 +402,16 @@ describe('the event field job, which fetches, then writes (#3005)', () => {
     expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, errorMessage: expect.stringContaining('The connection dropped mid-write') })]);
   });
 
+  it('fails a Sync now\'s job for good when its write throws, since its FAILED run is not run again', async () => {
+    const { runs, eventSyncJobs } = setup({ fieldWrite: () => Promise.reject(new Error('The connection dropped mid-write')) });
+    const submitted = await storedRun(runs, ProviderSyncRunStatus.SUBMITTED, ProviderSyncKind.FIELD);
+
+    await expect(fetchThenWrite(eventSyncJobs.fetchField({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: submitted.id }, firstTry)))
+      .rejects.toBeInstanceOf(PermanentBackgroundJobError);
+
+    expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
   it('fails the job with its run FAILED when the read throws for a job\'s own run, and ends a Sync now\'s job there', async () => {
     const exploded = new Error('field feed exploded');
     const ownRun = setup({ runEventSync: jest.fn().mockRejectedValue(exploded) });
