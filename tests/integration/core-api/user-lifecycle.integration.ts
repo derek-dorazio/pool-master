@@ -37,8 +37,8 @@ afterAll(async () => {
  */
 const deleteUserCascade = (userId: string) => asWriteRoute(async () => {
   const { users } = integrationAdapters();
-  const counts = await users.holdForDelete(userId, DELETABLE_USER_STATUSES);
-  if (counts === null || hasUserDeleteDependencies(counts)) return false;
+  const hold = await users.holdForDelete(userId, DELETABLE_USER_STATUSES);
+  if (hold.outcome !== 'HELD' || hasUserDeleteDependencies(hold.counts)) return false;
   await users.deleteUserCascade(userId, DELETABLE_USER_STATUSES);
   return true;
 });
@@ -193,17 +193,30 @@ describe('UserRepository.holdForDelete counts', () => {
       },
     });
 
-    const counts = await holdForDelete(user.id);
+    const hold = await holdForDelete(user.id);
 
-    expect(counts?.leagueCount).toBe(1);
-    expect(counts !== null && hasUserDeleteDependencies(counts)).toBe(true);
+    expect(hold.outcome === 'HELD' && hold.counts.leagueCount).toBe(1);
+    expect(hold.outcome === 'HELD' && hasUserDeleteDependencies(hold.counts)).toBe(true);
   });
 
   it('reports no dependencies for an unattached user', async () => {
     const { user } = await inactiveTestUser('Unattached');
 
-    const counts = await holdForDelete(user.id);
+    const hold = await holdForDelete(user.id);
 
-    expect(counts).toEqual({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 });
+    expect(hold).toEqual({ outcome: 'HELD', counts: { leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 } });
+  });
+
+  it('answers GONE for an account a delete that ran first already removed, so the later delete is told it is gone, not that its status moved', async () => {
+    const { user } = await inactiveTestUser('Already Gone');
+    await getPrisma().user.delete({ where: { id: user.id } });
+
+    await expect(holdForDelete(user.id)).resolves.toEqual({ outcome: 'GONE' });
+  });
+
+  it('answers STATUS_CHANGED for an account back in a status the delete may not remove', async () => {
+    const { user } = await createTestUser({ lastName: 'Came Back' });
+
+    await expect(holdForDelete(user.id)).resolves.toEqual({ outcome: 'STATUS_CHANGED' });
   });
 });
