@@ -22,12 +22,13 @@ function line(stat: SportStat, value: number, participantId = 'player-1'): GameP
 }
 
 /** The adapter over a double whose rows left after the delete are `held` (those an override names). */
-function repository(held: Array<{ id: string; participantId: string; stat: SportStat; value: number }> = []) {
+function repository(held: Array<{ id: string; participantId: string; stat: SportStat; value: number | null }> = []) {
   const stat = {
     deleteMany: jest.fn(async (_args: unknown) => ({ count: 0 })),
-    findMany: jest.fn(async () => held.map((row) => ({ ...row, sportEventRoundMatchGameId: GAME_ID }))),
+    findMany: jest.fn(async (_args: unknown) => held.map((row) => ({ ...row, sportEventRoundMatchGameId: GAME_ID }))),
     createMany: jest.fn(async (_args: unknown) => ({ count: 0 })),
     update: jest.fn(async (_args: unknown) => ({})),
+    updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })),
   };
   const adminOverride = { deleteMany: jest.fn(async (_args: unknown) => ({ count: 0 })), updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })) };
   const executeRaw = jest.fn(async () => 0);
@@ -78,6 +79,21 @@ describe('PrismaGamePlayerStatRepository.replaceGameStats', () => {
     expect(stat.update.mock.calls).toEqual([[{ where: { id: 'held-points' }, data: { value: 15 } }]]);
   });
 
+  it('empties a held row the write no longer sends, as a free row is deleted, and writes a stat sent again into an emptied row in place', async () => {
+    const { repo, stat, inUnit } = repository([
+      { id: 'held-points', participantId: 'player-1', stat: SportStat.POINTS, value: 12 },
+      { id: 'emptied-assists', participantId: 'player-1', stat: SportStat.ASSISTS, value: null },
+    ]);
+
+    await inUnit(() => repo.replaceGameStats({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: [GAME_ID], rows: [line(SportStat.ASSISTS, 4)] }));
+
+    expect(stat.createMany).toHaveBeenCalledWith({ data: [] });
+    expect(stat.update.mock.calls).toEqual([
+      [{ where: { id: 'held-points' }, data: { value: null } }],
+      [{ where: { id: 'emptied-assists' }, data: { value: 4 } }],
+    ]);
+  });
+
   it('applies the sync\'s effects on the overrides it reached in the same write, and none when it sends none', async () => {
     const { repo, adminOverride, inUnit } = repository();
     const rows = [line(SportStat.POINTS, 12)];
@@ -93,15 +109,15 @@ describe('PrismaGamePlayerStatRepository.replaceGameStats', () => {
   });
 });
 
-describe('PrismaGamePlayerStatRepository.removeStatRow', () => {
-  it('deletes the overrides naming the stat row before the row, the row only in its own Game', async () => {
+describe('PrismaGamePlayerStatRepository.emptyStatValue', () => {
+  it('empties the stat row\'s value in its own Game, deleting neither the row nor the overrides that keyed it', async () => {
     const { repo, stat, adminOverride, inUnit } = repository();
 
-    await inUnit(() => repo.removeStatRow({ sportEventRoundMatchGameId: GAME_ID, statRowId: 'row-1' }));
+    await inUnit(() => repo.emptyStatValue({ sportEventRoundMatchGameId: GAME_ID, statRowId: 'row-1' }));
 
-    expect(adminOverride.deleteMany).toHaveBeenCalledWith({ where: { sportEventRoundMatchGamePlayerStatId: 'row-1' } });
-    expect(stat.deleteMany).toHaveBeenCalledWith({ where: { id: 'row-1', sportEventRoundMatchGameId: GAME_ID } });
-    expect(adminOverride.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(stat.deleteMany.mock.invocationCallOrder[0] ?? 0);
+    expect(stat.updateMany).toHaveBeenCalledWith({ where: { id: 'row-1', sportEventRoundMatchGameId: GAME_ID }, data: { value: null } });
+    expect(stat.deleteMany).not.toHaveBeenCalled();
+    expect(adminOverride.deleteMany).not.toHaveBeenCalled();
   });
 });
 
@@ -111,6 +127,16 @@ describe('PrismaGamePlayerStatRepository.findGameStats', () => {
 
     await expect(repo.findGameStats([])).resolves.toEqual([]);
     expect(stat.findMany).not.toHaveBeenCalled();
+  });
+
+  it('answers only the stated stats: an emptied row is a stat not stated, as no row is', async () => {
+    const { repo, stat } = repository([
+      { id: 'points', participantId: 'player-1', stat: SportStat.POINTS, value: 12 },
+      { id: 'emptied-assists', participantId: 'player-1', stat: SportStat.ASSISTS, value: null },
+    ]);
+
+    await expect(repo.findGameStats([GAME_ID])).resolves.toEqual([expect.objectContaining({ id: 'points', value: 12 })]);
+    expect(stat.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportEventRoundMatchGameId: { in: [GAME_ID] }, value: { not: null } } }));
   });
 });
 

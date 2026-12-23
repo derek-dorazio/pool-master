@@ -2,6 +2,11 @@
 -- root admin may correct over the feed, or fill where the feed never sent it. It is keyed by the
 -- player's stat row in the Game, one row per Game, player and stat, the grain the feed states it.
 -- A fill's row is created by the box score writer before the override keys it.
+-- A row an override has ever keyed stays: a removed fill empties its value, so a stat is not
+-- stated either with no row or with a row whose value is null.
+
+-- AlterTable
+ALTER TABLE "sport_event_round_match_game_player_stats" ALTER COLUMN "value" DROP NOT NULL;
 
 -- AlterEnum
 ALTER TYPE "PrismaAdminOverrideFact" ADD VALUE 'GAME_PLAYER_STAT';

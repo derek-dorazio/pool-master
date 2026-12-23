@@ -5410,7 +5410,8 @@ model SportEventRoundMatchGameProviderMapping {
 /// a driver), else the side of the team the feed's line names on the player's first line, kept on
 /// every correction (#2340). The composite key keeps it one of the Game's own Match's sides, and the
 /// writer refuses a first line whose team plays neither side. The player is a participant of the
-/// league. A stat the feed does not send for a player has no row. A test event's Games take a root
+/// league. A stat the feed does not send for a player has no row, or an empty one where an override
+/// keyed it. A test event's Games take a root
 /// admin's lines instead (#2031), through the same writer. On a real event a root admin may correct
 /// one stat, or fill one the feed never sent (#3284): an AdminOverride keyed by the row holds it,
 /// the writer keeps that row in place and decides the feed's value against the override, and
@@ -5433,8 +5434,11 @@ model SportEventRoundMatchGamePlayerStat {
   participantId              String          @map("participant_id") @db.Uuid
   /// Source: FEED (the box score's stat, mapped to a `SportStat`) | ADMIN (test events only, #2031). Write: ONCE.
   stat                       PrismaSportStat
+  /// Null where the stat is not stated in a row an override has keyed (#3284): a removed fill
+  /// empties its row rather than deleting it, so the override's history keeps its subject. A stat
+  /// with no row and a row with no value are alike to every reader (`statedStatsOf`, `STATED_STAT`).
   /// Source: FEED (the box score) | ADMIN (test events, #2031; a real event's correction or fill under its AdminOverride, #3284). Write: SYNCED.
-  value                      Int
+  value                      Int?
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 

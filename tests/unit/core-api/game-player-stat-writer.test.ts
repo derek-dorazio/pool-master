@@ -124,16 +124,19 @@ class InMemoryStats implements GamePlayerStatRepository {
     const held = this.rows.filter((row) => named(row) && this.heldIds.has(row.id));
     const kept = this.rows.filter((row) => !named(row));
     const rewritten = input.rows.map((row) => {
-      const stored = held.find((each) => statKey(each) === statKey(row));
+      const stored = [...held, ...this.emptied].find((each) => statKey(each) === statKey(row));
       return { ...row, id: stored?.id ?? statKey(row) };
     });
     this.rows = [...kept, ...held.filter((row) => !rewritten.some((each) => each.id === row.id)), ...rewritten];
     return Promise.resolve();
   }
 
-  removeStatRow(input: { statRowId: string }): Promise<void> {
-    this.calls.push(`removeStatRow:${input.statRowId}`);
-    this.heldIds.delete(input.statRowId);
+  /** The emptied rows (#3284): kept by id, and stating nothing, so no read answers them. */
+  readonly emptied: StoredGamePlayerStatRow[] = [];
+
+  emptyStatValue(input: { statRowId: string }): Promise<void> {
+    this.calls.push(`emptyStatValue:${input.statRowId}`);
+    this.emptied.push(...this.rows.filter((row) => row.id === input.statRowId));
     this.rows = this.rows.filter((row) => row.id !== input.statRowId);
     return Promise.resolve();
   }
@@ -571,12 +574,13 @@ describe('GamePlayerStatWriter', () => {
       expect(stats.rows).toEqual([]);
     });
 
-    it('takes a removed fill\'s stat away and scores the Game again', async () => {
+    it('empties a removed fill\'s stat, keeping its row, and scores the Game again', async () => {
       const { stats, writer, scored } = await corrected(AdminOverrideKind.FILL);
       scored.length = 0;
 
-      await writer.removeAdminStat({ sportLeagueId: 'league-nfl', game: headToHeadGame('game-1', '7001'), statRowId: TDS });
+      await writer.emptyAdminStat({ sportLeagueId: 'league-nfl', game: headToHeadGame('game-1', '7001'), statRowId: TDS });
 
+      expect(stats.calls).toContain(`emptyStatValue:${TDS}`);
       expect(valuesOf(stats)).toEqual(['PASSING_YARDS=291']);
       expect(scored.map((each) => each.sportEventRoundMatchGameIds)).toEqual([['game-1']]);
     });

@@ -328,14 +328,15 @@ export class GamePlayerStatWriter {
   }
 
   /**
-   * Takes one player's stat away from a Game of a real event (#3284), with the overrides that name
-   * it: a root admin's fill removed, which the feed never sent. The Game is scored with it, and a
+   * Empties one player's stat in a Game of a real event (#3284): a root admin's fill removed, which
+   * the feed never sent. Its row stays, with the overrides that keyed it, and reads as a stat not
+   * stated; the feed's later value is written into the same row. The Game is scored with it, and a
    * settled card's warning raised, as for any change of its rows.
    */
-  async removeAdminStat(input: { sportLeagueId: string; game: StatGame; statRowId: string }): Promise<void> {
+  async emptyAdminStat(input: { sportLeagueId: string; game: StatGame; statRowId: string }): Promise<void> {
     const gameId = input.game.sportEventRoundMatchGameId;
     await this.options.unitOfWork.run(async () => {
-      await this.options.stats.removeStatRow({ sportEventRoundMatchGameId: gameId, statRowId: input.statRowId });
+      await this.options.stats.emptyStatValue({ sportEventRoundMatchGameId: gameId, statRowId: input.statRowId });
       await this.options.scores.scoreGames({ sportLeagueId: input.sportLeagueId, sportEventRoundMatchGameIds: [gameId], finalBoxScoreGameIds: [] });
     });
     if (input.game.coveredBySettledPlayerPickContest) {
