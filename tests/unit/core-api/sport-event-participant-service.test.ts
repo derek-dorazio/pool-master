@@ -562,11 +562,12 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
 });
 
 describe('SportEventParticipantService status moves (#3300)', () => {
-  it('offers each status a field row may move to with what the move does, and the move answers the same consequence it offered', async () => {
+  it('offers each status a field row may move to with what the move does, and that a move on a test event needs no note, and the move answers the same consequence it offered', async () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
 
-    const moves = await service.statusMoves(event.id, entry.id);
+    const { noteRequired, moves } = await service.statusMoves(event.id, entry.id);
+    expect(noteRequired).toBe(false);
     expect(moves.map((move) => move.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
     const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
     expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true });
@@ -579,7 +580,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const { store, service, sport, event, domainEvents } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { status: SportEventParticipantStatus.WITHDRAWN });
 
-    const back = (await service.statusMoves(event.id, entry.id)).find((move) => move.toStatus === SportEventParticipantStatus.ACTIVE);
+    const back = (await service.statusMoves(event.id, entry.id)).moves.find((move) => move.toStatus === SportEventParticipantStatus.ACTIVE);
     await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE, ADMIN)).resolves.toEqual(back);
 
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);

@@ -14,9 +14,12 @@
  * - the position is the league's position whose provider code is the feed's, and only one whose
  *   players can be picked into a field (`isFieldEligible`). A code with no row is not one of the
  *   league's positions (the provider codes are inclusion only), and a player with none, or with an
- *   ineligible position, is left off the roster. A player on a team whose feed sends no position
- *   raises one ROSTER_PLAYER_POSITION_UNSTATED warning (#2930), resolved by the first roster sync
- *   that gives them one or no longer lists them; a position is never guessed.
+ *   ineligible position, is left off the roster. A player on a team whose feed sends no position,
+ *   or its own spelling of none (a code whose row STATES_NO_POSITION), raises one
+ *   ROSTER_PLAYER_POSITION_UNSTATED warning (#2930), resolved by the first roster sync that gives
+ *   them one or no longer lists them; a position is never guessed. A code no row names is unknown:
+ *   the player is left off, and the code raises one POSITION_UNMAPPED warning (#3602), resolved by
+ *   the first roster sync that finds it mapped or no longer sent.
  * A player the feed names for the first time becomes an individual participant of the league with
  * its mapping, unless a provider switch's re-map left him for a root admin to map (#2032): he is
  * left off until that finding is mapped, resolved or waived; one it names differently is renamed. A player the feed no longer lists keeps their
@@ -30,9 +33,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
+import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
+  PositionProviderCodeMeaning,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
@@ -62,7 +67,12 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
+  /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
+  participants: Pick<ParticipantRepository, 'findByIds'>;
+  adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
+  /** The roster's write, one unit of work after the provider's read (#3285): the players' row locks are held in it, never across the read. */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -126,7 +136,7 @@ export class LeagueRosterSync {
     let written: RosterSyncWrite;
     try {
       const roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
-      written = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster);
+      written = await this.options.unitOfWork.run(() => this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster));
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
       this.options.logger?.error({
@@ -160,15 +170,27 @@ export class LeagueRosterSync {
     const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
     const players = [...new Map(roster.map((player) => [player.externalId, player])).values()];
-    const eligible = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId))
-      .filter((code) => code.isFieldEligible)
-      .map((code) => [code.providerCode, code.sportLeaguePositionId]));
+    // What each of the feed's position codes means for the league (#3602): a position, pickable or
+    // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
+    const codes = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
+    const eligible = new Map([...codes.values()].flatMap((code) => (
+      code.meaning === PositionProviderCodeMeaning.NAMES_POSITION && code.isFieldEligible ? [[code.providerCode, code.sportLeaguePositionId] as const] : []
+    )));
+    /** The player's position code, or null where the feed sends none or its own spelling of none. */
+    const statedCode = (player: ProviderRosterPlayer): string | null => (
+      player.positionCode === null || codes.get(player.positionCode)?.meaning === PositionProviderCodeMeaning.STATES_NO_POSITION ? null : player.positionCode
+    );
+    /** Each code no row names, with the first player the feed sent with it. */
+    const unmappedCodes = new Map<string, string>();
+    for (const player of players) {
+      if (player.positionCode !== null && !codes.has(player.positionCode) && !unmappedCodes.has(player.positionCode)) unmappedCodes.set(player.positionCode, player.name);
+    }
     // A player the feed lists on several teams, stating none as theirs now, has no team to place
     // them on (#2777): left off, and named in a warning when their position can be picked.
     const teamsUnstated = players.filter((player) => player.teamsUnstated === true && player.positionCode !== null && eligible.has(player.positionCode));
     // A player on a team whose feed sends no position (#2930) is left off, never given a guessed
     // one, and named in a warning.
-    const positionUnstated = players.filter((player) => player.positionCode === null && player.teamExternalId !== null);
+    const positionUnstated = players.filter((player) => statedCode(player) === null && player.teamExternalId !== null);
     const placed = players.flatMap((player) => {
       const sportLeaguePositionId = player.positionCode === null ? undefined : eligible.get(player.positionCode);
       return sportLeaguePositionId === undefined || player.teamExternalId === null ? [] : [{ player, teamExternalId: player.teamExternalId, sportLeaguePositionId }];
@@ -188,6 +210,15 @@ export class LeagueRosterSync {
       provider,
       providerValues: placed.flatMap((entry) => (ids.playerByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
     });
+    // The listed players we already hold, their rows locked, then their names and the standing
+    // overrides of their own facts read under that lock (#3285): a root admin's correction of a
+    // player's name is decided against, never written over.
+    const knownIds = [...new Set(placed.flatMap((entry) => {
+      const known = ids.playerByExternalId.get(entry.player.externalId);
+      return known === undefined ? [] : [known.participantId];
+    }))];
+    const { standing, current } = await participantFactsToWrite({ adminOverrides: this.options.adminOverrides, participants: this.options.participants }, knownIds);
+    const overrides = new ParticipantOverrides(standing, league.providerCode);
     let heldForMapping = 0;
     /** Each unmapped team id with the feed's own name for the team, or null where it sent none (#2677). */
     const unmappedTeams = new Map<string, string | null>();
@@ -230,10 +261,14 @@ export class LeagueRosterSync {
       if (known === undefined) {
         newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
         rows.push({ ...participantRow, disposition: SyncWriteDisposition.CREATED, after: { name: player.name } });
-      // poolmaster-allow-name-match: a rename check of the player found by their feed id, not a lookup
-      } else if (known.name !== player.name) {
-        renamedPlayers.push({ participantId, name: player.name });
-        rows.push({ ...participantRow, disposition: SyncWriteDisposition.UPDATED, before: { name: known.name }, after: { name: player.name } });
+      } else {
+        // The roster states a player's name alone: their first and last names stay as their row holds them.
+        const held = current.get(participantId);
+        const renamed = held === undefined ? {} : overrides.valuesOf(held, { name: { name: player.name, firstName: held.firstName ?? null, lastName: held.lastName ?? null }, nationality: null, status: null }, player.externalId);
+        if (held !== undefined && renamed.name !== undefined) {
+          renamedPlayers.push({ participantId, name: renamed.name });
+          rows.push({ ...participantRow, disposition: SyncWriteDisposition.UPDATED, before: { name: held.name }, after: { name: renamed.name } });
+        }
       }
       const row = ids.rowByPlayerId.get(participantId);
       const rosterRow = { id: `season-roster-row:${participantId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
@@ -267,8 +302,13 @@ export class LeagueRosterSync {
       seenPlayerIds,
       seenAt: this.now(),
       jobs: followUps?.jobs ?? [],
+      enterableFacts: { source: { kind: 'FEED', providerCode: league.providerCode }, at: this.now(), overrideEffects: overrides.effects },
     });
     followUps?.queued();
+    // What the names did to the overrides they met (#3285): flagged, or their findings resolved.
+    rows.push(...overrides.rows);
+    await this.options.findings.raiseOverrideFlags({ sportLeagueId: league.sportLeagueId, sportEventId: null, flags: overrides.flags });
+    await this.options.findings.resolveOfClosedOverrides(overrides.closedOverrideIds());
 
     await this.options.findings.raiseUnmappedParticipants({
       sportLeagueId: league.sportLeagueId,
@@ -321,6 +361,22 @@ export class LeagueRosterSync {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: positionUnstated.map((player) => player.externalId),
+    });
+    await this.options.findings.raise([...unmappedCodes].map(([code, firstPlayerName]) => ({
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerId: ids.providerId,
+      providerValue: code,
+      providerValueName: firstPlayerName,
+    })));
+    // A code now mapped, or no longer sent, has its warning resolved: only on a whole roster the
+    // feed answered, since a failed read throws before the roster is written.
+    await this.options.findings.resolveOfProviderExceptValues(provider, {
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      sportLeagueId: league.sportLeagueId,
+      exceptProviderValues: [...unmappedCodes.keys()],
     });
     return {
       counts: {

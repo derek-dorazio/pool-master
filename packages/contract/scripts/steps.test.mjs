@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { errorMessage, runStep, withTimeout } from './check-openapi-fresh.mjs';
+import { errorMessage, runStep, withTimeout } from './steps.mjs';
 
 // On 2026-10-18 the hey-api generator printed "Done!" and then never exited, twice. The job
-// sat in api:check until its 10-minute limit with nothing in the log to say which step hung.
-describe('check-openapi-fresh step limits', () => {
+// sat in the freshness check until its 10-minute limit with nothing in the log to say which step hung.
+describe('generate task step limits', () => {
   it('fails a command that never exits once its time limit passes, naming the command', () => {
     const started = Date.now();
     assert.throws(

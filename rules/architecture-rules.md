@@ -73,21 +73,43 @@ Required implications:
 ### OpenAPI Rules
 
 - The live Fastify app is the source for exported OpenAPI, not a hand-written YAML file.
-- `npm run api:refresh` is the standard regeneration command:
-  - export spec
-  - regenerate `hey-api` client
-- `npm run api:validate` must stay green. Missing JSON response content is a defect, and so is a request body or response that is not a named component.
-- `npm run api:check` is the CI freshness gate. It regenerates OpenAPI and
-  the `hey-api` client into a temporary location and fails when committed
-  generated artifacts are stale.
-- Files under `packages/contract/generated/openapi.json` and `packages/contract/generated/hey-api/` are generated artifacts. Do not hand-edit them.
+- `npm run api:validate` must stay green. Missing JSON response content is a defect, and so is a request body or response that is not a named component. It reads the built spec.
+
+### Contract Output Is Built, Never Committed
+
+- **The generated contract output is a build product.** `packages/contract/generated/` (the
+  OpenAPI spec, the `hey-api` SDK, types, form schemas and query options, `api-types.ts`,
+  `api-routes.ts`) and `packages/mock-contest-feed-provider/generated/` are built from the route
+  schemas and are not in git. A committed copy of a derived fact is a second copy that drifts
+  (`architecture-principles.md` principle 3), and two pull requests that each touched a route
+  conflicted in it without disagreeing about anything. Do not commit these folders and do not
+  hand-edit what is in them.
+- **One cached step builds it**: each package's `generate` task in `turbo.json`, run for both
+  by `npm run api:refresh`. Its inputs are the sources the output is built from (the API's
+  routes and DTOs, the Prisma schema, the shared and contract packages), so the cache skips it
+  when none changed, and it rebuilds whenever one did. There is nothing to keep fresh by hand
+  and no freshness gate.
+- **The step runs sources, and depends on no build.** The API's own code is typed against the
+  output (an error's typed details, `API_ROUTES`), so the output cannot wait for the API to
+  compile. The export runs the TypeScript sources of the API and the packages it imports
+  (`tsconfig.sources.json`), which strips types without checking them. A new step that feeds
+  the output must do the same; it may not import a package's `dist`.
+- **Everything that reads the output runs the step first.** `build` and `typecheck` depend on
+  it in `turbo.json`; the root lint, test, `rules:check` and `api:validate` scripts start with
+  `npm run api:refresh`; `npm install` ends with it (the root `prepare`). A new root script
+  that compiles, lints or tests does the same. CI builds it once, in `all-contract-gates`, and
+  every other job restores it (`.github/actions/contract-output`); an image build runs the
+  step in its build stage.
+- **What a reviewer reads** is the route schema and DTO diff, which is the contract's source
+  and is in every pull request. `npm run api:diff` prints the built spec against the base's
+  for a reviewer who wants the spec's own diff. It is a tool, not a gate.
 
 ### Route Source of Truth
 
 - **The generated SDK is the route source of truth**, for frontend runtime code and for tests alike. Do not add manual path-building code when a generated operation exists.
-- `packages/contract/generated/api-routes.ts` (`API_ROUTES`, exported from `@poolmaster/contract/sdk`) is **generated** from `packages/contract/generated/openapi.json` by `scripts/generate-api-routes.mjs` (#212). It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. `npm run api:refresh` regenerates it; `npm run api:check` fails CI when it and the spec disagree.
+- `packages/contract/generated/api-routes.ts` (`API_ROUTES`, exported from `@poolmaster/contract/sdk`) is **generated** from `packages/contract/generated/openapi.json` by `packages/contract/scripts/api-routes.mjs` (#212), as one step of the package's `generate` task. It is not hand-edited, and it is not "the source of truth" — it was described that way while it was hand-written, and it drifted into ten wrong paths and four dead routes. An operation the manifest names and the spec does not contain fails the step.
 - **Do not add entries to it without the repo owner's explicit approval.** An entry is for a caller that genuinely cannot use the SDK — today the client-log transport, which needs `fetch` with `keepalive` and a `sendBeacon` fallback, and integration suites building `inject()` URLs. Entries are added to the manifest in the generator, never to the generated file.
-- `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the committed spec; it is not a hand-maintained table either.
+- `clients/poolmaster/src/test/msw-api.ts` likewise derives its map from the built spec; it is not a hand-maintained table either.
 
 ### Validity / Compatibility Matrices Source of Truth
 
@@ -717,9 +739,10 @@ Everything below is a consequence of these.
   DTOs in terms of domain enums, adapters translate rows into domain objects. Nothing
   translates the other way. The package-level half of this is in §4 *Service Topology*:
   `packages/shared` must never import from `packages/core-api`.
-- **The contract is generated, in one direction.** Routes declare Zod schemas, `api:export`
-  boots the app and writes `openapi.json`, `api:generate` writes the SDK and the TypeScript
-  types, and the webapp imports those. The webapp never hand-writes a request shape, and the
+- **The contract is generated, in one direction.** Routes declare Zod schemas, the contract
+  package's `generate` task boots the app, writes `openapi.json` and from it the SDK and the
+  TypeScript types, and the webapp imports those. None of it is committed (§2 *Contract Output
+  Is Built, Never Committed*). The webapp never hand-writes a request shape, and the
   service never hand-writes a client. The chain is in §2 *Contract-First API Architecture*.
 
 ### The service, layer by layer
@@ -986,11 +1009,15 @@ when it answers and roll back together when it throws, so no failure leaves half
   read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.
   The same holds for a status a write checks before it writes. A read followed by an unconditional
   write is a defect. Where both take locks, they take them in the one order this section states.
-- **Row locks are taken in one order:** provider, sport league, Season, sport event, then league,
-  team, contest, cup. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
+- **Row locks are taken in one order:** provider, sport league, Season, sport event, participant,
+  then league, team, contest, cup. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
-  lock a unit needs in this order, before its reads. A team's row lock is taken inside its seat
+  lock a unit needs in this order, before its reads. A participant's row is the lock of an
+  override of its own facts (#3285): a root admin's entry or action takes its one participant, and
+  each feed writer of participants (an event's field, a Season's teams, a league's roster) takes
+  every existing participant it writes in one statement, in id order (`RowLocks.participantsForOverrides`,
+  `FOR NO KEY UPDATE`), after the event's row where it holds one. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
   delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
   the league membership writers (#3503), so a unit that seats an owner or ends a membership takes
@@ -1125,7 +1152,7 @@ those differences were decisions — they are what happens when "who is asking" 
   `GET /leagues/{id}/squads/owner-invitations`. Handlers are sorted most-specific-first: a
   literal segment beats a parameter at the first position two paths differ.
 - **Neither route map is hand-written.** `packages/contract/generated/api-routes.ts` is generated from
-  the spec and the MSW map derives from the committed spec at test-setup time. Both were
+  the spec and the MSW map derives from the built spec at test-setup time. Both were
   hand-maintained once and both had drifted — ten paths missing a trailing slash, four
   pointing at deleted routes, and `/account/*` entries outliving the routes themselves. The
   rule and its one narrow exception are in §2 *Route Source of Truth*.

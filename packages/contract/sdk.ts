@@ -1,5 +1,6 @@
 /**
- * The generated SDK (`npm run api:refresh` writes `generated/`; never edited by hand): one typed
+ * The generated SDK (this package's `generate` task builds `generated/`; never committed, never
+ * edited by hand): one typed
  * function per route, every request and response type, and the fetch client they call through.
  * The web app's query options are `@poolmaster/contract/sdk/query-options`, apart from this entry
  * so that a caller of the SDK outside the browser never loads React's query library.

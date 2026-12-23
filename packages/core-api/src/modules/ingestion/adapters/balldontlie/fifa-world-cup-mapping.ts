@@ -18,7 +18,7 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { latestStart, ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -52,7 +52,7 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
     providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
-    endDate: new Date(Math.max(...times)),
+    end: latestStart(starts),
     providerSlots: [
       // A group match names no place (#2241): a play of its own, with its two teams and its id, which
       // the Season slot whose date window holds it takes, placing the event on its group matchday.

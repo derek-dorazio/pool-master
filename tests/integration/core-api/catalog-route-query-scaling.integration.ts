@@ -273,6 +273,25 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
+  it("GET a sport's events: the same statements for 2 events coming up but not yet open as for 20 (#3458)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/',
+      seed: async (drafts) => {
+        const prisma = getPrisma();
+        // A league of drafts only, so the sport's released list stays the same between the two reads.
+        const sport = await golf();
+        const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Upcoming Tour ${randomUUID().slice(0, 8)}` } });
+        for (let index = 0; index < drafts; index += 1) {
+          const startDate = new Date(Date.now() + (40 + index) * DAY);
+          await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()), name: `${sportLeague.name} Draft ${String(index)}`, status: SportEventStatus.DRAFT, slots: [{ startsAt: startDate }] });
+        }
+        return { sportLeague, member: await createTestUser() };
+      },
+      call: ({ member }) => get(`/api/v1/events/?sport=${Sport.GOLF}`, member),
+      rowsShown: (response) => okBody(response, SportEventListResponseSchema).upcoming.filter((event) => event.name?.includes(' Draft ') === true).length,
+    });
+  });
+
   it("GET a sport league's events: one event with its slot costs a fixed set of statements, its slot definitions in three reads and its Season slots in four", async () => {
     // The league's own event only.
     const { sportLeague, rootAdmin } = await seedSportLeagueEvents(0);

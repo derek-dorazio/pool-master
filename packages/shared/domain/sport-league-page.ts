@@ -2,7 +2,8 @@
  * The root admin's League page (#1865): one sport league's syncs, events and participants, each
  * read whole and never paged.
  */
-import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
+import { ParticipantAddedBy } from '@poolmaster/contract';
+import type { EventNameFields, FieldOrderBasis, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason, StartPrecision } from '@poolmaster/contract';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
 import type { ProviderLoadExpectation } from './provider-settings';
 
@@ -65,6 +66,21 @@ export interface SportLeagueSyncs {
   /** Whether a provider some sync of the league reads names our keys, so the identity mapping action is offered (#3288). */
   offersIdentityMappings: boolean;
   syncs: SportLeagueSync[];
+}
+
+/**
+ * An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on
+ * league with a slot still to start. Create contest lists it, with its dates, when nothing of
+ * the sport is open yet.
+ */
+export interface UpcomingSportEvent extends EventNameFields {
+  id: string;
+  sportLeagueId: string;
+  /** Its next slot to start's start, as the Season slot states it (`nextSlotStart`). */
+  startsAt: Date;
+  startsAtPrecision: StartPrecision;
+  /** When set-up opens: its planned automatic release (`sportEventReleaseOf`); null when it is released by hand. */
+  setupOpensAt: Date | null;
 }
 
 /** One event on the League page's Events grid. */
@@ -205,4 +221,14 @@ export interface SportLeagueConference {
   providerCodes: SportLeaguePositionProviderCode[];
   /** By display order; empty where the conference has none. */
   divisions: SportLeagueConferenceDivision[];
+}
+
+/**
+ * Who added a participant to its sport league (#1865), the one answer of whether a feed writes it
+ * (#3285): a feed where it has a provider mapping, else the root admin who added it by hand. A
+ * root admin's change of a fed participant's own facts is a correction held over the feed; of one
+ * added by hand, a plain write.
+ */
+export function participantAddedByOf(mapping: object | null): ParticipantAddedBy {
+  return mapping === null ? ParticipantAddedBy.ADMIN : ParticipantAddedBy.FEED;
 }

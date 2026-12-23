@@ -1344,7 +1344,7 @@ describe('period scores from the feed (#2476)', () => {
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
       /** Completes the event a month ago, past any correction window, so no sync of it runs again (set-up only). */
-      const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+      const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000), endDatePrecision: StartPrecision.DATE_TIME } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
 
       // An admin's action and the feed's write of the same event never interleave (#3501): the action
@@ -1781,6 +1781,18 @@ describe('period scores from the feed (#2476)', () => {
         await expect(disagreeFindings(event.id)).resolves.toEqual([]);
       });
 
+      it('refuses re-entering, over a corrected final, the feed\'s final it holds out with 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE, leaving the correction standing and the admin\'s final in place: the way back is Remove (#3510)', async () => {
+        const { event, externalId, teamId, admin, gameOneId } = await gameInPlay();
+        expect((await lineOf(admin, event.id, gameOneId, { final: { score: 26 } })).statusCode).toBe(200);
+        await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+
+        const back = await lineOf(admin, event.id, gameOneId, { final: { score: 30 } });
+
+        expect([back.statusCode, back.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE']);
+        expect(await dukeScore(event.id)).toBe(26);
+        expect((await sideOverrides(event.id)).map(([fact, kind, status, , held]) => [fact, kind, status, held])).toEqual([[AdminOverrideFact.GAME_SIDE_SCORE, 'CORRECTION', 'OPEN', { score: 30, shootoutScore: null }]]);
+      });
+
       it('closes a corrected final as agreed, and resolves its finding, once the feed sends the admin\'s final', async () => {
         const { event, externalId, teamId, admin, gameOneId } = await gameInPlay();
         expect((await lineOf(admin, event.id, gameOneId, { final: { score: 30 } })).statusCode).toBe(200);
@@ -2081,9 +2093,9 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect([openBefore, await findings.hasOpenOfOverride({ kind: disagrees, adminOverrideId: byAdmin.id }), await findings.hasOpenOfOverride({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: byAdmin.id })]).toEqual([true, false, true]);
   });
 
-  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286)', async () => {
+  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286, #3285)', async () => {
     const { event, first } = await gamesWithSides();
-    const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true } });
+    const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true, participantId: true } });
     const eventSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
     const valuation = await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlot.id, sportEventParticipantId: fieldRow.id }, select: { id: true } });
     const subjectIds = {
@@ -2092,6 +2104,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       sportEventParticipantId: fieldRow.id,
       sportEventSlotParticipantValuationId: valuation.id,
       sportLeagueSeasonId: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId,
+      participantId: fieldRow.participantId,
     };
     const base = { kind: AdminOverrideKind.CORRECTION, enteredAt: ENTERED_AT, note: 'A note' };
     for (const fact of Object.values(AdminOverrideFact)) {
@@ -2099,7 +2112,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       // Each key once: a side's periods and its final share the side result's key (#3284).
       for (const key of new Set(Object.values(AdminOverrideFact).map(adminOverrideSubjectKeyOf))) {
         const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
-        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|valuation)_subject/));
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|participant|valuation)_subject/));
       }
     }
   });

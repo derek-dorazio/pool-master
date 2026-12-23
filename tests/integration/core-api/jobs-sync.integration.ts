@@ -8,6 +8,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport,
+  PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
@@ -22,8 +23,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
-  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests,
-} from '../helpers';
+  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants } from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -47,7 +47,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const [seasonId] = await syncSeasonsTo(prisma, league.id, mappingId, [2026]);
     const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true } });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
-    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: 'QB' } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: 'QB' } });
     const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
     await prisma.participantProviderMapping.create({ data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' } });
     await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: chiefs.id } });
@@ -68,6 +68,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
       rosterSource: { listSeasonRoster: async () => roster },
       rosters: new PrismaSportLeagueRosterRepository(appPrisma, rowLocksOver(appPrisma)),
+      ...integrationRosterParticipants(appPrisma),
       findings,
       runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
       domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue }),

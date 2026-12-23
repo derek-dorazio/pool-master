@@ -1077,14 +1077,15 @@ Required local pre-push commands:
    only when the owner asks.
 7. `npm run test:coverage:poolmaster:unit`
 8. `npm run rules:check` (it includes `rules:check:duplicates`, the web app copy detector)
-9. `npm run api:check`
-10. `npm run api:validate`
-11. `npm run typecheck:tests`: item 1 compiles `packages/` only, and the test suites compile
+9. `npm run api:validate`
+10. `npm run typecheck:tests`: item 1 compiles `packages/` only, and the test suites compile
     without type-checking (`tests/tsconfig.json` sets `isolatedModules`), so this is the one
     local command that catches a type error in `tests/`.
 
-`npm run api:refresh` is not on the list: it is the *fix* for a stale generated SDK, not a
-gate. Run it when `api:check` fails, then commit what it regenerates.
+`npm run api:refresh` is not on the list: it builds the contract output, which is never
+committed, and every command above that reads the output runs it first
+(`architecture-rules.md` §2 *Contract Output Is Built, Never Committed*). There is no generated
+file to commit and no freshness gate to pass.
 
 **The pre-commit hook.** `git commit` runs ESLint on the staged files inside `npm run lint`'s
 scope (`docs/CI-AND-QUALITY-GATES.md` *Pre-commit hook*). A failing hook means fixing the lint
@@ -1097,12 +1098,12 @@ pre-push list above.
 
 Rules:
 
-- **Items 8-10 are unconditional, not "only if API contracts changed."** `api:check` boots
-  the app in-process to export OpenAPI, so anything touching application *bootstrap* fails
-  it with no contract change at all — a required env var added to the logger did exactly
-  that. The CI `lint-and-typecheck` job runs `rules:check`, `api:check`, `api:validate`,
-  `lint` and `typecheck`; running three of those five locally and pushing is how a red
-  build gets discovered in CI rather than before it.
+- **Items 8 and 9 are unconditional, not "only if API contracts changed."** Building the
+  contract output boots the app in-process to export OpenAPI, so anything touching application
+  *bootstrap* fails it with no contract change at all — a required env var added to the logger
+  did exactly that. The CI `all-contract-gates` job runs `api:refresh`, `rules:check` and
+  `api:validate`; skipping them locally and pushing is how a red build gets discovered in CI
+  rather than before it.
 
 - Treat these as pre-push gates, not optional follow-up checks.
 - Do not rely on GitHub CI to discover basic lint, unit, or touched-file integration failures that could have been caught locally.
@@ -1119,8 +1120,7 @@ Rules:
   infrastructure rather than production code.
 - For backend/service changes, the default is simple: no push until lint,
   typecheck, unit (with its coverage floor), the touched integration files and FAPI
-  have passed locally. If API contracts changed, `api:refresh` and `api:validate`
-  must also pass first.
+  have passed locally. If API contracts changed, `api:validate` must also pass first.
 - Do not classify a slice as “frontend only” if it changes any shared or
   backend-owned contract layer, including:
   - `packages/shared/domain/**`

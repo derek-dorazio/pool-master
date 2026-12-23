@@ -41,6 +41,8 @@ function fieldRowOfOverride({ id, where }: StandingAdminOverride): string {
       throw new Error(`Admin override ${id} is of a Game, read as a field row's.`);
     case AdminOverrideSubject.SEASON:
       throw new Error(`Admin override ${id} is of a Season, read as a field row's.`);
+    case AdminOverrideSubject.PARTICIPANT:
+      throw new Error(`Admin override ${id} is of a participant, read as a field row's.`);
   }
 }
 
@@ -75,5 +77,7 @@ function gameOfOverride({ id, where }: AdminOverrideRecord): string {
       throw new Error(`Admin override ${id} is of a field row or its valuation, read as a Game's.`);
     case AdminOverrideSubject.SEASON:
       throw new Error(`Admin override ${id} is of a Season, read as a Game's.`);
+    case AdminOverrideSubject.PARTICIPANT:
+      throw new Error(`Admin override ${id} is of a participant, read as a Game's.`);
   }
 }

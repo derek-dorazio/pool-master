@@ -225,7 +225,7 @@ describe('sport league handlers', () => {
   const participant = buildParticipant({ id: 'p1', sportLeagueId: 'sl1', ranking: 1, name: 'One', createdAt: AT, updatedAt: AT });
   const testSlot = {
     id: 'slot-1', slotDefinitionId: 'def-1', key: 'test-1', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
-    startsAt: AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+    startsAt: AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: null, endsAtPrecision: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
     pairing: SlotPairing.FIXED, isTestData: true, label: 'QA run', window: null,
   } satisfies SportLeagueSeasonSlot;
   const service = {
@@ -272,6 +272,7 @@ describe('sport league handlers', () => {
     reader: {
       readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false, readsBoxScores: false }),
       readEventPageFacts: () => Promise.resolve(null),
+      readUpcomingDrafts: () => Promise.resolve([]),
       readEventPlayerField: () => Promise.resolve(null),
       readPositions: (sportLeagueId) => known(sportLeagueId, [{
         id: 'pos1', code: 'QB', displayOrder: 1, isFieldEligible: true,

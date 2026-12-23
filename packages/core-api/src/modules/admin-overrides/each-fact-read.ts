@@ -32,6 +32,9 @@ export async function eachFactRead<Override extends AdminOverrideWhere, Answer>(
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [],
     [AdminOverrideFact.FIELD_ROW_STATUS]: [],
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: [],
+    [AdminOverrideFact.PARTICIPANT_NAME]: [],
+    [AdminOverrideFact.PARTICIPANT_NATIONALITY]: [],
+    [AdminOverrideFact.PARTICIPANT_STATUS]: [],
     [AdminOverrideFact.SLOT_VALUATION_TIER]: [],
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: [],
   };

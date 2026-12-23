@@ -6,7 +6,7 @@
  * in its week's slot by its start.
  */
 
-import { ProviderEventIdKind, type Sport, ProviderCode } from '@poolmaster/shared/domain';
+import { latestStart, ProviderEventIdKind, type Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderScheduledGame, SportEventDetail } from '../../core/provider-interface';
 
 /**
@@ -30,7 +30,7 @@ export function weekEventDetail(input: {
     providerCode: ProviderCode.BALLDONTLIE,
     sport: input.sport,
     startDate: new Date(Math.min(...times)),
-    endDate: new Date(Math.max(...times)),
+    end: latestStart(input.games.flatMap((game) => (game.scheduledAt === null ? [] : [game.scheduledAt]))),
     providerSlots: [],
     participants: input.participants,
     games: input.games,

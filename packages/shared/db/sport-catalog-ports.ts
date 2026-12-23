@@ -235,8 +235,10 @@ export interface ParticipantRanking {
  * mapping, which must be that provider's. A test event has none. It names no status: an event is
  * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders' | 'endDate' | 'endDatePrecision' | 'endsBy'> & {
   providerRef?: ProviderEventRef;
+  /** Its end with its precision (#3570), where it has one. */
+  end?: StartWithPrecision;
   /** The Season slots it covers (#2004), in its own Season: a test event's test slot. */
   seasonSlotIds?: readonly string[];
 };
@@ -250,7 +252,8 @@ export interface SportEventEdit {
   /** The feed's format (#2430); a sync writes it only when the feed names one. */
   format?: CompetitionFormat;
   startDate?: Date;
-  endDate?: Date | null;
+  /** Its end with its precision (#3570): a day-only end stored at 00:00 UTC of its day; null clears it. */
+  end?: StartWithPrecision | null;
   autoLifecycleEnabled?: boolean;
 }
 
@@ -259,7 +262,7 @@ export interface SportEventEdit {
  * with what is written beside it. Any undeclared move does not compile.
  */
 export type SportEventStatusMoveWrite = SportEventStatusMove & {
-  /** Written with the status, for an event that completes without an end date of its own. */
+  /** Written with the status, for an event that completes without an end date of its own: the moment it completes, a time of day. */
   endDate?: Date;
   /**
    * Written with a release, DRAFT to SCHEDULED: when the event was released (#1865), and its
@@ -345,7 +348,7 @@ export interface FieldSyncTarget {
  * its status and end, its league's sync providers and correction window (none for a test event or
  * an unsynced league), and the provider ids it has.
  */
-export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
 };
@@ -354,7 +357,8 @@ export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncP
 export interface LiveScoreTargetRead {
   id: string;
   status: SportEventStatus;
-  endDate: Date | null;
+  /** When it is over by (`sportEventEndsBy`, #3570): a day-only end at the end of its local day; null with no end. */
+  endsBy: Date | null;
   /** How long after it completes its provider still corrects it (#2357); null when its league is not synced. */
   syncCorrectionHours: number | null;
   sportLeagueId: string;
@@ -562,6 +566,12 @@ export interface SportEventRepository {
    * event. One read, for the admin result writes' guard.
    */
   isTestEvent(sportEventId: string): Promise<boolean | null>;
+  /**
+   * Whether the event covers a test slot (#3510), the database form of `isTestEvent`, without
+   * reading the event: false for an unknown event, so only a caller that has found the event (by
+   * a row on it) asks this. One read, for a route that only says whether an entry needs a note.
+   */
+  coversTestSlot(sportEventId: string): Promise<boolean>;
   /**
    * The numbers of the tiers no active field row is in, per event slot id (#2044), in tier order,
    * for each slot asked about (empty where none). An event can't be released while its first
@@ -1283,11 +1293,23 @@ export interface SportEventPageFacts {
   eventPagePath: string | null;
 }
 
+/** A sport league's DRAFT events, as Create contest's coming-up list reads them (#3458). */
+export interface SportLeagueDrafts {
+  league: SportLeaguePageLeague;
+  events: SportLeaguePageEvent[];
+}
+
 export interface SportLeaguePageReader {
   /** Null when the league does not exist. */
   readSyncFacts(sportLeagueId: string): Promise<SportLeagueSyncFacts | null>;
   /** Null when the league does not exist. */
   readEventFacts(sportLeagueId: string): Promise<SportLeagueEventFacts | null>;
+  /**
+   * Every switched-on sport league of the sport with its DRAFT events (#3458), the leagues in no
+   * order: what Create contest lists as coming up but not yet open for set-up. A fixed number of
+   * reads however many leagues and events.
+   */
+  readUpcomingDrafts(sport: Sport): Promise<SportLeagueDrafts[]>;
   /** Null when the league does not exist. */
   readParticipants(sportLeagueId: string): Promise<SportLeaguePageParticipant[] | null>;
   /**

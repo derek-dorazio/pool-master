@@ -114,6 +114,7 @@ export type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
   UserDeleteDependencyCounts,
+  UserDeleteHold,
   UserRepository,
   ActorHold,
   UserProfileEdit,
@@ -122,6 +123,9 @@ export type {
   LeagueCupSettings,
   SquadDetailsEdit,
   ParticipantEdit,
+  ParticipantFactValues,
+  ParticipantFactsWrite,
+  FedParticipantChange,
 } from './ports';
 export type {
   PlatformRuntimeConfigRepository,
@@ -228,6 +232,7 @@ export type {
   SportEventEdit,
   SportLeagueFilters,
   SportLeagueHeldEvent,
+  SportLeagueDrafts,
   SportLeagueEventFacts,
   SportEventPageFacts,
   SportEventPageFieldRow,

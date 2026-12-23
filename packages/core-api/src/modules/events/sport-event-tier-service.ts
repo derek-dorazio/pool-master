@@ -664,7 +664,7 @@ export class SportEventTierService {
     const valuationIdOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
     return moved.map(({ sportEventParticipantId, tierKey }) => {
       const valuationId = valuationIdOf.get(sportEventParticipantId);
-      const decision = decideAdminEntry(TIER, standing.find((override) => override.subjectId === valuationId) ?? null, storedKeyOf.get(sportEventParticipantId) ?? null, tierKey);
+      const decision = decideAdminEntry(TIER, standing.find((override) => override.subjectId === valuationId) ?? null, storedKeyOf.get(sportEventParticipantId) ?? null, tierKey, null);
       // A moved row's tier differs from the one it holds, and an admin may always place a row.
       if (decision.refused !== null) throw new Error(`Field row ${sportEventParticipantId}'s move to tier ${tierKey} was refused as ${decision.refused}.`);
       return { sportEventParticipantId, decision };

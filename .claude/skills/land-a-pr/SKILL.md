@@ -29,8 +29,11 @@ changed code needs the reviewer to look again.
 
 Fetch main and merge it into the PR's branch locally. Then, before anything is pushed:
 
-- **Generated files** (`packages/contract/generated/`): never hand-merge them. Take either side,
-  run `npm run api:refresh` on the merged tree, and commit what it writes.
+- **Generated files** (`packages/contract/generated/`,
+  `packages/mock-contest-feed-provider/generated/`) are built, never committed, so they cannot
+  conflict. A branch cut before that change meets one modify/delete conflict on them: resolve it
+  by deleting them (`git rm -r --cached --ignore-unmatch packages/contract/generated
+  packages/mock-contest-feed-provider/generated`), and add nothing back.
 - **Migrations**: every migration this branch adds must sort after main's latest, and share no
   timestamp with any other. Rename only the branch's own, unapplied migration, never one main
   has shipped (`npm run rules:check:migration-timestamps`, after fetching main).
@@ -44,8 +47,8 @@ Fetch main and merge it into the PR's branch locally. Then, before anything is p
 
 ## Step 2 — re-run what main's merge can break
 
-On the merged tree, at least `npm run lint`, `npx turbo typecheck --force`, `npm run
-rules:check`, `npm run api:check` and `npm run typecheck:tests`; if main brought a migration or
+On the merged tree, at least `npm run lint`, `npm run typecheck`, `npm run
+rules:check`, `npm run api:validate` and `npm run typecheck:tests`; if main brought a migration or
 changed code the branch touches, the whole gate set (`rules/workflow-rules.md` §3 *Required
 Local Validation Before Push*). Lint reads the whole program, so a rule can fail on the merge
 while passing on both sides. If the merge changed anything, push it and wait for CI.
@@ -74,7 +77,6 @@ while passing on both sides. If the merge changed anything, push it and wait for
 ## Where this goes wrong
 
 - **Merging the green PR without the trial merge.** Two branches each adding a migration with
-  the same timestamp, or each regenerating the API, are green alone and red together.
-- **Resolving a generated-file conflict by hand.** It passes review and fails `api:check`.
+  the same timestamp, or each changing what a route answers, are green alone and red together.
 - **"Closes" for the epic.** The epic closes with work still open under it.
 - **Reusing a merged branch.** Its next PR carries history that is already on main.

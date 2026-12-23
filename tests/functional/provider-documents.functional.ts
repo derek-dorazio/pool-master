@@ -196,7 +196,7 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     const startDate = new Date(Date.now() + 10 * DAY).toISOString();
     const endDate = new Date(Date.now() + 13 * DAY).toISOString();
     const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
-    const theOpen: EventWire = { idKind: 'EVENT', externalId, name: `The Open ${RUN}`, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(slot.key), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
+    const theOpen: EventWire = { idKind: 'EVENT', externalId, name: `The Open ${RUN}`, startDate, end: { at: endDate, precision: 'DATE_TIME' }, rounds: 4, providerSlots: [{ place: vendor(slot.key), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
     const eventsDocument: ProviderDocumentWire = { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId, events: [theOpen] };
     const fieldDocument: ProviderDocumentWire = {
       ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId,
@@ -258,7 +258,7 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     const weekTwo = { place: vendor(slotTwo.key), startsAt: at(17), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(17, 4), endsAtPrecision: StartPrecision.DATE_TIME };
     // Ten teams: eight play week one's four games, enough to fill the tiers a release asks for, and two play week two's one.
     const teams = Array.from({ length: 10 }, (_, index) => ({ externalId: `t-${String(index).padStart(2, '0')}`, name: `Team ${String(index).padStart(2, '0')} ${RUN}`, abbreviation: `T${String(index).padStart(2, '0')}`, ranking: index + 1 }));
-    const slate: EventWire = { idKind: 'SEASON_SLATE', externalId: providerSeasonId, startDate: weekOne.startsAt, endDate: weekTwo.endsAt, providerSlots: [weekOne, weekTwo], teams: teams.map((team) => team.externalId) };
+    const slate: EventWire = { idKind: 'SEASON_SLATE', externalId: providerSeasonId, startDate: weekOne.startsAt, end: { at: weekTwo.endsAt, precision: 'DATE_TIME' }, providerSlots: [weekOne, weekTwo], teams: teams.map((team) => team.externalId) };
     const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
     const game = (providerGameId: string, week: typeof weekOne, home: string, away: string) => ({
       games: [{ providerGameId, gameNumber: 1 }], slotPlace: week.place, teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: { at: week.startsAt, precision: 'DATE_TIME' as const },

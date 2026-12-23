@@ -39,6 +39,12 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
+    case AdminOverrideFact.PARTICIPANT_NAME:
+      return <span>{value.name}</span>;
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY:
+      return <span>{value.nationality}</span>;
+    case AdminOverrideFact.PARTICIPANT_STATUS:
+      return <span>{enumLabel('ParticipantStatus', value.status)}</span>;
     case AdminOverrideFact.SLOT_VALUATION_TIER:
       return <span>{value.tierKey}</span>;
     case AdminOverrideFact.SLOT_VALUATION_PRICE:
@@ -80,6 +86,16 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
             <>
               Your correction is closed. The feed can no longer be asked for this event, so the value it last sent
               {' ('}<Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>, sent <DateDisplay value={consequence.feedValueAt} />) is written now.
+              {automaticResettleText(consequence.automaticResettle)}
+            </>
+          );
+        case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
+          return <>Your correction is closed. Your value stays until the feed next writes it, which can&apos;t be asked for now.{automaticResettleText(consequence.automaticResettle)}</>;
+        case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
+          return (
+            <>
+              Your correction is closed and <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.valueBecomes} /></Text>, the value it started with, is written now.
+              {consequence.syncQueued ? ' The feed is asked for this event too, and writes its own value if it sends one.' : ''}
               {automaticResettleText(consequence.automaticResettle)}
             </>
           );

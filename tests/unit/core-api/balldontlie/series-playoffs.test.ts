@@ -47,7 +47,7 @@ describe('toPlayoffsEvent', () => {
       idKind: ProviderEventIdKind.SEASON_SLATE,
       sport: Sport.BASKETBALL,
       startDate: new Date(Date.UTC(2026, 3, 1)),
-      endDate: new Date(Date.UTC(2026, 3, 9)),
+      end: { at: new Date(Date.UTC(2026, 3, 9)), precision: StartPrecision.DATE_TIME },
     });
     // A slate names none of our events: its competition does (#2442).
     expect(event).not.toHaveProperty('name');

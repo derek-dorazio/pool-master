@@ -16,6 +16,8 @@ import { UserService } from '../modules/users/user-service';
 import type { EmailService } from '../modules/email';
 import { ContestEntryPickService } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
+import { ParticipantFactEntries } from '../modules/participants/participant-fact-entries';
+import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import type { DomainEvents } from '../modules/domain-events';
 import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/lock-time-service';
 import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
@@ -29,7 +31,6 @@ import { ProviderDocumentScopes } from '../modules/ingestion/provider-document-s
 import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
 import { BackgroundJobQueue } from '../modules/background-jobs';
 import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
-import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import { OverrideFindings } from '../modules/ingestion/findings/override-findings';
 import { PredictionService, type PredictionServiceDeps } from '../modules/selections/prediction-service';
 import { SquaresService, type SquaresServiceDeps } from '../modules/selections/squares-service';
@@ -219,7 +220,12 @@ export function buildAccountServices(adapters: Adapters, deps: {
 }
 
 export function buildParticipantService(adapters: Adapters, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
-  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, deps.logger);
+  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.now), deps.logger);
+}
+
+/** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
+export function buildParticipantFactEntries(adapters: Adapters, now: Clock): ParticipantFactEntries {
+  return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), now });
 }
 
 export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons'>): LockTimeService {
@@ -248,7 +254,7 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
 export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, seasons: adapters.sportLeagueSeasons, valuations: adapters.sportEventSlotParticipantValuations })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations })),
     resettles: adapters.contestResettles,
     startGames: adapters.upcomingStarts,
     now,

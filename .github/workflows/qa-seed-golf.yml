@@ -92,6 +92,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - name: Build the shared package the generated SDK resolves through
         run: npm run build --workspace @poolmaster/shared
       # bash -o pipefail, so a failed load fails the step rather than reporting tee's exit

@@ -116,7 +116,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))[1];
     const scores = await harness.adapter.getLiveScores('1124', F1);
 
-    expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), endDate: new Date('2025-12-05T09:30:00.000Z') });
+    expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), end: { at: new Date('2025-12-05T09:30:00.000Z'), precision: StartPrecision.DATE_TIME } });
     if (scores.category !== 'RACE') throw new Error('expected RACE');
     expect(scores.sessions.map((session) => [session.providerSessionId, session.startsAt, session.runners])).toEqual([
       ['5601', '2025-12-05T09:30:00.000Z', []],

@@ -133,6 +133,10 @@ export const enUS = {
       START_TIME: 'From the start time',
       ADMIN: 'Set by an admin',
     },
+    PositionProviderCodeMeaning: {
+      NAMES_POSITION: 'Names a position',
+      STATES_NO_POSITION: 'States no position',
+    },
     SlotProviderMatchType: {
       PROVIDER_CODE: 'Provider code',
       SEASON_PLACE: 'Season place',
@@ -441,6 +445,9 @@ export const enUS = {
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',
       FIELD_ROW_STATUS: 'Field status',
       SEASON_SCHEDULE_STATE: 'Schedule complete',
+      PARTICIPANT_NAME: 'Name',
+      PARTICIPANT_NATIONALITY: 'Nationality',
+      PARTICIPANT_STATUS: 'Status',
       SLOT_VALUATION_TIER: 'Tier',
       SLOT_VALUATION_PRICE: 'Price',
     },
@@ -449,6 +456,7 @@ export const enUS = {
       GAME_SIDE: 'Game side',
       FIELD_ROW: 'Event Field row',
       SEASON: 'Season',
+      PARTICIPANT: 'Participant',
       SLOT_VALUATION: 'Tier and price',
     },
     AdminOverrideKind: {
@@ -470,6 +478,8 @@ export const enUS = {
       CLEARS_VALUE: 'Clears the value',
       SYNCS_FEED: 'Syncs the feed',
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
+      FEEDS_NEXT_WRITE: 'Waits for the feed\'s next write',
+      WRITES_UNSTATED_VALUE: 'Puts the starting value back',
       RECALCULATES: 'Calculates it again',
     },
     FactCalculation: {
@@ -502,6 +512,7 @@ export const enUS = {
       CONFERENCE_UNMAPPED: 'Unknown conference',
       DIVISION_UNMAPPED: 'Unknown division',
       SEED_GROUP_UNMAPPED: 'Unknown seed group',
+      POSITION_UNMAPPED: 'Unknown position code',
       CONFERENCE_TEAMS_MISSING: 'Conference has no teams',
       PROVIDER_PLAN_HAS_NO_STATS: 'Plan has no player stats',
       BOX_SCORE_PLAYER_NOT_IN_GAME: 'Box score player not in game',
@@ -1436,6 +1447,7 @@ export const enUS = {
     ADMIN_OVERRIDE_NOTE_REQUIRED: 'Add a note saying why you are entering this over the feed.',
     ADMIN_OVERRIDE_NOT_FOUND: 'That entry was not found.',
     ADMIN_OVERRIDE_REMOVE_TO_CLEAR: 'Remove the entry to clear its value.',
+    ADMIN_OVERRIDE_REMOVE_TO_RESTORE: 'That is the value removing your entry puts back. Remove the entry instead.',
     ADMIN_OVERRIDE_SAME_AS_FEED: 'The game already has that value.',
     ADMIN_OVERRIDE_YEAR_CLOSED: 'Every contest this result settled is in a championship year its league has closed, so the value can no longer be changed.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',

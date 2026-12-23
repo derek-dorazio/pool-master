@@ -49,7 +49,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -237,6 +237,8 @@ export class InMemorySportEvents {
       ...overrides,
       // A slot with no start has no precision; one given a start was dated with its time.
       startsAtPrecision: overrides.startsAtPrecision ?? ((overrides.startsAt === undefined ? startsAt : overrides.startsAt) === null ? null : StartPrecision.DATE_TIME),
+      // Likewise its end (#3570).
+      endsAtPrecision: overrides.endsAtPrecision ?? (overrides.endsAt == null ? null : StartPrecision.DATE_TIME),
     });
     return id;
   }
@@ -373,7 +375,7 @@ export class InMemorySportEvents {
         }
         for (const change of slotDates) {
           const slot = this.seasonSlots.find((candidate) => candidate.id === change.seasonSlotId);
-          if (slot) Object.assign(slot, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
+          if (slot) Object.assign(slot, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
         }
         for (const row of eventSlots) {
           const slot = this.seasonSlots.find((candidate) => candidate.id === row.seasonSlotId);
@@ -487,7 +489,7 @@ export class InMemorySportEvents {
    * Pass `sportLeagueId` (and `sportLeagueSeasonId`, `slotDefinitions`) to place it on a real one;
    * its championship year is its Season's.
    */
-  addEvent({ providerRef, ...overrides }: Partial<Omit<SportEvent, 'roundCount'>> & { providerRef?: ProviderEventRef } = {}): SportEvent {
+  addEvent({ providerRef, end, ...overrides }: Partial<Omit<SportEvent, 'roundCount'>> & { providerRef?: ProviderEventRef; end?: StartWithPrecision } = {}): SportEvent {
     const event = stamp({
       id: this.id('event'), providerMappings: providerRef === undefined ? [] : [providerMappingOf(providerRef)], sport: 'GOLF', sportUrlSegment: 'golf', name: 'Open', weekName: null,
       slotDefinitions: sportEventSlots(overrides.sport ?? Sport.GOLF), sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: UNPLACED_SPORT_LEAGUE_ID,
@@ -504,8 +506,24 @@ export class InMemorySportEvents {
       enumerable: true,
       get: () => this.roundRows.filter((round) => round.sportEventId === event.id).length,
     }) as SportEvent;
+    // An end given without its precision is a time of day, as every feed but a day-only one states it.
+    this.writeEnd(counted, end ?? (overrides.endDate === undefined ? null : { at: overrides.endDate, precision: overrides.endDatePrecision ?? StartPrecision.DATE_TIME }));
     this.events.push(counted);
     return counted;
+  }
+
+  /** An event's end with its precision, and when it is over by, as the adapter reads them (#3570). */
+  private writeEnd(event: SportEvent, end: StartWithPrecision | null): void {
+    if (end === null) {
+      delete event.endDate;
+      delete event.endDatePrecision;
+      delete event.endsBy;
+      return;
+    }
+    const timeZone = this.sportLeagues.find((league) => league.id === event.sportLeagueId)?.timeZone ?? 'UTC';
+    event.endDate = end.at;
+    event.endDatePrecision = end.precision;
+    event.endsBy = sportEventEndsBy({ endDate: end.at, endDatePrecision: end.precision }, timeZone) ?? undefined;
   }
 
   /** The event's id at the provider with this code, if the provider has one for it. */
@@ -675,6 +693,7 @@ export class InMemorySportEvents {
     return {
       findById: unexercised('ParticipantRepository.findById'),
       refreshFedParticipants: unexercised('ParticipantRepository.refreshFedParticipants'),
+      writeFacts: unexercised('ParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       search: async () => [...this.participants],
@@ -795,9 +814,11 @@ export class InMemorySportEvents {
       },
       edit: async (id, updates: SportEventEdit, options) => {
         const row = this.events.find((candidate) => candidate.id === id) as SportEvent;
-        for (const [key, value] of Object.entries(updates)) {
+        const { end, ...rest } = updates;
+        for (const [key, value] of Object.entries(rest) as Array<[string, unknown]>) {
           if (value !== undefined) Reflect.set(row, key, nullable(value));
         }
+        if (end !== undefined) this.writeEnd(row, end);
         this.backgroundJobs.push(...(options?.jobs ?? []));
         return row;
       },
@@ -806,7 +827,7 @@ export class InMemorySportEvents {
         const moved = this.events.filter((row) => ids.includes(row.id) && (move.from as readonly string[]).includes(row.status));
         for (const row of moved) {
           row.status = move.to;
-          if (move.endDate) row.endDate = move.endDate;
+          if (move.endDate) this.writeEnd(row, { at: move.endDate, precision: StartPrecision.DATE_TIME });
           if (move.release) {
             if (move.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(row.id);
             else this.autoReleaseChecks.set(row.id, move.release.autoReleaseCheck);
@@ -856,6 +877,7 @@ export class InMemorySportEvents {
         return { timeZone: league?.timeZone ?? 'UTC', slots };
       },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
+      coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
       // active league whose selected mapping names the provider, but a test event.

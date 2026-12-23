@@ -6,6 +6,7 @@
  * matches); a slot's dates come from its Games once the sync matches them.
  */
 import { compareSlotDefinitions } from './sport-league-structure';
+import { latestStart, type StartWithPrecision } from './slot-matching';
 import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, type SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
@@ -49,6 +50,11 @@ export interface SportLeagueSeasonSlot {
   /** How precise `startsAt` is (#3097): DATE for a day only, a missing time; null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
+  /**
+   * How precise `endsAt` is (#3570): DATE for a day only, read as the end of that day in the sport
+   * league's time zone (`seasonSlotEndsBy`); null exactly when `endsAt` is.
+   */
+  endsAtPrecision: StartPrecision | null;
   /** When entries and picks on the slot close (#3074, `LockTimeService`); null with no Game lock, start or window yet. */
   locksAt: Date | null;
   status: SeasonSlotStatus;
@@ -313,17 +319,20 @@ export function testEventSlotRefusal(
 
 /**
  * An event's dates from the Season slots it covers (#2004): the earliest slot start and the latest
- * slot end, the end null while any slot has none. Null when no slot has a start yet, and for an
- * event with no slots (golf, racing and tennis until slice 12), which keeps the feed's dates.
+ * slot end with its precision (#3570, by `latestStart`), the end null while any slot has none. Null
+ * when no slot has a start yet, and for an event with no slots (golf, racing and tennis until slice
+ * 12), which keeps the feed's dates. The latest end compares instants as stored, so a timed end late
+ * on day D counts as later than a day-only end on D (held at 00:00 UTC of D), though the day-only
+ * end is read as the end of D.
  */
 export function eventDatesFromSlots(
-  slots: ReadonlyArray<Pick<SportLeagueSeasonSlot, 'startsAt' | 'endsAt'>>,
-): { startDate: Date; endDate: Date | null } | null {
+  slots: ReadonlyArray<Pick<SportLeagueSeasonSlot, 'startsAt' | 'endsAt' | 'endsAtPrecision'>>,
+): { startDate: Date; end: StartWithPrecision | null } | null {
   const starts = slots.flatMap((slot) => (slot.startsAt === null ? [] : [slot.startsAt.getTime()]));
   if (starts.length === 0) return null;
-  const ends = slots.map((slot) => slot.endsAt?.getTime() ?? null);
-  const endDate = ends.includes(null) ? null : new Date(Math.max(...ends.filter((end): end is number => end !== null)));
-  return { startDate: new Date(Math.min(...starts)), endDate };
+  const ends = slots.flatMap((slot) => (slot.endsAt === null || slot.endsAtPrecision === null ? [] : [{ at: slot.endsAt, precision: slot.endsAtPrecision }]));
+  const end = ends.length < slots.length ? null : latestStart(ends);
+  return { startDate: new Date(Math.min(...starts)), end };
 }
 
 /** The event covering one or more of a Season's slots, as its own row gives it (#3409). */

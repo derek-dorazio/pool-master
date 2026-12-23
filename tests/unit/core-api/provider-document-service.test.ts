@@ -131,7 +131,7 @@ describe('ProviderDocumentService.load', () => {
     expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 2, gamesNotHeld: [] });
     expect(documents.findSeasonTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.EVENTS, DOCUMENT_SEASON_ID);
     expect(stored).toHaveLength(1);
-    expect(stored[0].write).toEqual({ providerLeagueId: LEAGUE.id, scope: { syncKind: 'EVENTS', providerSeasonId: DOCUMENT_SEASON_ID }, shapeVersion: 3, document: wire, loadedByUserId: ADMIN, loadedAt: NOW });
+    expect(stored[0].write).toEqual({ providerLeagueId: LEAGUE.id, scope: { syncKind: 'EVENTS', providerSeasonId: DOCUMENT_SEASON_ID }, shapeVersion: 4, document: wire, loadedByUserId: ADMIN, loadedAt: NOW });
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual(seasons.map((season) => [BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: 'SEASON', ...season }]));
     expect(wake).toHaveBeenCalledTimes(1);
   });
@@ -350,13 +350,13 @@ describe('ProviderDocumentService.load of a sample (#3283)', () => {
 
 describe('requireCurrentShapeVersion', () => {
   it('passes a document written in its kind\'s current shape version', () => {
-    expect(() => requireCurrentShapeVersion({ kind: 'FIELD', shapeVersion: 3 })).not.toThrow();
+    expect(() => requireCurrentShapeVersion({ kind: 'FIELD', shapeVersion: 4 })).not.toThrow();
   });
 
   it('refuses another version with 422, naming the kind and both versions', () => {
     const refused = (): unknown => {
       try {
-        requireCurrentShapeVersion({ kind: 'FIELD', shapeVersion: 2 });
+        requireCurrentShapeVersion({ kind: 'FIELD', shapeVersion: 3 });
         return null;
       } catch (error) {
         return error;
@@ -366,7 +366,7 @@ describe('requireCurrentShapeVersion', () => {
     expect(refused()).toMatchObject({
       statusCode: 422,
       code: 'PROVIDER_DOCUMENT_SHAPE_VERSION',
-      message: 'FIELD documents are shape version 3, and this one is written in version 2.',
+      message: 'FIELD documents are shape version 4, and this one is written in version 3.',
     });
   });
 });

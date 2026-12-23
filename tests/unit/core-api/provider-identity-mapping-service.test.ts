@@ -123,7 +123,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     expect(await service.apply(LEAGUE_ID)).toEqual({ slots: 1, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 });
   });
 
-  it('resolves the open unmapped-value findings of the values it mapped, under the provider\'s row and the league, for slot values, conferences and divisions, and a seed group\'s only within the competition whose group it mapped', async () => {
+  it('resolves the open unmapped-value findings of the values it mapped, under the provider\'s row and the league, for slot values, conferences, divisions and position codes, and a seed group\'s only within the competition whose group it mapped', async () => {
     const { service, resolveValuesOfProviders, resolveCompetitionValuesOfProviders } = setup({
       league: () => definitions({ seedGroups: [{ id: 'group-a', sportLeagueCompetitionId: 'competition-a', code: 'A' }, { id: 'group-b', sportLeagueCompetitionId: 'competition-b', code: 'B' }] }),
     });
@@ -134,6 +134,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
       [[KEYED_ROW], { kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['major-one', 'major-two'] }],
       [[KEYED_ROW], { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['EAST'] }],
       [[KEYED_ROW], { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['NORTH'] }],
+      [[KEYED_ROW], { kind: ProviderSyncFindingKind.POSITION_UNMAPPED, sportLeagueId: LEAGUE_ID, providerValues: ['G'] }],
     ]);
     expect(resolveCompetitionValuesOfProviders.mock.calls).toEqual([
       [[KEYED_ROW], {
@@ -145,7 +146,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
   });
 
   it('asks for no finding of a kind the league has no definition of, and logs what it added and resolved', async () => {
-    const { service, resolveValuesOfProviders, resolveCompetitionValuesOfProviders, logger } = setup({ league: () => definitions({ conferences: [], divisions: [], seedGroups: [] }) });
+    const { service, resolveValuesOfProviders, resolveCompetitionValuesOfProviders, logger } = setup({ league: () => definitions({ positions: [], conferences: [], divisions: [], seedGroups: [] }) });
 
     await service.apply(LEAGUE_ID);
 

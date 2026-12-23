@@ -1,0 +1,16 @@
+{
+  // The workspace packages resolved from their TypeScript sources, for the `generate` tasks: they
+  // run before anything is built, because what they write is what the builds read. `tsx` reads
+  // `paths` from the file `TSX_TSCONFIG_PATH` (or `--tsconfig`) names. No program compiles this.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@poolmaster/contract": ["./packages/contract/index.ts"],
+      "@poolmaster/contract/*": ["./packages/contract/*"],
+      "@poolmaster/shared": ["./packages/shared/index.ts"],
+      "@poolmaster/shared/*": ["./packages/shared/*"]
+    }
+  },
+  "files": []
+}

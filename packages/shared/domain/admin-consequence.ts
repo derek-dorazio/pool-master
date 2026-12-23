@@ -147,7 +147,8 @@ export interface QueuedResettle {
  * What removing an override does, by how the feed's value comes back (#3502): the one answer the
  * read offers Remove with and the removal takes. The automatic Re-settle is the one the change
  * follows with: at once for a cleared fill and a written feed value, and for a synced correction
- * once the feed's sync writes its value.
+ * once the feed's sync writes its value, and for a correction left to the feed's next write once
+ * that write comes.
  */
 export type AdminOverrideRemovalConsequence =
   | { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE; removal: typeof AdminOverrideRemoval.CLEARS_VALUE; automaticResettle: AutomaticResettle | null }
@@ -169,6 +170,20 @@ export type AdminOverrideRemovalConsequence =
     feedValueAt: Date;
     /** The provider the event's sync of the fact reads: whose value it is. */
     providerCode: ProviderCode;
+    automaticResettle: AutomaticResettle | null;
+  }
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    removal: typeof AdminOverrideRemoval.FEEDS_NEXT_WRITE;
+    automaticResettle: AutomaticResettle | null;
+  }
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    removal: typeof AdminOverrideRemoval.WRITES_UNSTATED_VALUE;
+    /** The fact's unstated value, written now: what the row holds while no feed and no admin has said otherwise (#3510). */
+    valueBecomes: AdminOverrideStoredValue;
+    /** Whether the feed's sync of the event is queued too, as the event can still be synced. */
+    syncQueued: boolean;
     automaticResettle: AutomaticResettle | null;
   };
 

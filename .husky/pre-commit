@@ -1,1 +1,3 @@
+# The type-aware lint rules read the contract output, which is built, never committed.
+npm run -s api:refresh >/dev/null
 npx lint-staged --quiet

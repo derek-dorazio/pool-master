@@ -115,12 +115,15 @@ export function participantsModule(fastify: FastifyInstance, opts: ParticipantsM
       tags: ['Participants'],
       summary: 'Update a participant',
       description:
-        'Updates mutable participant fields such as display metadata and identifiers. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).',
+        'Updates a participant. Its short name and ranking are written as sent. Its name (with first and last names), nationality and status are a root admin\'s corrections of what the feed writes (#3285): each sent value that differs is recorded as an AdminOverride on the participant with the note, and the feed\'s differing value is held out until it agrees or the override is removed (removeAdminOverride). '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).',
       operationId: 'updateParticipant',
       response: {
         200: schemaRef('ParticipantResponse'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
       },
       body: schemaRef('UpdateParticipantRequest'),
     },
