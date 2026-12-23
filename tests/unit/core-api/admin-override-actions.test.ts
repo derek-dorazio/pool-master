@@ -34,7 +34,7 @@ import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/s
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, AdminOverrideFeedReturn, storedFactAccesses, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type FieldRowPlace, type ParticipantName, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, namedAt, type OverrideFixture } from '../../support/standing-overrides';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
@@ -152,6 +152,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.FIELD_ROW_SEED]: access<number, typeof AdminOverrideFact.FIELD_ROW_SEED>('seed', null, null),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: access<number, typeof AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN>('odds', null, null),
     [AdminOverrideFact.FIELD_ROW_STATUS]: access<SportEventParticipantStatus, typeof AdminOverrideFact.FIELD_ROW_STATUS>('status', state.status ?? null, bySync([ProviderSyncKind.FIELD]), SportEventParticipantStatus.ACTIVE),
+    [AdminOverrideFact.FIELD_ROW_PLACE]: access<FieldRowPlace, typeof AdminOverrideFact.FIELD_ROW_PLACE>('place', null, bySync([ProviderSyncKind.SCORES])),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: access<SeasonScheduleState, typeof AdminOverrideFact.SEASON_SCHEDULE_STATE>('schedule', null, null),
     [AdminOverrideFact.PARTICIPANT_NAME]: access<ParticipantName, typeof AdminOverrideFact.PARTICIPANT_NAME>('name', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: access<string, typeof AdminOverrideFact.PARTICIPANT_NATIONALITY>('nationality', null, byNextWrite()),
@@ -506,6 +507,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.FIELD_ROW_SEED]: { fact: AdminOverrideFact.FIELD_ROW_SEED, where: FIELD_ROW_ONE },
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: { fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, where: FIELD_ROW_ONE },
       [AdminOverrideFact.FIELD_ROW_STATUS]: { fact: AdminOverrideFact.FIELD_ROW_STATUS, where: FIELD_ROW_ONE },
+      [AdminOverrideFact.FIELD_ROW_PLACE]: { fact: AdminOverrideFact.FIELD_ROW_PLACE, where: FIELD_ROW_ONE },
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_ONE },
       [AdminOverrideFact.PARTICIPANT_NAME]: { fact: AdminOverrideFact.PARTICIPANT_NAME, where: PARTICIPANT_ONE },
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: { fact: AdminOverrideFact.PARTICIPANT_NATIONALITY, where: PARTICIPANT_ONE },

@@ -1530,6 +1530,23 @@ status. A test event's own writes need no note and open no override. A player ro
 its team's row and is not entered (404 `EVENT_PARTICIPANT_NOT_FOUND`). Removing a status correction
 queues the event's field sync; removing a fill clears the value.
 
+**An event standing's place (#3284).** The place a feed states for a golfer on an event's
+leaderboard (`FIELD_ROW_PLACE`: the position and its display position, "T2") takes a correction
+only, keyed by the field row (`sportEventParticipantId`), with no column of its own: it is the
+standing's `position` and `displayPosition`. Only a place the feed states can be corrected. Whether
+an event's places are fed is one function, `eventPlaceIsFed` (`scoring-families/event-place-source.ts`):
+a stroke-play event's are, unless it is a test event; a race's and a head-to-head event's are worked
+out from their results and are never entered (422 `EVENT_PLACE_WORKED_OUT`; correct the result
+instead). The offer, the entry and the standings writer all read it. A root admin reads the place
+and whether it can be entered with `getEventParticipantPlace` and enters one with
+`enterEventParticipantPlace` (`PUT /events/:eventId/participants/:sportEventParticipantId/place`,
+with a note): a golfer with no standing yet is refused (409 `EVENT_PLACE_NO_STANDING`), and the place
+they hold already is 409 `ADMIN_OVERRIDE_SAME_AS_FEED`. Every write of the event's standings keeps a
+held place; only a place the score sync states for that golfer is decided against the correction
+with `decideAutoWrite`, so a feed that agrees closes it `FEED_AGREED`, one that differs keeps it and
+raises `FEED_DISAGREES_WITH_OVERRIDE`, and a place worked out from to-par never meets it. Removing
+the correction queues the scores sync, or past the sync window writes the place the feed stated.
+
 **A Season's stated schedule (#2644).** Whether a Season's schedule is complete
 (`SportLeagueSeason.scheduleState`, `SEASON_SCHEDULE_STATE`) is a fact of the Season itself: its
 override is keyed by the Season (`sportLeagueSeasonId`, subject `SEASON`), the first subject with

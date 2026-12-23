@@ -53,6 +53,7 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
     case AdminOverrideFact.FIELD_ROW_SEED:
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
     case AdminOverrideFact.FIELD_ROW_STATUS:
+    case AdminOverrideFact.FIELD_ROW_PLACE:
       return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: place.sportLeagueId ?? 'league-1', sportLeagueSeasonId: place.sportLeagueSeasonId ?? 'season-1' } };

@@ -14,6 +14,7 @@ import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
 import { RaceResultEntry } from './race-result-entry';
 import { BoxScoreStatEntry } from './box-score-stat-entry';
+import { FieldRowPlaceEntry } from './field-row-place-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
@@ -261,6 +262,8 @@ export interface SportEventServices {
   raceResultEntries: RaceResultEntry;
   /** A root admin's stats for one player in one Game: on a test event, or each a correction or fill over the feed on a real one (#3284). */
   boxScoreStatEntries: BoxScoreStatEntry;
+  /** A root admin's place for one field row in its event (#3284), held over the feed's stated place. */
+  placeEntries: FieldRowPlaceEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
   sportLeagues: SportLeagueService;
@@ -515,6 +518,16 @@ export function createSportEventServices(
       entries: overrideEntries,
       eventRounds: ports.sportEventRounds,
       consequences: entryConsequences,
+      now: systemClock,
+      logger,
+    }),
+    placeEntries: new FieldRowPlaceEntry({
+      sportEvents: events,
+      field: ports.sportEventParticipants,
+      fieldGames: ports.fieldGames,
+      places: strokePlayResults,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
       now: systemClock,
       logger,
     }),
