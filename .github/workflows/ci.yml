@@ -952,6 +952,8 @@ jobs:
       AUTO_START_SCHEDULER: 'false'
       POOLMASTER_E2E_BASE_URL: http://localhost:4175
       POOLMASTER_E2E_ADMIN_IDENTIFIER: e2e-ci-admin
+      # The loaded golf tournament the golden journey plays (#3291): one of the sets the load step sends.
+      POOLMASTER_E2E_GOLDEN_EVENT: golf-2026/pga#pga-tour-2026-biltmore-championship-asheville
       # The root admin core-api makes at start (#3293); the password is this run's, set below.
       FIRST_ROOT_ADMIN_EMAIL: e2e-ci-admin@e2e.invalid
       FIRST_ROOT_ADMIN_USERNAME: e2e-ci-admin
@@ -1029,19 +1031,24 @@ jobs:
             exit 1
           fi
           echo "Build served at $POOLMASTER_E2E_BASE_URL with /api reaching core-api"
-      # #3224 — the contest-setup journey plays on synced leagues' last-season test data, loaded
-      # through the admin API the way run-local-stack loads it (rules/architecture-rules.md §6
-      # *Manual-testing seed data goes through the admin API*). The NFL playoffs offer every served
-      # contest type but pick'em, which the Premier League weeks offer; the loader holds one unstarted
-      # test event per league, so a league's weeks and playoffs cannot both load.
-      - name: Load synced leagues' test data through the admin API
+      # #3224, #3291 — the browser suite plays on one loaded world: each league's committed test
+      # data set, sent through the API by the sender the Load test data workflow runs, and released
+      # for contests as it loads (rules/testing-rules.md §6 *Two phases over the loaded world*). One
+      # set per league; each spec names the loaded event it plays by its document id. The NFL
+      # playoffs offer every served contest type but pick'em, which the Premier League weeks offer.
+      - name: Load the browser suite's test data through the API
         env:
           POOLMASTER_SEED_BASE_URL: http://localhost:3000
         run: |
           export POOLMASTER_SEED_ADMIN_IDENTIFIER="$POOLMASTER_E2E_ADMIN_IDENTIFIER" POOLMASTER_SEED_ADMIN_PASSWORD="$POOLMASTER_E2E_ADMIN_PASSWORD"
-          for FILE in american-football-2026-nfl-playoffs-test.json soccer-2026-premier-league-weeks-test.json; do
-            npm run seed:golf -- --mode apply --file "$FILE"
-          done
+          npm run test-data:send -- --release --report "$RUNNER_TEMP/load-report.md" \
+            --set american-football-2026-nfl-playoffs \
+            --set soccer-2026-premier-league-weeks \
+            --set golf-2026/pga \
+            --set auto-racing-2026/f1 \
+            --set basketball-2026-wnba-playoffs \
+            --set basketball-2026-nba-playoffs \
+            --set american-football-2025-ncaa-bowls
       # #470: the browser download is cached per Playwright version, and the install script
       # bounds each attempt and retries, so a stalled apt mirror costs minutes, not the job.
       - name: Resolve the Playwright version
@@ -1106,7 +1113,7 @@ jobs:
           echo "### PoolMaster Browser E2E (local stack)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Target: production build via \`vite preview\`, \`/api\` proxied to core-api on a throwaway Postgres" >> $GITHUB_STEP_SUMMARY
-          echo "- Specs: all (guards, smoke, golden journey acts 1-7, squad management, racing and knockout journeys, password recovery, screens match the API) — #278, #84, #280, #326, #327, #363, #623, #749, #848" >> $GITHUB_STEP_SUMMARY
+          echo "- Specs: all, on the test data the load step sends (#3291): first the specs that only add rows, then the world-moving ones (\`*.moves-world.e2e.ts\`: golden, racing and knockout journeys, screens match the API)" >> $GITHUB_STEP_SUMMARY
 
   # The full-season suite (tests/season, .github/workflows/season.yml), the stability gate on the
   # API (rules/architecture-principles.md §5, move A): a whole season played through the real API
@@ -1896,6 +1903,10 @@ jobs:
       POOLMASTER_E2E_BASE_URL: https://qa.ultimateofficepoolmanager.com
       POOLMASTER_E2E_ADMIN_IDENTIFIER: ${{ secrets.POOLMASTER_E2E_ADMIN_IDENTIFIER }}
       POOLMASTER_E2E_ADMIN_PASSWORD: ${{ secrets.POOLMASTER_E2E_ADMIN_PASSWORD }}
+      # The loaded golf tournament QA's smoke plays (#3291): the repository variable the QA rebuild
+      # sets (docs/PROVIDER-DOCUMENT-LOADING.md, *Rebuilding a site's test data*). No default: unset,
+      # the golden journey fails at once, naming it.
+      POOLMASTER_E2E_GOLDEN_EVENT: ${{ vars.POOLMASTER_E2E_GOLDEN_EVENT }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

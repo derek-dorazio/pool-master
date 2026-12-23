@@ -352,7 +352,13 @@ league, so the run names none.
 starts on its first load; every later run keeps the move that load chose. Each run loads what has
 come due since the last, so a set's scores go in by running it again as its events are played.
 The report lists every document with its outcome (`LOADED`, `UNCHANGED`, `NOT_DUE`, `SUPERSEDED`,
-`NOT_TAKEN_NOW`, `OTHER_PROVIDER`); a set that stops leaves the others to run, and the run fails.
+`NOT_TAKEN_NOW`, `OTHER_PROVIDER`, `RELEASED`); a set that stops leaves the others to run, and the run fails.
+
+`release` (`--release`, off by default) releases each event for contests once its field is in, through
+the same Release route as the event's page, and leaves an event already released alone. The field
+sync has already given the field its tiers and prices. Without it every event stays a draft, for a
+root admin to release by hand; an event takes no `SCORES` until it is released. The browser suite's
+stack loads with it.
 
 The site decides whether it takes test data: where it does not, the test data provider's set-up
 route refuses, and the run stops on that answer before it writes anything. A run refuses two sets
@@ -370,6 +376,17 @@ makes the same calls the set-up table above lists, so a reset league is meant to
 by hand first. Until the test slot step handles a fresh site, two cases stop it: a tournament
 league's migrated Season with no Season slots yet (golf, races, tennis), and a one-game round whose
 slot ends at its start (#3290 P1b). The `load-test-data` skill is the same routine for an agent.
+
+**The QA smoke's tournament.** The QA smoke (the golden journey's acts 1-3, run after each deploy)
+plays one loaded golf tournament, named by the repository variable `POOLMASTER_E2E_GOLDEN_EVENT`
+as `<set folder>#<event id>`, such as `golf-2026/pga#pga-tour-2026-biltmore-championship-asheville`.
+It has no default and nothing falls back to a hand-made event: unset, or naming an event the site
+has not loaded, the smoke fails at once and says which. So a rebuild that keeps the smoke
+running does two more things, once the league is chosen: it loads and releases that league's set
+(*Load test data* with `send` and `release`, or locally `npm run test-data:send -- --release --set
+<set folder>`), and it sets the variable (*Settings → Secrets and variables → Actions →
+Variables*). The tournament must not have started: the smoke creates contests on it. The local
+browser stack sets the same variable in `ci.yml` to the PGA set its load step sends.
 
 ## Checking a league end to end on QA
 
