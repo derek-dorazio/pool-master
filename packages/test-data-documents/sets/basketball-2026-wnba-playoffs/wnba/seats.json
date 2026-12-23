@@ -1,0 +1,65 @@
+[
+  {
+    "eventExternalId": "wnba-playoffs-2026",
+    "seats": [
+      {
+        "teamExternalId": "wnba-minnesota-lynx",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-golden-state-valkyries",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-las-vegas-aces",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-atlanta-dream",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-washington-mystics",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-indiana-fever",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-dallas-wings",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "wnba-new-york-liberty",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 8,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

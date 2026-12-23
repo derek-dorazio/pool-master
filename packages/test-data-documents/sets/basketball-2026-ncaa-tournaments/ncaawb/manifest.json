@@ -1,0 +1,423 @@
+{
+  "provenance": "NCAA Women's Basketball, 2026: the whole season of basketball-2026-ncaa-tournaments-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-12-04\",\"gatheredBy\":\"load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed. Box scores (#2031): the men's national semifinals' and National Championship's points, rebounds and assists, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every line; a player who did not play, or had no point, rebound or assist, has no line. Feed ids: each men's team's and box score player's BALLDONTLIE id, read from the BALLDONTLIE college basketball teams and players endpoints on 2026-12-04 and matched by name and team; three players have since transferred (Dwayne Aristode to Oregon, Eric Reibe to USC, Sven Djopmo to Coppin State) and are matched by name and position on their new team; birth countries from ESPN's athlete records. The women's tournament has no box scores. Women's feed ids: each women's team's BALLDONTLIE id, read from the BALLDONTLIE women's college basketball teams endpoint on 2026-12-05 and matched by name (Missouri State Lady Bears by college, the vendor's Missouri State Bears).\",\"sources\":[{\"name\":\"2026 NCAA Division I men's basketball tournament (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_NCAA_Division_I_men%27s_basketball_tournament\"},{\"name\":\"2026 NCAA Division I women's basketball tournament (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_NCAA_Division_I_women%27s_basketball_tournament\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260317\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260317&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260318\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260318&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260319\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260319&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260320\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260320&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260321\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260321&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260322\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260322&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260326\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260326&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260327\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260327&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260328\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260328&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260329\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260329&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260404\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260404&groups=100\"},{\"name\":\"ESPN mens college basketball scoreboard, 20260406\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260406&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260318\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260318&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260319\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260319&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260320\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260320&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260321\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260321&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260322\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260322&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260323\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260323&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260327\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260327&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260328\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260328&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260329\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260329&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260330\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260330&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260403\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260403&groups=100\"},{\"name\":\"ESPN womens college basketball scoreboard, 20260405\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260405&groups=100\"},{\"name\":\"ESPN men's college basketball, Final Four semifinal UConn v Illinois box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401856598\"},{\"name\":\"ESPN men's college basketball, Final Four semifinal Michigan v Arizona box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401856599\"},{\"name\":\"ESPN men's college basketball, National Championship Michigan v UConn box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=401856600\"},{\"name\":\"CBS Sports, Illinois at UConn box score\",\"url\":\"https://www.cbssports.com/college-basketball/gametracker/boxscore/NCAAB_20260404_ILL@UCONN/\"},{\"name\":\"CBS Sports, Michigan at Arizona box score\",\"url\":\"https://www.cbssports.com/college-basketball/gametracker/boxscore/NCAAB_20260404_MICH@ARIZ/\"},{\"name\":\"CBS Sports, UConn at Michigan box score\",\"url\":\"https://www.cbssports.com/college-basketball/gametracker/boxscore/NCAAB_20260406_UCONN@MICH/\"},{\"name\":\"BALLDONTLIE college basketball teams and players\",\"url\":\"https://api.balldontlie.io/ncaab/v1/players\"}]}",
+  "sportLeagueUrlSegment": "ncaawb",
+  "providerLeague": {
+    "code": "test-ncaawb",
+    "name": "NCAA Women's Basketball test data",
+    "quietAfterMinutes": 90,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "001-events.json"
+    },
+    {
+      "file": "002-field.json"
+    },
+    {
+      "file": "003-field.json",
+      "dueAt": "2026-03-19T01:30:00.000Z"
+    },
+    {
+      "file": "004-scores.json",
+      "dueAt": "2026-03-19T01:30:00.000Z"
+    },
+    {
+      "file": "005-field.json",
+      "dueAt": "2026-03-19T03:30:00.000Z"
+    },
+    {
+      "file": "006-scores.json",
+      "dueAt": "2026-03-19T03:30:00.000Z"
+    },
+    {
+      "file": "007-field.json",
+      "dueAt": "2026-03-20T01:30:00.000Z"
+    },
+    {
+      "file": "008-scores.json",
+      "dueAt": "2026-03-20T01:30:00.000Z"
+    },
+    {
+      "file": "009-field.json",
+      "dueAt": "2026-03-20T03:30:00.000Z"
+    },
+    {
+      "file": "010-scores.json",
+      "dueAt": "2026-03-20T03:30:00.000Z"
+    },
+    {
+      "file": "011-scores.json",
+      "dueAt": "2026-03-20T18:00:00.000Z"
+    },
+    {
+      "file": "012-scores.json",
+      "dueAt": "2026-03-20T18:30:00.000Z"
+    },
+    {
+      "file": "013-scores.json",
+      "dueAt": "2026-03-20T20:00:00.000Z"
+    },
+    {
+      "file": "014-field.json",
+      "dueAt": "2026-03-20T20:30:00.000Z"
+    },
+    {
+      "file": "015-scores.json",
+      "dueAt": "2026-03-20T20:30:00.000Z"
+    },
+    {
+      "file": "016-field.json",
+      "dueAt": "2026-03-20T21:00:00.000Z"
+    },
+    {
+      "file": "017-scores.json",
+      "dueAt": "2026-03-20T21:00:00.000Z"
+    },
+    {
+      "file": "018-scores.json",
+      "dueAt": "2026-03-20T21:37:00.000Z"
+    },
+    {
+      "file": "019-scores.json",
+      "dueAt": "2026-03-20T22:00:00.000Z"
+    },
+    {
+      "file": "020-field.json",
+      "dueAt": "2026-03-20T22:37:00.000Z"
+    },
+    {
+      "file": "021-scores.json",
+      "dueAt": "2026-03-20T22:37:00.000Z"
+    },
+    {
+      "file": "022-scores.json",
+      "dueAt": "2026-03-21T00:00:00.000Z"
+    },
+    {
+      "file": "023-field.json",
+      "dueAt": "2026-03-21T00:09:00.000Z"
+    },
+    {
+      "file": "024-scores.json",
+      "dueAt": "2026-03-21T00:09:00.000Z"
+    },
+    {
+      "file": "025-field.json",
+      "dueAt": "2026-03-21T00:35:00.000Z"
+    },
+    {
+      "file": "026-scores.json",
+      "dueAt": "2026-03-21T00:35:00.000Z"
+    },
+    {
+      "file": "027-scores.json",
+      "dueAt": "2026-03-21T00:37:00.000Z"
+    },
+    {
+      "file": "028-scores.json",
+      "dueAt": "2026-03-21T02:00:00.000Z"
+    },
+    {
+      "file": "029-field.json",
+      "dueAt": "2026-03-21T02:37:00.000Z"
+    },
+    {
+      "file": "030-scores.json",
+      "dueAt": "2026-03-21T02:37:00.000Z"
+    },
+    {
+      "file": "031-field.json",
+      "dueAt": "2026-03-21T03:00:00.000Z"
+    },
+    {
+      "file": "032-scores.json",
+      "dueAt": "2026-03-21T03:00:00.000Z"
+    },
+    {
+      "file": "033-field.json",
+      "dueAt": "2026-03-21T04:30:00.000Z"
+    },
+    {
+      "file": "034-scores.json",
+      "dueAt": "2026-03-21T04:30:00.000Z"
+    },
+    {
+      "file": "035-scores.json",
+      "dueAt": "2026-03-21T18:00:00.000Z"
+    },
+    {
+      "file": "036-scores.json",
+      "dueAt": "2026-03-21T18:30:00.000Z"
+    },
+    {
+      "file": "037-scores.json",
+      "dueAt": "2026-03-21T19:30:00.000Z"
+    },
+    {
+      "file": "038-scores.json",
+      "dueAt": "2026-03-21T20:00:00.000Z"
+    },
+    {
+      "file": "039-field.json",
+      "dueAt": "2026-03-21T20:30:00.000Z"
+    },
+    {
+      "file": "040-scores.json",
+      "dueAt": "2026-03-21T20:30:00.000Z"
+    },
+    {
+      "file": "041-field.json",
+      "dueAt": "2026-03-21T21:00:00.000Z"
+    },
+    {
+      "file": "042-scores.json",
+      "dueAt": "2026-03-21T21:00:00.000Z"
+    },
+    {
+      "file": "043-scores.json",
+      "dueAt": "2026-03-21T21:30:00.000Z"
+    },
+    {
+      "file": "044-field.json",
+      "dueAt": "2026-03-21T22:00:00.000Z"
+    },
+    {
+      "file": "045-scores.json",
+      "dueAt": "2026-03-21T22:00:00.000Z"
+    },
+    {
+      "file": "046-field.json",
+      "dueAt": "2026-03-21T22:57:00.000Z"
+    },
+    {
+      "file": "047-scores.json",
+      "dueAt": "2026-03-21T22:57:00.000Z"
+    },
+    {
+      "file": "048-field.json",
+      "dueAt": "2026-03-21T23:30:00.000Z"
+    },
+    {
+      "file": "049-scores.json",
+      "dueAt": "2026-03-21T23:30:00.000Z"
+    },
+    {
+      "file": "050-field.json",
+      "dueAt": "2026-03-22T00:00:00.000Z"
+    },
+    {
+      "file": "051-scores.json",
+      "dueAt": "2026-03-22T00:00:00.000Z"
+    },
+    {
+      "file": "052-scores.json",
+      "dueAt": "2026-03-22T01:30:00.000Z"
+    },
+    {
+      "file": "053-scores.json",
+      "dueAt": "2026-03-22T02:00:00.000Z"
+    },
+    {
+      "file": "054-field.json",
+      "dueAt": "2026-03-22T04:00:00.000Z"
+    },
+    {
+      "file": "055-scores.json",
+      "dueAt": "2026-03-22T04:00:00.000Z"
+    },
+    {
+      "file": "056-field.json",
+      "dueAt": "2026-03-22T04:30:00.000Z"
+    },
+    {
+      "file": "057-scores.json",
+      "dueAt": "2026-03-22T04:30:00.000Z"
+    },
+    {
+      "file": "058-scores.json",
+      "dueAt": "2026-03-22T18:30:00.000Z"
+    },
+    {
+      "file": "059-scores.json",
+      "dueAt": "2026-03-22T19:30:00.000Z"
+    },
+    {
+      "file": "060-scores.json",
+      "dueAt": "2026-03-22T20:37:00.000Z"
+    },
+    {
+      "file": "061-scores.json",
+      "dueAt": "2026-03-22T21:30:00.000Z"
+    },
+    {
+      "file": "062-field.json",
+      "dueAt": "2026-03-22T22:37:00.000Z"
+    },
+    {
+      "file": "063-scores.json",
+      "dueAt": "2026-03-22T22:37:00.000Z"
+    },
+    {
+      "file": "064-scores.json",
+      "dueAt": "2026-03-23T00:30:00.000Z"
+    },
+    {
+      "file": "065-scores.json",
+      "dueAt": "2026-03-23T02:30:00.000Z"
+    },
+    {
+      "file": "066-scores.json",
+      "dueAt": "2026-03-23T04:30:00.000Z"
+    },
+    {
+      "file": "067-field.json",
+      "dueAt": "2026-03-23T18:30:00.000Z"
+    },
+    {
+      "file": "068-scores.json",
+      "dueAt": "2026-03-23T18:30:00.000Z"
+    },
+    {
+      "file": "069-field.json",
+      "dueAt": "2026-03-23T20:30:00.000Z"
+    },
+    {
+      "file": "070-scores.json",
+      "dueAt": "2026-03-23T20:30:00.000Z"
+    },
+    {
+      "file": "071-scores.json",
+      "dueAt": "2026-03-23T22:30:00.000Z"
+    },
+    {
+      "file": "072-field.json",
+      "dueAt": "2026-03-23T23:30:00.000Z"
+    },
+    {
+      "file": "073-scores.json",
+      "dueAt": "2026-03-23T23:30:00.000Z"
+    },
+    {
+      "file": "074-field.json",
+      "dueAt": "2026-03-24T00:30:00.000Z"
+    },
+    {
+      "file": "075-scores.json",
+      "dueAt": "2026-03-24T00:30:00.000Z"
+    },
+    {
+      "file": "076-field.json",
+      "dueAt": "2026-03-24T01:30:00.000Z"
+    },
+    {
+      "file": "077-scores.json",
+      "dueAt": "2026-03-24T01:30:00.000Z"
+    },
+    {
+      "file": "078-field.json",
+      "dueAt": "2026-03-24T02:30:00.000Z"
+    },
+    {
+      "file": "079-scores.json",
+      "dueAt": "2026-03-24T02:30:00.000Z"
+    },
+    {
+      "file": "080-field.json",
+      "dueAt": "2026-03-24T04:30:00.000Z"
+    },
+    {
+      "file": "081-scores.json",
+      "dueAt": "2026-03-24T04:30:00.000Z"
+    },
+    {
+      "file": "082-scores.json",
+      "dueAt": "2026-03-27T21:00:00.000Z"
+    },
+    {
+      "file": "083-field.json",
+      "dueAt": "2026-03-27T23:45:00.000Z"
+    },
+    {
+      "file": "084-scores.json",
+      "dueAt": "2026-03-27T23:45:00.000Z"
+    },
+    {
+      "file": "085-scores.json",
+      "dueAt": "2026-03-28T02:00:00.000Z"
+    },
+    {
+      "file": "086-field.json",
+      "dueAt": "2026-03-28T04:42:00.000Z"
+    },
+    {
+      "file": "087-scores.json",
+      "dueAt": "2026-03-28T04:42:00.000Z"
+    },
+    {
+      "file": "088-scores.json",
+      "dueAt": "2026-03-28T19:00:00.000Z"
+    },
+    {
+      "file": "089-field.json",
+      "dueAt": "2026-03-28T21:30:00.000Z"
+    },
+    {
+      "file": "090-scores.json",
+      "dueAt": "2026-03-28T21:30:00.000Z"
+    },
+    {
+      "file": "091-scores.json",
+      "dueAt": "2026-03-28T23:30:00.000Z"
+    },
+    {
+      "file": "092-field.json",
+      "dueAt": "2026-03-29T02:00:00.000Z"
+    },
+    {
+      "file": "093-scores.json",
+      "dueAt": "2026-03-29T02:00:00.000Z"
+    },
+    {
+      "file": "094-scores.json",
+      "dueAt": "2026-03-29T19:30:00.000Z"
+    },
+    {
+      "file": "095-scores.json",
+      "dueAt": "2026-03-29T21:30:00.000Z"
+    },
+    {
+      "file": "096-field.json",
+      "dueAt": "2026-03-31T01:30:00.000Z"
+    },
+    {
+      "file": "097-scores.json",
+      "dueAt": "2026-03-31T01:30:00.000Z"
+    },
+    {
+      "file": "098-field.json",
+      "dueAt": "2026-03-31T03:50:00.000Z"
+    },
+    {
+      "file": "099-scores.json",
+      "dueAt": "2026-03-31T03:50:00.000Z"
+    },
+    {
+      "file": "100-scores.json",
+      "dueAt": "2026-04-04T01:30:00.000Z"
+    },
+    {
+      "file": "101-field.json",
+      "dueAt": "2026-04-04T04:10:00.000Z"
+    },
+    {
+      "file": "102-scores.json",
+      "dueAt": "2026-04-04T04:10:00.000Z"
+    },
+    {
+      "file": "103-scores.json",
+      "dueAt": "2026-04-05T22:00:00.000Z"
+    }
+  ]
+}

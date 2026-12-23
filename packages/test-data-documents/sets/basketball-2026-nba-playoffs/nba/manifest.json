@@ -1,0 +1,454 @@
+{
+  "provenance": "NBA, 2026: the whole season of basketball-2026-nba-playoffs-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-12-04\",\"gatheredBy\":\"load-sport-data, the 2026 NBA playoffs as played (the New York Knicks beat the San Antonio Spurs 4-1 in the Finals): seeds and each team's regular-season record from Wikipedia's 2026 NBA playoffs page; every game of every series, its tip-off, home side and score, from BALLDONTLIE's postseason games, which agree with Wikipedia's bracket on every series result. A series is one match, its score the games each side won, carrying every Game; Game 1's tip-off is the match's. Ranking is seed order, the better record first in each pair; odds to win are made up. The play-in tournament is not in the file. Box scores (#2031) for the conference finals and the Finals: each player's points, rebounds and assists from ESPN, cross-checked player by player against Basketball-Reference, which agree on every line (ESPN has no box score for the East's Game 3, taken from Basketball-Reference and cross-checked against CBS Sports); each team's points add up to BALLDONTLIE's score of every game. Only a player with a counted stat has a line. Feed ids: each team's and box-score player's BALLDONTLIE id, read from the BALLDONTLIE NBA teams and players endpoints on 2026-12-04 and matched by name; eleven players who have since changed teams were found by name search.\",\"sources\":[{\"name\":\"Wikipedia, 2026 NBA playoffs\",\"url\":\"https://en.wikipedia.org/wiki/2026_NBA_playoffs\"},{\"name\":\"BALLDONTLIE NBA postseason games, 2025-26\",\"url\":\"https://api.balldontlie.io/v1/games?seasons[]=2025&postseason=true\"},{\"name\":\"BALLDONTLIE NBA players\",\"url\":\"https://api.balldontlie.io/v1/players\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 1 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873197\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 1 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605180OKC.html\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 2 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873198\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 2 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605200OKC.html\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 3 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873199\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 3 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605220SAS.html\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 4 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873200\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 4 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605240SAS.html\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 5 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873201\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 5 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605260OKC.html\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 6 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873202\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 6 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605280SAS.html\"},{\"name\":\"ESPN NBA, Western Conference Finals Game 7 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873203\"},{\"name\":\"Basketball-Reference, Western Conference Finals Game 7 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605300OKC.html\"},{\"name\":\"ESPN NBA, Eastern Conference Finals Game 1 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873341\"},{\"name\":\"Basketball-Reference, Eastern Conference Finals Game 1 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605190NYK.html\"},{\"name\":\"ESPN NBA, Eastern Conference Finals Game 2 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873342\"},{\"name\":\"Basketball-Reference, Eastern Conference Finals Game 2 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605210NYK.html\"},{\"name\":\"Basketball-Reference, Eastern Conference Finals Game 3 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605230CLE.html\"},{\"name\":\"ESPN NBA, Eastern Conference Finals Game 4 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401873344\"},{\"name\":\"Basketball-Reference, Eastern Conference Finals Game 4 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202605250CLE.html\"},{\"name\":\"CBS Sports, Eastern Conference Finals Game 3 box score\",\"url\":\"https://www.cbssports.com/nba/gametracker/boxscore/NBA_20260523_NY@CLE/\"},{\"name\":\"Basketball-Reference, Knicks 2025-26 roster and stats\",\"url\":\"https://www.basketball-reference.com/teams/NYK/2026.html\"},{\"name\":\"Basketball-Reference, Cavaliers 2025-26 roster and stats\",\"url\":\"https://www.basketball-reference.com/teams/CLE/2026.html\"},{\"name\":\"Basketball-Reference, Spurs 2025-26 roster and stats\",\"url\":\"https://www.basketball-reference.com/teams/SAS/2026.html\"},{\"name\":\"Basketball-Reference, Thunder 2025-26 roster and stats\",\"url\":\"https://www.basketball-reference.com/teams/OKC/2026.html\"},{\"name\":\"ESPN NBA, Finals Game 1 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859963\"},{\"name\":\"ESPN NBA, Finals Game 2 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859964\"},{\"name\":\"ESPN NBA, Finals Game 3 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859965\"},{\"name\":\"ESPN NBA, Finals Game 4 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859966\"},{\"name\":\"ESPN NBA, Finals Game 5 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401859967\"},{\"name\":\"Basketball-Reference, Finals Game 1 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202606030SAS.html\"},{\"name\":\"Basketball-Reference, Finals Game 2 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202606050SAS.html\"},{\"name\":\"Basketball-Reference, Finals Game 3 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202606080NYK.html\"},{\"name\":\"Basketball-Reference, Finals Game 4 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202606100NYK.html\"},{\"name\":\"Basketball-Reference, Finals Game 5 box score\",\"url\":\"https://www.basketball-reference.com/boxscores/202606130SAS.html\"},{\"name\":\"Basketball-Reference, Knicks 2025-26 roster and stats\",\"url\":\"https://www.basketball-reference.com/teams/NYK/2026.html\"},{\"name\":\"Basketball-Reference, Spurs 2025-26 roster and stats\",\"url\":\"https://www.basketball-reference.com/teams/SAS/2026.html\"}]}",
+  "sportLeagueUrlSegment": "nba",
+  "providerLeague": {
+    "code": "test-nba",
+    "name": "NBA test data",
+    "quietAfterMinutes": 75,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "001-events.json"
+    },
+    {
+      "file": "002-roster.json"
+    },
+    {
+      "file": "003-field.json"
+    },
+    {
+      "file": "004-scores.json",
+      "dueAt": "2026-04-18T19:30:00.000Z"
+    },
+    {
+      "file": "005-scores.json",
+      "dueAt": "2026-04-18T22:00:00.000Z"
+    },
+    {
+      "file": "006-scores.json",
+      "dueAt": "2026-04-19T00:30:00.000Z"
+    },
+    {
+      "file": "007-scores.json",
+      "dueAt": "2026-04-19T03:00:00.000Z"
+    },
+    {
+      "file": "008-scores.json",
+      "dueAt": "2026-04-19T19:30:00.000Z"
+    },
+    {
+      "file": "009-scores.json",
+      "dueAt": "2026-04-19T22:00:00.000Z"
+    },
+    {
+      "file": "010-scores.json",
+      "dueAt": "2026-04-20T01:00:00.000Z"
+    },
+    {
+      "file": "011-scores.json",
+      "dueAt": "2026-04-20T03:30:00.000Z"
+    },
+    {
+      "file": "012-scores.json",
+      "dueAt": "2026-04-21T01:30:00.000Z"
+    },
+    {
+      "file": "013-scores.json",
+      "dueAt": "2026-04-21T02:30:00.000Z"
+    },
+    {
+      "file": "014-scores.json",
+      "dueAt": "2026-04-21T05:00:00.000Z"
+    },
+    {
+      "file": "015-scores.json",
+      "dueAt": "2026-04-22T01:30:00.000Z"
+    },
+    {
+      "file": "016-scores.json",
+      "dueAt": "2026-04-22T02:30:00.000Z"
+    },
+    {
+      "file": "017-scores.json",
+      "dueAt": "2026-04-22T05:00:00.000Z"
+    },
+    {
+      "file": "018-scores.json",
+      "dueAt": "2026-04-23T01:30:00.000Z"
+    },
+    {
+      "file": "019-scores.json",
+      "dueAt": "2026-04-23T04:00:00.000Z"
+    },
+    {
+      "file": "020-scores.json",
+      "dueAt": "2026-04-24T01:30:00.000Z"
+    },
+    {
+      "file": "021-scores.json",
+      "dueAt": "2026-04-24T02:30:00.000Z"
+    },
+    {
+      "file": "022-scores.json",
+      "dueAt": "2026-04-24T04:00:00.000Z"
+    },
+    {
+      "file": "023-scores.json",
+      "dueAt": "2026-04-25T01:30:00.000Z"
+    },
+    {
+      "file": "024-scores.json",
+      "dueAt": "2026-04-25T02:30:00.000Z"
+    },
+    {
+      "file": "025-scores.json",
+      "dueAt": "2026-04-25T05:00:00.000Z"
+    },
+    {
+      "file": "026-scores.json",
+      "dueAt": "2026-04-25T19:30:00.000Z"
+    },
+    {
+      "file": "027-scores.json",
+      "dueAt": "2026-04-25T22:00:00.000Z"
+    },
+    {
+      "file": "028-scores.json",
+      "dueAt": "2026-04-26T00:30:00.000Z"
+    },
+    {
+      "file": "029-scores.json",
+      "dueAt": "2026-04-26T03:00:00.000Z"
+    },
+    {
+      "file": "030-scores.json",
+      "dueAt": "2026-04-26T19:30:00.000Z"
+    },
+    {
+      "file": "031-scores.json",
+      "dueAt": "2026-04-26T22:00:00.000Z"
+    },
+    {
+      "file": "032-scores.json",
+      "dueAt": "2026-04-27T01:30:00.000Z"
+    },
+    {
+      "file": "033-scores.json",
+      "dueAt": "2026-04-27T04:00:00.000Z"
+    },
+    {
+      "file": "034-scores.json",
+      "dueAt": "2026-04-28T02:30:00.000Z"
+    },
+    {
+      "file": "035-scores.json",
+      "dueAt": "2026-04-28T04:00:00.000Z"
+    },
+    {
+      "file": "036-scores.json",
+      "dueAt": "2026-04-28T05:00:00.000Z"
+    },
+    {
+      "file": "037-scores.json",
+      "dueAt": "2026-04-29T01:30:00.000Z"
+    },
+    {
+      "file": "038-scores.json",
+      "dueAt": "2026-04-29T02:30:00.000Z"
+    },
+    {
+      "file": "039-scores.json",
+      "dueAt": "2026-04-29T04:00:00.000Z"
+    },
+    {
+      "file": "040-scores.json",
+      "dueAt": "2026-04-30T01:30:00.000Z"
+    },
+    {
+      "file": "041-scores.json",
+      "dueAt": "2026-04-30T02:00:00.000Z"
+    },
+    {
+      "file": "042-scores.json",
+      "dueAt": "2026-04-30T04:30:00.000Z"
+    },
+    {
+      "file": "043-scores.json",
+      "dueAt": "2026-05-01T01:30:00.000Z"
+    },
+    {
+      "file": "044-scores.json",
+      "dueAt": "2026-05-01T02:30:00.000Z"
+    },
+    {
+      "file": "045-field.json",
+      "dueAt": "2026-05-01T04:00:00.000Z"
+    },
+    {
+      "file": "046-scores.json",
+      "dueAt": "2026-05-01T04:00:00.000Z"
+    },
+    {
+      "file": "047-scores.json",
+      "dueAt": "2026-05-02T01:30:00.000Z"
+    },
+    {
+      "file": "048-scores.json",
+      "dueAt": "2026-05-02T02:00:00.000Z"
+    },
+    {
+      "file": "049-field.json",
+      "dueAt": "2026-05-02T04:00:00.000Z"
+    },
+    {
+      "file": "050-scores.json",
+      "dueAt": "2026-05-02T04:00:00.000Z"
+    },
+    {
+      "file": "051-field.json",
+      "dueAt": "2026-05-03T02:00:00.000Z"
+    },
+    {
+      "file": "052-scores.json",
+      "dueAt": "2026-05-03T02:00:00.000Z"
+    },
+    {
+      "file": "053-scores.json",
+      "dueAt": "2026-05-03T22:00:00.000Z"
+    },
+    {
+      "file": "054-field.json",
+      "dueAt": "2026-05-04T02:00:00.000Z"
+    },
+    {
+      "file": "055-scores.json",
+      "dueAt": "2026-05-04T02:00:00.000Z"
+    },
+    {
+      "file": "056-scores.json",
+      "dueAt": "2026-05-05T02:30:00.000Z"
+    },
+    {
+      "file": "057-scores.json",
+      "dueAt": "2026-05-05T04:00:00.000Z"
+    },
+    {
+      "file": "058-scores.json",
+      "dueAt": "2026-05-06T01:30:00.000Z"
+    },
+    {
+      "file": "059-scores.json",
+      "dueAt": "2026-05-06T03:00:00.000Z"
+    },
+    {
+      "file": "060-scores.json",
+      "dueAt": "2026-05-07T01:30:00.000Z"
+    },
+    {
+      "file": "061-scores.json",
+      "dueAt": "2026-05-07T04:00:00.000Z"
+    },
+    {
+      "file": "062-scores.json",
+      "dueAt": "2026-05-08T01:30:00.000Z"
+    },
+    {
+      "file": "063-scores.json",
+      "dueAt": "2026-05-08T04:00:00.000Z"
+    },
+    {
+      "file": "064-scores.json",
+      "dueAt": "2026-05-09T01:30:00.000Z"
+    },
+    {
+      "file": "065-scores.json",
+      "dueAt": "2026-05-09T04:00:00.000Z"
+    },
+    {
+      "file": "066-scores.json",
+      "dueAt": "2026-05-09T21:30:00.000Z"
+    },
+    {
+      "file": "067-scores.json",
+      "dueAt": "2026-05-10T03:00:00.000Z"
+    },
+    {
+      "file": "068-scores.json",
+      "dueAt": "2026-05-10T22:00:00.000Z"
+    },
+    {
+      "file": "069-scores.json",
+      "dueAt": "2026-05-11T02:00:00.000Z"
+    },
+    {
+      "file": "070-scores.json",
+      "dueAt": "2026-05-12T02:30:00.000Z"
+    },
+    {
+      "file": "071-scores.json",
+      "dueAt": "2026-05-12T05:00:00.000Z"
+    },
+    {
+      "file": "072-scores.json",
+      "dueAt": "2026-05-13T02:30:00.000Z"
+    },
+    {
+      "file": "073-scores.json",
+      "dueAt": "2026-05-14T02:30:00.000Z"
+    },
+    {
+      "file": "074-scores.json",
+      "dueAt": "2026-05-16T01:30:00.000Z"
+    },
+    {
+      "file": "075-field.json",
+      "dueAt": "2026-05-16T04:00:00.000Z"
+    },
+    {
+      "file": "076-scores.json",
+      "dueAt": "2026-05-16T04:00:00.000Z"
+    },
+    {
+      "file": "077-field.json",
+      "dueAt": "2026-05-18T02:30:00.000Z"
+    },
+    {
+      "file": "078-scores.json",
+      "dueAt": "2026-05-18T02:30:00.000Z"
+    },
+    {
+      "file": "079-scores.json",
+      "dueAt": "2026-05-19T03:00:00.000Z"
+    },
+    {
+      "file": "080-box-scores.json",
+      "dueAt": "2026-05-19T03:00:00.000Z"
+    },
+    {
+      "file": "081-scores.json",
+      "dueAt": "2026-05-20T02:30:00.000Z"
+    },
+    {
+      "file": "082-box-scores.json",
+      "dueAt": "2026-05-20T02:30:00.000Z"
+    },
+    {
+      "file": "083-scores.json",
+      "dueAt": "2026-05-21T03:00:00.000Z"
+    },
+    {
+      "file": "084-box-scores.json",
+      "dueAt": "2026-05-21T03:00:00.000Z"
+    },
+    {
+      "file": "085-scores.json",
+      "dueAt": "2026-05-22T02:30:00.000Z"
+    },
+    {
+      "file": "086-box-scores.json",
+      "dueAt": "2026-05-22T02:30:00.000Z"
+    },
+    {
+      "file": "087-scores.json",
+      "dueAt": "2026-05-23T03:00:00.000Z"
+    },
+    {
+      "file": "088-box-scores.json",
+      "dueAt": "2026-05-23T03:00:00.000Z"
+    },
+    {
+      "file": "089-scores.json",
+      "dueAt": "2026-05-24T02:30:00.000Z"
+    },
+    {
+      "file": "090-box-scores.json",
+      "dueAt": "2026-05-24T02:30:00.000Z"
+    },
+    {
+      "file": "091-scores.json",
+      "dueAt": "2026-05-25T02:30:00.000Z"
+    },
+    {
+      "file": "092-box-scores.json",
+      "dueAt": "2026-05-25T02:30:00.000Z"
+    },
+    {
+      "file": "093-scores.json",
+      "dueAt": "2026-05-26T02:30:00.000Z"
+    },
+    {
+      "file": "094-box-scores.json",
+      "dueAt": "2026-05-26T02:30:00.000Z"
+    },
+    {
+      "file": "095-scores.json",
+      "dueAt": "2026-05-27T03:00:00.000Z"
+    },
+    {
+      "file": "096-box-scores.json",
+      "dueAt": "2026-05-27T03:00:00.000Z"
+    },
+    {
+      "file": "097-scores.json",
+      "dueAt": "2026-05-29T03:00:00.000Z"
+    },
+    {
+      "file": "098-box-scores.json",
+      "dueAt": "2026-05-29T03:00:00.000Z"
+    },
+    {
+      "file": "099-field.json",
+      "dueAt": "2026-05-31T02:30:00.000Z"
+    },
+    {
+      "file": "100-scores.json",
+      "dueAt": "2026-05-31T02:30:00.000Z"
+    },
+    {
+      "file": "101-box-scores.json",
+      "dueAt": "2026-05-31T02:30:00.000Z"
+    },
+    {
+      "file": "102-scores.json",
+      "dueAt": "2026-06-04T03:00:00.000Z"
+    },
+    {
+      "file": "103-box-scores.json",
+      "dueAt": "2026-06-04T03:00:00.000Z"
+    },
+    {
+      "file": "104-scores.json",
+      "dueAt": "2026-06-06T03:00:00.000Z"
+    },
+    {
+      "file": "105-box-scores.json",
+      "dueAt": "2026-06-06T03:00:00.000Z"
+    },
+    {
+      "file": "106-scores.json",
+      "dueAt": "2026-06-09T03:00:00.000Z"
+    },
+    {
+      "file": "107-box-scores.json",
+      "dueAt": "2026-06-09T03:00:00.000Z"
+    },
+    {
+      "file": "108-scores.json",
+      "dueAt": "2026-06-11T03:00:00.000Z"
+    },
+    {
+      "file": "109-box-scores.json",
+      "dueAt": "2026-06-11T03:00:00.000Z"
+    },
+    {
+      "file": "110-scores.json",
+      "dueAt": "2026-06-14T03:00:00.000Z"
+    },
+    {
+      "file": "111-box-scores.json",
+      "dueAt": "2026-06-14T03:00:00.000Z"
+    }
+  ]
+}
