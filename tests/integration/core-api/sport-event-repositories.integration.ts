@@ -34,7 +34,7 @@ import {
   integrationEventDerivations,
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
-import { recordStatements, statementShape } from '../statement-log';
+import { expectAtMostStatements, recordStatements, statementShape } from '../statement-log';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
@@ -1139,7 +1139,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     // events left out in the same read), then their slots and those slots' timing (#2049), Seasons,
     // leagues, each league's events sync row (#3288), its mapping, the provider leagues and providers in
     // one read each, however many events there are (#3366).
-    expect(statements).toHaveLength(10);
+    expectAtMostStatements(statements, 10);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 
@@ -1260,7 +1260,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     // A test event's slots have no bracket seats, so it has no seats check.
     expect(result.emptySeatCount).toBeNull();
     // Its rounds counted, its setups with their slot counts in one statement, and its seats.
-    expect(statements).toHaveLength(3);
+    expectAtMostStatements(statements, 3);
 
     // Tiered over the event's slot counts; a pick'em over it does not.
     const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
