@@ -711,6 +711,11 @@ export interface SportEventRoundRepository {
    * grouped reads however many rounds and results. A round with nothing recorded is absent.
    */
   findResultFacts(sportEventId: string): Promise<Map<string, RoundResultFacts>>;
+  /**
+   * How many of each event's rounds are called off (#3679, `isRoundOfMatchesCalledOff`), in one
+   * statement however many events: an event with none is absent.
+   */
+  countCalledOffRounds(sportEventIds: readonly string[]): Promise<Map<string, number>>;
 }
 
 /** undefined leaves a field alone; null clears it. */
