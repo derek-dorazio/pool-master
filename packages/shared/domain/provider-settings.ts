@@ -142,18 +142,20 @@ export type ProviderLeagueSettingsCreate = Pick<ProviderLeagueSettings, 'code' |
 export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations' | 'isEnabled'>>;
 
 /** A provider row made while the API runs (#3282): one the API never calls, with no league yet. */
-export type ProviderSettingsCreate = Pick<ProviderSettings, 'code' | 'name' | 'syncStart' | 'namesOurKeys'>;
+export type ProviderSettingsCreate = Pick<ProviderSettings, 'code' | 'name' | 'syncStart' | 'namesOurKeys' | 'hasPlayerStats'>;
 
 /**
  * The test data provider's row (#3282): made-up documents loaded to try the product out. Never
  * called, synced when a document is loaded, and naming a league's definitions by our own keys.
- * Made through the API only where the environment allows test data.
+ * Made through the API only where the environment allows test data. Its plan has player stats:
+ * a set states box scores as its real feed does, in BOX_SCORES documents (#3290).
  */
 export const TEST_DATA_PROVIDER: ProviderSettingsCreate = {
   code: ProviderCode.TEST_DATA,
   name: 'Test data',
   syncStart: ProviderSyncStart.ON_LOAD,
   namesOurKeys: true,
+  hasPlayerStats: true,
 };
 
 /** Whether the provider is the one of made-up test documents (#3282), which only an environment that allows test data may load. */
