@@ -558,7 +558,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     it('raises a series finding on the match the writer found its Games do not fit, with its decided Games, and resolves those of the series it found fitting (#3656)', async () => {
       const findings = recordingFindings();
 
-      await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings,
+      await publish(result, SCOPE, { now: () => new Date(), findings,
         ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
         domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
         scoringFamilyForEvent: () => familyWriting(async () => ({ ...persisted, seriesFindings: [{ sportEventRoundMatchId: 'match-1', decidedGames: 8 }], fitSeriesMatchIds: ['match-2'] })),
