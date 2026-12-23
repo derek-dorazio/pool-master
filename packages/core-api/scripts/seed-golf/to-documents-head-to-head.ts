@@ -125,8 +125,15 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
     startsAt: new Date(match.scheduledAt).toISOString(),
     homeTeam: teamOn(home),
     awayTeam: teamOn(3 - home),
-    ...(homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore) } }),
+    ...(homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore), ...shootoutOf(match, home) } }),
   }];
+}
+
+/** A level match's shoot-out, where the file gives one: each side's shoot-out score, home first. */
+function shootoutOf(match: SportDataMatch, home: number) {
+  const shootout = (side: number) => match.result?.sides.find((each) => each.sideNumber === side)?.shootoutScore;
+  const [homeShootout, awayShootout] = [shootout(home), shootout(3 - home)];
+  return homeShootout === undefined || awayShootout === undefined ? {} : { shootout: { home: homeShootout, away: awayShootout } };
 }
 
 /** The file gives each side's score at the end of each period but the last; a feed states each period's own points. */

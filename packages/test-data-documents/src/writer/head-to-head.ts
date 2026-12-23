@@ -39,6 +39,8 @@ export type HeadToHeadFinal = {
   readonly awayScore: number;
   /** Each regular period's points, home and away, in order, where the description has them. */
   readonly periods?: readonly { readonly home: number; readonly away: number }[];
+  /** A game level after extra time and settled by a shoot-out: each team's shoot-out score, apart from the score. */
+  readonly shootout?: { readonly home: number; readonly away: number };
 };
 
 export type HeadToHeadGame = {
@@ -278,6 +280,7 @@ function scoresDocument(source: DocumentSource, event: HeadToHeadEvent, games: r
           state: ProviderGameState.FINAL,
           homeScore: final.homeScore,
           awayScore: final.awayScore,
+          ...(final.shootout !== undefined && { homeShootoutScore: final.shootout.home, awayShootoutScore: final.shootout.away }),
           ...(final.periods !== undefined && {
             periodScores: final.periods.map((period, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, home: period.home, away: period.away })),
           }),
