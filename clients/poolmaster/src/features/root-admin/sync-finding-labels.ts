@@ -1,4 +1,4 @@
-import { eventNameLabel, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { displayString, eventNameLabel, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/contract';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
@@ -21,10 +21,12 @@ export const SYNC_FINDING_STATUS_TONES: Record<ProviderSyncFindingStatus, Status
 /**
  * What the finding is about, after its sport league: the feed's value with its name when it sent
  * one ("Scottie Scheffler (2081)"), else the feed's place ("Postseason · 5"), else our own team ("Kansas City Chiefs"), else our own slot
- * with its event ("Week 5 · NFL 2026"), else its event, else its Provider; null when none.
+ * with its event ("Week 5 · NFL 2026"), else a series match with the Games the feed gives a winner
+ * and its event ("Round 2, match 1, best of 7: 5 games won · NBA Playoffs"), else its event, else
+ * its Provider; null when none.
  */
 export function syncFindingSubject(
-  finding: Pick<ProviderSyncFindingDto, 'providerValue' | 'providerValueName' | 'providerSeasonPlace' | 'participant' | 'seasonSlot' | 'sportEvent' | 'provider'>,
+  finding: Pick<ProviderSyncFindingDto, 'providerValue' | 'providerValueName' | 'providerSeasonPlace' | 'participant' | 'seasonSlot' | 'seriesMatch' | 'reasonCount' | 'sportEvent' | 'provider'>,
 ): string | null {
   if (finding.providerValue !== null) {
     return finding.providerValueName === null ? finding.providerValue : `${finding.providerValueName} (${finding.providerValue})`;
@@ -37,6 +39,13 @@ export function syncFindingSubject(
   if (finding.seasonSlot !== null) {
     const slot = slotLabel(finding.seasonSlot);
     return finding.sportEvent === null ? slot : `${slot} · ${eventNameLabel(finding.sportEvent)}`;
+  }
+  if (finding.seriesMatch !== null) {
+    const { roundNumber, matchNumber, seriesGames } = finding.seriesMatch;
+    const series = finding.reasonCount === null
+      ? displayString('word.seriesMatch', { round: roundNumber, match: matchNumber, games: seriesGames })
+      : displayString('word.seriesMatchGamesWon', { round: roundNumber, match: matchNumber, games: seriesGames, won: finding.reasonCount });
+    return finding.sportEvent === null ? series : `${series} · ${eventNameLabel(finding.sportEvent)}`;
   }
   return (finding.sportEvent === null ? null : eventNameLabel(finding.sportEvent)) ?? finding.provider?.name ?? null;
 }
