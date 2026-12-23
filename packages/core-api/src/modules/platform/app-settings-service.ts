@@ -15,6 +15,7 @@ import type { PlatformRuntimeConfig } from '@poolmaster/shared/domain';
 import type { SettingsEnvironment, SettingsGroup } from './settings-group';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ApiErrorCode } from '@poolmaster/contract';
+import { afterCommit } from '../../core/unit-of-work';
 
 export const SETTINGS_REFRESH_INTERVAL_MS = 30_000;
 
@@ -78,6 +79,12 @@ interface GroupEntry {
   state: SettingsState<unknown>;
   /** The `updatedAt` of the invalid stored row last logged, so a bad row is logged once, not every refresh. */
   invalidRowLoggedFor: number | null;
+  /**
+   * When this task last put a row in place itself (a save, or the row that won a conflict), by
+   * `AppSettingsService.reads`: a refresh whose read began before it holds an older row and leaves
+   * this group alone (#3646).
+   */
+  setAtRead: number;
 }
 
 /** The one owner of every settings group; read settings here, never from env or a copy. */
@@ -88,6 +95,8 @@ export class AppSettingsService {
   private readonly refreshIntervalMs: number;
   private timer: NodeJS.Timeout | null = null;
   private loaded = false;
+  /** Counts the reads and saves this task makes, in order, so a refresh can tell it began before a save. */
+  private reads = 0;
 
   constructor(options: AppSettingsServiceOptions) {
     this.repository = options.repository;
@@ -103,6 +112,7 @@ export class AppSettingsService {
         group,
         state: { value: defaults, defaults, source: 'defaults', updatedAt: null, updatedById: null },
         invalidRowLoggedFor: null,
+        setAtRead: 0,
       });
     }
   }
@@ -138,12 +148,26 @@ export class AppSettingsService {
 
   /** The first load, before the server reports ready. A database failure here fails startup. */
   async load(): Promise<void> {
-    this.applyRows(await this.repository.findAll());
+    const readAt = ++this.reads;
+    this.applyRows(await this.repository.findAll(), readAt);
     this.loaded = true;
+  }
+
+  /**
+   * Re-reads every group in one query, for a reader that must see what is stored now rather than
+   * what this task last refreshed: the root admin's settings page, whose `updatedAt` a save then
+   * checks against the stored row (#3646). Another task's save reaches this cache only at its next
+   * refresh, up to 30 seconds later, so a page read from the cache could not be saved until then. A
+   * failure throws.
+   */
+  async reloadStored(): Promise<void> {
+    const readAt = ++this.reads;
+    this.applyRows(await this.repository.findAll(), readAt);
   }
 
   /** Re-reads every group in one query. A failure keeps the last good values and is logged. */
   async refresh(): Promise<void> {
+    const readAt = ++this.reads;
     let rows: PlatformRuntimeConfig[];
     try {
       rows = await this.repository.findAll();
@@ -154,7 +178,7 @@ export class AppSettingsService {
       }, 'Settings refresh failed; keeping the last loaded values');
       return;
     }
-    this.applyRows(rows);
+    this.applyRows(rows, readAt);
   }
 
   /** Starts the background refresh. The timer never keeps the process alive on its own. */
@@ -177,7 +201,9 @@ export class AppSettingsService {
 
   /**
    * Validates and stores a whole payload, recording the change in the history in the same
-   * transaction. The saving task sees the new value at once; the others at their next refresh.
+   * transaction. The saving task holds the new value once the transaction commits, and never if it
+   * rolls back; the others see it at their next refresh. A refresh that read before the save keeps
+   * its older rows off this group (#3646).
    */
   async save<T>(group: SettingsGroup<T>, value: T, options: SaveSettingsOptions): Promise<SettingsState<T>> {
     const entry = this.entry(group);
@@ -207,7 +233,7 @@ export class AppSettingsService {
     });
     if (result.status === 'conflict') {
       // The conflict carries the stored row that won, so this task is current again at once.
-      this.applyRow(entry, result.current);
+      this.setRow(entry, result.current);
       this.logger?.info({
         action: 'appSettings.save.conflict',
         data: { key: group.key },
@@ -215,13 +241,14 @@ export class AppSettingsService {
       throw new SettingsConflictError(group.key);
     }
 
-    this.applyRow(entry, result.config);
+    const saved = result.config;
+    afterCommit(() => this.setRow(entry, saved));
     followUps?.queued();
     this.logger?.info({
       action: 'appSettings.save.success',
       data: { key: group.key },
     }, 'Saved settings group');
-    return this.getState(group);
+    return this.stateOf(entry, saved) as SettingsState<T>;
   }
 
   /**
@@ -254,52 +281,49 @@ export class AppSettingsService {
     return entry;
   }
 
-  private applyRows(rows: readonly PlatformRuntimeConfig[]): void {
+  /** Rows read at `readAt`, put in place for each group this task has not set itself since. */
+  private applyRows(rows: readonly PlatformRuntimeConfig[], readAt: number): void {
     const byKey = new Map(rows.map((row) => [row.configKey, row]));
     for (const entry of this.entries.values()) {
+      if (entry.setAtRead > readAt) continue;
       this.applyRow(entry, byKey.get(entry.group.key) ?? null);
     }
   }
 
+  /** A row this task put in place itself, newer than any read already under way. */
+  private setRow(entry: GroupEntry, row: PlatformRuntimeConfig | null): void {
+    entry.setAtRead = ++this.reads;
+    this.applyRow(entry, row);
+  }
+
   private applyRow(entry: GroupEntry, row: PlatformRuntimeConfig | null): void {
     const previous = entry.state.value;
-    const { defaults } = entry.state;
-
-    if (!row) {
-      entry.state = { value: defaults, defaults, source: 'defaults', updatedAt: null, updatedById: null };
-    } else {
-      const parsed = parseStored(entry.group, defaults, row.configJson);
-      if (parsed.success) {
-        entry.state = {
-          value: parsed.data,
-          defaults,
-          source: 'stored',
-          updatedAt: row.updatedAt,
-          updatedById: row.updatedById,
-        };
-        entry.invalidRowLoggedFor = null;
-      } else {
-        if (entry.invalidRowLoggedFor !== row.updatedAt.getTime()) {
-          entry.invalidRowLoggedFor = row.updatedAt.getTime();
-          this.logger?.error({
-            action: 'appSettings.load.invalidStoredValue',
-            data: { key: entry.group.key },
-            issues: parsed.issues,
-          }, 'Stored settings value is invalid; using the defaults until an admin saves a valid one');
-        }
-        entry.state = {
-          value: defaults,
-          defaults,
-          source: 'defaults',
-          updatedAt: row.updatedAt,
-          updatedById: row.updatedById,
-        };
-      }
-    }
-
+    entry.state = this.stateOf(entry, row);
     if (this.loaded && JSON.stringify(previous) !== JSON.stringify(entry.state.value)) {
       this.notifyChange(entry, previous);
     }
+  }
+
+  /** The state `row` gives the group: its defaults when nothing is stored or the row no longer validates. */
+  private stateOf(entry: GroupEntry, row: PlatformRuntimeConfig | null): SettingsState<unknown> {
+    const { defaults } = entry.state;
+    if (!row) {
+      return { value: defaults, defaults, source: 'defaults', updatedAt: null, updatedById: null };
+    }
+    const parsed = parseStored(entry.group, defaults, row.configJson);
+    if (parsed.success) {
+      entry.invalidRowLoggedFor = null;
+      return { value: parsed.data, defaults, source: 'stored', updatedAt: row.updatedAt, updatedById: row.updatedById };
+    }
+    if (entry.invalidRowLoggedFor !== row.updatedAt.getTime()) {
+      entry.invalidRowLoggedFor = row.updatedAt.getTime();
+      this.logger?.error({
+        action: 'appSettings.load.invalidStoredValue',
+        data: { key: entry.group.key },
+        issues: parsed.issues,
+      }, 'Stored settings value is invalid; using the defaults until an admin saves a valid one');
+    }
+    return { value: defaults, defaults, source: 'defaults', updatedAt: row.updatedAt, updatedById: row.updatedById };
   }
 
   private notifyChange(entry: GroupEntry, previous: unknown): void {

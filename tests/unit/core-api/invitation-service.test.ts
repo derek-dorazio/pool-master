@@ -755,7 +755,10 @@ describe('InvitationService', () => {
       expect(membershipRepo.create).toHaveBeenCalledTimes(1);
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
       expect(squadMembershipRepo.create).toHaveBeenCalledTimes(1);
-      expect(membershipRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: LeagueRole.MEMBER, userId: 'new-user' }), [expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'new-user' } })]);
+      expect(membershipRepo.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: LeagueRole.MEMBER, userId: 'new-user' }), [
+        expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'new-user' } }),
+        expect.objectContaining({ type: 'LEAGUE_JOIN_SUCCESS_EMAIL', payload: { leagueInvitationId: invitation.id, userId: 'new-user' } }),
+      ]);
       expect(invitationRepo.recordUse).toHaveBeenCalled();
     });
 
@@ -875,7 +878,7 @@ describe('InvitationService', () => {
       expect(membershipRepo.create).not.toHaveBeenCalled();
     });
 
-    it('pool-master-d9x sends join success email after membership acceptance', async () => {
+    it('sends the joiner the welcome naming their league code, team and league home when the join\'s welcome job runs', async () => {
       const invitation = buildInvitation({
         id: 'invite-1',
         leagueId: 'league-1',
@@ -886,7 +889,9 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const membershipRepo = createMockMembershipRepo();
+      const membershipRepo = createMockMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ leagueId: 'league-1', userId: 'new-user', status: LeagueMembershipStatus.ACTIVE })),
+      });
       const mailDelivery = {
         providerName: 'smtp' as const,
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
@@ -910,7 +915,7 @@ describe('InvitationService', () => {
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
 
-      await service.acceptInvitation('valid-code', 'new-user');
+      await expect(service.sendJoinWelcome('invite-1', 'new-user')).resolves.toEqual({ changedCount: 1, result: { welcomes: 1 } });
 
       await deliverQueuedEmail();
       expect(mailDelivery.send).toHaveBeenCalledTimes(1);
@@ -965,7 +970,7 @@ describe('InvitationService', () => {
       expect(mailDelivery.send).not.toHaveBeenCalled();
     });
 
-    it('pool-master-d9x keeps accepted membership when success email delivery fails', async () => {
+    it('commits the join with no welcome written inside it, leaving the welcome to the job queued with the membership', async () => {
       const invitation = buildInvitation({
         id: 'invite-1',
         leagueId: 'league-1',
@@ -976,7 +981,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo();
       const mailDelivery = {
         providerName: 'smtp' as const,
-        send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
+        send: jest.fn(),
       };
       const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
@@ -994,9 +999,11 @@ describe('InvitationService', () => {
       await expect(service.acceptInvitation('valid-code', 'new-user')).resolves.toEqual(
         expect.objectContaining({ id: 'new-membership-id' }),
       );
-      expect(membershipRepo.create).toHaveBeenCalledTimes(1);
+      expect(membershipRepo.create).toHaveBeenCalledWith(expect.anything(), expect.arrayContaining([
+        expect.objectContaining({ type: 'LEAGUE_JOIN_SUCCESS_EMAIL', payload: { leagueInvitationId: 'invite-1', userId: 'new-user' } }),
+      ]));
       await deliverQueuedEmail();
-      expect(mailDelivery.send).toHaveBeenCalledTimes(1);
+      expect(mailDelivery.send).not.toHaveBeenCalled();
     });
 
     it('reactivates an inactive membership on valid invitation', async () => {
@@ -1057,7 +1064,10 @@ describe('InvitationService', () => {
       await service.acceptInvitation('valid-code', 'returning-user');
 
       expect(membershipRepo.create).not.toHaveBeenCalled();
-      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership, expect.any(Date), [expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'returning-user' } })]);
+      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership, expect.any(Date), [
+        expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'returning-user' } }),
+        expect.objectContaining({ type: 'LEAGUE_JOIN_SUCCESS_EMAIL', payload: { leagueInvitationId: invitation.id, userId: 'returning-user' } }),
+      ]);
       expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'inactive-squad-membership-id' }), expect.any(Date));
     });
 

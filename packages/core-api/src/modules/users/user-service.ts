@@ -240,7 +240,7 @@ export class UserService {
       action: 'userService.changePassword.success',
       data: { userId: targetUserId },
     }, 'Changed own password');
-    // After the commit, so a send failure can never undo the change (#848).
+    // In the change's unit of work; it is sent after the commit, so a delivery failure never undoes the change (#848, #3646).
     await this.passwordChanged.notify(targetUserId, changedAt);
   }
 

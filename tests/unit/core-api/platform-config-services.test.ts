@@ -127,6 +127,30 @@ describe('AppSettingsService', () => {
     expect(reader.get(group).limit).toBe(7);
   });
 
+  it('keeps a value this task saved when a refresh that read before the save lands after it, so the next save checks against the saved version', async () => {
+    const repository = inMemoryRuntimeConfigs();
+    const group = sampleGroup();
+    const settings = settingsFor(repository, asGroups(group));
+    await settings.load();
+    const first = await settings.save(group, { enabled: true, limit: 6, label: null }, { changedById: 'admin-1' });
+    // A refresh whose read returns the rows as they stood before the next save, then lands after it.
+    const before = await repository.findAll();
+    let land: () => void = () => undefined;
+    const read = new Promise<void>((resolve) => { land = resolve; });
+    const findAll = jest.spyOn(repository, 'findAll').mockImplementationOnce(async () => { await read; return before; });
+
+    const refreshing = settings.refresh();
+    const saved = await settings.save(group, { enabled: true, limit: 7, label: null }, { changedById: 'admin-1', expectedUpdatedAt: first.updatedAt });
+    land();
+    await refreshing;
+    findAll.mockRestore();
+
+    expect(settings.get(group).limit).toBe(7);
+    expect(settings.getState(group).updatedAt).toEqual(saved.updatedAt);
+    await expect(settings.save(group, { enabled: true, limit: 8, label: null }, { changedById: 'admin-1', expectedUpdatedAt: settings.getState(group).updatedAt }))
+      .resolves.toEqual(expect.objectContaining({ value: { enabled: true, limit: 8, label: null } }));
+  });
+
   it('keeps the last loaded values and warns when a refresh cannot reach the database', async () => {
     const repository = inMemoryRuntimeConfigs();
     repository.put('SAMPLE_CONFIG', { enabled: false, limit: 3, label: null });

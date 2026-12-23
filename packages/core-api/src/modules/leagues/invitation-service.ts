@@ -49,7 +49,7 @@ import {
 } from '../email';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { errorMessage } from '../../core/error-message';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import {
   acceptRefusalOf,
   daysAfter,
@@ -550,7 +550,7 @@ export class InvitationService {
     // and the use is counted by the database, so a failed team step counts nothing and a link's
     // last use goes to one taker. The welcome email is queued in it too, so none is sent for a join
     // that rolled back; the commissioners' joined notice is a job the membership write queues (#3446).
-    const followUps = await this.deps.domainEvents.collectEach([{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId: invitation.leagueId, userId }], (event) => event.userId);
+    const followUps = await this.deps.domainEvents.collectEach([{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId: invitation.leagueId, userId, leagueInvitationId: invitation.id }], (event) => event.userId);
     // The league's row lock first, then the membership read behind it (#2948): of two joins of
     // one person sent at once (a link twice, or a link and a co-owner invitation, which takes
     // the same lock), the second waits here and finds them a member, as a join sent again
@@ -617,12 +617,8 @@ export class InvitationService {
         ...(changesIcon ? { iconKey: team.iconKey } : {}),
       });
     }
+    // The joiner's welcome email is its own job, queued with the membership (#3646).
     followUps.queued();
-    await this.deliverLeagueJoinSuccessEmail({
-      invitationId: invitation.id,
-      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      userId,
-    });
     this.logger?.info({
       action: 'leagueInvitation.accept.success',
       data: {
@@ -637,79 +633,47 @@ export class InvitationService {
     return membership;
   }
 
-  private async deliverLeagueJoinSuccessEmail(input: {
-    invitationId: string;
-    league: EmailLeague;
-    userId: string;
-  }): Promise<void> {
-    const [recipient, teamName, openContests] = await Promise.all([
-      this.resolveRecipientUser(input.userId),
-      this.resolveUserTeamName(input.league.id, input.userId),
-      this.resolveOpenContests(input.invitationId, input.league),
-    ]);
-    if (!recipient) {
-      this.logger?.warn({
-        action: 'leagueInvitation.joinSuccessEmail.recipientMissing',
-        data: {
-          invitationId: input.invitationId,
-          leagueId: input.league.id,
-          userId: input.userId,
-        },
-      }, 'Skipped league join success email because recipient user was not found');
-      return;
-    }
-    const templateKey = 'LEAGUE_JOIN_SUCCESS';
-    try {
-      await this.deps.email.send(templateKey, {
-        to: recipient.to,
-        about: { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: input.invitationId },
-        league: input.league,
-        refs: { invitationId: input.invitationId },
-        data: {
-          userName: recipient.name,
-          leagueName: input.league.name,
-          leagueCode: input.league.leagueCode,
-          teamName,
-          leagueHomeUrl: buildLeagueHomeUrl(this.appBaseUrl, input.league.leagueCode),
-          openContests,
-        },
-      });
-      this.logger?.info({
-        action: 'leagueInvitation.joinSuccessEmail.success',
-        data: {
-          invitationId: input.invitationId,
-          leagueId: input.league.id,
-          templateKey,
-        },
-      }, 'Queued league join success email');
-    } catch (err) {
-      this.logger?.error({
-        action: 'leagueInvitation.joinSuccessEmail.failure',
-        data: {
-          invitationId: input.invitationId,
-          leagueId: input.league.id,
-          templateKey,
-          error: errorMessage(err),
-        },
-      }, 'Failed to queue league join success email');
-    }
-  }
-
   /**
-   * The league's open contests for the welcome email, linked. The member has already joined, so a
-   * failed lookup is logged and the welcome goes without them rather than failing the join.
+   * The LEAGUE_JOIN_SUCCESS_EMAIL job (#3646): the joiner's welcome email, with the league's open
+   * contests linked. The join queued the job in its own transaction, so the member has joined; a
+   * failure throws, failing this job alone, and the runner tries it again. An invitation, league or
+   * account gone, a league closed, or a joiner no longer an active member sends nothing; a welcome
+   * already recorded is not queued again (its subject is the invitation and the recipient).
    */
-  private async resolveOpenContests(invitationId: string, league: EmailLeague): Promise<Array<{ name: string; url: string }>> {
-    try {
-      return (await this.deps.contests.findOpenByLeague(league.id))
-        .map((contest) => ({ name: contest.name, url: buildContestUrl(this.appBaseUrl, league.leagueCode, contest.id) }));
-    } catch (err) {
-      this.logger?.error({
-        action: 'leagueInvitation.joinSuccessEmail.openContestsFailed',
-        data: { invitationId, leagueId: league.id, error: errorMessage(err) },
-      }, 'Failed to look up open contests for the league join success email; sending it without them');
-      return [];
-    }
+  async sendJoinWelcome(invitationId: string, userId: string): Promise<BackgroundJobAnswer> {
+    const invitation = await this.deps.invitations.findById(invitationId);
+    if (!invitation) return DISCARD_BACKGROUND_JOB;
+    const [league, membership, recipient] = await Promise.all([
+      this.deps.leagues.findById(invitation.leagueId),
+      this.deps.memberships.findByLeagueAndUser(invitation.leagueId, userId),
+      this.resolveRecipientUser(userId),
+    ]);
+    if (!league || !isActiveLeague(league) || membership?.status !== LeagueMembershipStatus.ACTIVE || !recipient) return DISCARD_BACKGROUND_JOB;
+    const emailLeague: EmailLeague = { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan };
+    const [teamName, openContests] = await Promise.all([
+      this.resolveUserTeamName(league.id, userId),
+      this.deps.contests.findOpenByLeague(league.id),
+    ]);
+    const templateKey = 'LEAGUE_JOIN_SUCCESS';
+    await this.deps.email.send(templateKey, {
+      to: recipient.to,
+      about: { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: invitation.id },
+      league: emailLeague,
+      refs: { invitationId: invitation.id },
+      data: {
+        userName: recipient.name,
+        leagueName: league.name,
+        leagueCode: league.leagueCode,
+        teamName,
+        leagueHomeUrl: buildLeagueHomeUrl(this.appBaseUrl, league.leagueCode),
+        openContests: openContests.map((contest) => ({ name: contest.name, url: buildContestUrl(this.appBaseUrl, league.leagueCode, contest.id) })),
+      },
+    });
+    this.logger?.info({
+      action: 'leagueInvitation.joinSuccessEmail.success',
+      data: { invitationId: invitation.id, leagueId: league.id, templateKey },
+    }, 'Queued league join success email');
+    return { changedCount: 1, result: { welcomes: 1 } };
   }
 
   private async resolveRecipientUser(

@@ -978,7 +978,7 @@ async function saveSettings<T>(group: SettingsGroup<T>) {
 }
 
 describe('fixed-length root admin lists cost the same statements every time', () => {
-  it('GET the settings groups: one row per group, with the admins who saved them read in one query', async () => {
+  it('GET the settings groups: one row per group, read from the stored rows, with the admins who saved them read in one query', async () => {
     await saveSettings(PLAN_SETTINGS);
     await saveSettings(BILLING_SETTINGS);
     const rootAdmin = await createTestUser({ isRootAdmin: true });
@@ -992,11 +992,12 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         expect(groups.filter((group) => group.updatedBy !== null)).toHaveLength(2);
         return groups.length;
       },
-      statements: 1,
+      // The stored rows, read fresh so another task's save shows (#3657), then the admins who saved them.
+      statements: 2,
     });
   });
 
-  it('GET one settings group: its value, with the admin who saved it read in one query', async () => {
+  it('GET one settings group: its value read from the stored rows, with the admin who saved it read in one query', async () => {
     await saveSettings(PLAN_SETTINGS);
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await expectFixedQueries({
@@ -1009,7 +1010,8 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         if (group.key !== 'PLAN_CONFIG') throw new Error(`Read ${group.key} instead of the plan settings.`);
         return Object.keys(group.value.caps).length;
       },
-      statements: 1,
+      // The stored rows, read fresh so another task's save shows (#3657), then the admins who saved them.
+      statements: 2,
     });
   });
 

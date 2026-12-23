@@ -55,6 +55,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: false,
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: false,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
