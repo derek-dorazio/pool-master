@@ -9,7 +9,7 @@ import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderSyncKind, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncKind, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -47,6 +47,9 @@ import { BracketSeatService } from '../../../packages/core-api/src/modules/event
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
+import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
+import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
+import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
@@ -202,6 +205,12 @@ function fakes() {
     seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
     gameStatusEntries: { enter: fn({ matches: [], entry: null }) },
     golfRoundEntries: { enter: fn(null) },
+    raceResultEntries: { enter: fn(null) },
+    boxScoreStatEntries: { enter: fn({ entry: null, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
+    placeEntries: {
+      offer: fn({ place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: null }),
+      enter: fn({ place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' }),
+    },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -209,6 +218,7 @@ function fakes() {
       loadBracket: fn({ matches: [], kept: [] }),
       loadTestBracket: fn({ matches: [], kept: [] }),
       updateMatch: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
+      setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn([]),
     },
@@ -243,6 +253,9 @@ function fakes() {
     seasonSlotStarts: stubInstance(SeasonSlotStartService, services.seasonSlotStarts),
     gameStatusEntries: stubInstance(GameStatusEntry, services.gameStatusEntries),
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
+    raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),
+    boxScoreStatEntries: stubInstance(BoxScoreStatEntry, services.boxScoreStatEntries),
+    placeEntries: stubInstance(FieldRowPlaceEntry, services.placeEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),
@@ -608,6 +621,33 @@ describe('results', () => {
     expect(services.field.getEventParticipant).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
     expect(reply.body).toMatchObject({ participant: { id: 'sep-1' }, entry: null });
   });
+
+  it('enters one player\'s box score stats as the root admin\'s own entry with its note, and answers the player\'s line', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.enterGamePlayerStats, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, body: { stats: [{ stat: SportStat.POINTS, value: 31 }], note: 'Official scorer changed a basket.' }, authUser: admin }));
+
+    expect(services.boxScoreStatEntries.enter).toHaveBeenCalledWith({ sportEventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, [{ stat: SportStat.POINTS, value: 31 }], { userId: admin.userId, note: 'Official scorer changed a basket.' });
+    expect(reply.body).toEqual({ participantId: 'player-1', gameId: 'game-1', stats: [{ stat: SportStat.POINTS, value: 31 }], entry: null });
+  });
+
+  it('answers what a field row\'s place entry offers, naming the row', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.getEventParticipantPlace, stubRequest({ params: { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' }, authUser: admin }));
+
+    expect(services.placeEntries.offer).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
+    expect(reply.body).toEqual({ sportEventParticipantId: 'sep-1', place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: null });
+  });
+
+  it('enters a field row\'s place as the root admin\'s own entry with its note, and answers the place and its override', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.enterEventParticipantPlace, stubRequest({ params: { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' }, body: { position: 2, tied: false, note: 'The playoff was won at the second hole.' }, authUser: admin }));
+
+    expect(services.placeEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'sep-1', { position: 2, tied: false }, { userId: admin.userId, note: 'The playoff was won at the second hole.' });
+    expect(reply.body).toEqual({ sportEventParticipantId: 'sep-1', place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' });
+  });
 });
 
 describe('bracket', () => {
@@ -637,6 +677,18 @@ describe('bracket', () => {
       [EVENT_ID, place, { isNeutralSite: true }],
     ]);
     expect(edited.body).toMatchObject({ match: { id: 'm1', scheduledDate: null } });
+  });
+
+  it('sets a game\'s spread through its own writer on any event, asking no test-event check and no note, and answers the match', async () => {
+    const { services, handlers } = fakes();
+
+    const set = await callHandler(handlers.setMatchSpread, stubRequest({ params: matchParams, body: { spread: -3.5 }, authUser: admin }));
+    await callHandler(handlers.setMatchSpread, stubRequest({ params: matchParams, body: { spread: null }, authUser: admin }));
+
+    expect(services.bracket.setSpread.mock.calls).toEqual([[EVENT_ID, place, -3.5], [EVENT_ID, place, null]]);
+    expect(services.sportEvents.requireTestDataSource).not.toHaveBeenCalled();
+    expect(services.sportEvents.requireTestEvent).not.toHaveBeenCalled();
+    expect(set.body).toMatchObject({ match: { id: 'm1' } });
   });
 
   it('records a result, saves a side\'s line and enters a game\'s status, each answering with the bracket and the line and status with what the entry reached', async () => {

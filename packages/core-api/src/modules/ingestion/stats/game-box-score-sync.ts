@@ -28,7 +28,9 @@ export interface GameBoxScoreSyncOptions {
   stats: GamePlayerStatRepository;
   /** The event's lock, taken by the write before it reads the Games it decides on: score writers and an admin's corrections write those Game facts under it. */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfProvider' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfProvider' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
+  /** The event's standing stat overrides, which the feed's write decides its held rows by (#3284). */
+  overrides: GamePlayerStatWriterOptions['overrides'];
   /** The one scorer of players' Game points, run in the write's unit of work (#3118). */
   scores: GamePlayerStatWriterOptions['scores'];
   unitOfWork: GamePlayerStatWriterOptions['unitOfWork'];
@@ -75,7 +77,7 @@ export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 
   constructor(private readonly options: GameBoxScoreSyncOptions) {
-    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, scores: options.scores, unitOfWork: options.unitOfWork });
+    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, scores: options.scores, unitOfWork: options.unitOfWork, overrides: options.overrides });
   }
 
   /** Reads the box scores of these Games of the league's event from its provider; a Game its provider has no id for is not read. Writes nothing. */

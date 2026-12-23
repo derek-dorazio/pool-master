@@ -102,8 +102,12 @@ async function nextOrderIndex(prisma: Db, sportLeagueId: string, phase: 'POSTSEA
  */
 export async function unmappedSlotFor(
   prisma: Db,
-  /** `weekNumber` makes it a WEEK definition of that week, as `syncSlotsFor` does; by default a TOURNAMENT. */
-  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number },
+  /**
+   * `weekNumber` makes it a WEEK definition of that week, as `syncSlotsFor` does; by default a
+   * TOURNAMENT. `canEndTied` makes its games ones that can end level, as a regular season's can.
+   * `key` gives it another league's definition's key, for a league that copies that definition.
+   */
+  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number; canEndTied?: boolean; key?: string },
 ): Promise<{ definitionId: string; key: string }> {
   const { definitionId } = await slotDefinitionFor(prisma, { ...input, mapping: null });
   const { key } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true } });
@@ -189,6 +193,10 @@ async function slotDefinitionFor(
     seriesGames?: number;
     /** The competition the definition is in, when the caller made it; otherwise found by `competitionCode`. */
     competition?: TestCompetition;
+    /** Whether its games can end level (#2046); they cannot unless asked. */
+    canEndTied?: boolean;
+    /** The definition's key; by default one no other definition has. */
+    key?: string;
   },
 ): Promise<{ definitionId: string; seasonSlotIds: string[] }> {
   const { sportLeagueId } = input;
@@ -205,7 +213,7 @@ async function slotDefinitionFor(
       sportLeagueId,
       sportLeagueCompetitionId: competition.competitionId,
       // A definition key is upper-case letters, digits and underscores, never the provider's code.
-      key: `SYNC_SLOT_${String(process.pid)}_${String(++definitionCount)}`,
+      key: input.key ?? `SYNC_SLOT_${String(process.pid)}_${String(++definitionCount)}`,
       ...(input.weekNumber === undefined ? { slotKind: input.slotKind ?? 'TOURNAMENT' as const } : { slotKind: 'WEEK' as const, weekNumber: input.weekNumber }),
       awardsTrophy: false,
       squaresEligible: false,
@@ -213,7 +221,7 @@ async function slotDefinitionFor(
       ...seriesOf(input.seriesGames),
       pairing: 'FIXED',
       matchFormat,
-      canEndTied: false,
+      canEndTied: input.canEndTied ?? false,
     },
     select: { id: true },
   });

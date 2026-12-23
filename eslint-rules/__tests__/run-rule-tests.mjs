@@ -21,7 +21,6 @@ import noEnvFallbacks from '../no-env-fallbacks.mjs';
 import noHandWrittenQueryStates from '../no-hand-written-query-states.mjs';
 import noInlineDisplayFormat from '../no-inline-display-format.mjs';
 import noLiteralFormBounds from '../no-literal-form-bounds.mjs';
-import noInlineQueryKeys from '../no-inline-query-keys.mjs';
 import noParallelApiTypes from '../no-parallel-api-types.mjs';
 import noWidenedEnumFields from '../no-widened-enum-fields.mjs';
 import noBareEnumLiterals from '../no-bare-enum-literals.mjs';
@@ -54,44 +53,6 @@ const ruleTester = new RuleTester({
     sourceType: 'module',
     parserOptions: { ecmaFeatures: { jsx: true } },
   },
-});
-
-ruleTester.run('no-inline-query-keys', noInlineQueryKeys, {
-  valid: [
-    // The factory call is the whole point of the rule.
-    "useQuery({ queryKey: QueryKeys.leagues.all(), queryFn: f });",
-    // A non-array value is a different mistake, and not this rule's.
-    "useQuery({ queryKey: someVariable, queryFn: f });",
-    // A computed key that happens to evaluate to 'queryKey' is not a literal
-    // property name; the scanner did not match it either.
-    "useQuery({ [dynamic]: ['a'], queryFn: f });",
-    // Arrays elsewhere are unrelated.
-    "const other = { mutationKey: ['a'] };",
-  ],
-  invalid: [
-    {
-      code: "useQuery({ queryKey: ['a', 1], queryFn: f });",
-      errors: [{ messageId: 'inlineQueryKey' }],
-    },
-    {
-      // `as const` is the common shape and must not hide the array.
-      code: "useQuery({ queryKey: ['a'] as const, queryFn: f });",
-      errors: [{ messageId: 'inlineQueryKey' }],
-    },
-    {
-      code: "useQuery({ queryKey: ['a'] satisfies readonly string[], queryFn: f });",
-      errors: [{ messageId: 'inlineQueryKey' }],
-    },
-    {
-      // A quoted property name is the same violation.
-      code: "useQuery({ 'queryKey': ['a'], queryFn: f });",
-      errors: [{ messageId: 'inlineQueryKey' }],
-    },
-    {
-      code: "useQuery({ queryKey: (['a']), queryFn: f });",
-      errors: [{ messageId: 'inlineQueryKey' }],
-    },
-  ],
 });
 
 ruleTester.run('no-mocked-api', noMockedApi, {

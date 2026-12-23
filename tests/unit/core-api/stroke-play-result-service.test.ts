@@ -34,6 +34,8 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const event = store.addEvent({ providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'golf-event-1' }, ...eventOverrides });
+  // The uploads and test-data corrections below are a test event's: its places are worked out from to par.
+  store.eventSlotOf(event.id, { isTestData: true });
   // A round takes its slot's hole count when it is made, so the count is set first.
   if (holes !== undefined) store.slotPeriods.set(store.eventSlotOf(event.id).id, { unit: PeriodUnit.HOLE, count: holes });
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: new Date(SCHEDULED.getTime() + index * 24 * 60 * 60 * 1000) })));
@@ -275,14 +277,24 @@ describe('StrokePlayResultService — an override\'s round, named by its Game si
     return { ...fixture, at: { gameId: side.gameId, sideNumber: side.sideNumber } };
   }
 
-  it('writes the round whole on the golfer the side holds, and the standing and rank follow it', async () => {
+  it('writes the round whole on the golfer the side holds; the standing\'s totals follow it, and the places stand as stated, since a root admin\'s round on a real event states no place (#3284)', async () => {
     const { service, store, event, anaEntry, benEntry, at } = await withRoundOne();
 
     await service.correctRound(event.id, at, { strokes: 73, scoreToPar: 1, thru: 18, status: 'FINISHED' }, ADMIN_SOURCE, WHEN);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ score: 73, scoreToPar: 1, periodsCompleted: 18, status: 'FINISHED' })]);
-    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 1 }));
+    expect(standingOf(store, anaEntry.id)).toEqual(expect.objectContaining({ total: 73, scoreToPar: 1, position: 1 }));
+    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 2 }));
     expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ score: 71 })]);
+  });
+
+  it('works the places out again from to par for a test event\'s round, whose places are never fed, telling the event by the write\'s source alone (#3284)', async () => {
+    const { service, store, event, anaEntry, benEntry, at } = await withRoundOne();
+
+    await service.correctRound(event.id, at, { strokes: 73, scoreToPar: 1, thru: 18, status: 'FINISHED' }, TEST_DATA_SOURCE, WHEN);
+
+    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 1 }));
+    expect(standingOf(store, anaEntry.id)).toEqual(expect.objectContaining({ position: 2, total: 73 }));
   });
 
   it('clears the round for a null round, keeping the side\'s row with no strokes, to par, holes or status', async () => {
@@ -434,7 +446,8 @@ describe('StrokePlayResultService — provider sync', () => {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-ben', participantId: ben.id, sportLeagueId: ben.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt });
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
-    const service = calledVia(new StrokePlayResultService({ overrides, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
+    const derivations = recordingDerivations();
+    const service = calledVia(new StrokePlayResultService({ overrides, derivations, now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -444,7 +457,7 @@ describe('StrokePlayResultService — provider sync', () => {
       storesGolfRoundScores: eventStoresGolfRoundScores,
       logger,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
-    return { store, service, event, anaEntry, benEntry, logger, fieldGames };
+    return { store, service, event, anaEntry, benEntry, logger, fieldGames, derivations };
   }
 
   const update = (participantExternalId: string, round: number, scoreToPar: number) => ({
@@ -504,6 +517,105 @@ describe('StrokePlayResultService — provider sync', () => {
     expect([roundOne().score, roundOne().scoreToPar]).toEqual([69, -3]);
     expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ score: 73, scoreToPar: 1 })]);
     expect(result.overrideFlags).toEqual([{ overrideId: 'override-round', flag: AutoWriteFlag.FEED_DISAGREES }]);
+  });
+
+  /** A feed's tick placing Ana first and Ben second, then a root admin's place override standing on Ana's row with her place as the admin left it (#3284). */
+  async function placedSetup(kind: AdminOverrideKind, admin: { position: number; displayPosition: string }) {
+    const standing: StandingAdminOverride[] = [];
+    const sync = await syncSetup({ standingOverridesToWrite: (_scope, facts) => Promise.resolve(standing.filter((each) => facts.includes(each.fact))) });
+    await sync.store.addRounds(sync.event.id, fourRounds);
+    await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [placed('ext-ana', -4, 1), placed('ext-ben', -2, 2)], ProviderCode.BALLDONTLIE);
+    Object.assign(expectDefined(standingOf(sync.store, sync.anaEntry.id)), admin);
+    standing.push(standingOverrideOn(sync.anaEntry.id, { id: 'override-place', kind, subjectId: sync.anaEntry.id, ...factAt(AdminOverrideFact.FIELD_ROW_PLACE, { sportEventId: sync.event.id, sportEventParticipantId: sync.anaEntry.id }) }));
+    // The in-memory store replaces a row on each write: read Ana's place as it stands.
+    return { ...sync, anaPlace: () => { const { position, displayPosition } = expectDefined(standingOf(sync.store, sync.anaEntry.id)); return { position, displayPosition }; } };
+  }
+  /** A golfer's round 1 with the place the feed states for them. */
+  const placed = (participantExternalId: string, scoreToPar: number, position: number, tied = false) => ({ ...update(participantExternalId, 1, scoreToPar), place: { position, tied } });
+
+  it('keeps a root admin\'s corrected place the feed states differently, and raises the feed-disagrees flag on its override (#3284)', async () => {
+    const { service, event, anaPlace } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 2, displayPosition: 'T2' });
+
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [placed('ext-ana', -5, 1)], ProviderCode.BALLDONTLIE);
+
+    expect(anaPlace()).toEqual({ position: 2, displayPosition: 'T2' });
+    expect(result.overrideFlags).toEqual([{ overrideId: 'override-place', flag: AutoWriteFlag.FEED_DISAGREES }]);
+    expect(result.closedOverrideIds).toEqual([]);
+  });
+
+  it('closes a root admin\'s corrected place once the feed states the same place, shown the same way (#3284)', async () => {
+    const { service, event, anaPlace } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 2, displayPosition: 'T2' });
+
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [placed('ext-ana', -5, 2, true)], ProviderCode.BALLDONTLIE);
+
+    expect(anaPlace()).toEqual({ position: 2, displayPosition: 'T2' });
+    expect(result.closedOverrideIds).toEqual(['override-place']);
+    expect(result.overrideFlags).toEqual([]);
+  });
+
+  it('writes the feed\'s stated place over a root admin\'s filled place, closes the fill and raises the fill-replaced flag (#3284)', async () => {
+    const { service, event, anaPlace } = await placedSetup(AdminOverrideKind.FILL, { position: 3, displayPosition: '3' });
+
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [placed('ext-ana', -5, 1)], ProviderCode.BALLDONTLIE);
+
+    expect(anaPlace()).toEqual({ position: 1, displayPosition: '1' });
+    expect(result.closedOverrideIds).toEqual(['override-place']);
+    expect(result.overrideFlags).toEqual([{ overrideId: 'override-place', flag: AutoWriteFlag.FILL_REPLACED }]);
+  });
+
+  it('leaves a held place as entered on a feed tick that states no place for the golfer, deciding nothing on its override, while the totals move (#3284)', async () => {
+    const { service, store, event, anaEntry, anaPlace } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 2, displayPosition: 'T2' });
+
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -6)], ProviderCode.BALLDONTLIE);
+
+    expect(anaPlace()).toEqual({ position: 2, displayPosition: 'T2' });
+    expect(expectDefined(standingOf(store, anaEntry.id)).scoreToPar).toBe(-6);
+    expect([result.overrideFlags, result.closedOverrideIds]).toEqual([[], []]);
+  });
+
+  it('leaves a held place as entered when a root admin corrects another golfer\'s round, whose fed place stays too while their totals move (#3284)', async () => {
+    const { service, store, event, anaEntry, benEntry, anaPlace } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 2, displayPosition: 'T2' });
+
+    await service.updateRoundScore(event.id, 1, benEntry.id, { strokes: 60, scoreToPar: -12 }, { kind: 'ADMIN', userId: 'admin-1', note: 'The card was signed for 60.' });
+
+    expect(anaPlace()).toEqual({ position: 2, displayPosition: 'T2' });
+    expect(expectDefined(standingOf(store, benEntry.id))).toMatchObject({ position: 2, displayPosition: '2', scoreToPar: -12 });
+    expect(expectDefined(standingOf(store, anaEntry.id)).scoreToPar).toBe(-4);
+  });
+
+  it('keeps every place the feed stated when a root admin corrects one golfer\'s round on a synced event, working none out from to par (#3284)', async () => {
+    const { service, store, event, anaEntry, benEntry } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [placed('ext-ana', -4, 1), placed('ext-ben', -2, 2)], ProviderCode.BALLDONTLIE);
+    const placeOf = (rowId: string) => { const { position, displayPosition } = expectDefined(standingOf(store, rowId)); return { position, displayPosition }; };
+
+    await service.updateRoundScore(event.id, 1, benEntry.id, { strokes: 60, scoreToPar: -12 }, { kind: 'ADMIN', userId: 'admin-1', note: 'The card was signed for 60.' });
+
+    expect([placeOf(anaEntry.id), placeOf(benEntry.id)]).toEqual([{ position: 1, displayPosition: '1' }, { position: 2, displayPosition: '2' }]);
+    expect(expectDefined(standingOf(store, benEntry.id)).scoreToPar).toBe(-12);
+  });
+
+  it('writes a root admin\'s place on the golfer\'s standing, keeping its status and totals, clears it with a null, and refuses 409 EVENT_PLACE_NO_STANDING for a row with none (#3284)', async () => {
+    const { service, store, event, anaEntry } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 1, displayPosition: '1' });
+    const before = expectDefined(standingOf(store, anaEntry.id));
+    const admin = { kind: 'ADMIN' as const, userId: 'admin-1', note: 'Won the playoff.' };
+
+    await service.writePlace(event.id, anaEntry.id, { position: 2, displayPosition: 'T2' }, admin, new Date());
+    expect(expectDefined(standingOf(store, anaEntry.id))).toMatchObject({ position: 2, displayPosition: 'T2', status: before.status, total: before.total, scoreToPar: before.scoreToPar });
+    await service.writePlace(event.id, anaEntry.id, null, admin, new Date());
+    expect(expectDefined(standingOf(store, anaEntry.id))).toMatchObject({ position: null, displayPosition: null, total: before.total });
+    await expect(service.writePlace(event.id, 'field-row-none', { position: 1, displayPosition: '1' }, admin, new Date())).rejects.toMatchObject({ code: 'EVENT_PLACE_NO_STANDING', statusCode: 409 });
+  });
+
+  it('hands a root admin\'s changed place to the results step, and nothing for the place written again as it stands (#3113)', async () => {
+    const { service, event, anaEntry, derivations } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 1, displayPosition: '1' });
+    const admin = { kind: 'ADMIN' as const, userId: 'admin-1', note: 'Won the playoff.' };
+    derivations.results.length = 0;
+
+    await service.writePlace(event.id, anaEntry.id, { position: 2, displayPosition: 'T2' }, admin, new Date());
+    await service.writePlace(event.id, anaEntry.id, { position: 2, displayPosition: 'T2' }, admin, new Date());
+
+    expect(derivations.results).toEqual([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }]);
   });
 
   it('skips and logs a round the event does not have, so the golfer keeps their 72-hole score', async () => {

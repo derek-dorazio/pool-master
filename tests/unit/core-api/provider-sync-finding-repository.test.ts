@@ -24,6 +24,7 @@ function row(overrides: Record<string, unknown>) {
     adminOverride: null,
     seasonSlot: null,
     cup: null,
+    sportEventRoundMatch: null,
     waiveNote: null,
     firstSeenAt: AT,
     lastSeenAt: AT,

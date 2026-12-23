@@ -10,6 +10,7 @@ import { SeasonSlotStatus, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@
 import { updateGamesWhere } from './match-status';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient } from '../core/repository-client';
+import { STATED_STAT } from './prisma-stated-stats';
 
 /** A contest still running names its composite: it has not gone final. */
 const SCORING_CONTEST_STATUSES = UNFINISHED_CONTEST_STATUSES;
@@ -46,7 +47,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
       // The stat line: each stat the profile weights, its stored values of the same Games summed.
       this.prisma.sportEventRoundMatchGamePlayerStat.groupBy({
         by: ['participantId', 'stat'],
-        where: { participantId, game, stat: { in: weights.map((weight) => weight.stat) } },
+        where: { participantId, game, stat: { in: weights.map((weight) => weight.stat) }, ...STATED_STAT },
         _sum: { value: true },
       }),
     ]);

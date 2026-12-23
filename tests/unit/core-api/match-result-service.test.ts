@@ -1584,6 +1584,62 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     expect(settlement.domainEvents.collected.filter((each) => each.type === DomainEventType.MATCH_GAME_DECIDED)).toHaveLength(1);
   });
 
+  describe('a series Game\'s final, which counts the series again (#3284 F5)', () => {
+    /**
+     * The week's first game as a best of seven: Games 1 to `played` completed, side 1 winning each Game
+     * `oneWins` names and side 2 the rest, the match's status as given. Game writes are recorded,
+     * not stored, so the count reads the Games as the correction leaves them, not as written.
+     */
+    async function series(oneWins: readonly number[], status: MatchStatus, winner: number | null = null, played = 4) {
+      const { store, event, match, game } = await weekWithSettledSlots();
+      const row = expectDefined(store.matchRows.find((each) => each.id === match.id));
+      row.slot = { ...row.slot, seriesGames: 7 };
+      row.status = status;
+      row.sides = row.sides.map((side) => ({ ...side, outcome: winner === null ? MatchSideOutcome.PENDING : side.sideNumber === winner ? MatchSideOutcome.WON : MatchSideOutcome.LOST }));
+      row.games = Array.from({ length: played }, (_, index) => index + 1).map((gameNumber) => ({
+        ...game, id: `series-game-${String(gameNumber)}`, gameNumber, status: MatchStatus.COMPLETED,
+        sideResults: game.sideResults.map((result) => ({ ...result, score: (result.sideNumber === 1) === oneWins.includes(gameNumber) ? 90 : 80 })),
+      }));
+      const written: unknown[] = [];
+      const games: MatchResultServiceDeps['games'] = { applySync: (sync) => { written.push(sync.scores.map((score) => score.id)); return Promise.resolve(); } };
+      const matches = store.matchRepo();
+      const applyResult = jest.spyOn(matches, 'applyResult');
+      const service = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), sportEvents: store.sportEventRepo(), matches, games, domainEvents: testDomainEvents(), now: () => AS_OF });
+      return { event, service, written, applyResult };
+    }
+
+    it('writes the Game\'s score and then the series\' result where the corrected Game decides it: four wins from its Games', async () => {
+      const { event, service, written, applyResult } = await series([1, 2, 3], MatchStatus.IN_PROGRESS);
+
+      await service.saveSideFinal(event.id, 'series-game-4', 1, { score: 95, shootoutScore: null }, ADMIN_SOURCE);
+
+      expect(written).toEqual([['series-game-4']]);
+      expect(applyResult).toHaveBeenCalledTimes(1);
+      expect(applyResult.mock.calls[0]?.[0]).toMatchObject({ result: { status: MatchStatus.COMPLETED, outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }] } });
+    });
+
+    it('writes only the Game\'s score where the series keeps its winner, or is still on after the correction', async () => {
+      const kept = await series([1, 2, 3, 4], MatchStatus.COMPLETED, 1);
+      const stillOn = await series([1, 2], MatchStatus.IN_PROGRESS);
+
+      await kept.service.saveSideFinal(kept.event.id, 'series-game-4', 1, { score: 99, shootoutScore: null }, ADMIN_SOURCE);
+      await stillOn.service.saveSideFinal(stillOn.event.id, 'series-game-3', 1, { score: 95, shootoutScore: null }, ADMIN_SOURCE);
+
+      expect([kept.written, stillOn.written]).toEqual([[['series-game-4']], [['series-game-3']]]);
+      expect([kept.applyResult, stillOn.applyResult].map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+    });
+
+    it('refuses 409 SERIES_RESULT_REOPENS a correction leaving a decided series with no winner, and 422 MATCH_RESULT_INVALID one giving a side more wins than the series takes, writing nothing', async () => {
+      const reopened = await series([1, 2, 3, 4], MatchStatus.COMPLETED, 1);
+      // 4-1 with side 2's win in Game 2: turning it gives side 1 a fifth win.
+      const tooMany = await series([1, 3, 4, 5], MatchStatus.COMPLETED, 1, 5);
+
+      await expect(reopened.service.saveSideFinal(reopened.event.id, 'series-game-4', 1, { score: 70, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'SERIES_RESULT_REOPENS', statusCode: 409 });
+      await expect(tooMany.service.saveSideFinal(tooMany.event.id, 'series-game-2', 1, { score: 95, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+      expect([reopened.written, reopened.applyResult.mock.calls.length, tooMany.written, tooMany.applyResult.mock.calls.length]).toEqual([[], 0, [], 0]);
+    });
+  });
+
   it('refuses a side\'s line for a Game the event does not hold, or a side its match does not have, with 404 BRACKET_MATCH_NOT_FOUND, writing nothing (#3284)', async () => {
     const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots();
 

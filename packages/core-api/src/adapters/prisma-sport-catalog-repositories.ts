@@ -94,7 +94,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -872,11 +872,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // Extension rows before their core rows. Deleting only the event row failed for any event with a round.
     const field = { sportEventParticipant: { sportEventId: id } };
     return [
-      // The overrides of its Games, their sides and its field rows before those rows (#3499, #3500):
+      // The overrides of its Games, their sides, their box scores and its field rows before those rows (#3499, #3500, #3284):
       // their keys refuse a delete that leaves them.
-      // One delete per subject, each by its own index: an OR across the three joins reads the table whole.
+      // One delete per subject, each by its own index: an OR across the joins reads the table whole.
       this.prisma.adminOverride.deleteMany({ where: { game: { sportEventId: id } } }),
       this.prisma.adminOverride.deleteMany({ where: { sideResult: { game: { sportEventId: id } } } }),
+      // A player's box score stat an admin entered (#3284): its key refuses the Games' cascade to their stat rows.
+      this.prisma.adminOverride.deleteMany({ where: { playerStat: { game: { sportEventId: id } } } }),
       this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId: id } } }),
       // The event's own overrides (its name and venue, #3285): their key refuses the event's delete otherwise.
       this.prisma.adminOverride.deleteMany({ where: { sportEventId: id } }),
@@ -1318,6 +1320,21 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
       }
     }
     return facts;
+  }
+
+  /** One statement: each round joined to its Matches' statuses; `isRoundOfMatchesCalledOff` decides. */
+  async countCalledOffRounds(sportEventIds: readonly string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (sportEventIds.length === 0) return counts;
+    const rounds = await this.prisma.sportEventRound.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      select: { sportEventId: true, matches: { select: { status: true } } },
+    });
+    for (const { sportEventId, matches } of rounds) {
+      if (isRoundOfMatchesCalledOff(matches.map(({ status }) => status))) counts.set(sportEventId, (counts.get(sportEventId) ?? 0) + 1);
+    }
+    return counts;
   }
 
   async findBySportEvent(sportEventId: string): Promise<SportEventRound[]> {

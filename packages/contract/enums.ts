@@ -1599,7 +1599,12 @@ export const ProviderSyncFindingKind = {
    * admin confirmed on a Season slot and no seat places (#2012, #2349): they are not synced until a
    * root admin confirms a slot's games. INFO, since a feed with no round marker lists every game of
    * its days (college football's other bowls); inclusion only. Only games inside the Season's span
-   * count. Subject: league, Provider and the provider's id for the Season.
+   * count. Subject: league, Provider and the provider's id for the Season; a root admin's
+   * confirmation of a slot's games (`season-slot-games-service`) settles only this one.
+   * Also raised as a WARNING on an event, with no provider value (#3653): the field sync's slate
+   * read a game in a Season slot that plays several of the event's rounds that states none of
+   * them (`roundInPlace`), so the game is left out. It resolves on the field sync whose games all
+   * state their round.
    */
   GAMES_UNPLACED: 'GAMES_UNPLACED',
   /**
@@ -1823,6 +1828,18 @@ export const ProviderSyncFindingKind = {
    */
   EVENT_ROUNDS_UNLISTED: 'EVENT_ROUNDS_UNLISTED',
   /**
+   * A provider event whose feed states a round count our event cannot take (#3653): one across
+   * several head-to-head slots, a round in each, stating another count (not made: skip reason
+   * ROUND_COUNT_MISMATCH), or one already made whose feed now states fewer rounds than it holds
+   * not called off (#3679), or a new count once it has started (every round is kept; more rounds
+   * before its start are added instead, with no finding). WARNING. Subject: league, Provider and
+   * the provider's event id, and our event where one was made; `reasonCount` is the count stated.
+   * It resolves on the events sync that finds the counts agreeing or the rounds added, or with a
+   * full run that no longer sends the event. A shortened event's lost round is called off by the
+   * feed naming it or by a root admin cancelling its Games, never picked from a count.
+   */
+  EVENT_ROUNDS_MISMATCH: 'EVENT_ROUNDS_MISMATCH',
+  /**
    * A Season slot a contest open or live covers is past its end with no Game in it (#2383): the
    * feed never filled it, so its contests cannot settle. WARNING, raised by the sync tick once per
    * overdue wait after the slot's end while it holds. Subject: league, Provider and the Season slot.
@@ -2036,6 +2053,17 @@ export const ProviderSyncFindingKind = {
    * once the feed no longer lists an event there, and otherwise a root admin waives it.
    */
   EVENT_LISTED_FOR_FINISHED_SLOT: 'EVENT_LISTED_FOR_FINISHED_SLOT',
+  /**
+   * A best-of series whose Games, as the feed states them, do not fit it (#3656): more decided games
+   * than it can have (more than its length, or a side past the wins it takes), in play or decided,
+   * or a decided series they leave with no winner. WARNING, about the feed (domain-model-conventions
+   * §17: a mismatch is raised, not bridged): nothing is written to the series, which keeps what it
+   * has. Subject: the league, the event and our series match (seriesMatch, with its length);
+   * reasonCount is its Games the feed gives a winner. Raised by the score sync where it counts the
+   * series (`seriesStandingOf`), and resolved only by a run that counts that match's Games and finds
+   * them fitting again; a root admin can also correct a Game through the side's line.
+   */
+  SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
@@ -4413,6 +4441,8 @@ export const AdminOverrideFact = {
   GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
   /** A competitor's round of stroke play in a FIELD Game: strokes, to par, holes thru and how it ended (#3284). The subject is the Game side result. */
   STROKE_PLAY_ROUND: 'STROKE_PLAY_ROUND',
+  /** A runner's result in a race's FIELD Game: how it ended and its finishing place (#3284). The subject is the Game side result. */
+  RACE_RESULT: 'RACE_RESULT',
   /** A field row's ranking in the event (#3286). The subject is the field row. */
   FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
   /** A field row's seed in the event (#3286). The subject is the field row. */
@@ -4421,6 +4451,12 @@ export const AdminOverrideFact = {
   FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
   /** A field row's status in the event: active, withdrawn and the rest (#3286). The subject is the field row. */
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
+  /**
+   * A field row's place in its event as its feed states it, the position and how it is shown ("T3")
+   * together (#3284): a fact only where the event's place is fed (`eventPlaceIsFed`); a place worked
+   * out from results is never one. The subject is the field row.
+   */
+  FIELD_ROW_PLACE: 'FIELD_ROW_PLACE',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
   /**
@@ -4444,6 +4480,8 @@ export const AdminOverrideFact = {
   EVENT_VENUE: 'EVENT_VENUE',
   /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
   GAME_STATUS: 'GAME_STATUS',
+  /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
+  GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4452,10 +4490,12 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
   [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: 3,
+  [AdminOverrideFact.RACE_RESULT]: 18,
   [AdminOverrideFact.FIELD_ROW_RANKING]: 4,
   [AdminOverrideFact.FIELD_ROW_SEED]: 5,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
+  [AdminOverrideFact.FIELD_ROW_PLACE]: 19,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
   [AdminOverrideFact.SEASON_SLOT_START]: 16,
   [AdminOverrideFact.PARTICIPANT_NAME]: 9,
@@ -4466,6 +4506,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.EVENT_NAME]: 14,
   [AdminOverrideFact.EVENT_VENUE]: 15,
   [AdminOverrideFact.GAME_STATUS]: 17,
+  [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
 });
 
 /**
@@ -4477,6 +4518,8 @@ export const AdminOverrideSubject = {
   GAME: 'GAME',
   /** One side's result in a Game: its period scores and its final score. */
   GAME_SIDE: 'GAME_SIDE',
+  /** One stat row of a player's box score in a Game (#3284): its value. */
+  GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
   /** One row of an event's field: its ranking, seed, odds and status. */
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
@@ -4501,6 +4544,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.PARTICIPANT]: 4,
   [AdminOverrideSubject.SLOT_VALUATION]: 5,
   [AdminOverrideSubject.EVENT]: 6,
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: 8,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

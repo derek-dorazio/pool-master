@@ -134,6 +134,21 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundRepository.countCalledOffRounds', () => {
+      it('counts each event\'s rounds whose FIELD Game is cancelled, not a round played or still to play, nor another event with none', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
+        const { event: other } = await fieldEvent(w, league, ['Bob']);
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), standings: [], games: [
+          { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] },
+          { roundNumber: 3, status: MatchStatus.CANCELLED, completedAt: null, sides: [] },
+        ] });
+
+        expect(await w.rounds.countCalledOffRounds([event, other])).toEqual(new Map([[event, 1]]));
+      });
+    });
+
     describe('SportEventRoundMatchRepository.replaceBracket', () => {
       it('loads each match with its sides and its Game 1, replacing the event\'s matches, and refuses a round the event lacks', async () => {
         const w = world();
@@ -440,6 +455,22 @@ describeRepositoryContract<SportEventsWorld>(
         await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
         await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [], standings: [standing(other.rowOf('Dan'), 1)] });
         expect((await w.fieldGames.findStandings(event)).map((row) => row.sportEventParticipantId)).toEqual([rowOf('Amy'), rowOf('Bob'), rowOf('Cat')].sort(byText));
+      });
+    });
+
+    describe('FieldGameRepository.findStandingsOfRows', () => {
+      it('answers the standings of the asked field rows only, by field row, leaving out another row\'s and another event\'s, a row with no standing, and nothing for no rows (#3284)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob', 'Cat', 'Eve']);
+        const other = await fieldEvent(w, league, ['Dan']);
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [], standingsBefore: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
+        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [], standingsBefore: [], standings: [standing(other.rowOf('Dan'), 1)] });
+
+        const asked = await w.fieldGames.findStandingsOfRows([rowOf('Cat'), rowOf('Amy'), rowOf('Eve')]);
+
+        expect(asked.map((row) => [row.sportEventParticipantId, row.position])).toEqual([[rowOf('Amy'), 2], [rowOf('Cat'), 1]].sort((left, right) => byText(String(left[0]), String(right[0]))));
+        expect(await w.fieldGames.findStandingsOfRows([])).toEqual([]);
       });
     });
 
