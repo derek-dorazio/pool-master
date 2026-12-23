@@ -20,9 +20,7 @@ import { adaptersOver } from '../../support/adapters-over';
 import { PrismaProviderSyncFindingRepository, resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
-import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
-import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { failedJob, systemJobRequests } from '../../support/failed-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -32,7 +30,7 @@ import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/in
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements } from '../statement-log';
@@ -865,7 +863,7 @@ describe('the Games that may be overdue (#2013)', () => {
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
       offers: integrationOverrideOffers(getAppPrisma()),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
+      participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
     });
