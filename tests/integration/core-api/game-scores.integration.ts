@@ -7,7 +7,7 @@ import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { resultsVersionsSince } from '../results-version';
-import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision, SportStat } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -550,6 +550,139 @@ describe('game scores from a provider', () => {
 
     expect(onThree).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 3, awayScore: 0 });
     expect((await viewsOf(matches, event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+  });
+
+  describe('a root admin\'s corrected final on a series Game counts the series again in the same write (#3284 F5)', () => {
+    // Each league's sync goes back to none after each test, so later files count no synced league of these.
+    const syncedLeagueIds = new Set<string>();
+    afterEach(async () => {
+      for (const sportLeagueId of syncedLeagueIds) await selectSyncProvider(getPrisma(), sportLeagueId, null);
+      syncedLeagueIds.clear();
+    });
+
+    /** Duke at home over Houston in each Game named, 90-80; Houston's win where `houston` names the Game. */
+    const seriesOf = async (gameNumbers: readonly number[], houston: readonly number[] = []) => {
+      // Best-of-seven rounds in the Season's own slots of a league of its own, not test slots: a synced event, whose corrections are overrides.
+      const linked = await linkedBracket(Sport.BASKETBALL, `Series League ${randomUUID().slice(0, 8)}`, [{ slotKind: 'SEMIFINAL', seriesGames: 7 }, { slotKind: 'FINAL', seriesGames: 7 }], true, true);
+      await unmapGames(linked.event.id);
+      const games = gameNumbers.map((gameNumber): GameScoreUpdate => ({
+        providerGameId: `s${String(gameNumber)}`, gameNumber, homeTeamExternalId: linked.teamId('Duke'), awayTeamExternalId: linked.teamId('Houston'),
+        state: ProviderGameState.FINAL, homeScore: houston.includes(gameNumber) ? 70 : 90, awayScore: 80,
+      }));
+      await publish(linked.externalId, games);
+      // The league syncs its scores from the provider, as its settings Save does: a root admin's final is then an override the sync holds.
+      const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: linked.event.sportLeagueId }, select: { id: true } });
+      await selectSyncProvider(getPrisma(), linked.event.sportLeagueId, mapping.id);
+      syncedLeagueIds.add(linked.event.sportLeagueId);
+      const admin = await createTestUser({ isRootAdmin: true });
+      /** Duke's line of the series' Game, with a final score. */
+      const correct = async (gameNumber: number, score: number) => {
+        const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: linked.event.id, gameNumber, match: { matchNumber: 1, sportEventRound: { roundNumber: 1 } } }, select: { id: true } });
+        return getApp().inject({
+          method: 'PUT', url: `/api/v1/events/${linked.event.id}/games/${game.id}/sides/${String(HOME_SIDE)}/line`, headers: admin.headers,
+          payload: sideLineBody({ final: { score }, note: 'The league\'s official box score.' }),
+        });
+      };
+      const views = () => viewsOf(linked.matches, linked.event.id);
+      return { ...linked, admin, games, correct, views };
+    };
+
+    it('gives the event one new results version for a corrected final that decides the series, and none for the same final sent again (#3113)', async () => {
+      const { event, correct } = await seriesOf([1, 2, 3, 4], [4]);
+      const moved = await resultsVersionsSince([event.id]);
+
+      expect((await correct(4, 91)).statusCode).toBe(200);
+      const [afterEntry] = await moved();
+      expect(afterEntry).toBeGreaterThan(0);
+      const again = await correct(4, 91);
+
+      expect(again.statusCode).toBe(409);
+      await expect(moved()).resolves.toEqual([afterEntry]);
+    });
+
+    it('decides a series still on that the corrected Game wins, at four from its Games, and sends its winner on', async () => {
+      const { correct, views, entryOf } = await seriesOf([1, 2, 3, 4], [4]);
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 3, awayScore: 1 });
+
+      const saved = await correct(4, 91);
+
+      expect(saved.statusCode).toBe(200);
+      const [series, , nbaFinal] = await views();
+      expect(series).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+      expect(nbaFinal.homeSportEventParticipantId).toBe(entryOf('Duke').id);
+    });
+
+    it('gives a decided series to the other side where the corrected Game turns its 4-3, and sends that side on in its place', async () => {
+      const { correct, views, entryOf } = await seriesOf([1, 2, 3, 4, 5, 6, 7], [4, 5, 6]);
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 3 });
+
+      const saved = await correct(7, 79);
+
+      expect(saved.statusCode).toBe(200);
+      const [series, , nbaFinal] = await views();
+      expect(series).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 3, awayScore: 4 });
+      expect(nbaFinal.homeSportEventParticipantId).toBe(entryOf('Houston').id);
+    });
+
+    it('counts the series as the score sync then does: the feed sending its Games again leaves the corrected winner, the corrected Game held', async () => {
+      const { externalId, games, correct, views } = await seriesOf([1, 2, 3, 4, 5, 6, 7], [4, 5, 6]);
+      expect((await correct(7, 79)).statusCode).toBe(200);
+
+      await publish(externalId, games);
+
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 3, awayScore: 4 });
+    });
+
+    it('gives the series back to its first winner when the correction that turned it is removed, the feed\'s held score written back past the sync window', async () => {
+      const { event, externalId, games, admin, correct, views, entryOf } = await seriesOf([1, 2, 3, 4, 5, 6, 7], [4, 5, 6]);
+      expect((await correct(7, 79)).statusCode).toBe(200);
+      // The feed sends its Game 7 again: the correction holds the feed's score out, which a removal writes back.
+      await publish(externalId, games);
+      const [overrideId] = (await getPrisma().adminOverride.findMany({ where: { fact: AdminOverrideFact.GAME_SIDE_SCORE, sideResult: { game: { sportEventId: event.id } } }, select: { id: true } })).map(({ id }) => id);
+      // The event is past its correction window: the removal writes the feed's held score itself.
+      await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000), endDatePrecision: StartPrecision.DATE_TIME } });
+
+      const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${expectDefined(overrideId)}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+
+      expect(removed.statusCode).toBe(200);
+      const [series, , nbaFinal] = await views();
+      expect(series).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 3 });
+      expect(nbaFinal.homeSportEventParticipantId).toBe(entryOf('Duke').id);
+    });
+
+    it('refuses 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED a correction that would turn a series once the match it sent its winner to has a result, writing nothing', async () => {
+      const { externalId, teamId, correct, views } = await seriesOf([1, 2, 3, 4, 5, 6, 7], [4, 5, 6]);
+      const sweep = (id: string, home: string, away: string) => [1, 2, 3, 4].map((gameNumber): GameScoreUpdate => ({
+        providerGameId: `${id}${String(gameNumber)}`, gameNumber, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore: 90, awayScore: 80,
+      }));
+      await publish(externalId, sweep('b', 'Auburn', 'Florida'));
+      await publish(externalId, sweep('f', 'Duke', 'Auburn'));
+      expect((await views())[2]).toMatchObject({ status: MatchStatus.COMPLETED });
+
+      const refused = await correct(7, 79);
+
+      expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED']);
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 3 });
+    });
+
+    it('refuses 409 SERIES_RESULT_REOPENS a corrected Game that would leave a decided series with no winner, writing nothing: nothing reopens a decided series', async () => {
+      const { correct, views } = await seriesOf([1, 2, 3, 4]);
+
+      const refused = await correct(4, 70);
+
+      expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SERIES_RESULT_REOPENS']);
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+      expect(await getPrisma().adminOverride.count({ where: { sideResult: { game: { sportEventId: (await views())[0].sportEventId } } } })).toBe(0);
+    });
+
+    it('refuses 422 MATCH_RESULT_INVALID a corrected Game that would give a series more decided games than it can have, writing nothing', async () => {
+      const { correct, views } = await seriesOf([1, 2, 3, 4, 5], [2]);
+
+      const refused = await correct(2, 91);
+
+      expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'MATCH_RESULT_INVALID']);
+      expect((await views())[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 1 });
+    });
   });
 
   it('completes a series postseason only when its final slot\'s Match is decided, a stray game between two knocked-out teams changing nothing, and never from the games the feed lists', async () => {
@@ -2307,14 +2440,21 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect([openBefore, await findings.hasOpenOfOverride({ kind: disagrees, adminOverrideId: byAdmin.id }), await findings.hasOpenOfOverride({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: byAdmin.id })]).toEqual([true, false, true]);
   });
 
-  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286, #3285)', async () => {
+  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286, #3285, #3284)', async () => {
     const { event, first } = await gamesWithSides();
     const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true, participantId: true } });
     const eventSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
     const valuation = await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlot.id, sportEventParticipantId: fieldRow.id }, select: { id: true } });
+    // A box score stat row in the first Game, on its first side (#3284).
+    const firstGame = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: first.id }, select: { sportEventRoundMatchId: true, match: { select: { sides: { select: { id: true }, orderBy: { sideNumber: 'asc' }, take: 1 } } } } });
+    const statRow = await getPrisma().sportEventRoundMatchGamePlayerStat.create({ data: {
+      sportLeagueId: event.sportLeagueId, sportEventRoundMatchId: firstGame.sportEventRoundMatchId, sportEventRoundMatchGameId: first.id,
+      sportEventRoundMatchSideId: expectDefined(firstGame.match.sides[0], 'side').id, participantId: fieldRow.participantId, stat: SportStat.POINTS, value: 3,
+    }, select: { id: true } });
     const subjectIds = {
       sportEventRoundMatchGameId: first.id,
       sportEventRoundMatchGameSideResultId: expectDefined(first.sideResultIds[0], 'side result'),
+      sportEventRoundMatchGamePlayerStatId: statRow.id,
       sportEventParticipantId: fieldRow.id,
       sportEventSlotParticipantValuationId: valuation.id,
       sportLeagueSeasonId: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId,
@@ -2328,7 +2468,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       // Each key once: a side's periods and its final share the side result's key (#3284).
       for (const key of new Set(Object.values(AdminOverrideFact).map(adminOverrideSubjectKeyOf))) {
         const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
-        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|season_slot|participant|valuation|event)_subject/));
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|player_stat|field_row|season|season_slot|participant|valuation|event)_subject/));
       }
     }
     // A slot's override restricts the slot's delete: the event's cleanup does not reach it.
@@ -2398,7 +2538,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
   });
 
-  it('overridesOnGames reads every override on the Games asked, by its Game or by a side result of it, closed ones included and other Games\' left out, in two statements (#3500)', async () => {
+  it('overridesOnGames reads every override on the Games asked, by its Game, a side result of it or a player\'s stat in it, closed ones included and other Games\' left out, in three statements (#3500, #3284)', async () => {
     const { admin, first, second } = await gamesWithSides();
     const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
     const periods = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
@@ -2408,8 +2548,8 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
     const { result, statements } = await recordStatements(() => overrides().overridesOnGames([first.id]));
 
-    // One read by the Game's key, one by its side results': each by its own index.
-    expect(statements).toHaveLength(2);
+    // One read by the Game's key, one by its side results', one by its players' stat rows' (#3284): each by its own index.
+    expect(statements).toHaveLength(3);
     expect(result.map((each) => each.id).sort()).toEqual([kickoff.id, periods.id, closed.id].sort());
     await expect(overrides().overridesOnGames([])).resolves.toEqual([]);
   });

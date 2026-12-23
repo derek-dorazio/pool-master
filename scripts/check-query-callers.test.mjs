@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
 
-import { checkRepositoryInputs, checkRouteParameters, findTestOnlyMethods, inputsSent, isProductionFile, optionalInputs, queryKeysOfSource, readRouteQueryParameters } from './check-query-callers.mjs';
+import { callableNames, checkRepositoryInputs, checkRouteParameters, findTestOnlyMethods, inputsSent, isProductionFile, optionalInputs, queryKeysOfSource, readRouteQueryParameters } from './check-query-callers.mjs';
 
 function programOf(code) {
   const fileName = '/virtual/x.ts';
@@ -201,5 +201,17 @@ describe('findTestOnlyMethods', () => {
       '/virtual/src/adapter.ts': 'import type { Port } from "./ports";\nexport class Adapter implements Port { find(): number { return 1; } }',
       '/virtual/tests/adapter.test.ts': 'import type { Port } from "../src/ports";\nimport { Adapter } from "../src/adapter";\nconst port: Port = new Adapter();\nport.find();',
     }), ['Adapter.find 0']);
+  });
+});
+
+describe('callableNames', () => {
+  it('keeps each forked name and adds every name an export renames it to, through a chain of re-exports, so a call through a namespace by the alias is still resolved', () => {
+    const program = programOfFiles({
+      '/virtual/src/move.ts': 'export function moveStatus(at?: Date): number { return at ? 1 : 0; }\nexport function other(): number { return 2; }',
+      '/virtual/src/index.ts': 'export { moveStatus as move, other as renamedOther } from "./move";',
+      '/virtual/src/barrel.ts': 'export { move as moveAgain } from "./index";',
+      '/virtual/src/caller.ts': 'import * as statuses from "./barrel";\nexport const moved = statuses.moveAgain(new Date());',
+    });
+    assert.deepEqual([...callableNames(program, ['moveStatus'])].sort(), ['move', 'moveAgain', 'moveStatus']);
   });
 });

@@ -22,8 +22,8 @@
  * and that match's Game of the game's number (`GameScoreUpdate.gameNumber`, 1 for a single game),
  * created when the match has none yet. In a single-game round two teams meet once in a week or a
  * playoff, and in a best-of series once a playoff. A game two matches would fit, or a Game two
- * games would, is left for a later sync, never guessed at. A match whose side a result fills is
- * placed on the next sync. Two changes the provider makes to its own ids raise a finding:
+ * games would, is left for a later sync, never guessed at. A match whose side a result of the
+ * batch fills takes its game in the same batch, written again for the games left (#3290). Two changes the provider makes to its own ids raise a finding:
  * - A re-issued id (#2007): the Game the new id is placed at is mapped to another id the batch no
  *   longer carries. The mapping moves to the new id (GAME_ID_REISSUED).
  * - A moved game (#2007): the id is mapped to a Game of another event, a game the provider moved
@@ -58,7 +58,6 @@ import { type ProviderCode,
   winningSide,
   ProviderGameState,
   ProviderSyncFindingKind,
-  seriesWinsNeeded,
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
   matchIsNeutralSite,
@@ -73,6 +72,7 @@ import { type ProviderCode,
   type GamePeriodScore,
   soleItem,
   SyncWriteSubject } from '@poolmaster/shared/domain';
+import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
@@ -94,7 +94,7 @@ import { SportEventError } from '../../events/errors';
 import { combineJobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult } from '../../ingestion/core/score-publisher';
-import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
+import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
@@ -153,6 +153,48 @@ export async function writeGameScores(
   event: LiveScoreTargetEvent,
   games: readonly GameScoreUpdate[],
 ): Promise<LiveScorePersistenceResult> {
+  const first = await writeGameScoresOnce(deps, event, games);
+  const passes: PassResult[] = [first.result];
+  let { unplaced, resultsRecorded } = first;
+  let left = games;
+  // A result that fills a later match's side lets a game of the batch that no match could hold be
+  // placed (#3290): the batch is written again for those games alone, against the bracket the
+  // results left, so a feed that states a round's last final and the next round's first game in one
+  // batch places both. Each pass places at least one game or stops, so it ends.
+  while (resultsRecorded && unplaced.length > 0 && unplaced.length < left.length) {
+    left = unplaced;
+    const pass = await writeGameScoresOnce(deps, event, left);
+    passes.push(pass.result);
+    ({ unplaced, resultsRecorded } = pass);
+  }
+  return passes.length === 1 ? first.result : mergedPasses(games.length, passes);
+}
+
+/** A pass's write: every list it can answer is stated, so passes merge without a missing list. */
+type PassResult = LiveScorePersistenceResult & Required<Pick<LiveScorePersistenceResult, 'gameFindings' | 'resolvedGameFindings' | 'overrideFlags' | 'closedOverrideIds'>>;
+
+/** One batch written in passes, said as one write: its rows, findings and changes each pass's together. */
+function mergedPasses(updatesReturned: number, passes: readonly PassResult[]): LiveScorePersistenceResult {
+  const updatesPersisted = passes.reduce((total, pass) => total + pass.updatesPersisted, 0);
+  return {
+    updatesReturned,
+    updatesPersisted,
+    updatesSkipped: updatesReturned - updatesPersisted,
+    writeDiagnostics: mergeSyncWriteDiagnostics(passes.map((pass) => pass.writeDiagnostics)),
+    changed: passes.flatMap((pass) => pass.changed),
+    gameFindings: passes.flatMap((pass) => pass.gameFindings),
+    resolvedGameFindings: passes.flatMap((pass) => pass.resolvedGameFindings),
+    overrideFlags: passes.flatMap((pass) => pass.overrideFlags),
+    closedOverrideIds: passes.flatMap((pass) => pass.closedOverrideIds),
+  };
+}
+
+/** One pass of a batch: what it wrote, the games no match could hold, and whether it recorded a result. */
+async function writeGameScoresOnce(
+  deps: GameScoreWriterDeps,
+  event: LiveScoreTargetEvent,
+  games: readonly GameScoreUpdate[],
+): Promise<{ result: PassResult; unplaced: readonly GameScoreUpdate[]; resultsRecorded: boolean }> {
   const sportEventId = event.id;
   const providerCode = deps.providerCode;
   // The standing overrides of the event's side scores and periods (#3281, #3284), read first, under
@@ -359,7 +401,15 @@ export async function writeGameScores(
   statusChanged.queued();
 
   const persisted = rows.filter((row) => row.disposition === 'UPDATED').length;
-  return {
+  // A game no stored match held: unmapped and placed nowhere. An ambiguous one waits for a later
+  // sync or an admin, and one past its series' length is the series' to report.
+  const placedIds = new Set([
+    ...placement.placed.map(({ feed }) => feed.providerGameId),
+    ...placement.ambiguous.map((game) => game.providerGameId),
+    ...[...placement.overLength.values()].flat().map((game) => game.providerGameId),
+  ]);
+  const unplaced = unmapped.filter((game) => !placedIds.has(game.providerGameId));
+  return { unplaced, resultsRecorded, result: {
     updatesReturned: games.length,
     updatesPersisted: persisted,
     // What the batch changed in each event it reached, as the domain events above name it: the
@@ -392,7 +442,7 @@ export async function writeGameScores(
     resolvedGameFindings: periods.agree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
     overrideFlags: [...periods.overrideFlags, ...sideScoreOverrides.flags, ...finalOverrides.flags, ...statuses.flags],
     closedOverrideIds: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...finalOverrides.effects, ...statuses.effects].flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
-  };
+  } };
 }
 
 /**
@@ -730,25 +780,12 @@ function slotOfMatch(match: SportEventRoundMatch, storedGames: readonly Provider
   return game.game.sportEventSlotId;
 }
 
-/** A best-of series this batch scored: each side's Games won, and its winner once decided. */
-interface SeriesStanding {
+/** A best-of series this batch scored, counted by the one series count (`seriesStandingOf`). */
+interface SeriesStanding extends SeriesCount {
   match: SportEventRoundMatch;
   externalId: string;
-  /** Games won, by side number. */
-  wins: ReadonlyMap<number, number>;
-  /** The side that has won more than half of the series' games, or null while it is still on. */
-  winnerSideNumber: number | null;
-  /** Whether any of its games has started. */
-  started: boolean;
   /** The series' Games this batch placed a game at. */
   gameIds: readonly string[];
-}
-
-/** A Game's status and winner, as stored or as this sync writes it. */
-interface GameState {
-  id: string;
-  status: MatchStatus;
-  winnerSideNumber: number | null;
 }
 
 /**
@@ -766,35 +803,27 @@ function seriesStandings(
   scored: readonly ScoredGameWrite[],
 ): SeriesStanding[] {
   const seriesMatches = new Map(placed.filter(({ match }) => match.slot.seriesGames > 1).map(({ match }) => [match.id, match]));
-  const scoreOf = new Map(scored.map(({ write, winnerSideNumber }): [string, GameState] => [write.id, { id: write.id, status: write.status, winnerSideNumber }]));
-  const gamesOf = new Map<string, GameState[]>();
-  const add = (matchId: string, game: GameState) => {
-    gamesOf.set(matchId, [...(gamesOf.get(matchId) ?? []).filter((each) => each.id !== game.id), scoreOf.get(game.id) ?? game]);
-  };
+  const scoreOf = new Map(scored.map(({ write, winnerSideNumber }): [string, SeriesGameState] => [write.id, { id: write.id, status: write.status, winnerSideNumber }]));
+  // Each series Game by id, with its match: a Game this sync scores reads as this sync writes it.
+  const gamesById = new Map<string, { matchId: string; game: SeriesGameState }>();
+  const add = (matchId: string, game: SeriesGameState) => gamesById.set(game.id, { matchId, game: scoreOf.get(game.id) ?? game });
   for (const { game } of storedGames) {
     if (seriesMatches.has(game.sportEventRoundMatchId)) add(game.sportEventRoundMatchId, { id: game.id, status: game.status, winnerSideNumber: gameWinnerSideNumber(game) });
   }
   for (const each of placed) if (seriesMatches.has(each.match.id) && each.stored === null) add(each.match.id, { id: each.gameId, status: MatchStatus.SCHEDULED, winnerSideNumber: null });
   return [...seriesMatches.values()].flatMap((match) => {
-    const length = match.slot.seriesGames;
-    const seriesGames = gamesOf.get(match.id) ?? [];
-    const winners = seriesGames.flatMap((game) => (game.status === MatchStatus.COMPLETED && game.winnerSideNumber !== null ? [game.winnerSideNumber] : []));
     const placedHere = placed.filter((each) => each.match.id === match.id);
     const externalId = [...placedHere.map((each) => each.feed), ...(overLength.get(match.id) ?? [])]
       .map((feed) => feed.providerGameId).join(',');
-    const wins = new Map(match.sides.map(({ sideNumber }) => [sideNumber, winners.filter((winner) => winner === sideNumber).length]));
-    const needed = seriesWinsNeeded(length);
-    // A game counted after the series was won (5-0 in a best of seven) is as wrong as one too many.
-    if (overLength.has(match.id) || winners.length > length || Math.max(...wins.values()) > needed) {
+    const count = seriesStandingOf(match, [...gamesById.values()].flatMap((each) => (each.matchId === match.id ? [each.game] : [])));
+    if (overLength.has(match.id) || count === null) {
       deps.logger?.warn(
-        { action: 'liveScore.series.tooManyGames', data: { sportEventId, ...matchPlaceOf(match), providerGameIds: externalId, length } },
+        { action: 'liveScore.series.tooManyGames', data: { sportEventId, ...matchPlaceOf(match), providerGameIds: externalId, length: match.slot.seriesGames } },
         'Skipped a series whose feed has more decided games than the series can have',
       );
       return [];
     }
-    const winnerSideNumber = [...wins].find(([, won]) => won >= needed)?.[0] ?? null;
-    const started = seriesGames.some((game) => game.status === MatchStatus.IN_PROGRESS || game.status === MatchStatus.COMPLETED);
-    return [{ match, externalId, wins, winnerSideNumber, started, gameIds: placedHere.map((each) => each.gameId) }];
+    return [{ match, externalId, ...count, gameIds: placedHere.map((each) => each.gameId) }];
   });
 }
 

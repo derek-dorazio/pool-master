@@ -1443,7 +1443,7 @@ which the sync leaves standing, that side left out of its write, until the feed'
 side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
 it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
 raised. A side's final score is its own fact (`GAME_SIDE_SCORE`, #3284), decided the same way
-below, so a corrected final stands beside the feed's periods and is never worked out from them. A golfer's round is one fact (`STROKE_PLAY_ROUND`, #3284) on the round's FIELD Game side result: the golf score sync reads the standing round overrides once per write, keeps a corrected round while the feed differs (raising `FEED_DISAGREES_WITH_OVERRIDE`), writes the feed's round over a fill and closes it, and closes a correction the feed agrees with. A root admin enters a round through `updateGolfRoundScore` (one golfer's round, a note on a synced event). A decided Game whose periods change queues its Game's settling again, so a squares pool
+below, so a corrected final stands beside the feed's periods and is never worked out from them. A golfer's round is one fact (`STROKE_PLAY_ROUND`, #3284) on the round's FIELD Game side result: the golf score sync reads the standing round overrides once per write, keeps a corrected round while the feed differs (raising `FEED_DISAGREES_WITH_OVERRIDE`), writes the feed's round over a fill and closes it, and closes a correction the feed agrees with. A root admin enters a round through `updateGolfRoundScore` (one golfer's round, a note on a synced event). A runner's race result is one fact the same way (`RACE_RESULT`, #3284), its status and place together on the session's FIELD Game side result: the race score sync reads the standing result overrides once per write under the event's lock, leaves a corrected runner out of its write (its stored result is what the event's standing ranks), raises `FEED_DISAGREES_WITH_OVERRIDE` while the feed differs, and closes a correction the feed agrees with; a root admin enters one runner through `enterEventRaceResult`. A player's box score stat is one fact too (`GAME_PLAYER_STAT`, #3284) on its stat row (`sport_event_round_match_game_player_stats`, one per Game, player and stat): the box score writer reads the event's standing stat overrides once per write, under the event's lock, and decides each held row by `decideAutoWrite`, so a corrected stat stays while the player's other stats follow the feed; a row any override has named is written in place, never deleted, and emptied where the write no longer sends its stat. A stat is not stated with no row or with an emptied row, alike to every reader (`statedStatsOf` / `STATED_STAT`). A root admin enters a list of a player's stats in one Game with one note through `enterEventGamePlayerStats`; a removed fill empties the stat and keeps its row with the closed override as history, and the feed's later value lands in the same row; a removed correction writes the feed's value it held out, or the box score sync's next write brings it. A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 
@@ -1452,7 +1452,7 @@ slot has already completed (a root admin re-settles it).
 The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
 ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
 `fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
-side's whole set of periods, for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, and for `STROKE_PLAY_ROUND`, a golfer's round of stroke play (strokes, to par, holes thru and status together), #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+side's whole set of periods, for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, and for `STROKE_PLAY_ROUND`, a golfer's round of stroke play (strokes, to par, holes thru and status together), #3284, and for `RACE_RESULT`, a runner's race result (status and place together), #3284; a player's stat row in a Game for `GAME_PLAYER_STAT`, #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
 where it had), who and why. The value itself stays in the fact's own column, written by the fact's
 own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
 a kickoff takes a fill only, a side's periods and a side's final score each take a fill or a
@@ -1461,7 +1461,10 @@ correction. A root admin enters a side's periods and final together as the side'
 note, one override per value sent; a value the side already holds refuses the whole line (409
 `ADMIN_OVERRIDE_SAME_AS_FEED`). The score sync decides each side's final of every Game under way or
 final against its standing override, in the same one read of the batch's overrides as the periods; a
-decided single game's result is then the winner the side scores that stand name.
+decided single game's result is then the winner the side scores that stand name. A series is
+counted from its Games by one function (`seriesStandingOf`): the score sync counts it from the Games
+its batch leaves, and a root admin's corrected final on a series Game counts it again in the same
+write, so a correction that decides a series, or turns its winner, writes that result at once.
 
 Every automatic write of such a fact asks one function, `decideAutoWrite`
 (`modules/admin-overrides/decide-auto-write.ts`), with the standing override, the stored value and
@@ -1549,6 +1552,23 @@ override (409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correcti
 status. A test event's own writes need no note and open no override. A player row's status follows
 its team's row and is not entered (404 `EVENT_PARTICIPANT_NOT_FOUND`). Removing a status correction
 queues the event's field sync; removing a fill clears the value.
+
+**An event standing's place (#3284).** The place a feed states for a golfer on an event's
+leaderboard (`FIELD_ROW_PLACE`: the position and its display position, "T2") takes a correction
+only, keyed by the field row (`sportEventParticipantId`), with no column of its own: it is the
+standing's `position` and `displayPosition`. Only a place the feed states can be corrected. Whether
+an event's places are fed is one function, `eventPlaceIsFed` (`scoring-families/event-place-source.ts`):
+a stroke-play event's are, unless it is a test event; a race's and a head-to-head event's are worked
+out from their results and are never entered (422 `EVENT_PLACE_WORKED_OUT`; correct the result
+instead). The offer, the entry and the standings writer all read it. A root admin reads the place
+and whether it can be entered with `getEventParticipantPlace` and enters one with
+`enterEventParticipantPlace` (`PUT /events/:eventId/participants/:sportEventParticipantId/place`,
+with a note): a golfer with no standing yet is refused (409 `EVENT_PLACE_NO_STANDING`), and the place
+they hold already is 409 `ADMIN_OVERRIDE_SAME_AS_FEED`. Every write of the event's standings keeps a
+held place; only a place the score sync states for that golfer is decided against the correction
+with `decideAutoWrite`, so a feed that agrees closes it `FEED_AGREED`, one that differs keeps it and
+raises `FEED_DISAGREES_WITH_OVERRIDE`, and a place worked out from to-par never meets it. Removing
+the correction queues the scores sync, or past the sync window writes the place the feed stated.
 
 **A Season's stated schedule (#2644).** Whether a Season's schedule is complete
 (`SportLeagueSeason.scheduleState`, `SEASON_SCHEDULE_STATE`) is a fact of the Season itself: its

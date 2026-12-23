@@ -399,6 +399,47 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.setEventParticipantStatus,
   });
 
+  fastify.get('/:eventId/participants/:sportEventParticipantId/place', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Read what a field row\'s place entry offers',
+      description: 'The row\'s place in its event now, whether a root admin may enter it (enterEventParticipantPlace), and the override that holds it (#3284). '
+        + 'A place may be entered only where the event\'s place is fed: a stroke play event a feed syncs, whose feed states each golfer\'s place. A place worked out from results (a race, a bracket, any test event) is not offered: the result it is worked out from is corrected instead. A row with no standing yet is not offered either. Changes nothing. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included. Root admin only.',
+      operationId: 'getEventParticipantPlace',
+      params: {
+        type: 'object',
+        required: ['eventId', 'sportEventParticipantId'],
+        properties: { eventId: uuid, sportEventParticipantId: uuid },
+      },
+      response: { 200: schemaRef('FieldRowPlaceResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.getEventParticipantPlace,
+  });
+
+  fastify.put('/:eventId/participants/:sportEventParticipantId/place', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a field row\'s place',
+      description: 'A root admin\'s place for one row of the event\'s field, where getEventParticipantPlace offers it (#3284): saved as the position, shown "T3" when tied, with one AdminOverride on the row opened in the same request with the admin\'s note. '
+        + 'A correction over the feed\'s stated place, or a fill where the feed has stated none. The score sync leaves the place standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed states another, until the feed states the same place (the override closes) or the admin removes it (removeAdminOverride), which writes the feed\'s place it held out or asks the feed for the event. '
+        + 'The row keeps its status and totals; the event\'s boards are rebuilt with the write. An event\'s place settles no contest, so the entry changes nothing settled. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field. 422 EVENT_PLACE_WORKED_OUT where the event\'s place is worked out from results (a race, a bracket, any test event): correct the result instead. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet. '
+        + '409 ADMIN_OVERRIDE_SAME_AS_FEED for the place the row already holds. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s place a standing correction holds out: the way back is removeAdminOverride. Root admin only.',
+      operationId: 'enterEventParticipantPlace',
+      params: {
+        type: 'object',
+        required: ['eventId', 'sportEventParticipantId'],
+        properties: { eventId: uuid, sportEventParticipantId: uuid },
+      },
+      body: schemaRef('EnterFieldRowPlaceRequest'),
+      response: { 200: schemaRef('EnterFieldRowPlaceResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterEventParticipantPlace,
+  });
+
   fastify.delete('/:eventId/participants/:sportEventParticipantId', {
     ...write,
     schema: {
@@ -623,6 +664,30 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.applyRaceResults,
   });
 
+  fastify.put('/:eventId/rounds/:roundNumber/race-results/:sportEventParticipantId', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter one runner\'s race result',
+      description: 'One runner\'s result in the session played as the event\'s round (#3284): how its race ended and its place, entered whole and stored exactly as sent, on a test or a synced event alike. '
+        + 'On a test event it is the admin\'s own result path, and `note` is null. On a synced event the result is a correction over the feed, or a fill where the feed has not placed the runner, which needs a `note` saying why: '
+        + 'one override on the runner\'s result, opened with the write. The score sync leaves the result standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
+        + 'One runner at a time: no entry checks the whole finishing order, so a swap of two places is two entries. The race\'s official state is its Game\'s and is left as it stands. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event\'s result without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the result the runner already holds; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s result a standing correction holds out: removing the correction writes it. '
+        + 'A result changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. '
+        + '422 RACE_RESULT_ROWS_INVALID for a place on a runner that did not finish. 404 EVENT_PARTICIPANT_NOT_FOUND for a runner with no result in that round. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by finishing place. Refreshes standings. Root admin only.',
+      operationId: 'enterEventRaceResult',
+      params: {
+        type: 'object',
+        required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+      },
+      body: schemaRef('EnterRaceResultRequest'),
+      response: { 200: schemaRef('RaceResultEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterRaceResult,
+  });
+
   fastify.put('/:eventId/games/:gameId/box-score', {
     ...write,
     schema: {
@@ -637,6 +702,25 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('GameBoxScoreResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.writeGameBoxScore,
+  });
+
+  fastify.put('/:eventId/games/:gameId/players/:participantId/stats', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a player\'s box score stats in a Game',
+      description: 'A root admin\'s stats for one player in one Game, on a test or a real event alike (#3284): a list of stats with one note, written together through the one box score writer, and the Game\'s players scored again once. Each stat named takes the value sent; every other stat of the player\'s line keeps what is stored. '
+        + 'On a test event they are the admin\'s own box score, and `note` is null. On a real event each stat is its own correction over the feed, or a fill of one the feed never sent, which needs a `note` saying why: one override per stat, opened with the write. '
+        + 'The box score sync leaves each stat standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override, while the player\'s other stats follow the feed. '
+        + 'The line goes on the side its player plays, else the side the player\'s rows in the Game are already on: 422 BOX_SCORE_PLAYER_NOT_IN_GAME for a player with no rows in the Game who is not a side of it, as the request names no team. '
+        + '400 BAD_REQUEST for a stat named twice. 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event. 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player not in the event\'s league. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a real event\'s stats without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for a stat the player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s value a standing correction holds out: removing the correction writes it. '
+        + 'A change in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. Root admin only.',
+      operationId: 'enterEventGamePlayerStats',
+      params: { type: 'object', required: ['eventId', 'gameId', 'participantId'], properties: { eventId: uuid, gameId: uuid, participantId: uuid } },
+      body: schemaRef('PlayerGameStatsRequest'),
+      response: { 200: schemaRef('PlayerGameStatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterGamePlayerStats,
   });
 
   // --- Bracket: an event's matches, for a sport that plays a bracket (#698) ---------------
@@ -1120,7 +1204,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed\'s does. '
         + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket (a draft of rounds of games takes it, as it takes the feed\'s). 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
         + '422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, '
-        + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses. '
+        + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses, or a series Game\'s final that leaves the series more decided games than it can have. '
+        + 'A series Game\'s final counts the series again: a series it decides, or whose winner it changes, takes that result in the same write; 409 SERIES_RESULT_REOPENS where a decided series would be left with no winner. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. '
         + '409 ADMIN_OVERRIDE_YEAR_CLOSED where the Game\'s settled slot reaches only contests of a championship year their league closed, writing nothing. '

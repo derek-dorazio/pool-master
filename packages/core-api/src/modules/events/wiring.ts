@@ -14,6 +14,9 @@ import { SeasonSlotStartService } from './season-slot-start-service';
 import { GameStatusEntry } from './game-status-entry';
 import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
+import { RaceResultEntry } from './race-result-entry';
+import { BoxScoreStatEntry } from './box-score-stat-entry';
+import { FieldRowPlaceEntry } from './field-row-place-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
@@ -196,7 +199,7 @@ export function createStrokePlayResultService(
 
 /** A finish-position event's results: the admin's finishing order (#622) and the feed's race sessions (#2045). */
 export function createRaceResultService(
-  ports: Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'scopeLocks' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'scopeLocks' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   /** Where a finishing order changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   /** The event's derived facts, written with a root admin's finishing order (#3111). */
@@ -210,6 +213,7 @@ export function createRaceResultService(
     participants: ports.participants,
     mappings: ports.participantProviderMappings,
     fieldGames: ports.fieldGames,
+    overrides: ports.adminOverrides,
     rounds: ports.sportEventRounds,
     sessionTypes: ports.sportLeagueSeasons,
     storesRaceResults: eventStoresRaceResults,
@@ -257,6 +261,12 @@ export interface SportEventServices {
   /** A root admin's line for one side of one Game: its periods and final, on a test event or as a correction over the feed on a synced one (#3284). */
   sideLineEntries: GameSideLineEntry;
   golfRoundEntries: GolfRoundEntry;
+  /** A root admin's result for one runner (#3284), held over the feed on a synced event. */
+  raceResultEntries: RaceResultEntry;
+  /** A root admin's stats for one player in one Game: on a test event, or each a correction or fill over the feed on a real one (#3284). */
+  boxScoreStatEntries: BoxScoreStatEntry;
+  /** A root admin's place for one field row in its event (#3284), held over the feed's stated place. */
+  placeEntries: FieldRowPlaceEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
   /** A Season slot's start, entered where its feed sends none and no Game can carry one (#3498). */
@@ -471,7 +481,10 @@ export function createSportEventServices(
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
   // The one step every result entry route takes for a settled slot (#3284): refused in a closed year, else answered with its Re-settle.
   const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles });
+  // The feed's one box score writer, over the same repository: a test event's box scores (#2031) and a root admin's stats (#3284) go through it.
+  const boxScoreWriter = new GamePlayerStatWriter({ stats: ports.gamePlayerStats, ...boxScoreScoring, overrides: ports.adminOverrides, findings });
   const strokePlayResults = createStrokePlayResultService(ports, findings, derivations, logger);
+  const raceResults = createRaceResultService(ports, findings, derivations, logger);
   return {
     eventFacts,
     rounds,
@@ -499,8 +512,18 @@ export function createSportEventServices(
     }),
     seats,
     strokePlayResults,
-    raceResults: createRaceResultService(ports, findings, derivations, logger),
+    raceResults,
     matchResults,
+    raceResultEntries: new RaceResultEntry({
+      sportEvents: events,
+      results: raceResults,
+      fieldGames: ports.fieldGames,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      consequences: entryConsequences,
+      now: systemClock,
+      logger,
+    }),
     golfRoundEntries: new GolfRoundEntry({
       sportEvents: events,
       rounds: strokePlayResults,
@@ -508,6 +531,27 @@ export function createSportEventServices(
       overrides: ports.adminOverrides,
       entries: overrideEntries,
       eventRounds: ports.sportEventRounds,
+      consequences: entryConsequences,
+      now: systemClock,
+      logger,
+    }),
+    placeEntries: new FieldRowPlaceEntry({
+      sportEvents: events,
+      field: ports.sportEventParticipants,
+      fieldGames: ports.fieldGames,
+      places: strokePlayResults,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      now: systemClock,
+      logger,
+    }),
+    boxScoreStatEntries: new BoxScoreStatEntry({
+      sportEvents: events,
+      stats: ports.gamePlayerStats,
+      sportLeagues,
+      writer: boxScoreWriter,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
       consequences: entryConsequences,
       now: systemClock,
       logger,
@@ -557,19 +601,9 @@ export function createSportEventServices(
       logger,
     }),
     sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData, lockTimes, domainEvents),
-    testBoxScores: createTestBoxScoreService(ports, boxScoreScoring, findings),
+    testBoxScores: new TestBoxScoreService({ stats: ports.gamePlayerStats, writer: boxScoreWriter }),
     testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, scopeLocks: ports.scopeLocks, domainEvents, derivations }),
   };
-}
-
-/** A test event's box scores (#2031): the feed's one box score writer, over the same repository. */
-function createTestBoxScoreService(
-  ports: Pick<EventPorts, 'gamePlayerStats'>,
-  scoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>,
-): TestBoxScoreService {
-  const stats = ports.gamePlayerStats;
-  return new TestBoxScoreService({ stats, writer: new GamePlayerStatWriter({ stats, ...scoring, findings }) });
 }
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */

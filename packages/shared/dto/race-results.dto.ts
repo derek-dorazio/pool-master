@@ -74,5 +74,17 @@ export const RaceResultPreviewResponseSchema = z.object({
 export type RaceResultPreviewResponse = z.infer<typeof RaceResultPreviewResponseSchema>;
 
 // --- Published contract (#192) -------------------------------------------------
+/**
+ * A root admin's result for one runner (#3284): how its race ended and its place, entered whole.
+ * Stored exactly as sent; the server derives neither from the other.
+ */
+const EnterRaceResultRequestSchema = z.object({
+  status: z.enum(GameSideStatus).describe('How the race ended for the runner.'),
+  position: z.number().int().min(1).nullable().describe('The runner\'s finishing place (1 the winner; a dead heat shares a place). Only a finisher has one: a place for any other status is refused with 422 RACE_RESULT_ROWS_INVALID. Null for a finisher not yet placed.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the result. Required on a synced event, where the result stands over the feed\'s (#3284); null on a test event.'),
+}).describe('One runner\'s result in one session of a race, entered whole.');
+export type EnterRaceResultRequest = z.infer<typeof EnterRaceResultRequestSchema>;
+
 registerSchema('RaceResultUploadRequest', RaceResultUploadRequestSchema);
+registerSchema('EnterRaceResultRequest', EnterRaceResultRequestSchema);
 registerSchema('RaceResultPreviewResponse', RaceResultPreviewResponseSchema);

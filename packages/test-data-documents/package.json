@@ -22,6 +22,10 @@
       "types": "./src/read-set.ts",
       "default": "./src/read-set.ts"
     },
+    "./send-sets": {
+      "types": "./src/send-sets.ts",
+      "default": "./src/send-sets.ts"
+    },
     "./play": {
       "types": "./src/play.ts",
       "default": "./src/play.ts"

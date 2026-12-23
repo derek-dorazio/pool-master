@@ -51,6 +51,25 @@ export interface StrokePlayRound {
   status: GameSideStatus | null;
 }
 
+/**
+ * One runner's result in a race's FIELD Game (#3284): how its race ended, and its finishing place
+ * (null for a runner that did not finish, or a finisher the feed has not placed yet). The two are
+ * one value, everything the race feed states for a runner: a corrected result is corrected whole.
+ */
+export interface RaceResult {
+  status: GameSideStatus;
+  position: number | null;
+}
+
+/**
+ * A field row's place in its event as its feed states it (#3284): the position (1 is best) and how
+ * it is shown ("T3" when shared), one value. Worded once, by `scoreRankOf`.
+ */
+export interface FieldRowPlace {
+  position: number;
+  displayPosition: string;
+}
+
 /** The value of each fact, as its writer and the decision function hold it. */
 export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_KICKOFF]: StartWithPrecision;
@@ -60,6 +79,10 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_SIDE_SCORE]: SideFinalScore;
   /** One competitor's round of stroke play. */
   [AdminOverrideFact.STROKE_PLAY_ROUND]: StrokePlayRound;
+  /** One runner's result in a race. */
+  [AdminOverrideFact.RACE_RESULT]: RaceResult;
+  /** One stat of a player's box score in one Game: its value. */
+  [AdminOverrideFact.GAME_PLAYER_STAT]: number;
   /** A field row's ranking in its event (1 is best). */
   [AdminOverrideFact.FIELD_ROW_RANKING]: number;
   /** A field row's seed in its event. */
@@ -68,6 +91,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: number;
   /** A field row's status in its event. */
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
+  /** A field row's place in its event, as its feed states it. */
+  [AdminOverrideFact.FIELD_ROW_PLACE]: FieldRowPlace;
   /** Whether a Season's schedule is complete (#2644). */
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: SeasonScheduleState;
   /** A Season slot's start where no Game carries it (#3498), with how precise it is. */
@@ -209,8 +234,41 @@ const strokePlayRound: AdminOverrideFactPolicy<StrokePlayRound> = {
   fromStored: (stored, overrideId) => readStored(storedStrokePlayRound, AdminOverrideFact.STROKE_PLAY_ROUND, stored, overrideId),
 };
 
+/** A runner's race result as an override stores it; a place read back as text is the number. */
+const storedRaceResult = z.object({
+  status: z.enum(GameSideStatus),
+  position: z.coerce.number().int().nullable(),
+});
+
+const raceResult: AdminOverrideFactPolicy<RaceResult> = {
+  policy: AdminOverridePolicy.CORRECT,
+  // The score sync writes each runner's result in a race's sessions.
+  syncKinds: [ProviderSyncKind.SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  // A finisher not yet placed is less than the whole result: a fill stands until the feed places them.
+  isFull: (value) => value.status !== GameSideStatus.FINISHED || value.position !== null,
+  equal: (a, b) => a.status === b.status && a.position === b.position,
+  toStored: (value) => ({ status: value.status, position: value.position }),
+  fromStored: (stored, overrideId) => readStored(storedRaceResult, AdminOverrideFact.RACE_RESULT, stored, overrideId),
+};
+
 /** A whole number as an override stores it; one read back as text (`"3"`) is the number. */
 const storedWholeNumber = z.coerce.number().int();
+
+/**
+ * One stat of a player's box score in one Game (#3284): the box score sync writes it, one row per
+ * Game, player and stat, as the feed states it. A root admin corrects a value the feed has wrong,
+ * or fills one it never sent; any stated value is the whole value.
+ */
+const gamePlayerStat: AdminOverrideFactPolicy<number> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKinds: [ProviderSyncKind.BOX_SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(storedWholeNumber, AdminOverrideFact.GAME_PLAYER_STAT, stored, overrideId),
+};
 
 /** A field row's number fact (#3286): fed by the field sync, a fill when a root admin enters it; any stated value is a full one. */
 function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): AdminOverrideFactPolicy<number> {
@@ -234,6 +292,25 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   equal: (a, b) => a === b,
   toStored: (value) => value,
   fromStored: (stored, overrideId) => readStored(z.enum(SportEventParticipantStatus), AdminOverrideFact.FIELD_ROW_STATUS, stored, overrideId),
+};
+
+/** A field row's place as an override stores it; a number read back as text is the number, as for period scores. */
+const storedFieldRowPlace = z.object({ position: z.coerce.number().int(), displayPosition: z.string() });
+
+/**
+ * A field row's place in its event (#3284): written by the score sync where the feed states it (a
+ * stroke play feed's leaderboard, #2352), a correction when a root admin enters it. Only where the
+ * event's place is fed (`eventPlaceIsFed`): a place worked out from results is never entered. Any
+ * stated place is a full one; the same position shown another way ("3" against "T3") is another value.
+ */
+const fieldRowPlace: AdminOverrideFactPolicy<FieldRowPlace> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKinds: [ProviderSyncKind.SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  isFull: () => true,
+  equal: (a, b) => a.position === b.position && a.displayPosition === b.displayPosition,
+  toStored: (value) => ({ position: value.position, displayPosition: value.displayPosition }),
+  fromStored: (stored, overrideId) => readStored(storedFieldRowPlace, AdminOverrideFact.FIELD_ROW_PLACE, stored, overrideId),
 };
 
 /**
@@ -347,11 +424,14 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
   [AdminOverrideFact.GAME_SIDE_SCORE]: sideScore,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: strokePlayRound,
+  [AdminOverrideFact.RACE_RESULT]: raceResult,
+  [AdminOverrideFact.GAME_PLAYER_STAT]: gamePlayerStat,
   [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_RANKING, storedWholeNumber),
   [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_SEED, storedWholeNumber),
   // Odds are a decimal (two places): the number, never its spelling.
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
+  [AdminOverrideFact.FIELD_ROW_PLACE]: fieldRowPlace,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: seasonScheduleState,
   [AdminOverrideFact.SEASON_SLOT_START]: seasonSlotStart,
   // The three names compare as one triple, part by part: a name the feed agrees with but whose first or last name differs is still held out.

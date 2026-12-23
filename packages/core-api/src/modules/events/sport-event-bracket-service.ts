@@ -544,7 +544,7 @@ export class SportEventBracketService {
     const standingKickoff = new Set(byOverrides.overrides.flatMap((override) => (override.fact === AdminOverrideFact.GAME_KICKOFF && override.status !== AdminOverrideStatus.CLOSED ? [override.where.gameId] : [])));
     const kept = heldMatches.filter((match) => taken.has(match.id)).map((match) => ({ id: match.id, gameOneId: gameOneOf(match).id, keepsKickoff: standingKickoff.has(gameOneOf(match).id) }));
     const droppedGames = new Set(heldMatches.filter((match) => !taken.has(match.id)).flatMap((match) => match.games.map((game) => game.id)));
-    const droppedOverrideIds = byOverrides.overrides.flatMap((override) => ((override.where.subject === AdminOverrideSubject.GAME || override.where.subject === AdminOverrideSubject.GAME_SIDE) && droppedGames.has(override.where.gameId) ? [override.id] : []));
+    const droppedOverrideIds = byOverrides.overrides.flatMap((override) => ((override.where.subject === AdminOverrideSubject.GAME || override.where.subject === AdminOverrideSubject.GAME_SIDE || override.where.subject === AdminOverrideSubject.GAME_PLAYER_STAT) && droppedGames.has(override.where.gameId) ? [override.id] : []));
     const droppedTiebreakerSlotIds = [...tiebreakerSlotOf].flatMap(([gameId, slotId]) => (droppedGames.has(gameId) ? [slotId] : []));
     if (droppedOverrideIds.length > 0) this.deps.logger?.warn({ sportEventId, droppedOverrideIds }, 'A bracket reload removed overrides of matches it no longer names');
     return { bracket: { kept, droppedOverrideIds, droppedTiebreakerSlotIds }, idOf: (place) => keptAt.get(place)?.id };

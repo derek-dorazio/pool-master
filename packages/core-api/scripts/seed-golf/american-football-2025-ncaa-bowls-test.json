@@ -1,0 +1,3325 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "sport": "FOOTBALL",
+    "season": 2025,
+    "sportLeagues": [
+      "NCAA Men's Football"
+    ],
+    "participantType": "TEAM",
+    "scoringFamily": "HEAD_TO_HEAD",
+    "contents": [
+      "SCHEDULE",
+      "PLAYERS",
+      "FIELDS",
+      "BRACKET",
+      "RESULTS"
+    ]
+  },
+  "testData": true,
+  "provenance": {
+    "gatheredAt": "2026-12-23",
+    "gatheredBy": "The 2025-26 FBS bowl games as played, every one outside the College Football Playoff (35 games, December 13, 2025 to January 2, 2026), on the league's BOWLS slot as one event. Pairings, kickoffs, home and away sides, neutral sites, each quarter's score and final scores are from the ESPN college football scoreboard (postseason, FBS); each team's conference is the one ESPN names for it, and each ranking is the CFP ranking ESPN shows beside the team. Cross-checked against Wikipedia's 2025-26 NCAA football bowl games page: every final score agrees, and every kickoff agrees except three where Wikipedia gives the listed slot and ESPN the start it reports (68 Ventures Bowl 01:40Z, not 01:30Z; Pop-Tarts Bowl 20:40Z, not 20:30Z; Texas Bowl 02:20Z, not 02:15Z), and ESPN's is kept, as the feed would send it. Two games went to overtime (Rate Bowl, Alamo Bowl): the quarter scores are the first three quarters' as ESPN gives them, and the overtime points fall in the last period. No odds, no rosters and no box scores. Each team's league `ranking`, which this file's format requires and no document carries, is its CFP ranking for the 12 ranked teams and 26 onward in bowl order for the rest; only the field's rankings, the CFP's own, reach the documents. The bowls: Bucked Up LA Bowl; IS4S Salute to Veterans Bowl; StaffDNA Cure Bowl; 68 Ventures Bowl; Xbox Bowl; Myrtle Beach Bowl; Union Home Mortgage Gasparilla Bowl; Famous Idaho Potato Bowl; Bush's Boca Raton Bowl; New Orleans Bowl; Scooter's Coffee Frisco Bowl; Sheraton Hawaiʻi Bowl; GameAbove Sports Bowl; Rate Bowl; SERVPRO First Responder Bowl; Go Bowling Military Bowl; Bad Boy Mowers Pinstripe Bowl; Wasabi Fenway Bowl; Pop-Tarts Bowl; Snoop Dogg Arizona Bowl; Isleta New Mexico Bowl; TaxSlayer Gator Bowl; Kinder's Texas Bowl; JLab Birmingham Bowl; Radiance Technologies Independence Bowl; Liberty Mutual Music City Bowl; Valero Alamo Bowl; ReliaQuest Bowl; Tony the Tiger Sun Bowl; Cheez-It Citrus Bowl; SRS Distribution Las Vegas Bowl; Lockheed Martin Armed Forces Bowl; AutoZone Liberty Bowl; Duke's Mayo Bowl; Trust & Will Holiday Bowl.",
+    "sources": [
+      {
+        "name": "ESPN college football scoreboard, 2025 postseason (FBS)",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=2025&seasontype=3&week=1&groups=80&limit=300"
+      },
+      {
+        "name": "2025-26 NCAA football bowl games (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_NCAA_football_bowl_games"
+      }
+    ]
+  },
+  "sportLeagues": [
+    {
+      "name": "NCAA Men's Football",
+      "players": [
+        {
+          "key": "ncaaf-boise-state-broncos",
+          "name": "Boise State Broncos",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 26
+        },
+        {
+          "key": "ncaaf-washington-huskies",
+          "name": "Washington Huskies",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 27
+        },
+        {
+          "key": "ncaaf-troy-trojans",
+          "name": "Troy Trojans",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 28
+        },
+        {
+          "key": "ncaaf-jacksonville-state-gamecocks",
+          "name": "Jacksonville State Gamecocks",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 29
+        },
+        {
+          "key": "ncaaf-old-dominion-monarchs",
+          "name": "Old Dominion Monarchs",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 30
+        },
+        {
+          "key": "ncaaf-south-florida-bulls",
+          "name": "South Florida Bulls",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 31
+        },
+        {
+          "key": "ncaaf-louisiana-ragin-cajuns",
+          "name": "Louisiana Ragin' Cajuns",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 32
+        },
+        {
+          "key": "ncaaf-delaware-blue-hens",
+          "name": "Delaware Blue Hens",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 33
+        },
+        {
+          "key": "ncaaf-missouri-state-bears",
+          "name": "Missouri State Bears",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 34
+        },
+        {
+          "key": "ncaaf-arkansas-state-red-wolves",
+          "name": "Arkansas State Red Wolves",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 35
+        },
+        {
+          "key": "ncaaf-kennesaw-state-owls",
+          "name": "Kennesaw State Owls",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 36
+        },
+        {
+          "key": "ncaaf-western-michigan-broncos",
+          "name": "Western Michigan Broncos",
+          "countryCode": "US",
+          "conference": "MID_AMERICAN",
+          "ranking": 37
+        },
+        {
+          "key": "ncaaf-memphis-tigers",
+          "name": "Memphis Tigers",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 38
+        },
+        {
+          "key": "ncaaf-nc-state-wolfpack",
+          "name": "NC State Wolfpack",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 39
+        },
+        {
+          "key": "ncaaf-washington-state-cougars",
+          "name": "Washington State Cougars",
+          "countryCode": "US",
+          "conference": "PAC_12",
+          "ranking": 40
+        },
+        {
+          "key": "ncaaf-utah-state-aggies",
+          "name": "Utah State Aggies",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 41
+        },
+        {
+          "key": "ncaaf-toledo-rockets",
+          "name": "Toledo Rockets",
+          "countryCode": "US",
+          "conference": "MID_AMERICAN",
+          "ranking": 42
+        },
+        {
+          "key": "ncaaf-louisville-cardinals",
+          "name": "Louisville Cardinals",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 43
+        },
+        {
+          "key": "ncaaf-western-kentucky-hilltoppers",
+          "name": "Western Kentucky Hilltoppers",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 44
+        },
+        {
+          "key": "ncaaf-southern-miss-golden-eagles",
+          "name": "Southern Miss Golden Eagles",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 45
+        },
+        {
+          "key": "ncaaf-unlv-rebels",
+          "name": "UNLV Rebels",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 46
+        },
+        {
+          "key": "ncaaf-ohio-bobcats",
+          "name": "Ohio Bobcats",
+          "countryCode": "US",
+          "conference": "MID_AMERICAN",
+          "ranking": 47
+        },
+        {
+          "key": "ncaaf-california-golden-bears",
+          "name": "California Golden Bears",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 48
+        },
+        {
+          "key": "ncaaf-hawaii-rainbow-warriors",
+          "name": "Hawai'i Rainbow Warriors",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 49
+        },
+        {
+          "key": "ncaaf-central-michigan-chippewas",
+          "name": "Central Michigan Chippewas",
+          "countryCode": "US",
+          "conference": "MID_AMERICAN",
+          "ranking": 50
+        },
+        {
+          "key": "ncaaf-northwestern-wildcats",
+          "name": "Northwestern Wildcats",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 51
+        },
+        {
+          "key": "ncaaf-new-mexico-lobos",
+          "name": "New Mexico Lobos",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 52
+        },
+        {
+          "key": "ncaaf-minnesota-golden-gophers",
+          "name": "Minnesota Golden Gophers",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 53
+        },
+        {
+          "key": "ncaaf-florida-international-panthers",
+          "name": "Florida International Panthers",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 54
+        },
+        {
+          "key": "ncaaf-utsa-roadrunners",
+          "name": "UTSA Roadrunners",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 55
+        },
+        {
+          "key": "ncaaf-pittsburgh-panthers",
+          "name": "Pittsburgh Panthers",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 56
+        },
+        {
+          "key": "ncaaf-east-carolina-pirates",
+          "name": "East Carolina Pirates",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 57
+        },
+        {
+          "key": "ncaaf-penn-state-nittany-lions",
+          "name": "Penn State Nittany Lions",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 58
+        },
+        {
+          "key": "ncaaf-clemson-tigers",
+          "name": "Clemson Tigers",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 59
+        },
+        {
+          "key": "ncaaf-uconn-huskies",
+          "name": "UConn Huskies",
+          "countryCode": "US",
+          "conference": "FBS_INDEPENDENTS",
+          "ranking": 60
+        },
+        {
+          "key": "ncaaf-army-black-knights",
+          "name": "Army Black Knights",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 61
+        },
+        {
+          "key": "ncaaf-georgia-tech-yellow-jackets",
+          "name": "Georgia Tech Yellow Jackets",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 22
+        },
+        {
+          "key": "ncaaf-byu-cougars",
+          "name": "BYU Cougars",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 12
+        },
+        {
+          "key": "ncaaf-miami-oh-redhawks",
+          "name": "Miami (OH) RedHawks",
+          "countryCode": "US",
+          "conference": "MID_AMERICAN",
+          "ranking": 62
+        },
+        {
+          "key": "ncaaf-fresno-state-bulldogs",
+          "name": "Fresno State Bulldogs",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 63
+        },
+        {
+          "key": "ncaaf-north-texas-mean-green",
+          "name": "North Texas Mean Green",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 25
+        },
+        {
+          "key": "ncaaf-san-diego-state-aztecs",
+          "name": "San Diego State Aztecs",
+          "countryCode": "US",
+          "conference": "MOUNTAIN_WEST",
+          "ranking": 64
+        },
+        {
+          "key": "ncaaf-virginia-cavaliers",
+          "name": "Virginia Cavaliers",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 19
+        },
+        {
+          "key": "ncaaf-missouri-tigers",
+          "name": "Missouri Tigers",
+          "countryCode": "US",
+          "conference": "SEC",
+          "ranking": 65
+        },
+        {
+          "key": "ncaaf-lsu-tigers",
+          "name": "LSU Tigers",
+          "countryCode": "US",
+          "conference": "SEC",
+          "ranking": 66
+        },
+        {
+          "key": "ncaaf-houston-cougars",
+          "name": "Houston Cougars",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 21
+        },
+        {
+          "key": "ncaaf-georgia-southern-eagles",
+          "name": "Georgia Southern Eagles",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 67
+        },
+        {
+          "key": "ncaaf-app-state-mountaineers",
+          "name": "App State Mountaineers",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 68
+        },
+        {
+          "key": "ncaaf-coastal-carolina-chanticleers",
+          "name": "Coastal Carolina Chanticleers",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 69
+        },
+        {
+          "key": "ncaaf-louisiana-tech-bulldogs",
+          "name": "Louisiana Tech Bulldogs",
+          "countryCode": "US",
+          "conference": "CONFERENCE_USA",
+          "ranking": 70
+        },
+        {
+          "key": "ncaaf-tennessee-volunteers",
+          "name": "Tennessee Volunteers",
+          "countryCode": "US",
+          "conference": "SEC",
+          "ranking": 71
+        },
+        {
+          "key": "ncaaf-illinois-fighting-illini",
+          "name": "Illinois Fighting Illini",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 72
+        },
+        {
+          "key": "ncaaf-usc-trojans",
+          "name": "USC Trojans",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 16
+        },
+        {
+          "key": "ncaaf-tcu-horned-frogs",
+          "name": "TCU Horned Frogs",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 73
+        },
+        {
+          "key": "ncaaf-iowa-hawkeyes",
+          "name": "Iowa Hawkeyes",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 23
+        },
+        {
+          "key": "ncaaf-vanderbilt-commodores",
+          "name": "Vanderbilt Commodores",
+          "countryCode": "US",
+          "conference": "SEC",
+          "ranking": 14
+        },
+        {
+          "key": "ncaaf-arizona-state-sun-devils",
+          "name": "Arizona State Sun Devils",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 74
+        },
+        {
+          "key": "ncaaf-duke-blue-devils",
+          "name": "Duke Blue Devils",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 75
+        },
+        {
+          "key": "ncaaf-michigan-wolverines",
+          "name": "Michigan Wolverines",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 18
+        },
+        {
+          "key": "ncaaf-texas-longhorns",
+          "name": "Texas Longhorns",
+          "countryCode": "US",
+          "conference": "SEC",
+          "ranking": 13
+        },
+        {
+          "key": "ncaaf-nebraska-cornhuskers",
+          "name": "Nebraska Cornhuskers",
+          "countryCode": "US",
+          "conference": "BIG_TEN",
+          "ranking": 76
+        },
+        {
+          "key": "ncaaf-utah-utes",
+          "name": "Utah Utes",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 15
+        },
+        {
+          "key": "ncaaf-rice-owls",
+          "name": "Rice Owls",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 77
+        },
+        {
+          "key": "ncaaf-texas-state-bobcats",
+          "name": "Texas State Bobcats",
+          "countryCode": "US",
+          "conference": "SUN_BELT",
+          "ranking": 78
+        },
+        {
+          "key": "ncaaf-navy-midshipmen",
+          "name": "Navy Midshipmen",
+          "countryCode": "US",
+          "conference": "AMERICAN",
+          "ranking": 79
+        },
+        {
+          "key": "ncaaf-cincinnati-bearcats",
+          "name": "Cincinnati Bearcats",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 80
+        },
+        {
+          "key": "ncaaf-wake-forest-demon-deacons",
+          "name": "Wake Forest Demon Deacons",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 81
+        },
+        {
+          "key": "ncaaf-mississippi-state-bulldogs",
+          "name": "Mississippi State Bulldogs",
+          "countryCode": "US",
+          "conference": "SEC",
+          "ranking": 82
+        },
+        {
+          "key": "ncaaf-arizona-wildcats",
+          "name": "Arizona Wildcats",
+          "countryCode": "US",
+          "conference": "BIG_12",
+          "ranking": 17
+        },
+        {
+          "key": "ncaaf-smu-mustangs",
+          "name": "SMU Mustangs",
+          "countryCode": "US",
+          "conference": "ACC",
+          "ranking": 83
+        }
+      ],
+      "events": [
+        {
+          "key": "ncaaf-bowl-games-2025-26",
+          "slotKey": "BOWLS",
+          "name": "Bowl Games",
+          "startDate": "2025-12-13",
+          "endDate": "2026-01-02",
+          "venue": null,
+          "location": "United States",
+          "rounds": 1,
+          "roundsPar": null,
+          "field": [
+            {
+              "player": "ncaaf-boise-state-broncos"
+            },
+            {
+              "player": "ncaaf-washington-huskies"
+            },
+            {
+              "player": "ncaaf-troy-trojans"
+            },
+            {
+              "player": "ncaaf-jacksonville-state-gamecocks"
+            },
+            {
+              "player": "ncaaf-old-dominion-monarchs"
+            },
+            {
+              "player": "ncaaf-south-florida-bulls"
+            },
+            {
+              "player": "ncaaf-louisiana-ragin-cajuns"
+            },
+            {
+              "player": "ncaaf-delaware-blue-hens"
+            },
+            {
+              "player": "ncaaf-missouri-state-bears"
+            },
+            {
+              "player": "ncaaf-arkansas-state-red-wolves"
+            },
+            {
+              "player": "ncaaf-kennesaw-state-owls"
+            },
+            {
+              "player": "ncaaf-western-michigan-broncos"
+            },
+            {
+              "player": "ncaaf-memphis-tigers"
+            },
+            {
+              "player": "ncaaf-nc-state-wolfpack"
+            },
+            {
+              "player": "ncaaf-washington-state-cougars"
+            },
+            {
+              "player": "ncaaf-utah-state-aggies"
+            },
+            {
+              "player": "ncaaf-toledo-rockets"
+            },
+            {
+              "player": "ncaaf-louisville-cardinals"
+            },
+            {
+              "player": "ncaaf-western-kentucky-hilltoppers"
+            },
+            {
+              "player": "ncaaf-southern-miss-golden-eagles"
+            },
+            {
+              "player": "ncaaf-unlv-rebels"
+            },
+            {
+              "player": "ncaaf-ohio-bobcats"
+            },
+            {
+              "player": "ncaaf-california-golden-bears"
+            },
+            {
+              "player": "ncaaf-hawaii-rainbow-warriors"
+            },
+            {
+              "player": "ncaaf-central-michigan-chippewas"
+            },
+            {
+              "player": "ncaaf-northwestern-wildcats"
+            },
+            {
+              "player": "ncaaf-new-mexico-lobos"
+            },
+            {
+              "player": "ncaaf-minnesota-golden-gophers"
+            },
+            {
+              "player": "ncaaf-florida-international-panthers"
+            },
+            {
+              "player": "ncaaf-utsa-roadrunners"
+            },
+            {
+              "player": "ncaaf-pittsburgh-panthers"
+            },
+            {
+              "player": "ncaaf-east-carolina-pirates"
+            },
+            {
+              "player": "ncaaf-penn-state-nittany-lions"
+            },
+            {
+              "player": "ncaaf-clemson-tigers"
+            },
+            {
+              "player": "ncaaf-uconn-huskies"
+            },
+            {
+              "player": "ncaaf-army-black-knights"
+            },
+            {
+              "player": "ncaaf-georgia-tech-yellow-jackets",
+              "ranking": 22
+            },
+            {
+              "player": "ncaaf-byu-cougars",
+              "ranking": 12
+            },
+            {
+              "player": "ncaaf-miami-oh-redhawks"
+            },
+            {
+              "player": "ncaaf-fresno-state-bulldogs"
+            },
+            {
+              "player": "ncaaf-north-texas-mean-green",
+              "ranking": 25
+            },
+            {
+              "player": "ncaaf-san-diego-state-aztecs"
+            },
+            {
+              "player": "ncaaf-virginia-cavaliers",
+              "ranking": 19
+            },
+            {
+              "player": "ncaaf-missouri-tigers"
+            },
+            {
+              "player": "ncaaf-lsu-tigers"
+            },
+            {
+              "player": "ncaaf-houston-cougars",
+              "ranking": 21
+            },
+            {
+              "player": "ncaaf-georgia-southern-eagles"
+            },
+            {
+              "player": "ncaaf-app-state-mountaineers"
+            },
+            {
+              "player": "ncaaf-coastal-carolina-chanticleers"
+            },
+            {
+              "player": "ncaaf-louisiana-tech-bulldogs"
+            },
+            {
+              "player": "ncaaf-tennessee-volunteers"
+            },
+            {
+              "player": "ncaaf-illinois-fighting-illini"
+            },
+            {
+              "player": "ncaaf-usc-trojans",
+              "ranking": 16
+            },
+            {
+              "player": "ncaaf-tcu-horned-frogs"
+            },
+            {
+              "player": "ncaaf-iowa-hawkeyes",
+              "ranking": 23
+            },
+            {
+              "player": "ncaaf-vanderbilt-commodores",
+              "ranking": 14
+            },
+            {
+              "player": "ncaaf-arizona-state-sun-devils"
+            },
+            {
+              "player": "ncaaf-duke-blue-devils"
+            },
+            {
+              "player": "ncaaf-michigan-wolverines",
+              "ranking": 18
+            },
+            {
+              "player": "ncaaf-texas-longhorns",
+              "ranking": 13
+            },
+            {
+              "player": "ncaaf-nebraska-cornhuskers"
+            },
+            {
+              "player": "ncaaf-utah-utes",
+              "ranking": 15
+            },
+            {
+              "player": "ncaaf-rice-owls"
+            },
+            {
+              "player": "ncaaf-texas-state-bobcats"
+            },
+            {
+              "player": "ncaaf-navy-midshipmen"
+            },
+            {
+              "player": "ncaaf-cincinnati-bearcats"
+            },
+            {
+              "player": "ncaaf-wake-forest-demon-deacons"
+            },
+            {
+              "player": "ncaaf-mississippi-state-bulldogs"
+            },
+            {
+              "player": "ncaaf-arizona-wildcats",
+              "ranking": 17
+            },
+            {
+              "player": "ncaaf-smu-mustangs"
+            }
+          ],
+          "matches": [
+            {
+              "matchNumber": 1,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-boise-state-broncos",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-washington-huskies",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-14T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 10
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 38
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 31
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-troy-trojans",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-jacksonville-state-gamecocks",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-17T02:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 13
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 17
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-old-dominion-monarchs",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-south-florida-bulls",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-17T22:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 24
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 10
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 17
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-louisiana-ragin-cajuns",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-delaware-blue-hens",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-18T01:40:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 13
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 20
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 20
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-missouri-state-bears",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-arkansas-state-red-wolves",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-19T02:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 28
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 34
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 31
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-kennesaw-state-owls",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-western-michigan-broncos",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-19T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 6
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 41
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 27
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 34
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 41
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-memphis-tigers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-nc-state-wolfpack",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-19T19:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 7
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 31
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 31
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 31
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-washington-state-cougars",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-utah-state-aggies",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-22T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 34
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 21
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 20
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-toledo-rockets",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-louisville-cardinals",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-23T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 22
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 27
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-western-kentucky-hilltoppers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-southern-miss-golden-eagles",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-23T22:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 27
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 16
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 13
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 16
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-unlv-rebels",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-ohio-bobcats",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-24T02:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 10
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 17
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-california-golden-bears",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-hawaii-rainbow-warriors",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2025-12-25T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 31
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 35
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 13
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-central-michigan-chippewas",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-northwestern-wildcats",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-26T18:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 7
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 34
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 21
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 34
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-new-mexico-lobos",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-minnesota-golden-gophers",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-26T21:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 17
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 20
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-florida-international-panthers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-utsa-roadrunners",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 20
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 57
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 31
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 20
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 40
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-pittsburgh-panthers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-east-carolina-pirates",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 17
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 23
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 17,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-penn-state-nittany-lions",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-clemson-tigers",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T17:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 22
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 10
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 18,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-uconn-huskies",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-army-black-knights",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T19:15:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 16
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 41
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 10
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 10
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 27
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 19,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-georgia-tech-yellow-jackets",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-byu-cougars",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T20:40:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 21
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 25
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 20,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-miami-oh-redhawks",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-fresno-state-bulldogs",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T21:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 18
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 21,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-north-texas-mean-green",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-san-diego-state-aztecs",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-27T22:45:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 49
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 47
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 28
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 20
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 42
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 20
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 22,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-virginia-cavaliers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-missouri-tigers",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-28T00:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 13
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 7
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 23,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-lsu-tigers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-houston-cougars",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-28T02:20:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 35
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 38
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 21
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 28
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 24,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-georgia-southern-eagles",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-app-state-mountaineers",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-29T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 29
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 10
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 26
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 25,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-coastal-carolina-chanticleers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-louisiana-tech-bulldogs",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-30T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 14
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 23
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 26,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-tennessee-volunteers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-illinois-fighting-illini",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-30T22:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 28
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 30
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 27,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-usc-trojans",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-tcu-horned-frogs",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-31T02:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 27
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 30
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 28,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-iowa-hawkeyes",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-vanderbilt-commodores",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-31T17:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 34
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 27
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 24
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 29,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-arizona-state-sun-devils",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-duke-blue-devils",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-31T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 39
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 42
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 24
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 28
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 32
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 35
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 30,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-michigan-wolverines",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-texas-longhorns",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-31T20:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 27
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 41
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 10
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 17
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 20
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 31,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-nebraska-cornhuskers",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-utah-utes",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2025-12-31T20:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 22
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 44
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 38
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 32,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-rice-owls",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-texas-state-bobcats",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-01-02T18:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 10
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 41
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 27
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 33,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-navy-midshipmen",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-cincinnati-bearcats",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-01-02T21:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 35
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 13
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 21
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 34,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-wake-forest-demon-deacons",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-mississippi-state-bulldogs",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-01-03T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 43
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 29
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 15
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 6
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 15
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 9
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 30
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 20
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 35,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "ncaaf-arizona-wildcats",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "ncaaf-smu-mustangs",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2026-01-03T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 19
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 24
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
