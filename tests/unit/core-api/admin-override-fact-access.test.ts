@@ -25,7 +25,7 @@ import {
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import type { AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import type { SlotStatusState, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { SeasonSlotStartTarget, SlotStatusState, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/modules/events/admin-override-fact-access';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
@@ -38,6 +38,7 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 
 const EVENT_ID = 'event-bracket';
 const KICKOFF = new Date('2027-01-12T01:30:00.000Z');
+const SLOT_START = { at: new Date('2027-04-08T12:40:00.000Z'), precision: StartPrecision.DATE_TIME };
 const AT = new Date('2027-01-10T12:00:00.000Z');
 const ADMIN: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' };
 const FEED: FeedFactSource = { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE };
@@ -87,6 +88,11 @@ function setup() {
   const requireEvent = jest.fn(async (_sportEventId: string) => event);
   // Season season-1 is stated complete; any other Season is unstated.
   const findScheduleStates = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, id === 'season-1' ? SeasonScheduleState.COMPLETE : null] as const)));
+  // Slot 1's start is the tee time an admin entered; any other slot is not found.
+  const findSlotStartTargets = jest.fn(async (ids: readonly string[]): Promise<SeasonSlotStartTarget[]> => ids.filter((id) => id === 'slot-1').map((seasonSlotId) => ({
+      seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', isTestData: false, status: SeasonSlotStatus.SCHEDULED, start: SLOT_START, end: SLOT_START, sportEventId: null, hasPlacedGames: false,
+    })));
+  const writeSlotStart = jest.fn(async () => undefined);
   const writeByAdmin = jest.fn(async () => undefined);
   const accesses = createAdminOverrideFactAccesses({
     derivations: recordingDerivations(),
@@ -99,8 +105,8 @@ function setup() {
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
-    seasons: { findScheduleStates, findSlotStartTargets: jest.fn(async () => []) },
-    seasonSlotStarts: { writeByAdmin: jest.fn(async () => undefined) },
+    seasons: { findScheduleStates, findSlotStartTargets },
+    seasonSlotStarts: { writeByAdmin: writeSlotStart },
     seasonSchedule: { writeByAdmin },
   });
   const base: Omit<AdminOverrideRecord, 'where'> = {
@@ -142,7 +148,12 @@ function setup() {
     ...base, subjectId: sportLeagueSeasonId, ...overrides, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE,
     where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId },
   });
-  return { accesses, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
+  /** A start fill of a Season slot (slot-1 unless named). */
+  const atSlot = (seasonSlotId = 'slot-1', overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.SEASON_SLOT_START> => ({
+    ...base, subjectId: seasonSlotId, ...overrides, fact: AdminOverrideFact.SEASON_SLOT_START,
+    where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId },
+  });
+  return { accesses, atSlot, findSlotStartTargets, writeSlotStart, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -409,5 +420,34 @@ describe('a Season\'s stated schedule, for the override actions (#2644)', () => 
     expect(writeByAdmin.mock.calls).toEqual([[where, null, ADMIN, AT], [where, SeasonScheduleState.COMPLETE, ADMIN, AT]]);
     expect([...(await schedule.settledSlotsOf([atSeason()]))]).toEqual([['override-1', null]]);
     expect(schedule.feed).toBeNull();
+  });
+});
+
+describe('a Season slot\'s start, for the override actions (#3498)', () => {
+  it('reads the slot\'s start with its precision, null for a slot not found, and many slots\' starts by override id in one read', async () => {
+    const { accesses, atSlot, findSlotStartTargets } = setup();
+    const start = accesses[AdminOverrideFact.SEASON_SLOT_START];
+
+    expect((await start.read(atSlot())).value).toEqual(SLOT_START);
+    expect((await start.read(atSlot('slot-2'))).value).toBeNull();
+    findSlotStartTargets.mockClear();
+    const values = await start.readValues([atSlot(), atSlot('slot-2', { id: 'override-2' })]);
+
+    expect([...values]).toEqual([['override-1', SLOT_START], ['override-2', null]]);
+    expect(findSlotStartTargets.mock.calls).toEqual([[['slot-1', 'slot-2']]]);
+  });
+
+  it('writes the start, a cleared one too, through the slot start\'s one admin write, settles nothing and has no feed to sync on removal', async () => {
+    const { accesses, atSlot, writeSlotStart } = setup();
+    const start = accesses[AdminOverrideFact.SEASON_SLOT_START];
+
+    await start.write(atSlot(), null, ADMIN, AT);
+    await start.write(atSlot(), SLOT_START, ADMIN, AT);
+
+    const where = { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' };
+    expect(writeSlotStart.mock.calls).toEqual([[where, null, ADMIN, AT], [where, SLOT_START, ADMIN, AT]]);
+    expect([...(await start.settledSlotsOf([atSlot()]))]).toEqual([['override-1', null]]);
+    expect(await (await start.read(atSlot())).settledSlot()).toBeNull();
+    expect(start.feed).toBeNull();
   });
 });

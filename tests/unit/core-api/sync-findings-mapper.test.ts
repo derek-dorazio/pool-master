@@ -80,6 +80,15 @@ describe('toProviderSyncFindingDto', () => {
     expect(dto.kickoffGame).toEqual({ id: GAME_ID, sportEventId: EVENT_ID, kickoff: null, kickoffPrecision: null, kickoffOverrideId: null });
   });
 
+  it('sends a start finding\'s Season slot with its start as an ISO string and its precision, and with a null start where the feed sent none (#3498)', () => {
+    const slot = (start: { at: Date; precision: typeof StartPrecision.DATE } | null) => toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null, slotStart: { seasonSlotId: 'slot-1', start, startOverrideId: null } }).slotStart;
+
+    expect([slot({ at: AT, precision: StartPrecision.DATE }), slot(null)]).toEqual([
+      { seasonSlotId: 'slot-1', startsAt: '2027-04-15T12:00:00.000Z', startsAtPrecision: StartPrecision.DATE, startOverrideId: null },
+      { seasonSlotId: 'slot-1', startsAt: null, startsAtPrecision: null, startOverrideId: null },
+    ]);
+  });
+
   it('sends the actions the service gives, as given, deciding none itself', () => {
     const dto = toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null, slotStart: null });
 
