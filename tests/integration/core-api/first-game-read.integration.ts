@@ -15,6 +15,9 @@ import { weeklyLeague } from '../../support/weekly-league';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 
+/** The read, then the write it answers, as the events sync runs them in its first-games part (#3005). */
+const readThenWrite = async (read: Pick<SeasonFirstGameRead, 'read' | 'write'>, sportLeagueId: string, mappingId: string) => read.write(sportLeagueId, await read.read(sportLeagueId, mappingId));
+
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   await cleanupTestData();
@@ -86,12 +89,12 @@ describe('the first-game read', () => {
       select: { severity: true, status: true, seasonSlotId: true, providerId: true },
     });
 
-    await expect(read.readFirstGames(league.id, mappingId ?? '')).resolves.toEqual(['NOT_FOUND']);
+    await expect(readThenWrite(read, league.id, mappingId ?? '')).resolves.toEqual(['NOT_FOUND']);
     expect(await finding()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: weeks[2027].get(1), providerId: null }]);
 
     const opener = new Date(new Date('2027-01-01T00:00:00Z').getTime() + 10 * DAY);
     listed = [{ providerGameId: '1', startsAt: opener, startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['home', 'away'] }];
-    await expect(read.readFirstGames(league.id, mappingId ?? '')).resolves.toEqual(['RECORDED']);
+    await expect(readThenWrite(read, league.id, mappingId ?? '')).resolves.toEqual(['RECORDED']);
     expect((await finding()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
     expect((await prisma.sportLeagueSeasonCompetition.findFirstOrThrow({ where: { sportLeagueSeasonId: current, firstGameAt: { not: null } } })).firstGameAt).toEqual(opener);
   });

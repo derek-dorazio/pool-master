@@ -172,7 +172,7 @@ export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
  * An event's own name and venue (#3285) in a unit test: their one entry over the store's events,
  * with the overrides it opens kept in memory, read by the entry and the events sync alike.
  */
-export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings'> & { opened: StandingAdminOverride[] } {
+export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
   const opened: StandingAdminOverride[] = [];
   const overrides = {
     standingOverridesToWrite: async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => opened.filter((row) => facts.includes(row.fact) && 'sportEventId' in scope && 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId),
@@ -208,6 +208,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
     eventFacts: new EventFactEntries({ sportEvents, overrides, entries, now: () => new Date() }),
     overrides,
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
+    scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
     opened,
   };
 }
