@@ -20,6 +20,7 @@ import {
   createTestDataProvider,
   createTestSlot,
   getNewestProviderDocument,
+  getSportLeagueStructure,
   listActivity,
   listEvents,
   listProviders,
@@ -204,22 +205,28 @@ type TestSlots = ReadonlyMap<string, ReadonlyMap<string, string>>;
 
 /**
  * The test slot each event of the set is placed on, in the league's current Season: found by its
- * label, the event's id, on the definition its place names, or made through the root admin's route
+ * label, the event's id, on the league's slot definition its place names, or made through the root admin's route
  * with the dates the moved document gives it.
  */
 async function testSlotsOf(client: Client, league: League, events: DocumentOf<'EVENTS'>): Promise<TestSlots> {
-  const { seasons } = await must(listSportLeagueSeasons({ client, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`);
+  const [{ seasons }, structure] = await Promise.all([
+    must(listSportLeagueSeasons({ client, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`),
+    must(getSportLeagueStructure({ client, path: { sportLeagueId: league.id } }), `Read ${league.name}'s slot definitions`),
+  ]);
   const slots = seasons.find((each) => each.id === league.currentSeasonId)?.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)) ?? [];
+  // The league's slot definitions, whether or not its Season holds a synced slot of each yet: a
+  // tournament league's Season slots come from its feed, so a fresh site has none (#3290).
+  const definitions = structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots));
   const bySlot = new Map<string, Map<string, string>>();
   for (const event of events.events) {
     const ofEvent = new Map<string, string>();
     for (const play of event.providerSlots) {
       if (play.place?.matchType !== 'PROVIDER_CODE') throw new Error(`${event.externalId}: a test data event names its place by its slot definition's key`);
       const { code } = play.place;
-      const definition = slots.find((slot) => !slot.isTestData && slot.key === code);
-      if (definition === undefined) throw new Error(`${event.externalId}: ${league.name}'s current Season has no slot of the definition "${code}"`);
-      const found = slots.find((slot) => slot.isTestData && slot.slotDefinitionId === definition.slotDefinitionId && slot.label === event.externalId);
-      const made = found ?? (await must(createTestSlot({ client, path: { sportLeagueId: league.id }, body: { slotDefinitionId: definition.slotDefinitionId, label: event.externalId, startsAt: play.startsAt, endsAt: play.endsAt } }), `Make ${event.externalId}'s test slot`)).slot;
+      const definition = definitions.find((slot) => slot.key === code);
+      if (definition === undefined) throw new Error(`${event.externalId}: ${league.name} has no slot definition "${code}"`);
+      const found = slots.find((slot) => slot.isTestData && slot.slotDefinitionId === definition.id && slot.label === event.externalId);
+      const made = found ?? (await must(createTestSlot({ client, path: { sportLeagueId: league.id }, body: { slotDefinitionId: definition.id, label: event.externalId, startsAt: play.startsAt, endsAt: play.endsAt } }), `Make ${event.externalId}'s test slot`)).slot;
       ofEvent.set(code, made.id);
     }
     bySlot.set(event.externalId, ofEvent);

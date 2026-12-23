@@ -1,10 +1,10 @@
-import { earliestStart, gameKickoffOf, seasonSlotEndsBy, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, playKeepingTimedStart, timedStartCodes, withTimedStart, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { providerEventGroupOf, earliestStart, gameKickoffOf, seasonSlotEndsBy, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, playKeepingTimedStart, timedStartCodes, withTimedStart, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { post, reg, vendor } from '../../support/provider-places';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerPlace: ProviderPlace | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window' | 'status'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, testLabel: null, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, startsAtPrecision: dates.startsAt === undefined ? null : StartPrecision.DATE_TIME, endsAt: dates.endsAt ?? null, endsAtPrecision: dates.endsAt === undefined ? null : StartPrecision.DATE_TIME, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
+  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, testSlot: false, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, startsAtPrecision: dates.startsAt === undefined ? null : StartPrecision.DATE_TIME, endsAt: dates.endsAt ?? null, endsAtPrecision: dates.endsAt === undefined ? null : StartPrecision.DATE_TIME, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
@@ -445,11 +445,13 @@ describe('eventGroupOf', () => {
     expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.ONE_EVENT })).toBe('regular-season');
   });
 
-  it('keys test slots by the label they share, so one test event of a semifinal and a final is one group whatever its competition\'s grouping (#3290)', () => {
-    const semifinal = { ...slot('semifinal', reg(1)), seasonCompetitionId: 'playoffs', testLabel: 'playoffs-2026' };
-    const final = { ...slot('final', reg(2)), seasonCompetitionId: 'playoffs', testLabel: 'playoffs-2026' };
+  it('groups every test slot one provider event names into one event, keyed by the first by id, and keeps each synced slot in its own group (#3290)', () => {
+    const final = { ...slot('final-test', reg(2)), seasonCompetitionId: 'playoffs', testSlot: true };
+    const semifinal = { ...slot('semifinal-test', reg(1)), seasonCompetitionId: 'playoffs', testSlot: true };
+    const week = { ...slot('week-1', reg(1)), seasonCompetitionId: 'regular-season', eventGrouping: EventGrouping.EVENT_PER_SLOT };
+    const groupOf = providerEventGroupOf([final, semifinal, week]);
 
-    expect([eventGroupOf({ ...semifinal, eventGrouping: EventGrouping.EVENT_PER_SLOT }), eventGroupOf({ ...final, eventGrouping: EventGrouping.ONE_EVENT })]).toEqual(['playoffs-2026', 'playoffs-2026']);
+    expect([groupOf(final), groupOf(semifinal), groupOf(week)]).toEqual(['final-test', 'final-test', 'week-1']);
   });
 });
 

@@ -7,6 +7,7 @@ import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas'
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
+import { syncMayWrite } from '../../../packages/core-api/src/adapters/prisma-synced-event';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
@@ -16,7 +17,7 @@ import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
-import { deleteTestSportLeagues } from '../../support/test-slots';
+import { deleteTestSportLeagues, linkTestSlot } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { moveEventStatus } from '../../support/sport-event-status';
@@ -834,6 +835,34 @@ describe('an event of a league one of whose syncs reads a provider naming our ke
     await load(scoresOf(before), admin.headers);
     const scoreRuns = await prisma.providerSyncRun.findMany({ where: { kind: 'SCORES', sportEventId: { in: [before.id, after.id] } }, select: { sportEventId: true, status: true } });
     expect(new Map(scoreRuns.map((run) => [run.sportEventId, run.status]))).toEqual(new Map([[after.id, 'COMPLETED'], [before.id, 'COMPLETED']]));
+  });
+});
+
+describe('the two forms of the rule for which syncs write an event (#3290)', () => {
+  it('agree for every sync kind: the database form (syncMayWrite) lets each kind write exactly the kinds the read form (eventSyncRowsOf) says feed the event, so a test event whose EVENTS read names our keys and whose SCORES read a vendor is written by EVENTS alone, and a real event of the same league by every kind', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const documents = await documentLeague(admin.headers);
+    const { sportLeagueId, sportLeagueSeasonId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.EVENTS], providerLeagueId: documents.id });
+    const events = new PrismaSportEventRepository(getAppPrisma());
+    const eventOn = async (isTestData: boolean) => {
+      const event = await createSportEventRow(events, { sportLeagueId, sportLeagueSeasonId, name: `Agree ${randomUUID().slice(0, 8)}`, startDate: new Date(Date.now() + 10 * DAY), status: 'SCHEDULED', autoLifecycleEnabled: true });
+      await linkTestSlot(prisma, event, isTestData);
+      return event;
+    };
+    const [testEvent, realEvent] = [await eventOn(true), await eventOn(false)];
+    const kinds = Object.values(ProviderSyncKind);
+    /** Each kind the database form lets write the event, and each the read form says feeds it, in the order of the kinds. */
+    const formsOf = async (sportEventId: string) => {
+      const writtenBy: ProviderSyncKind[] = [];
+      for (const kind of kinds) if (await prisma.sportEvent.count({ where: { id: sportEventId, ...syncMayWrite(kind) } }) === 1) writtenBy.push(kind);
+      const state = expectDefined(await events.findHandEntryState(sportEventId) ?? undefined, 'the event');
+      return { testEvent: state.testEvent, writtenBy, fedBy: kinds.filter((kind) => state.fedKinds.includes(kind)) };
+    };
+
+    expect(await formsOf(testEvent.id)).toEqual({ testEvent: true, writtenBy: [ProviderSyncKind.EVENTS], fedBy: [ProviderSyncKind.EVENTS] });
+    expect(await formsOf(realEvent.id)).toEqual({ testEvent: false, writtenBy: kinds, fedBy: kinds });
   });
 });
 

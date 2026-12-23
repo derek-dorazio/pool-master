@@ -75,6 +75,7 @@ import {
   tierSetSlotOf,
   type SportLeagueSeasonSlot,
   eventGroupOf,
+  providerEventGroupOf,
   slotDatesChange,
   playKeepingTimedStart,
   timedStartCodes,
@@ -795,14 +796,18 @@ export class SportEventService {
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
       }
       const free = matched.filter(({ slot }) => !taken.has(slot.seasonSlotId));
+      // The provider event's own test slots are one group: the event its document states by their ids (#3290).
+      const groupOf = providerEventGroupOf(matched.map(({ slot }) => slot));
       // One event per event group its games reach (#2154, #2182): a competition, or each slot of one
       // whose slots are events of their own. A season's slate of college football games
       // reaches its bowls, its conference title games and its CFP, and no event crosses competitions.
       // A group with a linked event gives it its free slots; any other makes one when playable.
-      const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched)).flatMap((groupId) => {
-        const linkedId = groupId === null ? undefined : linkedIn(groupId);
-        const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
-        const finishedInGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId && finished.has(slot.seasonSlotId)).map(({ slot }) => slot);
+      const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched, groupOf)).flatMap((groupId) => {
+        // A group already holding an event by any of its slots is that event's (a test event a later document names more slots of).
+        const heldBy = matched.find(({ slot }) => groupOf(slot) === groupId && slot.sportEventId !== null)?.slot.sportEventId ?? undefined;
+        const linkedId = groupId === null ? undefined : heldBy ?? linkedIn(groupId);
+        const freeInGroup = free.filter(({ slot }) => groupOf(slot) === groupId);
+        const finishedInGroup = matched.filter(({ slot }) => groupOf(slot) === groupId && finished.has(slot.seasonSlotId)).map(({ slot }) => slot);
         const listFinished = () => {
           for (const slot of finishedInGroup) if (!finishedSlotsListed.has(slot.seasonSlotId)) finishedSlotsListed.set(slot.seasonSlotId, { seasonSlotId: slot.seasonSlotId, externalId });
         };
@@ -817,7 +822,7 @@ export class SportEventService {
           }
           return [];
         }
-        const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        const inGroup = matched.filter(({ slot }) => groupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
         const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds);
         if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
@@ -1875,9 +1880,9 @@ function oneEventSlotsBeside(matched: readonly SyncSeasonSlot[], slots: readonly
  * rest-of-phase slot first, then in the order first matched. A linked event holding no slot yet goes to the first (#2154), so
  * a playoff's own event is never taken for the rest of its phase.
  */
-function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>): string[] {
-  const rest = new Set(matched.flatMap(({ slot }) => (slot.restOfPhase ? [eventGroupOf(slot)] : [])));
-  const all = [...new Set(matched.map(({ slot }) => eventGroupOf(slot)))];
+function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>, groupOf: (slot: SyncSeasonSlot) => string): string[] {
+  const rest = new Set(matched.flatMap(({ slot }) => (slot.restOfPhase ? [groupOf(slot)] : [])));
+  const all = [...new Set(matched.map(({ slot }) => groupOf(slot)))];
   return [...all.filter((id) => !rest.has(id)), ...all.filter((id) => rest.has(id))];
 }
 
