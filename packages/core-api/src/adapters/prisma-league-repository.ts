@@ -91,7 +91,33 @@ export class PrismaLeagueRepository implements LeagueRepository {
   }
 
   async create(league: NewLeague): Promise<League> {
-    return createLeagueRow(this.prisma, league);
+    // A league read by its code before it existed must not be remembered as missing.
+    return forgettingReads(ReadMemoKey.league, async () => {
+      const row = await refusingTakenKeys(LEAGUE_UNIQUE_KEYS, () => this.prisma.league.create({
+        data: {
+          leagueCode: league.leagueCode,
+          name: league.name,
+          description: league.description ?? null,
+          status: LEAGUE_INITIAL_STATUS,
+          iconKey: league.iconKey,
+          cupName: league.cupName,
+        },
+      }));
+      return mapToLeague(row);
+    });
+  }
+
+  async replaceCupSettings(id: string, settings: LeagueCupSettings): Promise<League> {
+    const row = await forgettingReads(ReadMemoKey.league, () => this.prisma.league.update({
+      where: { id },
+      data: {
+        cupName: settings.cupName,
+        platformPointsProfileId: settings.platformPointsProfileId,
+        platformChampionshipProfileId: settings.platformChampionshipProfileId,
+        hallOfLameVisible: settings.hallOfLameVisible,
+      },
+    }));
+    return mapToLeague(row);
   }
 
   async changePlan(
@@ -262,35 +288,6 @@ function mapToLeague(row: PrismaLeague): League {
 }
 
 type NewLeague = Parameters<LeagueRepository['create']>[0];
-
-/** Writes a new league, on the client or inside a transaction (#2405: league creation's own). */
-/** A league's cup settings replaced, on the client given: the repository's, or a transaction's (#2035). */
-export async function replaceLeagueCupSettingsRow(client: RepositoryClient | RepositoryTransactionClient, id: string, settings: LeagueCupSettings): Promise<League> {
-  const row = await client.league.update({
-    where: { id },
-    data: {
-      cupName: settings.cupName,
-      platformPointsProfileId: settings.platformPointsProfileId,
-      platformChampionshipProfileId: settings.platformChampionshipProfileId,
-      hallOfLameVisible: settings.hallOfLameVisible,
-    },
-  });
-  return mapToLeague(row);
-}
-
-export async function createLeagueRow(client: RepositoryClient | RepositoryTransactionClient, league: NewLeague): Promise<League> {
-  const row = await refusingTakenKeys(LEAGUE_UNIQUE_KEYS, () => client.league.create({
-    data: {
-      leagueCode: league.leagueCode,
-      name: league.name,
-      description: league.description ?? null,
-      status: LEAGUE_INITIAL_STATUS,
-      iconKey: league.iconKey,
-      cupName: league.cupName,
-    },
-  }));
-  return mapToLeague(row);
-}
 
 /**
  * Writes one league's columns other than its status, which moves only through `moveStatus`

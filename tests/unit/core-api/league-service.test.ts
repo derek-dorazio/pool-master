@@ -13,12 +13,11 @@ import {
   fakeLeagueMembershipRepo,
   fakeLeagueRepo,
   fakeSquadMembershipRepo,
-  fakeLeagueCupSettingsWriter,
   fakeSquadRepo,
   fakeUserRepo,
-  withPassThroughJoins as passThroughJoins,
+  withTeamRepos,
 } from '../../support/repo-fakes';
-import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, passThroughCupSettings, STANDARD_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE } from '../../support/points-profiles';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { mockFn } from '../../support/mock-fn';
@@ -26,10 +25,9 @@ import { mockFn } from '../../support/mock-fn';
 /** A membership cache of the test's own, as the app's composition root builds one (#3004). */
 const leagueMembershipCache = new LeagueMembershipCache(30_000, () => new Date());
 
-/** The league service's deps with pass-through joins and the platform profiles. */
-function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(deps: D) {
-  const pointsProfiles = new InMemoryPointsProfiles();
-  return { ...passThroughJoins(deps), pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles(), cupSettings: passThroughCupSettings(fakeLeagueCupSettingsWriter(), pointsProfiles) };
+/** The league service's deps with the team repositories a create writes through and the platform profiles. */
+function withProfiles<D extends object>(deps: D & { squads?: SquadRepository; squadMemberships?: SquadMembershipRepository }) {
+  return { ...withTeamRepos(deps), pointsProfiles: new InMemoryPointsProfiles(), championshipProfiles: new InMemoryChampionshipProfiles() };
 }
 
 function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {
@@ -111,9 +109,9 @@ function countingContests(counts: ReadonlyMap<string, number> = new Map()): Pick
   return { countActiveByLeagues: jest.fn().mockResolvedValue(new Map(counts)) };
 }
 
-/** The service's deps with pass-through joins and, unless the test gives them, no active contests to count. */
-function leagueDeps<D extends Parameters<typeof withPassThroughJoins>[0] & { contests?: Pick<ContestRepository, 'countActiveByLeagues'> }>(deps: D) {
-  return { ...withPassThroughJoins(deps), contests: deps.contests ?? countingContests(), now: () => new Date(), membershipCache: leagueMembershipCache };
+/** The service's deps with the team repositories and, unless the test gives them, no active contests to count. */
+function leagueDeps<D extends object>(deps: D & { contests?: Pick<ContestRepository, 'countActiveByLeagues'>; squads?: SquadRepository; squadMemberships?: SquadMembershipRepository }) {
+  return { ...withProfiles(deps), contests: deps.contests ?? countingContests(), now: () => new Date(), membershipCache: leagueMembershipCache };
 }
 
 describe('LeagueService', () => {

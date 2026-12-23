@@ -18,7 +18,6 @@ import {
   fakeSquadOwnerInvitationRepo,
   fakeSquadRepo,
   fakeUserRepo,
-  passThroughMembershipTransaction,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import { LeagueRole, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
@@ -149,14 +148,14 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = new SquadService({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
       standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     const result = await service.createSquad('league-1', 'user-1', {});
 
@@ -167,56 +166,8 @@ describe('SquadService', () => {
     expect(result.memberCount).toBe(1);
   });
 
-  it('leaves no team behind when its owner write fails, because the team and its owner are written in one transaction', async () => {
-    // The service's own repositories refuse writes: a write outside the transaction would land.
-    const outsideTransaction = jest.fn().mockRejectedValue(new Error('written outside the transaction'));
-    const committedSquads: string[] = [];
-    const staged: string[] = [];
-    const txSquads = createSquadRepo({
-      create: jest.fn().mockImplementation(async (squad: { name: string }) => {
-        staged.push(squad.name);
-        return { id: 'squad-1', ...squad, createdAt: new Date(), updatedAt: new Date() };
-      }),
-    });
-    const txMemberships = createSquadMembershipRepo({
-      create: jest.fn().mockRejectedValue(new Error('owner insert hit the one-team-per-member key')),
-    });
-    const service = new SquadService({ now: () => new Date(),
-      squads: createSquadRepo({ create: outsideTransaction }),
-      squadMemberships: createSquadMembershipRepo({
-        findByLeagueAndUser: jest.fn().mockResolvedValue(null),
-        create: outsideTransaction,
-      }),
-      leagueMemberships: createLeagueMembershipRepo({
-        findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
-      }),
-      users: userRepo,
-      standings: fakeContestEntryStandingRepo(),
-      membershipTransaction: {
-        run: async (work) => {
-          staged.length = 0;
-          const result = await work({
-            leagueMemberships: createLeagueMembershipRepo(),
-            squads: txSquads,
-            squadMemberships: txMemberships,
-            squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-          });
-          committedSquads.push(...staged);
-          return result;
-        },
-      },
-    });
-    userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
-
-    await expect(service.createSquad('league-1', 'user-1', { name: 'Second Tab Team' }))
-      .rejects.toThrow('owner insert hit the one-team-per-member key');
-
-    expect(outsideTransaction).not.toHaveBeenCalled();
-    expect(committedSquads).toEqual([]);
-  });
-
   it('rejects creating a second active squad in the same league', async () => {
-    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = new SquadService({ now: () => new Date(),
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -236,7 +187,7 @@ describe('SquadService', () => {
       users: userRepo,
       standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.createSquad('league-1', 'user-1', {})).rejects.toThrow(
       new SquadOperationError('User already belongs to a squad in this league', 'SQUAD_MEMBERSHIP_CONFLICT'),
@@ -273,14 +224,14 @@ describe('SquadService', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
 
-    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = new SquadService({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
       standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     const result = await service.listSquads('league-1', 'root-admin-1');
 
@@ -322,7 +273,7 @@ describe('SquadService', () => {
     });
 
     function buildService(squadRepo: SquadRepository, squadMembershipRepo = createSquadMembershipRepo()) {
-      return new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+      return new SquadService({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: createLeagueMembershipRepo({
@@ -331,7 +282,7 @@ describe('SquadService', () => {
         users: userRepo,
         standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-      }));
+      });
     }
 
     it('lists every team with its owners from one repository read, however many teams there are', async () => {
@@ -482,14 +433,14 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = new SquadService({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
       standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.removeOwner('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), 'user-1')).rejects.toThrow(
       new SquadOperationError(
@@ -579,14 +530,14 @@ describe('SquadService', () => {
         squadRepo,
         squadMembershipRepo,
         leagueMembershipRepo,
-        service: new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+        service: new SquadService({ now: () => new Date(),
           squads: squadRepo,
           squadMemberships: squadMembershipRepo,
           leagueMemberships: leagueMembershipRepo,
           users: userRepo,
           standings: fakeContestEntryStandingRepo(),
           squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-        })),
+        }),
       };
     }
 
@@ -675,14 +626,14 @@ describe('SquadService', () => {
       }),
     });
 
-    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = new SquadService({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
       standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await service.updateSquad('league-1', 'squad-1', commissionerActor('user-1'), { name: 'Updated Team' });
 
@@ -719,14 +670,14 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+      const service = new SquadService({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
         standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-      }));
+      });
 
       await expect(
         service.createSquad('league-1', 'user-1', { name: 'Existing Team' }),
@@ -763,14 +714,14 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+      const service = new SquadService({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
         standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-      }));
+      });
 
       await service.createSquad('league-1', 'user-1', {});
 
@@ -789,14 +740,14 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+      const service = new SquadService({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
         standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-      }));
+      });
 
       await expect(
         service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' }),
@@ -817,14 +768,14 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+      const service = new SquadService({ now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
         users: userRepo,
         standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-      }));
+      });
 
       await service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' });
 
@@ -934,14 +885,14 @@ describe('SquadService', () => {
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
     });
-    const service = new SquadService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = new SquadService({ now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
       users: userRepo,
       standings: fakeContestEntryStandingRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await service.inactivateSquad('league-1', 'squad-1', 'user-1');
 

@@ -181,7 +181,7 @@ function buildPasswordResetService(adapters: Adapters, deps: Omit<PasswordResetS
   });
 }
 
-function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens' | 'emailChanges'>): EmailChangeUndoService {
+function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
   return new EmailChangeUndoService({
     ...deps,
     users: adapters.users,
@@ -189,7 +189,6 @@ function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeU
     emailChangeUndoTokens: adapters.emailChangeUndoTokens,
     passwordResetTokens: adapters.passwordResetTokens,
     refreshTokens: adapters.refreshTokens,
-    emailChanges: adapters.emailChangeTransaction,
   });
 }
 
