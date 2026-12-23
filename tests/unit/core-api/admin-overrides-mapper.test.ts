@@ -18,7 +18,7 @@ import {
   type AdminOverrideRemovalConsequence,
   type AdminOverrideFactAt,
 } from '@poolmaster/shared/domain';
-import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse, toAdminOverrideSubjectRowResponse, toAdminOverrideTogetherResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
 import { namedAt, type OverrideFixture } from '../../support/standing-overrides';
 
 // A root admin's override as the API answers it (#3281): each stored value read by its fact's
@@ -243,6 +243,50 @@ describe('toAdminOverrideActionResponse', () => {
       [where, { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null }],
       [season, { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null }],
     ]);
+  });
+});
+
+describe('one row of overrides (#3284 slices 7+8)', () => {
+  const FINAL_ID = '66666666-6666-4666-8666-666666666666';
+  const periods = record();
+  const final = record({ id: FINAL_ID, fact: AdminOverrideFact.GAME_SIDE_SCORE, where: SIDE_ONE });
+
+  it('answers a row with its subject, where it is, each value as its own read has it with its open finding, and the overrides named for each together action', () => {
+    const response = toAdminOverrideSubjectRowResponse({
+      subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: periods.subjectId },
+      where: SIDE_ONE,
+      values: [
+        { override: periods, value: quarters(7), consequences: [], yearClosed: false, openFindingId: 'finding-1' },
+        { override: final, value: { score: 7, shootoutScore: null }, consequences: [], yearClosed: false, openFindingId: null },
+      ],
+      together: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, adminOverrideIds: [periods.id, FINAL_ID] }],
+    });
+
+    expect(response).toMatchObject({
+      subject: AdminOverrideSubject.GAME_SIDE,
+      subjectId: periods.subjectId,
+      where: SIDE_ONE,
+      together: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, adminOverrideIds: [periods.id, FINAL_ID] }],
+    });
+    expect(response.values.map(({ id, fact, openFindingId }) => ({ id, fact, openFindingId }))).toEqual([
+      { id: periods.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, openFindingId: 'finding-1' },
+      { id: FINAL_ID, fact: AdminOverrideFact.GAME_SIDE_SCORE, openFindingId: null },
+    ]);
+    expect(response.values[0]).toEqual({ ...toAdminOverrideResponse({ override: periods, value: quarters(7), consequences: [], yearClosed: false }).adminOverride, openFindingId: 'finding-1' });
+  });
+
+  it('answers acting on a row together with each override\'s result and each automatic Re-settle it left waiting', () => {
+    const removed = { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: null, automaticResettle: RESETTLE } as const;
+    const result = (adminOverrideId: string, fact: AdminOverrideFact) => ({ adminOverrideId, fact, where: SIDE_ONE, consequence: removed, resettleQueued: { seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE } });
+
+    const response = toAdminOverrideTogetherResponse({
+      results: [result(periods.id, AdminOverrideFact.GAME_PERIOD_SCORES), result(FINAL_ID, AdminOverrideFact.GAME_SIDE_SCORE)],
+      resettlesQueued: [{ seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE }],
+    });
+
+    expect(response.results.map(({ adminOverrideId }) => adminOverrideId)).toEqual([periods.id, FINAL_ID]);
+    expect(response.results[0]).toEqual(toAdminOverrideActionResponse(result(periods.id, AdminOverrideFact.GAME_PERIOD_SCORES)));
+    expect(response.resettlesQueued).toEqual([{ seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE.toISOString() }]);
   });
 });
 
