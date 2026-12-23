@@ -50,39 +50,24 @@ Every step is a root-admin screen under `/manage` unless it says otherwise.
 3. **The tour is synced.** Its League page names the provider league it is synced from. A tour
    with none is off, and a hand-made tournament on it is a test event.
 
-## 1. Create the tournament
+## 1. Where the tournament comes from
 
-A hand-made tournament is a **test event**: it is made on a **test slot** of the tour's current
-Season, a labelled slot that is QA only and that the sync never reads or writes (#2004). Open the
-tour's League page, its Events tab, and choose *New test event*
-(`/manage/sports/golf/events/new?sportLeagueId=…`).
+A synced tour's sync creates its tournaments. A **test event** comes from a loaded document set
+instead: the tour's syncs select the test data provider, and sending its committed set
+(`docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*, the `load-test-data` skill)
+puts each tournament on a labelled **test slot** of the tour's current Season, with its rounds,
+its field and, as they come due, its scores (#3290). Manage has no page that makes a test event
+or adds golfers to a field by hand. One golfer's round is still corrected in their dialog
+(*Rounds and matches*), on a test or a synced tournament alike.
 
-1. Under **New test slot**, pick the slot definition it plays (*Plays*, for a test tour its
-   TEST_EVENT slot), a label of your own, and its start and end. The start is the cutoff: the
-   tournament can't be released, and contests can't be created or opened, once it has passed.
-   *Add test slot* adds it to the current Season and picks it above.
-2. Under **Test event**:
-
-| Field | Set it to |
-|---|---|
-| Tour | Prefilled from the League page |
-| Test slot | The slot added in 1 (only free test slots of the current Season are listed) |
-| Name, Venue, Location | A name of your own (for example "Derek's Golf Tournament") |
-| Rounds | **4**, the tournament's rounds, all played in its one slot |
-| Move this tournament through Live and Completed automatically | **Unchecked** |
-
-The tournament takes its dates from its slot, and its round count is the rounds it was made with
-(its Round rows, #2008); neither changes later in its ⚙ dialog. Its **Slots** tab lists the slot.
-
-The tournament is saved as a **draft**: commissioners can't see it until step 6.
-
-Leave automatic lifecycle off. With it on, a background job moves the tournament to
-In progress and Completed from its round dates, which takes the timing out of your hands.
-You can turn it off later from the tournament's ⚙: *Automatic lifecycle on*, *Turn off*.
+The tournament is saved as a **draft**: commissioners can't see it until step 6. Leave automatic
+lifecycle off: with it on, a background job moves the tournament to In progress and Completed
+from its round dates, which takes the timing out of your hands. You can turn it off from the
+tournament's ⚙: *Automatic lifecycle on*, *Turn off*.
 
 ## 2. The provider's id for it
 
-The tour's sync creates its tournaments, so step 1 is for a test event only; a synced
+A synced
 tournament is already there, a draft, with the provider's id for it. Its ⚙ dialog lists that id
 under *Feed ids*, and its badge reads *Scores synced*. A test event lists none, and its sync
 button is refused (`EVENT_NOT_LINKED`).
@@ -113,9 +98,7 @@ matches on. Then:
   the feed, so the dialog shows them but never edits them), or withdraw it
   with ⤢ › *Withdraw*, but a later
   *Refresh Participant Field* replaces them with the provider's values for every golfer
-  it reports (it asks you to confirm first);
-- do not use *Add more participants*: the golfers it adds have no provider id and will never
-  score.
+  it reports (it asks you to confirm first).
 
 The field load matches players by provider id only. If the roster already holds a hand-made
 player with the same name as a provider golfer, you will see both.

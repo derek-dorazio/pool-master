@@ -38,19 +38,18 @@ under *Sports*, and its three lists are **Races**, **Horses** and **Circuits**.
 ## Where races come from
 
 No provider syncs horse racing, so its sport league stays off on a live site and no file loads
-real races (#1850, [`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md)). On QA, races to try contests
-on come from the racing test seeds through *Load test data* (*Seeded 2026 races* there), each
-created as a draft with *Races* `1` and automatic lifecycle **off**: no feed sends a finishing
-order, so a race that completed itself would settle its contests on no result. A test seed's
-field is listed in post order with made-up odds, so it tiers and prices from the odds.
+real races (#1850). On QA, races to try contests on come from the committed horse racing
+document set (`packages/test-data-documents/sets/horse-racing-2026`), sent as
+`docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets* says, each a draft on a test
+slot with automatic lifecycle **off**, so a race does not complete itself before its finishing
+order is sent. A set's field carries odds, so it tiers and prices from them.
 
-A race can also be built on the same screens (*Races → New race*, then *Field
-→ Add more participants*). Untick *Move this race through Live and Completed automatically*
-when you create it, for the reason above.
+Manage has no page that builds a race or adds runners to its field by hand (#3290): a test race
+comes from its loaded documents.
 
 ## 1. Seeds, tiers, prices and release
 
-A test seed's field already carries odds, so it tiers and prices from them. Odds come only from
+A loaded field already carries odds, so it tiers and prices from them. Odds come only from
 the feed or the test data: the Field dialog shows a horse's odds but never edits them.
 
 ### Seeds on a field built by hand
@@ -138,8 +137,8 @@ From the race's ⚙, *Move to In Progress* and confirm. Open contests on the rac
 
 ### The finishing order
 
-The finishing order comes from the feed, or on a test race from the test-data loader, which
-writes it through the test-slot race results route (`docs/DOMAIN-OPERATIONS.md`, #2074).
+The finishing order comes from the feed, or on a test race from its loaded documents, both
+through the feed's own race writer (`docs/DOMAIN-OPERATIONS.md`, #3290).
 Manage has no results entry (#2008): the race's old *Results* link
 (`/manage/sports/horse-racing/events/:id/results`) opens its Rounds and matches tab, and the
 stored result is the event's field (`GET /api/v1/events/:id/participants`, each runner's `race`).
