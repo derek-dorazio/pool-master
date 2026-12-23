@@ -40,10 +40,10 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   type SportLeagueProviderMapping,
   findingSubjectOfPlace,
   samePlace,
-  type ProviderPlace, type ProviderTimedStart, type SeasonScheduleState } from '@poolmaster/shared/domain';
+  type ProviderPlace, type ProviderTimedStart, type SeasonScheduleState, AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, ScopeLocks, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -94,6 +94,11 @@ export interface LeagueEventsSyncOptions {
   slotStatuses: Pick<SlotStatusService, 'cancelUnplayedWeek'>;
   /** Each read Season's team list, from the league's teams that its games name (#2182, 10h.2c.3, #2907). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams' | 'hasSeasonTeams'>;
+  /**
+   * The Season's lock, the first a Season's events unit takes (#3005, architecture-rules §5):
+   * before its slots, its events and its schedule state, whichever of them the write reaches.
+   */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted' | 'timedStartCodesOf'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'resolveOfLeagueOfProvider' | 'resolveOfLeagueOfProviderNotSeenSince' | 'resolveValuesOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'resolveSlotsOfProvider' | 'resolveSeasonValueOfProviderExceptSlots' | 'resolveSeasonEventsOfProviderExceptValues' | 'escalateOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /**
@@ -225,7 +230,10 @@ export class LeagueEventsSync {
     }, { jobId: context.jobId, attempt: context.attempt, startedAt: this.now() }, progressOutcome([], seasons.length));
     const { run, startedAt } = marked;
 
-    const synced: SeasonSync[] = [];
+    // What each part wrote, by its name: a part whose unit then failed to commit is a failed part,
+    // and the closing write leaves it out.
+    const syncedByPart = new Map<string, SeasonSync>();
+    const syncedSoFar = () => [...syncedByPart.values()];
     // Each Season in two parts, each its own unit of work, so a unit takes its locks in the lock
     // order (architecture-rules §5): its teams first (their participant rows), then its events (the
     // Season, then each event). The teams part reads the provider for both.
@@ -244,8 +252,8 @@ export class LeagueEventsSync {
           const written = teamsWritten.get(season.id);
           if (written === undefined) throw new Error(`Season ${season.id}'s teams part failed, so its events are not written`);
           const done = await this.syncSeason(sportLeague.id, provider, season, written.read, written.seasonTeams, seasonRatingWeek);
-          await this.options.runLedger.recordProgress(run, progressOutcome([...synced, done], seasons.length));
-          synced.push(done);
+          await this.options.runLedger.recordProgress(run, progressOutcome([...syncedSoFar(), done], seasons.length));
+          syncedByPart.set(`season:${season.id}`, done);
         },
       }];
     });
@@ -265,7 +273,7 @@ export class LeagueEventsSync {
         name: `rating-week:${week.seasonSlotId}`,
         fetch: async () => {
           const games = await permanentWhereFinal(this.options.seasonSchedule.listRegularSeasonGames(sportLeague.id, season.providerSeasonId, week.week));
-          return async () => { synced.push(await this.syncRatingWeek(sportLeague.id, provider, season, week, games)); };
+          return async () => { syncedByPart.set(`rating-week:${week.seasonSlotId}`, await this.syncRatingWeek(sportLeague.id, provider, season, week, games)); };
         },
       }))(ratingWeek, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId })] : []),
     ];
@@ -273,6 +281,8 @@ export class LeagueEventsSync {
     return {
       parts,
       close: async (failed) => {
+        const failedNames = new Set(failed.map(({ name }) => name));
+        const synced = [...syncedByPart].filter(([name]) => !failedNames.has(name)).map(([, done]) => done);
         if (failed.length > 0) return this.failRun(sportLeague, selected, marked, synced, failed);
         return this.completeRun(sportLeague, selected, payload, { run, startedAt }, seasons, synced, ratingWeeks, context.trigger);
       },
@@ -440,6 +450,15 @@ export class LeagueEventsSync {
   }
 
   /**
+   * The Season's row lock, taken first in a unit that writes its slots or events (#3005): its slot
+   * starts and schedule state lock it too (their facts' scope), and an admin's entry of either
+   * holds it before an event, so the sync never holds an event while it waits for the Season.
+   */
+  private lockSeason(sportLeagueSeasonId: string): Promise<void> {
+    return this.options.scopeLocks.lock({ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId });
+  }
+
+  /**
    * The Season's teams, before its events (#2907): its seats are set from them and its conference
    * slots place by them. Only the listed teams its games name get a row. Its own unit of work: it
    * locks the teams' participant rows, which come after the Season and its events in the lock order.
@@ -478,6 +497,7 @@ export class LeagueEventsSync {
   ): Promise<SeasonSync> {
     const { providerCode, sportLeagueProviderMappingId } = provider;
     const providerRow = providerRowOf(provider);
+    await this.lockSeason(season.id);
     const weekPlays = await this.ratingWeekPlays(ratingWeek, weekGames);
     const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
     const imported = await this.options.sportEvents.importProviderSeason({
@@ -750,6 +770,7 @@ export class LeagueEventsSync {
     ratingWeek: RatingWeekSlot,
     games: readonly ProviderRegularSeasonGame[],
   ): Promise<SeasonSync> {
+    await this.lockSeason(season.id);
     const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, await this.ratingWeekPlays(ratingWeek, games));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),

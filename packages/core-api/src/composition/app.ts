@@ -846,6 +846,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
+    scopeLocks: adapters.scopeLocks,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
     runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),

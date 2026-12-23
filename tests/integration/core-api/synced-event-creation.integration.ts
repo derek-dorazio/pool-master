@@ -120,6 +120,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
+    scopeLocks: integrationAdapters(prisma).scopeLocks,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings,
@@ -588,7 +589,7 @@ describe('the events sync\'s write of a listed league\'s events, in statements (
     return mapping.externalId;
   }
 
-  it('costs the same statements for an unchanged list of 2 events as of 20, and a fixed number more for each event the feed changes', async () => {
+  it('costs the same statements for an unchanged list of 2 events as of 20, one lock of the events the feed changes, and a fixed number more for each', async () => {
     const two = await listedEvents(2);
     const twenty = await listedEvents(20);
     // The first write settles what the list states; each one after it is measured.
@@ -602,6 +603,7 @@ describe('the events sync\'s write of a listed league\'s events, in statements (
 
     expect(unchangedTwenty).toBe(unchangedTwo);
     expect(oneChanged - unchangedTwenty).toBeGreaterThan(0);
-    expect(twoChanged - oneChanged).toBe(oneChanged - unchangedTwenty);
+    // The changed events are locked in one statement, in id order (#3005); each costs the same after it.
+    expect(twoChanged - oneChanged).toBe(oneChanged - unchangedTwenty - 1);
   });
 });

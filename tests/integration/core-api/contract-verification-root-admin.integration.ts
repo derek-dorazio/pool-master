@@ -350,6 +350,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.rows)),
+    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(getAppPrisma())),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger,

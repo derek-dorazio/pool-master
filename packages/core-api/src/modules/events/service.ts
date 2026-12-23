@@ -30,10 +30,12 @@ import type {
   SportLeagueRepository,
   SportLeagueSeasonRepository,
   SportRepository,
+  ScopeLocks,
   SyncedSlotsRecord,
   UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
+  AdminOverrideLockScope,
   AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
@@ -443,6 +445,11 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /**
+   * The events sync's linked events, locked together in id order before any is written (#3005,
+   * architecture-rules §5): each one's update then reads its standing overrides under that lock.
+   */
+  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
   /** A root admin's edit of an event's own name and venue, through their one entry (#3285). */
   eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf'>;
   /**
@@ -1126,6 +1133,9 @@ export class SportEventService {
       .map(({ subjectId }) => subjectId));
     const pending = listed.filter(({ event, changed }) => changed.length > 0 || overridden.has(event.id));
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
+    // Every event the loop writes, locked at once in id order (architecture-rules §5), after the
+    // Season the caller locked: a unit never holds one event while it waits for another.
+    if (pending.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, pending.map(({ event }) => event.id));
     const changes: ProviderEventDetailsChange[] = [];
     for (const { event, externalId, changed, before, name, fed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);

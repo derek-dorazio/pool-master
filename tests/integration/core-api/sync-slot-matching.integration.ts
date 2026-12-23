@@ -17,6 +17,7 @@ import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingesti
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
 import { inParts } from '../../support/fetch-then-write';
+import { whileTableRefuses } from '../refused-writes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -149,6 +150,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
+    scopeLocks: integrationAdapters(prisma).scopeLocks,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma, undefined, now),
@@ -2165,6 +2167,25 @@ describe('the sync jobs run twice over the same feed', () => {
       expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);
 
       await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY });
+    });
+
+    it('undoes all of a Season\'s events unit when its last write fails: no event it imported stays, its run is FAILED naming the part, and the job fails for a retry (#3005)', async () => {
+      const { league } = await weekLeague([reg(5), reg(6)]);
+      const weekSix = slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')]);
+      const run = (sync: LeagueEventsSync) => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma()));
+      await endJobAnswer(() => run(buildSync({ events: [weekFive()] })));
+      const before = await eventsWithSlots(league.id);
+
+      // The Season's progress on its run is the last write of its events unit, after its import.
+      await expect(whileTableRefuses(getPrisma(), 'provider_sync_runs', 'UPDATE', () => run(buildSync({ events: [weekFive(), weekSix] })), "OLD.status = 'IN_PROGRESS' AND NEW.status = 'IN_PROGRESS'"))
+        .rejects.toThrow('test refuses UPDATE on provider_sync_runs');
+
+      expect(await eventsWithSlots(league.id)).toEqual(before);
+      // Both runs start at the test's one instant: the first COMPLETED, the second FAILED.
+      const runs = await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncKind.EVENTS }, select: { status: true, detailsJson: true } });
+      expect(runs.map((row) => row.status).sort()).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.FAILED]);
+      const failed = expectDefined(runs.find((row) => row.status === ProviderSyncRunStatus.FAILED));
+      expect(failed.detailsJson).toMatchObject({ failedParts: [expect.stringMatching(/^season:/)] });
     });
   });
 

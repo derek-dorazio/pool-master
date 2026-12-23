@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
+  AdminOverrideLockScope,
+  type AdminOverrideScope,
   BackgroundJobStatus,
   BackgroundJobType,
   CompetitionFormat,
@@ -41,6 +43,7 @@ import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { inParts } from '../../support/fetch-then-write';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { post, reg } from '../../support/provider-places';
 import { mockFn } from '../../support/mock-fn';
@@ -200,6 +203,7 @@ function build(options: {
   const seasonScheduleStates = { fromFeed: mockFn<SeasonScheduleStateService['fromFeed']>(async (_season, incoming) => options.fromFeed?.(incoming) ?? null) };
   const slotStatuses = { cancelUnplayedWeek: jest.fn(async (_seasonSlotId: string) => true) };
   const logger = fakeLogger();
+  const scopeLocks = { lock: jest.fn((scope: AdminOverrideScope) => UNCONTENDED_SCOPE_LOCKS.scopeLocks.lock(scope)) };
   const runLedger = new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   // The sync runs as its job; Sync now's job is built in the admin route's scope (`syncNow`).
   const job = calledVia(new LeagueEventsSync({
@@ -214,6 +218,7 @@ function build(options: {
     seasonTeams,
     sportEvents,
     findings,
+    scopeLocks,
     runMarks: new FetchingJobRunMarks(runLedger, passThroughUnitOfWork),
     runLedger,
     jobs: queue,
@@ -239,7 +244,7 @@ function build(options: {
     const { requestedByUserId, ...asked } = input;
     return withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: requestedByUserId }, async () => queue.enqueueRequestReturning(await sync.syncNowJob(asked)));
   };
-  return { sync, syncNow, queueScheduled, runner, jobs, syncRuns, seasonSchedule, seasonScheduleStates, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
+  return { sync, syncNow, queueScheduled, runner, jobs, syncRuns, scopeLocks, seasonSchedule, seasonScheduleStates, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
 }
 
 /** A lease renewal for a try that still holds its claim. */
@@ -680,6 +685,26 @@ describe('LeagueEventsSync', () => {
       expect(seasonSchedule.listSeasonEvents.mock.calls.map(([, providerSeasonId]) => providerSeasonId)).toEqual(['2025']);
       expect(seasonSchedule.listLeagueTeams).not.toHaveBeenCalled();
       expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written]) => written)).toEqual([[]]);
+    });
+
+    it('takes each Season\'s lock first in the unit that writes its events, before its import, its event updates and its schedule state (#3005)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const { sync, sportEvents, scopeLocks, seasonScheduleStates } = build({ leagues: [pga], seasons });
+
+      await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(scopeLocks.lock.mock.calls).toEqual([
+        [{ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: own.current.id }],
+        [{ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: own.next.id }],
+      ]);
+      for (const index of [0, 1]) {
+        const locked = scopeLocks.lock.mock.invocationCallOrder[index];
+        expect(locked).toBeLessThan(sportEvents.importProviderSeason.mock.invocationCallOrder[index]);
+        expect(locked).toBeLessThan(sportEvents.keepProviderEventsCurrent.mock.invocationCallOrder[index]);
+        expect(locked).toBeLessThan(seasonScheduleStates.fromFeed.mock.invocationCallOrder[index]);
+      }
     });
 
     it('imports and keeps current the current Season\'s and each later Season\'s provider events, asked for (with their timed starts) by the provider\'s Season id, the import first; last Season is not read', async () => {
