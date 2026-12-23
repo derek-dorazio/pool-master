@@ -1,5 +1,5 @@
 import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
-import type { ActorHold, UserDeleteDependencyCounts, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
+import type { ActorHold, UserDeleteHold, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -226,22 +226,22 @@ export class PrismaUserRepository implements UserRepository {
     return this.locks.activeRootAdmins();
   }
 
-  async holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteDependencyCounts | null> {
+  async holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteHold> {
     // The account's row before its tokens, in the order a refresh takes them (#1264): the other
     // order deadlocks with a refresh under way. FOR UPDATE, not the member's FOR NO KEY UPDATE, so
     // that it also waits for and then blocks the key-share lock a join's or a seat's insert takes
-    // on the account (#3561).
-    await this.locks.memberForDelete(id);
+    // on the account (#3561). No row behind it: a delete that ran first removed the account.
+    if (!(await this.locks.memberForDelete(id))) return { outcome: 'GONE' };
     // Read behind the lock, which a status write also takes, so the status cannot move between
     // this read and the delete (#3048).
     const deletable = await this.prisma.user.count({ where: { id, status: { in: [...whileStatusIn] } } });
-    if (deletable === 0) return null;
+    if (deletable === 0) return { outcome: 'STATUS_CHANGED' };
     const [leagueCount, squadMembershipCount, createdSquadCount] = await Promise.all([
       this.prisma.leagueMembership.count({ where: { userId: id } }),
       this.prisma.squadMembership.count({ where: { userId: id } }),
       this.prisma.squad.count({ where: { createdBy: id } }),
     ]);
-    return { leagueCount, squadMembershipCount, createdSquadCount };
+    return { outcome: 'HELD', counts: { leagueCount, squadMembershipCount, createdSquadCount } };
   }
 
   async deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void> {
