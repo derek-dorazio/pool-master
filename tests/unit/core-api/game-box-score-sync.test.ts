@@ -1,3 +1,4 @@
+import { readingThenWriting } from '../../support/fetch-then-write';
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -5,6 +6,7 @@ import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/mod
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { eventsReadBy } from '../../support/event-read-id';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 
@@ -46,13 +48,14 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     replaceGameStats: (input) => { rows = [...input.rows]; return Promise.resolve(); },
     findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),
   };
-  const sync = new GameBoxScoreSync({
+  const sync = readingThenWriting(new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: { findById: () => Promise.resolve(league) },
     sportEvents: eventsReadBy('2026'),
     // The scoring a change runs is the writer's own test's subject.
     scores: { scoreGames: (input) => Promise.resolve({ gamesScored: input.sportEventRoundMatchGameIds.length, rowsWritten: 0 }) },
     unitOfWork: passThroughUnitOfWork,
+    ...UNCONTENDED_SCOPE_LOCKS,
     boxScoreSource: {
       listBoxScores: (sportLeagueId, _eventReadId, ids) => {
         asked.push(ids);
@@ -68,7 +71,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
       resolveMovedSubjectsOfProvider: () => Promise.resolve(0),
       resolveOfEventValuesOfProvider: () => Promise.resolve(0),
     },
-  });
+  }));
   return { sync, asked, raised, resolved, rows: () => rows };
 }
 
