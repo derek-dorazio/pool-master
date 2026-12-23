@@ -15,6 +15,7 @@ import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDue
 import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
+import { EVENT_LINK_SEASON_SLOT_SELECT, writeEventPlayInLinks } from './prisma-play-in-link-copy';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
 import { createFieldRows, createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from './sport-event-participant-status';
 import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, readSeasonDateWindow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -93,7 +94,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -545,7 +546,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const fields = new Map<string, Set<string>>();
     if (sportEventIds.length === 0) return fields;
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: [...sportEventIds] }, status: SportEventParticipantStatus.ACTIVE, ...FIELD_ROWS },
+      where: { sportEventId: { in: [...sportEventIds] }, status: IN_FIELD_STATUS, ...FIELD_ROWS },
       select: { sportEventId: true, participantId: true },
     });
     if (rows.length === 0) return fields;
@@ -712,7 +713,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // The caller names each event's id, so the rows read back can be put back in the order given.
     const { ids } = written;
     const mappings = await this.providerMappingRows(inputs, ids);
-    await this.prisma.$transaction(async (tx) => {
+    const rows = await this.prisma.$transaction(async (tx) => {
       await tx.sportEvent.createMany({
         data: inputs.map((input, index) => ({
           id: ids[index],
@@ -737,8 +738,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueSeasonCompetitionSlotId,
       })));
       if (slots.length > 0) await tx.sportEventSlot.createMany({ data: slots });
+      // The read-back carries what a test event's play-in link copy needs (#3693), in the same
+      // joined statement, so the copy only writes, and only for an event with a link to copy.
+      const created = await tx.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...ids] } }, include: CREATED_SPORT_EVENT_INCLUDE });
+      await writeEventPlayInLinks(tx, created);
+      return created;
     });
-    const rows = await this.prisma.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...ids] } }, include: SPORT_EVENT_INCLUDE });
     const rowById = new Map(rows.map((row) => [row.id, row]));
     return ids.map((id) => {
       const row = rowById.get(id);
@@ -930,7 +935,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const groups = await this.prisma.sportEventParticipant.groupBy({
       by: ['sportEventId'],
       where: {
-        status: SportEventParticipantStatus.ACTIVE,
+        status: IN_FIELD_STATUS,
         ...FIELD_ROWS,
         OR: slots.map((slot) => ({ sportEventId: slot.sportEventId, valuations: { none: valued(slot.id) } })),
       },
@@ -1049,7 +1054,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: {
         sportEventSlotId: { in: [...sportEventSlotIds] },
         ...FIELD_SET,
-        valuations: { none: { sportEventParticipant: { status: SportEventParticipantStatus.ACTIVE } } },
+        valuations: { none: { sportEventParticipant: { status: IN_FIELD_STATUS } } },
       },
       select: { sportEventSlotId: true, tierNumber: true },
       orderBy: { tierNumber: 'asc' },
@@ -1105,7 +1110,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // Field seeds are counted only for an unseated event one of whose slots pairs by them (#2049):
     // a seated event's seeds are its seats' (#2182, 10h.2c.5), which emptySeatCount counts.
     const unseededParticipantCount = event.pairsBySeed && emptySeatCount === null
-      ? await this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, ...FIELD_ROWS } })
+      ? await this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: IN_FIELD_STATUS, seedNumber: null, ...FIELD_ROWS } })
       : 0;
     return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, emptySeatCount, unnamedSeedGroups: unnamedSeedGroups.map((group) => group.name), formatScored: scoredFormatRows === null ? null : scoredFormatRows > 0 };
   }
@@ -1132,7 +1137,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.flatMap((row) => {
       const { autoReleaseDaysBeforeStart, timeZone } = row.sportLeagueSeason.sportLeague;
       const syncProviderCode = syncProviderCodeOf(row.sportLeagueSeason.sportLeague, ProviderSyncKind.EVENTS);
-      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), row, timeZone, now);
+      // A real event (test events are released by hand), so it takes every kind its league syncs.
+      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), { ...row, kindSyncProviders: kindSyncProvidersOf(row.sportLeagueSeason.sportLeague) }, timeZone, now);
       if (syncProviderCode === null || autoReleaseDaysBeforeStart === null || nextStart === null) return [];
       return [{ id: row.id, nextSlotStart: nextStart, syncProviderCode, autoReleaseDaysBeforeStart }];
     });
@@ -1315,6 +1321,21 @@ export class PrismaSportEventRoundRepository implements SportEventRoundRepositor
       }
     }
     return facts;
+  }
+
+  /** One statement: each round joined to its Matches' statuses; `isRoundOfMatchesCalledOff` decides. */
+  async countCalledOffRounds(sportEventIds: readonly string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (sportEventIds.length === 0) return counts;
+    const rounds = await this.prisma.sportEventRound.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      select: { sportEventId: true, matches: { select: { status: true } } },
+    });
+    for (const { sportEventId, matches } of rounds) {
+      if (isRoundOfMatchesCalledOff(matches.map(({ status }) => status))) counts.set(sportEventId, (counts.get(sportEventId) ?? 0) + 1);
+    }
+    return counts;
   }
 
   async findBySportEvent(sportEventId: string): Promise<SportEventRound[]> {
@@ -2003,7 +2024,8 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     if (sportEventSlotIds.length === 0 || setKinds.length === 0) return [];
     const groups = await this.prisma.sportEventSlotParticipantValuation.groupBy({
       by: ['sportEventSlotId', 'setKind', 'sportEventSlotTierId'],
-      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind: { in: [...setKinds] }, sportEventSlotTierId: { not: null } },
+      // A tier's golfers are its rows still in the field (#3708): a row out of it keeps its place, uncounted.
+      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind: { in: [...setKinds] }, sportEventSlotTierId: { not: null }, sportEventParticipant: { status: IN_FIELD_STATUS } },
       _count: { _all: true },
     });
     return groups.flatMap((group) => (group.sportEventSlotTierId === null
@@ -2257,6 +2279,15 @@ const SPORT_EVENT_INCLUDE = {
   // relation `_count`, which under the default strategy groups every row of sport_event_rounds and
   // joins the groups back, reading the whole round table on every event read.
   roundSchedule: { select: { id: true } },
+} as const;
+
+/**
+ * An event read just after it is made (`createMany`): `SPORT_EVENT_INCLUDE`, its slots also with
+ * what the test slots' play-in link copy reads (`EVENT_LINK_SEASON_SLOT_SELECT`, #3693).
+ */
+const CREATED_SPORT_EVENT_INCLUDE = {
+  ...SPORT_EVENT_INCLUDE,
+  slots: { select: { seasonSlot: { select: { ...SPORT_EVENT_INCLUDE.slots.select.seasonSlot.select, ...EVENT_LINK_SEASON_SLOT_SELECT, definition: { select: { ...SPORT_EVENT_INCLUDE.slots.select.seasonSlot.select.definition.select, ...EVENT_LINK_SEASON_SLOT_SELECT.definition.select } } } } } },
 } as const;
 
 /** The league a sync state is read from: its sync providers and correction window, the one row every sync-provider reader takes. */

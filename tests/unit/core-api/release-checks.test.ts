@@ -8,6 +8,8 @@ import {
   hasSlotLeftToStart,
   isWithinAutoReleaseWindow,
   isSeasonSlotDue,
+  isSlotDatedByHand,
+  ProviderSyncKind,
   nextSlotToStart,
   seasonSlotDueAt,
   pairingNeedsSeeds,
@@ -24,6 +26,10 @@ import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks,
 const GOLFER = { one: 'golfer', many: 'golfers' };
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-01-15T12:00:00.000Z');
+/** An event no provider feeds: a real one's league syncs nothing, a test one was made by hand. */
+const NO_FEED: readonly { syncKind: ProviderSyncKind }[] = [];
+/** An event whose start the events sync feeds: a real one's league syncs events, a test one was loaded as documents (#3290). */
+const EVENTS_FED: readonly { syncKind: ProviderSyncKind }[] = [{ syncKind: ProviderSyncKind.EVENTS }];
 const UTC = 'UTC';
 const READY = {
   now: NOW,
@@ -225,7 +231,7 @@ describe('the automatic release window (#1823, #2049)', () => {
 describe('when a Season slot has started, the one rule (#2013, #2049)', () => {
   const ahead = new Date(NOW.getTime() + DAY);
   const past = new Date(NOW.getTime() - DAY);
-  const event = { status: SportEventStatus.SCHEDULED, startDate: ahead };
+  const event = { status: SportEventStatus.SCHEDULED, startDate: ahead, kindSyncProviders: NO_FEED };
   const synced = (status: SeasonSlotStatus, startsAt: Date | null, precision: StartPrecision = StartPrecision.DATE_TIME) => (
     { status, startsAt, startsAtPrecision: startsAt === null ? null : precision, isTestData: false }
   );
@@ -252,7 +258,21 @@ describe('when a Season slot has started, the one rule (#2013, #2049)', () => {
   it('judges a test slot by its event\'s timing, not its own', () => {
     const testSlot = { status: SeasonSlotStatus.SCHEDULED, startsAt: past, startsAtPrecision: StartPrecision.DATE_TIME, isTestData: true };
     expect(hasSeasonSlotStarted(testSlot, event, NOW)).toBe(false);
-    expect(hasSeasonSlotStarted(testSlot, { status: SportEventStatus.IN_PROGRESS, startDate: ahead }, NOW)).toBe(true);
+    expect(hasSeasonSlotStarted(testSlot, { status: SportEventStatus.IN_PROGRESS, startDate: ahead, kindSyncProviders: NO_FEED }, NOW)).toBe(true);
+  });
+
+  it('judges a test slot loaded as documents by its own fed start, as any fed slot, not its event\'s timing (#3706)', () => {
+    const loaded = (startsAt: Date) => ({ status: SeasonSlotStatus.SCHEDULED, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, isTestData: true });
+    expect(hasSeasonSlotStarted(loaded(past), { ...event, kindSyncProviders: EVENTS_FED }, NOW)).toBe(true);
+    expect(hasSeasonSlotStarted(loaded(ahead), { status: SportEventStatus.IN_PROGRESS, startDate: past, kindSyncProviders: EVENTS_FED }, NOW)).toBe(false);
+  });
+
+  it('dates a test slot by hand only while no provider feeds its start: a fed kind other than the events sync leaves it a root admin\'s (#3706)', () => {
+    const testSlot = { isTestData: true };
+    expect(isSlotDatedByHand(testSlot, { kindSyncProviders: NO_FEED })).toBe(true);
+    expect(isSlotDatedByHand(testSlot, { kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES }] })).toBe(true);
+    expect(isSlotDatedByHand(testSlot, { kindSyncProviders: EVENTS_FED })).toBe(false);
+    expect(isSlotDatedByHand({ isTestData: false }, { kindSyncProviders: NO_FEED })).toBe(false);
   });
 
   it('never counts a slot whose start is only a day as started by the clock, even once that day has passed, while its status is still scheduled', () => {
@@ -268,7 +288,7 @@ describe('when a Season slot has started, the one rule (#2013, #2049)', () => {
 });
 
 describe('when a Season slot is due to start (#3097)', () => {
-  const event = { status: SportEventStatus.SCHEDULED, startDate: null };
+  const event = { status: SportEventStatus.SCHEDULED, startDate: null, kindSyncProviders: NO_FEED };
   const dayOnly = (status: SeasonSlotStatus, day: string) => ({ status, startsAt: new Date(`${day}T00:00:00Z`), startsAtPrecision: StartPrecision.DATE, isTestData: false });
   const NEW_YORK = 'America/New_York';
 
@@ -297,7 +317,7 @@ describe('when a Season slot is due to start (#3097)', () => {
 });
 
 describe('hasSlotLeftToStart (#3278)', () => {
-  const event = { status: SportEventStatus.DRAFT, startDate: new Date(NOW.getTime() - 2 * DAY) };
+  const event = { status: SportEventStatus.DRAFT, startDate: new Date(NOW.getTime() - 2 * DAY), kindSyncProviders: NO_FEED };
   const slot = (status: SeasonSlotStatus, startsAt: Date | null) => ({ status, startsAt, startsAtPrecision: startsAt === null ? null : StartPrecision.DATE_TIME, isTestData: false });
   const UTC = 'UTC';
 
@@ -338,7 +358,7 @@ describe('hasSlotLeftToStart (#3278)', () => {
 });
 
 describe('nextSlotToStart (#2049)', () => {
-  const event = { status: SportEventStatus.DRAFT, startDate: new Date(NOW.getTime() - 2 * DAY) };
+  const event = { status: SportEventStatus.DRAFT, startDate: new Date(NOW.getTime() - 2 * DAY), kindSyncProviders: NO_FEED };
   const slot = (status: SeasonSlotStatus, startsAt: Date | null) => ({ status, startsAt, startsAtPrecision: startsAt === null ? null : StartPrecision.DATE_TIME, isTestData: false });
 
   it('is the earliest start of the slots not yet started, skipping started, cancelled and unscheduled ones', () => {
@@ -364,7 +384,7 @@ describe('nextSlotToStart (#2049)', () => {
 });
 
 describe('nextSlotToStart: the slot that starts earliest (#2020)', () => {
-  const event = { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + DAY) };
+  const event = { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + DAY), kindSyncProviders: NO_FEED };
   const slot = (startsAt: Date | null) => ({ status: SeasonSlotStatus.SCHEDULED, startsAt, startsAtPrecision: startsAt === null ? null : StartPrecision.DATE_TIME, isTestData: false });
 
   it('is the start of the slot that starts earliest, whatever order the slots come in', () => {

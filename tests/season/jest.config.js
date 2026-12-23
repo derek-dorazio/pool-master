@@ -1,6 +1,7 @@
 /** @type {import('jest').Config} */
-// The season suite (on demand and nightly, not a PR gate): one journey file, run alone, against a
-// database it empties and migrates itself. See tests/season/README.md.
+// The season suite: journey files run one after another, each against a database it empties and
+// migrates itself. CI splits the files across shards by measured time (the duration sequencer,
+// as the integration and functional suites do). See tests/season/README.md.
 module.exports = {
   testEnvironment: 'node',
   rootDir: '../..',
@@ -32,4 +33,5 @@ module.exports = {
   // A season plays on real time: each slate's kickoff is waited out.
   testTimeout: 30 * 60 * 1000,
   maxWorkers: 1,
+  testSequencer: '<rootDir>/tests/support/duration-sequencer.cjs',
 };

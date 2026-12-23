@@ -311,24 +311,23 @@ export function bracketInput({ homeSportEventParticipantId, awaySportEventPartic
 }
 
 /** A match edit in the home-and-away shape. */
-export interface HomeAwayEditInput extends Omit<BracketMatchEdit, 'sides' | 'spread'> {
+export interface HomeAwayEditInput extends Omit<BracketMatchEdit, 'sides'> {
   homeSportEventParticipantId?: string | null;
   awaySportEventParticipantId?: string | null;
-  /** The spread from the home side; side 1, the away side, holds its opposite. */
-  homeSpread?: number | null;
 }
 
 /** A match edit as the bracket service takes it, by side number. */
-export function editInput({ homeSportEventParticipantId, awaySportEventParticipantId, homeSpread, ...edit }: HomeAwayEditInput): BracketMatchEdit {
+export function editInput({ homeSportEventParticipantId, awaySportEventParticipantId, ...edit }: HomeAwayEditInput): BracketMatchEdit {
   const sides = [
     ...(awaySportEventParticipantId === undefined ? [] : [{ sideNumber: AWAY_SIDE, sportEventParticipantId: awaySportEventParticipantId }]),
     ...(homeSportEventParticipantId === undefined ? [] : [{ sideNumber: HOME_SIDE, sportEventParticipantId: homeSportEventParticipantId }]),
   ];
-  return {
-    ...edit,
-    ...(sides.length > 0 && { sides }),
-    ...(homeSpread !== undefined && { spread: homeSpread === null ? null : 0 - homeSpread }),
-  };
+  return { ...edit, ...(sides.length > 0 && { sides }) };
+}
+
+/** The spread side 1 holds for a spread stated from the home side: side 1, the away side, holds its opposite. */
+export function sideOneSpread(homeSpread: number | null): number | null {
+  return homeSpread === null ? null : 0 - homeSpread;
 }
 
 /** A pick screen game's side (#2016) by its number, failing the test when the game has none. */

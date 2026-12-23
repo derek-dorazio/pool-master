@@ -351,6 +351,8 @@ export class InMemoryContestWorld {
       createdAt: T0,
       updatedAt: T0,
       slotDefinitions: sportEventSlots(overrides.sport ?? Sport.GOLF),
+      // A league no provider syncs, unless the test says which kinds are fed.
+      kindSyncProviders: [],
       ...sportPlay(overrides.sport ?? Sport.GOLF),
       ...overrides,
     } as SportEvent;

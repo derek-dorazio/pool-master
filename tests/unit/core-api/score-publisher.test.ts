@@ -28,7 +28,7 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { expect } from '@jest/globals';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import { CompetitionFieldSource, ProviderCode } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { scoringFamilyForEvent, type ScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { strokePlayScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/stroke-play';
 import { fakeLogger } from '../../support/fake-logger';
@@ -52,6 +52,7 @@ function recordingFindings() {
   const raised: UnmappedRaise[] = [];
   const raisedOfProvider: Parameters<LiveScorePublisherDeps['findings']['raiseOfProvider']>[] = [];
   const resolvedOfProvider: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventValuesOfProvider']>[] = [];
+  const resolvedMatchesOfProvider: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventMatchesOfProvider']>[] = [];
   return {
     raised,
     raisedOfProvider,
@@ -63,6 +64,8 @@ function recordingFindings() {
     resolveOfClosedOverrides: async () => 0,
     resolvedOfProvider,
     resolveOfEventValuesOfProvider: async (...args: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventValuesOfProvider']>) => { resolvedOfProvider.push(args); return 0; },
+    resolvedMatchesOfProvider,
+    resolveOfEventMatchesOfProvider: async (...args: Parameters<LiveScorePublisherDeps['findings']['resolveOfEventMatchesOfProvider']>) => { resolvedMatchesOfProvider.push(args); return 0; },
   };
 }
 
@@ -534,6 +537,23 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       });
 
       expect(findings.raised).toEqual([{ sportLeagueId: 'league-1', provider: { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, participants: [{ externalId: 'golfer-9', name: null }] }]);
+    });
+
+    it('raises a series finding on the match the writer found its Games do not fit, with its decided Games, and resolves those of the series it found fitting (#3656)', async () => {
+      const findings = recordingFindings();
+
+      await publishLiveScoreUpdate(result, SCOPE, { now: () => new Date(), findings,
+        ...clientDeps(asPrismaClient({ sportEvent: buildSportEventStub() })),
+        domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
+        scoringFamilyForEvent: () => familyWriting(async () => ({ ...persisted, seriesFindings: [{ sportEventRoundMatchId: 'match-1', decidedGames: 8 }], fitSeriesMatchIds: ['match-2'] })),
+      });
+
+      const provider = { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE };
+      expect(findings.raisedOfProvider).toEqual([[provider, [{
+        kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: 'league-1', sportEventId: 'evt-1',
+        sportEventRoundMatchId: 'match-1', providerValue: null, providerValueName: null, reasonCount: 8,
+      }]]]);
+      expect(findings.resolvedMatchesOfProvider).toEqual([[provider, { kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, sportLeagueId: 'league-1', sportEventId: 'evt-1', sportEventRoundMatchIds: ['match-2'] }]]);
     });
 
     it('fails the batch when raising the unmapped findings fails, so the run is tried again with the scores and nothing is swallowed (#3069)', async () => {

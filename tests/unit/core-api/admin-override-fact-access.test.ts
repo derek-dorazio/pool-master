@@ -131,7 +131,7 @@ function setup() {
   const findScheduleStates = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, id === 'season-1' ? SeasonScheduleState.COMPLETE : null] as const)));
   // Slot 1's start is the tee time an admin entered; any other slot is not found.
   const findSlotStartTargets = jest.fn(async (ids: readonly string[]): Promise<SeasonSlotStartTarget[]> => ids.filter((id) => id === 'slot-1').map((seasonSlotId) => ({
-      seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', isTestData: false, status: SeasonSlotStatus.SCHEDULED, start: SLOT_START, end: SLOT_START, sportEventId: null, hasPlacedGames: false,
+      seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', datedByHand: false, status: SeasonSlotStatus.SCHEDULED, start: SLOT_START, end: SLOT_START, sportEventId: null, hasPlacedGames: false,
     })));
   const writeSlotStart = jest.fn(async () => undefined);
   const writeByAdmin = jest.fn(async () => undefined);

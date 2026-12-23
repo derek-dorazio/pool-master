@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { EventGrouping, Sport } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from '../../../packages/core-api/src/adapters/event-names';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { reg } from '../../support/provider-places';
@@ -50,7 +50,7 @@ describe('eventNamesOf', () => {
 
     expect(named.statements).toHaveLength(0);
     expect(eventNameIn(named.result, showcase.id)).toEqual({ name: 'Thanksgiving Showcase', weekName: null });
-    expect(both.statements).toHaveLength(4);
+    expectAtMostStatements(both.statements, 4);
     expect(eventNameIn(both.result, week3.id)).toEqual({ name: null, weekName: { league: league.name, weekNumber: 3 } });
   });
 

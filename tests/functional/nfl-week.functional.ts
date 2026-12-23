@@ -1,6 +1,4 @@
 import { deleteTestSportLeagues, LEVEL_TEST_DEFINITION_KEY, withTestDefinition } from '../support/test-slots';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   addEventParticipants,
   autoAssignEventSlotPrices,
@@ -16,6 +14,7 @@ import {
   recordEventMatchResult,
   getEvent,
   releaseEvent,
+  updateEvent,
 } from '@poolmaster/contract/sdk';
 import {
   MatchStatus,
@@ -25,7 +24,6 @@ import {
 import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import { parseSportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -45,6 +43,7 @@ import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { deleteRunParticipants } from './season-seats';
 import { MatchSide } from '../support/match-sides';
+import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 
 // An NFL regular-season week end to end over HTTP (#715). The week is its own event of one round,
 // its field the eight teams playing, and its four games link nowhere: they form no bracket, even
@@ -59,7 +58,6 @@ import { MatchSide } from '../support/match-sides';
 // Every date in the first test is fixed in 2099, so the server's real clock never reaches the week.
 
 const RUN = `nfl-week-${Date.now()}`;
-const SEED_FILE = join(__dirname, '../../packages/core-api/scripts/seed-golf/american-football-2025-nfl-weeks-test.json');
 const TEAMS = ['Bills', 'Jets', 'Chiefs', 'Raiders', 'Packers', 'Bears', 'Eagles', 'Giants'];
 
 const created = {
@@ -97,6 +95,7 @@ async function cleanup(): Promise<void> {
 afterAll(async () => {
   await cleanupFunctionalData();
   await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
@@ -229,28 +228,28 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
   });
 
-  it('loads week 1 of the 2025 season\'s test seed into the NFL, released with its sixteen games played, and completes it', async () => {
+  it('loads week 1 of the NFL\'s 2025 season from its test data documents, released with its sixteen games played, and completes it', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Week Loader' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    // Week 1 only, its teams and event tagged with this run.
-    const file = parseSportDataFile(JSON.parse(readFileSync(SEED_FILE, 'utf8')) as unknown);
-    const [nflLeague] = file.sportLeagues;
-    const week = expectDefined(nflLeague.events[0]);
-    nflLeague.events = [week];
-    const tagged = (key: string | null) => (key === null ? null : `${RUN}-${key}`);
-    week.name = `NFL Week 1 ${RUN}`;
-    for (const player of nflLeague.players) player.key = expectDefined(tagged(player.key));
-    for (const entry of week.field) entry.player = expectDefined(tagged(entry.player));
-    for (const game of week.matches ?? []) game.sides = game.sides.map((side) => ({ ...side, player: tagged(side.player) }));
-    // Release refuses an event that has started by the server's clock, so the seed is dated from today.
-    await loadSportData(file, { getClient: () => Promise.resolve(a), now: new Date(), mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
+    // Week 1 only, in a league of this run's own with the NFL's week 1 definition.
+    const { league, set } = await committedEventLeague(getFunctionalPrisma(), {
+      setFolder: 'american-football-2025-nfl-weeks/nfl', eventExternalId: 'nfl-2025-week-1', slotKeys: ['WEEK_1'], name: `NFL ${RUN}`,
+    });
+    // The week and its field load first, dated a few days out, since release refuses an event that
+    // has started by the server's clock. It is released with its lifecycle held, and then every
+    // game's result loads.
+    await sendCommittedSet(a, set, 'BEFORE_PLAY');
+    const eventId = await loadedEventId(a, league, 'nfl-2025-week-1');
+    created.sportEventIds.add(eventId);
+    await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
+    await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
+    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
+    await releaseEvent({ client: a, path: { eventId } });
+    await sendCommittedSet(a, set, 'AFTER_PLAY');
 
-    const nfl = expectDefined(expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.FOOTBALL } })).data).sportLeagues
-      .find((league) => league.name === 'NFL'));
-    const event = expectDefined(expectDefined((await listEvents({ client: a, query: { sportLeagueId: nfl.id } })).data).events
-      .find((row) => row.name === week.name));
+    const event = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
     created.sportEventIds.add(event.id);
     expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 1]);
     const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);

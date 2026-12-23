@@ -577,6 +577,7 @@ export const enUS = {
       SEASON_SCHEDULE_NOT_COMPLETE: 'Season schedule not stated complete',
       SLOT_NOT_PLAYED: 'Slot no event plays',
       EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
+      SERIES_GAMES_DO_NOT_FIT: 'Series games that do not fit the series',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
@@ -1611,6 +1612,7 @@ export const enUS = {
     EVENT_SYNC_KIND_UNAVAILABLE: 'This event can’t run that sync right now. Live scores sync only while it is in play.',
     EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS: 'These syncs read different providers. Sync them one at a time.',
     FIELD_HAS_NO_ORDER: 'No one in the field has a value for any of this league\'s order sources, so it cannot be put in tiers or priced.',
+    FIELD_ROW_NOT_IN_FIELD: 'That entrant is out of the field, so they cannot be moved to another tier or given a price.',
     FIELD_ROW_VALUE_FROM_FEED: 'The feed sends this value, so it cannot be filled in by hand.',
     FST_ERR_VALIDATION: 'The request is not valid. Check the details and try again.',
     GAME_KICKOFF_FED: 'The feed already sends this game\'s kickoff with its time.',
@@ -2058,6 +2060,9 @@ export const enUS = {
     // Weeks of a season's pick'em and survivor.
     week: 'Week',
     weekNumber: 'Week {{n}}',
+    // A series match a finding is about (#3656): its round, its number, its length and the Games the feed gives a winner.
+    seriesMatch: 'Round {{round}}, match {{match}}, best of {{games}}',
+    seriesMatchGamesWon: 'Round {{round}}, match {{match}}, best of {{games}}: {{won}} games won',
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',

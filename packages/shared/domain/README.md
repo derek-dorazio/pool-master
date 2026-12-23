@@ -78,6 +78,7 @@ are covered by the `sports/` row, not one row each.
 | A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `homeAwayOf` |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
 | Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
+| A called-off round (counts for nobody): a field round's FIELD Match, any round by its Matches | `match-status.ts` | `isRoundCalledOff`, `isRoundOfMatchesCalledOff` (#3679) |
 | A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
 | A start that is missing or late (slot with no start, Game with no kickoff, slot started with no games) | `start-watch.ts` | `slotStartDueAt`, `isNextGameToPlay`, `slotGamesNotPlacedHolds` |
 | Where a start on Upcoming starts stands, and what a root admin can do about it | `start-watch.ts` | `startWatchStateOf`, `slotStartWatchActionsOf`, `gameStartWatchActionsOf`, `startWatchWindowOf` |

@@ -45,6 +45,8 @@ export interface ProviderSyncFindingSubject {
   sportLeagueCompetitionId?: string | null;
   /** The Season whose schedule is unstated (SEASON_SCHEDULE_NOT_COMPLETE, #2644); left out otherwise. */
   sportLeagueSeasonId?: string | null;
+  /** The series match whose Games do not fit it (SERIES_GAMES_DO_NOT_FIT, #3656); left out otherwise. */
+  sportEventRoundMatchId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -53,7 +55,7 @@ export interface ProviderSyncFindingRaise extends ProviderSyncFindingSubject {
   providerValueName: string | null;
   /** Why it was raised, where its kind alone does not say (#2677); left out, the stored reason stays. */
   reason?: ProviderSyncFindingReason | null;
-  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY, ROUNDS_NOT_SCORED); left out with the reason. */
+  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY, ROUNDS_NOT_SCORED), and a SERIES_GAMES_DO_NOT_FIT finding's decided Games; left out otherwise. */
   reasonCount?: number | null;
   /** The run that raised it, kept as the latest (a SYNC_FAILED finding's failed run). */
   syncRunId?: string | null;
@@ -102,6 +104,8 @@ export interface ProviderSyncFinding {
   competition: ProviderSyncFindingCompetition | null;
   /** The Season it is about (a SEASON_SCHEDULE_NOT_COMPLETE finding's, #2644), by its name; null for kinds that name none. */
   sportLeagueSeason: { id: string; name: string } | null;
+  /** The series it is about (a SERIES_GAMES_DO_NOT_FIT finding's, #3656), with the series' length; null for kinds that name none. */
+  seriesMatch: ProviderSyncFindingSeriesMatch | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -110,6 +114,14 @@ export interface ProviderSyncFinding {
   statusChangedAt: Date;
   /** Null when the sync set its status, or the admin's account is gone. */
   statusChangedBy: ProviderSyncFindingChanger | null;
+}
+
+/** A finding's series match: where it is in its event's bracket, and how many games its series has. */
+export interface ProviderSyncFindingSeriesMatch {
+  id: string;
+  roundNumber: number;
+  matchNumber: number;
+  seriesGames: number;
 }
 
 /** A finding's competition: its key, and the league's own proper name for it where it has one. */
@@ -234,6 +246,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: [],
   // The admin's move stands (a finished slot is final): it resolves when the feed stops listing an event there, or is waived.
   [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: [],
+  [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: [],
 };
 
 /**
@@ -265,9 +278,9 @@ function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
 }
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
-export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId' | 'sportLeagueCompetitionId' | 'sportLeagueSeasonId';
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId' | 'sportLeagueCompetitionId' | 'sportLeagueSeasonId' | 'sportEventRoundMatchId';
 
-const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
+const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId', 'sportEventRoundMatchId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
 
 /**
  * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
@@ -362,6 +375,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: ['sportLeagueSeasonId'],
   [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: ['seasonSlotId'],
   [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: ['seasonSlotId'],
+  // The series match whose Games do not fit it (#3656).
+  [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: ['sportEventRoundMatchId'],
 };
 
 /**

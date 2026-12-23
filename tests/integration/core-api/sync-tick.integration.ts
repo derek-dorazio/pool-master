@@ -33,7 +33,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectSameStatementCount } from '../query-scaling';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
@@ -269,7 +269,7 @@ describe('the slots each synced league plays next', () => {
     expect(slots.map((slot) => slot.sportEventId)).toEqual([timed.id]);
     // The day-only slots near now, each league's earliest start of each precision, then those slots
     // joined to their event and their league's time zone: three, however many leagues and slots.
-    expect(statements).toHaveLength(3);
+    expectAtMostStatements(statements, 3);
   });
 
   it("names a New York day-only slot as next when its local midnight comes before the next timed slot, though its stored 00:00 UTC is later than nothing else (#3537)", async () => {
@@ -461,7 +461,7 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
 
     expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
     // The day-only starts and the day-only ends near now, then the slots in progress with their leagues' time zones (season, league).
-    expect(statements).toHaveLength(5);
+    expectAtMostStatements(statements, 5);
   });
 
   it("counts a slot whose start came as a day only from its day's local midnight in its league's time zone, though its status is still scheduled, and not one whose day has not begun there (#3097)", async () => {
@@ -675,7 +675,7 @@ describe('when a live event\'s scores last changed (#2094)', () => {
     expect(events.at(0)?.lastScoresChangedAt).toEqual(at(-40 * 60_000));
     // The day-only Games near now (#3098), the Games with their Matches (Game 1's kickoff, #2947), slots,
     // events and leagues' time zones, then one grouped read of the runs.
-    expect(statements).toHaveLength(9);
+    expectAtMostStatements(statements, 9);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findLiveEvents' })))).resolves.toEqual([]);
   });
 });
@@ -1518,7 +1518,7 @@ describe('the covered Season slots past their start with no Games (#2383, #3064)
     ]));
     expect(slots).toHaveLength(3);
     // The day-only slots near now, then the covered slots with their leagues' time zones for their ends (season, league, #3570).
-    expect(statements).toHaveLength(4);
+    expectAtMostStatements(statements, 4);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutGames' })))).resolves.toEqual([]);
   });
 

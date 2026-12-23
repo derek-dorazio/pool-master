@@ -35,6 +35,7 @@ import {
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { recordStatements, statementShape } from '../statement-log';
+import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
@@ -419,6 +420,33 @@ describe('SportEventRoundRepository — writes', () => {
   });
 });
 
+describe('SportEventRoundRepository.countCalledOffRounds (#3679)', () => {
+  it('counts, per event in one statement, the rounds whose every Game is called off: a round played, one with a Game still to play or none at all is not', async () => {
+    const { rounds, fieldGames } = repos();
+    const [golf, draw, untouched] = [await createEvent('Called Off Open'), await createEvent('Called Off Draw'), await createEvent('Called Off None')];
+    await createRoundRows(getPrisma(), rounds, golf, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: new Date(golf.startDate.getTime() + (roundNumber - 1) * 86_400_000) })));
+    await fieldGames.applyResults(golf.id, { standingsBefore: [], writtenAt: new Date(), standings: [], games: [
+      { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [] },
+      { roundNumber: 2, status: MatchStatus.CANCELLED, completedAt: null, sides: [] },
+    ] });
+    await createRoundRows(getPrisma(), rounds, draw, [{ roundNumber: 1, scheduledDate: draw.startDate }]);
+    const { id: drawRoundId } = await getPrisma().sportEventRound.findFirstOrThrow({ where: { sportEventId: draw.id }, select: { id: true } });
+    const { id: drawSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: draw.id }, select: { id: true } });
+    const first = await createMatchRow(getPrisma(), { sportEventId: draw.id, sportEventRoundId: drawRoundId, sportEventSlotId: drawSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
+    await createMatchRow(getPrisma(), { sportEventId: draw.id, sportEventRoundId: drawRoundId, sportEventSlotId: drawSlotId, matchNumber: 2, teams: [null, null], isNeutralSite: true });
+    // Set-up below the repositories: the status the score sync or the Game status entry writes.
+    await getPrisma().sportEventRoundMatch.update({ where: { id: first.id }, data: { status: MatchStatus.CANCELLED } });
+
+    const oneCancelled = await recordStatements(() => rounds.countCalledOffRounds([golf.id, draw.id, untouched.id]));
+    await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: draw.id }, data: { status: MatchStatus.CANCELLED } });
+    const bothCancelled = await rounds.countCalledOffRounds([golf.id, draw.id, untouched.id]);
+
+    expect(oneCancelled.result).toEqual(new Map([[golf.id, 1]]));
+    expect(oneCancelled.statements).toHaveLength(1);
+    expect(bothCancelled).toEqual(new Map([[golf.id, 1], [draw.id, 1]]));
+  });
+});
+
 describe('SportEventParticipantRepository — the field', () => {
   it('adds a field in one write, all or none: a participant named twice leaves the field empty', async () => {
     const { field } = repos();
@@ -630,6 +658,22 @@ describe('SportEventSlotTierRepository and valuations', () => {
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
       .not.toContain('FROM "public"."sport_event_slot_participant_valuations" WHERE 1=1');
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'countValuations' })))).resolves.toEqual([]);
+  });
+
+  it('counts only the rows still in the field in a tier, leaving a withdrawn row out though it keeps its place in the tier (#3708)', async () => {
+    const { tiers, valuations, field } = repos();
+    const event = await createEvent('Withdrawn counted');
+    const [ana, ben] = await createParticipants(['Ana', 'Ben']);
+    await createTierRows(tiers, (await slotOf(event)).id, TIERS);
+    await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
+    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    const rows = await field.findBySportEvent(event.id);
+    await valuations.assignTiers(await slotOf(event), rows.map((row, index) => ({ sportEventParticipantId: row.id, sportEventSlotTierId: tier1.id, tierOrderIndex: index + 1 })));
+    // Ben withdraws after the tiers were placed.
+    await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId: event.id, participantId: ben.id }, data: { status: SportEventParticipantStatus.WITHDRAWN } });
+
+    await expect(tiers.countValuations([(await slotOf(event)).id], [TierSetKind.FIELD])).resolves.toEqual([{ sportEventSlotId: (await slotOf(event)).id, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier1.id, count: 1 }]);
+    expect((await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).map((row) => row.sportEventSlotTierId)).toEqual([tier1.id, tier1.id]);
   });
 
   it('reads several slots\' tiers, each in tier order, and their valuations at once, leaving out slots not asked for', async () => {

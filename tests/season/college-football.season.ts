@@ -7,7 +7,7 @@
  */
 import { getSeasonSlotGames, setSeasonSlotGames } from '@poolmaster/contract/sdk';
 import { must } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow } from './world/ncaaf-world';
@@ -35,11 +35,11 @@ afterAll(async () => {
 });
 
 /**
- * The run's open findings, as kind and severity: the field warning only on the row's own events and
+ * Open findings, as kind and severity: the field warning only on the row's own events and
  * the dates warning only on its league and about neither confirmed slot, any other finding as it is.
  */
-async function findingsOf(admin: SeasonRun['admin'], sportLeagueId: string, eventIds: ReadonlySet<string>, confirmedSlotIds: ReadonlySet<string>) {
-  return (await openFindings(admin)).map((finding) => {
+function asKinds(findings: Awaited<ReturnType<typeof openFindings>>, sportLeagueId: string, eventIds: ReadonlySet<string>, confirmedSlotIds: ReadonlySet<string>) {
+  return findings.map((finding) => {
     const kind = `${finding.kind} ${finding.severity}`;
     const expected = (kind === FIELD_WARNING && eventIds.has(finding.sportEvent?.id ?? '')) || (kind === DATES_WARNING && finding.sportLeague.id === sportLeagueId && !confirmedSlotIds.has(finding.seasonSlot?.id ?? ''));
     return expected ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.id, event: finding.sportEvent?.id };
@@ -112,12 +112,19 @@ test('college football\'s title games and bowls are confirmed on their slots by 
   await kickOffNow(active, league, [titleEventId, bowlEventId], (to) => world.bringForward([...titleGames, ...bowls], to));
   for (const game of [...titleGames, ...bowls]) world.finish(game, 31, 17);
   await syncScores(active, [titleEventId, bowlEventId]);
+  // Every slot an event plays has now started and the feed never states the schedule complete, so
+  // the findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that
+  // run, so it reads its findings after it every time, not only when a tick happened to come first.
+  const checkedSince = new Date();
+  await awaitJob(active.admin, 'CHECK_PROVIDER_FINDINGS', checkedSince);
 
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
   const confirmedSlotIds = new Set((await seasonSlots(active.admin, league)).filter((slot) => CONFIRMED_SLOTS.some((key) => key === slot.key)).map((slot) => slot.id));
-  expect((await findingsOf(active.admin, league.id, new Set([titleEventId, bowlEventId]), confirmedSlotIds)).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
+  const findings = await openFindings(active.admin);
+  expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
+  expect(asKinds(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), league.id, new Set([titleEventId, bowlEventId]), confirmedSlotIds).filter((each) => each !== FIELD_WARNING && each !== DATES_WARNING)).toEqual([]);
   for (const { castLeague, pickEms } of plays) {
     const winners = await settledWinners(castLeague, year, pickEms.map((pickEm) => pickEm.id), 60_000);
     expect(pickEms.map((pickEm) => [pickEm.name, winners(pickEm.id)])).toEqual(pickEms.map((pickEm) => [pickEm.name, keysLeaning(castLeague, 'BEST')]));
