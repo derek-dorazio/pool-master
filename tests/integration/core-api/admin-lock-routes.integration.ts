@@ -30,18 +30,25 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
+/** A pick'em pool on the event, in a league of its own. */
+async function poolOn(sportEventId: string, status: ContestStatus = ContestStatus.OPEN) {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(2);
+  const contest = await prisma.contest.create({
+    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Lock ${randomUUID().slice(0, 8)}`, status, contestType: ContestType.PICK_EM },
+  });
+  await prisma.contestConfiguration.create({
+    data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }) },
+  });
+  return contest;
+}
+
 /** A football week with two games, locked as the job locks it, with an open pick'em pool on it so a lock move tells someone. */
 async function lockedWeek(startDate: Date = WEEK, options: { undatedRound?: boolean } = {}) {
   const prisma = getPrisma();
   const week = await seedFootballWeek({ games: 2, startDate, status: SportEventStatus.SCHEDULED, undatedRound: options.undatedRound });
   await refreshEventLocks([week.event.id], new Date());
-  const seeded = await seedLeagueWithTeams(2);
-  const contest = await prisma.contest.create({
-    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [week.event.id])), name: `Lock ${randomUUID().slice(0, 8)}`, status: ContestStatus.OPEN, contestType: ContestType.PICK_EM },
-  });
-  await prisma.contestConfiguration.create({
-    data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }) },
-  });
+  const contest = await poolOn(week.event.id);
   const [slot] = await prisma.sportEventSlot.findMany({ where: { sportEventId: week.event.id, seasonSlot: { startsAt: { not: null } } }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   const games = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: week.event.id, scheduledDate: { not: null } }, select: { id: true }, orderBy: { scheduledDate: 'asc' } });
   const admin = await createTestUser({ isRootAdmin: true });
@@ -56,10 +63,20 @@ type ApiError = { error: { code: string } };
 /** A request's headers with no JSON body to declare: a DELETE sends none. */
 const noBody = ({ authorization }: Record<string, string>) => ({ authorization });
 const lockMovedJobs = (contestId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, payload: { path: ['contestId'], equals: contestId } } });
+/** Whom the queued lock-moved emails of these contests tell: the contests a job was queued for, and their leagues, counted. */
+async function toldByQueuedEmails(contestIds: string[]) {
+  const prisma = getPrisma();
+  const jobs = await prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, OR: contestIds.map((contestId) => ({ payload: { path: ['contestId'], equals: contestId } })) }, select: { payload: true } });
+  const told = new Set(jobs.map(({ payload }) => (payload as { contestId: string }).contestId));
+  const leagues = await prisma.contest.findMany({ where: { id: { in: [...told] } }, select: { leagueId: true }, distinct: ['leagueId'] });
+  return { contests: told.size, leagues: leagues.length };
+}
 
 describe('root admin lock routes (#3080)', () => {
-  it('answers how late a set may go, then sets the slot\'s lock earlier as ADMIN, answers who the lock-moved email tells and queues it; a clear\'s consequence read first is what the clear answers', async () => {
-    const { contest, admin, seasonSlotId, slotUrl } = await lockedWeek();
+  it('answers how late a set may go, then sets the slot\'s lock earlier as ADMIN and answers exactly whom its queued lock-moved emails tell, two open pools and not a draft one; a clear\'s consequence read first is what the clear answers', async () => {
+    const { week, contest, admin, seasonSlotId, slotUrl } = await lockedWeek();
+    const second = await poolOn(week.event.id);
+    const draft = await poolOn(week.event.id, ContestStatus.DRAFT);
     const earlier = new Date(WEEK_LOCK.getTime() - 24 * HOUR);
     const options = async () => {
       const asked = await getApp().inject({ method: 'GET', url: slotUrl, headers: noBody(admin.headers) });
@@ -72,13 +89,15 @@ describe('root admin lock routes (#3080)', () => {
     const set = await getApp().inject({ method: 'PUT', url: slotUrl, headers: admin.headers, payload: { locksAt: earlier.toISOString() } });
 
     expect(set.statusCode).toBe(200);
-    expect(set.json<LockMoveResponse>().consequence).toEqual({ toldOfMove: { contests: 1, leagues: 1 } });
+    // The set's answer and the notice it queues come from one rule (`lockMovedWindows`): equal, case by case.
+    expect(set.json<LockMoveResponse>().consequence).toEqual({ toldOfMove: { contests: 2, leagues: 2 } });
+    expect(await toldByQueuedEmails([contest.id, second.id, draft.id])).toEqual(set.json<LockMoveResponse>().consequence.toldOfMove);
+    expect(await lockMovedJobs(draft.id)).toBe(0);
     expect(await slotLock(seasonSlotId)).toEqual({ locksAt: earlier, lockSource: LockSource.ADMIN });
-    expect(await lockMovedJobs(contest.id)).toBe(1);
     const { clear } = await options();
     const cleared = await getApp().inject({ method: 'DELETE', url: slotUrl, headers: noBody(admin.headers) });
     expect(cleared.json<LockMoveResponse>().consequence).toEqual(clear.consequence);
-    expect(clear.consequence).toEqual({ toldOfMove: { contests: 1, leagues: 1 } });
+    expect(clear.consequence).toEqual({ toldOfMove: { contests: 2, leagues: 2 } });
   });
 
   it('keeps a hand-set lock through a refresh, and clears it back to the lock its Games give, then refuses a second clear with 409 LOCK_NOT_SET_BY_ADMIN', async () => {

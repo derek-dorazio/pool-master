@@ -1088,6 +1088,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Read what a root admin may do with a Season slot\'s lock',
       description: 'The Season slot\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and no later than when, and clear the one they set, with why not or what the clear would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
+        + 'Until #3637 adds the time-asked read with its web caller, a set\'s consequence (whom its lock-moved email tells) is answered by the set itself, from the same call its notice uses; a clear\'s is answered here. '
         + 'A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_SLOT_NOT_FOUND for a slot the event does not play. Root admin only.',
       operationId: 'getSeasonSlotLockOptions',
       params: SLOT_PARAMS,
@@ -1138,6 +1139,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Read what a root admin may do with a Game\'s lock',
       description: 'The Game\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and no later than when, and clear the one they set, with why not or what the clear would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
+        + 'Until #3637 adds the time-asked read with its web caller, a set\'s consequence (whom its lock-moved email tells) is answered by the set itself, from the same call its notice uses; a clear\'s is answered here. '
         + 'A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_GAME_NOT_FOUND for a Game not in the event. Root admin only.',
       operationId: 'getGameLockOptions',
       params: GAME_PARAMS,
