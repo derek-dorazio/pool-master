@@ -8,7 +8,7 @@ import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, integrationParticipantService } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, integrationParticipantService } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -70,6 +70,7 @@ async function withFindings() {
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(getPrisma()),
     offers: integrationOverrideOffers(getPrisma()),
+    queuedJobs: integrationAdapters(getPrisma()).backgroundJobs,
     providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
     participants: integrationParticipantService(getPrisma(), testDomainEvents()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),

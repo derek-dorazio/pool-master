@@ -158,10 +158,11 @@ export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Om
   });
 }
 
-export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
+    queuedJobs: adapters.backgroundJobs,
     slotNamePatterns: adapters.slotNamePatterns,
   });
 }

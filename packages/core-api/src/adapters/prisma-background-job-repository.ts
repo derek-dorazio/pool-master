@@ -69,9 +69,10 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return active !== null;
   }
 
-  async queuedRunAt(dedupeKey: string): Promise<Date | null> {
-    const waiting = await this.prisma.backgroundJob.findUnique({ where: { dedupeKey }, select: { runAt: true } });
-    return waiting?.runAt ?? null;
+  async queuedRunAtOf(dedupeKeys: readonly string[]): Promise<Map<string, Date>> {
+    if (dedupeKeys.length === 0) return new Map();
+    const waiting = await this.prisma.backgroundJob.findMany({ where: { dedupeKey: { in: [...dedupeKeys] } }, select: { dedupeKey: true, runAt: true } });
+    return new Map(waiting.flatMap(({ dedupeKey, runAt }) => (dedupeKey === null ? [] : [[dedupeKey, runAt] as const])));
   }
 
   async enqueueReturning(request: BackgroundJobRequest): Promise<BackgroundJob> {

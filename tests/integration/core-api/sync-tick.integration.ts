@@ -30,7 +30,7 @@ import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/in
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers, integrationParticipantService } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements } from '../statement-log';
@@ -862,6 +862,7 @@ describe('the Games that may be overdue (#2013)', () => {
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
       offers: integrationOverrideOffers(getAppPrisma()),
+      queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
