@@ -8,9 +8,7 @@ import {
   listMyContestEntriesOptions,
   listMyContestEntriesQueryKey,
   type ContestDto,
-  type ContestEntryDto,
-  type ContestEntryPlaceDto,
-  type MyContestEntriesResponse,
+  type MyContestEntriesInContestDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
@@ -61,12 +59,8 @@ export function useContestEntryQuery(contestId: string, entryId: string) {
 }
 
 export type MyContestEntries = {
-  /** The best place among the viewer's entries in each live contest whose leaderboard ranks one, by contest id (#1565). */
-  bestPlaceByContestId: ReadonlyMap<string, ContestEntryPlaceDto>;
-  /** The viewer's team's entries in each of the league's open and live contests, by contest id. */
-  entriesByContestId: ReadonlyMap<string, ContestEntryDto[]>;
-  /** Each of the viewer's live entries' place, by entry id, for My team's Your entries (#1763). */
-  placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>;
+  /** The team's entries in each of the league's open and live contests it has entered, by contest, as the API answers them (#3317). */
+  contests: readonly MyContestEntriesInContestDto[];
   isError: boolean;
   isLoading: boolean;
   /** Whether the entries are known yet, as the rows that describe them read it. */
@@ -74,36 +68,26 @@ export type MyContestEntries = {
 };
 
 /**
- * The viewer's team's entries across the league's open and live contests, with each live entry's
- * place, in one read however many there are (#1197, #1565). The server answers for the viewer's
- * own team, never another's: `enabled` only says whether to read, false for a viewer without a
- * team, who has nothing to read.
+ * The viewer's team's entries across the league's open and live contests, by contest, with each
+ * live entry's place and each contest's best place, in one read however many there are (#1197,
+ * #1565, #3317). The server answers for the viewer's own team, never another's: `enabled` only
+ * says whether to read, false for a viewer without a team, who has nothing to read.
  */
 export function useMyContestEntries(leagueId: string, enabled: boolean): MyContestEntries {
   const query = useQuery({
     ...listMyContestEntriesOptions({ path: { id: leagueId } }),
     enabled: enabled && Boolean(leagueId),
     retry: false,
-    // The API answers by contest, with each contest's best place (#3317): the web only indexes it.
-    select: indexByContest,
   });
   return {
-    bestPlaceByContestId: query.data?.bestPlaceByContestId ?? NO_PLACES,
-    entriesByContestId: query.data?.entriesByContestId ?? EMPTY,
-    placeByEntryId: query.data?.placeByEntryId ?? NO_PLACES,
+    contests: query.data?.contests ?? [],
     isError: query.isError,
     isLoading: query.isLoading,
     state: query.isError ? 'failed' : query.isLoading ? 'loading' : 'ready',
   };
 }
 
-const EMPTY: ReadonlyMap<string, ContestEntryDto[]> = new Map();
-const NO_PLACES: ReadonlyMap<string, ContestEntryPlaceDto> = new Map();
-
-function indexByContest({ contests }: MyContestEntriesResponse) {
-  return {
-    bestPlaceByContestId: new Map(contests.flatMap(({ contestId, bestPlace }) => (bestPlace === null ? [] : [[contestId, bestPlace] as const]))),
-    entriesByContestId: new Map(contests.map(({ contestId, entries }) => [contestId, entries.map(({ entry }) => entry)])),
-    placeByEntryId: new Map(contests.flatMap(({ entries }) => entries.flatMap(({ entry, place }) => (place === null ? [] : [[entry.id, place] as const])))),
-  };
+/** The API's row for one contest in the viewer's entries, or none where the team has no entry in it. */
+export function myContestEntriesOf(contests: readonly MyContestEntriesInContestDto[], contestId: string): MyContestEntriesInContestDto | undefined {
+  return contests.find((row) => row.contestId === contestId);
 }
