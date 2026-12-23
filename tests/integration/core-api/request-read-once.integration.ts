@@ -102,10 +102,10 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_round_matches', 3],
   // The result's own round read and the derivation's tiebreaker and slot reads; the event reads
   // join their Round rows into their own statement (#2008, #3290).
-  ['SELECT sport_event_rounds', 5],
+  ['SELECT sport_event_rounds', 3],
   // The slot the game's round is played in, read with the games (#2006), and the derivation's
   // tiebreaker and slot reads; the event reads join their slots (#2010, #3290).
-  ['SELECT sport_event_slots', 5],
+  ['SELECT sport_event_slots', 3],
   // The guard's hand-entry state (#3290: one joined statement reading the whole event, which the
   // result's event read takes from the request's memo), the derivation's (#3117), and the result
   // writer's lock on the event before its first write (#3113), which the tiebreaker step reads its

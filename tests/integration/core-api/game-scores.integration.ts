@@ -930,8 +930,8 @@ describe('game scores from a provider', () => {
       // Each result takes the event's lock again before it reads its match (#3113): the same lock.
       // The tiebreaker step takes none: the batch's writer of results holds it (#3113).
       ['SELECT sport_events', 7],
-      ['SELECT sport_league_competition_slots', 8],
-      ['SELECT sport_league_competitions', 4],
+      ['SELECT sport_league_competition_slots', 5],
+      ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
