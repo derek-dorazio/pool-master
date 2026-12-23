@@ -138,7 +138,7 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
     homeTeam: teamOn(home),
     awayTeam: teamOn(3 - home),
     ...(match.cancelled === true && { cancelled: true as const }),
-    ...(match.cancelled !== true && homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home), ...shootoutOf(match, home) } }),
+    ...(match.cancelled !== true && homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore), ...shootoutOf(match, home) } }),
   }];
 }
 
@@ -150,15 +150,17 @@ function shootoutOf(match: SportDataMatch, home: number) {
 }
 
 /**
- * Each period's own points, from the file's score at the end of each period but the last. The
- * last period is left out: the file leaves it to the result, which holds any overtime too, so it
- * cannot be told apart from an overtime period. The old loader enters the same periods.
+ * Each period's own points. The file gives each side's score at the end of each period but the
+ * last, and the last period's score is the result's (the file's own reading), so the periods sum
+ * to the final and number the slot's regular periods, as a feed's do and as the game score writer
+ * requires. A file that went to overtime folds it into the last period, as the old loader does.
  */
-function periodsOf(match: SportDataMatch, home: number) {
+function periodsOf(match: SportDataMatch, home: number, homeScore: number, awayScore: number) {
   const ends = match.periodScores ?? [];
   if (ends.length === 0) return {};
   const at = (index: number, side: number) => ends.at(index)?.sides.find((each) => each.sideNumber === side)?.score ?? 0;
-  return { periods: ends.map((_end, index) => ({ home: at(index, home) - (index === 0 ? 0 : at(index - 1, home)), away: at(index, 3 - home) - (index === 0 ? 0 : at(index - 1, 3 - home)) })) };
+  const totals = [...ends.map((_end, index) => ({ home: at(index, home), away: at(index, 3 - home) })), { home: homeScore, away: awayScore }];
+  return { periods: totals.map((total, index) => ({ home: total.home - (totals[index - 1]?.home ?? 0), away: total.away - (totals[index - 1]?.away ?? 0) })) };
 }
 
 /**

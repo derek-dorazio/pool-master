@@ -42,8 +42,8 @@ export type HeadToHeadFinal = {
   readonly homeScore: number;
   readonly awayScore: number;
   /**
-   * Each regular period's points, home and away, from period 1, where the description has them.
-   * It may stop short of the last period: a period whose points could include overtime is left out.
+   * Each regular period's points, home and away, from period 1, where the description has them:
+   * every regular period, summing to the final, as a feed states them.
    */
   readonly periods?: readonly { readonly home: number; readonly away: number }[];
   /** A game level after extra time and settled by a shoot-out: each team's shoot-out score, apart from the score. */

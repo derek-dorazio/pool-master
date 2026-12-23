@@ -87,6 +87,9 @@ describe('a head-to-head Season as documents', () => {
       ['sf1', 30, 20, 'FINAL'], ['sf2-g1', 21, 24, 'FINAL'], ['sf2-g2', 10, 3, 'FINAL'],
     ]);
     expect(scores.games[0]?.periodScores).toEqual([{ kind: 'REGULAR', periodNumber: 1, home: 14, away: 10 }, { kind: 'REGULAR', periodNumber: 2, home: 16, away: 10 }]);
+    // The periods sum to the final, as the game score writer requires of a feed's periods.
+    const first = scores.games.at(0);
+    expect([first?.periodScores?.reduce((sum, period) => sum + period.home, 0), first?.periodScores?.reduce((sum, period) => sum + period.away, 0)]).toEqual([first?.homeScore, first?.awayScore]);
     expect(scores.games[2]).toMatchObject({ gameNumber: 2, homeTeamExternalId: 't-3', awayTeamExternalId: 't-2' });
   });
 });
