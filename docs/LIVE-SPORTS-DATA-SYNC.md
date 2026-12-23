@@ -1367,6 +1367,16 @@ closed in its row with the actions the API offers, and shows the information-onl
   made whose feed now names such a format raises it as an ERROR, keeps the new format, and is held
   at release by the `FORMAT_SCORED` ready check. It resolves once the feed no longer sends the
   event with an unscored format. A feed that names no format is judged on none.
+- **Round counts that do not fit (#3653).** An event plays the rounds its feed states (a field's,
+  or a head-to-head draw's in one slot), and one across several head-to-head slots a round in
+  each. A feed that states another count for such an event makes no event (skip reason
+  `ROUND_COUNT_MISMATCH`); a feed that states more rounds for an event in one slot that has not
+  started has them added there, numbered on from its last, and its locks worked out again; a count
+  below the rounds it holds, or a new count once it has started, changes nothing. Each mismatch
+  raises `EVENT_ROUNDS_MISMATCH` (WARNING) on the league, Provider and the provider's event id, and
+  on our event where one was made, with the count stated in `reasonCount`. It resolves on the sync
+  that finds the counts agreeing or the rounds added, or with a full run that no longer sends the
+  event. A shortened event keeps its extra rounds: the warning is its only remedy for now.
 - **Covered events the feed drops (#2431).** After each Season's import, the events sync compares
   the Season's events that hold an id at the league's selected provider mapping and that an OPEN
   or ACTIVE contest covers (test events, completed and cancelled ones left out) with the ids the
