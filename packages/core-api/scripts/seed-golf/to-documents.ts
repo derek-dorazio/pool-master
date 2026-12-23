@@ -93,6 +93,7 @@ function strokePlayEvents(league: SportDataLeague): StrokePlayEvent[] {
   const players = new Map(league.players.map((player) => [player.key, player]));
   return league.events.filter((event) => inWindow(event.startDate)).map((event) => {
     if (event.roundsPar === null) throw new Error(`${event.name} needs its par`);
+    if (event.slotKey === undefined) throw new Error(`${event.name} needs the key of the slot it is played in`);
     return {
       externalId: event.key,
       name: event.name,
