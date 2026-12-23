@@ -144,7 +144,7 @@ const PlatformLockProfileDtoSchema = z.object({
 }).describe('How a sport league\'s lock times are worked out (#3077, epic #3074): when entries and picks close, apart from the feed\'s start. Seeded by migration and never edited; each sport league names one.');
 export type PlatformLockProfileDto = z.infer<typeof PlatformLockProfileDtoSchema>;
 
-export const PlatformLockProfileListResponseSchema = z.object({
+const PlatformLockProfileListResponseSchema = z.object({
   platformLockProfiles: z.array(PlatformLockProfileDtoSchema).describe('Every lock profile, by code.'),
 }).describe('Every lock profile.');
 export type PlatformLockProfileListResponse = z.infer<typeof PlatformLockProfileListResponseSchema>;

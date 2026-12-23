@@ -160,7 +160,7 @@ export const SportLeagueResponseSchema = z.object({
 }).describe('One sport league.');
 export type SportLeagueResponse = z.infer<typeof SportLeagueResponseSchema>;
 
-export const UpdateSportLeagueResponseSchema = z.object({
+const UpdateSportLeagueResponseSchema = z.object({
   sportLeague: SportLeagueDtoSchema,
   lockProfileChange: LockProfileChangeConsequenceDtoSchema.nullable().describe('What the save\'s new lock profile moves (#3080); null unless it named another lock profile.'),
 }).describe('The sport league as the save left it, and what it set off.');

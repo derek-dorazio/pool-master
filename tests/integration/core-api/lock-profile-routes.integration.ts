@@ -7,7 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, LockSource, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
-import { PlatformLockProfileListResponseSchema, UpdateSportLeagueResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
+import { zPlatformLockProfileListResponse, zUpdateSportLeagueResponse } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -85,7 +86,7 @@ describe('Contract verification (lock profiles)', () => {
   it('lists every lock profile by code with its numbers and league count, matching its DTO', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Lock Profile Lister', isRootAdmin: true });
 
-    const body = okBody(await get('/api/v1/lock-profiles/', rootAdmin), PlatformLockProfileListResponseSchema);
+    const body = okBody(await get('/api/v1/lock-profiles/', rootAdmin), zPlatformLockProfileListResponse);
 
     expect(body.platformLockProfiles.find((profile) => profile.code === 'STANDARD')).toMatchObject({ leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 720 });
     expect(body.platformLockProfiles.map((profile) => profile.code)).toEqual(body.platformLockProfiles.map((profile) => profile.code).sort());
@@ -126,7 +127,7 @@ describe('a sport league\'s new lock profile (#3080)', () => {
       return { changed: saved, waiting: await waitingRefreshes(week.event.id) };
     });
 
-    const body = okBody(changed, UpdateSportLeagueResponseSchema);
+    const body = okBody(changed, zUpdateSportLeagueResponse);
     expect(body.sportLeague.platformLockProfileId).toBe(twoHours);
     expect(body.lockProfileChange).toEqual({ events: 1, adminLocksMovedEarlier: 0 });
     expect(waiting).toBe(1);
@@ -144,7 +145,7 @@ describe('a sport league\'s new lock profile (#3080)', () => {
 
     const changed = await runningEveryBackgroundJob(() => patchLeague(sportLeagueId, admin, twoHours));
 
-    expect(okBody(changed, UpdateSportLeagueResponseSchema).lockProfileChange).toEqual({ events: 1, adminLocksMovedEarlier: 1 });
+    expect(okBody(changed, zUpdateSportLeagueResponse).lockProfileChange).toEqual({ events: 1, adminLocksMovedEarlier: 1 });
     expect(await slotLock(seasonSlotId)).toEqual({ locksAt: TWO_HOUR_LOCK, lockSource: LockSource.START_TIME });
     // The hand move was told when it was made; the profile's move of that close is told once more, by one job.
     expect(toldByHand).toBe(1);
@@ -159,8 +160,8 @@ describe('a sport league\'s new lock profile (#3080)', () => {
     const { again, same } = await holdingBackgroundJobs(async () => {
       expect((await patchLeague(sportLeagueId, admin, twoHours)).statusCode).toBe(200);
       // Another new profile while the first change's job waits: the same event's job is joined.
-      const again = okBody(await patchLeague(sportLeagueId, admin, oneHour), UpdateSportLeagueResponseSchema);
-      const same = okBody(await patchLeague(sportLeagueId, admin, oneHour), UpdateSportLeagueResponseSchema);
+      const again = okBody(await patchLeague(sportLeagueId, admin, oneHour), zUpdateSportLeagueResponse);
+      const same = okBody(await patchLeague(sportLeagueId, admin, oneHour), zUpdateSportLeagueResponse);
       return { again, same };
     });
 
@@ -189,7 +190,7 @@ describe('the lock profile list costs the same statements for 2 profiles as for 
       route: 'GET /api/v1/lock-profiles/',
       seed: (rows) => seedLockProfiles(rows),
       call: ({ rootAdmin }) => get('/api/v1/lock-profiles/', rootAdmin),
-      rowsShown: (response) => okBody(response, PlatformLockProfileListResponseSchema).platformLockProfiles.filter((profile) => profile.code.startsWith('TEST_SCALING_')).length,
+      rowsShown: (response) => okBody(response, zPlatformLockProfileListResponse).platformLockProfiles.filter((profile) => profile.code.startsWith('TEST_SCALING_')).length,
     });
   });
 });
