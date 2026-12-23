@@ -77,5 +77,8 @@ export function toFindingsRowDto(row: FindingsRow): FindingsRowDto {
     at: row.at.toISOString(),
     finding: row.source === FindingsRowSource.SYNC_FINDING ? toProviderSyncFindingDto(row.finding) : null,
     failedJob: row.source === FindingsRowSource.FAILED_JOB ? toActivityJobDto(row.failedJob) : null,
+    overrideRow: row.source === FindingsRowSource.ADMIN_OVERRIDE_ROW
+      ? { subject: row.overrideRow.subject.subject, subjectId: row.overrideRow.subject.subjectId, findings: row.overrideRow.findings.map(toProviderSyncFindingDto) }
+      : null,
   };
 }

@@ -15,7 +15,8 @@ import { type ProviderCode,
   SYNC_RUN_START } from '@poolmaster/shared/domain';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunMoveWrite } from '@poolmaster/shared/db';
+import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunMoveWrite, UnitOfWork } from '@poolmaster/shared/db';
+import { keepWhateverTheOutcome } from '../../../core/unit-of-work';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
 import { syncChangedRows, syncWriteStats, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
@@ -514,4 +515,37 @@ function submissionRuns(input: SubmissionInput): ProviderSyncRunCreate[] {
       createdAt: input.submittedAt,
     };
   });
+}
+
+/** A run a fetching job started, and the one way to fail it. */
+export interface MarkedRun extends StartedRun {
+  /**
+   * Marks the run FAILED (or deferred), kept whatever becomes of the job's writes: at once while
+   * the job fetches, and after the job's unit of work has ended when its write failed.
+   */
+  fail(error: unknown, failure?: RunFailure): Promise<void>;
+}
+
+/**
+ * The marks of a run whose job fetches, then writes (#3005): its start, and its failure. They are
+ * the only writes such a job makes outside its one unit of work, each committed at once in a unit
+ * of its own so Activity shows the run while the provider is read, and a failed run outlives the
+ * rollback of the job's writes. A job's fetch calls `start` and never holds a unit of work itself.
+ */
+export class FetchingJobRunMarks {
+  constructor(
+    private readonly ledger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'failRun'>,
+    private readonly unitOfWork: Pick<UnitOfWork, 'run'>,
+  ) {}
+
+  /** Starts the job's run, first failing the run an earlier try left IN_PROGRESS (#1828). */
+  async start(start: JobRunStart, job: { jobId: string; attempt: number }): Promise<MarkedRun> {
+    if (job.attempt > 1) await this.unitOfWork.run(() => this.ledger.failInterruptedRunsOfJob(job.jobId));
+    const { run, startedAt } = await this.unitOfWork.run(() => this.ledger.startRunOfJob(start, job));
+    return {
+      run,
+      startedAt,
+      fail: (error, failure = { stats: {} }) => keepWhateverTheOutcome(() => this.unitOfWork.run(() => this.ledger.failRun(run, startedAt, error, failure))),
+    };
+  }
 }

@@ -1,0 +1,32 @@
+/**
+ * The seats a document set states (#3290), read from its `seats.json`: each seated event's teams
+ * by seed or play-in side, its seed groups' names and its play-in links. Kept apart from the
+ * seating itself, which calls the API, so a set can be read without it.
+ */
+import { z } from 'zod';
+
+const Code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
+
+/** One team's seat as the set states it: by its seed in a seed group, or by the play-in match and side it starts on. */
+const SeatEntrySchema = z.object({
+  /** The provider's id for the team, as the set's documents name it. */
+  teamExternalId: z.string().min(1),
+  /** The seed group's code where the seed is in a named group (a region); null for the team's conference's group, or a league-wide one. */
+  seedGroupCode: Code.nullable(),
+  /** The team's conference code, which picks its seat's group where `seedGroupCode` is null; null for a league with none. */
+  conferenceCode: z.string().min(1).nullable(),
+  /** Null for a play-in seat, which has no seed line. */
+  seed: z.number().int().positive().nullable(),
+  playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).nullable(),
+});
+
+export const EventSeatsSchema = z.object({
+  /** The event, by the provider's id the set's documents give it. */
+  eventExternalId: z.string().min(1),
+  seats: z.array(SeatEntrySchema).min(1),
+  /** The names this Season gives the seed groups that take one each Season (a region's name). */
+  seedGroupNames: z.array(z.object({ seedGroupCode: Code, name: z.string().min(1) })),
+  /** Where each play-in match's winner goes: the main-round seat of a seed in a group. */
+  playInLinks: z.array(z.object({ matchNumber: z.number().int().min(1), toSeedGroupCode: Code, toSeed: z.number().int().positive() })),
+});
+export type EventSeats = z.output<typeof EventSeatsSchema>;

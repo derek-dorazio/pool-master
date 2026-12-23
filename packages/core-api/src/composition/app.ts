@@ -137,6 +137,7 @@ import { SeasonFirstGameRead } from '../modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../modules/events/league-events-sync';
 import { LeagueRosterSync } from '../modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from '../modules/ingestion/stats/event-box-score-sync';
+import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-sync-run-ledger';
 import { GameBoxScoreSync } from '../modules/ingestion/stats/game-box-score-sync';
 import { activityModule } from '../modules/activity/routes';
 import { requestLimitPlugin } from '../plugins/request-limit';
@@ -880,6 +881,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
+    scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
     scores: gamePlayerScores,
     unitOfWork: jobUnitOfWork,
@@ -888,6 +890,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const eventBoxScoreSync = new EventBoxScoreSync({
     sportLeagues: adapters.sportLeagues,
     boxScores: gameBoxScoreSync,
+    runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),
     runLedger: providerSyncRunLedger,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
@@ -1001,7 +1004,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
     SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
-    SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
+    SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
@@ -1031,7 +1034,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       const result = await playerRatings.rateLeague(payload.sportLeagueId);
       return { changedCount: result.ratingsChanged, result: { ...result } };
     },
-    BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
+    BACKFILL_RATING_BOX_SCORES: { fetch: (payload, context) => ratingBoxScoreBackfill.fetch(payload, context) },
     BUILD_PLAYER_TIER_SETS: buildPlayerTierSetsJobHandler(playerTierSets),
   };
 

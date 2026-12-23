@@ -8,9 +8,10 @@ import type { FastifyInstance } from 'fastify';
 import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components these routes $ref.
 import '@poolmaster/shared/dto/admin-overrides.dto';
-import type { AdminOverrideNoteRequest } from '@poolmaster/shared/dto';
+import { AdminOverrideSubject, type AdminOverrideSubjectRef } from '@poolmaster/shared/domain';
+import type { AdminOverrideKeepTogetherRequest, AdminOverrideNoteRequest, AdminOverrideTogetherRequest } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../mappers/admin-overrides.mapper';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse, toAdminOverrideSubjectRowResponse, toAdminOverrideTogetherResponse, toStandingAdminOverridesResponse } from '../../mappers/admin-overrides.mapper';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { AccessRole } from '../../plugins/route-access';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -26,6 +27,23 @@ const OVERRIDE_PARAMS = {
   properties: { overrideId: { type: 'string', format: 'uuid', description: 'The override (AdminOverrideDto.id), as a finding about it or its value\'s source names it.' } },
 } as const;
 
+const SUBJECT_ROW_PARAMS = {
+  type: 'object',
+  required: ['subject', 'subjectId'],
+  properties: {
+    subject: { type: 'string', enum: Object.values(AdminOverrideSubject), description: 'The kind of row its overrides hang on (StandingAdminOverrideRowDto.subject).' },
+    subjectId: { type: 'string', format: 'uuid', description: 'The row\'s id (StandingAdminOverrideRowDto.subjectId): the Game, the side\'s result, the field row or the Season.' },
+  },
+} as const;
+
+const ROW_NOT_FOUND = '404 ADMIN_OVERRIDE_ROW_NOT_FOUND when the row has no override a root admin can act on now, or its kind has no fact a root admin overrides.';
+
+const ROW_CHANGED = '409 ADMIN_OVERRIDE_ROW_CHANGED when the row\'s values that offer the action now are not exactly those named (the feed came to agree with one, or another admin acted, since the read): nothing changes, and the row is read again.';
+
+type SubjectRowParams = { subject: AdminOverrideSubject; subjectId: string };
+
+const rowOf = (params: SubjectRowParams): AdminOverrideSubjectRef => ({ subject: params.subject, subjectId: params.subjectId });
+
 const NOT_OFFERED = '404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers).';
 
 export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverridesModuleOptions): void {
@@ -40,11 +58,52 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
     schema: {
       tags: ['Admin overrides'],
       summary: 'List standing root admin overrides',
-      description: 'Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry first: what a root admin holds by hand. Each names its league and event, what its fact holds now, what the feed last said against it, the latest sync run that raised a finding about it and its open finding. getAdminOverride reads one with the actions it offers. Read in a fixed number of queries, however many overrides.',
+      description: 'Every row with a standing override (OPEN or KEPT_OVER_FEED) of any fact in every league, one row per Game side, Game, field row or Season however many of its values are held, in the order of each row\'s oldest entry: what a root admin holds by hand. getAdminOverrideSubjectRow reads a row with what each value offers, and removeAdminOverrideSubjectRow and keepAdminOverrideSubjectRow act on it together. Each override names its league and event, what its fact holds now, what the feed last said against it, the latest sync run that raised a finding about it and its open finding. getAdminOverride reads one with the actions it offers. Read in a fixed number of queries, however many overrides.',
       operationId: 'listStandingAdminOverrides',
       response: { 200: schemaRef('StandingAdminOverridesResponse'), ...errors() },
     },
   }, async (_request, reply) => reply.send(toStandingAdminOverridesResponse(await opts.adminOverrideActions.listStanding())));
+
+  fastify.get<{ Params: SubjectRowParams }>('/subjects/:subject/:subjectId', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Admin overrides'],
+      summary: 'Get a row of root admin overrides',
+      description: 'One of our rows a root admin acts on together (#3284 slices 7+8): a Game side (its period scores and final score), a Game (its kickoff), a field row (its ranking, seed, odds and status) or a Season. Every override of the row that offers something now, each as getAdminOverride reads it with its open finding: its standing overrides (only the values still held) and its fills the feed replaced while their finding is open. For Remove and for Keep, the values each takes together: what the confirm names, and the ids the action is sent. The same for every kind of row. Read in a fixed number of queries, and a stated few more for each value. ' + ROW_NOT_FOUND,
+      operationId: 'getAdminOverrideSubjectRow',
+      params: SUBJECT_ROW_PARAMS,
+      response: { 200: schemaRef('AdminOverrideSubjectRowResponse'), ...errors(400, 404) },
+    },
+  }, async (request, reply) => reply.send(toAdminOverrideSubjectRowResponse(await opts.adminOverrideActions.subjectRow(rowOf(request.params)))));
+
+  fastify.post<{ Params: SubjectRowParams; Body: AdminOverrideTogetherRequest }>('/subjects/:subject/:subjectId/removal', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Admin overrides'],
+      summary: 'Remove a row\'s overrides together',
+      description: 'Removes the row\'s overrides its read named for REMOVE_OVERRIDE (together[].adminOverrideIds), each as removeAdminOverride removes one, all or none: one Sync now of the event for every value whose feed value comes back by its sync, and one automatic Re-settle per settled slot however many values changed. Answers what it did to each and the Re-settles queued. ' + ROW_NOT_FOUND + ' ' + ROW_CHANGED + ' 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest its settled slot reaches is in a closed championship year.',
+      operationId: 'removeAdminOverrideSubjectRow',
+      params: SUBJECT_ROW_PARAMS,
+      body: schemaRef('AdminOverrideTogetherRequest'),
+      response: { 200: schemaRef('AdminOverrideTogetherResponse'), ...errors(400, 404, 409, 422) },
+    },
+  }, async (request, reply) => {
+    const { userId, email } = requireAuthUser(request);
+    return reply.send(toAdminOverrideTogetherResponse(await opts.adminOverrideActions.removeTogether(rowOf(request.params), request.body.adminOverrideIds, { userId, email })));
+  });
+
+  fastify.post<{ Params: SubjectRowParams; Body: AdminOverrideKeepTogetherRequest }>('/subjects/:subject/:subjectId/keep', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Admin overrides'],
+      summary: 'Keep a row\'s corrections over the feed together',
+      description: 'Keeps the row\'s corrections its read named for KEEP_OVERRIDE (together[].adminOverrideIds) over the feed values held against them, each as keepAdminOverride keeps one, with the one note, all or none. Answers what it did to each. ' + ROW_NOT_FOUND + ' ' + ROW_CHANGED,
+      operationId: 'keepAdminOverrideSubjectRow',
+      params: SUBJECT_ROW_PARAMS,
+      body: schemaRef('AdminOverrideKeepTogetherRequest'),
+      response: { 200: schemaRef('AdminOverrideTogetherResponse'), ...errors(400, 404, 409) },
+    },
+  }, async (request, reply) => reply.send(toAdminOverrideTogetherResponse(await opts.adminOverrideActions.keepTogether(rowOf(request.params), request.body.adminOverrideIds, { userId: requireAuthUser(request).userId, note: request.body.note }))));
 
   fastify.get<{ Params: { overrideId: string } }>('/:overrideId', {
     access: { roles: [AccessRole.ROOT_ADMIN] },

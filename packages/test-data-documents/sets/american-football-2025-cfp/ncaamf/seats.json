@@ -1,0 +1,93 @@
+[
+  {
+    "eventExternalId": "cfp-2025-26",
+    "seats": [
+      {
+        "teamExternalId": "cfp-indiana-hoosiers",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_TEN",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-ohio-state-buckeyes",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_TEN",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-georgia-bulldogs",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-texas-tech-red-raiders",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_12",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-oregon-ducks",
+        "seedGroupCode": null,
+        "conferenceCode": "BIG_TEN",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-ole-miss-rebels",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-texas-am-aggies",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-oklahoma-sooners",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-alabama-crimson-tide",
+        "seedGroupCode": null,
+        "conferenceCode": "SEC",
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-miami-hurricanes",
+        "seedGroupCode": null,
+        "conferenceCode": "ACC",
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-tulane-green-wave",
+        "seedGroupCode": null,
+        "conferenceCode": "AMERICAN",
+        "seed": 11,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "cfp-james-madison-dukes",
+        "seedGroupCode": null,
+        "conferenceCode": "SUN_BELT",
+        "seed": 12,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

@@ -7560,7 +7560,7 @@ model AdminOverride {
   /// The feed's value the admin decided against, in the fact's stored form (its codec): the
   /// service copies `heldFeedValue` here on "keep mine"; no caller sends it. An envelope by `fact`,
   /// read and written only through the fact's codec (`modules/admin-overrides/fact-policies.ts`);
-  /// its one writer is the owner adapter's `keepOverFeed`.
+  /// its one writer is the owner adapter's `keepEachOverFeed`.
   /// Source: COPY (AdminOverride.heldFeedValue, at keep over the feed). Write: UPDATED.
   keptAgainstFeedValue                 Json?                           @map("kept_against_feed_value")
   /// What the feed last said while this correction held it out, in the fact's stored form; null

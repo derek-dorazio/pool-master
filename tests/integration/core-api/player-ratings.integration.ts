@@ -1,9 +1,13 @@
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
+import { whileTableRefuses } from '../refused-writes';
 /**
  * Player ratings (#2028) against real Postgres: the rating job's reads of a league's completed
  * Games, box scores and roster, the ratings it stores with their as-of slot, the missing-history
  * findings it raises and resolves, the scoring it queues for Games its composite never scored, and
  * the statement counts of its reads. No mocks of the database.
  */
+import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -417,19 +421,17 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } }, seasonLeadDays: 0 }) },
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
-    boxScores: {
-      syncGames: async (_sportLeagueId, _sportEventId, gameIds) => {
-        asked.push([...gameIds]);
-        const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;
+    boxScores: boxScoresAnswering(async (_sportLeagueId, _sportEventId, gameIds) => {
+      asked.push([...gameIds]);
+      const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;
         await fixture.boxScore(week, () => 6);
         return { planHasStats: true, gamesRead: gameIds.length, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0, writeDiagnostics: emptySyncWriteDiagnostics() };
-      },
-    },
+    }),
     jobs,
   };
   const answering = new RatingBoxScoreBackfill(deps);
   /** The backfill job as the runner ends it: its own next run is written to the job table. */
-  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(() => answering.run(...args)) };
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => endJobAnswer(() => fetchThenWrite(answering.fetch(...args))) };
   /** Takes the league's waiting backfill job off the table, as the runner's claim does, and answers its payload. */
   const claimBackfill = async () => {
     const job = await prisma.backgroundJob.findFirst({ where: { type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES, status: BackgroundJobStatus.QUEUED, sportLeagueId: fixture.league.id } });
@@ -518,7 +520,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     ...integrationBoxScoreScoring(getAppPrisma()),
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
-  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(() => answering.run(...args)) };
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => endJobAnswer(() => fetchThenWrite(answering.fetch(...args), new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK))) };
   const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobHandler);
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),
@@ -532,7 +534,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     where: { type, OR: [{ sportLeagueId: fixture.league.id }, { sportEventId: { in: sportEventIds } }] },
     select: { status: true },
   });
-  return { ...run, backfill, runner, jobsOf };
+  return { ...run, backfill, fetch: (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => viaJobHandler(() => answering.fetch(...args)), runner, jobsOf };
 }
 
 describe('the box score backfill rating its league through the handler map (#2918)', () => {
@@ -555,6 +557,25 @@ describe('the box score backfill rating its league through the handler map (#291
     const after = await ratingsOf(fixture.league.id);
     // Week 2's missing Game counted 0 and was dropped; its 30 receptions now count, so every rating rises.
     expect(after.map((row, index) => (row.rating ?? 0) > (before[index]?.rating ?? Infinity))).toEqual(before.map(() => true));
+  });
+
+  it('keeps none of a backfill run\'s stat rows when its own next run cannot be queued, so the read and the run that follows it land together', async () => {
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 3 });
+    await fixture.boxScore(1, () => 9);
+    const run = await chainedBackfillOf(fixture, () => 30);
+    await service().rateLeague(fixture.league.id);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: fixture.league.id } });
+    const statRows = () => getPrisma().sportEventRoundMatchGamePlayerStat.count({ where: { sportLeagueId: fixture.league.id } });
+    const before = await statRows();
+    const jobUnit = new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK);
+
+    // As the runner runs it: the fetch with no unit of work open, then its write and its next run in one.
+    const write = await run.fetch({ sportLeagueId: fixture.league.id, askedGameIds: [] }, run.context);
+    await expect(whileTableRefuses(getPrisma(), 'background_jobs', 'INSERT', () => jobUnit.run(() => endJobAnswer(write)), 'NEW.type = \'BACKFILL_RATING_BOX_SCORES\''))
+      .rejects.toThrow('test refuses INSERT on background_jobs');
+
+    await expect(statRows()).resolves.toBe(before);
+    await expect(run.jobsOf(BackgroundJobType.RATE_LEAGUE_PLAYERS)).resolves.toEqual([]);
   });
 
   it('a backfill run whose read writes no stat row rates nothing', async () => {

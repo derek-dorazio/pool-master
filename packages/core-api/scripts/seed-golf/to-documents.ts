@@ -17,9 +17,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { strokePlayDocuments, type StrokePlayEvent } from '@poolmaster/test-data-documents';
+import { headToHeadDocuments, strokePlayDocuments, type StrokePlayEvent } from '@poolmaster/test-data-documents';
 import { ScoringFamily } from '@poolmaster/shared/domain';
 import { parseSportDataFile, type SportDataFile, type SportDataLeague } from './sport-data-file';
+import { headToHeadSeasonOf, headToHeadSeatsOf } from './to-documents-head-to-head';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -75,6 +76,8 @@ for (const league of file.sportLeagues) {
     documents,
   };
   writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  const seats = file.scope.scoringFamily === ScoringFamily.HEAD_TO_HEAD ? headToHeadSeatsOf(league, inWindow) : [];
+  if (seats.length > 0) writeFileSync(join(folder, 'seats.json'), `${JSON.stringify(seats, null, 2)}\n`);
   console.log(`${league.name}: ${String(documents.length)} documents in ${folder}`);
 }
 
@@ -83,8 +86,9 @@ function writtenDocuments(whole: SportDataFile, league: SportDataLeague, source:
   switch (whole.scope.scoringFamily) {
     case ScoringFamily.STROKE_PLAY:
       return strokePlayDocuments({ source, providerSeasonId: String(whole.scope.season), events: strokePlayEvents(league) });
-    case ScoringFamily.FINISH_POSITION:
     case ScoringFamily.HEAD_TO_HEAD:
+      return headToHeadDocuments({ source, providerSeasonId: String(whole.scope.season), gameMinutes: wholeNumber('typical-game-minutes'), ...headToHeadSeasonOf(league, inWindow) });
+    case ScoringFamily.FINISH_POSITION:
       throw new Error(`No writer converts the ${whole.scope.scoringFamily} family yet`);
   }
 }

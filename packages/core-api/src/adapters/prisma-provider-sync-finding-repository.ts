@@ -5,6 +5,7 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import { Prisma } from '@prisma/client';
 import type {
+  ProviderSyncFindingAboutOverride,
   ProviderSyncFindingLeagueCount,
   ProviderSyncFindingSubjectCounts,
   ProviderSyncFindingLeagueValues,
@@ -29,6 +30,8 @@ import {
   type BackgroundJobRequest,
   type ProviderRowRef,
   onlyOne,
+  adminOverrideSubjectKeyOf,
+  type AdminOverrideFact,
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -43,7 +46,7 @@ const FINDING_INCLUDE = {
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
   cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
-  adminOverride: { select: { id: true, fact: true } },
+  adminOverride: { select: { id: true, fact: true, sportEventId: true, seasonSlotId: true, participantId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchGameSideResultId: true, sportEventParticipantId: true, sportLeagueSeasonId: true, sportEventSlotParticipantValuationId: true } },
   sportLeagueCompetition: { select: { id: true, code: true, name: true } },
   sportLeagueSeason: { select: { id: true, name: true } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
@@ -114,14 +117,23 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     });
   }
 
-  async countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]> {
+  async countOpenNotAboutOverridesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]> {
     const groups = await this.prisma.providerSyncFinding.groupBy({
       by: ['sportLeagueId'],
-      where: openOfSeverities(severities),
+      where: { ...openOfSeverities(severities), adminOverrideId: null },
       _count: { _all: true },
       orderBy: { sportLeagueId: 'asc' },
     });
     return groups.map((group) => ({ sportLeagueId: group.sportLeagueId, count: group._count._all }));
+  }
+
+  async openAboutOverrides(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingAboutOverride[]> {
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      where: { ...openOfSeverities(severities), adminOverrideId: { not: null } },
+      select: { id: true, sportLeagueId: true, adminOverride: FINDING_INCLUDE.adminOverride },
+      orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
+    });
+    return rows.flatMap(({ id, sportLeagueId, adminOverride }) => (adminOverride === null ? [] : [{ id, sportLeagueId, adminOverride: findingOverrideOf(adminOverride) }]));
   }
 
   async countOpenOfSeveritiesBySubject(sportLeagueId: string, severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingSubjectCounts> {
@@ -771,7 +783,7 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
       nameKind: row.cup.cupDefinition.nameKind,
       properName: row.cup.cupDefinition.properName,
     },
-    adminOverride: row.adminOverride,
+    adminOverride: row.adminOverride === null ? null : findingOverrideOf(row.adminOverride),
     competition: row.sportLeagueCompetition,
     sportLeagueSeason: row.sportLeagueSeason,
     waiveNote: row.waiveNote,
@@ -786,4 +798,11 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
 /** The findings a count of these severities counts (#3303, #3409): OPEN ones of them. Every such count reads this one rule. */
 function openOfSeverities(severities: readonly ProviderSyncFindingSeverity[]): Prisma.ProviderSyncFindingWhereInput {
   return { status: ProviderSyncFindingStatus.OPEN, severity: { in: [...severities] } };
+}
+
+/** A finding's override as findings name it: its fact and the row it hangs on, read from the one key column its fact sets. */
+function findingOverrideOf(override: { id: string; fact: AdminOverrideFact } & { readonly [Key in ReturnType<typeof adminOverrideSubjectKeyOf>]: string | null }): NonNullable<ProviderSyncFinding['adminOverride']> {
+  const subjectId = override[adminOverrideSubjectKeyOf(override.fact)];
+  if (subjectId === null) throw new Error(`Override ${override.id} of ${override.fact} has no subject key.`);
+  return { id: override.id, fact: override.fact, subjectId };
 }

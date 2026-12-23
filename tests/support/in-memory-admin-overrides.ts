@@ -105,8 +105,10 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
     for (const entry of entries) await this.open(entry);
   }
 
-  async closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<void> {
-    for (const { overrideId, close } of closes) await this.closeByAdmin(overrideId, close);
+  async closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<string[]> {
+    const closed: string[] = [];
+    for (const { overrideId, close } of closes) if (await this.closeByAdmin(overrideId, close)) closed.push(overrideId);
+    return closed;
   }
 
   /** A fact's location: on its field row, or on the valuation its subject id names. */
