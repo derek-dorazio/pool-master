@@ -23,13 +23,35 @@ export function useLeaguesQuery({ enabled = true }: { enabled?: boolean } = {}) 
     retry: false,
   });
 
-  // The API answers which leagues the viewer is a commissioner of (#2962).
-  const ids = query.data?.commissionerLeagueIds;
+  // The API answers which leagues the viewer is a commissioner of (#2962), and which each screen
+  // lists (#3169): the web looks the leagues up by those ids and filters nothing.
+  const { data } = query;
+  const ids = data?.commissionerLeagueIds;
   const commissionerLeagueIds = useMemo<ReadonlySet<string>>(() => new Set(ids ?? []), [ids]);
+  const lists = useMemo(() => {
+    if (!data) return null;
+    const byId = new Map(data.leagues.map((league) => [league.id, league]));
+    const pick = (leagueIds: readonly string[]) => leagueIds.flatMap((id) => {
+      const league = byId.get(id);
+      return league ? [league] : [];
+    });
+    return {
+      offeredLeagues: pick(data.offeredLeagueIds),
+      commissionedLeagues: pick(data.commissionerLeagueIds),
+      runningLeagues: pick(data.runningLeagueIds),
+    };
+  }, [data]);
 
   return {
     query,
-    leagues: query.data?.leagues,
+    leagues: data?.leagues,
     commissionerLeagueIds,
+    /** The leagues the selector and the leagues page offer, as the API lists them. */
+    offeredLeagues: lists?.offeredLeagues,
+    /** The leagues the viewer runs, of any status. */
+    commissionedLeagues: lists?.commissionedLeagues,
+    /** The active leagues the viewer runs. */
+    runningLeagues: lists?.runningLeagues,
+    runsOnlyInactiveLeagues: data?.runsOnlyInactiveLeagues ?? false,
   };
 }

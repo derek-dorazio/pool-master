@@ -22,7 +22,7 @@ import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, managesLeague } from './league-manager';
+import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
 import type {
   SquadMembershipRepository,
   SquadRepository,
@@ -108,9 +108,7 @@ export function createLeagueHandlers(
           .filter((membership): membership is LeagueMembership => Boolean(membership))
           .map((membership) => mapLeagueMembershipToDto(membership, viewer))
         : [],
-      commissionerLeagueIds: rows
-        .filter((row) => isActiveCommissioner(row.membership))
-        .map((row) => row.league.id),
+      ...leagueListSets(rows),
     };
   }
 

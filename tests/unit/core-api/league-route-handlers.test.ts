@@ -97,7 +97,7 @@ describe('league list handler', () => {
 
     const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: admin }));
 
-    expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'] });
+    expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'], runningLeagueIds: ['league-1'], runsOnlyInactiveLeagues: false });
   });
 
   it('sends no memberships when the viewer\'s user record is gone', async () => {

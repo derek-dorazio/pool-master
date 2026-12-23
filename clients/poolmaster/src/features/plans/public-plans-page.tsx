@@ -37,8 +37,8 @@ const EVERY_PLAN = 'Every plan: every contest type, live leaderboards, unlimited
 
 /** Where a signed-in visitor chooses a plan: the plan page of the one league they run, else their leagues. */
 function useChoosePlanPath(isAuthenticated: boolean): string {
-  const { leagues, commissionerLeagueIds } = useLeaguesQuery({ enabled: isAuthenticated });
-  const commissioned = (leagues ?? []).filter((league) => commissionerLeagueIds.has(league.id));
+  const { commissionedLeagues } = useLeaguesQuery({ enabled: isAuthenticated });
+  const commissioned = commissionedLeagues ?? [];
   return commissioned.length === 1 ? buildLeagueAdminPlanPath(commissioned[0].leagueCode) : '/my-leagues';
 }
 

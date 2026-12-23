@@ -6,7 +6,6 @@ import { ErrorState, LoadingState, PageHeader } from '@/features/shared/ui';
 import { WelcomeFirstRun } from './welcome-first-run';
 import {
   buildLeaguePath,
-  getLeagueSelectorOptions,
   resolveDefaultLeagueCode,
 } from './league-routing';
 import { useLeaguesQuery } from './use-leagues-query';
@@ -18,12 +17,11 @@ export function WelcomePage() {
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   // A root admin's home is Manage (#658); the member landing below is for everyone else.
-  const { query: leaguesQuery, leagues: allLeagues, commissionerLeagueIds } = useLeaguesQuery({
+  const { query: leaguesQuery, offeredLeagues: leagues } = useLeaguesQuery({
     enabled: !auth.isRootAdmin,
   });
-  // Land only on a league the header selector offers: an inactive league drops out of it for
-  // everyone but its commissioner, so it is not somewhere a member should be sent.
-  const leagues = allLeagues ? getLeagueSelectorOptions(allLeagues, commissionerLeagueIds) : allLeagues;
+  // Land only on a league the header selector offers, as the API lists them (#3169): an inactive
+  // league is offered only to its commissioner, so it is not somewhere a member is sent.
 
   if (auth.isRootAdmin) {
     return <Navigate replace to={MANAGE_LANDING_PATH} />;

@@ -17,7 +17,6 @@ import {
 } from "@/features/shared/ui";
 import {
   buildLeaguePath,
-  getLeagueSelectorOptions,
   rememberRecentLeagueCode,
 } from "@/features/leagues/league-routing";
 import { LeagueIcon } from "@/features/leagues/league-icon";
@@ -31,6 +30,8 @@ type LeagueSelectorProps = {
   // each league row.
   commissionerLeagueIds: ReadonlySet<string>;
   leagues: LeagueDto[];
+  /** The leagues the selector lists, as the API offers them (#3169). */
+  offeredLeagues: LeagueDto[];
   onCreateLeague: () => void;
   /** Opens the join-by-code form (#3436): the way into another league for someone already in one. */
   onJoinLeague: () => void;
@@ -47,6 +48,7 @@ export function LeagueSelector({
   className,
   commissionerLeagueIds,
   leagues,
+  offeredLeagues: selectorLeagues,
   onCreateLeague,
   onJoinLeague,
   onNavigate,
@@ -56,7 +58,6 @@ export function LeagueSelector({
   });
   const activeLeague =
     leagues.find((league) => league.leagueCode === activeLeagueCode) ?? null;
-  const selectorLeagues = getLeagueSelectorOptions(leagues, commissionerLeagueIds);
 
   return (
     <DropdownMenu>

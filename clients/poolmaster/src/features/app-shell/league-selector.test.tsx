@@ -181,6 +181,21 @@ describe('LeagueSelector', () => {
     expect(screen.getByText('Old League')).toHaveClass('text-muted-foreground');
   });
 
+  it('lists only the leagues the API offers, in its order, and none it leaves out', async () => {
+    const kept = buildLeague({ id: 'league-2', leagueCode: 'SECOND', name: 'Second League' });
+    const first = buildLeague({ id: 'league-1', leagueCode: 'FIRST', name: 'First League' });
+    const left = buildLeague({ id: 'league-3', leagueCode: 'GONE', name: 'Gone League', status: LeagueStatus.INACTIVE });
+    const { user } = renderSelector([first, kept, left], null, new Set(), {}, [kept, first]);
+
+    await user.click(screen.getByTestId('league-selector-toggle'));
+
+    expect(screen.getByText('Second League')).toBeInTheDocument();
+    expect(screen.getByText('First League')).toBeInTheDocument();
+    expect(screen.queryByText('Gone League')).not.toBeInTheDocument();
+    const names = screen.getAllByText(/^(First|Second) League$/).map((node) => node.textContent);
+    expect(names).toEqual(['Second League', 'First League']);
+  });
+
   it('asks the member to select a league when no league is active', () => {
     renderSelector([buildLeague({ leagueCode: 'LEAGUE1', name: 'League One' })], null);
 
@@ -218,6 +233,8 @@ function renderSelector(
   activeLeagueCode: string | null = 'LEAGUE1',
   commissionerLeagueIds: ReadonlySet<string> = new Set(),
   handlers: { onCreateLeague?: () => void; onJoinLeague?: () => void; onNavigate?: (path: string) => void } = {},
+  // The leagues the API offers (#3169): every one given, unless a test says otherwise.
+  offeredLeagues: SelectorLeague[] = leagues,
 ) {
   const user = userEvent.setup();
   const utils = render(
@@ -226,6 +243,7 @@ function renderSelector(
         activeLeagueCode={activeLeagueCode}
         commissionerLeagueIds={commissionerLeagueIds}
         leagues={leagues}
+        offeredLeagues={offeredLeagues}
         onCreateLeague={handlers.onCreateLeague ?? (() => undefined)}
         onJoinLeague={handlers.onJoinLeague ?? (() => undefined)}
         onNavigate={handlers.onNavigate ?? (() => undefined)}

@@ -43,7 +43,7 @@ export function AppShell() {
     location.pathname === "/manage" || location.pathname.startsWith("/manage/");
   const shouldLoadLeagueShell =
     auth.isAuthenticated && !auth.isRootAdmin && !isManageRoute;
-  const { query: leaguesQuery, leagues, commissionerLeagueIds } = useLeaguesQuery({
+  const { query: leaguesQuery, leagues, commissionerLeagueIds, offeredLeagues } = useLeaguesQuery({
     enabled: shouldLoadLeagueShell,
   });
   const activeLeagueCode = leagueCode ?? null;
@@ -179,6 +179,7 @@ export function AppShell() {
                 className="col-span-2 w-full"
                 commissionerLeagueIds={commissionerLeagueIds}
                 leagues={leagues ?? []}
+                offeredLeagues={offeredLeagues ?? []}
                 onCreateLeague={openCreateLeague}
                 onJoinLeague={() => setJoinLeagueOpen(true)}
                 onNavigate={(path) => {

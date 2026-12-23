@@ -986,6 +986,13 @@ describe('SDK Functional: Leagues', () => {
 
     expect(reinactivateResponse.data.league.status).toBe(LeagueStatus.INACTIVE);
 
+    // The inactive league is offered to its commissioner, who runs only inactive leagues now, and to no member (#3169).
+    const whileInactive = await listLeagues({ client: commissioner.client });
+    expect(whileInactive.data).toMatchObject({ offeredLeagueIds: [leagueId], commissionerLeagueIds: [leagueId], runningLeagueIds: [], runsOnlyInactiveLeagues: true });
+    const memberWhileInactive = await listLeagues({ client: member.client });
+    expect(memberWhileInactive.data.leagues.map((league) => league.id)).toEqual([leagueId]);
+    expect(memberWhileInactive.data).toMatchObject({ offeredLeagueIds: [], commissionerLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false });
+
     const wrongCodeDeleteResponse = await deleteLeague({
       throwOnError: false,
       client: commissioner.client,

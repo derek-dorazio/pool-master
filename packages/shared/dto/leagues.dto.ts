@@ -346,7 +346,13 @@ export const LeagueListResponseSchema = z.object({
   memberships: z.array(LeagueMembershipDtoSchema)
     .describe("The viewer's own memberships, one per returned league."),
   commissionerLeagueIds: z.array(z.string())
-    .describe("The returned leagues where the viewer holds an active COMMISSIONER membership. The league selector labels these, and keeps an inactive one, from this list; a client works out no rule of its own."),
+    .describe("The returned leagues where the viewer holds an active COMMISSIONER membership, of any status, in `leagues` order. The league selector labels these; a client works out no rule of its own."),
+  offeredLeagueIds: z.array(z.string())
+    .describe("The returned leagues the league selector and the leagues page offer, in `leagues` order (#3169): every active league, and an inactive one only to its commissioner. A client lists these and filters nothing."),
+  runningLeagueIds: z.array(z.string())
+    .describe("The active returned leagues the viewer runs, in `leagues` order (#3169): where Create contest and Start take the viewer."),
+  runsOnlyInactiveLeagues: z.boolean()
+    .describe('Whether the viewer runs at least one returned league and every one is inactive (#3169), so Start says why it offers none.'),
 }).describe('League-list response, with the viewer\'s memberships once as an array.');
 export type LeagueListResponse = z.infer<typeof LeagueListResponseSchema>;
 

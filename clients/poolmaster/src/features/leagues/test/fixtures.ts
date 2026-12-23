@@ -300,7 +300,18 @@ export function listLeaguesData(
   leagues: LeagueDto[],
   memberships: LeagueMembershipDto[] = [],
 ): LeagueListResponse {
-  return { leagues, memberships, commissionerLeagueIds: memberships.filter(isActiveCommissionerMembership).map((membership) => membership.leagueId) };
+  // The server's lists (#3169), as a fixture default: the leagues the viewer runs, those the selector offers, and the active ones they run.
+  const runs = new Set(memberships.filter(isActiveCommissionerMembership).map((membership) => membership.leagueId));
+  const ids = (keep: (league: LeagueDto) => boolean) => leagues.filter(keep).map((league) => league.id);
+  const running = ids((league) => runs.has(league.id) && league.status === LeagueStatus.ACTIVE);
+  return {
+    leagues,
+    memberships,
+    commissionerLeagueIds: ids((league) => runs.has(league.id)),
+    offeredLeagueIds: ids((league) => league.status === LeagueStatus.ACTIVE || runs.has(league.id)),
+    runningLeagueIds: running,
+    runsOnlyInactiveLeagues: runs.size > 0 && running.length === 0,
+  };
 }
 
 /** The server's answer for an active commissioner membership, as a fixture default. */
