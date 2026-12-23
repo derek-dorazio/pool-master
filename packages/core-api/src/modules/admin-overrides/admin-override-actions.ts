@@ -18,7 +18,6 @@ import {
   AdminOverrideKind,
   AdminOverrideRemoval,
   eventFeedRef,
-  eventLocationOf,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   type AdminOverrideConsequence,
@@ -31,6 +30,7 @@ import {
   type EventSyncKind,
   type FactSource,
   type FeedFactSource,
+  type ProviderCode,
   type QueuedResettle,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
@@ -101,13 +101,40 @@ export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> 
 }
 
 /**
- * How the feed writes a fact back once a correction of it is removed (#3502): the event syncs that
- * write it, queued while the event can still run them, and otherwise the fact's owner writer
- * taking the feed's value the correction held out, as the feed's.
+ * How the feed's value of a fact comes back once a correction of it is removed (#3502, #3285),
+ * declared by the fact: by its event's syncs, queued as Sync now while the event can still run
+ * them, or, for a fact no run can be queued for (a participant's own fact), by the feed's next
+ * write of it.
+ */
+export const AdminOverrideFeedReturn = {
+  /** The event's syncs that write the fact, queued while the event can still run them. */
+  EVENT_SYNC: 'EVENT_SYNC',
+  /** The feed's next write of the fact, by a sync selected for its league: nothing is queued for it. */
+  NEXT_FEED_WRITE: 'NEXT_FEED_WRITE',
+} as const;
+
+/** How one fact's feed value comes back, by `AdminOverrideFeedReturn`. Typed by the fact, so its override's location is its own. */
+export type AdminOverrideFeedReturnOf<Fact extends AdminOverrideFact> =
+  | {
+    by: typeof AdminOverrideFeedReturn.EVENT_SYNC;
+    /** Never empty: a fact the feed writes back is written by at least one of the event's syncs. */
+    syncKinds: readonly [EventSyncKind, ...EventSyncKind[]];
+    /** The event whose syncs write the override's value. */
+    sportEventIdOf: (override: AdminOverrideRecord<Fact>) => string;
+  }
+  | {
+    by: typeof AdminOverrideFeedReturn.NEXT_FEED_WRITE;
+    /** The provider a sync that writes the fact reads for the override's league, or null where none is selected: whose value the feed's next write is. */
+    selectedProviderOf: (override: AdminOverrideRecord<Fact>) => Promise<ProviderCode | null>;
+  };
+
+/**
+ * How the feed writes a fact back once a correction of it is removed (#3502): as its `returns`
+ * declares, and otherwise the fact's owner writer taking the feed's value the correction held
+ * out, as the feed's.
  */
 export interface AdminOverrideFeedAccess<Value, Fact extends AdminOverrideFact> {
-  /** Never empty: a fact the feed writes back is written by at least one of the event's syncs. */
-  syncKinds: readonly [EventSyncKind, ...EventSyncKind[]];
+  returns: AdminOverrideFeedReturnOf<Fact>;
   write: (override: AdminOverrideRecord<Fact>, value: Value, source: FeedFactSource, at: Date) => Promise<void>;
   /**
    * The fact's unstated value (#3510): what its row holds while no feed and no admin has said
@@ -189,7 +216,7 @@ function storedFactAccess<Value, Fact extends AdminOverrideFact>(policy: AdminOv
 /** Joins a fact's feed write-back to its policy through the fact's codec. */
 function storedFeedAccess<Value, Fact extends AdminOverrideFact>(policy: AdminOverrideFactPolicy<Value>, feed: AdminOverrideFeedAccess<Value, Fact>): AdminOverrideFeedAccess<AdminOverrideStoredValue, Fact> {
   return {
-    syncKinds: feed.syncKinds,
+    returns: feed.returns,
     write: (override, value, source, when) => feed.write(override, policy.fromStored(value, override.id), source, when),
     unstatedValue: feed.unstatedValue === null ? null : policy.toStored(feed.unstatedValue),
     syncLeavesCorrectedValue: feed.syncLeavesCorrectedValue,
@@ -208,6 +235,9 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], reads[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], reads[AdminOverrideFact.FIELD_ROW_STATUS]),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE], reads[AdminOverrideFact.SEASON_SCHEDULE_STATE]),
+    [AdminOverrideFact.PARTICIPANT_NAME]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NAME], reads[AdminOverrideFact.PARTICIPANT_NAME]),
+    [AdminOverrideFact.PARTICIPANT_NATIONALITY]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NATIONALITY], reads[AdminOverrideFact.PARTICIPANT_NATIONALITY]),
+    [AdminOverrideFact.PARTICIPANT_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_STATUS], reads[AdminOverrideFact.PARTICIPANT_STATUS]),
     [AdminOverrideFact.GAME_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS], reads[AdminOverrideFact.GAME_STATUS]),
   };
 }
@@ -224,6 +254,9 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], accesses[AdminOverrideFact.FIELD_ROW_STATUS]),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE], accesses[AdminOverrideFact.SEASON_SCHEDULE_STATE]),
+    [AdminOverrideFact.PARTICIPANT_NAME]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NAME], accesses[AdminOverrideFact.PARTICIPANT_NAME]),
+    [AdminOverrideFact.PARTICIPANT_NATIONALITY]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NATIONALITY], accesses[AdminOverrideFact.PARTICIPANT_NATIONALITY]),
+    [AdminOverrideFact.PARTICIPANT_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_STATUS], accesses[AdminOverrideFact.PARTICIPANT_STATUS]),
     [AdminOverrideFact.GAME_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS], accesses[AdminOverrideFact.GAME_STATUS]),
   };
 }
@@ -310,7 +343,8 @@ export class AdminOverrideActions {
    * Removes a standing override (R1, R2): a fill's value is cleared, and the feed's next run
    * writes whatever it states; a correction's feed value comes back as `removalOf` answers (#3502):
    * by the event's sync, queued here as a root admin's Sync now, while that sync would run, and
-   * otherwise by writing the feed's value the correction held out, now. The override
+   * otherwise by writing the feed's value the correction held out, now; for a fact no run can be
+   * queued for (#3285), by that held value, or else by the feed's next write. The override
    * closes as released, carrying what it held, and its open disagreement finding resolves. 404
    * ADMIN_OVERRIDE_NOT_FOUND; 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED for an override that no
    * longer stands, or a correction whose event's sync would not run and that holds no feed
@@ -326,23 +360,33 @@ export class AdminOverrideActions {
       case AdminOverrideRemoval.CLEARS_VALUE:
         await fact.write(override, null, { kind: 'ADMIN', userId: admin.userId, note: override.note }, at);
         break;
-      case AdminOverrideRemoval.SYNCS_FEED:
-        await this.deps.sync.syncSportEvent(syncedEventOf(override), feedOf(fact, override).syncKinds, admin.userId, admin.email);
+      case AdminOverrideRemoval.SYNCS_FEED: {
+        const { returns } = feedOf(fact, override);
+        if (returns.by !== AdminOverrideFeedReturn.EVENT_SYNC) throw new Error(`Admin override ${override.id} of ${override.fact} has no event sync to queue.`);
+        await this.deps.sync.syncSportEvent(returns.sportEventIdOf(override), returns.syncKinds, admin.userId, admin.email);
         break;
+      }
       case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
         // Written once the override has closed, so the feed's value meets no standing override.
         await feedOf(fact, override).write(override, consequence.feedValue, { kind: 'FEED', providerCode: consequence.providerCode }, at);
         break;
+      case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
+        // Nothing is written or queued: the admin's value stays until the feed's next write of the fact, which meets no override now.
+        break;
       case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
         // The removal's own write, in the admin's name; a feed that states the fact then writes its value by the queued sync.
         await fact.write(override, consequence.valueBecomes, { kind: 'ADMIN', userId: admin.userId, note: override.note }, at);
-        if (consequence.syncQueued) await this.deps.sync.syncSportEvent(syncedEventOf(override), feedOf(fact, override).syncKinds, admin.userId, admin.email);
+        if (consequence.syncQueued) {
+          const { returns } = feedOf(fact, override);
+          if (returns.by !== AdminOverrideFeedReturn.EVENT_SYNC) throw new Error(`Admin override ${override.id} of ${override.fact} has no event sync to queue.`);
+          await this.deps.sync.syncSportEvent(returns.sportEventIdOf(override), returns.syncKinds, admin.userId, admin.email);
+        }
         break;
     }
     await this.deps.findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, override.id, admin.userId);
     this.deps.logger?.info({ adminOverrideId: override.id, fact: override.fact, kind: override.kind, removal: consequence.removal, userId: admin.userId }, 'A root admin removed an override');
-    // A cleared fill and a written value changed the value now; a synced correction's changes when the feed's sync writes it, which queues its Re-settle then.
-    const changedNow = consequence.removal !== AdminOverrideRemoval.SYNCS_FEED;
+    // A cleared fill and a written value changed the value now; a synced correction's, or one left to the feed's next write, changes when the feed writes it, which queues its Re-settle then.
+    const changedNow = consequence.removal !== AdminOverrideRemoval.SYNCS_FEED && consequence.removal !== AdminOverrideRemoval.FEEDS_NEXT_WRITE;
     return resultOf(override, consequence, changedNow ? await this.queuedResettleOf(consequence.automaticResettle) : null);
   }
 
@@ -432,21 +476,35 @@ export class AdminOverrideActions {
     if (override.kind === AdminOverrideKind.FILL) return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle };
     const { feed } = storedFactAccessOf(this.deps.facts, override);
     // A fact no feed writes back (a Season's stated schedule, #2644) is only ever a fill, cleared above.
-    const atEvent = eventLocationOf(override.where);
-    if (feed === null || atEvent === null) return null;
-    const event = await this.deps.events.findSyncState(atEvent.sportEventId);
-    if (event === null) return null;
-    // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
-    const syncs = (await this.deps.sync.eventSyncCheckOf({ ...event, id: atEvent.sportEventId }, feed.syncKinds)).runs;
-    // Nothing held out: a fact the row always holds goes back to its unstated value (#3510).
-    // A fact its sync never moves back on its own (a cancelled game) goes back to its unstated value too, and the sync writes the feed's from there (#3284).
-    const restoresFirst = syncs && feed.syncLeavesCorrectedValue;
-    const unstated = override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, feed.unstatedValue) : restoresFirst ? feed.unstatedValue : null;
-    if (unstated !== null) return { action, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: unstated, syncQueued: syncs, automaticResettle };
-    if (syncs) return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
-    const provider = eventFeedRef(event, feed.syncKinds[0]);
-    if (override.heldFeedValue === null || override.heldFeedValueAt === null || provider === undefined) return null;
-    return { action, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: override.heldFeedValue, feedValueAt: override.heldFeedValueAt, providerCode: provider.providerCode, automaticResettle };
+    if (feed === null) return null;
+    const returns = feed.returns;
+    let providerCode: ProviderCode | null;
+    switch (returns.by) {
+      case AdminOverrideFeedReturn.EVENT_SYNC: {
+        const sportEventId = returns.sportEventIdOf(override);
+        const event = await this.deps.events.findSyncState(sportEventId);
+        if (event === null) return null;
+        // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
+        const syncs = (await this.deps.sync.eventSyncCheckOf({ ...event, id: sportEventId }, returns.syncKinds)).runs;
+        // Nothing held out: a fact the row always holds goes back to its unstated value (#3510). A fact
+        // its sync never moves back on its own (a cancelled game) goes back to it too, and the sync writes the feed's from there (#3284).
+        const restoresFirst = syncs && feed.syncLeavesCorrectedValue;
+        const unstated = override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, feed.unstatedValue) : restoresFirst ? feed.unstatedValue : null;
+        if (unstated !== null) return { action, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: unstated, syncQueued: syncs, automaticResettle };
+        if (syncs) return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
+        providerCode = eventFeedRef(event, returns.syncKinds[0])?.providerCode ?? null;
+        break;
+      }
+      case AdminOverrideFeedReturn.NEXT_FEED_WRITE:
+        // No run can be queued for the fact (#3285): the held value is written now, or the feed's next write brings it.
+        providerCode = await returns.selectedProviderOf(override);
+        if (providerCode !== null && (override.heldFeedValue === null || override.heldFeedValueAt === null)) {
+          return { action, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle };
+        }
+        break;
+    }
+    if (override.heldFeedValue === null || override.heldFeedValueAt === null || providerCode === null) return null;
+    return { action, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: override.heldFeedValue, feedValueAt: override.heldFeedValueAt, providerCode, automaticResettle };
   }
 
   /**
@@ -505,12 +563,6 @@ function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction):
 }
 
 /** The event whose sync brings a removed correction's feed value back: only an event's fact is synced back, so any other place is a mistake. */
-function syncedEventOf(override: AdminOverrideRecord): string {
-  const atEvent = eventLocationOf(override.where);
-  if (atEvent === null) throw new Error(`Admin override ${override.id} is not at an event, so no event sync brings its feed value back.`);
-  return atEvent.sportEventId;
-}
-
 function resultOf(override: AdminOverrideRecord, consequence: AdminOverrideConsequence, resettleQueued: QueuedResettle | null): AdminOverrideActionResult {
   return { adminOverrideId: override.id, fact: override.fact, where: override.where, consequence, resettleQueued };
 }

@@ -1,6 +1,6 @@
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
@@ -67,7 +67,7 @@ async function createInProgressEvent() {
     ...(await freshEventEdition(getPrisma())),
     name: 'Race Open',
     startDate: new Date('2026-06-04T12:00:00.000Z'),
-    endDate: new Date('2026-06-07T12:00:00.000Z'),
+    end: { at: new Date('2026-06-07T12:00:00.000Z'), precision: StartPrecision.DATE_TIME },
     status: SportEventStatus.IN_PROGRESS,
     autoLifecycleEnabled: true,
   });

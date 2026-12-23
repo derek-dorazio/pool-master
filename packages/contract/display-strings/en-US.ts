@@ -133,6 +133,10 @@ export const enUS = {
       START_TIME: 'From the start time',
       ADMIN: 'Set by an admin',
     },
+    PositionProviderCodeMeaning: {
+      NAMES_POSITION: 'Names a position',
+      STATES_NO_POSITION: 'States no position',
+    },
     SlotProviderMatchType: {
       PROVIDER_CODE: 'Provider code',
       SEASON_PLACE: 'Season place',
@@ -442,6 +446,9 @@ export const enUS = {
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',
       FIELD_ROW_STATUS: 'Field status',
       SEASON_SCHEDULE_STATE: 'Schedule complete',
+      PARTICIPANT_NAME: 'Name',
+      PARTICIPANT_NATIONALITY: 'Nationality',
+      PARTICIPANT_STATUS: 'Status',
       GAME_STATUS: 'Game status',
     },
     AdminOverrideSubject: {
@@ -449,6 +456,7 @@ export const enUS = {
       GAME_SIDE: 'Game side',
       FIELD_ROW: 'Event Field row',
       SEASON: 'Season',
+      PARTICIPANT: 'Participant',
     },
     AdminOverrideKind: {
       FILL: 'Fill',
@@ -469,6 +477,7 @@ export const enUS = {
       CLEARS_VALUE: 'Clears the value',
       SYNCS_FEED: 'Syncs the feed',
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
+      FEEDS_NEXT_WRITE: 'Waits for the feed\'s next write',
       WRITES_UNSTATED_VALUE: 'Puts the starting value back',
     },
     AdminEntryReach: {
@@ -502,6 +511,7 @@ export const enUS = {
       CONFERENCE_UNMAPPED: 'Unknown conference',
       DIVISION_UNMAPPED: 'Unknown division',
       SEED_GROUP_UNMAPPED: 'Unknown seed group',
+      POSITION_UNMAPPED: 'Unknown position code',
       CONFERENCE_TEAMS_MISSING: 'Conference has no teams',
       PROVIDER_PLAN_HAS_NO_STATS: 'Plan has no player stats',
       BOX_SCORE_PLAYER_NOT_IN_GAME: 'Box score player not in game',

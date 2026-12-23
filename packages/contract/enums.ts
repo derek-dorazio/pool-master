@@ -420,6 +420,22 @@ export const LockSourceOrder = explicitOrder<LockSource>({
   [LockSource.ADMIN]: 3,
 });
 
+/**
+ * What a provider's position code means for its league (#3602): every code the feed sends has a
+ * row, so only a code no row names is unknown (POSITION_UNMAPPED).
+ */
+export const PositionProviderCodeMeaning = {
+  /** The code names one of the league's positions, pickable into a field or not (a cornerback). */
+  NAMES_POSITION: 'NAMES_POSITION',
+  /** The code is the feed's own spelling of "no position" ("Not Available", "NA", "-"): read as a player with none. */
+  STATES_NO_POSITION: 'STATES_NO_POSITION',
+} as const;
+export type PositionProviderCodeMeaning = (typeof PositionProviderCodeMeaning)[keyof typeof PositionProviderCodeMeaning];
+export const PositionProviderCodeMeaningOrder = explicitOrder<PositionProviderCodeMeaning>({
+  [PositionProviderCodeMeaning.NAMES_POSITION]: 0,
+  [PositionProviderCodeMeaning.STATES_NO_POSITION]: 1,
+});
+
 /** How a provider's games are matched to a slot definition (#2002, plan §1 and §6), in matching order. */
 export const SlotProviderMatchType = {
   /** A vendor id the provider's adapter names a game's place by (a golf tournament's id). */
@@ -1638,6 +1654,15 @@ export const ProviderSyncFindingKind = {
    * plays is missing until a migration adds its row. Subject: league, Provider and the value.
    */
   SEED_GROUP_UNMAPPED: 'SEED_GROUP_UNMAPPED',
+  /**
+   * A roster sync's feed gave a player a position code the league's provider mapping has no row
+   * for (#3602): neither a position of the league, pickable or not, nor the feed's spelling of no
+   * position. The player is left off the roster for the run. WARNING, since the code is unknown
+   * until a migration maps it. One per league, Provider and code, named by the first player the
+   * feed sent with it; the first full roster sync that finds the code mapped, or no longer sent,
+   * resolves it. Subject: league, Provider and the code as sent.
+   */
+  POSITION_UNMAPPED: 'POSITION_UNMAPPED',
   /**
    * A Season still open or to come has slots whose competition names a conference that no team
    * holds in the Season yet (#2052): the slots place no game, since a conference's slot takes only
@@ -4332,6 +4357,12 @@ export const AdminOverrideFact = {
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
+  /** A participant's name, with its first and last names, as one value (#3285): the feed writes the three together. The subject is the participant. */
+  PARTICIPANT_NAME: 'PARTICIPANT_NAME',
+  /** A participant's nationality (#3285). The subject is the participant. */
+  PARTICIPANT_NATIONALITY: 'PARTICIPANT_NATIONALITY',
+  /** A participant's status in its sport league: active or inactive (#3285); not a field row's status in an event. The subject is the participant. */
+  PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
   /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
   GAME_STATUS: 'GAME_STATUS',
 } as const;
@@ -4347,7 +4378,10 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
-  [AdminOverrideFact.GAME_STATUS]: 9,
+  [AdminOverrideFact.PARTICIPANT_NAME]: 9,
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 10,
+  [AdminOverrideFact.PARTICIPANT_STATUS]: 11,
+  [AdminOverrideFact.GAME_STATUS]: 12,
 });
 
 /**
@@ -4363,6 +4397,8 @@ export const AdminOverrideSubject = {
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
   SEASON: 'SEASON',
+  /** A sport league's participant (#3285): its name, nationality and status. In no event and no Season. */
+  PARTICIPANT: 'PARTICIPANT',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4371,6 +4407,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
+  [AdminOverrideSubject.PARTICIPANT]: 4,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
@@ -4435,6 +4472,11 @@ export const AdminOverrideRemoval = {
   /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
   WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
   /**
+   * A correction of a fact no sync can be queued for (a participant's own fact, #3285), holding no
+   * feed value: the value stays until the feed's next write of the fact, by a sync selected for the league.
+   */
+  FEEDS_NEXT_WRITE: 'FEEDS_NEXT_WRITE',
+  /**
    * A correction holding out no feed value, of a fact whose row is never empty (#3510): the fact's
    * unstated value is written now, and the feed's sync of the event queued where it would still run.
    */
@@ -4446,7 +4488,8 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.CLEARS_VALUE]: 0,
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
-  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 3,
+  [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
+  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 4,
 });
 
 /**

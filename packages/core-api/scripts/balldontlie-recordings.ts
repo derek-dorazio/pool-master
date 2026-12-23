@@ -12,13 +12,14 @@
 import type { z } from 'zod';
 import { BALLDONTLIE_PATHS } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import type { BalldontlieQuery } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
-import { NFL_GAMES_ENDPOINT, nflTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/nfl-contract';
-import { nbaGameListSchema, nbaTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/nba-contract';
-import { mlbGameListSchema, mlbTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/mlb-contract';
-import { wnbaGameListSchema, wnbaTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/wnba-contract';
+import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/nfl-contract';
+import { nbaGameListSchema, nbaPlayerListSchema, nbaTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/nba-contract';
+import { mlbGameListSchema, mlbPlayerListSchema, mlbTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/mlb-contract';
+import { wnbaGameListSchema, wnbaPlayerListSchema, wnbaTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/wnba-contract';
 import { pgaPlayerListSchema, pgaTournamentListSchema } from '../src/modules/ingestion/adapters/balldontlie/pga-contract';
 import { ncaafPlayerListSchema, ncaafTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import { ncaaPlayerListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { nhlPlayerListSchema } from '../src/modules/ingestion/adapters/balldontlie/nhl-contract';
 import { soccerTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/soccer-contract';
 
 /** One recorded response: where it is kept, how it was asked for, and how a sync reads it. */
@@ -157,6 +158,46 @@ export const BALLDONTLIE_RECORDINGS: readonly BalldontlieRecording[] = [
     schema: ncaafPlayerListSchema,
     codes: ['position_abbreviation'],
     covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'nfl/recorded-players.json',
+    path: '/nfl/v1/players',
+    query: { per_page: 100 },
+    schema: nflPlayerListSchema,
+    codes: ['position_abbreviation'],
+    covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'nba/recorded-players.json',
+    path: '/nba/v1/players',
+    query: { per_page: 100 },
+    schema: nbaPlayerListSchema,
+    codes: ['position'],
+    covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'wnba/recorded-players.json',
+    path: '/wnba/v1/players',
+    query: { per_page: 100 },
+    schema: wnbaPlayerListSchema,
+    codes: ['position_abbreviation'],
+    covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'mlb/recorded-players.json',
+    path: '/mlb/v1/players',
+    query: { per_page: 100 },
+    schema: mlbPlayerListSchema,
+    codes: ['position'],
+    covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'nhl/recorded-players.json',
+    path: BALLDONTLIE_PATHS.nhl.players,
+    query: { per_page: 100 },
+    schema: nhlPlayerListSchema,
+    codes: ['position_code'],
+    covers: 'the first page of players, as the players list sends each',
   },
   {
     file: 'ncaaf/recorded-teams.json',

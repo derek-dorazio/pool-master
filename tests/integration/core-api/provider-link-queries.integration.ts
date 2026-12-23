@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { seededBalldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
-import { ProviderCode, ProviderSyncRunStatus, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncRunStatus, Sport, StartPrecision, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
   PrismaProviderSyncRunRepository,
   PrismaSportEventRepository,
@@ -46,7 +46,7 @@ describe('ProviderSyncRunRepository run names', () => {
       ...(await freshEventEdition(getPrisma())),
       name: `Run Event ${randomUUID().slice(0, 8)}`,
       startDate: new Date('2026-06-04T12:00:00.000Z'),
-      endDate: new Date('2026-06-07T12:00:00.000Z'),
+      end: { at: new Date('2026-06-07T12:00:00.000Z'), precision: StartPrecision.DATE_TIME },
       status: 'SCHEDULED',
       autoLifecycleEnabled: true,
     });
