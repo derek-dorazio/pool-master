@@ -54,6 +54,10 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{value.tierKey}</span>;
     case AdminOverrideFact.SLOT_VALUATION_PRICE:
       return <span>{String(value.price)}</span>;
+    case AdminOverrideFact.EVENT_NAME:
+      return <span>{value.name}</span>;
+    case AdminOverrideFact.EVENT_VENUE:
+      return <span>{value.venue}</span>;
     default:
       return assertNever(value);
   }
@@ -95,7 +99,7 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
         case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
           return (
             <>
-              Your correction is closed. The feed can no longer be asked for this event, so the value it last sent
+              Your correction is closed, and the value the feed last sent
               {' ('}<Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>, sent <DateDisplay value={consequence.feedValueAt} />) is written now.
               {automaticResettleText(consequence.automaticResettle)}
             </>

@@ -5,6 +5,7 @@ import {
   getAdminOverrideOptions,
   getAdminOverrideQueryKey,
   getEventBracketQueryKey,
+  getEventQueryKey,
   getSportLeagueSeasonScheduleStateQueryKey,
   listSportLeagueSeasonsQueryKey,
   listEventParticipantsQueryKey,
@@ -65,7 +66,8 @@ export function useAdminOverrideAction(overrideId: string, action: AdminOverride
 
 /**
  * The reads that show the value an action changed: the event's games (and its tiers and prices), the Season's stated
- * schedule, the Season's slots, or a participant's league list and every event field, where its name shows.
+ * schedule, the Season's slots, or a participant's league list and every event field, where its name shows, or the
+ * event whose own name or venue it is.
  */
 function placeReadsOf(where: AdminOverrideWhereDto): QueryKey[] {
   switch (where.subject) {
@@ -80,6 +82,8 @@ function placeReadsOf(where: AdminOverrideWhereDto): QueryKey[] {
       return [readsOf(listSportLeagueSeasonsQueryKey, { path: { sportLeagueId: where.sportLeagueId } })];
     case AdminOverrideSubject.PARTICIPANT:
       return [...leagueParticipantOverviewReads(where.sportLeagueId), readsOf(listEventParticipantsQueryKey)];
+    case AdminOverrideSubject.EVENT:
+      return [readsOf(getEventQueryKey, { path: { eventId: where.sportEventId } })];
     default:
       return assertNever(where);
   }

@@ -50,6 +50,10 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, tierKey: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.SLOT_VALUATION_PRICE:
       return { fact, price: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.EVENT_NAME:
+      return { fact, name: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.EVENT_VENUE:
+      return { fact, venue: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -174,6 +178,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
     case AdminOverrideSubject.SEASON_SLOT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId };
     case AdminOverrideSubject.PARTICIPANT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, participantId: where.participantId };
     case AdminOverrideSubject.SLOT_VALUATION: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId, seasonSlotId: where.seasonSlotId };
+    case AdminOverrideSubject.EVENT: return { subject: where.subject, sportEventId: where.sportEventId };
   }
 }
 
@@ -191,6 +196,7 @@ export function toAdminOverrideNamedWhereDto(named: AdminOverrideNamedLocation):
       seasonSlot: { id: named.seasonSlotId, name: named.seasonSlot.name, slotKind: named.seasonSlot.slotKind, weekNumber: named.seasonSlot.weekNumber },
     };
     case AdminOverrideSubject.PARTICIPANT: return { subject: named.subject, sportLeagueId: named.sportLeagueId, participant: { id: named.participantId, name: named.participantName } };
+    case AdminOverrideSubject.EVENT: return { subject: named.subject, sportEvent: sportEventOf(named) };
   }
 }
 
