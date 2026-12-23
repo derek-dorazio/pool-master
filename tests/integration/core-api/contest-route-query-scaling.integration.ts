@@ -1039,3 +1039,38 @@ describe('A league\'s offerings list its favorites first (#2722)', () => {
     expect(favored.sports).toEqual([Sport.GOLF, ...displayOrder.filter((sport) => sport !== Sport.GOLF)]);
   });
 });
+
+/**
+ * A cold board is the one read that waits on its computation (#3114): the first read on a task, or
+ * the first after a structural change. Its statements are pinned above; here its time is, on the
+ * largest shapes a board has, with a bound well under the request's budget: each took about 1
+ * second on a developer container (12-23), and the bound leaves room for a slow CI runner.
+ */
+describe('a cold board of the largest shapes is computed well within a request (#3114)', () => {
+  /** The milliseconds of one read of `url` by `viewer` on a task that keeps no board yet, and its answer. */
+  async function timedColdRead(url: string, viewer: Parameters<typeof get>[1]) {
+    const started = performance.now();
+    const response = await get(url, viewer);
+    const ms = performance.now() - started;
+    return { response, ms };
+  }
+
+  it('computes a cold roster board on a full golf field of 144 with 100 entries, each holding every golfer, in under 5 seconds', async () => {
+    const { contest, commissioner } = await seedRosterContest({ entries: 100, events: 1, golfers: 144, tiers: 6 });
+
+    const { response, ms } = await timedColdRead(`/api/v1/contests/${contest.id}/leaderboard`, commissioner);
+
+    expect(okBody(response, ContestLeaderboardResponseSchema).entries).toHaveLength(100);
+    expect(ms).toBeLessThan(5_000);
+  }, 180_000);
+
+  it('computes a cold pick\'em board over an 18-week season of 16 games a week with 20 entries picking every game, in under 5 seconds', async () => {
+    const { contest, commissioner } = await seedPredictionContest(ContestType.PICK_EM, { entries: 20, weeks: 18, games: 16 });
+
+    const { response, ms } = await timedColdRead(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner);
+
+    const board = okBody(response, PickEmLeaderboardResponseSchema);
+    expect([board.weeks.length, board.entries.length]).toEqual([18, 20]);
+    expect(ms).toBeLessThan(5_000);
+  }, 180_000);
+});

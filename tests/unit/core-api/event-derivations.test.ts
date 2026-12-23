@@ -86,6 +86,7 @@ describe('EventDerivations.afterWrite', () => {
     [EventWrite.MATCH_STATUS_MOVED, [], true, false],
     [EventWrite.GAMES_CANCELLED, ['locks'], true, true],
     [EventWrite.LIFECYCLE_RESUMED, [], false, false],
+    [EventWrite.EVENT_START_MOVED, [], false, true],
   ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs and the write is no result (a writer of results holds it already), and reads its FINAL competitions\' champion and gives the event a new results version: %s; a new schedule version: %s', async (wrote, before, result, schedule) => {
     const { service, steps } = derivations();
 

@@ -62,6 +62,8 @@ export const EventWrite = {
   GAMES_CANCELLED: 'GAMES_CANCELLED',
   /** The event's own status may lag its slots: its automatic lifecycle was switched on, or it was released from draft. */
   LIFECYCLE_RESUMED: 'LIFECYCLE_RESUMED',
+  /** The events sync moved the event's start, and its rounds' kickoffs with it (a provider's details). */
+  EVENT_START_MOVED: 'EVENT_START_MOVED',
 } as const;
 export type EventWrite = (typeof EventWrite)[keyof typeof EventWrite];
 
@@ -98,6 +100,9 @@ const STEPS_FOR = {
   MATCH_STATUS_MOVED: ['champion'],
   GAMES_CANCELLED: ['locks', 'champion'],
   LIFECYCLE_RESUMED: [],
+  // The start moves the event's own dates and its rounds' kickoffs, not its slots, so no schedule
+  // step reads it; it moves when the event's picks reveal (the schedule version, below).
+  EVENT_START_MOVED: [],
   // A slot set COMPLETED or CANCELLED by hand can finish a FINAL its competition crowns from.
   SLOT_STATUS_SET: ['champion'],
 } as const satisfies Record<DerivedWrite, ReadonlyArray<ScheduleStep | 'champion'>>;
@@ -118,7 +123,7 @@ const RESULT_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([EventWri
 
 /**
  * The writes that can move when a board reveals picks (#3114): a kickoff, a slot's dates or window,
- * a Game postponed, moved or cancelled, a new event. An event reporting one gets a new schedule
+ * a Game postponed, moved or cancelled, a new event, an event's start. An event reporting one gets a new schedule
  * version, which a board's key reads as structural, so a board worked out before is never served.
  */
 const SCHEDULE_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([
@@ -128,6 +133,7 @@ const SCHEDULE_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([
   EventWrite.SLOT_WINDOW_SET,
   EventWrite.EVENT_CREATED,
   EventWrite.GAMES_CANCELLED,
+  EventWrite.EVENT_START_MOVED,
 ]);
 
 /** The events a result change reaches. */

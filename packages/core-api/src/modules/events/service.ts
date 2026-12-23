@@ -1335,12 +1335,13 @@ export class SportEventService {
     // results, under the event's lock it took first (#3113).
     // An edit that sends every value as it was changes no board, and moves no version.
     if (changesBoards) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
-    // A moved start can move when its contests reveal picks: a new schedule version (#3114).
-    if (shiftMs !== 0) await this.deps.sportEvents.markScheduleChanged([sportEventId]);
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
+      // A moved start can move when its contests reveal picks: the derivation gives the event a
+      // new schedule version, as it does for every other kickoff writer (#3114).
+      await this.deps.derivations.afterWrite([sportEventId], [EventWrite.EVENT_START_MOVED]);
       await this.deps.contests.recheckReminders({ sportEventId }, this.now());
     }
     return this.requireAdminSummary(sportEventId);
