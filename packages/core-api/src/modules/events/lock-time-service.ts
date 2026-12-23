@@ -334,7 +334,7 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
       const next = gameLockOf(game, event, now);
       if (next !== null) games.push({ gameId: game.gameId, ...next });
       const lock = next ?? game.lock;
-      if (lock !== null) gameLocks.push(slotCandidateOfGameLock(lock, game.kickoff, event.timeZone));
+      if (lock !== null) gameLocks.push(slotCandidateOfGameLock(lock, game.kickoff, event.profile, event.timeZone));
     }
     const next = nextLock(slot.lock, slotCandidate(slot, gameLocks, event), now);
     if (next !== null) slots.push({ seasonSlotId: slot.seasonSlotId, ...next });
@@ -344,7 +344,7 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
 
 /** A slot's Games' locks as they stand, as its lock is worked out from them. */
 function slotGameLocks(slot: EventLockSlot, event: EventLockRule): LockCandidate[] {
-  return slot.games.flatMap((game) => (takesLock(game) && game.lock !== null ? [slotCandidateOfGameLock(game.lock, game.kickoff, event.timeZone)] : []));
+  return slot.games.flatMap((game) => (takesLock(game) && game.lock !== null ? [slotCandidateOfGameLock(game.lock, game.kickoff, event.profile, event.timeZone)] : []));
 }
 
 /**
@@ -375,7 +375,7 @@ export function slotLockWithStart(event: EventLocks, seasonSlotId: string, start
   if (slot === undefined) return null;
   const gameLocks = slot.games.flatMap((game) => {
     const lock = takesLock(game) ? gameLockOf(game, event, now) ?? game.lock : null;
-    return lock === null ? [] : [slotCandidateOfGameLock(lock, game.kickoff, event.timeZone)];
+    return lock === null ? [] : [slotCandidateOfGameLock(lock, game.kickoff, event.profile, event.timeZone)];
   });
   const next = nextLock(slot.lock, slotCandidate({ ...slot, startsAt: start.at, startsAtPrecision: start.precision }, gameLocks, event), now);
   return next ?? slot.lock;

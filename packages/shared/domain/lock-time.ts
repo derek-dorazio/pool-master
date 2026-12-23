@@ -44,7 +44,19 @@ export interface LockTime {
  * time of the same start (the timed lock stays) from one that moved it to another day (it does not).
  */
 export interface LockCandidate extends LockTime {
+  /**
+   * Where a timed lock of a start on that same day falls (`sameDayLocks`): the day less the
+   * profile's lead, so a start just after local midnight, whose timed lock falls the evening
+   * before, still reads as the same day.
+   */
   startDay?: { begins: Date; ends: Date };
+}
+
+/** The span in which a timed start on a day-only start's day would lock under the profile: the day (`dayOnlyDay`), less the lead. */
+function sameDayLocks(storedDay: Date, profile: LockProfile, timeZone: string): { begins: Date; ends: Date } {
+  const { begins, ends } = dayOnlyDay(storedDay, timeZone);
+  const lead = profile.leadMinutes * MINUTE_MS;
+  return { begins: new Date(begins.getTime() - lead), ends: new Date(ends.getTime() - lead) };
 }
 
 /**
@@ -112,10 +124,8 @@ export function lockTimeOf(start: LockStart, profile: LockProfile, timeZone: str
   switch (start.kind) {
     case LockSource.START_TIME:
       return { locksAt: new Date(start.startsAt.getTime() - profile.leadMinutes * MINUTE_MS), lockSource: LockSource.START_TIME };
-    case LockSource.START_DATE: {
-      const { begins, ends } = dayOnlyDay(start.startsOn, timeZone);
-      return { locksAt: fallbackLock(calendarDayIn(start.startsOn, 'UTC'), profile, timeZone), lockSource: LockSource.START_DATE, startDay: { begins, ends } };
-    }
+    case LockSource.START_DATE:
+      return { locksAt: fallbackLock(calendarDayIn(start.startsOn, 'UTC'), profile, timeZone), lockSource: LockSource.START_DATE, startDay: sameDayLocks(start.startsOn, profile, timeZone) };
     case LockSource.WINDOW:
       return { locksAt: fallbackLock(calendarDayIn(start.windowStartsAt, timeZone), profile, timeZone), lockSource: LockSource.WINDOW };
   }
@@ -158,7 +168,7 @@ export function nextLock(current: LockTime | null, candidate: LockCandidate | nu
   return same ? null : lockOf(candidate);
 }
 
-/** A timed lock that falls outside a day-only candidate's day (#3694): the start it was worked out from no longer holds. */
+/** A timed lock that falls outside where a start on a day-only candidate's day would lock (#3694): the start it was worked out from no longer holds. */
 function timedLockOutsideStartDay(current: LockTime, candidate: LockCandidate): boolean {
   if (current.lockSource !== LockSource.START_TIME || candidate.startDay === undefined) return false;
   const at = current.locksAt.getTime();
@@ -190,11 +200,10 @@ export function slotShareOfGameLock(lock: LockTime, kickoff: { precision: StartP
  * A Game's lock as a candidate for its slot's (#3694): its share (`slotShareOfGameLock`), carrying the
  * day of a kickoff fed as a day only, so a slot's timed lock outside that day gives way as a Game's does.
  */
-export function slotCandidateOfGameLock(lock: LockTime, kickoff: { at: Date; precision: StartPrecision } | null, timeZone: string): LockCandidate {
+export function slotCandidateOfGameLock(lock: LockTime, kickoff: { at: Date; precision: StartPrecision } | null, profile: LockProfile, timeZone: string): LockCandidate {
   const share = slotShareOfGameLock(lock, kickoff);
   if (share.lockSource !== LockSource.START_DATE || kickoff === null || kickoff.precision !== StartPrecision.DATE) return share;
-  const { begins, ends } = dayOnlyDay(kickoff.at, timeZone);
-  return { ...share, startDay: { begins, ends } };
+  return { ...share, startDay: sameDayLocks(kickoff.at, profile, timeZone) };
 }
 
 /** A row a root admin may set a lock on by hand (#3080): a Season slot or a Game, with its lock and the one its start gives. */
