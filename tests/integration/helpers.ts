@@ -980,6 +980,15 @@ export async function deliverQueuedIntegrationEmail(): Promise<void> {
   await emailSender?.drain();
 }
 
+/**
+ * Waits until every email the app has queued so far has been handed to the SMTP sink, running no
+ * background job: for a measured request whose own email would otherwise go out in its count or
+ * after it, as the sender happens to wake.
+ */
+export async function deliverQueuedEmailAlone(): Promise<void> {
+  await emailSender?.drain();
+}
+
 /** Runs every due background job the app has queued, and resolves once none is left. */
 export async function drainBackgroundJobs(): Promise<void> {
   await backgroundJobRunner?.drain();
