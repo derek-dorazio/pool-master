@@ -1289,8 +1289,8 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
 - **Every sport league goes through the same pipeline**: the *Fetch sport sources* workflow
   gathers last season's source pages, a committed document set is written from them, and the one
   *Load test data* workflow sends it through the `TEST_DATA` provider's load route. A league never
-  gets its own loader or its own workflow. (The old file loader, `npm run seed:golf`, still runs
-  locally until every file is a set.)
+  gets its own loader or its own workflow. (The old file loader, `npm run seed:golf` and the *Load
+  test data (old files)* workflow, still loads the files not yet converted, until it is deleted.)
 - It runs only when someone asks, and only where the site takes test data, which the API decides:
   the test data provider's set-up route refuses elsewhere. `npm run test-data:send` locally, the
   *Load test data* workflow on QA. Never from a migration, a deploy, a reset, or a Prisma seed.

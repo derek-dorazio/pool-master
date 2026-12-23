@@ -340,7 +340,7 @@ league, so the run names none.
 
 - **QA:** *Actions → Load test data → Run workflow*, with `sets` (folders under
   `packages/test-data-documents/sets`, space separated: a set such as `golf-2026/pga`, a folder of
-  sets such as `golf-2026`, or `.` for every set) and `mode`. `check` (the default) reads the sets
+  sets such as `golf-2026`) and `mode`. `check` (the default) reads the sets
   and lists each one's documents, sending nothing; `send` loads them. It signs in as the E2E root
   admin.
 - **Locally:** with the API running, `POOLMASTER_SEED_BASE_URL=http://localhost:3000
@@ -357,11 +357,19 @@ The report lists every document with its outcome (`LOADED`, `UNCHANGED`, `NOT_DU
 The site decides whether it takes test data: where it does not, the test data provider's set-up
 route refuses, and the run stops on that answer before it writes anything. A run refuses two sets
 of one sport league (two NFL sets, say): a league holds one set's events at a time, so choose one.
+For the same reason `.` (every set) is refused while two sets name one league, as the two NFL sets do.
+
+A file of the old loader that is not a set yet (the tennis draws, the Champions League, the NHL and
+PWHL playoffs), and test players with contests and entries, still load through *Load test data
+(old files, until #3290 D)* ([SPORT-DATA-LOADING.md](SPORT-DATA-LOADING.md)); it goes with the old
+loader.
 
 **Rebuilding QA after a reset.** Reset QA (only on the owner's word), deploy, turn on each fed
 league's syncs, then run *Load test data* with `send` for the leagues that take test data. The run
-makes the same calls the set-up table above lists, so a reset league needs nothing done by hand
-first. The `load-test-data` skill is the same routine for an agent.
+makes the same calls the set-up table above lists, so a reset league is meant to need nothing done
+by hand first. Until the test slot step handles a fresh site, two cases stop it: a tournament
+league's migrated Season with no Season slots yet (golf, races, tennis), and a one-game round whose
+slot ends at its start (#3290 P1b). The `load-test-data` skill is the same routine for an agent.
 
 ## Checking a league end to end on QA
 

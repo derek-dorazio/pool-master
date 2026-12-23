@@ -9,7 +9,7 @@
  *   npm run test-data:send -- --set golf-2026 [--set <another>] [--first-start-in-days 3] [--check] [--report report.md]
  *
  * `--set` is a folder under packages/test-data-documents/sets: a set, or a folder of sets (`.` is
- * every set). `--check` reads and checks the chosen sets against the contract and sends nothing.
+ * every set, refused while two sets name one sport league). `--check` reads and checks the chosen sets against the contract and sends nothing.
  * The site decides whether it takes test data: the test data provider's set-up route refuses where
  * test data is not allowed, and the run stops on that answer before it writes anything.
  */

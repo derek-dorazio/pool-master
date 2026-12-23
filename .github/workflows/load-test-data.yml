@@ -1,4 +1,6 @@
-# Load test data (#3290): sends committed document sets (packages/test-data-documents/sets) to QA
+# Load test data (#3290): for every league with a committed set. A file of the old loader that is
+# not a set yet loads through "Load test data (old files, until #3290 D)" (load-old-test-data.yml).
+# Sends committed document sets (packages/test-data-documents/sets) to QA
 # through its API as the E2E root admin, the same load route a root admin's upload uses. Nothing
 # touches the database directly, and no migration, deploy or reset loads test data.
 #
@@ -18,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       sets:
-        description: Folders under packages/test-data-documents/sets, space separated (a set, a folder of sets, or . for every set)
+        description: Folders under packages/test-data-documents/sets, space separated (a set, or a folder of its sets such as golf-2026; a sport league takes one set at a time)
         type: string
         default: golf-2026
       mode:

@@ -741,7 +741,7 @@ image builds.
 as the `contract-output` artifact. Every other job that compiles, lints or tests runs
 `.github/actions/contract-output` after `npm ci`: it downloads the entry and runs
 `npm run api:refresh`, which is then a cache hit. A workflow started on its own (`season`,
-`load-test-data`, the feed drift check) has no artifact, and the same step builds the output.
+`load-test-data`, `load-old-test-data`, the feed drift check) has no artifact, and the same step builds the output.
 A miss is never a stale read: the step rebuilds.
 
 **In images.** `Dockerfile.core-api` and `Dockerfile.mock-contest-feed-provider` run the

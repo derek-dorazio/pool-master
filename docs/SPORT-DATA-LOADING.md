@@ -15,7 +15,7 @@ facts come from is [`SPORT-DATA-SOURCES.md`](SPORT-DATA-SOURCES.md).
 
 > **Retiring.** This loader is replaced by committed document sets loaded through the `TEST_DATA`
 > provider ([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed
-> sets*), and is deleted once every file is a set. On QA, *Load test data* already sends the sets.
+> sets*), and is deleted once every file is a set. On QA, *Load test data* sends the sets, and *Load test data (old files, until #3290 D)* runs this loader.
 
 Every file in `packages/core-api/scripts/seed-golf/` is test data: last season as played, with
 made-up odds, loaded a few re-dated "Test-" events at a time. It goes in through the same admin
@@ -26,10 +26,12 @@ A league switched off for want of a feed keeps its file, and the file still load
 signs in as a root admin, who sees inactive leagues, so its events can be tried by hand while
 members never see them. The league comes back on by migration once a provider feeds it (#2072).
 
-- **QA:** no longer from these files. The *Load test data* workflow sends the committed document
-  sets converted from them ([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md)
-  *Loading the committed sets*); the options below that name the workflow describe this loader
-  run locally.
+- **QA:** a league with a committed document set loads through *Load test data*
+  ([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed sets*).
+  A file not converted yet, and test players with contests (`with_participants`), load through
+  *Actions → Load test data (old files, until #3290 D) → Run workflow*, with the `file` (a path
+  inside `packages/core-api/scripts/seed-golf/`) or `all_test_data`, and the `mode`. It signs in
+  as the E2E root admin.
 - **Locally, until this loader is removed (#3290):** with the API running, `POOLMASTER_SEED_BASE_URL=http://localhost:3000
   POOLMASTER_SEED_ADMIN_IDENTIFIER=<root admin> POOLMASTER_SEED_ADMIN_PASSWORD=<password>
   npm run seed:golf -- --file golf-2026.json --mode apply`.
@@ -220,7 +222,7 @@ pushing.
 
 ### Loading every test file, with test players
 
-Two options of the loader (`npm run seed:golf`) load more than one file's events.
+Two options of the old-files workflow (locally, of `npm run seed:golf`) load more than one file's events.
 
 - **`all_test_data`** loads every test data file in the folder in one run, in place of `file`
   (the test slates are left out, since each fills one named event). A file that fails is
