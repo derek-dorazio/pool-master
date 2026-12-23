@@ -40,13 +40,14 @@ describe('choosing the sets a Load test data run sends', () => {
 });
 
 describe('what a Load test data run reports', () => {
-  it('lists each sent document with its outcome, and the error of a set that stopped, with table cells kept whole', () => {
+  it('lists each sent document with its outcome, and the error of a set that stopped, with a pipe or backslash escaped so each table cell stays whole', () => {
     const report = reportOf('Load test data into http://site', [
-      { path: 'tour-2026/a', rows: [{ file: '01-events.json', kind: 'EVENTS', outcome: 'LOADED', detail: '1 syncs queued' }, { file: '03-scores.json', kind: 'SCORES', outcome: 'NOT_DUE', detail: 'due a | b' }] },
+      { path: 'tour-2026/a', rows: [{ file: '01-events.json', kind: 'EVENTS', outcome: 'LOADED', detail: '1 syncs queued' }, { file: '03-scores.json', kind: 'SCORES', outcome: 'NOT_DUE', detail: 'due a | b' }, { file: '04-scores.json', kind: 'SCORES', outcome: 'NOT_DUE', detail: 'path a\\|b' }] },
       { path: 'tour-2026/b', failed: 'Make the test data provider: HTTP 403\nrefused' },
     ]);
     expect(report).toContain('| 01-events.json | EVENTS | LOADED | 1 syncs queued |');
     expect(report).toContain('| 03-scores.json | SCORES | NOT_DUE | due a \\| b |');
+    expect(report).toContain('| 04-scores.json | SCORES | NOT_DUE | path a\\\\\\|b |');
     expect(report).toContain('#### tour-2026/b\n\nStopped: Make the test data provider: HTTP 403 refused');
   });
 

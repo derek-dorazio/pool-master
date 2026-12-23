@@ -88,7 +88,7 @@ export function checkReportOf(chosen: readonly ChosenSet[]): string {
   return lines.join('\n');
 }
 
-/** Text that sits in one table cell. */
+/** Text that sits in one table cell: a backslash and a pipe are escaped, so neither ends the cell or escapes what follows. */
 function cell(text: string): string {
-  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  return text.replace(/[\\|]/g, '\\$&').replace(/\r?\n/g, ' ');
 }
