@@ -472,7 +472,7 @@ describe('the roster sync', () => {
     const { league, seasonId, chiefs } = await rosteredLeague();
     const { run } = rosterSync(() => [{ externalId: '17', name: 'Player Seventeen', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }]);
     await run(league.id);
-    const event = await getPrisma().sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Week 1', ...expectDefined(eventDatesFromSlots([{ startsAt: new Date('2026-09-10T00:00:00.000Z'), endsAt: null }])) } });
+    const event = await getPrisma().sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Week 1', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2026-09-10T00:00:00.000Z'), endsAt: null, endsAtPrecision: null }])).startDate } });
 
     const mappings = await new PrismaParticipantProviderMappingRepository(getPrisma())
       .findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['17']);

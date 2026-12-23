@@ -4784,6 +4784,12 @@ model SportEvent {
   startDate               DateTime                       @map("start_date") @db.Timestamptz
   /// Source: COMPUTED (`eventDatesFromSlots`; set again when the event completes). Write: SYNCED.
   endDate                 DateTime?                      @map("end_date") @db.Timestamptz
+  /// How precise `endDate` is (#3570): DATE when it is a day only, stored at 00:00 UTC of that day
+  /// (a slot's day-only end, or a slotless feed's end date), DATE_TIME for a time of day. Set
+  /// exactly when `endDate` is (CHECK). A day-only end is read as the end of that day in the sport
+  /// league's time zone, only through `sportEventEndsBy`, never as the stored instant.
+  /// Source: COMPUTED (with `endDate`: its latest slot end's precision, the feed's, or DATE_TIME when the event completes with no end). Write: SYNCED.
+  endDatePrecision        PrismaStartPrecision?          @map("end_date_precision")
   /// Source: SYSTEM (`EventLifecycleService`, the one writer: following its slots in the writer's unit of work by `EventDerivations`, #3111, and the automatic release) | ADMIN (release, a slot status set by hand). Write: UPDATED.
   status                  PrismaSportEventStatus         @default(SCHEDULED)
   /// How the event is decided, as its provider's feed names it (#2430): individuals or teams, on

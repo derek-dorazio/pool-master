@@ -107,7 +107,7 @@ function seasonSlot(slotDefinition: ContestTemplateSlot, daysAhead: number): Off
       weekNumber: null,
       name: slotDefinition.name,
       startsAt: new Date(NOW.getTime() + daysAhead * 86_400_000), startsAtPrecision: StartPrecision.DATE_TIME,
-      endsAt: null,
+      endsAt: null, endsAtPrecision: null,
       locksAt: new Date(NOW.getTime() + daysAhead * 86_400_000),
       status: SeasonSlotStatus.SCHEDULED,
       statusSetAt: null,

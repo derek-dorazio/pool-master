@@ -60,7 +60,8 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
     providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
-    endDate: new Date(Math.max(...times)),
+    // The vendor's tournament games carry their time of day.
+    end: { at: new Date(Math.max(...times)), precision: StartPrecision.DATE_TIME },
     // A bracket game's place is the vendor's postseason round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
       ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: ncaaGameStart(game.date) }]

@@ -444,7 +444,7 @@ async function mappedGame(league: Awaited<ReturnType<typeof footballLeague>>, ex
   const prisma = getPrisma();
   const startsAt = new Date('2026-09-13T17:00:00.000Z');
   const event = await prisma.sportEvent.create({
-    data: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: `Remap Week ${randomUUID().slice(0, 6)}`, ...expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null }])) },
+    data: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: `Remap Week ${randomUUID().slice(0, 6)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null, endsAtPrecision: null }])).startDate },
     select: { id: true, sportLeagueSeasonId: true, startDate: true },
   });
   await createRoundRows(prisma, new PrismaSportEventRoundRepository(prisma), event, [{ roundNumber: 1, scheduledDate: startsAt }]);

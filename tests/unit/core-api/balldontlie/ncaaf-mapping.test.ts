@@ -42,7 +42,7 @@ describe('a college football season as one provider event', () => {
       providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       startDate: new Date('2025-11-29T17:00:00.000Z'),
-      endDate: new Date('2026-01-20T00:30:00.000Z'),
+      end: { at: new Date('2026-01-20T00:30:00.000Z'), precision: StartPrecision.DATE_TIME },
       teams: [...new Set(season2025.flatMap((game) => [String(game.home_team?.id), String(game.visitor_team?.id)]))],
       providerSlots: season2025.map((game) => ({
         place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week), startsAt: new Date(game.date as string), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(game.date as string), endsAtPrecision: StartPrecision.DATE_TIME, teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
