@@ -16,6 +16,7 @@ import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/inges
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
+import { inParts } from '../../support/fetch-then-write';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -37,7 +38,7 @@ import { SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import type { TestUserResult } from '../helpers';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ValueSyncedFieldJobPayloadSchema } from '../../../packages/core-api/src/modules/events/value-synced-field-job';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
@@ -137,27 +138,29 @@ async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() 
 function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
+  // One ledger marks the run and records its outcome, as the app wires it.
+  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
   return new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
-    firstGames: { readFirstGames: async () => [] },
+    firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
-    unitOfWork: integrationJobUnitOfWork(prisma),
+    runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now)),
+    runLedger,
     jobs: backgroundJobs.queue,
     now,
   });
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+  endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 
 /**
  * A football league whose regular season makes an event per week (#2182), with a WEEK slot for each
@@ -2156,7 +2159,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const { league } = await weekLeague([reg(5), reg(6)]);
       const sync = buildSync({ events: [weekFive(), slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')])] });
       const jobId = randomUUID();
-      const run = (attempt: number) => endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+      const run = (attempt: number) => endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 
       await run(1);
       expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);

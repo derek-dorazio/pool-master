@@ -26,7 +26,7 @@ import { recordingSportEventChangedNotice } from '../../support/sport-event-chan
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { createEventLifecycleService, createSportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -109,25 +109,27 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
     passThroughUnitOfWork,
   );
+  // One ledger marks the run and records its outcome, as the app wires it.
+  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings);
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
-    firstGames: { readFirstGames: async () => [] },
+    firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
-    unitOfWork: integrationJobUnitOfWork(prisma),
+    runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings,
     sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, findings),
+    runLedger,
     jobs: backgroundJobs.queue,
     now: clock,
   });
   const runner = backgroundJobs.runWith({
-    SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
+    SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
     // An event whose held-back start settled is told in a job of its own (#3150).
     TELL_SETTLED_EVENT_START: (payload) => sportEvents.tellSettledStart(payload.sportEventId),
     // The tick also syncs the field of the events it created; that sync is not this test's.
@@ -575,7 +577,7 @@ describe('the events sync\'s write of a listed league\'s events, in statements (
     const providerEvents = (venues: ReadonlyMap<number, string> = new Map()) => listed.map((event, index) => ({
       externalId: expectExternalId(event.providerMappings), idKind: ProviderEventIdKind.EVENT, name: event.name, venue: venues.get(index) ?? null, startDate: event.startDate, end: null, rounds: 4, providerSlots: [],
     }));
-    const write = async (venues?: ReadonlyMap<number, string>) => (await recordStatements(() => integrationSportEventServices().sportEvents.keepProviderEventsCurrent({ sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: providerEvents(venues) }))).statements.length;
+    const write = async (venues?: ReadonlyMap<number, string>) => (await recordStatements(() => integrationJobUnitOfWork(getAppPrisma()).run(() => integrationSportEventServices().sportEvents.keepProviderEventsCurrent({ sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: providerEvents(venues) })))).statements.length;
     expect(events).toHaveLength(count);
     return { write };
   }

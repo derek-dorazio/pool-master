@@ -1,3 +1,4 @@
+import { inParts } from '../../support/fetch-then-write';
 /**
  * Rating-window events (#2030, slice 26.4) against real Postgres: the events sync reads the week a
  * short rating window names, of the current or the previous Season, and the import makes that
@@ -40,7 +41,7 @@ import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters
 import { testDomainEvents } from '../../support/domain-events';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { recordStatements } from '../statement-log';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
@@ -84,6 +85,8 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
   const prisma = getAppPrisma();
   const asked: Array<[string, ProviderDateSpan]> = [];
   const seasonsRead: string[] = [];
+  // One ledger marks the run and records its outcome, as the app wires it.
+  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
@@ -94,16 +97,16 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
       listTimedStarts: async () => [],
       readSeasonScheduleState: async () => null,
     },
-    firstGames: { readFirstGames: async () => [] },
+    firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [named] },
     slotStatuses: integrationSlotStatuses(prisma),
     seasonTeams: integrationSeasonTeams(prisma),
-    unitOfWork: integrationJobUnitOfWork(prisma),
+    runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma)),
+    runLedger,
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });
@@ -111,7 +114,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(() => sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }));
+  endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 
 /** The event on a Season slot, with its slot's dates. */
 async function eventOnSlot(seasonSlotId: string) {

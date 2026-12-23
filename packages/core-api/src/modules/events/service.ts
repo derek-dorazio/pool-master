@@ -453,12 +453,11 @@ export interface SportEventServiceDeps {
   /** Where the overrides the events sync flags or closes are told (#3285). */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /**
-   * The events sync's unit per event (#3069). The league events sync calls a provider, so its job
-   * commits each write (`JOB_COMMITS_EACH_WRITE`) and opens no unit around this loop: each event's
-   * update is a unit of its own, so a domain rule's refusal of one event rolls that event back
-   * alone and the sync carries on with the rest.
+   * One event's update as a step of the events sync's unit of work (#3069, #3005): a domain rule's
+   * refusal of one event undoes that event's writes alone (`runOrUndo`), and the sync carries on
+   * with the rest in the Season's one unit.
    */
-  unitOfWork: Pick<UnitOfWork, 'run'>;
+  unitOfWork: Pick<UnitOfWork, 'runOrUndo'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
@@ -628,6 +627,19 @@ export class SportEventService {
   }
 
   /**
+   * The codes a Season's events sync asks its provider's timed starts for (#2781): the field
+   * window's slots not yet due, as `timedStartCodes` gives them from the Season's synced slots. Read
+   * before the sync's unit of work opens (#3005), so the provider is asked outside it; the import
+   * takes only those the slots still give. A slot its name places for the first time in the same
+   * run is asked for on the next run. The league's time zone is the caller's, which has read the
+   * league already.
+   */
+  async timedStartCodesOf(input: { timeZone: string; sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<string[]> {
+    const slots = await this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
+    return timedStartCodes(slots, input.timeZone, this.now());
+  }
+
+  /**
    * #385, #2003, #2005 — one Season's provider slate, created in that Season in one action, in a
    * fixed number of queries however long the slate (#1253), each with the provider's id for it
    * (#2004). Each provider event's games are matched to the Season's slots by the code the
@@ -664,10 +676,11 @@ export class SportEventService {
      */
     ratingSlotIds?: ReadonlySet<string>;
     /**
-     * The provider's timed starts for the slots it names by these codes (#2781): asked once, only
-     * for the codes `timedStartCodes` gives, and absent where the sync reads none.
+     * The provider's timed starts (#2781), read before the import's unit of work opens for the
+     * codes `timedStartCodesOf` gave (#3005): only those of the codes the import's own slots still
+     * give are taken. Absent where the sync reads none.
      */
-    timedStarts?: (codes: readonly string[]) => Promise<readonly ProviderTimedStart[]>;
+    timedStarts?: readonly ProviderTimedStart[];
   }): Promise<ProviderSeasonImport> {
     const { sportLeague } = await this.resolveSportLeague(input.sportLeagueId);
     const now = this.now();
@@ -690,8 +703,8 @@ export class SportEventService {
     const slots = named.slots;
     // A day-only slot's start from its provider's first timed start (#2781): asked only for the
     // field window's slots not yet due. The slot's dates are written below, by the one writer.
-    const codes = input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now);
-    const timed = new Map((codes.length === 0 || input.timedStarts === undefined ? [] : await input.timedStarts(codes)).map(({ code, startsAt }) => [code, startsAt]));
+    const codes = new Set(input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now));
+    const timed = new Map((input.timedStarts ?? []).filter(({ code }) => codes.has(code)).map(({ code, startsAt }) => [code, startsAt]));
     const timedEvents = timed.size === 0 ? input.providerEvents : input.providerEvents.map((providerEvent) => ({
       ...providerEvent,
       providerSlots: providerEvent.providerSlots.map((play) => withTimedStart(play, timed)),
@@ -1117,7 +1130,7 @@ export class SportEventService {
     for (const { event, externalId, changed, before, name, fed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        const written = await this.deps.unitOfWork.run(() => this.writeProviderEventUpdate(event, input.providerCode, fed, update, { membersToldRecently }));
+        const written = await this.deps.unitOfWork.runOrUndo(() => this.writeProviderEventUpdate(event, input.providerCode, fed, update, { membersToldRecently }));
         const writtenFields = PROVIDER_DETAIL_FIELDS.filter((field) => written[field] !== undefined);
         if (writtenFields.length === 0) continue;
         changes.push({
