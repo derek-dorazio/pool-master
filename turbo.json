@@ -2,8 +2,50 @@
   "$schema": "https://turbo.build/schema.json",
   "agentGuidance": false,
   "tasks": {
+    // A package's contract output (its `generated/` folder), built from the route schemas and
+    // never committed. Each package that has the task lists what its output is built from, so the
+    // cache skips it when none of that changed. It depends on no other task: it runs the
+    // TypeScript sources (`tsconfig.sources.json`), because the builds below read what it writes.
+    "generate": {
+      "outputs": ["generated/**"]
+    },
+    "@poolmaster/contract#generate": {
+      "inputs": [
+        "*.ts",
+        "display-strings/**",
+        "scripts/**",
+        "package.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/package-lock.json",
+        "$TURBO_ROOT$/tsconfig.sources.json",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/packages/core-api/src/**",
+        "$TURBO_ROOT$/packages/core-api/scripts/export-openapi.ts",
+        "$TURBO_ROOT$/packages/core-api/prisma/schema.prisma",
+        "$TURBO_ROOT$/packages/core-api/package.json",
+        "$TURBO_ROOT$/packages/shared/**",
+        "!$TURBO_ROOT$/packages/shared/dist/**",
+        "!$TURBO_ROOT$/packages/shared/.turbo/**",
+        "!$TURBO_ROOT$/packages/shared/*.tsbuildinfo"
+      ],
+      "outputs": ["generated/**"]
+    },
+    "@poolmaster/mock-contest-feed-provider#generate": {
+      "inputs": [
+        "src/**",
+        "scripts/**",
+        "openapi-ts.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/package-lock.json",
+        "$TURBO_ROOT$/tsconfig.sources.json",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/packages/shared/openapi/**"
+      ],
+      "outputs": ["generated/**"]
+    },
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "generate"],
       "outputs": ["dist/**"]
     },
     "dev": {
@@ -11,9 +53,14 @@
       "persistent": true,
       "dependsOn": ["^build"]
     },
-    "lint": {},
+    "lint": {
+      "dependsOn": ["generate", "^generate"]
+    },
+    // Never cached: a package's types reach into the packages it imports, which its own files
+    // do not show.
     "typecheck": {
-      "dependsOn": ["^build"]
+      "cache": false,
+      "dependsOn": ["^build", "generate"]
     }
   }
 }

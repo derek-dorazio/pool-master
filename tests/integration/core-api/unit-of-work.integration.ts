@@ -40,6 +40,9 @@ import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
+/** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
+const noSignedInActor = { holdActor: (): Promise<boolean> => Promise.reject(new Error('A request in this test had a signed-in actor')) };
+
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
 
@@ -68,7 +71,7 @@ async function suppressed(email: string): Promise<boolean> {
 
 async function appWithRoutes(register: (app: FastifyInstance) => void): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(refusing, ROUTE_UNIT_OF_WORK) });
+  await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(refusing, ROUTE_UNIT_OF_WORK), actors: noSignedInActor });
   register(app);
   await app.ready();
   return app;

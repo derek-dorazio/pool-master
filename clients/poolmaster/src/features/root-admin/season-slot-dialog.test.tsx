@@ -24,7 +24,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'FIRST_ROUND', slotKind: 'ROUND_OF_16', weekNumber: null, name: 'First Round',
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
   };
 }
 

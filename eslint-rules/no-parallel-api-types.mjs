@@ -14,8 +14,8 @@
  *
  * The read is lazy and failure-tolerant on purpose. A checkout that has not run
  * `npm run api:refresh` has no generated file, and a rule that throws there would
- * fail lint for a reason that has nothing to do with the code being linted --
- * `api:check` is the gate that owns generated-file freshness, and it is blocking.
+ * fail lint for a reason that has nothing to do with the code being linted. The lint
+ * scripts build the file first, so only a bare `eslint` run can meet that.
  *
  * Rule: rules/react-ui-rules.md §4 *Query-Key Factory Discipline*
  * Why lint until #3162: once the web depends on the contract package alone (move D), the generated
@@ -42,7 +42,7 @@ function generatedTypeNames(cwd) {
     for (const match of text.matchAll(DECLARATION)) names.add(match[1]);
     cache = names;
   } catch {
-    // No generated file in this checkout; api:check owns that failure.
+    // No generated file in this checkout: the lint scripts build it first (api:refresh).
     cache = new Set();
   }
   return cache;

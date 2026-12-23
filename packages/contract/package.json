@@ -32,6 +32,7 @@
     }
   },
   "scripts": {
+    "generate": "node scripts/generate.mjs",
     "build": "tsc",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json"
   },

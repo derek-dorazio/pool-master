@@ -181,8 +181,9 @@ Do not hide broken requests with local fallbacks.
 Every read has one generated options function and one generated key function, named for
 its API operation (`getSquadYearOptions`, `getSquadYearQueryKey`). The SDK generator's
 TanStack Query plugin writes them beside the SDK into
-`packages/contract/generated/hey-api/@tanstack/`, `npm run api:refresh` rewrites them and
-`npm run api:check` fails when they are out of date. The web's typecheck is what compiles
+`packages/contract/generated/hey-api/@tanstack/`, built with the rest of the contract output
+and never committed (`architecture-rules.md` §2 *Contract Output Is Built, Never Committed*).
+The web's typecheck is what compiles
 that folder: the contract package's build leaves it out, it has its own entry
 (`@poolmaster/contract/sdk/query-options`), and the API never imports it.
 

@@ -21,7 +21,9 @@ The rules this routes to are authoritative. This file exists to say *what order*
 3. **Route** — `schemaRef()` to the registered component in the Fastify route schema, with `tags`, `summary`,
    `operationId`, request schema, and a `response` schema **for every status the handler
    actually returns**.
-4. **Regenerate** — `npm run api:refresh`, then `npm run api:validate`.
+4. **Rebuild the contract output** — `npm run api:refresh`, then `npm run api:validate`. The
+   output is built, never committed, so there is nothing to add to the commit
+   (`rules/architecture-rules.md` §2 *Contract Output Is Built, Never Committed*).
 5. **Contract-verification case** — a `.safeParse()` assertion against the live response, in a
    contract-verification suite or a functional journey that already holds it
    (`rules/testing-rules.md` §4 *Contract Verification Gate*). `rules:check:contract-verification`
@@ -54,8 +56,8 @@ Contract Documentation Checklist you run before calling the work done.
 - **Changing a leaderboard response without bumping its board format.** Stored boards written
   before the deploy then lack the new field and answer 500. See `rules/service-rules.md` §4
   *DTOs, Mappers, and OpenAPI* (*Response Rules*).
-- **Leaving generated artifacts drifted.** The regenerate step is part of the slice. The
-  frontend cannot start against a contract that has not been exported.
+- **Committing generated artifacts.** `packages/contract/generated/` is ignored by git and
+  built from the routes. A pull request's contract change is its route schema and DTO diff.
 
 ## Error responses
 
