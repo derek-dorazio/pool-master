@@ -173,6 +173,15 @@ layers are still shaped like the old model, the slice remains `In Progress`.
 - A migration may drop data the no-data rule below allows it to, but it must still apply to any
   database it reaches: when a fill has no source (a sport with participants and no league), it
   creates what it needs rather than failing.
+- **A migration that queues a job** writes a payload its job type's schema
+  (`BACKGROUND_JOB_PAYLOADS`) accepts, and a type the runner still has. A change that removes a job
+  type, a payload arm or a payload field rewrites or deletes, in its own migration, the rows earlier
+  migrations queued (as `season_competition_refresh_per_competition` and `drop_status_refresh_jobs`
+  did). `tests/integration/core-api/migration-queued-jobs.integration.ts` reads the jobs left queued
+  on a database the migrations alone built (#3034), so it holds every row a migration queues on a
+  fresh database. It cannot see a row a migration queues from data only a lived-in database holds (a
+  backfill per existing event, say): a migration that queues from existing rows, and a change that
+  removes a type, arm or field, each say in the PR how rows already queued are handled.
 
 ---
 
@@ -377,7 +386,6 @@ Do not reverse that order.
 |---|---|
 | Updating Prisma but not DTOs | backend and frontend drift |
 | Updating DTOs but not route schemas | exported OpenAPI is wrong |
-| Updating backend contract but not regenerating | stale generated client |
 | Keeping local frontend response types | frontend silently diverges from backend |
 | Preserving tests for deleted wrappers or endpoints | bad architecture becomes sticky |
 | Leaving no-op UI after endpoint removal | broken user experience and stale browser tests |

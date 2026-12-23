@@ -14,7 +14,9 @@ import { rowLocksOver } from '../../support/lock-code';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
+import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { STRANDED_CLUTCH_CARDS_NAMED } from '@poolmaster/shared/domain';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 let providerHadPlayerStats = false;
@@ -119,7 +121,7 @@ describe('PrismaClutchCardOfferingReader (#2030)', () => {
 });
 
 describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', () => {
-  it('lists the league\'s player-pick contests not yet finished, by name, and leaves out finished ones, other contest types and other leagues\' contests', async () => {
+  it('lists the league\'s player-pick contests not yet finished, by name with its sport league, and leaves out finished ones, other contest types and other leagues\' contests', async () => {
     const own = await league({ scoring: true, playerTiers: true });
     const other = await league({ scoring: true, playerTiers: true });
     const draft = await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.DRAFT);
@@ -130,19 +132,36 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
 
     const unfinished = await asWriteRoute(() => reader().holdUnfinishedPlayerPickContests(own));
 
-    expect(unfinished).toEqual([draft, live].sort((a, b) => a.name.localeCompare(b.name)));
+    const name = (await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { name: true } })).name;
+    expect(unfinished).toEqual({
+      contests: [draft, live].sort((a, b) => a.name.localeCompare(b.name)).map((contest) => ({ ...contest, sportLeagueId: own, sportLeagueName: name })),
+      total: 2,
+    });
   });
 
-  it('refuses through the API (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) clearing the rating profile of a league whose Clutch Card is not yet finished, and the profile stays', async () => {
+  it('names only the first STRANDED_CLUTCH_CARDS_NAMED unfinished contests, by name, and counts every one (#3557)', async () => {
+    const own = await league({ scoring: true, playerTiers: true });
+    const made = [];
+    for (let index = 0; index <= STRANDED_CLUTCH_CARDS_NAMED; index += 1) made.push(await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN));
+
+    const unfinished = await reader().findUnfinishedPlayerPickContests([own]);
+
+    expect(unfinished.total).toBe(STRANDED_CLUTCH_CARDS_NAMED + 1);
+    expect(unfinished.contests.map((contest) => contest.name)).toEqual(made.map((contest) => contest.name).sort().slice(0, STRANDED_CLUTCH_CARDS_NAMED));
+  });
+
+  it('refuses through the API (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING, the Clutch Card in its details) clearing the rating profile of a league whose Clutch Card is not yet finished, and the profile stays', async () => {
     await setProviderPlayerStats(true);
     const own = await league({ scoring: true, playerTiers: true });
-    await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    const running = await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
     const rootAdmin = await createTestUser({ displayName: 'Clutch Card Profile Editor', isRootAdmin: true });
     const before = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { platformRatingProfileId: true } });
 
     const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${own}`, headers: rootAdmin.headers, payload: { platformRatingProfileId: null } });
 
-    expect([response.statusCode, zErrorEnvelope.parse(response.json()).error.code]).toEqual([409, 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING']);
+    const { error } = zErrorEnvelope.parse(response.json());
+    expect([response.statusCode, error.code]).toEqual([409, 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING']);
+    expect(errorDetailsOf('SPORT_LEAGUE_CLUTCH_CARD_RUNNING', error)).toEqual({ strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1 });
     expect(await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { platformRatingProfileId: true } })).toEqual(before);
   });
 
@@ -163,7 +182,7 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
       select: { id: true },
     }));
 
-    expect((await edit).map((contest) => contest.name)).toEqual(['Created meanwhile']);
+    expect((await edit).contests.map((contest) => contest.name)).toEqual(['Created meanwhile']);
   });
 
   // A feed's write of a participant's own facts locks that participant's row, not its league's
@@ -207,23 +226,23 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
 describe('a running Clutch Card and its box scores provider\'s player stats (#3536)', () => {
   const balldontlieId = async () => (await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } })).id;
 
-  it('answers each sport league whose box scores sync reads the provider, with its unfinished player-pick contests, and leaves out a league syncing from none', async () => {
+  it('answers each sport league whose box scores sync reads the provider, with how many player-pick contests it has not finished, and leaves out a league syncing from none', async () => {
     await setProviderPlayerStats(true);
     const reading = await league({ scoring: true, playerTiers: true });
     const unsynced = await league({ synced: false, scoring: true, playerTiers: true });
-    const running = await contestOn(reading, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    await contestOn(reading, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
     await contestOn(reading, ContestType.CLUTCH_CARD, ContestStatus.COMPLETED);
     await contestOn(unsynced, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
 
     const leagues = await asWriteRoute(async () => reader().holdLeaguesReadingStatsFrom(await balldontlieId()));
 
     const own = leagues.find((each) => each.id === reading);
-    expect(own).toMatchObject({ unfinished: [running], syncProviders: [{ mapping: { providerHasPlayerStats: true } }] });
+    expect(own).toMatchObject({ unfinishedCount: 1, syncProviders: [{ mapping: { providerHasPlayerStats: true } }] });
     expect(leagues.map((each) => each.id)).not.toContain(unsynced);
     expect(leagues.map((each) => each.id)).toEqual([...leagues.map((each) => each.id)].sort());
   });
 
-  it('refuses through the API (409 PROVIDER_CLUTCH_CARD_RUNNING) turning off the player stats of a provider a running Clutch Card reads, and the flag stays on', async () => {
+  it('refuses through the API (409 PROVIDER_CLUTCH_CARD_RUNNING, the Clutch Card and its league in its details) turning off the player stats of a provider a running Clutch Card reads, and the flag stays on', async () => {
     await setProviderPlayerStats(true);
     const own = await league({ scoring: true, playerTiers: true });
     const running = await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
@@ -234,18 +253,24 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
     const { error } = zErrorEnvelope.parse(response.json());
     expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_CLUTCH_CARD_RUNNING']);
     expect(error.message).toContain(running.name);
+    expect(errorDetailsOf('PROVIDER_CLUTCH_CARD_RUNNING', error)).toEqual({ strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1 });
     expect(await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).toEqual({ hasPlayerStats: true });
   });
 
-  it('refuses through the API (409 PROVIDER_SWITCH_NOT_READY) turning a league\'s box scores sync off while its Clutch Card runs, and the sync stays', async () => {
+  it('refuses through the API (409 PROVIDER_SWITCH_NOT_READY, its blocker and Clutch Card in its details) turning a league\'s box scores sync off while its Clutch Card runs, and the sync stays', async () => {
     await setProviderPlayerStats(true);
     const own = await league({ scoring: true, playerTiers: true });
-    await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    const running = await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
     const rootAdmin = await createTestUser({ displayName: 'Box Scores Switcher', isRootAdmin: true });
 
     const response = await getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${own}/sync-providers`, headers: rootAdmin.headers, payload: { syncKinds: ['BOX_SCORES'], providerLeagueId: null } });
 
-    expect([response.statusCode, zErrorEnvelope.parse(response.json()).error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
+    const { error } = zErrorEnvelope.parse(response.json());
+    expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
+    expect(errorDetailsOf('PROVIDER_SWITCH_NOT_READY', error)).toEqual({
+      state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'],
+      strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1,
+    });
     expect(await getPrisma().sportLeagueSyncProvider.count({ where: { sportLeagueId: own, syncKind: 'BOX_SCORES' } })).toBe(1);
   });
 
@@ -267,7 +292,7 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
       select: { id: true },
     }));
 
-    expect((await turnOff).find((each) => each.id === own)?.unfinished.map((contest) => contest.name)).toEqual(['Created meanwhile']);
+    expect((await turnOff).find((each) => each.id === own)?.unfinishedCount).toBe(1);
   });
 
   it('makes a box scores change wait for a provider\'s player stats being turned off, then read them as off', async () => {

@@ -515,7 +515,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork });
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, routeUnitOfWork);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -715,7 +715,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes, { unitOfWork: routeUnitOfWork });
+  app.register(unitOfWorkRoutes, { unitOfWork: routeUnitOfWork, actors: adapters.users });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
@@ -1116,7 +1116,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, adapters.pollRanks, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
-  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhooks: providerWebhooks });
+  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhooks: providerWebhooks, findings: syncFindings, logger: app.log });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
@@ -1126,6 +1126,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {
       seasonSchedule,
+      unitOfWork: routeUnitOfWork,
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),

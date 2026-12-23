@@ -1,0 +1,321 @@
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { ContestStatus, ContestType } from '@poolmaster/contract';
+import type { ContestConfigTemplateDto, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
+import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
+import {
+  bearerHeaders,
+  createContestOn,
+  offeringsByType,
+  playEvent,
+  servedTemplates,
+  signedCalls,
+  startEvent,
+  unplayedEvent,
+  type Call,
+  type Offering,
+  type WorldEvent,
+} from './helpers/contest-type-world';
+import { removeLeague, removeUser } from './helpers/journey-teardown';
+import { allowedActions, offeredActions, openHealthyScreen, type Surface, type ViewerReads } from './helpers/screen-actions';
+import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
+import { generatePassword } from './helpers/user-session';
+
+/**
+ * #2819 — the screens show what the API decides. For every contest type the API serves, in every
+ * status it reaches (Set up, Open, Live, Final), a commissioner and a member open League Home, the
+ * contest page and (the commissioner) the contest's manage page, and each screen must:
+ * - show no error card, raw display key or enum code, and make no API call that answers 4xx or 5xx;
+ * - offer exactly the actions the API's answers allow that viewer now, no more and none missing
+ *   (`helpers/screen-actions.ts` holds each action's rule).
+ *
+ * Lower layers test the API's answer and each component alone; only a browser sees a screen call
+ * the wrong route or offer an action the API refuses (`rules/testing-rules.md` §6 *Browser E2E
+ * Tests*). The rows come from the contract, not a hand list: the contest types and statuses
+ * `ContestDto` declares. A contest type the API serves no template for on this stack is skipped
+ * and says so; the Clutch Card is served, its league given a roster by the loader (#3225).
+ *
+ * The world is the stack's loaded test data (#3587): the CI job loads synced leagues' test data
+ * files through the admin API before the suite. Each served type's contest is made through the API,
+ * never the UI (this spec does not test setup), on the event its league's offerings read names,
+ * with its template's own rules: a league per contest type, each with one contest, its
+ * commissioner and one member. One test walks the statuses in order, each a step that moves every
+ * contest on together; its checks are soft, so a screen wrong in one status still lets the later
+ * statuses be checked. Its Live and Final steps start and play the loaded events, so it is a
+ * world-moving spec (the `.moves-world.e2e.ts` suffix): it runs after every other spec, and a second
+ * run needs the test data loaded again, which it says when it finds an event already played
+ * (`rules/testing-rules.md` §6 *Two phases over the loaded world*). Not tagged `@smoke`: it writes
+ * data, which only the local stack should see.
+ */
+
+const CONTEST_TYPES = Object.values(ContestType);
+/** The statuses in the order a contest reaches them: Set up, Open, Live, Final. */
+const STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
+
+type Row = {
+  contestType: string;
+  template: ContestConfigTemplateDto;
+  offering: Offering;
+  leagueId: string;
+  leagueCode: string;
+  contestId: string;
+  event: WorldEvent;
+};
+
+type Viewer = {
+  role: 'commissioner' | 'member';
+  identifier: string;
+  password: string;
+  call: Call;
+  page: Page;
+};
+
+type World = {
+  runId: string;
+  rows: Row[];
+  skipped: Map<string, string>;
+  events: WorldEvent[];
+  admin: Call;
+  viewers: Viewer[];
+};
+
+test.use({ actionTimeout: 20_000 });
+
+let admin: AdminCredentials | undefined;
+let world: World | undefined;
+const created: { runId?: string; leagueCodes: string[]; users: Array<{ username: string; email: string }> } = {
+  leagueCodes: [],
+  users: [],
+};
+
+test.afterAll(async ({ playwright }, testInfo) => {
+  for (const viewer of world?.viewers ?? []) {
+    await viewer.page.context().close().catch(() => undefined);
+  }
+  if (!admin || !created.runId) return;
+  const log: Log = (message) => console.log(`[teardown ${created.runId}] ${message}`);
+  const api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
+  try {
+    const headers = await adminApiHeaders(api, admin);
+    if (!headers) {
+      log('admin login failed; the run\'s leagues and users remain');
+      return;
+    }
+    // A league goes first: its contest holds the event, and its members' squads hold the users.
+    for (const code of created.leagueCodes) await attempt(log, `league ${code}`, () => removeLeague(api, headers, code, log));
+    for (const user of created.users) await attempt(log, `user ${user.username}`, () => removeUser(api, headers, user, log));
+  } finally {
+    await api.dispose();
+  }
+});
+
+/** Registers an account through the API and answers calls signed as it. */
+async function registerViewer(api: APIRequestContext, runId: string, role: Viewer['role']): Promise<Omit<Viewer, 'page'>> {
+  const tag = role === 'commissioner' ? 'xc' : 'xm';
+  const user = { username: e2eUsername(tag, runId), email: e2eEmail(tag, runId), password: generatePassword(), firstName: 'E2E', lastName: `Screens ${role} ${runId}` };
+  created.users.push(user);
+  await signedCalls(api, {})('post', '/api/v1/auth/register', user);
+  return { role, identifier: user.username, password: user.password, call: signedCalls(api, await bearerHeaders(api, user.username, user.password)) };
+}
+
+/** A browser of the viewer's own, signed in through the sign-in form. */
+async function signedInPage(browser: Browser, baseURL: string | undefined, viewer: Omit<Viewer, 'page'>): Promise<Page> {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await adminSignIn(page, { identifier: viewer.identifier, password: viewer.password });
+  return page;
+}
+
+/**
+ * Builds the world through the API: a contest of every served contest type, each in its own
+ * league with its commissioner and one member, on the loaded event its offerings name.
+ */
+async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: string | undefined): Promise<World> {
+  admin = readAdminCredentials();
+  const runId = newRunId();
+  created.runId = runId;
+  const adminHeaders: AuthHeaders | null = await adminApiHeaders(api, admin);
+  if (!adminHeaders) throw new Error('the root admin could not sign in to the API');
+  const adminCall = signedCalls(api, adminHeaders);
+
+  const templates = new Map((await servedTemplates(adminCall)).map((template) => [template.id, template]));
+  const servedTypes = CONTEST_TYPES.filter((contestType) => [...templates.values()].some((template) => template.contestType === contestType));
+  const skipped = new Map(CONTEST_TYPES.filter((contestType) => !servedTypes.includes(contestType))
+    .map((contestType) => [contestType, `the API serves no ${contestType} template on this stack`]));
+
+  const commissioner = await registerViewer(api, runId, 'commissioner');
+  const member = await registerViewer(api, runId, 'member');
+  const leagueOf = async (index: number, contestType: string) => {
+    const leagueCode = e2eLeagueCode(String.fromCharCode(65 + index), runId);
+    created.leagueCodes.push(leagueCode);
+    // Named in words: an enum code shown as text is what the screens are checked for.
+    const name = e2eName(`Screens ${contestType.toLowerCase().replaceAll('_', ' ')}`, runId);
+    const { league } = await commissioner.call<{ league: { id: string } }>('post', '/api/v1/leagues/', { name, leagueCode });
+    const { invitation } = await commissioner.call<{ invitation: { inviteCode: string } }>('post', `/api/v1/leagues/${league.id}/invite-link`, {});
+    await member.call('post', '/api/v1/invitations/accept', { inviteCode: invitation.inviteCode });
+    return { leagueId: league.id, leagueCode, name };
+  };
+
+  // Every row's league reads the same offerings: the first league's read chooses each row's.
+  const leagues = await Promise.all(servedTypes.map((contestType, index) => leagueOf(index, contestType)));
+  const { offerings } = await commissioner.call<ContestOfferingListResponse>('get', `/api/v1/leagues/${leagues.at(0)?.leagueId ?? ''}/contest-management/offerings`);
+  const offering = offeringsByType(servedTypes, offerings.filter((candidate) => templates.has(candidate.templateId)));
+  const events = new Map<string, WorldEvent>();
+  for (const chosen of offering.values()) {
+    if (!events.has(chosen.sportEventId)) events.set(chosen.sportEventId, await unplayedEvent(adminCall, chosen.sportEventId));
+  }
+  const rows: Row[] = [];
+  for (const [index, contestType] of servedTypes.entries()) {
+    const chosen = offering.get(contestType);
+    const template = chosen && templates.get(chosen.templateId);
+    const event = chosen && events.get(chosen.sportEventId);
+    const league = leagues.at(index);
+    if (!chosen || !template || !event || !league) throw new Error(`${contestType} has no offering, template or league`);
+    const contestId = await createContestOn(commissioner.call, { leagueId: league.leagueId, template, offering: chosen, event, name: league.name });
+    rows.push({ contestType, template, offering: chosen, leagueId: league.leagueId, leagueCode: league.leagueCode, contestId, event });
+  }
+  console.log(`[screens ${runId}] rows ${rows.map((row) => `${row.contestType} (${row.template.templateKey})`).join(', ')}; skipped ${[...skipped.keys()].join(', ') || 'none'}`);
+
+  world = {
+    runId,
+    rows,
+    skipped,
+    events: [...events.values()],
+    admin: adminCall,
+    viewers: [
+      { ...commissioner, page: await signedInPage(browser, baseURL, commissioner) },
+      { ...member, page: await signedInPage(browser, baseURL, member) },
+    ],
+  };
+  return world;
+}
+
+/** What the API answers the viewer about the row's contest now. */
+async function readAsViewer(viewer: Viewer, row: Row): Promise<ViewerReads> {
+  const contest = await viewer.call<ContestResponse>('get', `/api/v1/contests/${row.contestId}`).then(
+    (read) => read.contest,
+    (error: unknown) => {
+      // Only a member may be refused the read, before the contest opens; any other failure fails the row.
+      if (viewer.role === 'member' && error instanceof Error && error.message.includes(' failed: 404 ')) return null;
+      throw error;
+    },
+  );
+  const managed = viewer.role === 'commissioner'
+    ? (await viewer.call<ContestManagementResponse>('get', `/api/v1/leagues/${row.leagueId}/contest-management/contests/${row.contestId}`)).contest
+    : null;
+  const squares = contest?.contestType === 'SQUARES' && contest.status !== 'DRAFT'
+    ? await viewer.call<SquaresBoardResponse>('get', `/api/v1/selections/${row.contestId}/squares`)
+    : null;
+  const room = contest?.contestType === 'RANDOM_DRAW' && contest.status !== 'DRAFT'
+    ? await viewer.call<SelectionStateResponse>('get', `/api/v1/selections/${row.contestId}`)
+    : null;
+  return { isCommissioner: viewer.role === 'commissioner', contest, managed, squares, room };
+}
+
+/** The API's answers an action rule reads, for a failure message. */
+function describeReads({ contest, managed, squares, room }: ViewerReads): string {
+  return JSON.stringify({
+    status: contest?.status ?? managed?.status ?? null,
+    canEnter: contest?.canEnter,
+    canWithdraw: contest?.canWithdraw,
+    membersPick: contest?.membersPick,
+    isPickingOver: contest?.isPickingOver,
+    myEntries: contest?.myEntryIds?.length,
+    openPickSlotId: contest?.openPickSlotId ?? null,
+    drawnAt: contest?.drawnAt ?? null,
+    openBlockedBy: managed?.openBlockedBy,
+    canChangeCoverage: managed?.canChangeCoverage,
+    canChangeBoxLimit: managed?.canChangeBoxLimit,
+    drawOpen: squares?.drawOpen,
+    roomDrawOpen: room?.drawOpen,
+  });
+}
+
+/** The screens a viewer opens for a row, with the landmark each one shows once loaded. */
+function screensOf(viewer: Viewer, row: Row, reads: ViewerReads): Array<{ surface: Surface; path: string; landmarks: [string, ...string[]] }> {
+  const screens: Array<{ surface: Surface; path: string; landmarks: [string, ...string[]] }> = [
+    { surface: 'leagueHome', path: `/league/${row.leagueCode}`, landmarks: ['league-home'] },
+  ];
+  // A member cannot see a contest until it opens, and the API refuses them its read.
+  if (reads.contest) {
+    screens.push({ surface: 'contestPage', path: `/league/${row.leagueCode}/contests/${row.contestId}`, landmarks: ['contest-page-header', 'contest-leaderboard-header'] });
+  }
+  if (viewer.role === 'commissioner') {
+    screens.push({ surface: 'manageContest', path: `/league/${row.leagueCode}/admin/contests/${row.contestId}`, landmarks: ['manage-contest-page'] });
+  }
+  return screens;
+}
+
+/** Every row's screens, for every viewer, against what the API answers that viewer. */
+async function checkEveryRow(state: World, when: string) {
+  for (const row of state.rows) {
+    for (const viewer of state.viewers) {
+      await test.step(`${row.contestType}, ${when}, as the ${viewer.role}`, async () => {
+        const reads = await readAsViewer(viewer, row);
+        for (const screen of screensOf(viewer, row, reads)) {
+          await openHealthyScreen(viewer.page, screen.path, screen.landmarks);
+          expect.soft(
+            await offeredActions(viewer.page),
+            `${row.contestType} ${screen.surface} as the ${viewer.role} ${when}: the actions offered are the ones the API allows (${describeReads(reads)})`,
+          ).toEqual(allowedActions(screen.surface, reads));
+        }
+      });
+    }
+  }
+}
+
+/** Waits until the API has every row's contest at `status`: a contest moves in a job after its event does. */
+async function waitForStatus(state: World, status: string) {
+  const commissioner = state.viewers.find((viewer) => viewer.role === 'commissioner');
+  if (!commissioner) throw new Error('the world has no commissioner');
+  for (const row of state.rows) {
+    await expect.poll(async () => (await commissioner.call<ContestResponse>('get', `/api/v1/contests/${row.contestId}`)).contest.status, {
+      message: `${row.contestType} reaches ${status}`,
+      timeout: 60_000,
+    }).toBe(status);
+  }
+}
+
+/** How each step moves every contest to its status, in the order a contest reaches them. */
+const MOVE_TO: Record<(typeof STATUSES)[number], (state: World) => Promise<void>> = {
+  DRAFT: () => Promise.resolve(),
+  OPEN: async (state) => {
+    for (const row of state.rows) {
+      const commissioner = state.viewers.find((viewer) => viewer.role === 'commissioner');
+      await commissioner?.call('post', `/api/v1/leagues/${row.leagueId}/contest-management/contests/${row.contestId}/open`);
+    }
+  },
+  ACTIVE: async (state) => {
+    for (const event of state.events) await startEvent(state.admin, event);
+  },
+  COMPLETED: async (state) => {
+    for (const event of state.events) await playEvent(state.admin, event);
+  },
+};
+
+test('every contest type the API serves, in every status it reaches: each screen shows no error and offers exactly the actions the API allows each viewer', async ({ playwright, browser }, testInfo) => {
+  test.setTimeout(900_000);
+  const api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
+  try {
+    const state = await test.step('build the world through the API', () => buildWorld(api, browser, testInfo.project.use.baseURL));
+    for (const [contestType, reason] of state.skipped) {
+      test.info().annotations.push({ type: 'skipped row', description: `${contestType}: ${reason}` });
+    }
+    // Each status is a step, not a test, so a screen that fails in one still lets the next run.
+    for (const status of STATUSES) {
+      await test.step(`${status}: every row's screens`, async () => {
+        await MOVE_TO[status](state);
+        await waitForStatus(state, status);
+        await checkEveryRow(state, status === 'OPEN' ? 'open, nobody entered' : status.toLowerCase());
+        if (status === 'OPEN') {
+          // A team at its entry limit is offered no new entry, which only the API knows (#2633).
+          const member = state.viewers.find((viewer) => viewer.role === 'member');
+          for (const row of state.rows) await member?.call('post', `/api/v1/contests/${row.contestId}/entries/me`, {});
+          await checkEveryRow(state, 'open, the member entered');
+        }
+      });
+    }
+  } finally {
+    await api.dispose();
+  }
+});

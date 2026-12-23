@@ -19,7 +19,7 @@
  * The failure this catches: a module gets its `registerSchema()` block and most of its
  * routes converted to `schemaRef()`, but one or two routes keep calling
  * `zodToJsonSchema(XSchema)` on a schema that IS registered. Nothing else notices —
- * lint passes, types pass, `api:check` passes, and the document quietly carries that
+ * lint passes, types pass, the contract output builds, and the document quietly carries that
  * one shape inline while every other route references it. The frontend then has a
  * named type for most of the module and a response-map derivation for the rest, which
  * is the exact split this epic exists to remove.
@@ -90,7 +90,7 @@ try {
     }
   }
 } catch {
-  // No generated document in this checkout; api:check owns that failure.
+  // No built document in this checkout; `npm run rules:check` builds it first (api:refresh).
 }
 
 // --- 4. schemaRef() requires the components plugin on that instance -------------

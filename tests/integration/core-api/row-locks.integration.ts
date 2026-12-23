@@ -107,6 +107,7 @@ describe('RowLocks', () => {
     ['sportLeague', 'sportLeague', (taken, rows) => taken.sportLeague(rows.sportLeagueId)],
     ['participant', 'participant', (taken, rows) => taken.participant(rows.participantId)],
     ['platformRuntimeConfig', 'config', (taken, rows) => taken.platformRuntimeConfig(rows.configKey)],
+    ['memberForDelete', 'member', (taken, rows) => taken.memberForDelete(rows.memberId)],
   ];
 
   it.each(forUpdate)('%s holds its row against another writer and against a new row that references it, until its unit of work ends', async (_name, probe, take) => {
@@ -197,6 +198,27 @@ describe('RowLocks', () => {
       await expect(locks().squadForDelete(rows.squadId)).resolves.toBe('ACTIVE');
       await expect(locks().squadForSeats(randomUUID())).resolves.toBeNull();
       await expect(locks().squadForDelete(randomUUID())).resolves.toBeNull();
+    });
+  });
+
+  it('actor holds the account\'s row against its delete until its unit of work ends, and leaves another writer and a new row that references it free', async () => {
+    const rows = await paidLeague();
+    const forDelete = () => getPrisma().$queryRaw`SELECT id FROM "users" WHERE id = ${rows.memberId}::uuid FOR UPDATE NOWAIT`;
+
+    await getAppPrisma().$transaction(async () => {
+      await expect(locks().actor(rows.memberId)).resolves.toBe(true);
+      await expect(forDelete()).rejects.toThrow(REFUSED);
+      await expect(probes.member.update(rows)).resolves.toHaveLength(1);
+      await expect(probes.member.keyShare(rows)).resolves.toHaveLength(1);
+    });
+
+    await expect(forDelete()).resolves.toHaveLength(1);
+  });
+
+  it('actor and memberForDelete answer false, locking nothing, for an account that is gone', async () => {
+    await getAppPrisma().$transaction(async () => {
+      await expect(locks().actor(randomUUID())).resolves.toBe(false);
+      await expect(locks().memberForDelete(randomUUID())).resolves.toBe(false);
     });
   });
 

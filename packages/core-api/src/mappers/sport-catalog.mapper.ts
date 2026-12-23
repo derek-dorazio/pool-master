@@ -19,6 +19,8 @@ import {
   type SportLeagueParticipantOverview,
   type SportLeagueProviderMapping,
   type SportLeagueSeasonDetail,
+  type SportLeagueSeasonList,
+  type SeasonSlotEventWithCounts,
   type SportLeagueSeasonSlot,
   type SportLeagueConference,
   type SportLeaguePosition,
@@ -30,7 +32,8 @@ import {
   slotNeedsDates,
   testEventSlotRefusal,
 } from '@poolmaster/shared/domain';
-import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
+import type { SportEventPlayerFieldRow, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
+import type { ClutchCardsRunningDetails, ProviderSwitchNotReadyDetails } from '@poolmaster/shared/dto/error-details.dto';
 import type {
   SportDto,
   SportLeagueDto,
@@ -54,6 +57,7 @@ import type {
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
   SyncProviderChangeDto,
+  SeasonSlotEventDto,
   SeasonScheduleStateResponse,
   SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
@@ -134,6 +138,7 @@ export function mapSportLeagueOverviewToDto(overview: SportLeagueOverview): Spor
     issueCount: overview.issueCount,
     season: overview.season === null ? null : { start: overview.season.start.toISOString(), end: overview.season.end.toISOString() },
     nextEventStartsAt: overview.nextEventStartsAt?.toISOString() ?? null,
+    nextEventStartsAtPrecision: overview.nextEventStartsAtPrecision,
     eventCount: overview.eventCount,
   };
 }
@@ -368,11 +373,19 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
   };
 }
 
-/** One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the domain gave them; whether a slot takes a test event as of `now`. */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date): SportLeagueSeasonDto {
+/**
+ * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
+ * domain gave them; whether a slot takes a test event as of `now`; each slot's covering event and
+ * findings count from the Season list's `counts` (#3409).
+ */
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
-      const slots = competition.slots.map((slot) => ({
+      const slots = competition.slots.map((read) => {
+        // A covering event gone since the Seasons were read leaves the slot free (the service logs it).
+        const event = coveringEvent(counts.events, read.sportEventId);
+        const slot = { ...read, sportEventId: event?.id ?? null };
+        return {
         ...mapSportLeagueSeasonSlotToDto(slot),
         sportEventId: slot.sportEventId,
         takesTestEvent: testEventSlotRefusal(slot, season.isCurrent, now) === null,
@@ -381,7 +394,10 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: 
         // The one rule (#1924), for the Seasons the sync reads.
         needsDates: season.readBySync && slotNeedsDates(slot),
         bracketSeatCount: slot.bracketSeatCount,
-      }));
+        event: event === null ? null : toSeasonSlotEventDto(event),
+        openFindingCount: counts.openFindingsBySlot.get(slot.id) ?? 0,
+        };
+      });
       return {
         id: competition.id,
         sportLeagueCompetitionId: competition.sportLeagueCompetitionId,
@@ -460,6 +476,22 @@ export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWin
   return { seasonSlotId, window: toSlotWindowDto(window) };
 }
 
+/**
+ * The Clutch Cards a change would strand (#3557), as a sync change's preview answers them and as
+ * each refusal of a change that would strand one carries them in its details: one function for both.
+ */
+export function toStrandedClutchCards(stranded: UnfinishedPlayerPickContests): ClutchCardsRunningDetails {
+  return {
+    strandedClutchCards: stranded.contests.map(({ id, name, sportLeagueId, sportLeagueName }) => ({ contestId: id, name, sportLeagueId, sportLeagueName })),
+    strandedClutchCardTotal: stranded.total,
+  };
+}
+
+/** A sync change's refusal (409 PROVIDER_SWITCH_NOT_READY, #3557): what its preview says holds it back. */
+export function toProviderSwitchNotReadyDetails(change: Pick<SyncProviderChange, 'state' | 'blockers' | 'strandedClutchCards'>): ProviderSwitchNotReadyDetails {
+  return { state: change.state, blockers: [...change.blockers], ...toStrandedClutchCards(change.strandedClutchCards) };
+}
+
 /** What a change of a sport league's sync providers will do (#3288), field by field. */
 export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProviderChangeDto {
   return {
@@ -471,10 +503,28 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     blockers: [...change.blockers],
     openErrorFindings: change.openErrorFindings,
     strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
-    strandedClutchCards: change.strandedClutchCards.map(({ id, name }) => ({ contestId: id, name })),
+    ...toStrandedClutchCards(change.strandedClutchCards),
     remapOffered: change.remapOffered,
     overrides: change.overrides.map(({ adminOverrideId, fact, named, outcome, newProviderValue }) => ({
       adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(named), outcome, newProviderValue,
     })),
+  };
+}
+
+/** The covering event the Season list read for `sportEventId`; null for a free slot, and for one whose event was deleted between the list's reads. */
+function coveringEvent(events: SportLeagueSeasonList['events'], sportEventId: string | null): SeasonSlotEventWithCounts | null {
+  return sportEventId === null ? null : events.get(sportEventId) ?? null;
+}
+
+
+function toSeasonSlotEventDto(event: SeasonSlotEventWithCounts): SeasonSlotEventDto {
+  return {
+    id: event.id,
+    name: event.name.name,
+    weekName: event.name.weekName,
+    status: event.status,
+    autoReleaseOutcome: event.autoReleaseOutcome,
+    contestCount: event.contestCount,
+    openFindingCount: event.openFindingCount,
   };
 }

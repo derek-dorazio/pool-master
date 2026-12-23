@@ -19,6 +19,8 @@ import {
   SeasonSlotStatus,
   seasonsToSync,
   SeriesFormat,
+  SportEventStatus,
+  AutoReleaseCheckOutcome,
   SlotKind,
   SlotPairing,
   slotNeedsDates,
@@ -218,6 +220,14 @@ describe('CurrentSeasonRecompute', () => {
   });
 });
 
+/** The Season list's counts for a slot mapping: each named event covering a slot, with no contests or findings. */
+function slotCounts(eventIds: readonly string[] = [], openFindingsBySlot: ReadonlyMap<string, number> = new Map()) {
+  return {
+    events: new Map(eventIds.map((id) => [id, { id, name: { name: `Event ${id}`, weekName: null }, status: SportEventStatus.SCHEDULED, autoReleaseOutcome: null, contestCount: 0, openFindingCount: 0 }])),
+    openFindingsBySlot,
+  };
+}
+
 describe('mapSportLeagueSeasonToDto', () => {
   it('sends dates as ISO strings, an undated slot\'s dates as null, and every field the contract declares', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -228,7 +238,7 @@ describe('mapSportLeagueSeasonToDto', () => {
           { ...slot('week-1', { weekNumber: 1, startsAt: at('2026-09-10T00:00:00Z'), endsAt: at('2026-09-15T00:00:00Z') }), id: id(6), slotDefinitionId: id(7) },
           { ...slot('week-2', { id: 'week-2', weekNumber: 2 }), id: id(8), slotDefinitionId: id(9) },
         ], 1, id(10))])],
-    }), NOW);
+    }), NOW, slotCounts());
 
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
     expect(dto).toMatchObject({
@@ -263,14 +273,14 @@ describe('the slots that still need dates (#2012, #1924)', () => {
         ], 1, id(10))])],
     });
 
-    const open = mapSportLeagueSeasonToDto(playoff(true), NOW);
+    const open = mapSportLeagueSeasonToDto(playoff(true), NOW, slotCounts());
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [open] })).toEqual({ seasons: [open] });
     expect(open.slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slots.map((each) => [each.key, each.needsDates])).toEqual([['ROUND_OF_16', true], ['QUARTERFINAL', false], ['FINAL', true]]);
     expect(open.phases[0].competitions[0].slots[0].window).toEqual({ startsAt: '2026-12-30T10:00:00.000Z', endsAt: '2027-01-02T12:00:00.000Z', status: SlotWindowStatus.TENTATIVE });
 
-    const ended = mapSportLeagueSeasonToDto(playoff(false), NOW);
+    const ended = mapSportLeagueSeasonToDto(playoff(false), NOW, slotCounts());
     expect(ended.slotsNeedingDates).toBe(0);
     expect(ended.phases[0].competitions[0].slots.some((each) => each.needsDates)).toBe(false);
   });
@@ -286,7 +296,7 @@ describe('the slots that still need dates, across competitions', () => {
         competition('BOWLS', [needing('ROSE', 3)], 1, id(4)),
         competition('CFP', [needing('SEMIFINAL', 5), needing('FINAL', 6)], 2, id(7)),
       ])],
-    }), NOW);
+    }), NOW, slotCounts());
 
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
     expect(dto.phases[0].competitions.map((each) => [each.code, each.slotsNeedingDates])).toEqual([['BOWLS', 1], ['CFP', 2]]);
@@ -337,6 +347,32 @@ describe('testEventSlotRefusal', () => {
   });
 });
 
+describe('mapSportLeagueSeasonToDto: the event covering each slot (#3409)', () => {
+  it('sends an event across two slots alike on both, its counts with it, each slot\'s own findings count, and no event on a free slot', () => {
+    const counts = {
+      events: new Map([['final', {
+        id: 'final', name: { name: 'The Final', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, contestCount: 3, openFindingCount: 2,
+      }]]),
+      openFindingsBySlot: new Map([['slot-semi', 1]]),
+    };
+    const dto = mapSportLeagueSeasonToDto(season('s', 2026, {
+      isCurrent: true,
+      phases: [phaseOf('p', LeaguePhase.POSTSEASON, [slot('semi', { sportEventId: 'final' }), slot('last', { sportEventId: 'final' }), slot('free')])],
+    }), NOW, counts);
+
+    const slots = dto.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
+    const covering = { id: 'final', name: 'The Final', weekName: null, status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, contestCount: 3, openFindingCount: 2 };
+    expect(slots.map((each) => [each.key, each.event, each.openFindingCount])).toEqual([['semi', covering, 1], ['last', covering, 0], ['free', null, 0]]);
+  });
+
+  it('sends a slot whose covering event was deleted between the list\'s reads as free: no event, no event id, and it takes a test event again', () => {
+    const dto = mapSportLeagueSeasonToDto(season('s', 2026, { isCurrent: true, phases: [phaseOf('p', LeaguePhase.REGULAR, [slot('w1', { isTestData: true, label: 'QA', sportEventId: 'gone' })])] }), NOW, slotCounts());
+
+    const [only] = dto.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
+    expect(only).toMatchObject({ sportEventId: null, event: null, takesTestEvent: true });
+  });
+});
+
 describe('mapSportLeagueSeasonToDto: which slots take a test event', () => {
   it('says a free test slot of the current Season takes one, and a taken, locked, synced or past-Season slot does not', () => {
     const regularOf = (slots: SportLeagueSeasonCompetitionSlot[]) => [phaseOf('p', LeaguePhase.REGULAR, slots)];
@@ -348,8 +384,8 @@ describe('mapSportLeagueSeasonToDto: which slots take a test event', () => {
         slot('locked', { isTestData: true, label: 'QA 4', locksAt: new Date(NOW.getTime() - 60_000) }),
         slot('synced'),
       ]),
-    }), NOW);
-    const past = mapSportLeagueSeasonToDto(season('s-past', 2025, { phases: regularOf([slot('old', { isTestData: true, label: 'QA 3' })]) }), NOW);
+    }), NOW, slotCounts(['event-1']));
+    const past = mapSportLeagueSeasonToDto(season('s-past', 2025, { phases: regularOf([slot('old', { isTestData: true, label: 'QA 3' })]) }), NOW, slotCounts());
 
     expect(current.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots).map((each) => [each.key, each.takesTestEvent])).toEqual([
       ['free', true], ['taken', false], ['locked', false], ['synced', false],

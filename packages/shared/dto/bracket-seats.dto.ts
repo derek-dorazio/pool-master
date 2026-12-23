@@ -22,6 +22,11 @@ const SeasonSlotSeatGroupDtoSchema = z.object({
   shownName: z.string().describe('The name to show for it: `seasonName` once set, else `name`.'),
 }).describe('One seed group of a Season slot\'s competition.');
 
+const SeasonSlotSeatGroupChoicesDtoSchema = z.object({
+  seedGroupId: z.uuid().describe('One of the slot\'s `groups`.'),
+  choices: z.array(SeasonSlotSeatTeamDtoSchema).describe('The teams of that group the seat can take now, by the Season teams\' order: the group\'s teams (any Season team for a league-wide group) that hold none of the competition\'s other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot\'s seats already holds this seat\'s seed in the group.'),
+}).describe('A seat\'s choices with one seed group, on a seat whose group the Season sets.');
+
 const SeasonSlotSeatDtoSchema = z.object({
   id: z.uuid().describe('The Season seat: what a root admin sets.'),
   seedGroupId: z.uuid().nullable().describe('Its seed group, one of the slot\'s `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA\'s First Four), whose team takes the seed of the seat its match\'s winner is linked to; null with a `seed` on a seat whose group the Season sets (`groupSetPerSeason`) until it is set.'),
@@ -31,6 +36,7 @@ const SeasonSlotSeatDtoSchema = z.object({
   startingSideNumber: z.number().int().min(1).max(2).nullable().describe('The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.'),
   participantId: z.uuid().nullable().describe('The team that holds it; null while it is empty.'),
   choices: z.array(SeasonSlotSeatTeamDtoSchema).describe('The teams it can take now, by the Season teams\' order (#3295): its group\'s teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition\'s other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed.'),
+  groupChoices: z.array(SeasonSlotSeatGroupChoicesDtoSchema).describe('On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot\'s `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat.'),
 }).describe('One seat of a Season slot.');
 
 const PlayInLinkDtoSchema = z.object({
@@ -110,6 +116,7 @@ registerSchema('SeasonTeamListResponse', SeasonTeamListResponseSchema);
 registerSchema('SetSeasonTeamsRequest', SetSeasonTeamsRequestSchema);
 registerSchema('SeasonSlotSeatTeamDto', SeasonSlotSeatTeamDtoSchema);
 registerSchema('SeasonSlotSeatGroupDto', SeasonSlotSeatGroupDtoSchema);
+registerSchema('SeasonSlotSeatGroupChoicesDto', SeasonSlotSeatGroupChoicesDtoSchema);
 registerSchema('SeasonSlotSeatDto', SeasonSlotSeatDtoSchema);
 registerSchema('SeasonSlotBracketSeatsDto', SeasonSlotBracketSeatsDtoSchema);
 registerSchema('SeasonSlotBracketSeatsResponse', SeasonSlotBracketSeatsResponseSchema);

@@ -25,9 +25,14 @@
     "./sdk/schemas": {
       "types": "./generated/hey-api/zod.gen.ts",
       "default": "./generated/hey-api/zod.gen.ts"
+    },
+    "./error-details": {
+      "types": "./error-details.ts",
+      "default": "./error-details.ts"
     }
   },
   "scripts": {
+    "generate": "node scripts/generate.mjs",
     "build": "tsc",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json"
   },

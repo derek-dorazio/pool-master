@@ -143,8 +143,8 @@ export default tseslint.config(
       '**/*.js',
       '**/*.cjs',
       '**/*.mjs',
-      // Regenerated from OpenAPI by `npm run api:refresh`. A finding here is not
-      // fixable by hand and would block CI on generated output, so it is excluded
+      // Built from the route schemas by `npm run api:refresh`, never committed. A finding here
+      // is not fixable by hand and would block CI on generated output, so it is excluded
       // — matching the scanners, which never walked the generated tree.
       '**/generated/**',
       // Declaration files: generated output, and module augmentations, whose type parameters
@@ -267,6 +267,8 @@ export default tseslint.config(
       'clients/poolmaster/*.config.ts',
       'clients/poolmaster/e2e/**/*.ts',
       'packages/*/openapi-ts.config.ts',
+      // Reads the generated zod definitions the API's build leaves out (#3557).
+      'packages/contract/error-details.ts',
       'packages/*/scripts/**/*.ts',
       'scripts/**/*.ts',
     ],
@@ -664,10 +666,12 @@ export default tseslint.config(
   {
     // #1927: no year worked out from a date and no table of facts keyed by league, sport or
     // Season (rules/domain-model-conventions-rules.md §17). The frozen sport registry, the
-    // scoring families and the display strings are exempt; tests build dates and per-sport
-    // fixtures freely.
+    // scoring families and the display strings are exempt; so is core-api's calendar module
+    // beside the one Clock (#3155), which moves a given date by months or years and never
+    // reads today; tests build dates and per-sport fixtures freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
+      'packages/core-api/src/core/calendar.ts',
       'packages/shared/domain/sports/**',
       'packages/core-api/src/modules/scoring-families/**',
       'packages/contract/display-strings/**',

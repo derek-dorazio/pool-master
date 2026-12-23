@@ -156,7 +156,7 @@ backs the workflow. It is live on `main` (ruleset id 15875428) as configured bel
 with no bypass.
 
 Without this configuration, direct pushes to `main` bypass every gate:
-the rule-enforcement scanners, `api:check`, the review triggers marker, and
+the rule-enforcement scanners, the contract output's build, the review triggers marker, and
 the test/build/coverage jobs. The `rules:check:pr-review-triggers` check
 specifically becomes meaningless without enforced PR flow — though since #284
 it is advisory, so it reports rather than blocks even when it does run.
@@ -458,10 +458,16 @@ proposal to stop testing one side of the contract.
 
 That was not the original behaviour. Shared was service-only when the filter
 landed in #300, recorded at the time as a known narrowing on the grounds that
-`api:check` still covers the contract unconditionally. #303 then changed
+the freshness check of the committed SDK (`api:check`, since removed) still covered the
+contract unconditionally. #303 then changed
 `packages/shared/domain` and its run skipped `poolmaster-unit-tests` — the first
 PR that could hit the gap did hit it. Widened rather than re-documented, with a
 regression test in `scripts/ci-changed-areas.test.mjs`.
+
+`packages/core-api/` is a client area too, since #3632. The SDK the web app imports is built
+from the API's route schemas and is not committed, so a route change is a change under
+`packages/core-api` alone; while the SDK was committed, the same change also touched
+`packages/contract` and ran the client jobs that way.
 
 The deploy track (`deploy-publish-images` → `deploy-migrate-qa` → `deploy-qa`
 → `poolmaster-browser-e2e`) runs only on a manual run of `main` and additionally requires all
@@ -479,17 +485,18 @@ runtime cost.
 
 ```mermaid
 flowchart LR
-  I[npm ci + prisma generate + build shared] --> R[npm run rules:check]
-  R --> A[npm run api:check]
-  A --> M[Review triggers (PRs only, advisory)]
+  I[npm ci] --> A[npm run api:refresh, uploaded for the other jobs]
+  A --> R[npm run rules:check]
+  R --> V[npm run api:validate]
+  V --> M[Review triggers (PRs only, advisory)]
   M --> L[npm run lint:service]
   L --> TC[npm run typecheck]
 ```
 
 | Step | Command | Approximate cost | Blocking? |
 |---|---|---|---|
-| 1 | `npm run rules:check` | ~1-2s (regex scan) | Two sub-checks are blocking; four are warn-only |
-| 2 | `npm run api:check` | ~20-30s (re-exports OpenAPI + regenerates SDK) | Yes |
+| 1 | `npm run api:refresh` | ~20s (Prisma client, OpenAPI export, SDK and types); under a second in every later job, which restores it | Yes |
+| 2 | `npm run rules:check` | ~1-2s (regex scan) | Two sub-checks are blocking; four are warn-only |
 | 3 | review triggers marker | <1s (single API call to GitHub) | No — warns only (PRs only) |
 | 4 | `NODE_OPTIONS=--max-old-space-size=6144 npm run lint:service` | ~17s before `tests/` entered its glob; the webapp's own `lint:webapp` is ~33s in `poolmaster-build` | Yes |
 | 5 | `npm run typecheck` | ~9s (`typecheck:service`) + ~8s (`typecheck:tests`) + ~1s (`typecheck:e2e`) in CI | Yes |
@@ -657,9 +664,11 @@ Phase 1 — not side effects of committing the config.
 ## The 8 gates
 
 `npm run rules:check` is a sequential `&&` chain of seven sub-scripts.
-`npm run api:check` is its own command. `npm run rules:check:pr-review-triggers`
-is the eighth gate, run only on PRs. Together they are the eight quality
-gates added by the rule-enforcement hardening epic (`pool-master-1y8`).
+`npm run rules:check:pr-review-triggers`
+is run only on PRs. They are the quality
+gates added by the rule-enforcement hardening epic (`pool-master-1y8`). Gate 6, the freshness
+check of the committed SDK, is gone: the SDK is built, never committed (see *Detail: the
+contract output* below).
 
 | # | Gate | Command | Mode | Baseline | What it catches | Source |
 |---|---|---|---|---|---|---|
@@ -672,7 +681,7 @@ gates added by the rule-enforcement hardening epic (`pool-master-1y8`).
 | 2c | Query scaling | `rules:check:query-scaling` | **blocking** | clean | A GET route in `packages/contract/generated/openapi.json` whose 200 response holds an array, at any depth, that no test under `tests/` names as `route: 'GET <path>'` in a file calling `expectConstantQueries(` or `expectFixedQueries(`. There is no exemption list. Added by #1242. | `scripts/check-query-scaling.mjs` |
 | 2d | Duplicate code | `rules:check:duplicates` | **blocking** | clean | A near-identical block (jscpd 5, the Rust engine, run as a binary that writes a JSON report; at least 50 tokens and 8 lines) between two files under `clients/poolmaster/src`, tests excluded. There is no list of copies allowed to stay. Under a second on the whole web app. Added by #1287; moved to jscpd 5 by #1409. | `scripts/check-duplicates.mjs` |
 | 5 | Form/query mirror | `rules:check:form-query-mirror` | warn-only | 1 | `useEffect` whose deps reference a TanStack Query result and whose body calls a `setState` (the form-overwrite-on-refetch hazard) | `scripts/check-form-query-mirror.mjs` |
-| 6 | Generated API freshness | `api:check` | **blocking** | clean | Re-exports OpenAPI to a tmp dir, regenerates the hey-api SDK, diffs against committed `packages/contract/generated/`. Fails if any file is stale. | `scripts/check-openapi-fresh.mjs` |
+| 6 | ~~Generated API freshness~~ | **replaced by the build** (#3632) | a route the output cannot be built from fails the build step | — | `packages/contract/generated/` is built from the route schemas by a cached step and is not in git, so there is no committed copy to be stale. | `packages/contract/scripts/generate.mjs`, `turbo.json` |
 | — | Plan references | `rules:check:plan-references` | warn-only | clean | A `plans/NN` citation in `docs/`, `rules/`, `requirements/`, `tech-specs/`, `AGENTS.md`, `CLAUDE.md`, or any `README.md` under `packages/` or `clients/` whose plan is absent from the tree and which has no `git show <sha>^:plans/NN-…` retrieval command within three lines (#147; `workflow-rules.md §0` governing rule 2). Accepted ADRs are exempt. The two source roots are scanned by file name, not walked wholesale, so build output cannot enter scope (#334). The hint's SHA is not verified — CI's shallow checkout cannot. | `scripts/check-plan-references.mjs` |
 | (PR-only) | review triggers marker | `rules:check:pr-review-triggers` | advisory (warns; **was blocking** until #284) | clean | The PR body should contain the literal HTML comment `<!-- review:triggers -->`. Documents what the slice touched that warrants a closer read. A missing marker emits a warning annotation and the job still passes. Skipped on `push` events (no PR context). | `scripts/check-pr-review-triggers.mjs` |
 
@@ -686,41 +695,62 @@ prefix. They exit 0 regardless of finding count, so they do not fail the
 build today. Their counts are visible in every CI run and are tracked as the
 "size of debt" for the parallel cleanup epics.
 
-The blocking gates (`api:check` and the PR-only review-triggers marker) exit
-non-zero on any finding and fail the lint-typecheck job, which blocks the rest
+The blocking gates exit
+non-zero on any finding and fail the `all-contract-gates` job, which blocks the rest
 of CI and any PR merge. The migrated gates block through `npm run lint` in the
 same job.
 
-## Detail: the api:check freshness gate
+## Detail: the contract output
 
-This gate is the most invasive of the eight because it actually executes the
-OpenAPI export and SDK generation pipeline rather than scanning source.
+The OpenAPI spec, the hey-api SDK and types, `api-types.ts` and `api-routes.ts`
+(`packages/contract/generated/`), and the mock feed's spec and types
+(`packages/mock-contest-feed-provider/generated/`), are built from the route schemas and are
+not in git (`rules/architecture-rules.md` §2 *Contract Output Is Built, Never Committed*).
+They used to be committed, with a gate (`api:check`) that rebuilt them in a scratch folder and
+failed when the committed copy differed. Two pull requests that each changed a route then
+conflicted in those files without disagreeing about anything, and each conflict cost a new
+commit and a new CI run.
 
-The flow:
+The build is each package's `generate` task in `turbo.json`; `npm run api:refresh` runs both.
+For the contract package (`packages/contract/scripts/generate.mjs`):
 
-1. Export OpenAPI to a temp file via
-   `node --import tsx packages/core-api/scripts/export-openapi.ts`.
-2. Generate a fresh hey-api client to a temp directory with
-   `@hey-api/openapi-ts`'s `createClient`, called in-process, and `api-types.ts` with
-   `openapi-typescript`.
-3. Diff the temp output against the committed
-   `packages/contract/generated/openapi.json` and
-   `packages/contract/generated/hey-api/`.
-4. Report any file that differs as stale and exit 1.
+1. Generate the Prisma client, which the API's modules import.
+2. Export OpenAPI from the API's registered routes
+   (`packages/core-api/scripts/export-openapi.ts`), running the TypeScript sources of the API
+   and the packages it imports (`tsconfig.sources.json`). Nothing has to be built first.
+3. Generate the hey-api client with `@hey-api/openapi-ts`'s `createClient`, called
+   in-process, and `api-types.ts` with `openapi-typescript`.
+4. Write `api-routes.ts` from the spec and the manifest in `packages/contract/scripts/api-routes.mjs`.
 
 Each step has a two-minute limit and the script exits explicitly when it is done. The
 hey-api CLI twice printed "Done!" and then never exited (2026-10-18), holding
 `all-contract-gates` until its 10-minute job timeout with nothing in the log naming the step.
 A step that hangs now fails in two minutes with its name in the error.
 
-This gate closes a long-standing drift hole. Before it existed, route or DTO
-changes could ship with a stale committed SDK; consumers would fall back to
-hand-rolled types or runtime casts, and the rules requiring a contract-first
-flow had no enforcement. The gate catches this drift the moment it lands in
-CI.
+**Caching.** The task's inputs are the sources the output is built from, so turbo skips it
+when none changed: about 20 seconds to build, under one second on a hit, which also puts the
+files back if they are missing. The lockfile is part of the key, so a generator upgrade
+rebuilds.
 
-When it fails, the fix is mechanical: run `npm run api:refresh` locally and
-commit the regenerated artifacts.
+**Who runs it.** `build` and `typecheck` depend on it in `turbo.json`. The root lint, test,
+`rules:check` and `api:validate` scripts start with `npm run api:refresh`. `npm install`
+and `npm ci` end with it through the root `prepare` (`scripts/prepare.mjs`), outside CI and
+image builds.
+
+**In CI.** `all-contract-gates` builds the output once and uploads turbo's cache entry for it
+as the `contract-output` artifact. Every other job that compiles, lints or tests runs
+`.github/actions/contract-output` after `npm ci`: it downloads the entry and runs
+`npm run api:refresh`, which is then a cache hit. A workflow started on its own (`season`,
+`qa-seed-golf`, the feed drift check) has no artifact, and the same step builds the output.
+A miss is never a stale read: the step rebuilds.
+
+**In images.** `Dockerfile.core-api` and `Dockerfile.mock-contest-feed-provider` run the
+`generate` task in their build stage. The API needs the output only to compile; at run time it
+serves the spec from its routes.
+
+**Reading a contract change.** The route schema and DTO diff is the contract's source and is
+in the pull request. `npm run api:diff [base]` prints the built spec against the base's (by
+default, where the branch left `origin/main`). It gates nothing.
 
 ## Detail: the test-disable gate
 
@@ -844,7 +874,8 @@ Three things it deliberately does not do:
   covers what to do when the hook fails.
 
 How it is wired: husky points git's `core.hooksPath` at `.husky/`, and
-`.husky/pre-commit` runs `lint-staged --quiet`, which prints errors only and so keeps
+`.husky/pre-commit` first builds the contract output (`npm run api:refresh`, cached), which
+the type-aware rules read, then runs `lint-staged --quiet`, which prints errors only and so keeps
 agent transcripts short. The globs are in `lint-staged.config.mjs` and must match the `lint` script's scope. `npm install` and `npm ci` install the
 hook through the root `prepare` script. That script skips quietly where husky is
 not installed (the `--omit=dev` image stage) and where there is no `.git` (a
@@ -864,11 +895,11 @@ npm run lint   # poolmaster/no-mocked-api
 npm run rules:check:route-discipline
 # ...etc.
 
-# Run the OpenAPI freshness check.
-npm run api:check
-
-# Fix a stale generated SDK.
+# Build the contract output (cached; the gates run it themselves).
 npm run api:refresh
+
+# Print the built spec against the base's.
+npm run api:diff
 
 # Run lint and typecheck (the existing gates).
 npm run lint
@@ -927,7 +958,7 @@ PR_NUMBER=42 node scripts/check-pr-review-triggers.mjs
 | `poolmaster/no-disabled-tests` via `npm run lint` (**block**) | A test was disabled. There is no exempting comment. | Either fix the test, or delete it and note the coverage gap in the slice's closing comment. |
 | `poolmaster/no-bare-ui-controls` via `npm run lint` (**block**) | A new bare `<button>`, `<input>`, `<textarea>` or `<table>` was introduced outside `features/shared/ui/`. | Use the shared `Button` / `FormField` / `Input` / `Textarea` components, or build the table from `SimpleTable` (`DataGrid` for search and sorting). See `rules/react-ui-rules.md §5A`. |
 | `rules:check:form-query-mirror` (warn) | A `useEffect` reads from a query result and calls `setState`. | Refactor to seed form defaults at modal-open time using React Hook Form `defaultValues` plus a `key`-based reset, or pause the query while the modal is open. See `rules/react-ui-rules.md §5B`. |
-| `api:check` (**block**) | The committed generated SDK is stale relative to the live route schemas. | Run `npm run api:refresh` and commit the regenerated `packages/contract/generated/openapi.json` and `packages/contract/generated/hey-api/` files. |
+| `npm run api:refresh`, at the start of a gate or in `all - contract output` (**block**) | The contract output could not be built from the route schemas: a route or DTO the export cannot read, or an operation the `API_ROUTES` manifest names that no route has. | Fix what it reports in the route, the DTO or `packages/contract/scripts/api-routes.mjs`. The output is never committed, so there is nothing to regenerate into a commit. |
 | `rules:check:plan-references` (warn) | A permanent doc cites a `plans/NN` file that is no longer in the tree, with no retrieval command near it. | Cite the content's permanent home instead; or, if the plan is cited as history, add `git show <sha>^:plans/NN-name.md` within three lines, finding `<sha>` with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`). See `workflow-rules.md §0` governing rule 2. |
 | `rules:check:pr-review-triggers` (warn, PRs only) | The PR body is missing the `<!-- review:triggers -->` marker. | Nothing is blocked (#284) — but edit the PR body to include the marker section anyway. The PR template pre-populates it. See `rules/workflow-rules.md §6` and `rules/review-triggers.md`. |
 
@@ -955,7 +986,7 @@ without explicit acknowledgment. That conversion is tracked under the
 rule-enforcement hardening epic (`pool-master-1y8`).
 
 The two blocking gates (test-disable, now `poolmaster/no-disabled-tests`, and
-`api:check`) had clean baselines at
+the since-removed `api:check`) had clean baselines at
 landing and went straight to blocking, since they protect against debt
 classes that should never be allowed to grow at all.
 
@@ -1091,7 +1122,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
   - `npm run test:coverage:service:integration` — coverage variant
 - **CI job:** six shards, `service-integration-tests (1/6)` to `(6/6)`, each with its own Postgres service container, run `npm run test:integration -- --shard=k/6 --coverage` with Jest's default Babel provider and upload `coverage-final.json` (#302, #295, #778, #1483, #2441). Shards split by file, so every integration file must pass whichever other files share its shard (§9A isolation). The `service-integration-tests` job turns the shard results into the one verdict branch protection and `deploy-publish-images` depend on, then merges the shards' coverage reports and checks the per-file floors; it skips when the shards skip. How files are split is *Shards split by recorded duration* below.
 - **No type-checking at test time:** `tests/tsconfig.json` sets `isolatedModules`, so ts-jest compiles each file on its own without type-checking, which makes the integration and functional suites about a fifth faster (#778). `npm run typecheck:tests`, a required CI step and pre-push gate, type-checks the same files, and with the flag it also refuses the patterns that can't be compiled file by file. Run it alongside a suite locally.
-- **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan, on a plan database of its own (#3070): the integration lane's Jest global setup (`tests/integration/global-setup.cjs`) migrates `<test database>_index_plan`, fills every growing table to the fixed row count `tests/integration/index-plan-database.ts` sets for it, and analyzes it once. Nothing writes there after, so the plans no longer follow what earlier files in the shard left or when autovacuum ran (which made this check fail main at random on 2026-12-10). Locally the database is kept between runs and rebuilt when a migration or that file changes. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table is in `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`), or `tests/integration/table-scan-allowances.ts` lists it with a reason. An allowance a shard never meets is not flagged, so a fix PR deletes its own entry. Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
+- **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan, on a plan database of its own (#3070): the integration lane's Jest global setup (`tests/integration/global-setup.cjs`) migrates `<test database>_migrated` once (`tests/integration/migrated-database.ts`, #3034: read-only, where `migration-queued-jobs.integration.ts` checks the jobs the migrations leave queued), copies it as `<test database>_index_plan`, fills every growing table to the fixed row count `tests/integration/index-plan-database.ts` sets for it, and analyzes it once. Nothing writes there after, so the plans no longer follow what earlier files in the shard left or when autovacuum ran (which made this check fail main at random on 2026-12-10). Locally the database is kept between runs and rebuilt when a migration or that file changes. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table is in `REFERENCE_TABLES` (`tests/integration/index-plan-database.ts`), or `tests/integration/table-scan-allowances.ts` lists it with a reason. An allowance a shard never meets is not flagged, so a fix PR deletes its own entry. Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
 - **Reproduce one shard locally:** `npm run test:integration -- --shard=1/6` (not the `test:service:integration` alias, which drops the flag: npm reads it as its own config).
 - **Pre-push gate:** only the integration files the change touches (`npm run test:integration -- <files>`); the full suite and the coverage floor are CI's gate (`rules/workflow-rules.md` §3). An unsharded full run takes about an hour in an agent container.
 - **Coverage policy:** **Per-file floors on the merged shard reports**, not in `tests/integration/jest.config.js`: every repository file under `packages/core-api/src/adapters/` reaches 90% lines and 80% branches. See *Repository coverage floor* below.
@@ -1151,7 +1182,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
   - `squares-journey.e2e.ts` (untagged, pre-merge only) — a Super Bowl squares contest end to end (#774), in the same serial shape. Act 1: the root admin builds and releases an American football event of one game between two teams on a test slot of the seeded NFL, through the API. Act 2: a fresh commissioner creates a Squares contest on that game from the create screen (the game picker offers it as away vs home), opens it and makes a join link. Act 3: a fresh member joins by link, enters, lands back on the contest page (a squares entry has no page of its own, #1766), and claims a box on its board, which the grid shows under their entry with their claimed count. Act 4: the commissioner signs back in, draws the numbers from the leaderboard, and both digit edges fill in with the box still the member's. Nothing depends on today's date: the game kicks off in 2099.
   - `bowl-games-journey.e2e.ts` (untagged, pre-merge only) — NCAA men's football's bowl games (#2154), in the same serial shape. Act 1: through the API, the root admin builds an event of two bowl games on a test slot of the seeded league's BOWLS definition and releases it with no seeds, tiers or prices, because no tiered or budget setup covers the bowls. Act 2: a fresh commissioner creates a Pick'em contest on the bowls, which starts on straight up, then a Squares contest on the first bowl game, which the game picker offers as away @ home. Nothing depends on today's date: the bowls are in 2099.
   - `contest-setup-journey.e2e.ts` (untagged, pre-merge only) — every contest type the API serves is set up through the commissioner's own screens (move A of the 12-14 architecture review), on the stack's loaded test data (#3224): before the suite, the job loads the NFL playoffs and Premier League weeks test data files through the admin API (`npm run seed:golf -- --mode apply --file …`). Act 1: the root admin's API names the served contest types; the rows are the contest types `ContestDto` declares, and a type with no served template (the Clutch Card on a fresh stack) is annotated, never passed silently. Act 2: a fresh commissioner creates a league and reads its offerings (the read Create contest uses); each type takes an offering on the sport league offering the most served types, or on the next for a type it lacks, and a served type no loaded event offers fails the run. For each, the commissioner picks the event, the format, the template and the slot it starts at, leaves the template's own rules, names it, creates it and opens it. Act 3: a fresh member joins by the league's link, opens each contest page, which must be healthy (as in the screens spec) and offer the way in the API allows, and completes the entry: a lineup to the template's counts, every game a bracket or pick'em asks for, one survivor pick, a squares box. About 40 seconds.
-  - `screen-matches-api.e2e.ts` (untagged, pre-merge only) — the screens show what the API decides (#2819, `rules/testing-rules.md` §6 *Browser E2E Tests*). One test: through the API it builds, on the sport league offering the most contest types, one released event of one game between two test teams for each slot the rows' templates play, and for every contest type `ContestDto` declares that the API serves a template for, a league with one contest, its commissioner and one member. It then walks the statuses `ContestDto` declares (Set up, Open, Live, Final), one step each, moving every contest on together through the real endpoints (open; the game's slot started and its first period scored; its winner named and its slot completed). In each, the commissioner and the member open League Home, the contest page and (the commissioner) the manage page, and each screen must show no `role="alert"`, no raw display key or enum code and no API answer of 4xx or 5xx, and offer exactly the `data-action` names the API's answers allow that viewer (`e2e/helpers/screen-actions.ts`). Open is checked twice, before and after the member enters, for the entry limit. Checks are soft, so one status's failure still lets the later ones run. A contest type with no served template (the Clutch Card on a fresh stack) is annotated as skipped. About two and a half minutes.
+  - `screen-matches-api.moves-world.e2e.ts` (untagged, pre-merge only) — the screens show what the API decides (#2819, `rules/testing-rules.md` §6 *Browser E2E Tests*). One test, on the loaded test data (#3587): through the API, for every contest type `ContestDto` declares that the API serves a template for, a league with one contest on the event its offerings name (with its template's own rules), its commissioner and one member. It then walks the statuses `ContestDto` declares (Set up, Open, Live, Final), one step each, moving every contest on together through the real endpoints (open; each event's first game kicked off, its slot started and its first period scored; then every round played and every slot completed). In each, the commissioner and the member open League Home, the contest page and (the commissioner) the manage page, and each screen must show no `role="alert"`, no raw display key or enum code and no API answer of 4xx or 5xx, and offer exactly the `data-action` names the API's answers allow that viewer (`e2e/helpers/screen-actions.ts`). Open is checked twice, before and after the member enters, for the entry limit. Checks are soft, so one status's failure still lets the later ones run. It plays the loaded events, so it runs in the `moves-world` project, after every other spec and only when they pass (§6 *Two phases over the loaded world*); a second local run needs the test data loaded again. About three minutes.
   - `phone-layout.e2e.ts` (untagged, pre-merge only) — the app at iPhone width (#929): Chromium with a 390px viewport, touch and an iPhone user agent, which stands in for both phone browsers because page width is decided by the CSS. A fresh commissioner registers, creates a run-named league and opens Create contest through the Commissioner tools gear. Each page along the way must be no wider than the screen, and the league home and Create contest are also checked at 320px (a wider page makes the phone zoom out or scroll sideways), and every visible form field must be at least 16px (smaller, and iOS Safari zooms in on tap). `afterAll` removes the league and the user through the API.
 - **Credentials:** `POOLMASTER_E2E_ADMIN_PASSWORD` (required, no default — a missing value fails the spec immediately) and `POOLMASTER_E2E_ADMIN_IDENTIFIER` (defaults to the admin username). Users the suite registers get `@e2e.invalid` addresses.
 - **Test-name marker (#1401):** every spec names what it creates through `e2e/helpers/test-marker.ts`: a run id (the start time in base 36, then four hex characters), names `E2E <label> <runId>`, users `e2e-<role>-<runId>` at `@e2e.invalid`, league codes `E2E<letter><RUNID>`. The residue sweep finds leftovers by the same module, so a spec that names something any other way is never swept. `e2e/helpers/test-marker.test.ts` (run by the web app's Vitest) pins every shape the specs use and rejects names with no run id.
@@ -1274,7 +1305,9 @@ The two suite-level thresholds are intentionally **regression floors**, not targ
 .github/dependabot.yml               — weekly dependency update PRs
 .github/workflows/codeql.yml         — CodeQL code scanning (advanced setup)
 .github/codeql/codeql-config.yml     — what CodeQL scans, and the one excluded query
-package.json                         — npm script wiring (rules:check chain, api:check)
+package.json                         — npm script wiring (rules:check chain, api:refresh)
+turbo.json                           — the `generate` tasks (the contract output) and what depends on them
+.github/actions/contract-output/     — restores the contract output in a CI job, or builds it
 scripts/rule-check-utils.mjs         — shared file-walk + reporting helpers
 eslint-rules/no-mocked-api.mjs       — gate 1 (migrated from scripts/)
 scripts/check-route-discipline.mjs   — gate 2
@@ -1283,7 +1316,8 @@ scripts/check-query-scaling.mjs — gate 2c
 eslint-rules/no-disabled-tests.mjs — gate 3 (migrated from scripts/)
 eslint-rules/no-bare-ui-controls.mjs — gate 4 (migrated from scripts/)
 scripts/check-form-query-mirror.mjs  — gate 5
-scripts/check-openapi-fresh.mjs      — gate 6
+packages/contract/scripts/generate.mjs — the contract output's build (was gate 6)
+scripts/api-diff.mjs                 — `npm run api:diff`, the built spec against the base's
 scripts/check-plan-references.mjs    — plan references (warn-only, #147)
 scripts/check-flaky-tests.mjs        — known flaky tests list (shape on PRs; tickets and
                                         fix-by dates daily, .github/workflows/flaky-tests.yml)
@@ -1293,7 +1327,7 @@ scripts/check-pr-review-triggers.mjs    — review triggers gate (PRs only)
 scripts/check-schema-migration-drift.mjs — schema/migration drift gate (#340),
                                           run by the schema-migration-drift job
 packages/core-api/scripts/export-openapi.ts — Fastify→OpenAPI export
-                                              used by api:check and api:refresh
+                                              used by the contract package's generate task
 ```
 
 Each `.mjs` has a `.sh` shell wrapper alongside it for environments that
@@ -1301,8 +1335,8 @@ cannot invoke `node` directly. The wrappers are interchangeable.
 
 ## Related rules
 
-- `rules/architecture-rules.md §2` — contract-first architecture (the basis
-  for the `api:check` freshness gate)
+- `rules/architecture-rules.md §2` — contract-first architecture, and *Contract Output Is
+  Built, Never Committed*
 - `rules/model-change-rules.md` — *Schema And Migration History Must Agree*
   (the basis for the `schema-migration-drift` gate)
 - `rules/service-rules.md §10` — pre-commit self-review (the basis for the

@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
+  StartPrecision,
   AutoReleaseCheckOutcome,
   LeaguePhase,
   SeasonCompetitionStatus,
@@ -58,6 +59,7 @@ import {
 } from '@poolmaster/contract';
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
+import { STRANDED_CLUTCH_CARDS_NAMED } from '../domain/clutch-card';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
@@ -200,10 +202,21 @@ const SyncProviderChangeRankedContestDtoSchema = z.object({
 }).describe('A ranked pick\'em contest not yet final that a provider change would leave waiting for a poll that never comes.');
 
 /** A Clutch Card not yet final that a change would leave with no player stats, ratings or tiers (#3536). */
-const StrandedClutchCardDtoSchema = z.object({
+const StrandedClutchCardDtoSchema = registerSchema('StrandedClutchCardDto', z.object({
   contestId: z.uuid().describe('The contest (ContestDto id).'),
   name: z.string().describe('Its name.'),
-}).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.');
+  sportLeagueId: z.uuid().describe('The sport league it is played in.'),
+  sportLeagueName: z.string().describe('That sport league\'s name.'),
+}).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.'));
+
+/**
+ * The Clutch Cards a change would strand (#3557), bounded: the preview of a sync change answers it,
+ * and so does each refusal of a change that would strand one, worked out by the same function.
+ */
+export const StrandedClutchCardsShape = {
+  strandedClutchCards: z.array(StrandedClutchCardDtoSchema).max(STRANDED_CLUTCH_CARDS_NAMED).describe(`The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first ${String(STRANDED_CLUTCH_CARDS_NAMED)} by name.`),
+  strandedClutchCardTotal: z.number().int().nonnegative().describe('How many such Clutch Cards there are in all, those listed included.'),
+};
 
 const SyncProviderChangeDtoSchema = z.object({
   state: z.enum(SyncProviderChangeState).describe('READY: the change can be taken; CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.'),
@@ -214,7 +227,7 @@ const SyncProviderChangeDtoSchema = z.object({
   blockers: z.array(z.enum(SyncProviderChangeBlocker)).describe('What holds the change back, each with its fix as its display string; empty unless BLOCKED.'),
   openErrorFindings: z.number().int().nonnegative().describe('The league\'s open ERROR findings, which hold a switch back (OPEN_ERROR_FINDINGS).'),
   strandedRankedContests: z.array(SyncProviderChangeRankedContestDtoSchema).describe('The ranked pick\'em contests not yet final that the new provider league\'s poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name.'),
-  strandedClutchCards: z.array(StrandedClutchCardDtoSchema).describe('The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name.'),
+  ...StrandedClutchCardsShape,
   remapOffered: z.boolean().describe('Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now.'),
   overrides: z.array(SyncProviderChangeOverrideDtoSchema).describe('The standing admin overrides of facts a switching sync writes; empty when nothing switches.'),
 }).describe('What a change of the provider some of a sport league\'s syncs read will do, worked out by the same function the change itself is refused by.');
@@ -313,6 +326,7 @@ export const SportLeagueOverviewDtoSchema = z.object({
     end: DateTimeSchema.describe('The end of its last event, or its start when it has no end.'),
   }).nullable().describe('The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events.'),
   nextEventStartsAt: DateTimeSchema.nullable().describe('The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.'),
+  nextEventStartsAtPrecision: z.enum(StartPrecision).nullable().describe('How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day\'s 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.'),
   eventCount: z.number().int().min(0).describe('Its events, past and upcoming, cancelled ones included.'),
 }).describe('One sport league on the root admin\'s Sports page: what it is, how its syncs are doing, what needs attention, and when it plays. No contest counts.');
 export type SportLeagueOverviewDto = z.infer<typeof SportLeagueOverviewDtoSchema>;
@@ -666,6 +680,16 @@ const SportLeagueSeasonSlotResponseSchema = z.object({
 }).describe('One Season slot.');
 export type SportLeagueSeasonSlotResponse = z.infer<typeof SportLeagueSeasonSlotResponseSchema>;
 
+const SeasonSlotEventDtoSchema = registerSchema('SeasonSlotEvent', z.object({
+  id: z.uuid(),
+  ...EVENT_NAME_FIELDS,
+  status: z.enum(SportEventStatus),
+  autoReleaseOutcome: z.enum(AutoReleaseCheckOutcome).nullable().describe('Its latest automatic release check\'s outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin\'s release by hand.'),
+  contestCount: z.number().int().min(0).describe('Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)'),
+  openFindingCount: z.number().int().min(0).describe('Its findings that need a root admin\'s action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)'),
+}).describe('The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id.'));
+export type SeasonSlotEventDto = z.infer<typeof SeasonSlotEventDtoSchema>;
+
 const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema.extend({
   sportEventId: z.uuid().nullable().describe('The event covering it; null while it is free, as a test slot is before its test event is made on it.'),
   takesTestEvent: z.boolean().describe('Whether a test event can be made on it now (createEvent): a free test slot of its league\'s current Season whose lock has not passed (#3078).'),
@@ -673,6 +697,8 @@ const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema
   placedByConfirmedGames: z.boolean().describe('Whether the league\'s selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).'),
   needsDates: z.boolean().describe('Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).'),
   bracketSeatCount: z.number().int().min(0).describe('How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.'),
+  event: SeasonSlotEventDtoSchema.nullable().describe('The event covering it (#3409), the same event as sportEventId; null while it is free.'),
+  openFindingCount: z.number().int().min(0).describe('Its findings that need a root admin\'s action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)'),
 }).describe('One slot of one Season, as its Season lists it.');
 export type SportLeagueSeasonCompetitionSlotDto = z.infer<typeof SportLeagueSeasonCompetitionSlotDtoSchema>;
 

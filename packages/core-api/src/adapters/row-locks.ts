@@ -82,10 +82,26 @@ export class RowLocks {
    * conflicts with the key-share lock an insert that names the account takes through its foreign
    * key, so a join or a seat for the account and its delete take turns: the delete counts a row
    * inserted first, and an insert behind the delete finds the account gone. It also waits for and
-   * blocks the member's lock, so it keeps that lock's order with a refresh.
+   * blocks the member's lock, so it keeps that lock's order with a refresh. Answers false when
+   * the account is gone. An account deleting itself takes it as its route's first lock, ahead of
+   * the key share every other write route takes on its actor (`actor`, #3580): a key share first
+   * would let a join behind the delete share the row and insert before the delete could lock it.
    */
-  async memberForDelete(userId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+  async memberForDelete(userId: string): Promise<boolean> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+    return rows.length === 1;
+  }
+
+  /**
+   * The signed-in actor's row, `FOR KEY SHARE`, the first lock of each write route's unit of work
+   * (#3580). Answers false when the account is gone, so a write from a deleted account's live
+   * access token is refused before it writes. It waits behind a delete in flight, which holds the
+   * row `FOR UPDATE` (`memberForDelete`), and then finds the row gone; every other lock on a user
+   * row is weaker than `FOR UPDATE` and leaves it free (`rules/architecture-rules.md` §5).
+   */
+  async actor(userId: string): Promise<boolean> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR KEY SHARE`;
+    return rows.length === 1;
   }
 
   /**
@@ -162,14 +178,17 @@ export class RowLocks {
    * holds the league `FOR UPDATE` and then its teams, and a team's delete holds the team, so either
    * the unit waits for the delete or the delete for the unit, never each for the other. A key share
    * conflicts with nothing but `FOR UPDATE`, so the unit waits for no other writer of those rows.
-   * Answers whether the league is there: false when a delete took it first.
+   * Answers whether the league is there (false when a delete took it first), and which of the
+   * given teams are gone: deleted before, or by a delete this waited for (#3592).
    */
-  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<boolean> {
+  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<LeagueAndTeamsHeld> {
     const league = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR KEY SHARE`;
-    if (squadIds.length > 0) {
-      await this.held().$queryRaw`SELECT id FROM "squads" WHERE id = ANY(${[...squadIds]}::uuid[]) ORDER BY id FOR KEY SHARE`;
-    }
-    return league.length > 0;
+    if (league.length === 0) return { league: false };
+    const asked = [...new Set(squadIds)];
+    if (asked.length === 0) return { league: true, goneSquadIds: [] };
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "squads" WHERE id = ANY(${asked}::uuid[]) ORDER BY id FOR KEY SHARE`;
+    const present = new Set(locked.map((row) => row.id));
+    return { league: true, goneSquadIds: asked.filter((id) => !present.has(id)) };
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
@@ -357,3 +376,6 @@ export class RowLocks {
     await this.held().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
   }
 }
+/** `RowLocks.leagueAndTeams`'s answer: whether the league is there and, when it is, the asked-for teams that are not. */
+export type LeagueAndTeamsHeld = { league: false } | { league: true; goneSquadIds: readonly string[] };
+

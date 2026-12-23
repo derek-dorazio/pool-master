@@ -39,7 +39,7 @@ export function apiMockResult(read: unknown): ApiMockResult | undefined {
 }
 
 /**
- * The operation map, derived from the committed OpenAPI spec (#212).
+ * The operation map, derived from the built OpenAPI spec (#212).
  *
  * This used to be a hand-written `operationId -> { method, path }` table, and it was a shadow of
  * the spec in the §15 sense: the Fastify registrations are the truth, `openapi.json` is generated
@@ -50,7 +50,7 @@ export function apiMockResult(read: unknown): ApiMockResult | undefined {
  *
  * Now the paths come from the spec and the *names* come from the generated `operations` type, so
  * drift is impossible in both directions: a renamed route moves its path here on the next
- * `npm run api:refresh`, and a mis-typed operation name in `bindApiMocks` is a compile error.
+ * build of the contract output, and a mis-typed operation name in `bindApiMocks` is a compile error.
  */
 type ApiOperationName = keyof operations;
 

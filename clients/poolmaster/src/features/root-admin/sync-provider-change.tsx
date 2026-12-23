@@ -22,6 +22,7 @@ import { previewSyncProviderChangeOptions, queueProviderRemap, selectSyncProvide
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { StrandedClutchCardItems, StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 import { activityReads } from './use-activity';
 import { providerReads } from './use-providers-query';
@@ -127,6 +128,7 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
       {remap.isSuccess ? <Text as="p" data-testid={`${testId}-remap-result`} role="status" size="sm" tone="muted">Re-mapping queued. What it cannot match shows in Findings.</Text> : null}
       {remap.isError ? <Text as="p" data-testid={`${testId}-remap-result`} role="alert" size="sm" tone="danger">{extractErrorMessage(remap.error, { fallback: 'We could not queue the re-mapping right now.' })}</Text> : null}
       {change.isError ? <Text as="p" data-testid={`${testId}-error`} role="alert" size="sm" tone="danger">{extractErrorMessage(change.error, { fallback: 'We could not change the provider.' })}</Text> : null}
+      {change.isError ? <StrandedClutchCardsRefusal error={change.error} testId={`${testId}-error-clutch-cards`} /> : null}
       <Button
         data-testid={`${testId}-save`}
         disabled={change.isPending || preview?.state !== SyncProviderChangeState.READY || chosen === ''}
@@ -193,7 +195,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
         <ul className="list-disc pl-5">
           {preview.blockers.map((blocker) => <li key={blocker}>{enumLabel('SyncProviderChangeBlocker', blocker)}</li>)}
           {preview.strandedRankedContests.map((contest) => <li key={contest.contestId}>{`${contest.name} (top ${String(contest.rankedTopN)})`}</li>)}
-          {preview.strandedClutchCards.map((contest) => <li key={contest.contestId}>{contest.name}</li>)}
+          <StrandedClutchCardItems stranded={preview} />
         </ul>
       </Notice>
     );

@@ -128,12 +128,12 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       // A test event never holds EVENT_ROUND_NOT_SCORED: the check reads only NOT_TEST_EVENT events.
       let onTestEvent = false;
       if (games.length > 0) {
-        const { rounds, testEvent } = await findOrCreateFieldMatches(tx, sportEventId, games);
+        const { rounds, testEvent } = await findOrCreateFieldMatches(tx, sportEventId, games, apply.writtenAt);
         onTestEvent = testEvent;
         for (const { match, game } of rounds) {
           // One status update per round written, never per competitor.
           await moveMatchStatus(tx, [match.id], matchStatusMoveTo(game.status));
-          await moveGameStatus(tx, [match.gameId], matchStatusMoveTo(game.status), game.completedAt);
+          await moveGameStatus(tx, [match.gameId], matchStatusMoveTo(game.status), apply.writtenAt, game.completedAt);
         }
         await writeSideResults(tx, sportEventId, rounds, apply.writtenAt);
       }
@@ -141,11 +141,11 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       if (apply.cancelUnfinished) {
         // A round never played has no FIELD Match yet: it gets one, CANCELLED, with no side.
         const unplayed = await tx.sportEventRound.findMany({ where: { sportEventId, NOT: { matches: { some: FIELD_MATCH_WHERE } } }, select: { roundNumber: true } });
-        if (unplayed.length > 0) await findOrCreateFieldMatches(tx, sportEventId, unplayed.map(({ roundNumber }) => ({ roundNumber, status: MatchStatus.CANCELLED, completedAt: null, sides: [] })));
+        if (unplayed.length > 0) await findOrCreateFieldMatches(tx, sportEventId, unplayed.map(({ roundNumber }) => ({ roundNumber, status: MatchStatus.CANCELLED, completedAt: null, sides: [] })), apply.writtenAt);
         // Only a round still unfinished is cancelled: one decided stands.
         const cancelUnfinished = matchStatusMoveFrom(MatchStatus.CANCELLED, Object.values(MatchStatus).filter((status) => !isMatchDecided(status)));
         await moveMatchesWhere(tx, { sportEventId, ...FIELD_MATCH_WHERE }, cancelUnfinished);
-        await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished);
+        await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished, apply.writtenAt);
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
       // A write that decides rounds (a score, a call-off) resolves the event's EVENT_ROUND_NOT_SCORED
@@ -163,7 +163,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
  * none yet: four statements at most. Ids are chosen here, so a new Match and Game go in one
  * insert each. Also answers whether the event is a test event.
  */
-async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testEvent: boolean }> {
+async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[], writtenAt: Date): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testEvent: boolean }> {
   // One joined statement: the rounds, their first FIELD match with its Game 1 and sides, and their slot's test flag.
   const eventRounds = await tx.sportEventRound.findMany({
     relationLoadStrategy: 'join',
@@ -216,7 +216,7 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
       .filter((group) => group.sportEventRoundId === roundId)
       .map((group) => group._max.matchNumber ?? 0));
     await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })));
-    await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })));
+    await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })), writtenAt);
   }
   const event = eventRounds[0]?.sportEvent;
   return { rounds: resolved, testEvent: event !== undefined && isTestEvent(event.slots.map(({ seasonSlot }) => seasonSlot)) };

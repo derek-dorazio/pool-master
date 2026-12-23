@@ -115,6 +115,7 @@ export type {
   StandingsEmailPositionRepository,
   UserDeleteDependencyCounts,
   UserRepository,
+  ActorHold,
   UserProfileEdit,
   UserPreferencesWrite,
   LeagueDetails,
@@ -223,6 +224,7 @@ export type {
   ClutchCardOfferingReader,
   StatsReadingLeague,
   UnfinishedPlayerPickContest,
+  UnfinishedPlayerPickContests,
   PlayerSetRow,
   PlayerSetPlacement,
   SportEventStatusMoveWrite,
@@ -322,6 +324,7 @@ export type { UnitOfWork } from './unit-of-work-ports';
 export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {
   CupContest,
+  CupCrownResult,
   LeagueCupContest,
   CupContestFinish,
   CupKey,
@@ -345,6 +348,7 @@ export type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } f
 export type { LatestRemap, ProviderRemapRepository, RemapKickoffOverride, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingLeagueCount,
+  ProviderSyncFindingSubjectCounts,
   ProviderSyncFindingOpenCount,
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,

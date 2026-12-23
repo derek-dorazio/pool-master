@@ -128,6 +128,7 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_leagues', 3],
   ['SELECT sports', 2],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
+  ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE sport_event_round_match_game_side_results', 2],
   ['UPDATE sport_event_round_match_games', 1],
   ['UPDATE sport_event_round_match_sides', 2],
@@ -182,6 +183,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_leagues', 2],
   ['SELECT sports', 2],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
+  ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE provider_sync_findings', 1],
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
@@ -231,9 +233,13 @@ function readsWith(statements: readonly RecordedStatement[], table: string, valu
     .filter((statement) => statementParams(statement).includes(value));
 }
 
-/** How many reads of one `table` row by its id alone: a point read, not a relation load. */
+/**
+ * How many reads of one `table` row by its id alone: a point read, not a relation load, nor a row
+ * lock such as the unit of work's hold on its actor's account (#3580), which reads no column.
+ */
 function pointReads(statements: readonly RecordedStatement[], table: string, id: string): number {
-  return readsWith(statements, table, id).filter((statement) => /"id" = \$1\b/.test(statement.sql)).length;
+  return readsWith(statements, table, id)
+    .filter((statement) => /"id" = \$1\b/.test(statement.sql) && !/ FOR (KEY SHARE|NO KEY UPDATE|UPDATE|SHARE)$/.test(statement.sql)).length;
 }
 
 /** A league made through the API, with its commissioner and the commissioner's team. */
@@ -285,7 +291,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT leagues', 3], // two of them the league's row lock: taken before the membership read (#2948), and again by the membership writer (#3503)
       ['SELECT squad_memberships', 2],
       ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
-      ['SELECT users', 1],
+      ['SELECT users', 2], // one of them the unit of work's hold on the joiner's account (#3580)
       ['UPDATE league_invitations', 1],
     ]);
   });
@@ -319,7 +325,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['SELECT squad_memberships', 2],
       ['SELECT squad_owner_invitations', 1],
       ['SELECT squads', 2], // the seat takes the team's row lock (#3024)
-      ['SELECT users', 2],
+      ['SELECT users', 3], // one of them the unit of work's hold on the commissioner's account (#3580)
       // The invitation is written once, already accepted: no update follows (#2685).
     ]);
   });
@@ -485,7 +491,7 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT sport_leagues', 4],
       ['SELECT sports', 3],
       ['SELECT squads', 1], // the league's teams yet to enter the now open contest (#3437)
-      ['SELECT users', 1],
+      ['SELECT users', 2], // one of them the unit of work's hold on the commissioner's account (#3580)
       ['UPDATE contests', 1],
     ]);
   });
@@ -887,6 +893,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
+  ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE provider_sync_findings', 1],
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1],
