@@ -1,0 +1,438 @@
+{
+  "provenance": "NHL, 2026: the whole season of hockey-2026-nhl-playoffs-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-23\",\"gatheredBy\":\"load-sport-data, the 2026 Stanley Cup playoffs as played: pairings, division seeds and every series' games won from the NHL's playoff bracket feed, cross-checked against Wikipedia's 2026 Stanley Cup playoffs page, which agrees on every series. A series is one match, its scores the games each side won. Seeds are the conference bracket seats' (10h.2c.5): each team's place on the NHL's published bracket, read as the seat lines 1 v 8, 4 v 5, 3 v 6 and 2 v 7 in each conference (the first division's winner 1 and its wild card 8, its second and third places 4 and 5; the other division's winner 3 and its wild card 6, its second and third places 2 and 7). Ranking is regular-season points. Each first-round series' Game 1 puck drop is ESPN's; later rounds' Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The team with home ice hosts. Odds to win are made up. Series Games (#2031): every Game of the conference finals and the Stanley Cup Final, its puck drop, home side and score, from the NHL's series schedules (`schedule/playoff-series/20252026/<m, n, o>`), cross-checked against Wikipedia's 2026 Stanley Cup playoffs page (every conference final score and local date) and against the box scores, whose goals add up to every score. Each series' Game 1 puck drop is the NHL's (an hour after the times this file had, which were a guess). Box scores: each skater's goals, assists and shots on goal in those Games, from the NHL's gamecenter box scores, cross-checked skater by skater against ESPN's, which agree on every line; a skater with none of the three has no line. Feed ids: each team's and box-score skater's BALLDONTLIE id, read from the BALLDONTLIE NHL teams and players endpoints (the four teams' 2025 players) on 2026-12-04 and matched by name. Each match's games added on 2026-12-23 by fetch-missing-games.mjs (#3290) from the sources below marked \\\"games\\\", checked against each match's result already in the file.\",\"sources\":[{\"name\":\"NHL playoff bracket, 2026\",\"url\":\"https://api-web.nhle.com/v1/playoff-bracket/2026\"},{\"name\":\"NHL playoff series carousel, 2025-26\",\"url\":\"https://api-web.nhle.com/v1/playoff-series/carousel/20252026/\"},{\"name\":\"2026 Stanley Cup playoffs (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_Stanley_Cup_playoffs\"},{\"name\":\"ESPN NHL scoreboard, 20260418\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20260418\"},{\"name\":\"ESPN NHL scoreboard, 20260419\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20260419\"},{\"name\":\"ESPN NHL scoreboard, 20260420\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20260420\"},{\"name\":\"NHL series schedule, Eastern Conference Final\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/m\"},{\"name\":\"NHL series schedule, Western Conference Final\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/n\"},{\"name\":\"NHL series schedule, Stanley Cup Final\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/o\"},{\"name\":\"NHL gamecenter box scores\",\"url\":\"https://api-web.nhle.com/v1/gamecenter/<gameId>/boxscore\"},{\"name\":\"BALLDONTLIE NHL teams and players\",\"url\":\"https://api.balldontlie.io/nhl/v1/players\"},{\"name\":\"games\",\"url\":\"https://api.nhle.com/stats/rest/en/team\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/playoff-series/carousel/20252026/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/a/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/b/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/c/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/d/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/e/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/f/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/g/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/h/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/i/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/j/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/k/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/l/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/m/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/n/\"},{\"name\":\"games\",\"url\":\"https://api-web.nhle.com/v1/schedule/playoff-series/20252026/o/\"}]}",
+  "sportLeagueUrlSegment": "nhl",
+  "providerLeague": {
+    "code": "test-nhl",
+    "name": "NHL test data",
+    "quietAfterMinutes": 90,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "001-events.json"
+    },
+    {
+      "file": "002-roster.json"
+    },
+    {
+      "file": "003-field.json"
+    },
+    {
+      "file": "004-scores.json",
+      "dueAt": "2026-04-18T21:30:00.000Z"
+    },
+    {
+      "file": "005-scores.json",
+      "dueAt": "2026-04-19T00:00:00.000Z"
+    },
+    {
+      "file": "006-scores.json",
+      "dueAt": "2026-04-19T02:30:00.000Z"
+    },
+    {
+      "file": "007-scores.json",
+      "dueAt": "2026-04-19T21:30:00.000Z"
+    },
+    {
+      "file": "008-scores.json",
+      "dueAt": "2026-04-20T00:15:00.000Z"
+    },
+    {
+      "file": "009-scores.json",
+      "dueAt": "2026-04-20T02:00:00.000Z"
+    },
+    {
+      "file": "010-scores.json",
+      "dueAt": "2026-04-20T04:30:00.000Z"
+    },
+    {
+      "file": "011-scores.json",
+      "dueAt": "2026-04-21T01:30:00.000Z"
+    },
+    {
+      "file": "012-scores.json",
+      "dueAt": "2026-04-21T02:00:00.000Z"
+    },
+    {
+      "file": "013-scores.json",
+      "dueAt": "2026-04-21T04:00:00.000Z"
+    },
+    {
+      "file": "014-scores.json",
+      "dueAt": "2026-04-21T04:30:00.000Z"
+    },
+    {
+      "file": "015-scores.json",
+      "dueAt": "2026-04-22T01:30:00.000Z"
+    },
+    {
+      "file": "016-scores.json",
+      "dueAt": "2026-04-22T02:00:00.000Z"
+    },
+    {
+      "file": "017-scores.json",
+      "dueAt": "2026-04-22T04:00:00.000Z"
+    },
+    {
+      "file": "018-scores.json",
+      "dueAt": "2026-04-22T04:30:00.000Z"
+    },
+    {
+      "file": "019-scores.json",
+      "dueAt": "2026-04-23T01:30:00.000Z"
+    },
+    {
+      "file": "020-scores.json",
+      "dueAt": "2026-04-23T04:00:00.000Z"
+    },
+    {
+      "file": "021-scores.json",
+      "dueAt": "2026-04-23T04:30:00.000Z"
+    },
+    {
+      "file": "022-scores.json",
+      "dueAt": "2026-04-24T01:30:00.000Z"
+    },
+    {
+      "file": "023-scores.json",
+      "dueAt": "2026-04-24T02:00:00.000Z"
+    },
+    {
+      "file": "024-scores.json",
+      "dueAt": "2026-04-24T04:30:00.000Z"
+    },
+    {
+      "file": "025-scores.json",
+      "dueAt": "2026-04-25T01:30:00.000Z"
+    },
+    {
+      "file": "026-scores.json",
+      "dueAt": "2026-04-25T04:00:00.000Z"
+    },
+    {
+      "file": "027-scores.json",
+      "dueAt": "2026-04-25T04:30:00.000Z"
+    },
+    {
+      "file": "028-scores.json",
+      "dueAt": "2026-04-25T21:30:00.000Z"
+    },
+    {
+      "file": "029-scores.json",
+      "dueAt": "2026-04-26T00:00:00.000Z"
+    },
+    {
+      "file": "030-scores.json",
+      "dueAt": "2026-04-26T02:30:00.000Z"
+    },
+    {
+      "file": "031-scores.json",
+      "dueAt": "2026-04-26T20:30:00.000Z"
+    },
+    {
+      "file": "032-scores.json",
+      "dueAt": "2026-04-26T23:00:00.000Z"
+    },
+    {
+      "file": "033-scores.json",
+      "dueAt": "2026-04-27T01:30:00.000Z"
+    },
+    {
+      "file": "034-scores.json",
+      "dueAt": "2026-04-27T04:00:00.000Z"
+    },
+    {
+      "file": "035-scores.json",
+      "dueAt": "2026-04-28T01:30:00.000Z"
+    },
+    {
+      "file": "036-scores.json",
+      "dueAt": "2026-04-28T04:00:00.000Z"
+    },
+    {
+      "file": "037-scores.json",
+      "dueAt": "2026-04-29T02:00:00.000Z"
+    },
+    {
+      "file": "038-scores.json",
+      "dueAt": "2026-04-29T02:30:00.000Z"
+    },
+    {
+      "file": "039-scores.json",
+      "dueAt": "2026-04-29T04:30:00.000Z"
+    },
+    {
+      "file": "040-scores.json",
+      "dueAt": "2026-04-30T01:30:00.000Z"
+    },
+    {
+      "file": "041-field.json",
+      "dueAt": "2026-04-30T02:00:00.000Z"
+    },
+    {
+      "file": "042-scores.json",
+      "dueAt": "2026-04-30T02:00:00.000Z"
+    },
+    {
+      "file": "043-scores.json",
+      "dueAt": "2026-04-30T04:30:00.000Z"
+    },
+    {
+      "file": "044-field.json",
+      "dueAt": "2026-05-01T02:00:00.000Z"
+    },
+    {
+      "file": "045-scores.json",
+      "dueAt": "2026-05-01T02:00:00.000Z"
+    },
+    {
+      "file": "046-scores.json",
+      "dueAt": "2026-05-01T04:30:00.000Z"
+    },
+    {
+      "file": "047-scores.json",
+      "dueAt": "2026-05-02T01:30:00.000Z"
+    },
+    {
+      "file": "048-scores.json",
+      "dueAt": "2026-05-02T02:00:00.000Z"
+    },
+    {
+      "file": "049-field.json",
+      "dueAt": "2026-05-02T04:30:00.000Z"
+    },
+    {
+      "file": "050-scores.json",
+      "dueAt": "2026-05-02T04:30:00.000Z"
+    },
+    {
+      "file": "051-scores.json",
+      "dueAt": "2026-05-03T02:30:00.000Z"
+    },
+    {
+      "file": "052-field.json",
+      "dueAt": "2026-05-04T00:30:00.000Z"
+    },
+    {
+      "file": "053-scores.json",
+      "dueAt": "2026-05-04T00:30:00.000Z"
+    },
+    {
+      "file": "054-scores.json",
+      "dueAt": "2026-05-04T03:30:00.000Z"
+    },
+    {
+      "file": "055-scores.json",
+      "dueAt": "2026-05-05T01:30:00.000Z"
+    },
+    {
+      "file": "056-scores.json",
+      "dueAt": "2026-05-05T04:00:00.000Z"
+    },
+    {
+      "file": "057-scores.json",
+      "dueAt": "2026-05-06T02:30:00.000Z"
+    },
+    {
+      "file": "058-scores.json",
+      "dueAt": "2026-05-07T01:30:00.000Z"
+    },
+    {
+      "file": "059-scores.json",
+      "dueAt": "2026-05-07T04:00:00.000Z"
+    },
+    {
+      "file": "060-scores.json",
+      "dueAt": "2026-05-08T02:30:00.000Z"
+    },
+    {
+      "file": "061-scores.json",
+      "dueAt": "2026-05-09T01:30:00.000Z"
+    },
+    {
+      "file": "062-scores.json",
+      "dueAt": "2026-05-09T04:00:00.000Z"
+    },
+    {
+      "file": "063-scores.json",
+      "dueAt": "2026-05-10T00:30:00.000Z"
+    },
+    {
+      "file": "064-scores.json",
+      "dueAt": "2026-05-10T03:30:00.000Z"
+    },
+    {
+      "file": "065-scores.json",
+      "dueAt": "2026-05-11T01:30:00.000Z"
+    },
+    {
+      "file": "066-scores.json",
+      "dueAt": "2026-05-11T04:00:00.000Z"
+    },
+    {
+      "file": "067-scores.json",
+      "dueAt": "2026-05-12T02:30:00.000Z"
+    },
+    {
+      "file": "068-scores.json",
+      "dueAt": "2026-05-13T01:30:00.000Z"
+    },
+    {
+      "file": "069-scores.json",
+      "dueAt": "2026-05-13T04:00:00.000Z"
+    },
+    {
+      "file": "070-scores.json",
+      "dueAt": "2026-05-14T02:30:00.000Z"
+    },
+    {
+      "file": "071-scores.json",
+      "dueAt": "2026-05-15T01:30:00.000Z"
+    },
+    {
+      "file": "072-field.json",
+      "dueAt": "2026-05-15T04:00:00.000Z"
+    },
+    {
+      "file": "073-scores.json",
+      "dueAt": "2026-05-15T04:00:00.000Z"
+    },
+    {
+      "file": "074-scores.json",
+      "dueAt": "2026-05-17T02:30:00.000Z"
+    },
+    {
+      "file": "075-field.json",
+      "dueAt": "2026-05-19T02:00:00.000Z"
+    },
+    {
+      "file": "076-scores.json",
+      "dueAt": "2026-05-19T02:00:00.000Z"
+    },
+    {
+      "file": "077-scores.json",
+      "dueAt": "2026-05-21T02:30:00.000Z"
+    },
+    {
+      "file": "078-box-scores.json",
+      "dueAt": "2026-05-21T02:30:00.000Z"
+    },
+    {
+      "file": "079-scores.json",
+      "dueAt": "2026-05-22T02:30:00.000Z"
+    },
+    {
+      "file": "080-box-scores.json",
+      "dueAt": "2026-05-22T02:30:00.000Z"
+    },
+    {
+      "file": "081-scores.json",
+      "dueAt": "2026-05-23T02:30:00.000Z"
+    },
+    {
+      "file": "082-box-scores.json",
+      "dueAt": "2026-05-23T02:30:00.000Z"
+    },
+    {
+      "file": "083-scores.json",
+      "dueAt": "2026-05-24T01:30:00.000Z"
+    },
+    {
+      "file": "084-box-scores.json",
+      "dueAt": "2026-05-24T01:30:00.000Z"
+    },
+    {
+      "file": "085-scores.json",
+      "dueAt": "2026-05-25T02:30:00.000Z"
+    },
+    {
+      "file": "086-box-scores.json",
+      "dueAt": "2026-05-25T02:30:00.000Z"
+    },
+    {
+      "file": "087-scores.json",
+      "dueAt": "2026-05-26T02:30:00.000Z"
+    },
+    {
+      "file": "088-box-scores.json",
+      "dueAt": "2026-05-26T02:30:00.000Z"
+    },
+    {
+      "file": "089-scores.json",
+      "dueAt": "2026-05-27T03:30:00.000Z"
+    },
+    {
+      "file": "090-box-scores.json",
+      "dueAt": "2026-05-27T03:30:00.000Z"
+    },
+    {
+      "file": "091-scores.json",
+      "dueAt": "2026-05-28T02:30:00.000Z"
+    },
+    {
+      "file": "092-box-scores.json",
+      "dueAt": "2026-05-28T02:30:00.000Z"
+    },
+    {
+      "file": "093-field.json",
+      "dueAt": "2026-05-30T02:30:00.000Z"
+    },
+    {
+      "file": "094-scores.json",
+      "dueAt": "2026-05-30T02:30:00.000Z"
+    },
+    {
+      "file": "095-box-scores.json",
+      "dueAt": "2026-05-30T02:30:00.000Z"
+    },
+    {
+      "file": "096-scores.json",
+      "dueAt": "2026-06-03T02:30:00.000Z"
+    },
+    {
+      "file": "097-box-scores.json",
+      "dueAt": "2026-06-03T02:30:00.000Z"
+    },
+    {
+      "file": "098-scores.json",
+      "dueAt": "2026-06-05T02:30:00.000Z"
+    },
+    {
+      "file": "099-box-scores.json",
+      "dueAt": "2026-06-05T02:30:00.000Z"
+    },
+    {
+      "file": "100-scores.json",
+      "dueAt": "2026-06-07T02:30:00.000Z"
+    },
+    {
+      "file": "101-box-scores.json",
+      "dueAt": "2026-06-07T02:30:00.000Z"
+    },
+    {
+      "file": "102-scores.json",
+      "dueAt": "2026-06-10T02:30:00.000Z"
+    },
+    {
+      "file": "103-box-scores.json",
+      "dueAt": "2026-06-10T02:30:00.000Z"
+    },
+    {
+      "file": "104-scores.json",
+      "dueAt": "2026-06-12T02:30:00.000Z"
+    },
+    {
+      "file": "105-box-scores.json",
+      "dueAt": "2026-06-12T02:30:00.000Z"
+    },
+    {
+      "file": "106-scores.json",
+      "dueAt": "2026-06-15T02:30:00.000Z"
+    },
+    {
+      "file": "107-box-scores.json",
+      "dueAt": "2026-06-15T02:30:00.000Z"
+    }
+  ]
+}
