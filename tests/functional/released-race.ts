@@ -15,17 +15,18 @@ export function raceDrivers(suffix: string): DescribedRunner[] {
 }
 
 /**
- * Races of an auto racing league of the test's own, each with the six drivers (`raceDrivers`) on
- * its field, loaded as test data documents a few days ahead, `day` days after the first. Answers
- * the Season and each race's event id, in the order given.
+ * Races of a league of the test's own (auto racing unless `sport` names another finish-position
+ * sport), each with `field` on it (the six drivers, `raceDrivers`, unless given), loaded as test
+ * data documents a few days ahead, `day` days after the first. Answers the Season and each race's
+ * event id, in the order given.
  */
 export async function loadedRaces(
   client: Client,
   database: PrismaClient,
-  input: { leagueName: string; suffix: string; races: ReadonlyArray<{ externalId: string; name: string; day: number }> },
+  input: { leagueName: string; suffix: string; races: ReadonlyArray<{ externalId: string; name: string; day: number }>; sport?: Sport; field?: readonly DescribedRunner[] },
 ): Promise<{ season: TestRaceSeason; eventIds: string[] }> {
-  const league = await testDataLeague(database, { sport: Sport.AUTO_RACING, name: input.leagueName });
-  const field = raceDrivers(input.suffix);
+  const league = await testDataLeague(database, { sport: input.sport ?? Sport.AUTO_RACING, name: input.leagueName });
+  const field = input.field ?? raceDrivers(input.suffix);
   const season = await raceSeason(database, league, input.races.map((race) => ({ ...race, field })));
   await season.load(client);
   const eventIds: string[] = [];

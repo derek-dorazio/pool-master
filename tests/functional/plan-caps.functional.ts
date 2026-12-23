@@ -1,64 +1,41 @@
 import {
   acceptInvitation,
-  addEventParticipants,
-  autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getLeaguePlanUsage,
   getSettingsGroup,
-  listContestConfigTemplates,
-  listSportLeagues,
   listSportLeaguesUsed,
-  getEvent,
-  releaseEvent,
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, ContestType, PlanFeature, Sport } from '@poolmaster/shared/domain';
 import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, createTestEvent } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { standardPricingFor } from './standard-pricing';
-import { setFieldRows } from './field-rows';
-import { tierSetSlotPath } from './tier-set-slot';
+import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+import { deleteTestDataLeagues } from '../support/test-data-league';
+import { loadedRaces, releaseRace } from './released-race';
 import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
 import { ensureChampionshipYears } from '../support/championship-years';
 
-// A plan's caps end to end (#947). With Free's sports leagues a year saved as one, a league's 2099
+// A plan's caps end to end (#947). With Free's sports leagues a year saved as one, a league's year's
 // contests may be in one sports league: its first men's Majors contest is made, a women's one is
 // refused, and a second men's one is made. Once the league's year is closed (#2021), no further contest is
 // made in it. The plan settings go back to their defaults after. A Free contest takes 20 entries and refuses the 21st, which goes in once the league moves
 // up to Pro.
 
 const RUN = `plan-caps-${Date.now()}`;
-const SEASON = 2099;
 const RUNNERS = ['Kiplimo', 'Lemma', 'Kipruto', 'Tola'];
-
-const created = { sportEventIds: new Set<string>(), participantIds: new Set<string>() };
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-}
+const created = { sportEventIds: new Set<string>() };
 
 afterAll(async () => {
+  const db = getFunctionalPrisma();
+  await unlinkContestsFromSportEvents(db, [...created.sportEventIds]);
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
@@ -90,33 +67,27 @@ describe('SDK Functional: plan caps (#947)', () => {
     const admin = await buildRegisteredUser({ displayName: 'Caps Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const runningLeagues = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.RUNNING } })).data).sportLeagues;
-    const majorsMen = expectDefined(runningLeagues.find((league) => league.name === 'World Marathon Majors (men)'));
-    const majorsWomen = expectDefined(runningLeagues.find((league) => league.name === 'World Marathon Majors (women)'));
-    const runnerIds: string[] = [];
-    for (const runner of RUNNERS) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId: majorsMen.id, participantType: 'INDIVIDUAL', name: `${runner} ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      runnerIds.push(id);
-    }
-
-    /** A released race in `sportLeagueId` with the four runners, one to a tier. */
-    const releaseRace = async (sportLeagueId: string, name: string, startDate: string) => {
-      const eventId = expectDefined((await createTestEvent({
-        client: a,
-        body: { sportLeagueId: sportLeagueId, championshipYear: SEASON, name: `${name} ${RUN}`, startDate, autoLifecycleEnabled: false },
-      })).data).event.id;
-      created.sportEventIds.add(eventId);
-      await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: runnerIds } });
-      await setFieldRows({
-        client: a,
-        path: { eventId },
-        body: { rows: RUNNERS.map((runner, index) => ({ playerName: `${runner} ${RUN}`, ranking: index + 1, seedNumber: index + 1 })) },
-      });
-      await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } });
-      await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
-      await releaseEvent({ client: a, path: { eventId } });
-      expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    // Two marathon series of the test's own, their races loaded as test data documents (#3290), each
+    // with the four runners, released one to a tier; each series gets its tiered contest type as a
+    // migration gives a new league.
+    const field = RUNNERS.map((runner) => ({ externalId: runner, name: `${runner} ${RUN}` }));
+    const men = await loadedRaces(a, getFunctionalPrisma(), {
+      sport: Sport.RUNNING, leagueName: `Majors (men) ${RUN}`, suffix: RUN, field,
+      races: [{ externalId: 'harbour', name: `Harbour Marathon ${RUN}`, day: 0 }, { externalId: 'valley', name: `Valley Marathon ${RUN}`, day: 1 }, { externalId: 'late', name: `Late Marathon ${RUN}`, day: 2 }],
+    });
+    const women = await loadedRaces(a, getFunctionalPrisma(), { sport: Sport.RUNNING, leagueName: `Majors (women) ${RUN}`, suffix: RUN, field, races: [{ externalId: 'ridge', name: `Ridge Marathon ${RUN}`, day: 1 }] });
+    const majorsMen = { id: men.season.league.sportLeagueId };
+    const majorsWomen = { id: women.season.league.sportLeagueId };
+    // The contests' championship year: the one of the Season the races load into.
+    const SEASON = (await getFunctionalPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: men.season.league.seasonId }, select: { championshipYear: true } })).championshipYear;
+    for (const eventId of [...men.eventIds, ...women.eventIds]) created.sportEventIds.add(eventId);
+    const [harbourId, valleyId, lateId] = men.eventIds;
+    const [ridgeId] = women.eventIds;
+    const released = new Set<string>();
+    /** The loaded race, released by the root admin the first time it is asked for. */
+    const releasedRace = async (eventId: string) => {
+      if (!released.has(eventId)) await releaseRace(a, eventId);
+      released.add(eventId);
       return eventId;
     };
 
@@ -137,12 +108,9 @@ describe('SDK Functional: plan caps (#947)', () => {
     });
     expect(saved.response?.status).toBe(200);
     try {
-      const templateFor = async (sportLeagueId: string, templateKey: string) => expectDefined(expectDefined((await listContestConfigTemplates({
-        client: commissioner.client,
-        query: { sportLeagueId },
-      })).data).templates.find((template) => template.templateKey === templateKey)).id;
-      const menTemplate = await templateFor(majorsMen.id, 'wmm-men-tiered-top-10');
-      const womenTemplate = await templateFor(majorsWomen.id, 'wmm-women-tiered-top-10');
+      // Each series' tiered contest type, listing its races' slots.
+      const menTemplate = await contestTemplateFor(men.eventIds, ContestType.TIERED);
+      const womenTemplate = await contestTemplateFor(women.eventIds, ContestType.TIERED);
       const create = (name: string, eventId: string, templateId: string) => createContest({
         throwOnError: false,
         client: commissioner.client,
@@ -157,17 +125,17 @@ describe('SDK Functional: plan caps (#947)', () => {
       })).data));
 
       expect(await used()).toEqual({ championshipYear: SEASON, sportLeagueIds: [], overCapSportLeagueIds: [] });
-      const harbour = await releaseRace(majorsMen.id, 'Harbour Marathon', `${SEASON}-04-19T13:30:00.000Z`);
+      const harbour = await releasedRace(harbourId);
       expect((await create('Harbour Picks', harbour, menTemplate)).response?.status).toBe(201);
       // The year now uses Free's one: the women's majors would go over it, the men's never.
       expect(await used()).toEqual({ championshipYear: SEASON, sportLeagueIds: [majorsMen.id], overCapSportLeagueIds: [majorsWomen.id] });
 
-      const ridge = await releaseRace(majorsWomen.id, 'Ridge Marathon', `${SEASON}-05-03T13:30:00.000Z`);
+      const ridge = await releasedRace(ridgeId);
       const refused = await create('Ridge Picks', ridge, womenTemplate);
       expect(refused.response?.status).toBe(409);
       expect(refused.error?.error.code).toBe('PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
 
-      const valley = await releaseRace(majorsMen.id, 'Valley Marathon', `${SEASON}-10-11T13:30:00.000Z`);
+      const valley = await releasedRace(valleyId);
       expect((await create('Valley Picks', valley, menTemplate)).response?.status).toBe(201);
       expect(await used()).toEqual({ championshipYear: SEASON, sportLeagueIds: [majorsMen.id], overCapSportLeagueIds: [majorsWomen.id] });
       // The Plan page counts each open championship year, read from the contests, never the clock.
@@ -182,7 +150,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       // a contest is still made in it: a contest is never refused for its year (#2657).
       await ensureChampionshipYears(getFunctionalPrisma(), [SEASON]);
       await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: SEASON, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
-      const late = await releaseRace(majorsMen.id, 'Late Marathon', `${SEASON}-11-01T13:30:00.000Z`);
+      const late = await releasedRace(lateId);
       expect((await create('Late Picks', late, menTemplate)).response?.status).toBe(201);
       // The Plan page counts open years only, so it no longer counts the closed one.
       expect(LeaguePlanUsageResponseSchema.parse(expectDefined((await getLeaguePlanUsage({ client: commissioner.client, path: { id: league.id } })).data)).years).toEqual([]);
