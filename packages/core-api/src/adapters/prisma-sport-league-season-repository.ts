@@ -1051,19 +1051,24 @@ async function copyPlayInLinks(
   const [sourceSlots, targetSeats] = await Promise.all([
     tx.sportLeagueSeasonCompetitionSlot.findMany({
       where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, sportLeagueCompetitionSlotId: { in: [...new Set(links.map((link) => link.slotId))] } },
-      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true },
+      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, label: true },
     }),
     targetSeatIds.length === 0
       ? Promise.resolve([])
       : tx.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
         where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, definitionSeatId: { in: targetSeatIds } },
-        select: { id: true, definitionSeatId: true, sportLeagueSeasonCompetitionId: true },
+        select: { id: true, definitionSeatId: true, sportLeagueSeasonCompetitionId: true, seasonSlot: { select: { isTestData: true, label: true } } },
       }),
   ]);
+  // A test event's slots are one bracket of their own (#3693): a test play-in slot links only to the
+  // seats of its own event's test slots, by their shared label, and a real slot only to real seats.
+  const sameBracket = (source: { isTestData: boolean; label: string | null }, target: { isTestData: boolean; label: string | null }) => (
+    source.isTestData === target.isTestData && (!source.isTestData || source.label === target.label)
+  );
   const data = sourceSlots.flatMap((source) => links.filter((link) => link.slotId === source.sportLeagueCompetitionSlotId).flatMap((link) => {
     const toSeat = link.toDefinitionSeatId === null
       ? null
-      : targetSeats.find((seat) => seat.definitionSeatId === link.toDefinitionSeatId && seat.sportLeagueSeasonCompetitionId === source.sportLeagueSeasonCompetitionId);
+      : targetSeats.find((seat) => seat.definitionSeatId === link.toDefinitionSeatId && seat.sportLeagueSeasonCompetitionId === source.sportLeagueSeasonCompetitionId && sameBracket(source, seat.seasonSlot));
     // The main-round slot is not made yet: its seat's link is copied when it is.
     if (toSeat === undefined) return [];
     return [{

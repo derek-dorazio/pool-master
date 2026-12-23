@@ -180,3 +180,38 @@ describe('a new NBA Season slot copies the play-in links (10h.2h)', () => {
     }
   });
 });
+
+describe('a test event\'s play-in slot links its own main-round seats (#3693)', () => {
+  it('links a test play-in slot\'s winners to the seats of the test main-round slot of its own event, and leaves the Season\'s real play-in links on its real seats', async () => {
+    const prisma = getPrisma();
+    const sportLeagueSeasonId = await freshSeason(2094);
+    try {
+      const definitions = await prisma.sportLeagueCompetitionSlot.findMany({ where: { sportLeagueId: NBA, key: { in: ['PLAY_IN', 'ROUND_OF_16'] } }, select: { id: true, key: true } });
+      const definitionOf = (key: string) => definitions.find((definition) => definition.key === key)?.id ?? '';
+      const { sportLeagueProviderMappingId } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NBA, matchType: 'SEASON_PLACE', providerSeasonType: 'PLAY_IN' }, select: { sportLeagueProviderMappingId: true } });
+      const repository = new PrismaSportLeagueSeasonRepository(prisma);
+      await repository.linkNameMatchedSlots({
+        sportLeagueId: NBA,
+        sportLeagueSeasonId,
+        sportLeagueProviderMappingId,
+        links: [],
+        creates: ['PLAY_IN', 'ROUND_OF_16'].map((key) => ({ slotDefinitionId: definitionOf(key), code: `TEST:${sportLeagueSeasonId}:${key}` })),
+      });
+      const startsAt = new Date('2094-04-14T23:00:00.000Z');
+      // A test event's slots, made one at a time as its EVENTS document names them: the play-in first.
+      for (const key of ['PLAY_IN', 'ROUND_OF_16']) {
+        const made = await repository.createTestSlot({ sportLeagueId: NBA, sportLeagueSeasonId, slotDefinitionId: definitionOf(key), label: 'nba-playoffs-test-2094', startsAt, endsAt: null });
+        expect(made.outcome).toBe('CREATED');
+      }
+      const links = await prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
+        where: { seasonSlot: { sportLeagueSeasonId } },
+        select: { seasonSlot: { select: { isTestData: true } }, toSeat: { select: { isTestData: true } } },
+      });
+      const seatLinks = links.flatMap((link) => (link.toSeat === null ? [] : [[link.seasonSlot.isTestData, link.toSeat.isTestData] as const]));
+      expect(seatLinks.filter(([fromTest]) => fromTest)).toEqual([[true, true], [true, true], [true, true], [true, true]]);
+      expect(seatLinks.filter(([fromTest]) => !fromTest)).toEqual([[false, false], [false, false], [false, false], [false, false]]);
+    } finally {
+      await prisma.sportLeagueSeason.delete({ where: { id: sportLeagueSeasonId } });
+    }
+  });
+});
