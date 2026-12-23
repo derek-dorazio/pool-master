@@ -133,6 +133,24 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     expect(after).toEqual({ league: null, membership: null });
   });
 
+  it('reads a team afresh after taking the league\'s membership lock, seeing a change another request committed while this one waited', async () => {
+    const { league, user } = await seedLeague();
+    const squad = await seedSquad(league.id, user.id);
+    const squads = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
+
+    const names = await runWithReadMemo(() => asWriteRoute(async () => {
+      const before = await squads.findById(squad.id);
+      // Another request, on its own connection, renames the team before this one holds the lock.
+      await getPrisma().squad.update({ where: { id: squad.id }, data: { name: 'Renamed Meanwhile' } });
+      const remembered = await squads.findById(squad.id);
+      await memberships.lockLeague(league.id);
+      return [before?.name, remembered?.name, (await squads.findById(squad.id))?.name];
+    }));
+
+    expect(names).toEqual([squad.name, squad.name, 'Renamed Meanwhile']);
+  });
+
   it('reads a user and a team once per request (#1355)', async () => {
     const { league, user } = await seedLeague();
     const squad = await seedSquad(league.id, user.id);
