@@ -13,6 +13,7 @@ import {
   GameSideStatus,
   ParticipantStatus,
   MatchStatus,
+  SportStat,
   PeriodKind,
   ProviderSyncFindingAction,
   SeasonScheduleState,
@@ -53,6 +54,15 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     status: z.enum(GameSideStatus).nullable().describe('How the round ended; null while it is being played.'),
   }).describe('One competitor\'s round of stroke play.'),
   z.object({
+    fact: z.literal(AdminOverrideFact.RACE_RESULT),
+    status: z.enum(GameSideStatus).describe('How the runner\'s race ended.'),
+    position: z.number().int().min(1).nullable().describe('The runner\'s finishing place (1 the winner; a dead heat shares one); null for a runner that did not finish, or a finisher not yet placed.'),
+  }).describe('One runner\'s result in a race.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_PLAYER_STAT),
+    value: z.number().int().describe('The stat\'s value in the player\'s box score line (rushing yards can be below zero).'),
+  }).describe('One stat of a player\'s box score in a Game.'),
+  z.object({
     fact: z.literal(AdminOverrideFact.FIELD_ROW_RANKING),
     ranking: z.number().int().describe('The field row\'s ranking in its event (1 is best).'),
   }).describe('A field row\'s ranking.'),
@@ -68,6 +78,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.FIELD_ROW_STATUS),
     status: z.enum(SportEventParticipantStatus).describe('The field row\'s status in its event.'),
   }).describe('A field row\'s status.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.FIELD_ROW_PLACE),
+    position: z.number().int().min(1).describe('The field row\'s place in its event: 1 is best, and a tie shares a place.'),
+    displayPosition: z.string().describe('The place as shown: "3", or "T3" when shared.'),
+  }).describe('A field row\'s place in its event, as its feed states it.'),
   z.object({
     fact: z.literal(AdminOverrideFact.SEASON_SCHEDULE_STATE),
     scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while more is to be announced.'),
@@ -130,6 +145,14 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       gameId: z.uuid().describe('The Game whose side it is about.'),
       sideNumber: z.number().int().describe('Which side of the Game.'),
     }).describe('A fact of one side of a Game: its period scores.'),
+    // A player's stat before the Game's own branch too: its fields are a superset of the Game's.
+    z.object({
+      subject: z.literal(AdminOverrideSubject.GAME_PLAYER_STAT),
+      ...event,
+      gameId: z.uuid().describe('The Game whose box score it is in.'),
+      participantId: z.uuid().describe('The player (ParticipantDto id) whose stat it is.'),
+      stat: z.enum(SportStat).describe('Which stat of the player\'s box score line.'),
+    }).describe('One stat of a player\'s box score in a Game (#3284).'),
     z.object({
       subject: z.literal(AdminOverrideSubject.GAME),
       ...event,

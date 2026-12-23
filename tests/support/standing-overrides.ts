@@ -2,7 +2,7 @@
  * A root admin's standing override for tests that hand one to a writer or a screen read (#3281): a
  * fill of a Game's kickoff unless the test says otherwise.
  */
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SlotKind, type AdminOverrideFactAt, type AdminOverrideLocation, type AdminOverrideNamedLocation, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SlotKind, SportStat, type AdminOverrideFactAt, type AdminOverrideLocation, type AdminOverrideNamedLocation, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 
 /**
@@ -33,7 +33,7 @@ export function standingOverrideOn(gameId: string, overrides: OverrideFixture<St
 }
 
 /** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, Season season-1 of league-1, Season slot slot-1, participant participant-1, slot slot-1, valuation valuation-1, the event of league-1. */
-export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; sportLeagueId?: string; sportLeagueSeasonId?: string; participantId?: string; seasonSlotId?: string; valuationId?: string }
+export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; stat?: SportStat; sportEventParticipantId?: string; sportLeagueId?: string; sportLeagueSeasonId?: string; participantId?: string; seasonSlotId?: string; valuationId?: string }
 
 /** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, a Season, a participant, a field row's valuation in one slot, or the event itself. */
 export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): AdminOverrideFactAt {
@@ -46,11 +46,15 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
     case AdminOverrideFact.GAME_PERIOD_SCORES:
     case AdminOverrideFact.GAME_SIDE_SCORE:
     case AdminOverrideFact.STROKE_PLAY_ROUND:
+    case AdminOverrideFact.RACE_RESULT:
       return { fact, where: { subject: AdminOverrideSubject.GAME_SIDE, ...game, sideNumber: place.sideNumber ?? 1 } };
+    case AdminOverrideFact.GAME_PLAYER_STAT:
+      return { fact, where: { subject: AdminOverrideSubject.GAME_PLAYER_STAT, ...game, participantId: place.participantId ?? 'participant-1', stat: place.stat ?? SportStat.POINTS } };
     case AdminOverrideFact.FIELD_ROW_RANKING:
     case AdminOverrideFact.FIELD_ROW_SEED:
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
     case AdminOverrideFact.FIELD_ROW_STATUS:
+    case AdminOverrideFact.FIELD_ROW_PLACE:
       return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: place.sportLeagueId ?? 'league-1', sportLeagueSeasonId: place.sportLeagueSeasonId ?? 'season-1' } };
@@ -91,6 +95,7 @@ export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: 
       return { ...where, participantName: names.participantName ?? 'Pat Doe' };
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
     case AdminOverrideSubject.EVENT:

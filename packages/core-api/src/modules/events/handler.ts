@@ -17,6 +17,10 @@ import type {
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
   GolfRoundEntryResponse,
+  RaceResultEntryResponse,
+  EnterFieldRowPlaceRequest,
+  EnterFieldRowPlaceResponse,
+  FieldRowPlaceResponse,
   SportEventResponse,
   SportEventContestListResponse,
   SportEventRoundListResponse,
@@ -34,9 +38,10 @@ import type {
 import type {
   RaceResultPreviewResponse,
   RaceResultUploadRequest,
+  EnterRaceResultRequest,
 } from '@poolmaster/shared/dto/race-results.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
-import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto/game-box-score.dto';
+import type { GameBoxScoreRequest, GameBoxScoreResponse, PlayerGameStatsRequest, PlayerGameStatsResponse } from '@poolmaster/shared/dto/game-box-score.dto';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto/test-series-game.dto';
 import type {
   EnterGameKickoffRequest,
@@ -150,7 +155,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -317,6 +322,23 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { sportEventParticipantId, consequence: consequence === null ? null : toFieldRowStatusConsequenceDto(consequence) };
     },
 
+    /** What a field row's place entry offers now (#3284): its place, whether it may be entered, and the override that holds it. */
+    getEventParticipantPlace: async (
+      request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
+    ): Promise<FieldRowPlaceResponse> => {
+      const { eventId, sportEventParticipantId } = request.params;
+      return { sportEventParticipantId, ...(await placeEntries.offer(eventId, sportEventParticipantId)) };
+    },
+
+    /** A root admin enters a field row's place where the event's place is fed (#3284). */
+    enterEventParticipantPlace: async (
+      request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string }; Body: EnterFieldRowPlaceRequest }>,
+    ): Promise<EnterFieldRowPlaceResponse> => {
+      const { eventId, sportEventParticipantId } = request.params;
+      const { note, position, tied } = request.body;
+      return { sportEventParticipantId, ...(await placeEntries.enter(eventId, sportEventParticipantId, { position, tied }, { userId: rootAdminUserId(request), note })) };
+    },
+
     removeEventParticipant: async (
       request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
       reply: FastifyReply,
@@ -430,6 +452,14 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return services.testBoxScores.write({ sportLeagueId: event.sportLeagueId, sportEventId: eventId, sportEventRoundMatchGameId: gameId, body: request.body });
     },
 
+    enterGamePlayerStats: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string; participantId: string }; Body: PlayerGameStatsRequest }>,
+    ): Promise<PlayerGameStatsResponse> => {
+      const { eventId, gameId, participantId } = request.params;
+      const { entry, stats } = await services.boxScoreStatEntries.enter({ sportEventId: eventId, gameId, participantId }, request.body.stats, { userId: rootAdminUserId(request), note: request.body.note });
+      return { participantId, gameId, stats, entry: entry === null ? null : toSettledResultEntryDto(entry) };
+    },
+
     writeTestSeriesGame: async (
       request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; matchNumber: number; gameNumber: number }; Body: TestSeriesGameRequest }>,
     ): Promise<TestSeriesGameResponse> => {
@@ -444,6 +474,15 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
       const { note, ...patch } = request.body;
       const entry = await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
+      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
+    },
+
+    enterRaceResult: async (
+      request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; sportEventParticipantId: string }; Body: EnterRaceResultRequest }>,
+    ): Promise<RaceResultEntryResponse> => {
+      const { eventId, roundNumber, sportEventParticipantId } = request.params;
+      const { note, status, position } = request.body;
+      const entry = await raceResultEntries.enter(eventId, roundNumber, sportEventParticipantId, { status, position }, { userId: rootAdminUserId(request), note });
       return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
     },
 

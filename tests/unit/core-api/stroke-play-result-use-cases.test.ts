@@ -22,8 +22,9 @@ async function setup() {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const event = store.addEvent({ providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'golf-event-1' } });
-  // Its rounds are played in its one slot, of 18 holes a round.
-  store.slotPeriods.set(store.eventSlotOf(event.id).id, { unit: PeriodUnit.HOLE, count: 18 });
+  // Its rounds are played in its one slot, of 18 holes a round. The slot is a test slot: the
+  // test-data corrections below are a test event's, whose places are worked out from to par.
+  store.slotPeriods.set(store.eventSlotOf(event.id, { isTestData: true }).id, { unit: PeriodUnit.HOLE, count: 18 });
   await store.addRounds(event.id, [1, 2, 3, 4].map((roundNumber) => ({
     roundNumber,
     scheduledDate: new Date('2026-06-04T12:00:00.000Z'),
