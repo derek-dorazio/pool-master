@@ -1,5 +1,6 @@
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
-import { calledVia } from '../../support/in-memory-background-jobs';
+import { resultsVersionsSince } from '../results-version';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -34,7 +35,7 @@ import {
   endJobAnswer,
   integrationAdapters,
   integrationEventDerivations,
-  viaRootAdminWriteRoute, viaRootAdminRequest, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf } from '../helpers';
+  viaRootAdminWriteRoute, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';
@@ -285,6 +286,20 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await expect(findingsOf(override.id)).resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN }]);
     const same = await enter(norris.id, { status: GameSideStatus.DISQUALIFIED, position: null, note: 'Again.' });
     expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+  });
+
+  it('gives the race its new results version with a root admin\'s result, and none for a feed tick that leaves the corrected driver as entered (#3113)', async () => {
+    const { event, norris, tick, enter } = await syncedRace();
+    await tick(1, 2);
+    const moved = await resultsVersionsSince([event.id]);
+
+    expect((await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: 'A time penalty dropped him to second.' })).statusCode).toBe(200);
+    const [afterEntry] = await moved();
+    expect(afterEntry).toBeGreaterThan(0);
+    // The feed sends its own order again: the corrected driver stays as entered, and the other driver's place is as stored.
+    await tick(1, 2);
+
+    await expect(moved()).resolves.toEqual([afterEntry]);
   });
 
   it('closes a correction as FEED_AGREED once the feed sends the admin\'s result, and resolves its finding', async () => {
