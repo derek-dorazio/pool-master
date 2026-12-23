@@ -128,8 +128,10 @@ that day's 00:00 UTC. A day-only start is a missing time (#3097): the slot is fl
 `START_TIME_MISSING` two days before that day, locks at its lock profile's fallback time, and only
 its own status (under way or completed) starts it. A slot's `endsAt` comes the same way with its
 `endsAtPrecision` (#3570): a day-only end (a tournament's last day) is read as the end of that day
-in the sport league's time zone, never as 00:00 UTC. `EVENTS` and `FIELD` documents are shape
-version 3 since the end's precision was added (version 2 added the start's).
+in the sport league's time zone, never as 00:00 UTC. An event's own `end` is an object of `at` and
+`precision` the same way, left out where the provider states no end. `EVENTS` and `FIELD`
+documents are shape version 4 since the event's end took its precision (version 3 added the slot
+end's, version 2 the start's).
 
 `scheduleState` says whether `events` is the Season's whole schedule (#2644): `COMPLETE` when no
 event will be added, `INCOMPLETE` while more are to be announced. A cup over every slot of the
@@ -150,7 +152,7 @@ The field is optional, so the shape version stays 2.
 ```json
 {
   "kind": "EVENTS",
-  "shapeVersion": 3,
+  "shapeVersion": 4,
   "providerCode": "POOLMASTER",
   "providerLeagueCode": "example-league",
   "providerSeasonId": "example-season",
@@ -160,7 +162,7 @@ The field is optional, so the shape version stays 2.
       "externalId": "example-event-1",
       "name": "Example Event One",
       "startDate": "2027-03-04T17:00:00.000Z",
-      "endDate": "2027-03-07T23:00:00.000Z",
+      "end": { "at": "2027-03-07T23:00:00.000Z", "precision": "DATE_TIME" },
       "providerSlots": [
         {
           "place": {
@@ -186,7 +188,7 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
 ```json
 {
   "kind": "FIELD",
-  "shapeVersion": 3,
+  "shapeVersion": 4,
   "providerCode": "POOLMASTER",
   "providerLeagueCode": "example-league",
   "eventReadId": "example-event-1",
@@ -195,7 +197,7 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
     "externalId": "example-event-1",
     "name": "Example Event One",
     "startDate": "2027-03-04T17:00:00.000Z",
-    "endDate": "2027-03-07T23:00:00.000Z",
+    "end": { "at": "2027-03-07T23:00:00.000Z", "precision": "DATE_TIME" },
     "providerSlots": [
       {
         "place": {

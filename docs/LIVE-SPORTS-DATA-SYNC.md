@@ -837,12 +837,24 @@ with several, whose feed says none is theirs now, has no team stated. Every `pla
 paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
-  eligible for a field, and a team. A code the league has no position for is not one of its
-  positions, and is dropped without a finding. A code is mapped as the feed spells it: NCAA men's
-  basketball sends "Guard", "Forward/Center" and the like, each mapped to its league position (a
-  two-position code to the one it names first), and `roster-position-codes-reference-data.integration.ts`
-  holds each league's mappings to its recorded players response.
-- leaves off a player on a team whose feed sends no position, never guessing one, and raises
+  eligible for a field, and a team. Every code a feed sends has a mapping row (#3602), as the feed
+  spells it: one naming a position of the league, pickable or not (a cornerback is a position no
+  field picks, so its players are left off without a finding), or the feed's own spelling of no
+  position ("NA", "Not Available", "-"), read as a player with none. A spelling of none is a
+  `SportLeaguePositionProviderMapping` row whose `meaning` is STATES_NO_POSITION and which names no
+  position; migrations write those rows, and no screen shows them. NCAA men's basketball sends
+  "Guard", "Forward/Center" and the like, and MLB "Relief Pitcher", "Shortstop" and the like, each
+  mapped to its league position (a two-position code to the one it names first), and
+  `roster-position-codes-reference-data.integration.ts` holds every code each league's recorded
+  players response sends to a row.
+- leaves off a player whose code no row names, and raises `POSITION_UNMAPPED` (WARNING) on the
+  league, Provider and the code as sent, named by the first player the feed sent with it, one per
+  code (#3602). It is the unmapped-value family's, beside `CONFERENCE_UNMAPPED`, and a setup check.
+  The next roster sync that reads the whole roster and finds the code mapped, or no longer sent,
+  resolves it; a read that fails part way resolves nothing. For a provider that names our own
+  keys, the identity mapping action writes a row for every position, pickable or not, and
+  resolves the league's open ones.
+- leaves off a player on a team whose feed sends no position, or its spelling of none, never guessing one, and raises
   `ROSTER_PLAYER_POSITION_UNSTATED` (WARNING) on the league, Provider and the player's feed id,
   named as the feed names them, one per player. The next roster sync that gives them a position,
   or no longer lists them, resolves it (#2930).
@@ -1086,7 +1098,14 @@ posted start, so the same check watches the starts themselves, under the same ru
   next slot's start grace, a cup's crowning, the championship year's correction window, a slot in
   progress for an overdue load) reads it through `seasonSlotEndsBy`, the end of that day in the
   sport league's time zone. The in-progress read takes the day-only ends 10 to 38 hours old first
-  (`dayOnlySlotsEndedInBand`). API answers still send the stored end, as they send the stored start.
+  (`dayOnlySlotsEndedInBand`). An **event's** end carries its precision too (`endDatePrecision`):
+  its latest slot end with that end's precision (`eventDatesFromSlots`, by `latestStart`), or for a
+  slotless event the feed's own end (a PGA `end_date` is a day only; every other feed states a time),
+  and a status move's end is the moment it completed. Its correction window counts from
+  `sportEventEndsBy` (`eventTakesScores`, `eventSyncKindsOf`, the score publisher's window, the
+  completed FIELD events read), so a day-only end keeps the window open until it has passed the end
+  of that day in the league's zone. API answers still send the stored end, as they send the stored
+  start.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to

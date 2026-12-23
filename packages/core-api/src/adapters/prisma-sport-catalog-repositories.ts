@@ -89,7 +89,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode, SyncKindOffer
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, sportEventEndsBy, StartPrecision } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -284,7 +284,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer> {
     const [positionCode, playerPickTemplate] = await Promise.all([
       this.prisma.sportLeaguePositionProviderMapping.findFirst({
-        where: { sportLeagueId: id, sportLeagueProviderMapping: { providerLeagueId } },
+        where: { sportLeagueId: id, sportLeagueProviderMapping: { providerLeagueId }, meaning: PositionProviderCodeMeaning.NAMES_POSITION },
         select: { id: true },
       }),
       this.prisma.contestConfigTemplate.findFirst({
@@ -412,9 +412,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const row = await this.prisma.sportEvent.findUnique({
       where: { id },
       select: {
-        id: true, status: true, endDate: true,
+        id: true, status: true, endDate: true, endDatePrecision: true,
         slots: { select: { seasonSlot: { select: { definition: { select: { slotKind: true, matchFormat: true, competition: { select: { fieldSource: true } } } } } } } },
-        sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT } } } },
+        sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, timeZone: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT } } } },
       },
     });
     if (row === null) return null;
@@ -422,7 +422,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return {
       id: row.id,
       status: row.status,
-      endDate: row.endDate,
+      endsBy: sportEventEndsBy(row, sportLeague.timeZone),
       syncCorrectionHours: syncCorrectionHoursOf(sportLeague),
       sportLeagueId: sportLeague.id,
       sport: sportLeague.sport.sport,
@@ -439,7 +439,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const row = await this.prisma.sportEvent.findUnique({
       relationLoadStrategy: 'join',
       where: { id },
-      select: { status: true, endDate: true, providerMappings: SPORT_EVENT_INCLUDE.providerMappings, slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { slotKind: true, matchFormat: true } } } } } }, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } } },
+      select: { status: true, endDate: true, endDatePrecision: true, providerMappings: SPORT_EVENT_INCLUDE.providerMappings, slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { slotKind: true, matchFormat: true } } } } } }, sportLeagueSeason: { select: { sportLeague: { select: { timeZone: true, ...SYNC_PROVIDER_SELECT } } } } },
     });
     return row === null ? null : eventSyncStateOf(row);
   }
@@ -696,7 +696,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
           location: input.location ?? null,
           format: input.format ?? null,
           startDate: input.startDate,
-          endDate: input.endDate ?? null,
+          endDate: input.end?.at ?? null,
+          endDatePrecision: input.end?.precision ?? null,
           // A new event is a draft until it is released, whatever the column's default (#3160).
           status: SPORT_EVENT_INITIAL_STATUS,
           sportLeagueId: input.sportLeagueId,
@@ -767,7 +768,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...(updates.location !== undefined && { location: updates.location }),
         ...(updates.format !== undefined && { format: updates.format }),
         ...(updates.startDate !== undefined && { startDate: updates.startDate }),
-        ...(updates.endDate !== undefined && { endDate: updates.endDate }),
+        ...(updates.end !== undefined && { endDate: updates.end?.at ?? null, endDatePrecision: updates.end?.precision ?? null }),
         ...(updates.autoLifecycleEnabled !== undefined && { autoLifecycleEnabled: updates.autoLifecycleEnabled }),
       },
       include: SPORT_EVENT_INCLUDE,
@@ -789,7 +790,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
         where: { id: { in: [...ids] }, status: { in: [...move.from] } },
         data: {
           status: move.to,
-          ...(move.endDate && { endDate: move.endDate }),
+          // A status move's end is the moment it completes, a time of day (#3570).
+          ...(move.endDate && { endDate: move.endDate, endDatePrecision: StartPrecision.DATE_TIME }),
           ...(move.release && {
             releasedAt: move.release.releasedAt,
             autoReleaseCheckedAt: move.release.autoReleaseCheck?.checkedAt ?? null,
@@ -2101,7 +2103,7 @@ const SPORT_EVENT_INCLUDE = {
   sportLeagueSeason: {
     select: {
       championshipYear: true,
-      sportLeague: { select: { name: true, participantType: true, scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } },
+      sportLeague: { select: { name: true, participantType: true, scoringFamily: true, timeZone: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } },
     },
   },
   providerMappings: {
@@ -2118,7 +2120,7 @@ const SPORT_EVENT_INCLUDE = {
 } as const;
 
 /** The league a sync state is read from: its sync providers and correction window, the one row every sync-provider reader takes. */
-type SyncStateLeague = Parameters<typeof syncProviderCodeOf>[0];
+type SyncStateLeague = Parameters<typeof syncProviderCodeOf>[0] & { timeZone: string };
 
 /** A test event is no provider's to sync (#2338), whether or not its league is synced. */
 function isSyncedEvent(row: { slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean } }> }): boolean {
@@ -2129,6 +2131,7 @@ function isSyncedEvent(row: { slots: ReadonlyArray<{ seasonSlot: { isTestData: b
 function eventSyncStateOf(row: {
   status: SportEventStatus;
   endDate: Date | null;
+  endDatePrecision: StartPrecision | null;
   providerMappings: ReadonlyArray<{ externalId: string; provider: { code: ProviderCode; name: string } }>;
   slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean; definition: SportEventSyncState['slotDefinitions'][number] } }>;
   sportLeagueSeason: { sportLeague: SyncStateLeague };
@@ -2139,13 +2142,19 @@ function eventSyncStateOf(row: {
   const syncCorrectionHours = synced ? syncCorrectionHoursOf(sportLeague) : null;
   return {
     status: row.status,
-    endDate: row.endDate ?? undefined,
+    ...endOf(row, sportLeague.timeZone),
     providerMappings: row.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, providerName: mapping.provider.name, externalId: mapping.externalId })),
     ...(syncProviderCode !== null && { syncProviderCode }),
     kindSyncProviders: synced ? kindSyncProvidersOf(sportLeague) : [],
     ...(syncCorrectionHours !== null && { syncCorrectionHours }),
     slotDefinitions: row.slots.map(({ seasonSlot: { definition } }) => ({ slotKind: definition.slotKind, matchFormat: definition.matchFormat })),
   };
+}
+
+/** An event's end as the domain reads it (#3570): stored, its precision, and when it is over by; none with no end. */
+function endOf(row: { endDate: Date | null; endDatePrecision: StartPrecision | null }, timeZone: string): Pick<SportEvent, 'endDate' | 'endDatePrecision' | 'endsBy'> {
+  const endsBy = sportEventEndsBy(row, timeZone);
+  return row.endDate === null || row.endDatePrecision === null || endsBy === null ? {} : { endDate: row.endDate, endDatePrecision: row.endDatePrecision, endsBy };
 }
 
 function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_EVENT_INCLUDE }>): SportEvent {

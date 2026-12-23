@@ -6,7 +6,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, SeasonScheduleState, SeasonSlotStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, SeasonScheduleState, SeasonSlotStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, DAY_MS, DAY_ONLY_BAND_MS, sportEventEndsBy } from '@poolmaster/shared/domain';
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
@@ -196,12 +196,20 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: {
         ...NOT_TEST_EVENT,
         status: SportEventStatus.COMPLETED,
-        OR: input.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, endDate: { gte: league.endedSince } })),
+        // A timed end by its instant; a day-only end (#3570) by the widest its day's end can fall
+        // after its stored day in any zone, narrowed to the event's own zone below.
+        OR: input.leagues.flatMap((league) => [
+          { sportLeagueId: league.sportLeagueId, endDatePrecision: StartPrecision.DATE_TIME, endDate: { gte: league.endedSince } },
+          { sportLeagueId: league.sportLeagueId, endDatePrecision: StartPrecision.DATE, endDate: { gte: new Date(league.endedSince.getTime() - DAY_MS - DAY_ONLY_BAND_MS) } },
+        ]),
         roundSchedule: { some: { eventSlot: UNDECIDED_FIELD_ROUND_WHERE.eventSlot } },
       },
       select: {
         id: true,
         sportLeagueId: true,
+        endDate: true,
+        endDatePrecision: true,
+        sportLeague: { select: { timeZone: true } },
         roundSchedule: {
           where: UNDECIDED_FIELD_ROUND_WHERE,
           select: { roundNumber: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
@@ -210,7 +218,10 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       },
       orderBy: { id: 'asc' },
     });
-    return events.map((event) => ({
+    const endedSince = new Map(input.leagues.map((league) => [league.sportLeagueId, league.endedSince.getTime()]));
+    // Still taking corrections when it is over by (`sportEventEndsBy`) no earlier than its league's window opens.
+    const withinWindow = events.filter((event) => (sportEventEndsBy(event, event.sportLeague.timeZone)?.getTime() ?? -Infinity) >= (endedSince.get(event.sportLeagueId) ?? Infinity));
+    return withinWindow.map((event) => ({
       sportLeagueId: event.sportLeagueId,
       sportEventId: event.id,
       undecidedRounds: event.roundSchedule

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   LeaguePhase, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
-import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -200,7 +200,7 @@ describe('loadProviderDocument (#3282)', () => {
     const answer = res.json<ProviderDocumentLoadResponse>();
     expect(answer).toEqual({ providerDocumentId: expect.any(String), syncsQueued: 1, gamesNotHeld: [] });
     expect(await documentsOf(providerLeague.id)).toEqual([expect.objectContaining({
-      id: answer.providerDocumentId, syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID, eventReadId: null, shapeVersion: 3, document, loadedByUserId: admin.user.id,
+      id: answer.providerDocumentId, syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID, eventReadId: null, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, document, loadedByUserId: admin.user.id,
     })]);
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportLeagueId: league.sportLeagueId }, select: { type: true } });
     expect(jobs).toEqual([{ type: 'SYNC_LEAGUE_EVENTS' }]);

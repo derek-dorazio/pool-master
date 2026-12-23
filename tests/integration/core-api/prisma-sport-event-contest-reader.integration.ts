@@ -18,7 +18,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 async function event(name: string, startDate: Date) {
-  return getPrisma().sportEvent.create({ data: { ...(await freshEventEdition(getPrisma())), name: `${name} ${randomUUID().slice(0, 6)}`, ...expectDefined(eventDatesFromSlots([{ startsAt: startDate, endsAt: null }])) }, select: { id: true } });
+  return getPrisma().sportEvent.create({ data: { ...(await freshEventEdition(getPrisma())), name: `${name} ${randomUUID().slice(0, 6)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt: startDate, endsAt: null, endsAtPrecision: null }])).startDate }, select: { id: true } });
 }
 
 describe('PrismaSportEventContestReader.findContests', () => {

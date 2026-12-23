@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ProviderEventIdKind, Sport } from '../../../../packages/shared/domain';
+import { ProviderEventIdKind, Sport, StartPrecision } from '../../../../packages/shared/domain';
 import { weekEventDetail } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/week-event-detail';
 import type { ProviderScheduledGame } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { timed } from '../../../support/timed-starts';
@@ -20,7 +20,7 @@ describe('weekEventDetail', () => {
 
     const detail = weekEventDetail({ providerSeasonId: '2025', sport: Sport.BASKETBALL, participants: [], games });
 
-    expect(detail).toMatchObject({ externalId: '2025', idKind: ProviderEventIdKind.SEASON_SLATE, startDate: MONDAY, endDate: FRIDAY, providerSlots: [], games });
+    expect(detail).toMatchObject({ externalId: '2025', idKind: ProviderEventIdKind.SEASON_SLATE, startDate: MONDAY, end: { at: FRIDAY, precision: StartPrecision.DATE_TIME }, providerSlots: [], games });
   });
 
   it('reads nothing for a week whose only game has no start yet, since it has no dates to stand on', () => {
