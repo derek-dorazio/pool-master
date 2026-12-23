@@ -1,27 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { SquadStatus } from '@poolmaster/shared/domain';
-import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listEventParticipants, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
-import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { acceptInvitation, autoAssignEventSlotPrices, autoAssignEventSlotTiers, clearSquaresBox, createContest, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getEvent, getSelectionState, listEventParticipants, openContest, releaseEvent, removeEventParticipant, replaceEventSlotTiers, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEvent, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
   buildRegisteredUser,
   contestTemplateFor,
-  createTestEvent,
   promoteToRootAdmin,
   type RegisteredUserContext,
   seedContestFixture,
 } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { RACE_DRIVERS, loadedRaces, releaseRace } from './loaded-race';
-import { deleteTestDataLeagues } from '../support/test-data-league';
-import { deleteRunParticipants } from './season-seats';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { standardPricingFor } from './standard-pricing';
+import { tierSetSlotPath } from './tier-set-slot';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { entrySlotPath } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
-import type { TestRoundSlot } from '../support/event-edition';
-import { createMatchRow } from '../support/match-rows';
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { insertTestSportLeague } from '../support/test-sport-league';
 
 // What a team may do with its entries, and what the pick rooms refuse (#2685). Every owner of a
 // team acts on the team's entries, whoever made them: a co-owner picks, submits and renames an
@@ -31,40 +28,13 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 // nobody holds, a squares draw before the contest opens, and a seat no play-in feeds.
 
 const RUN = `entry-refusals-${Date.now()}`;
-const YEAR = 2099;
 
-const created = {
-  /** The races loaded as test data documents: their leagues take them away (`deleteTestDataLeagues`). */
-  loadedEventIds: new Set<string>(),
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  await unlinkContestsFromSportEvents(db, [...created.loadedEventIds]);
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await deleteRunParticipants(db, [...created.participantIds], { unfieldedOnly: false });
-  }
-  if (created.sportLeagueIds.size) {
-    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
-  }
-}
+/** The events loaded as test data documents: their leagues take them away (`deleteTestDataLeagues`). */
+const loadedEventIds = new Set<string>();
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  await unlinkContestsFromSportEvents(getFunctionalPrisma(), [...loadedEventIds]);
   await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
@@ -87,35 +57,23 @@ async function openedContest(commissioner: Client, leagueId: string, body: Creat
 }
 
 /**
- * A test event made through the API and then marked released in the database, standing in for an
- * event a root admin released, with `participantIds` as its field.
+ * A loaded head-to-head event released as a root admin releases one: its lifecycle held, set to two
+ * tiers for its two teams, one team a tier, and priced by the Standard profile.
  */
-async function markedReleased(client: Client, event: { sportLeagueId: string; name: string; startDate: string; participantIds: readonly string[]; roundSlots?: TestRoundSlot[]; rounds?: number }): Promise<string> {
-  const made = await createTestEvent({
-    client,
-    body: { sportLeagueId: event.sportLeagueId, championshipYear: YEAR, name: `${event.name} ${RUN}`, startDate: event.startDate, autoLifecycleEnabled: false, ...(event.roundSlots && { roundSlots: event.roundSlots }), ...(event.rounds !== undefined && { rounds: event.rounds }) },
-  });
-  const eventId = expectDefined(made.data, `event ${event.name}`).event.id;
-  created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.participantIds] } })).data.added).toBe(event.participantIds.length);
-  await getFunctionalPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.SCHEDULED } });
-  return eventId;
+async function releaseGameEvent(client: Client, eventId: string): Promise<void> {
+  expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+  const slotPath = await tierSetSlotPath(client, eventId);
+  expect((await replaceEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tiers: [1, 2].map((n) => ({ tierKey: `tier-${String(n)}`, tierNumber: n })) } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: await standardPricingFor(client) })).response?.status).toBe(200);
+  await releaseEvent({ client, path: { eventId } });
+  expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe(SportEventStatus.SCHEDULED);
 }
 
-/** One game between the event's first two field rows, in its first round, as the events sync writes it. */
-async function oneGame(sportEventId: string, kickoff: string): Promise<{ matchId: string; gameId: string; teamRowIds: [string, string] }> {
-  const db = getFunctionalPrisma();
-  const [field, round] = await Promise.all([
-    db.sportEventParticipant.findMany({ where: { sportEventId }, orderBy: { id: 'asc' }, take: 2, select: { id: true } }),
-    db.sportEventRound.findFirstOrThrow({ where: { sportEventId }, select: { id: true, sportEventSlotId: true } }),
-  ]);
-  const teamRowIds: [string, string] = [expectDefined(field[0]).id, expectDefined(field[1]).id];
-  const match = await createMatchRow(db, {
-    sportEventId, sportEventRoundId: round.id, sportEventSlotId: expectDefined(round.sportEventSlotId), matchNumber: 1,
-    teams: teamRowIds, isNeutralSite: false, scheduledDate: new Date(kickoff),
-  });
-  const game = await db.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
-  return { matchId: match.id, gameId: game.id, teamRowIds };
+/** The event's one game, as the events sync wrote it from its documents. */
+async function onlyGame(sportEventId: string): Promise<{ matchId: string; gameId: string }> {
+  const game = await getFunctionalPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { match: { sportEventId } }, select: { id: true, sportEventRoundMatchId: true } });
+  return { matchId: game.sportEventRoundMatchId, gameId: game.id };
 }
 
 describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', () => {
@@ -153,7 +111,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const lateRow = expectDefined(expectDefined((await listEventParticipants({ client: a, path: { eventId: races.unpriced } })).data).participants
       .find((row) => row.participant.name === `Late ${RUN}`), 'the late entrant');
     lateEntrantId = lateRow.participant.id;
-    for (const id of Object.values(races)) created.loadedEventIds.add(id);
+    for (const id of Object.values(races)) loadedEventIds.add(id);
 
     const built = await buildLeagueWithCommissioner({ displayName: 'Room Chief', leagueName: `Room Row ${RUN}` });
     commissioner = built.commissioner.client;
@@ -275,22 +233,20 @@ describe('SDK Functional: the game rooms\' refusals', () => {
     await promoteToRootAdmin(admin);
     const a = admin.client;
     const db = getFunctionalPrisma();
-    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.FOOTBALL, name: `Game Room Football ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of ['Owls', 'Hawks']) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
-      const id = expectDefined(participant.data, team).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const title = await markedReleased(a, {
-      sportLeagueId, name: 'Title Game', startDate: '2099-02-07T23:30:00.000Z', participantIds: teamIds,
-      roundSlots: [{ slotKind: SlotKind.FINAL, squaresEligible: true, periods: { unit: PeriodUnit.QUARTER, count: 4 } }],
-    });
-    const week = await markedReleased(a, { sportLeagueId, name: 'Week 1', startDate: '2099-09-10T17:00:00.000Z', rounds: 1, participantIds: teamIds });
-    const titleGame = await oneGame(title, '2099-02-07T23:30:00.000Z');
-    const weekGame = await oneGame(week, '2099-09-10T17:00:00.000Z');
+    // The title game and a week load as test data documents into a football league of the test's own (#3290).
+    const football = await testDataLeague(db, { sport: Sport.FOOTBALL, name: `Game Room Football ${RUN}` });
+    const { key: finalKey } = await unmappedSlotFor(db, { sportLeagueId: football.sportLeagueId, seasonIds: [football.seasonId], slotKind: 'FINAL', squaresEligible: true, periods: { unit: PeriodUnit.QUARTER, count: 4 } });
+    const { key: weekKey } = await unmappedSlotFor(db, { sportLeagueId: football.sportLeagueId, seasonIds: [football.seasonId] });
+    const calendar = testDataCalendar();
+    const teams = ['Owls', 'Hawks'];
+    const titleGame = weekOfGames({ externalId: 'title-game', name: `Title Game ${RUN}`, slotKey: finalKey, teams, kickoffs: [calendar.at(0, 23)] });
+    const weekOne = weekOfGames({ externalId: 'week-1', name: `Week 1 ${RUN}`, slotKey: weekKey, teams, kickoffs: [calendar.at(1, 17)] });
+    await headToHeadSeason(football, calendar, { teams: teams.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [titleGame, weekOne] }).load(a);
+    const [title, week] = [await loadedEventId(a, football, titleGame.externalId), await loadedEventId(a, football, weekOne.externalId)];
+    loadedEventIds.add(title);
+    loadedEventIds.add(week);
+    for (const eventId of [title, week]) await releaseGameEvent(a, eventId);
+    const [titleGameRow, weekGame] = [await onlyGame(title), await onlyGame(week)];
     const [squaresTemplate, pickEmTemplate] = [await contestTemplateFor([title], ContestType.SQUARES), await contestTemplateFor([week], ContestType.PICK_EM)];
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Game Room Chief', leagueName: `Game Room ${RUN}` });
@@ -300,7 +256,7 @@ describe('SDK Functional: the game rooms\' refusals', () => {
     const squaresDraft = await createContest({
       throwOnError: false,
       client: c, path: { id: league.id },
-      body: { name: `Squares ${RUN}`, sportEventIds: [title], contestType: ContestType.SQUARES, templateId: squaresTemplate, sportEventRoundMatchGameId: titleGame.gameId },
+      body: { name: `Squares ${RUN}`, sportEventIds: [title], contestType: ContestType.SQUARES, templateId: squaresTemplate, sportEventRoundMatchGameId: titleGameRow.gameId },
     });
     const squaresId = expectDefined(squaresDraft.data, `squares: ${JSON.stringify(squaresDraft.error)}`).contest.id;
     expectFunctionalError(await drawSquaresNumbers({ throwOnError: false, client: c, path: { contestId: squaresId } }), { status: 409, code: 'SQUARES_DRAW_CLOSED' });
