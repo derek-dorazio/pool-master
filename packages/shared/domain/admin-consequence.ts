@@ -174,6 +174,15 @@ export type AdminOverrideRemovalConsequence =
     action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
     removal: typeof AdminOverrideRemoval.FEEDS_NEXT_WRITE;
     automaticResettle: AutomaticResettle | null;
+  }
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    removal: typeof AdminOverrideRemoval.WRITES_UNSTATED_VALUE;
+    /** The fact's unstated value, written now: what the row holds while no feed and no admin has said otherwise (#3510). */
+    valueBecomes: AdminOverrideStoredValue;
+    /** Whether the feed's sync of the event is queued too, as the event can still be synced. */
+    syncQueued: boolean;
+    automaticResettle: AutomaticResettle | null;
   };
 
 /**

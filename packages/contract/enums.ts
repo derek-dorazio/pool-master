@@ -4445,6 +4445,11 @@ export const AdminOverrideRemoval = {
    * feed value: the value stays until the feed's next write of the fact, by a sync selected for the league.
    */
   FEEDS_NEXT_WRITE: 'FEEDS_NEXT_WRITE',
+  /**
+   * A correction holding out no feed value, of a fact whose row is never empty (#3510): the fact's
+   * unstated value is written now, and the feed's sync of the event queued where it would still run.
+   */
+  WRITES_UNSTATED_VALUE: 'WRITES_UNSTATED_VALUE',
 } as const;
 export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
 /** The order the values are declared in. */
@@ -4453,4 +4458,5 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
   [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
+  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 4,
 });

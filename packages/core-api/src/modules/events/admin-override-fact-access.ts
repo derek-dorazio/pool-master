@@ -9,7 +9,7 @@
  * Built once, in the composition root.
  */
 import type { ParticipantRepository, SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type Participant, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type Participant, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
@@ -218,6 +218,8 @@ function participantAccess<Value>(deps: AdminOverrideFactAccessDeps, valueOf: (p
         },
       },
       write: async (override, value, source, at) => { await deps.participantFacts.writeFacts(override.where.participantId, columnsOf(override, value), source, at); },
+      // A participant's correction goes back by the feed's next write, never by an unstated value.
+      unstatedValue: null,
     },
   };
 }
@@ -272,6 +274,8 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         write: async ({ where }, periods, source) => {
           await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods, source);
         },
+        // A side's period scores can be empty: a removal leaves them to the feed's sync.
+        unstatedValue: null,
       },
     },
     [AdminOverrideFact.GAME_SIDE_SCORE]: {
@@ -288,6 +292,8 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         write: async ({ where }, final, source) => {
           await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);
         },
+        // A side's final score can be empty: a removal leaves it to the feed's sync.
+        unstatedValue: null,
       },
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumberAccess(deps, 'ranking'),
@@ -301,16 +307,18 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         return { value: found?.row.status ?? null, settledSlot: () => Promise.resolve(null) };
       },
       write: async ({ id, where }, status, source, at) => {
-        // A row always has a status: a correction's removal waits on the field sync, and nothing clears it.
+        // A row always has a status: a correction's removal writes one back, and nothing clears it.
         if (status === null) throw new Error(`Admin override ${id} of a field row's status was asked to clear it.`);
         await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
       },
-      // A removed correction brings the feed's status back with the event's field sync, or as the status the correction held out.
+      // A removed correction brings the feed's status back with the event's field sync, or as the status the correction held out;
+      // holding none, it writes the unstated status back (#3510), as a feed that states no status never will.
       feed: {
         returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.FIELD], sportEventIdOf: ({ where }) => where.sportEventId },
         write: async ({ where }, status, source, at) => {
           await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
         },
+        unstatedValue: SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
       },
     },
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: {

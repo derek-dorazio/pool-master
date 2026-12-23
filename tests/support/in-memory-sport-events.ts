@@ -856,6 +856,7 @@ export class InMemorySportEvents {
         return { timeZone: league?.timeZone ?? 'UTC', slots };
       },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
+      coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
       // active league whose selected mapping names the provider, but a test event.

@@ -107,7 +107,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
     expect(memberMove.statusCode).toBe(403);
   });
 
-  it('reads a row\'s moves in 4 statements whatever the number of moves offered', async () => {
+  it('reads a row\'s moves in 5 statements whatever the number of moves offered, whether a move needs a note one of them', async () => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Field Row Scaling Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
@@ -123,7 +123,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
         expect(moves.every((each) => each.rebuildsBoards.contests === 1)).toBe(true);
         return moves.length;
       },
-      statements: 4,
+      statements: 5,
     });
   });
 });

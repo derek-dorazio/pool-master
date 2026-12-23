@@ -98,15 +98,19 @@ describe('a write route holds its signed-in actor\'s account first', () => {
     expect(statusAndCode(answers[0])).toBe('200');
   });
 
-  it('lets an inactive root admin delete itself while another root admin deletes it, with no deadlock: the other admin\'s delete, first to the root admins\' rows, answers 200 and the self-delete behind it 401 AUTH_ACCESS_TOKEN_INVALID', async () => {
+  // Which of two deletes waiting on the same row goes first is Postgres's to pick, so each order is
+  // set up by holding the leaving admin's account row: the delete that reaches it first holds the
+  // active root admins' rows, and the other waits behind those.
+  it('lets an inactive root admin delete itself behind another root admin\'s delete of it, with no deadlock: the admin\'s delete answers 200 and the self-delete 401 AUTH_ACCESS_TOKEN_INVALID', async () => {
     const admin = await createTestUser({ displayName: 'Deleting Admin', isRootAdmin: true });
     const leaving = await createTestUser({ displayName: 'Leaving Admin', isRootAdmin: true });
     await getPrisma().user.update({ where: { id: leaving.user.id }, data: { status: 'INACTIVE' } });
-    // Both deletes wait on the active root admins' rows, the other admin's first.
-    const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "users" WHERE id = ${admin.user.id}::uuid FOR NO KEY UPDATE`);
+    const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "users" WHERE id = ${leaving.user.id}::uuid FOR UPDATE`);
     const pid = await holder.ready;
+    // The admin's delete takes the root admins' rows, then waits on the account.
     const byAdmin = getApp().inject({ method: 'DELETE', url: `/api/v1/users/${leaving.user.id}`, headers: admin.headers, payload: { email: leaving.user.email } });
     await waitUntilBlockedBy(getPrisma(), pid);
+    // The self-delete waits on the root admins' rows, behind the admin's delete.
     const bySelf = deleteOwnAccount(leaving);
     await waitUntilBlockedThrough(getPrisma(), pid, 2);
     await holder.release();
@@ -114,6 +118,26 @@ describe('a write route holds its signed-in actor\'s account first', () => {
     const answers = await Promise.all([byAdmin, bySelf]);
 
     expect(answers.map(statusAndCode)).toEqual(['200', '401 AUTH_ACCESS_TOKEN_INVALID']);
+    await expect(getPrisma().user.count({ where: { id: leaving.user.id } })).resolves.toBe(0);
+  });
+
+  it('lets a root admin delete an inactive root admin behind that admin\'s own delete, with no deadlock: the self-delete answers 200 and the admin\'s delete 404 USER_NOT_FOUND, not that its status changed', async () => {
+    const admin = await createTestUser({ displayName: 'Deleting Admin', isRootAdmin: true });
+    const leaving = await createTestUser({ displayName: 'Leaving Admin', isRootAdmin: true });
+    await getPrisma().user.update({ where: { id: leaving.user.id }, data: { status: 'INACTIVE' } });
+    const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "users" WHERE id = ${leaving.user.id}::uuid FOR UPDATE`);
+    const pid = await holder.ready;
+    // The self-delete takes the root admins' rows, then waits on its own account.
+    const bySelf = deleteOwnAccount(leaving);
+    await waitUntilBlockedBy(getPrisma(), pid);
+    // The admin's delete waits on the root admins' rows, behind the self-delete.
+    const byAdmin = getApp().inject({ method: 'DELETE', url: `/api/v1/users/${leaving.user.id}`, headers: admin.headers, payload: { email: leaving.user.email } });
+    await waitUntilBlockedThrough(getPrisma(), pid, 2);
+    await holder.release();
+
+    const answers = await Promise.all([bySelf, byAdmin]);
+
+    expect(answers.map(statusAndCode)).toEqual(['200', '404 USER_NOT_FOUND']);
     await expect(getPrisma().user.count({ where: { id: leaving.user.id } })).resolves.toBe(0);
   });
 
