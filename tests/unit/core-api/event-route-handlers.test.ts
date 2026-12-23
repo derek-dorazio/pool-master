@@ -168,7 +168,7 @@ function fakes() {
       addParticipants: fn({ added: 1, skipped: 0, total: 89 }),
       listFieldCandidates: fn([buildParticipant({ id: 'p-candidate' })]),
       updateParticipants: fn([fieldRow]),
-      statusMoves: fn<FieldRowStatusConsequence[]>([WITHDRAW_CONSEQUENCE]),
+      statusMoves: fn<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }>({ noteRequired: true, moves: [WITHDRAW_CONSEQUENCE] }),
       setStatus: fn<FieldRowStatusConsequence | null>(WITHDRAW_CONSEQUENCE),
       removeParticipant: fn(undefined),
     },
@@ -742,7 +742,7 @@ describe('a field row\'s status set by hand', () => {
     services.field.setStatus.mockResolvedValueOnce(null);
     await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: null } }));
 
-    await expect(callHandler(handlers.listEventParticipantStatusMoves, stubRequest({ params: rowParams }))).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', moves: [WITHDRAW_CONSEQUENCE] } }));
+    await expect(callHandler(handlers.listEventParticipantStatusMoves, stubRequest({ params: rowParams }))).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', noteRequired: true, moves: [WITHDRAW_CONSEQUENCE] } }));
     expect(services.field.statusMoves).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
   });
 });
