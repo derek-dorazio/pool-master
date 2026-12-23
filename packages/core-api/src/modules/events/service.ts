@@ -1155,18 +1155,22 @@ export class SportEventService {
     const now = this.now();
     const listedById = new Map<string, number>();
     for (const { externalId } of listed) listedById.set(externalId, (listedById.get(externalId) ?? 0) + 1);
-    const roundCounts = listed.flatMap(({ event, externalId, providerEvent }) => {
-      // The count is its one event's: a provider event split into several states none of theirs.
-      const stated = providerEvent.sessions === undefined && listedById.get(externalId) === 1 ? providerEvent.rounds : undefined;
-      if (stated === undefined) return [];
+    const roundsDecidedFor = (event: SportEvent, stated: number) => {
       const formats = new Map(event.slotDefinitions.map((definition) => [definition.id, definition.matchFormat]));
       const slots = (slotsByEvent.get(event.id) ?? []).flatMap((slot) => {
         const matchFormat = formats.get(slot.slotDefinitionId);
         return matchFormat === undefined ? [] : [{ seasonSlotId: slot.id, startsAt: slot.startsAt, matchFormat }];
       });
-      return [{ event, externalId, decided: statedRoundCountOf({ roundCount: event.roundCount, startDate: event.startDate, status: event.status, slots }, stated, now), stated, held: event.roundCount }];
+      return statedRoundCountOf({ roundCount: event.roundCount, startDate: event.startDate, status: event.status, slots }, stated, now);
+    };
+    const roundCounts = listed.flatMap(({ event, externalId, providerEvent }) => {
+      // The count is its one event's: a provider event split into several states none of theirs.
+      const stated = providerEvent.sessions === undefined && listedById.get(externalId) === 1 ? providerEvent.rounds : undefined;
+      if (stated === undefined) return [];
+      return [{ event, externalId, decided: roundsDecidedFor(event, stated), stated, held: event.roundCount }];
     });
-    const additions = roundCounts.flatMap(({ event, decided }) => (decided.kind === 'ADD' ? [{ sportEventId: event.id, rounds: decided.rounds }] : []));
+    const toAdd = roundCounts.filter(({ decided }) => decided.kind === 'ADD');
+    const gone = new Set<string>();
     // The listed events a root admin's name or venue stands on, read once: each is decided under its
     // lock even where the feed changed nothing, so a feed that now agrees closes the override.
     const overridden = new Set((await this.deps.overrides.standingOverridesOf(listed.flatMap(({ event }) => EVENT_OWN_FACTS.map((fact) => ({ fact, subjectId: event.id })))))
@@ -1175,8 +1179,24 @@ export class SportEventService {
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
     // Every event the loop writes, locked at once in id order (architecture-rules §5), after the
     // Season the caller locked: a unit never holds one event while it waits for another.
-    const lockedIds = [...new Set([...pending.map(({ event }) => event.id), ...additions.map(({ sportEventId }) => sportEventId)])];
+    const lockedIds = [...new Set([...pending.map(({ event }) => event.id), ...toAdd.map(({ event }) => event.id)])];
     if (lockedIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, lockedIds);
+    // Rounds are added only as decided again under the event's lock: a release, a start moved or
+    // rounds written since the read above are seen, as the pending updates read theirs again.
+    if (toAdd.length > 0) {
+      const lockedNow = new Map((await this.deps.sportEvents.findByIds(toAdd.map(({ event }) => event.id))).map((event) => [event.id, event]));
+      for (const row of toAdd) {
+        const current = lockedNow.get(row.event.id);
+        // An event gone by the time its lock is held takes no rounds, and is not reported.
+        if (current === undefined) {
+          gone.add(row.event.id);
+          continue;
+        }
+        row.decided = roundsDecidedFor(current, row.stated);
+        row.held = current.roundCount;
+      }
+    }
+    const additions = toAdd.flatMap(({ event, decided }) => (decided.kind === 'ADD' && !gone.has(event.id) ? [{ sportEventId: event.id, rounds: decided.rounds }] : []));
     // The added rounds and what they move (their locks) in one unit (#3111).
     if (additions.length > 0) {
       await this.deps.derivations.writeAndDerive(async () => {
@@ -1226,7 +1246,7 @@ export class SportEventService {
       changes,
       unchanged,
       settledStartEventIds,
-      roundCounts: roundCounts.map(({ event, externalId, decided, stated, held }) => ({
+      roundCounts: roundCounts.filter(({ event }) => !gone.has(event.id)).map(({ event, externalId, decided, stated, held }) => ({
         sportEventId: event.id, externalId, name: event.name, outcome: decided.kind === 'ADD' ? 'ADDED' as const : decided.kind, stated, held,
       })),
     };

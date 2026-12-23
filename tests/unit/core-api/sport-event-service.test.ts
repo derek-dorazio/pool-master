@@ -1265,6 +1265,21 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       expect(await roundsOf(store, eventId)).toHaveLength(4);
     });
 
+    it('decides again under the event\'s lock, so an event that started between the read and the lock takes no round and is called a mismatch', async () => {
+      const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
+      onItsSlot(store, sportLeague, eventId);
+      // The event starts while the sync waits for its lock.
+      const lockEach = jest.spyOn(UNCONTENDED_SCOPE_LOCKS.scopeLocks, 'lockEach').mockImplementationOnce(async () => {
+        await moveEventStatus(store.sportEventRepo(), eventId, SportEventStatus.IN_PROGRESS);
+      });
+
+      const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(5)] });
+      lockEach.mockRestore();
+
+      expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'MISMATCH', stated: 5, held: 4 })]);
+      expect(await roundsOf(store, eventId)).toHaveLength(4);
+    });
+
     it('adds no round to an event that has started, calling the larger count a mismatch', async () => {
       const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.IN_PROGRESS);
       onItsSlot(store, sportLeague, eventId);
