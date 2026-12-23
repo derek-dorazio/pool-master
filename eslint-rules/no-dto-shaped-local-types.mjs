@@ -13,8 +13,8 @@
  * values under the DTO's names (a form's text for each setting) maps the DTO's keys
  * (`{ [K in keyof Pick<Dto, …>]: string }`), so a renamed field fails to compile. There is no list
  * of excused files and no marker: every finding is fixed.
- * The generated file is read once per lint process; a checkout without it reports nothing, since
- * `api:check` owns that failure.
+ * The generated file is read once per lint process; a checkout without it reports nothing. The
+ * lint scripts build it first (`npm run api:refresh`), so that is only a bare `eslint` run.
  *
  * Rule: rules/domain-model-conventions-rules.md §17 *The web app holds no domain values*
  * Why lint until #3162: once the web depends on the contract package alone (move D), the shapes it
@@ -42,7 +42,7 @@ export function generatedShapes(cwd) {
       if (fields.size >= MIN_FIELDS) shapes.push({ name, fields });
     }
   } catch {
-    // No generated file in this checkout; api:check owns that failure.
+    // No generated file in this checkout: the lint scripts build it first (api:refresh).
   }
   cache = shapes;
   return shapes;

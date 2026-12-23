@@ -670,7 +670,7 @@ describe('game scores from a provider', () => {
     expect(byNewId.map((each) => [each.game.id, each.externalId])).toEqual([[gameOne.id, 'g1-new']]);
   });
 
-  it('marks a match postponed, its live score taken off, when the provider postpones its game, and writes a batch of live scores in one statement each', async () => {
+  it('marks a match postponed, its live score taken off, when the provider postpones its game, and writes a batch of live scores in one statement each, with one more for each Game whose play starts (#3558)', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const live = (gameId: string, home: string, away: string, homeScore: number, awayScore: number) => ({
       providerGameId: gameId, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.IN_PROGRESS, homeScore, awayScore,
@@ -726,8 +726,9 @@ describe('game scores from a provider', () => {
       ['SELECT sports', 2],
       // Each side's own score in its Game (#2046), one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
-      // Each game's own status on its Game (#2007), one row each, as for its match.
-      ['UPDATE sport_event_round_match_games', 2],
+      // Each game's own status on its Game (#2007), one row each, as for its match, and for each Game
+      // going live the play start it takes then (#3558): two each, only on the move that starts play.
+      ['UPDATE sport_event_round_match_games', 4],
       // The matches going live, in one statement for the status they share (#2831).
       ['UPDATE sport_event_round_matches', 1],
     ]);

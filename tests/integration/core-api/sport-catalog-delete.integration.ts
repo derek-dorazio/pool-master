@@ -102,7 +102,7 @@ function remove(url: string, admin: TestUserResult) {
 }
 
 describe('deleting a sport league or a participant costs fixed statements (#1400)', () => {
-  it(`DELETE a sport league: the same 16 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a sport league: the same 17 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await tourWithEmptySlots(SMALL);
     const large = await tourWithEmptySlots(LARGE);
@@ -132,7 +132,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(wholeTableGroups.map(({ sql }) => sql)).toEqual([]);
   });
 
-  it(`DELETE a participant: the same 7 statements with ${SMALL} provider identities as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a participant: the same 8 statements with ${SMALL} provider identities as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await golferWithIdentities(SMALL);
     const large = await golferWithIdentities(LARGE);
@@ -221,12 +221,12 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
 });
 
 /**
- * Find (the league and its per-kind sync providers, #3288); then one transaction: begin, its lock limit, lock the sport league, its five uses (events, contest setups,
+ * Find (the league and its per-kind sync providers, #3288); then one transaction: begin, its lock limit, the hold on the root admin's own account (#3580), lock the sport league, its five uses (events, contest setups,
  * event page offers, cups, participants: one count each), its Seasons' slots, competitions and
  * phases (#2004, #2153: a Season's phases, competitions and slots restrict their definitions'
  * delete), its Seasons' admin overrides (#2644: their key restricts the Season's delete), the sport league, commit. Its competitions, slot
  * definitions and every league's favorite of it go with it by cascade (#2010, #2709).
  */
-const SPORT_LEAGUE_DELETE_STATEMENTS = 16;
-/** One transaction: begin, its lock limit, lock the participant, count their field rows, provider identities, the participant, commit. */
-const PARTICIPANT_DELETE_STATEMENTS = 7;
+const SPORT_LEAGUE_DELETE_STATEMENTS = 17;
+/** One transaction: begin, its lock limit, the hold on the root admin's own account (#3580), lock the participant, count their field rows, provider identities, the participant, commit. */
+const PARTICIPANT_DELETE_STATEMENTS = 8;

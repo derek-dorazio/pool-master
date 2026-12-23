@@ -39,6 +39,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npm run build --workspace @poolmaster/shared
 
       # The live part of the contract check reads endpoints the free plan refuses, so it runs

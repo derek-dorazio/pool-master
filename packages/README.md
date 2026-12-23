@@ -48,8 +48,8 @@ Where to look instead, in order of authority:
   layer holds, what it is forbidden to hold, which files belong in `modules/<object>/`, and
   the suite that proves each boundary.
 - **The Fastify route registrations** — the only real truth about prefixes.
-  `packages/contract/generated/openapi.json` is generated from them and `npm run api:check`
-  fails if it drifts.
+  `packages/contract/generated/openapi.json` is built from them by `npm run api:refresh` and is
+  never committed, so it cannot drift.
 - **`ls packages/core-api/src/modules/`** — the module list, which cannot be stale.
 
 `core-api` has no package README, deliberately: #140 closed without adding one.

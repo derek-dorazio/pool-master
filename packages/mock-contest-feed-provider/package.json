@@ -16,9 +16,7 @@
     "test": "node --test --import tsx \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json",
     "validate:scenarios": "node --import tsx src/validate-scenarios.ts",
-    "generate:openapi": "node --import tsx scripts/export-openapi.ts",
-    "generate:client": "npx @hey-api/openapi-ts -f openapi-ts.config.ts",
-    "generate": "npm run generate:openapi && npm run generate:client"
+    "generate": "rm -rf generated && tsx --tsconfig ../../tsconfig.sources.json scripts/export-openapi.ts && openapi-ts -f openapi-ts.config.ts"
   },
   "dependencies": {
     "@fastify/swagger": "9.10.0",

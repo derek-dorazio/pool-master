@@ -5,7 +5,7 @@
  * never an event's status, which slice 14 writes from its Games.
  */
 
-import { MatchStatus, StartPrecision } from '@poolmaster/contract';
+import { StartPrecision } from '@poolmaster/contract';
 import { gameStartSpan, overdueStartCutoff } from './game-overdue';
 import type { StartWithPrecision } from './slot-matching';
 
@@ -82,17 +82,19 @@ export function isGamePastScoresWindow(kickoff: StartWithPrecision, timeZone: st
 }
 
 /**
- * When play got under way in an event's Games in play (#1499): the earliest kickoff among them, or
- * null when none has one, since a row's last change is not when play began. A day-only kickoff
- * (#3098) says only that play may begin that day, so a scheduled Game's gives nothing, and one the
- * feed has under way is under way since its day's local midnight in the league's `timeZone`. The
- * games are those the sync due-work reader read as in play (`gameInPlayWhere`, #3006): that query is
- * the one home of the in-play rule, so nothing here judges the window again.
+ * When play got under way in an event's Games in play (#1499, #3558): the earliest among them of
+ * each Game's recorded play start (`playStartedAt`, written by its status owner when it moved to
+ * IN_PROGRESS), or, for a Game with none, its timed kickoff: the feed never moved it, which is what
+ * the quiet alarm exists to catch. A day-only kickoff (#3098) says only that play may begin that
+ * day, so a day-only Game with no recorded start gives nothing. Null when no Game gives a time,
+ * since a row's last change is not when play began. The games are those the sync due-work reader
+ * read as in play (`gameInPlayWhere`, #3006): that query is the one home of the in-play rule, so
+ * nothing here judges the window again. The quiet alarm and NO_PROVIDER_LIVE_SCORES read only this.
  */
-export function playUnderwaySince(games: ReadonlyArray<{ status: MatchStatus; kickoff: StartWithPrecision | null }>, timeZone: string): Date | null {
+export function playUnderwaySince(games: ReadonlyArray<{ kickoff: StartWithPrecision | null; playStartedAt: Date | null }>, timeZone: string): Date | null {
   const starts = games.flatMap((game) => {
-    if (game.kickoff === null) return [];
-    if (game.kickoff.precision === StartPrecision.DATE && game.status !== MatchStatus.IN_PROGRESS) return [];
+    if (game.playStartedAt !== null) return [game.playStartedAt.getTime()];
+    if (game.kickoff === null || game.kickoff.precision === StartPrecision.DATE) return [];
     return [gameStartSpan(game.kickoff, timeZone).earliest.getTime()];
   });
   return starts.length === 0 ? null : new Date(Math.min(...starts));

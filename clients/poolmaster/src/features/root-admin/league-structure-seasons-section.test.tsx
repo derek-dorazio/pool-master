@@ -29,7 +29,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, name: null,
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: false, placedByConfirmedGames: false, needsDates: false, bracketSeatCount: 0, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: false, placedByConfirmedGames: false, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
   };
 }
 
@@ -172,8 +172,8 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     groups: [{ id: 'league', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null, shownName: 'League' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
-      { id: 'seat-1', seedGroupId: 'league', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }] },
-      { id: 'seat-2', seedGroupId: 'league', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }] },
+      { id: 'seat-1', seedGroupId: 'league', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] },
+      { id: 'seat-2', seedGroupId: 'league', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] },
     ],
     providerSeeds: 'NOT_SENT' as const,
   };
@@ -198,7 +198,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   });
 
   it('sets a seat whose group the Season sets with a group picked beside its team, and gives a seat with a fixed group no group field', async () => {
-    const third = { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, participantId: null, choices: [{ participantId: 'p-hawks', name: 'Hawks' }] };
+    const third = { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, participantId: null, choices: [{ participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] };
     const withThird = { ...seats, seats: [...seats.seats, third] };
     getSeatsMock.mockImplementation(() => ({ data: { slot: withThird } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: withThird } }));

@@ -402,8 +402,8 @@ describe('the synced events whose Games are due or in play', () => {
       sportLeagueId: league.sportLeagueId,
       timeZone: 'UTC',
       games: expect.arrayContaining([
-        { status: MatchStatus.IN_PROGRESS, kickoff: { at: at(-2 * HOUR), precision: StartPrecision.DATE_TIME }, playedAsField: expect.any(Boolean) },
-        { status: MatchStatus.SCHEDULED, kickoff: { at: at(-10 * 60_000), precision: StartPrecision.DATE_TIME }, playedAsField: expect.any(Boolean) },
+        { status: MatchStatus.IN_PROGRESS, kickoff: { at: at(-2 * HOUR), precision: StartPrecision.DATE_TIME }, playStartedAt: at(-2 * HOUR), playedAsField: expect.any(Boolean) },
+        { status: MatchStatus.SCHEDULED, kickoff: { at: at(-10 * 60_000), precision: StartPrecision.DATE_TIME }, playStartedAt: null, playedAsField: expect.any(Boolean) },
       ]),
       lastHeardAt: null,
       lastScoresChangedAt: null,

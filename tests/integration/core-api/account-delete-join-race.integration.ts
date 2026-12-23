@@ -5,8 +5,8 @@
  * locked first makes the join wait, then find the account gone and write nothing. Through the
  * real routes, against real Postgres.
  *
- * What the join answers once its account is gone is the same question as any write sent with a
- * deleted account's still-live access token, and is #3580's.
+ * A join behind the delete answers 401 AUTH_ACCESS_TOKEN_INVALID, as any write sent with a deleted
+ * account's still-live access token does (#3580).
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -80,11 +80,11 @@ describe('an account delete never fails on a join by that account', () => {
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: account.user.id } })).resolves.toBe(1);
   });
 
-  it('deletes the account when the delete took it first, and the join behind it writes no membership', async () => {
+  it('deletes the account when the delete took it first, and the join behind it answers 401 AUTH_ACCESS_TOKEN_INVALID and writes no membership', async () => {
     const { leagueId, account, joined, deleted } = await joinAndDelete('Delete Then Join', 'DELETE');
 
     expect(statusAndCode(deleted)).toBe('200');
-    expect(joined.statusCode).not.toBe(201);
+    expect(statusAndCode(joined)).toBe('401 AUTH_ACCESS_TOKEN_INVALID');
     await expect(getPrisma().user.count({ where: { id: account.user.id } })).resolves.toBe(0);
     await expect(getPrisma().leagueMembership.count({ where: { leagueId } })).resolves.toBe(1);
   });
