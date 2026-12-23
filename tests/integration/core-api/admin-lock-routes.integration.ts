@@ -11,10 +11,11 @@ import type { AdminLockOptionsResponse, LockMoveResponse } from '@poolmaster/sha
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
+import { recordStatements, statementCounts } from '../statement-log';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -152,5 +153,80 @@ describe('root admin lock routes (#3080)', () => {
     await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), week.event.id), () => refreshEventLocks([week.event.id], new Date()));
 
     expect(await slotLock(seasonSlotId)).toEqual({ locksAt: earlier, lockSource: LockSource.ADMIN });
+  });
+
+  it('[late-data] lets the feed moving a Game earlier than a hand-set slot lock win at the next refresh, joining the lock-moved email already waiting, so members are told once of the lock as it then stands', async () => {
+    const { week, contest, admin, seasonSlotId, games, slotUrl } = await lockedWeek();
+    const handSet = new Date(WEEK_LOCK.getTime() - 24 * HOUR);
+    expect((await getApp().inject({ method: 'PUT', url: slotUrl, headers: admin.headers, payload: { locksAt: handSet.toISOString() } })).statusCode).toBe(200);
+    const queuedByHand = await lockMovedJobs(contest.id);
+
+    // The feed now has the week's first game two days earlier, before the hand-set lock.
+    const kickoff = new Date(WEEK.getTime() - 48 * HOUR);
+    const moved = await getPrisma().sportEventRoundMatchGame.update({ where: { id: games[0] }, data: { scheduledDate: kickoff }, select: { sportEventRoundMatchId: true } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: moved.sportEventRoundMatchId }, data: { scheduledDate: kickoff } });
+    await refreshEventLocks([week.event.id], new Date(), 'queued');
+
+    expect(await slotLock(seasonSlotId)).toEqual({ locksAt: new Date(kickoff.getTime() - 5 * MINUTE), lockSource: LockSource.START_TIME });
+    // The hand move's email job still waits, and reads the lock when it runs: no second email.
+    expect(await lockMovedJobs(contest.id)).toBe(queuedByHand);
+    expect(queuedByHand).toBe(1);
+  });
+
+  it('reads and moves a lock in a fixed number of statements', async () => {
+    const { admin, slotUrl } = await lockedWeek();
+    const earlier = new Date(WEEK_LOCK.getTime() - 24 * HOUR);
+
+    // The jobs a move queues are held, so each count is the request's own statements alone.
+    const { read, set, clear } = await holdingBackgroundJobs(async () => ({
+      read: await recordStatements(() => getApp().inject({ method: 'GET', url: slotUrl, headers: noBody(admin.headers) })),
+      set: await recordStatements(() => getApp().inject({ method: 'PUT', url: slotUrl, headers: admin.headers, payload: { locksAt: earlier.toISOString() } })),
+      clear: await recordStatements(() => getApp().inject({ method: 'DELETE', url: slotUrl, headers: noBody(admin.headers) })),
+    }));
+
+    // Pinned: the read is the event's locks in one read per level (event, league and its lock
+    // profile, slots, Games), however many slots and Games it has, and takes no lock.
+    expect(statementCounts(read.statements)).toEqual([
+      ['SELECT platform_lock_profiles', 1],
+      ['SELECT sport_event_round_match_games', 1],
+      ['SELECT sport_event_round_matches', 1],
+      ['SELECT sport_event_slots', 1],
+      ['SELECT sport_events', 1],
+      ['SELECT sport_league_season_competition_slots', 1],
+      ['SELECT sport_leagues', 1],
+    ]);
+    // Pinned: the actor's row, the event's row lock and the same locks read, then who the
+    // lock-moved email tells, by the notice's one rule run twice (once for the answer, once for the
+    // job the write queues: the event and its contests, their rules, draws and Seasons each), one
+    // update of the slot and its job. A clear moves the lock back in the very same steps.
+    const moveCounts = [
+      ['INSERT background_jobs', 1],
+      ['SELECT contest_configurations', 2],
+      ['SELECT contest_draws', 2],
+      ['SELECT contest_season_slots', 2],
+      ['SELECT contest_squares_draws', 2],
+      ['SELECT contest_squares_games', 2],
+      ['SELECT contests', 2],
+      ['SELECT leagues', 2],
+      ['SELECT platform_lock_profiles', 1],
+      ['SELECT sport_event_provider_mappings', 1],
+      ['SELECT sport_event_round_match_games', 1],
+      ['SELECT sport_event_round_matches', 1],
+      ['SELECT sport_event_rounds', 1],
+      ['SELECT sport_event_slots', 4],
+      ['SELECT sport_events', 3],
+      ['SELECT sport_league_competition_slots', 3],
+      ['SELECT sport_league_competitions', 3],
+      ['SELECT sport_league_phases', 3],
+      ['SELECT sport_league_season_competition_slots', 4],
+      ['SELECT sport_league_seasons', 3],
+      ['SELECT sport_league_sync_providers', 1],
+      ['SELECT sport_leagues', 4],
+      ['SELECT sports', 3],
+      ['SELECT users', 1],
+      ['UPDATE sport_league_season_competition_slots', 1],
+    ];
+    expect(statementCounts(set.statements)).toEqual(moveCounts);
+    expect(statementCounts(clear.statements)).toEqual(moveCounts);
   });
 });
