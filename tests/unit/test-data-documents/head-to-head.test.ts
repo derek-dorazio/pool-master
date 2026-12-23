@@ -20,7 +20,7 @@ const season: HeadToHeadSeason = {
     slotKeys: ['SEMIFINAL', 'FINAL'],
     startDay: '2025-05-01',
     endDay: '2025-05-03',
-    field: [{ externalId: 't-1', ranking: 1 }, { externalId: 't-2' }, { externalId: 't-3' }, { externalId: 't-4', oddsToWin: 12 }],
+    field: [{ externalId: 't-1', ranking: 1 }, { externalId: 't-2' }, { externalId: 't-3' }, { externalId: 't-4' }],
     matches: [
       { slotKey: 'SEMIFINAL', games: [{ externalId: 'sf1', gameNumber: 1, startsAt: '2025-05-01T17:00:00.000Z', homeTeam: 't-1', awayTeam: 't-4', final: { homeScore: 30, awayScore: 20, periods: [{ home: 14, away: 10 }, { home: 16, away: 10 }] } }] },
       {
@@ -63,10 +63,14 @@ describe('a head-to-head Season as documents', () => {
     ]);
   });
 
-  it('lists in the first field only the matches whose teams are known, each team\'s ranking and odds but no seed (a game feed sends none; the seats carry it), and a series\' later games with their own start', () => {
+  it('states no odds for any team in any field, since no feed of ours sends them', () => {
+    expect(written.flatMap(({ document }) => (document.kind === 'FIELD' ? document.event.participants : [])).filter((team) => 'odds' in team)).toEqual([]);
+  });
+
+  it('lists in the first field only the matches whose teams are known, each team\'s ranking but no seed (a game feed sends none; the seats carry it), and a series\' later games with their own start', () => {
     const field = documentOf(2, 'FIELD');
     expect(field.event.participants.at(0)).toEqual({ externalId: 't-1', name: 'Owls', abbreviation: 'OWL', ranking: 1 });
-    expect(field.event.participants.at(3)).toEqual({ externalId: 't-4', name: 'Doves', odds: { toWin: 12, eventExternalId: 'playoffs' } });
+    expect(field.event.participants.at(3)).toEqual({ externalId: 't-4', name: 'Doves' });
     expect(written.filter(({ document }) => document.kind === 'FIELD').flatMap(({ document }) => (document.kind === 'FIELD' ? document.event.participants : [])).filter((team) => 'seed' in team)).toEqual([]);
     expect(field.event.games?.map((match) => [match.slotPlace, match.teams, match.games])).toEqual([
       [{ matchType: 'PROVIDER_CODE', code: 'SEMIFINAL' }, { homeExternalId: 't-1', awayExternalId: 't-4' }, [{ providerGameId: 'sf1', gameNumber: 1 }]],

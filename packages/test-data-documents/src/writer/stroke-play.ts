@@ -20,7 +20,7 @@ export type StrokePlayGolfer = {
   readonly name: string;
   readonly nationality?: string;
   readonly ranking?: number;
-  readonly oddsToWin?: number;
+  /** No odds: no feed of ours sends them, so a test field has none until a root admin enters them (FIELD_ROW_ODDS_TO_WIN). */
   /** Strokes per round played; a withdrawal's last entry is the partial round. */
   readonly rounds: readonly number[];
   /** How the golfer's event ended, where not by playing every round. */
@@ -96,7 +96,6 @@ function fieldDocument(source: DocumentSource, event: StrokePlayEvent): Document
         name: golfer.name,
         ...(golfer.nationality !== undefined && { nationality: golfer.nationality }),
         ...(golfer.ranking !== undefined && { ranking: golfer.ranking }),
-        ...(golfer.oddsToWin !== undefined && { odds: { toWin: golfer.oddsToWin, eventExternalId: event.externalId } }),
       })),
     },
   };

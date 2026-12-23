@@ -34,7 +34,7 @@ export type HeadToHeadTeam = {
 export type HeadToHeadFieldTeam = {
   readonly externalId: string;
   readonly ranking?: number;
-  readonly oddsToWin?: number;
+  /** No odds: no feed of ours sends them, so a test field has none until a root admin enters them (FIELD_ROW_ODDS_TO_WIN). */
 };
 
 /** How a played game ended, as the feed states it once it is final. */
@@ -233,7 +233,6 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
         name: teamOf(team.externalId).name,
         ...(teamOf(team.externalId).abbreviation !== undefined && { abbreviation: teamOf(team.externalId).abbreviation }),
         ...(team.ranking !== undefined && { ranking: team.ranking }),
-        ...(team.oddsToWin !== undefined && { odds: { toWin: team.oddsToWin, eventExternalId: event.externalId } }),
       })),
       games: event.matches.filter(listed).map((match) => {
         const [first] = match.games as [HeadToHeadGame, ...HeadToHeadGame[]];

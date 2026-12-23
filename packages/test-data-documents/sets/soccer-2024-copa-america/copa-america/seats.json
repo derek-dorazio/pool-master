@@ -1,0 +1,65 @@
+[
+  {
+    "eventExternalId": "copa-america-2024",
+    "seats": [
+      {
+        "teamExternalId": "copa-argentina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-brazil",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-colombia",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-uruguay",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-ecuador",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-panama",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-canada",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "copa-venezuela",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

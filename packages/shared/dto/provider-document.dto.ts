@@ -87,7 +87,7 @@ const ProviderSlotPlaySchema = z.object({
 
 const ProviderSessionSchema = z.object({
   providerSessionId: ProviderIdSchema.describe('The provider\'s own id for the session.'),
-  sessionType: z.string().min(1).describe('The session\'s type exactly as the provider names it; the league\'s session type mappings name it.'),
+  sessionType: z.string().min(1).describe('The session\'s type exactly as the provider names it ("Race"): a label carried through. A vendor\'s session type mappings name the types its league plays; a document\'s sessions are all played, whatever their type.'),
   startsAt: WireDateSchema.nullable().describe('When the session starts; null while it is not scheduled.'),
 }).describe('One session of an event, where the provider lists them.');
 
@@ -186,7 +186,7 @@ const SportEventCommonSchema = z.object({
   teams: z.array(ProviderIdSchema).readonly().optional().describe(
     'The provider\'s ids of the teams the event\'s games name, each once. Left out where the event has no games with teams (a golf tournament, a race).',
   ),
-  sessions: z.array(ProviderSessionSchema).optional().describe('The event\'s sessions, where the provider lists them. Left out where it lists none.'),
+  sessions: z.array(ProviderSessionSchema).optional().describe('The event\'s sessions, where the provider lists them; left out where it lists none. Every session a document sends is played as a Round of the event, numbered in the order they start: a set converted from a vendor\'s data leaves out the sessions not played (practice, qualifying).'),
   format: z.enum(CompetitionFormat).optional().describe('How the event is decided, where the provider names it.'),
 });
 

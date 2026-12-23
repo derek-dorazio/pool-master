@@ -8,6 +8,7 @@ import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   ClutchCardLeague,
+  PlayedSessions,
   SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
@@ -1593,20 +1594,21 @@ export interface SportLeagueSeasonRepository {
    */
   findSlotNamePatterns(sportLeagueProviderMappingId: string): Promise<SlotNamePattern[]>;
   /**
-   * The session types a league's provider mapping plays as Rounds (#2045): F1's `Race`. Empty for a
-   * league whose feed lists no sessions. One read.
+   * Which sessions a league's provider mapping plays as Rounds (`playedSessionsOf`, #2045, #3290):
+   * every session for a provider that names our own keys, otherwise the session types its mapping
+   * rows name (BALLDONTLIE F1's `Race`). One read.
    */
-  findSessionTypes(sportLeagueProviderMappingId: string): Promise<string[]>;
+  findPlayedSessions(sportLeagueProviderMappingId: string): Promise<PlayedSessions>;
   /**
    * The competition formats a league's provider mapping scores (#2430): PGA TOUR's BALLDONTLIE
    * mapping's individual stroke play. Empty for a mapping that states none. One read.
    */
   findScoredFormats(sportLeagueProviderMappingId: string): Promise<CompetitionFormat[]>;
   /**
-   * The session types the event's league plays as Rounds, by its selected provider mapping
-   * (#2045); empty when the league has no selected mapping or plays no sessions. One read.
+   * Which sessions the event's league plays as Rounds, by the provider mapping its scores sync reads
+   * (`playedSessionsOf`, #2045, #3290); none when its scores sync reads no provider. One read.
    */
-  findEventSessionTypes(sportEventId: string): Promise<string[]>;
+  findEventPlayedSessions(sportEventId: string): Promise<PlayedSessions>;
   /**
    * The tournaments the events sync placed by name (#2011), in one transaction: an existing Season
    * slot linked to its tournament's code, or a new Season slot of the definition, in the Season's

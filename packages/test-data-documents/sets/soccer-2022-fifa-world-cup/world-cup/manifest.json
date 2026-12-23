@@ -1,0 +1,347 @@
+{
+  "provenance": "FIFA World Cup, 2022: the whole season of soccer-2022-fifa-world-cup-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-05\",\"gatheredBy\":\"load-sport-data, the 2022 FIFA World Cup as played: the three group matchdays, then the knockout stage. Group stage (#2562): all 48 group matches, each team's first, second and third match on matchdays 1, 2 and 3, from FIFA's results page via the owner's paste, home being the side it lists first; every score agrees with openfootball's 2022 World Cup data, which gives each kickoff (local time, UTC+3) and each half-time score (from the goal minutes where it gives no half-time score, and they add up to the score in every match). The 16 teams out in the group stage are ranked by the 6 October 2022 FIFA men's ranking, the knockout teams' ranking, read from a published copy of it that agrees with all 14 of the knockout teams' rankings it names. Knockout stage: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are test data, not a FIFA fact: the knockout teams' order in the FIFA ranking at the start of the knockouts (the 6 October 2022 men's ranking, the last before the tournament, from the tournament page). ESPN's scoreboards agree on every shoot-out and the final. The group-stage teams are unseeded. Odds to win are made up, by seed and then by ranking.\",\"sources\":[{\"name\":\"FIFA World Cup Qatar 2022 results (FIFA results page, via the owner's paste)\",\"url\":\"project files: data/wc2022/results.csv\"},{\"name\":\"openfootball, World Cup 2022 (kickoffs and half-time scores)\",\"url\":\"https://raw.githubusercontent.com/openfootball/worldcup.json/master/2022/worldcup.json\"},{\"name\":\"FIFA men's ranking of 6 October 2022 (published copy, from fifaranking.net)\",\"url\":\"https://raw.githubusercontent.com/iwaslopes/WC2026/HEAD/data/historical/fifa_ranking_2022-10-06.csv\"},{\"name\":\"2022 FIFA World Cup knockout stage (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2022_FIFA_World_Cup_knockout_stage\"},{\"name\":\"2022 FIFA World Cup (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2022_FIFA_World_Cup\"},{\"name\":\"ESPN World Cup scoreboard, 20221205\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=20221205\"},{\"name\":\"ESPN World Cup scoreboard, 20221206\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=20221206\"},{\"name\":\"ESPN World Cup scoreboard, 20221209\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=20221209\"},{\"name\":\"ESPN World Cup scoreboard, 20221218\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=20221218\"}]}",
+  "sportLeagueUrlSegment": "world-cup",
+  "providerLeague": {
+    "code": "test-world-cup",
+    "name": "FIFA World Cup test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2022-11-20T18:00:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2022-11-21T15:00:00.000Z"
+    },
+    {
+      "file": "05-field.json",
+      "dueAt": "2022-11-21T18:00:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2022-11-21T18:00:00.000Z"
+    },
+    {
+      "file": "07-field.json",
+      "dueAt": "2022-11-21T21:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2022-11-21T21:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2022-11-22T12:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2022-11-22T15:00:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2022-11-22T18:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2022-11-22T18:00:00.000Z"
+    },
+    {
+      "file": "13-field.json",
+      "dueAt": "2022-11-22T21:00:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2022-11-22T21:00:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2022-11-23T12:00:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2022-11-23T15:00:00.000Z"
+    },
+    {
+      "file": "17-field.json",
+      "dueAt": "2022-11-23T18:00:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2022-11-23T18:00:00.000Z"
+    },
+    {
+      "file": "19-field.json",
+      "dueAt": "2022-11-23T21:00:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2022-11-23T21:00:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2022-11-24T12:00:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2022-11-24T15:00:00.000Z"
+    },
+    {
+      "file": "23-field.json",
+      "dueAt": "2022-11-24T18:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2022-11-24T18:00:00.000Z"
+    },
+    {
+      "file": "25-field.json",
+      "dueAt": "2022-11-24T21:00:00.000Z"
+    },
+    {
+      "file": "26-scores.json",
+      "dueAt": "2022-11-24T21:00:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2022-11-25T12:00:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2022-11-25T15:00:00.000Z"
+    },
+    {
+      "file": "29-field.json",
+      "dueAt": "2022-11-25T18:00:00.000Z"
+    },
+    {
+      "file": "30-scores.json",
+      "dueAt": "2022-11-25T18:00:00.000Z"
+    },
+    {
+      "file": "31-field.json",
+      "dueAt": "2022-11-25T21:00:00.000Z"
+    },
+    {
+      "file": "32-scores.json",
+      "dueAt": "2022-11-25T21:00:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2022-11-26T12:00:00.000Z"
+    },
+    {
+      "file": "34-scores.json",
+      "dueAt": "2022-11-26T15:00:00.000Z"
+    },
+    {
+      "file": "35-field.json",
+      "dueAt": "2022-11-26T18:00:00.000Z"
+    },
+    {
+      "file": "36-scores.json",
+      "dueAt": "2022-11-26T18:00:00.000Z"
+    },
+    {
+      "file": "37-field.json",
+      "dueAt": "2022-11-26T21:00:00.000Z"
+    },
+    {
+      "file": "38-scores.json",
+      "dueAt": "2022-11-26T21:00:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2022-11-27T12:00:00.000Z"
+    },
+    {
+      "file": "40-scores.json",
+      "dueAt": "2022-11-27T15:00:00.000Z"
+    },
+    {
+      "file": "41-field.json",
+      "dueAt": "2022-11-27T18:00:00.000Z"
+    },
+    {
+      "file": "42-scores.json",
+      "dueAt": "2022-11-27T18:00:00.000Z"
+    },
+    {
+      "file": "43-field.json",
+      "dueAt": "2022-11-27T21:00:00.000Z"
+    },
+    {
+      "file": "44-scores.json",
+      "dueAt": "2022-11-27T21:00:00.000Z"
+    },
+    {
+      "file": "45-scores.json",
+      "dueAt": "2022-11-28T12:00:00.000Z"
+    },
+    {
+      "file": "46-scores.json",
+      "dueAt": "2022-11-28T15:00:00.000Z"
+    },
+    {
+      "file": "47-field.json",
+      "dueAt": "2022-11-28T18:00:00.000Z"
+    },
+    {
+      "file": "48-scores.json",
+      "dueAt": "2022-11-28T18:00:00.000Z"
+    },
+    {
+      "file": "49-field.json",
+      "dueAt": "2022-11-28T21:00:00.000Z"
+    },
+    {
+      "file": "50-scores.json",
+      "dueAt": "2022-11-28T21:00:00.000Z"
+    },
+    {
+      "file": "51-scores.json",
+      "dueAt": "2022-11-29T17:00:00.000Z"
+    },
+    {
+      "file": "52-field.json",
+      "dueAt": "2022-11-29T21:00:00.000Z"
+    },
+    {
+      "file": "53-scores.json",
+      "dueAt": "2022-11-29T21:00:00.000Z"
+    },
+    {
+      "file": "54-scores.json",
+      "dueAt": "2022-11-30T17:00:00.000Z"
+    },
+    {
+      "file": "55-field.json",
+      "dueAt": "2022-11-30T21:00:00.000Z"
+    },
+    {
+      "file": "56-scores.json",
+      "dueAt": "2022-11-30T21:00:00.000Z"
+    },
+    {
+      "file": "57-scores.json",
+      "dueAt": "2022-12-01T17:00:00.000Z"
+    },
+    {
+      "file": "58-field.json",
+      "dueAt": "2022-12-01T21:00:00.000Z"
+    },
+    {
+      "file": "59-scores.json",
+      "dueAt": "2022-12-01T21:00:00.000Z"
+    },
+    {
+      "file": "60-scores.json",
+      "dueAt": "2022-12-02T17:00:00.000Z"
+    },
+    {
+      "file": "61-field.json",
+      "dueAt": "2022-12-02T21:00:00.000Z"
+    },
+    {
+      "file": "62-scores.json",
+      "dueAt": "2022-12-02T21:00:00.000Z"
+    },
+    {
+      "file": "63-scores.json",
+      "dueAt": "2022-12-03T17:00:00.000Z"
+    },
+    {
+      "file": "64-field.json",
+      "dueAt": "2022-12-03T21:00:00.000Z"
+    },
+    {
+      "file": "65-scores.json",
+      "dueAt": "2022-12-03T21:00:00.000Z"
+    },
+    {
+      "file": "66-scores.json",
+      "dueAt": "2022-12-04T17:00:00.000Z"
+    },
+    {
+      "file": "67-field.json",
+      "dueAt": "2022-12-04T21:00:00.000Z"
+    },
+    {
+      "file": "68-scores.json",
+      "dueAt": "2022-12-04T21:00:00.000Z"
+    },
+    {
+      "file": "69-scores.json",
+      "dueAt": "2022-12-05T17:00:00.000Z"
+    },
+    {
+      "file": "70-field.json",
+      "dueAt": "2022-12-05T21:00:00.000Z"
+    },
+    {
+      "file": "71-scores.json",
+      "dueAt": "2022-12-05T21:00:00.000Z"
+    },
+    {
+      "file": "72-scores.json",
+      "dueAt": "2022-12-06T17:00:00.000Z"
+    },
+    {
+      "file": "73-field.json",
+      "dueAt": "2022-12-06T21:00:00.000Z"
+    },
+    {
+      "file": "74-scores.json",
+      "dueAt": "2022-12-06T21:00:00.000Z"
+    },
+    {
+      "file": "75-scores.json",
+      "dueAt": "2022-12-09T17:00:00.000Z"
+    },
+    {
+      "file": "76-field.json",
+      "dueAt": "2022-12-09T21:00:00.000Z"
+    },
+    {
+      "file": "77-scores.json",
+      "dueAt": "2022-12-09T21:00:00.000Z"
+    },
+    {
+      "file": "78-scores.json",
+      "dueAt": "2022-12-10T17:00:00.000Z"
+    },
+    {
+      "file": "79-field.json",
+      "dueAt": "2022-12-10T21:00:00.000Z"
+    },
+    {
+      "file": "80-scores.json",
+      "dueAt": "2022-12-10T21:00:00.000Z"
+    },
+    {
+      "file": "81-scores.json",
+      "dueAt": "2022-12-13T21:00:00.000Z"
+    },
+    {
+      "file": "82-field.json",
+      "dueAt": "2022-12-14T21:00:00.000Z"
+    },
+    {
+      "file": "83-scores.json",
+      "dueAt": "2022-12-14T21:00:00.000Z"
+    },
+    {
+      "file": "84-scores.json",
+      "dueAt": "2022-12-18T17:00:00.000Z"
+    }
+  ]
+}

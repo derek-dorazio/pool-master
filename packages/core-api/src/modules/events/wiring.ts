@@ -444,13 +444,13 @@ export function createSportEventServices(
   const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, now: systemClock });
   const sportEventService = new SportEventService({
     now: systemClock,
+    scopeLocks: ports.scopeLocks,
     eventFacts,
     overrides: ports.adminOverrides,
     findings,
     sportEvents: events,
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
-    scopeLocks: ports.scopeLocks,
     sportLeagues,
     sports,
     templates: ports.contestConfigTemplates,
