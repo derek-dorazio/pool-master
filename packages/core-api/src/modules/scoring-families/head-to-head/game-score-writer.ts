@@ -406,7 +406,7 @@ async function writeGameScoresOnce(
   const placedIds = new Set([
     ...placement.placed.map(({ feed }) => feed.providerGameId),
     ...placement.ambiguous.map((game) => game.providerGameId),
-    ...[...placement.overLength.values()].flat().map((game) => game.providerGameId),
+    ...[...placement.overLength.values()].flatMap(({ games: overGames }) => overGames).map((game) => game.providerGameId),
   ]);
   const unplaced = unmapped.filter((game) => !placedIds.has(game.providerGameId));
   return { unplaced, resultsRecorded, result: {
