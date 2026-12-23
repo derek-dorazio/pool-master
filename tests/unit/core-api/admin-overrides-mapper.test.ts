@@ -14,6 +14,7 @@ import {
   SportEventParticipantStatus,
   StartPrecision,
   Sport,
+  SportStat,
   type AdminOverrideRecord,
   type AdminOverrideRemovalConsequence,
   type AdminOverrideFactAt,
@@ -162,6 +163,22 @@ describe('toAdminOverrideResponse', () => {
       where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: fieldRowId },
       value: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.WITHDRAWN },
       heldFeedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE },
+      periodsDifferingFromFeed: [],
+    });
+  });
+
+  it('answers a correction of a player\'s box score stat as its number, keyed by its stat row and placed by its Game, player and stat, the feed\'s number held against it (#3284)', () => {
+    const statRowId = '88888888-8888-4888-8888-888888888888';
+    const where = { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: EVENT_ID, gameId: GAME_ID, participantId: 'player-1', stat: SportStat.RUSHING_YARDS } as const;
+    const override = record({ fact: AdminOverrideFact.GAME_PLAYER_STAT, subjectId: statRowId, where, heldFeedValue: 112, heldFeedValueAt: HELD_AT });
+
+    const response = toAdminOverrideResponse({ override, value: 121, consequences: [], yearClosed: false });
+
+    expect(response.adminOverride).toMatchObject({
+      fact: AdminOverrideFact.GAME_PLAYER_STAT,
+      where,
+      value: { fact: AdminOverrideFact.GAME_PLAYER_STAT, value: 121 },
+      heldFeedValue: { fact: AdminOverrideFact.GAME_PLAYER_STAT, value: 112 },
       periodsDifferingFromFeed: [],
     });
   });
@@ -357,7 +374,7 @@ describe('adminOverrideKeyOf', () => {
 });
 
 describe('toStandingAdminOverridesResponse', () => {
-  it('lists each standing override with its event or Season named, linked out by its Game, its side, its Event Field row, its Season, its Season slot, its participant or the event itself (#3285), or its row\'s valuation in a slot (#3287)', () => {
+  it('lists each standing override with its event or Season named, linked out by its Game, its side, a player\'s stat in a Game, its Event Field row, its Season, its Season slot, its participant or the event itself (#3285), or its row\'s valuation in a slot (#3287)', () => {
     const sportEventName = { name: 'The Open', weekName: null };
     const listed = (id: string, at: AdminOverrideFactAt) => {
       const { kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt } = record({ id, ...at });
@@ -379,6 +396,7 @@ describe('toStandingAdminOverridesResponse', () => {
     const response = toStandingAdminOverridesResponse([
       rowOf(listed('kickoff', { fact: AdminOverrideFact.GAME_KICKOFF, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID } })),
       rowOf(listed('periods', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: SIDE_ONE })),
+      rowOf(listed('stat', { fact: AdminOverrideFact.GAME_PLAYER_STAT, where: { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: EVENT_ID, gameId: GAME_ID, participantId: 'player-1', stat: SportStat.RUSHING_YARDS } })),
       rowOf(listed('ranking', { fact: AdminOverrideFact.FIELD_ROW_RANKING, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' } })),
       rowOf(listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } })),
       rowOf(listed('slot-start', { fact: AdminOverrideFact.SEASON_SLOT_START, where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' } })),
@@ -393,6 +411,7 @@ describe('toStandingAdminOverridesResponse', () => {
     expect(response.rows.flatMap((row) => row.standingOverrides).map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
       ['kickoff', { subject: AdminOverrideSubject.GAME, sportEvent, gameId: GAME_ID }, null, null],
       ['periods', { subject: AdminOverrideSubject.GAME_SIDE, sportEvent, gameId: GAME_ID, sideNumber: 1 }, null, null],
+      ['stat', { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEvent, gameId: GAME_ID, participantId: 'player-1', stat: SportStat.RUSHING_YARDS }, null, null],
       ['ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEvent, sportEventParticipantId: 'row-1' }, null, null],
       ['schedule', { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: 'season-1', name: '2026' } }, null, null],
       ['slot-start', { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueSeason: { id: 'season-1', name: '2026' }, seasonSlot: { id: 'slot-1', name: 'The Masters', slotKind: 'TOURNAMENT', weekNumber: null } }, null, null],

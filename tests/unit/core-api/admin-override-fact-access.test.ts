@@ -136,8 +136,8 @@ function setup() {
   const writeSlotStart = jest.fn(async () => undefined);
   const writeByAdmin = jest.fn(async () => undefined);
   const writeFacts = jest.fn(async (..._input: unknown[]) => undefined);
-  // Player player-1 scored 12 points in game-1, the only stat row stored.
-  const findGameStats = jest.fn(async (_gameIds: readonly string[]) => [{ id: 'stat-row-1', sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.POINTS, value: 12 }]);
+  // Player player-1 scored 12 points in Game 1, the only stat row stored.
+  const findGameStats = jest.fn(async (_gameIds: readonly string[]) => [{ id: 'stat-row-1', sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameOneId, sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.POINTS, value: 12 }]);
   const writeStat = jest.fn(async (..._input: unknown[]) => undefined);
   const boxScoreProviderOf = jest.fn(async (_sportEventId: string) => ProviderCode.BALLDONTLIE);
   // Participant 1 corrected to a Danish name, its status INACTIVE; no other participant is stored.
@@ -247,12 +247,17 @@ function setup() {
     ...base, kind: AdminOverrideKind.CORRECTION, subjectId: sportEventId, fact,
     where: { subject: AdminOverrideSubject.EVENT, sportEventId, sportLeagueId: 'league-1' },
   });
+  /** A correction of one of player-1's stats in Game 1 (points unless named). */
+  const atStat = (stat: SportStat = SportStat.POINTS, overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.GAME_PLAYER_STAT> => ({
+    ...base, kind: AdminOverrideKind.CORRECTION, subjectId: 'stat-row-1', ...overrides, fact: AdminOverrideFact.GAME_PLAYER_STAT,
+    where: { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: EVENT_ID, gameId: gameOneId, participantId: 'player-1', stat },
+  });
   /** An override of the Event Field row's tier or price in slot slot-1's set. */
   const atValuation = <Fact extends typeof AdminOverrideFact.SLOT_VALUATION_TIER | typeof AdminOverrideFact.SLOT_VALUATION_PRICE>(fact: Fact): AdminOverrideRecord<Fact> => ({
     ...base, subjectId: 'valuation-1', fact,
     where: { subject: AdminOverrideSubject.SLOT_VALUATION, sportEventId: EVENT_ID, sportEventParticipantId: FIELD_ROW.id, seasonSlotId: 'slot-1', valuationId: 'valuation-1' },
   });
-  return { accesses, atGameStatus, writeGameStatus, atSlot, findSlotStartTargets, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
+  return { accesses, atStat, findGameStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStartTargets, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -573,6 +578,61 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
     findTierKeysAndPrices.mockResolvedValueOnce([]);
     await expect(price.readValues([onPrice])).rejects.toThrow(`Override ${onPrice.id} names valuation valuation-1, which does not exist.`);
     await expect(price.settledSlotsOf([onPrice])).resolves.toEqual(new Map([[onPrice.id, null]]));
+  });
+});
+
+describe('a player\'s box score stat, for the override actions (#3284)', () => {
+  it('reads the player\'s stat from its Game\'s stat rows, and null for a stat the player has no row of', async () => {
+    const { accesses, atStat } = setup();
+    const stats = accesses[AdminOverrideFact.GAME_PLAYER_STAT];
+
+    expect((await stats.read(atStat())).value).toBe(12);
+    expect((await stats.read(atStat(SportStat.REBOUNDS))).value).toBeNull();
+  });
+
+  it('reads many stats by override id with one read of their Games\' stat rows, and reads nothing for none', async () => {
+    const { accesses, atStat, findGameStats } = setup();
+    const stats = accesses[AdminOverrideFact.GAME_PLAYER_STAT];
+
+    const values = await stats.readValues([atStat(), atStat(SportStat.ASSISTS, { id: 'override-2' })]);
+
+    expect([...values]).toEqual([['override-1', 12], ['override-2', null]]);
+    expect(findGameStats).toHaveBeenCalledTimes(1);
+    await expect(stats.readValues([])).resolves.toEqual(new Map());
+    expect(findGameStats).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers the Game\'s own Season slot as the one a stat\'s write leaves settled, for one override and for many', async () => {
+    const { accesses, atStat, match } = setup();
+    const stats = accesses[AdminOverrideFact.GAME_PLAYER_STAT];
+
+    const settled = await stats.settledSlotsOf([atStat()]);
+    const read = await stats.read(atStat());
+
+    expect([...settled].map(([id, slot]) => [id, slot?.seasonSlotId ?? null])).toEqual([['override-1', match.slot.seasonSlotId]]);
+    expect((await read.settledSlot())?.seasonSlotId).toBe(match.slot.seasonSlotId);
+  });
+
+  it('writes the stat through the box score entry, null taking it away, and the feed\'s value back the same way after a correction\'s removal', async () => {
+    const { accesses, atStat, writeStat } = setup();
+    const stats = accesses[AdminOverrideFact.GAME_PLAYER_STAT];
+    const one = atStat();
+
+    await stats.write(one, 15, ADMIN, AT);
+    await stats.write(one, null, ADMIN, AT);
+    await feedOf(stats)?.write(one, 12, FEED, AT);
+
+    expect(writeStat.mock.calls).toEqual([[one.where, 15, ADMIN], [one.where, null, ADMIN], [one.where, 12, FEED]]);
+    expect(feedOf(stats)?.unstatedValue).toBeNull();
+  });
+
+  it('leaves a removed correction to the box score sync\'s next write, by the provider the event\'s league reads box scores from', async () => {
+    const { accesses, atStat, boxScoreProviderOf } = setup();
+    const returns = feedOf(accesses[AdminOverrideFact.GAME_PLAYER_STAT])?.returns;
+
+    if (returns?.by !== AdminOverrideFeedReturn.NEXT_FEED_WRITE) throw new Error('A player\'s stat is written back by the box score sync\'s next write.');
+    await expect(returns.selectedProviderOf(atStat())).resolves.toBe(ProviderCode.BALLDONTLIE);
+    expect(boxScoreProviderOf).toHaveBeenCalledWith(EVENT_ID);
   });
 });
 
