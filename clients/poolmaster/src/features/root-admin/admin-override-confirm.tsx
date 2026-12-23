@@ -20,7 +20,7 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
  * A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as
  * their points in order, a side's final as its score with its shoot-out kicks, named by the sport's
  * own word for a shoot-out where it has one, a field row's number or status as itself, a golfer's
- * round as its strokes, to par and how far it went.
+ * round as its strokes, to par and how far it went, a Game's status as itself.
  */
 function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sport: Sport }) {
   switch (value.fact) {
@@ -42,6 +42,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{strokePlayRoundText(value)}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
+    case AdminOverrideFact.GAME_STATUS:
+      return <span>{enumLabel('MatchStatus', value.status)}</span>;
     default:
       return assertNever(value);
   }

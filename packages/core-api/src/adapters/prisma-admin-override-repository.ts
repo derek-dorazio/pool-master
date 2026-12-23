@@ -538,6 +538,7 @@ function factAtOf(row: StandingRow): { subjectId: string } & AdminOverrideFactAt
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.SEASON_SCHEDULE_STATE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.GAME_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
   }
 }
 

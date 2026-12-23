@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, MatchStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -70,6 +70,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
   /** Whether a Season's schedule is complete (#2644). */
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: SeasonScheduleState;
+  /** A Game's status, as far as an admin may enter one (#3284). */
+  [AdminOverrideFact.GAME_STATUS]: MatchStatus;
 }
 
 /** One fact's policy, codec and equality. */
@@ -86,6 +88,12 @@ export interface AdminOverrideFactPolicy<Value> {
    * standing overrides in, under that lock.
    */
   lockScope: AdminOverrideLockScope;
+  /**
+   * Whether removing a standing override is no longer offered once the slot its value is in has
+   * settled (#3284): true for a fact whose removal would bring back a value the settled contests
+   * never counted (a cancelled game put back on the schedule), so a settled slot keeps it.
+   */
+  removalEndsAtSettlement: boolean;
   /** Whether the value is a full one: a feed's value that is less (a day with no time) leaves a fill standing. */
   isFull(value: Value): boolean;
   /** The one equality: the feed's value against the stored one, and against the one an admin kept theirs over. */
@@ -124,6 +132,7 @@ const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
   // The event sync writes a Game's kickoff with its schedule.
   syncKind: ProviderSyncKind.EVENTS,
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  removalEndsAtSettlement: false,
   isFull: (value) => value.precision === StartPrecision.DATE_TIME,
   // The same instant at another precision is another value: a day is not that day's midnight kickoff.
   equal: (a, b) => a.at.getTime() === b.at.getTime() && a.precision === b.precision,
@@ -136,6 +145,7 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   // The score sync writes a side's period scores.
   syncKind: ProviderSyncKind.SCORES,
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  removalEndsAtSettlement: false,
   isFull: (value) => value.length > 0,
   // The whole set agrees or it does not: the same periods, each with the same points.
   equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
@@ -148,6 +158,7 @@ const sideScore: AdminOverrideFactPolicy<SideFinalScore> = {
   // The score sync writes a side's score in each Game, and a single game's final through its result.
   syncKind: ProviderSyncKind.SCORES,
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  removalEndsAtSettlement: false,
   // Any score the feed states is the whole value.
   isFull: () => true,
   // The same score with the same shoot-out: a final with kicks is another value than one without.
@@ -169,6 +180,7 @@ const strokePlayRound: AdminOverrideFactPolicy<StrokePlayRound> = {
   // The score sync writes each competitor's rounds of a FIELD event.
   syncKind: ProviderSyncKind.SCORES,
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  removalEndsAtSettlement: false,
   // A round still being played is less than the whole round: a fill stands until the feed's round has ended.
   isFull: (value) => value.status !== null,
   equal: (a, b) => a.strokes === b.strokes && a.scoreToPar === b.scoreToPar && a.thru === b.thru && a.status === b.status,
@@ -185,6 +197,7 @@ function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): Adm
     policy: AdminOverridePolicy.FILL,
     syncKind: ProviderSyncKind.FIELD,
     lockScope: AdminOverrideLockScope.SPORT_EVENT,
+    removalEndsAtSettlement: false,
     isFull: () => true,
     equal: (a, b) => a === b,
     toStored: (value) => value,
@@ -197,6 +210,7 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   policy: AdminOverridePolicy.CORRECT,
   syncKind: ProviderSyncKind.FIELD,
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  removalEndsAtSettlement: false,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,
@@ -212,10 +226,28 @@ const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
   policy: AdminOverridePolicy.FILL,
   syncKind: ProviderSyncKind.EVENTS,
   lockScope: AdminOverrideLockScope.SEASON,
+  removalEndsAtSettlement: false,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,
   fromStored: (stored, overrideId) => readStored(z.enum(SeasonScheduleState), AdminOverrideFact.SEASON_SCHEDULE_STATE, stored, overrideId),
+};
+
+/**
+ * A Game's status (#3284): the score sync writes it from the feed's game state, and a root admin
+ * corrects it, entering only a status of `ADMIN_ENTERED_GAME_STATUSES` (the one meaning the game
+ * will not be played); in progress and completed follow from scores. Any stated status is a full one.
+ */
+const gameStatus: AdminOverrideFactPolicy<MatchStatus> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKind: ProviderSyncKind.SCORES,
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  // A cancelled game its settled slot counted for nothing stays cancelled: putting it back on the schedule would reopen nothing.
+  removalEndsAtSettlement: true,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.enum(MatchStatus), AdminOverrideFact.GAME_STATUS, stored, overrideId),
 };
 
 /** The one table: every enterable fact, exhaustively. */
@@ -230,6 +262,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: seasonScheduleState,
+  [AdminOverrideFact.GAME_STATUS]: gameStatus,
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

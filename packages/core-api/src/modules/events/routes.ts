@@ -1063,7 +1063,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side\'s set of periods and its final each take their own override on the side, '
         + 'opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
         + 'A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed\'s does. '
-        + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
+        + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket (a draft of rounds of games takes it, as it takes the feed\'s). 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
         + '422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, '
         + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
@@ -1100,19 +1100,26 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.enterGameKickoff,
   });
 
-  fastify.post('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/cancel', {
+  fastify.put('/:eventId/games/:gameId/status', {
     ...write,
     schema: {
       tags: TAGS,
-      summary: 'Cancel a game',
-      description: `${TEST_EVENT_ONLY} ` + 'Calls off an unplayed game of a released week whose games form no bracket, such as a postponed NFL game: it counts for nothing in any contest, and is added to the week it moves to while that week is a draft. '
-        + 'Cancelling a cancelled game changes nothing. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 404 BRACKET_MATCH_NOT_FOUND. '
-        + '409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. Returns the games. Root admin only.',
-      operationId: 'cancelEventMatch',
-      params: MATCH_PARAMS,
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(401, 403, 404, 409, 422) },
+      summary: 'Enter a game\'s status: call it off',
+      description: 'A root admin\'s status for one single game (#3284): CANCELLED, the one status a root admin enters, for a game that will not be played, such as a postponed regular-season game. '
+        + 'A cancelled game counts for no pick and no standing: a pick on it counts for nothing while it stays cancelled, and a squares contest on it ends Final with no scores. It is added to the week it moves to while that week is a draft. '
+        + 'On a test event it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with an override on the Game opened in the same unit of work: '
+        + 'the scores sync leaves the game cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also cancels it (closing the override) or the admin removes the override, which puts the game back on the schedule. '
+        + 'Remove is no longer offered once the game\'s slot settled. Entering the status the game holds writes nothing on a test event. '
+        + '404 EVENT_NOT_FOUND. 422 SPORT_EVENT_NOT_BRACKET. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket. 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event. '
+        + '422 GAME_STATUS_INVALID for any other status, or a Game of a series. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds on a synced event. '
+        + 'Returns the bracket, and in `entry` the standing picks and contests the cancellation reached, counted before it was written (null when nothing was written). Root admin only.',
+      operationId: 'enterGameStatus',
+      params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
+      body: schemaRef('EnterGameStatusRequest'),
+      response: { 200: schemaRef('EnterGameStatusResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
-    handler: handler.cancelEventMatch,
+    handler: handler.enterGameStatus,
   });
 
   const ROUND_REFUSALS = '422 BRACKET_NOT_RESEEDED when the event\'s league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. '

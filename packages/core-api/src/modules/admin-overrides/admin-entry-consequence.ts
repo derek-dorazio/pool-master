@@ -37,11 +37,27 @@ export interface SeasonScheduleEntryConsequence extends SeasonScheduleCompleteCo
 }
 
 /**
+ * A cancelled game (#3284): what calling it off reaches, counted before the write. A pick on it
+ * counts for nothing and stands again if the game is put back; a squares contest on it ends Final
+ * with no scores and stays ended.
+ */
+export interface GameCancelledEntryConsequence {
+  reach: typeof AdminEntryReach.GAME_CANCELLED;
+  /** The contests with a standing pick on the game. */
+  pickContestCount: number;
+  /** The standing picks on the game, in every contest. */
+  pickCount: number;
+  /** The squares contests played on the game, not yet ended: each ends Final with no scores. */
+  squaresContestCount: number;
+}
+
+/**
  * What an entry did beyond its values: the one answer of every entry route (#3284 F4), a union on
  * what the entry reaches, so each route answers only what its fact can do. A result's entry is
- * worked out by `AdminEntryConsequences`; a Season's by its schedule's owner.
+ * worked out by `AdminEntryConsequences`; a Season's by its schedule's owner; a cancelled game's by
+ * the Game status entry.
  */
-export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonScheduleEntryConsequence;
+export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonScheduleEntryConsequence | GameCancelledEntryConsequence;
 
 export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;

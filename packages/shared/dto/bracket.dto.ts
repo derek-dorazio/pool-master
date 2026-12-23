@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, PeriodUnit, SlotKind } from '@poolmaster/shared/domain';
-import { SettledResultEntryConsequenceDtoSchema } from './admin-consequence.dto';
+import { GameCancelledEntryConsequenceDtoSchema, SettledResultEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -196,6 +196,17 @@ const EnterGameKickoffRequestSchema = z.object({
 }).describe('A root admin\'s kickoff for a synced Game whose feed has sent none, or its day only (#3066).');
 export type EnterGameKickoffRequest = z.infer<typeof EnterGameKickoffRequestSchema>;
 
+const EnterGameStatusRequestSchema = z.object({
+  status: MatchStatusDtoSchema.describe('The status to enter: CANCELLED, the one a root admin may enter (a game called off that will not be played). Any other is refused with 422 GAME_STATUS_INVALID: in progress and completed follow from scores.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the status, such as where the league announced it. Required on a synced event, where the status stands over the feed\'s; null on a test event.'),
+}).describe('A root admin\'s status for one single game (#3284): calling it off.');
+export type EnterGameStatusRequest = z.infer<typeof EnterGameStatusRequestSchema>;
+
+const EnterGameStatusResponseSchema = SportEventBracketResponseSchema.extend({
+  entry: GameCancelledEntryConsequenceDtoSchema.nullable().describe('What cancelling the game reached; null when the game already held the status, and nothing was written.'),
+}).describe('The event\'s bracket after a root admin entered a game\'s status, with what the entry reached.');
+export type EnterGameStatusResponse = z.infer<typeof EnterGameStatusResponseSchema>;
+
 export const RoundMatchupDtoSchema = z.object({
   matchNumber: z.number().int().min(1).describe('A match of the round, numbered within it.'),
   sides: bothSides(z.object({
@@ -240,6 +251,8 @@ registerSchema('UpdateSportEventRoundMatchRequest', UpdateSportEventRoundMatchRe
 registerSchema('RecordSportEventRoundMatchResultRequest', RecordSportEventRoundMatchResultRequestSchema);
 registerSchema('SaveGameSideLineRequest', SaveGameSideLineRequestSchema);
 registerSchema('EnterGameKickoffRequest', EnterGameKickoffRequestSchema);
+registerSchema('EnterGameStatusRequest', EnterGameStatusRequestSchema);
+registerSchema('EnterGameStatusResponse', EnterGameStatusResponseSchema);
 registerSchema('RoundMatchupDto', RoundMatchupDtoSchema);
 registerSchema('SportEventRoundMatchupsResponse', SportEventRoundMatchupsResponseSchema);
 registerSchema('SetSportEventRoundMatchupsRequest', SetSportEventRoundMatchupsRequestSchema);

@@ -122,7 +122,8 @@ export class AdminOverrideOffers {
    * standing override its removal, and keeping while it is an open correction the feed disagrees
    * with; a fill the feed replaced, while its finding is open, Put back (only for a fact an admin
    * may correct, while nothing stands on the value and the value differs) and Acknowledge. An action
-   * that changes the value is left out when its settled slot's year is closed (#3346). A fixed
+   * that changes the value is left out when its settled slot's year is closed (#3346), and Remove
+   * once the slot settled for a fact whose policy ends its removal there (#3284). A fixed
    * number of reads however many: the standing overrides of the replaced fills' subjects in one, the
    * settled slots in a few per fact asked, and the closed years in a few.
    */
@@ -142,7 +143,10 @@ export class AdminOverrideOffers {
     return new Map(offered.map(({ override, actions }): [string, OverrideOffer] => {
       const settledSlot = settled.get(override.id) ?? null;
       const yearClosed = settledSlot !== null && closed.has(settledSlot.seasonSlotId);
-      return [override.id, { actions: yearClosed ? actions.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : actions, yearClosed, settledSlot }];
+      // A fact whose removal a settled slot never counted (a cancelled game) is kept once its slot settled (#3284).
+      const removalEnded = settledSlot !== null && ADMIN_OVERRIDE_FACT_POLICIES[override.fact].removalEndsAtSettlement;
+      const open = removalEnded ? actions.filter((action) => action !== ProviderSyncFindingAction.REMOVE_OVERRIDE) : actions;
+      return [override.id, { actions: yearClosed ? open.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : open, yearClosed, settledSlot }];
     }));
   }
 

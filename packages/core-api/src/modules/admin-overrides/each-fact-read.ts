@@ -33,6 +33,7 @@ export async function eachFactRead<Override extends AdminOverrideWhere, Answer>(
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [],
     [AdminOverrideFact.FIELD_ROW_STATUS]: [],
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: [],
+    [AdminOverrideFact.GAME_STATUS]: [],
   };
   for (const override of overrides) fileUnderFact(grouped, override);
   const answers = new Map<string, Answer>();

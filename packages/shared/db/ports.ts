@@ -1527,6 +1527,12 @@ export interface ContestEntryRoundMatchPredictionRepository {
   findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestId: string): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
+  /**
+   * The standing (not voided) picks on the game, and the contests they are in (#3284): what a
+   * root admin is told a cancelled game reaches, since a pick on it then counts for nothing. Two
+   * counts, whatever the number of picks.
+   */
+  countStandingOnMatch(sportEventRoundMatchId: string): Promise<{ contestCount: number; pickCount: number }>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
 }
 

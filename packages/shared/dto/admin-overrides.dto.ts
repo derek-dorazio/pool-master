@@ -11,6 +11,7 @@ import {
   AdminOverrideStatus,
   AdminOverrideSubject,
   GameSideStatus,
+  MatchStatus,
   PeriodKind,
   ProviderSyncFindingAction,
   SeasonScheduleState,
@@ -69,6 +70,10 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.SEASON_SCHEDULE_STATE),
     scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while more is to be announced.'),
   }).describe('Whether a Season\'s schedule is complete.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_STATUS),
+    status: z.enum(MatchStatus).describe('The Game\'s status: CANCELLED when an admin calls the game off.'),
+  }).describe('A Game\'s status.'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 

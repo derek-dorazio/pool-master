@@ -4332,6 +4332,8 @@ export const AdminOverrideFact = {
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
+  /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
+  GAME_STATUS: 'GAME_STATUS',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4345,6 +4347,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
+  [AdminOverrideFact.GAME_STATUS]: 9,
 });
 
 /**
@@ -4352,7 +4355,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
  * override's value is. Each fact has exactly one (`adminOverrideSubjectKeyOf`).
  */
 export const AdminOverrideSubject = {
-  /** A Game: its kickoff. */
+  /** A Game: its kickoff and its status. */
   GAME: 'GAME',
   /** One side's result in a Game: its period scores and its final score. */
   GAME_SIDE: 'GAME_SIDE',
@@ -4455,10 +4458,13 @@ export const AdminEntryReach = {
   SETTLED_RESULT: 'SETTLED_RESULT',
   /** A Season's stated schedule (#2644): the all-slots cups it lets go. */
   SEASON_SCHEDULE: 'SEASON_SCHEDULE',
+  /** A cancelled game (#3284): the picks on it that then count for nothing, and the squares contests on it that end. */
+  GAME_CANCELLED: 'GAME_CANCELLED',
 } as const;
 export type AdminEntryReach = (typeof AdminEntryReach)[keyof typeof AdminEntryReach];
 /** The order the values are declared in. */
 export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
   [AdminEntryReach.SETTLED_RESULT]: 0,
   [AdminEntryReach.SEASON_SCHEDULE]: 1,
+  [AdminEntryReach.GAME_CANCELLED]: 2,
 });

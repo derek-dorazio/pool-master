@@ -787,6 +787,7 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_ODDS_TO_WIN
   FIELD_ROW_STATUS
   SEASON_SCHEDULE_STATE
+  GAME_STATUS
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -7449,7 +7450,7 @@ model AdminOverride {
   /// Moves only by `ADMIN_OVERRIDE_STATUS_MOVES`, written only by `adapters/admin-override-status.ts`.
   /// Source: ADMIN (keep over the feed, remove, replace) | SYSTEM (the sync: the feed stated or agreed, or sent a new value against a kept one). Write: UPDATED.
   status                               PrismaAdminOverrideStatus       @default(OPEN)
-  /// The Game whose kickoff this is; set exactly for GAME_KICKOFF.
+  /// The Game whose kickoff or status this is; set exactly for GAME_KICKOFF and GAME_STATUS.
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
   /// The Game side whose period scores, final score or round of stroke play this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE and STROKE_PLAY_ROUND.

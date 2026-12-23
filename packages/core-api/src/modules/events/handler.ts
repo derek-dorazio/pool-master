@@ -38,6 +38,8 @@ import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shar
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto/test-series-game.dto';
 import type {
   EnterGameKickoffRequest,
+  EnterGameStatusRequest,
+  EnterGameStatusResponse,
   LoadSportEventBracketRequest,
   SaveGameSideLineRequest,
   SaveGameSideLineResponse,
@@ -69,7 +71,7 @@ import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
 import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
-import { toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
+import { toGameCancelledEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
@@ -143,7 +145,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, gameStatusEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -635,12 +637,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 
-    cancelEventMatch: async (
-      request: FastifyRequest<{ Params: { eventId: string } & MatchPlace }>,
-    ): Promise<SportEventBracketResponse> => {
-      await sportEvents.requireTestEvent(request.params.eventId);
-      const matches = await matchResults.cancelMatch(request.params.eventId, matchPlaceOf(request.params));
-      return { matches: matches.map(mapSportEventRoundMatchToDto) };
+    enterGameStatus: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: EnterGameStatusRequest }>,
+    ): Promise<EnterGameStatusResponse> => {
+      const { eventId, gameId } = request.params;
+      const { matches, entry } = await gameStatusEntries.enter(eventId, gameId, request.body.status, { userId: rootAdminUserId(request), note: request.body.note });
+      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: entry === null ? null : toGameCancelledEntryDto(entry) };
     },
 
     proposeEventRoundMatchups: async (
