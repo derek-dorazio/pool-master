@@ -35,10 +35,20 @@ describe('playedThrough restates a game\'s start as just past', () => {
     expect(startsOf(played, laterGame)).toEqual(committed);
   });
 
-  it('changes nothing in a set with no games: a golf tour\'s documents stay as committed', () => {
+  it('moves the start of a tournament that starts by the moment, its contests\' lock, in the EVENTS and FIELD documents, and leaves the next tournament\'s start alone', () => {
     const golf = readDocumentSet(join(SETS, 'golf-2026', 'pga'));
-    const played = playedThrough(golf, { through: '2027-12-31T00:00:00.000Z', offset, startedAt });
-    expect(played.documents.map(({ document }) => document)).toEqual(golf.documents.map(({ document }) => document));
+    const slotStartsOf = (set: typeof golf, eventId: string) => set.documents.flatMap(({ document }) => {
+      if (document.kind === 'EVENTS') return document.events.filter((event) => event.externalId === eventId).flatMap((event) => event.providerSlots.map((slot) => slot.startsAt));
+      if (document.kind === 'FIELD' && document.eventReadId === eventId) return document.event.providerSlots.map((slot) => slot.startsAt);
+      return [];
+    });
+    const first = 'pga-tour-2026-biltmore-championship-asheville'; // starts 2026-09-17, the set's first
+    const next = 'pga-tour-2026-bank-of-utah-championship';
+    const played = playedThrough(golf, { through: '2026-09-18T00:00:00.000Z', offset, startedAt });
+    const restated = new Date(startedAt.getTime() - offset.weeks * WEEK_MS).toISOString();
+    expect(slotStartsOf(golf, first).length).toBeGreaterThan(0);
+    expect(new Set(slotStartsOf(played, first))).toEqual(new Set([restated]));
+    expect(slotStartsOf(played, next)).toEqual(slotStartsOf(golf, next));
   });
 
   it('refuses a moment that is not an instant', () => {
