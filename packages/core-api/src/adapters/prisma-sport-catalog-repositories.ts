@@ -1132,7 +1132,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.flatMap((row) => {
       const { autoReleaseDaysBeforeStart, timeZone } = row.sportLeagueSeason.sportLeague;
       const syncProviderCode = syncProviderCodeOf(row.sportLeagueSeason.sportLeague, ProviderSyncKind.EVENTS);
-      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), row, timeZone, now);
+      // A real event (test events are released by hand), so it takes every kind its league syncs.
+      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), { ...row, kindSyncProviders: kindSyncProvidersOf(row.sportLeagueSeason.sportLeague) }, timeZone, now);
       if (syncProviderCode === null || autoReleaseDaysBeforeStart === null || nextStart === null) return [];
       return [{ id: row.id, nextSlotStart: nextStart, syncProviderCode, autoReleaseDaysBeforeStart }];
     });

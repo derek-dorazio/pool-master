@@ -19,6 +19,7 @@ import type {
   AdminOverrideSyncEffect,
   TierSetKind,
   SeasonSlotStartTiming,
+  EventKindSyncProvider,
   SlotWindow,
   SeasonSlotStatus,
   SeasonScheduleState,
@@ -1239,6 +1240,8 @@ export interface SportLeaguePageEvent {
   isTestData: boolean;
   /** Its Season slots' timing, which its next slot to start is judged from (#2049). */
   slots: SeasonSlotStartTiming[];
+  /** The provider each kind it takes is synced from (`SportEvent.kindSyncProviders`): whether a test slot's start is fed (#3706). */
+  kindSyncProviders: EventKindSyncProvider[];
   releasedAt: Date | null;
   lastReleaseCheck: AutoReleaseCheck | null;
 }
@@ -1722,7 +1725,8 @@ export interface SeasonSlotStartTarget {
   seasonSlotId: string;
   sportLeagueId: string;
   sportLeagueSeasonId: string;
-  isTestData: boolean;
+  /** Its dates are a root admin's (`isSlotDatedByHand`): a test slot whose event no provider feeds the start of (#3706). */
+  datedByHand: boolean;
   status: SeasonSlotStatus;
   /** Its start with its precision; null with none. */
   start: StartWithPrecision | null;

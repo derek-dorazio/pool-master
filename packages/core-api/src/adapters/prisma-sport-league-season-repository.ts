@@ -37,8 +37,8 @@ import type {
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
-import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
+import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
+import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -809,7 +809,14 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         id: true, sportLeagueId: true, sportLeagueSeasonId: true, isTestData: true, status: true,
         startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true,
         // A Game moved to another is not placed here: the slot's start follows the Games it holds.
-        eventSlot: { select: { sportEventId: true, _count: { select: { games: { where: { movedToGameId: null } } } } } },
+        // Its event's league syncs and whether our keys name it: whether a test slot's start is fed (#3706).
+        eventSlot: {
+          select: {
+            sportEventId: true,
+            _count: { select: { games: { where: { movedToGameId: null } } } },
+            sportEvent: { select: { sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } }, _count: NAMED_AT_OUR_KEYS_COUNT } },
+          },
+        },
       },
       orderBy: { id: 'asc' },
       relationLoadStrategy: 'join',
@@ -818,7 +825,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       seasonSlotId: row.id,
       sportLeagueId: row.sportLeagueId,
       sportLeagueSeasonId: row.sportLeagueSeasonId,
-      isTestData: row.isTestData,
+      // A slot no event plays yet is fed by nothing.
+      datedByHand: isSlotDatedByHand(row, {
+        kindSyncProviders: row.eventSlot === null ? [] : eventKindSyncProvidersOf(row.eventSlot.sportEvent.sportLeagueSeason.sportLeague, row.isTestData, row.eventSlot.sportEvent._count),
+      }),
       status: row.status,
       start: row.startsAt === null || row.startsAtPrecision === null ? null : { at: row.startsAt, precision: row.startsAtPrecision },
       end: row.endsAt === null || row.endsAtPrecision === null ? null : { at: row.endsAt, precision: row.endsAtPrecision },
