@@ -335,6 +335,8 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
       // A tournament no Season's slate sends with an unscored format any more (#2683).
       await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      // A provider event whose round count no Season's feed mismatches any more, or that is gone (#3653).
+      await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
     const writeDiagnostics = writtenOf(synced);
@@ -550,7 +552,8 @@ export class LeagueEventsSync {
     await this.checkFormatsScored(sportLeagueId, providerRow, providerEvents, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerRow, season, imported.slotsWithoutConferenceTeams);
-    const { changes: updated, unchanged, settledStartEventIds } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerCode, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    const { changes: updated, unchanged, settledStartEventIds, roundCounts } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerCode, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    await this.checkRoundCounts(sportLeagueId, providerRow, imported.roundCountMismatches, roundCounts);
     // A start the feed moved again so soon after members were told that it sent no email (#1735):
     // the root admin sees the feed keep moving it. A full run that moves it no more resolves it.
     const flapping = updated.filter((change) => change.membersToldRecently);
@@ -770,6 +773,38 @@ export class LeagueEventsSync {
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
     return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: createdEventRows(provider.providerCode, imported.created), settledStartEventIds: [] };
+  }
+
+  /**
+   * One WARNING EVENT_ROUNDS_MISMATCH per league, Provider and provider event whose feed states a
+   * round count our event cannot take (#3653): one not made, across several head-to-head slots
+   * whose count it is not, by the provider's id alone as EVENT_ROUNDS_UNLISTED keys it; one made,
+   * whose count fell or changed after it started, on our event too. Each carries the count stated
+   * (`reasonCount`); ours is the event's own rounds, or the slots it would play. One whose count
+   * agrees again, or whose rounds were added, resolves here; one no full run sends any more
+   * resolves with that run (`resolveOfLeagueOfProviderNotSeenSince`).
+   */
+  private async checkRoundCounts(
+    sportLeagueId: string,
+    providerRow: ProviderRowRef,
+    notMade: ProviderSeasonImport['roundCountMismatches'],
+    made: ProviderEventsKeptCurrent['roundCounts'],
+  ): Promise<void> {
+    const mismatched = made.filter((row) => row.outcome === 'MISMATCH');
+    if (notMade.length + mismatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, [
+      ...notMade.map((row) => ({ externalId: row.externalId, name: row.name, stated: row.stated, sportEventId: null })),
+      ...mismatched.map((row) => ({ externalId: row.externalId, name: row.name, stated: row.stated, sportEventId: row.sportEventId })),
+    ].map((row) => ({
+      kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: row.sportEventId,
+      providerValue: row.externalId,
+      providerValueName: row.name,
+      reasonCount: row.stated,
+    })));
+    const agreeing = made.filter((row) => row.outcome !== 'MISMATCH').map((row) => row.externalId);
+    if (agreeing.length > 0) await this.options.findings.resolveValuesOfProvider(providerRow, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH, sportLeagueId, providerValues: agreeing });
   }
 
   /**

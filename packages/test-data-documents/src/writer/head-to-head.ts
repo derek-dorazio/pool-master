@@ -79,6 +79,11 @@ export type HeadToHeadGame = {
 export type HeadToHeadMatch = {
   /** The key of the slot definition of the match's round, as the league's identity mappings name it. */
   readonly slotKey: string;
+  /**
+   * The match's round within its slot, from 1 in play order (#3653), stated only where the slot
+   * plays more than one of the event's rounds, as a tennis draw's one slot plays seven.
+   */
+  readonly roundInPlace?: number;
   /** Game 1 first. */
   readonly games: readonly HeadToHeadGame[];
 };
@@ -86,7 +91,7 @@ export type HeadToHeadMatch = {
 export type HeadToHeadEvent = {
   readonly externalId: string;
   readonly name: string;
-  /** The slot definition keys of its rounds, first to last: one for a week. */
+  /** The slot definition keys of its rounds, first to last: one for a week, and one key named once per round for a slot that plays several. */
   readonly slotKeys: readonly string[];
   /** YYYY-MM-DD, the first and last day of play. */
   readonly startDay: string;
@@ -156,7 +161,7 @@ function eventOf(event: HeadToHeadEvent) {
     rounds: event.slotKeys.length,
     ...(event.venue !== undefined && { venue: event.venue }),
     ...(event.location !== undefined && { location: event.location }),
-    providerSlots: event.slotKeys.map((slotKey) => {
+    providerSlots: [...new Set(event.slotKeys)].map((slotKey) => {
       const starts = event.matches.filter((match) => match.slotKey === slotKey).flatMap((match) => match.games).map((game) => statedStart(game.start)).sort((a, b) => a.at.localeCompare(b.at));
       const first = starts.at(0) ?? { at: dayInstant(event.startDay), precision: 'DATE_TIME' as const };
       const last = starts.at(-1) ?? { at: dayInstant(event.endDay), precision: 'DATE_TIME' as const };
@@ -255,6 +260,7 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
             ...(game.gameNumber > 1 && { startsAt: statedStart(game.start) }),
           })),
           slotPlace: { matchType: 'PROVIDER_CODE' as const, code: match.slotKey },
+          ...(match.roundInPlace !== undefined && { roundInPlace: match.roundInPlace }),
           teams: { homeExternalId: first.homeTeam ?? '', awayExternalId: first.awayTeam ?? '' },
           scheduledAt: statedStart(first.start),
         };

@@ -607,6 +607,17 @@ playoff slot's window then seats stays where it was confirmed and raises a
 confirmed game whose teams are not both in the slot's conference is unplaced. A slot's games are
 locked once the event playing it is released (409 `SPORT_EVENT_GAMES_LOCKED`). A CFP game is placed
 in its CFP slot only by its seats, so before they are set it is in no slot, and never in the bowls.
+
+**A slot that plays several rounds (#3653).** A head-to-head event in one Season slot plays
+there the rounds its feed states (a tennis draw's seven in one place), or one where it states
+none; an event across several slots has one round per slot. A scheduled game in a slot that plays
+several of its event's rounds states `roundInPlace`, the round within that place from 1 in play
+order, and the slate puts it in that round of the slot (`slotRoundsOf`, the one owner from slot to
+round, for every way a game finds its slot). A game there that states none is left out and the
+event's `GAMES_UNPLACED` finding is raised, resolved by the load that states it; a round the slot
+does not have refuses the slate (`GAME_ROUND_NOT_IN_SLOT`, recorded as `GAMES_NOT_SYNCED`), and so
+does any value but 1 on a one-round slot. The round is never worked out from dates or winners.
+
 One provider event's games can reach several competitions (a
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
@@ -1357,6 +1368,16 @@ closed in its row with the actions the API offers, and shows the information-onl
   made whose feed now names such a format raises it as an ERROR, keeps the new format, and is held
   at release by the `FORMAT_SCORED` ready check. It resolves once the feed no longer sends the
   event with an unscored format. A feed that names no format is judged on none.
+- **Round counts that do not fit (#3653).** An event plays the rounds its feed states (a field's,
+  or a head-to-head draw's in one slot), and one across several head-to-head slots a round in
+  each. A feed that states another count for such an event makes no event (skip reason
+  `ROUND_COUNT_MISMATCH`); a feed that states more rounds for an event in one slot that has not
+  started has them added there, numbered on from its last, and its locks worked out again; a count
+  below the rounds it holds, or a new count once it has started, changes nothing. Each mismatch
+  raises `EVENT_ROUNDS_MISMATCH` (WARNING) on the league, Provider and the provider's event id, and
+  on our event where one was made, with the count stated in `reasonCount`. It resolves on the sync
+  that finds the counts agreeing or the rounds added, or with a full run that no longer sends the
+  event. A shortened event keeps its extra rounds: the warning is its only remedy for now.
 - **Covered events the feed drops (#2431).** After each Season's import, the events sync compares
   the Season's events that hold an id at the league's selected provider mapping and that an OPEN
   or ACTIVE contest covers (test events, completed and cancelled ones left out) with the ids the

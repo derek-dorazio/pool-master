@@ -547,7 +547,7 @@ describe('ProviderGameSlateService', () => {
 
       await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
         .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
-      expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: false }]);
+      expect(checked.filter((check) => check.kind === 'GAMES_NOT_SYNCED')).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: false }]);
     });
 
     it('throws any other failure, raising no finding, so the field sync rolls back and runs again', async () => {
@@ -1201,5 +1201,69 @@ describe('ProviderGameSlateService', () => {
       expect(await gameOneIds(context)).toEqual([[1, null], [2, null]]);
       expect(context.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ ambiguousGames: ['w1'] }), expect.any(String));
     });
+  });
+});
+
+describe('a Season slot that plays several of the event\'s rounds (#3653)', () => {
+  // A made-up league whose one slot plays two rounds of the event, as a tennis draw's one slot plays seven.
+  const SLOT_SYNC = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT } as const;
+  const inRound = (scheduled: ProviderScheduledGame, roundInPlace: number | undefined): ProviderScheduledGame => ({ ...scheduled, ...(roundInPlace !== undefined && { roundInPlace }) });
+  const roundsOfMatches = (store: InMemorySportEvents) => store.matchRows
+    .map((match) => [match.roundNumber, match.matchNumber, homeAwayOf(match).homeSportEventParticipantId] as const)
+    .sort((left, right) => left[0] - right[0] || left[1] - right[1]);
+
+  it('places each game in the round its round within the place names', async () => {
+    const { service, event, field, store } = setup({ rounds: 2 });
+
+    await expect(service.syncGames({ sportEventId: event.id, ...SLOT_SYNC, games: [inRound(game('g1', 'Bears', 'Lions', 0), 1), inRound(game('g2', 'Packers', 'Vikings', 48), 2)] }))
+      .resolves.toMatchObject({ sportEventId: event.id });
+
+    expect(roundsOfMatches(store)).toEqual([[1, 1, field.Bears], [2, 1, field.Packers]]);
+  });
+
+  it('leaves out a game that states no round while the rest load, raises GAMES_UNPLACED, and places it and resolves the finding once a later sync states its round', async () => {
+    const { service, event, field, store, checked } = setup({ rounds: 2 });
+
+    await expect(service.syncGames({ sportEventId: event.id, ...SLOT_SYNC, games: [inRound(game('g1', 'Bears', 'Lions', 0), 1), inRound(game('g2', 'Packers', 'Vikings', 48), undefined)] }))
+      .resolves.toMatchObject({ sportEventId: event.id });
+    expect(roundsOfMatches(store)).toEqual([[1, 1, field.Bears]]);
+    expect(checked.filter((check) => check.kind === 'GAMES_UNPLACED')).toEqual([{ kind: 'GAMES_UNPLACED', found: true }]);
+
+    await service.syncGames({ sportEventId: event.id, ...SLOT_SYNC, games: [inRound(game('g1', 'Bears', 'Lions', 0), 1), inRound(game('g2', 'Packers', 'Vikings', 48), 2)] });
+    expect(roundsOfMatches(store)).toEqual([[1, 1, field.Bears], [2, 1, field.Packers]]);
+    expect(checked.filter((check) => check.kind === 'GAMES_UNPLACED').at(-1)).toEqual({ kind: 'GAMES_UNPLACED', found: false });
+  });
+
+  it('refuses the slate (GAME_ROUND_NOT_IN_SLOT) for a round the slot does not have, writing no game and inferring none', async () => {
+    const { service, event, store, checked } = setup({ rounds: 2 });
+
+    await expect(service.syncGames({ sportEventId: event.id, ...SLOT_SYNC, games: [inRound(game('g1', 'Bears', 'Lions', 0), 1), inRound(game('g2', 'Packers', 'Vikings', 48), 3)] }))
+      .resolves.toMatchObject({ outcome: 'REFUSED', sportEventId: event.id, code: 'GAME_ROUND_NOT_IN_SLOT' });
+
+    expect(store.matchRows).toEqual([]);
+    expect(checked).toContainEqual({ kind: 'GAMES_NOT_SYNCED', found: true });
+  });
+
+  it('takes a game on a slot that plays one round with no round stated or with 1, and refuses one that states 2', async () => {
+    const one = setup();
+    await expect(one.service.syncGames({ sportEventId: one.event.id, ...SLOT_SYNC, games: [game('g1', 'Bears', 'Lions', 0), inRound(game('g2', 'Packers', 'Vikings', 3), 1)] }))
+      .resolves.toMatchObject({ outcome: 'LOADED', matchCount: 2 });
+    expect(one.checked.filter((check) => check.kind === 'GAMES_UNPLACED')).toEqual([{ kind: 'GAMES_UNPLACED', found: false }]);
+
+    const two = setup();
+    await expect(two.service.syncGames({ sportEventId: two.event.id, ...SLOT_SYNC, games: [inRound(game('g1', 'Bears', 'Lions', 0), 2)] }))
+      .resolves.toMatchObject({ outcome: 'REFUSED', code: 'GAME_ROUND_NOT_IN_SLOT' });
+  });
+
+  it('places a game by its round within the slot whose date window holds its start', async () => {
+    const { service, event, field, store } = setup({ rounds: 2 });
+    const window = { startsAt: new Date(KICKOFF.getTime() - 24 * HOUR), endsAt: new Date(KICKOFF.getTime() + 6 * 24 * HOUR) };
+    store.feedScopes.set(event.id, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, gameExternalIds: [], weeks: [], seasonTypes: [], slotPlaces: [], windows: [{ seasonSlotId: store.eventSlotOf(event.id).id, window }] });
+    const windowed = (scheduled: ProviderScheduledGame, roundInPlace: number) => ({ ...inRound(scheduled, roundInPlace), slotPlace: undefined });
+
+    await expect(service.syncGames({ sportEventId: event.id, ...SLOT_SYNC, games: [windowed(game('g1', 'Bears', 'Lions', 0), 2), windowed(game('g2', 'Packers', 'Vikings', 3), 1)] }))
+      .resolves.toMatchObject({ sportEventId: event.id });
+
+    expect(roundsOfMatches(store)).toEqual([[1, 1, field.Packers], [2, 1, field.Bears]]);
   });
 });

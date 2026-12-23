@@ -167,6 +167,11 @@ const ProviderScheduledGameSchema = z.object({
   ),
   teams: ProviderGameTeamsSchema.nullable().describe('Both teams, or null while the game is listed with its teams still to come. Never one without the other.'),
   scheduledAt: StartWithPrecisionSchema.nullable().describe('Game 1\'s kickoff and how precisely it is stated; null when none is.'),
+  roundInPlace: z.number().int().min(1).optional().describe(
+    'The round the match is played in within the place it is in (#3653): 1 for the first of the rounds that place\'s Season slot plays, counted in the order they are played, as a tennis draw\'s one slot plays its seven rounds. '
+    + 'Needed exactly where that slot plays more than one of the event\'s rounds: a game there that states none is left out and raises GAMES_UNPLACED. On a slot that plays one round it may be left out, or 1. '
+    + 'A round the slot does not have refuses the slate (GAMES_NOT_SYNCED, GAME_ROUND_NOT_IN_SLOT): nothing is worked out from dates or results.',
+  ),
 }).describe('One match of an event as its provider schedules it.');
 export type ProviderScheduledGame = z.output<typeof ProviderScheduledGameSchema>;
 

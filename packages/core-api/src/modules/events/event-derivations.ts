@@ -64,6 +64,8 @@ export const EventWrite = {
   LIFECYCLE_RESUMED: 'LIFECYCLE_RESUMED',
   /** The events sync moved the event's start, and its rounds' kickoffs with it (a provider's details). */
   EVENT_START_MOVED: 'EVENT_START_MOVED',
+  /** Rounds its feed now states were added to an event not yet started (#3653). */
+  ROUNDS_ADDED: 'ROUNDS_ADDED',
 } as const;
 export type EventWrite = (typeof EventWrite)[keyof typeof EventWrite];
 
@@ -103,6 +105,8 @@ const STEPS_FOR = {
   // The start moves the event's own dates and its rounds' kickoffs, not its slots, so no schedule
   // step reads it; it moves when the event's picks reveal (the schedule version, below).
   EVENT_START_MOVED: [],
+  // A round's lock is its own start (a golf round's), so a new round has one to work out.
+  ROUNDS_ADDED: ['locks'],
   // A slot set COMPLETED or CANCELLED by hand can finish a FINAL its competition crowns from.
   SLOT_STATUS_SET: ['champion'],
 } as const satisfies Record<DerivedWrite, ReadonlyArray<ScheduleStep | 'champion'>>;
