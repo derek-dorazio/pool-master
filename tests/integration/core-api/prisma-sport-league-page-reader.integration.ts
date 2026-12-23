@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
+import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, SportEventStatus, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -17,6 +17,7 @@ import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot, withCurrentSeason } from '../../support/event-edition';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { copyContestSetups } from '../../support/contest-setups';
+import { createSlottedEvent } from '../../support/slotted-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 
 const leagues: string[] = [];
@@ -247,5 +248,32 @@ describe('PrismaSportLeaguePageReader.readEventPageFacts', () => {
     expect(facts?.eventPagePath).toContain(segment);
     expect(facts?.eventPagePath).not.toContain(`${segment}-off`);
     await expect(reader().readEventPageFacts(randomUUID())).resolves.toBeNull();
+  });
+});
+
+describe('PrismaSportLeaguePageReader.readUpcomingDrafts (#3458)', () => {
+  it('returns each active league of the sport with its draft events and their slots, leaving out a released event, an inactive league and another sport\'s league', async () => {
+    const prisma = getPrisma();
+    const league = await sportLeague();
+    const inactive = await sportLeague();
+    await prisma.sportLeague.update({ where: { id: inactive.id }, data: { isActive: false } });
+    const otherSport = await sportLeague({ sportCode: Sport.BASKETBALL });
+    const startsAt = at('2027-06-01T12:00:00Z');
+    const slotted = async (sportLeagueId: string, status: SportEventStatus) => createSlottedEvent(prisma, {
+      sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2027), name: `Upcoming ${randomUUID().slice(0, 8)}`, status, slots: [{ startsAt }],
+    });
+    const draft = await slotted(league.id, SportEventStatus.DRAFT);
+    await slotted(league.id, SportEventStatus.SCHEDULED);
+    const inactiveDraft = await slotted(inactive.id, SportEventStatus.DRAFT);
+    const otherSportDraft = await slotted(otherSport.id, SportEventStatus.DRAFT);
+
+    const drafts = await reader().readUpcomingDrafts(Sport.GOLF);
+
+    const ours = drafts.find((row) => row.league.id === league.id);
+    expect(ours?.events.map((row) => ({ id: row.id, status: row.status, slots: row.slots.map((slot) => slot.startsAt) }))).toEqual([{ id: draft.id, status: SportEventStatus.DRAFT, slots: [startsAt] }]);
+    expect(drafts.map((row) => row.league.id)).not.toContain(inactive.id);
+    expect(drafts.flatMap((row) => row.events.map((each) => each.id))).not.toEqual(expect.arrayContaining([inactiveDraft.id]));
+    expect(drafts.flatMap((row) => row.events.map((each) => each.id))).not.toEqual(expect.arrayContaining([otherSportDraft.id]));
+    expect(drafts.every((row) => row.league.sport === Sport.GOLF)).toBe(true);
   });
 });

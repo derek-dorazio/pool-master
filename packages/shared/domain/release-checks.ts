@@ -4,7 +4,7 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, SlotPairing, type SportEventStatus } from '@poolmaster/contract';
+import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, SlotPairing, type SportEventStatus, type StartPrecision } from '@poolmaster/contract';
 import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming } from './sport-event-status';
 
 /**
@@ -86,6 +86,21 @@ export function nextSlotToStart(
   now: Date,
 ): Date | null {
   return slotToStartNext(slots, event, timeZone, now)?.dueAt ?? null;
+}
+
+/**
+ * The start of the event's next slot to start (#3458), as its Season slot states it: a time of day,
+ * or a day only, never more than the slot says. What Create contest shows for an event coming up
+ * but not yet open for set-up; the same slot `nextSlotToStart` times the release by.
+ */
+export function nextSlotStart(
+  slots: readonly SeasonSlotStartTiming[],
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  timeZone: string,
+  now: Date,
+): { startsAt: Date; startsAtPrecision: StartPrecision } | null {
+  const slot = slotToStartNext(slots, event, timeZone, now)?.slot;
+  return slot?.startsAt == null || slot.startsAtPrecision === null ? null : { startsAt: slot.startsAt, startsAtPrecision: slot.startsAtPrecision };
 }
 
 /** One ready check's verdict, which releases it holds when it fails, and the value it was judged on, typed by the check. */
