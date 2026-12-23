@@ -12,7 +12,7 @@
  * - Anything else is unscored: no result yet, or a result not yet official. The family never
  *   invents a place for a runner the admin did not enter.
  */
-import { GameSideStatus, MatchStatus, SportEventParticipantStatus, assertNever, type FinishPositionPointsSettings } from '@poolmaster/shared/domain';
+import { GameSideStatus, MatchStatus, assertNever, isInField, type FinishPositionPointsSettings } from '@poolmaster/shared/domain';
 import type { FieldGameResultView } from '@poolmaster/shared/db';
 import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
 
@@ -60,7 +60,7 @@ export function scoreRunner(
         return assertNever(result.status);
     }
   }
-  if (!result && row.entry.status !== SportEventParticipantStatus.ACTIVE && raceOfficial) {
+  if (!result && !isInField(row.entry) && raceOfficial) {
     return settings.didNotFinishPoints;
   }
   return null;
