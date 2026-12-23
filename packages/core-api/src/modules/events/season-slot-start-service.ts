@@ -149,7 +149,7 @@ export class SeasonSlotStartService {
     const refusal = slotStartEntryRefusalOf({ ...target, startEntered: standing !== null });
     if (refusal !== null) throw REFUSALS[refusal](seasonSlotId);
     const entered = { at: startsAt, precision: StartPrecision.DATE_TIME };
-    const decision = decideAdminEntry(SLOT_START, standing, target.start, entered);
+    const decision = decideAdminEntry(SLOT_START, standing, target.start, entered, null);
     if (decision.refused === AdminEntryRefusal.FEED_STATES_IT) throw REFUSALS[SlotStartEntryRefusal.FED](seasonSlotId);
     if (decision.refused !== null) throw new SportEventError(`Season slot ${seasonSlotId} already starts then.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
     return { target, entered, decision };
