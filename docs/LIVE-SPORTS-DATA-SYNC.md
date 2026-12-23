@@ -660,7 +660,9 @@ For each provider event:
   it: a `sport_event_provider_mappings` row under the league's selected provider mapping, written
   in the same transaction (domain-model-concepts §1 *The sync owns events*).
 - **New, but no slot matched** (`NO_SLOT`), **no active template lists its slot**
-  (`NO_TEMPLATE`), or **its slot already has an event** (`SLOT_TAKEN`): never created. The
+  (`NO_TEMPLATE`), **its slot already has an event** (`SLOT_TAKEN`), or **a root admin already
+  finished its slot** (`SLOT_FINISHED`, #3505: a COMPLETED or CANCELLED slot takes no event, and
+  `EVENT_LISTED_FOR_FINISHED_SLOT` is raised on it): never created. The
   slot still takes the games' dates. In a competition played as one event, a slot no template
   lists (a play-in) is judged with the competition's other slots beside it: if a later round is
   listed and free, the event is made from both (#2778), so a play-in never keeps its postseason's
@@ -1169,11 +1171,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   or the feed); a later run resolves any whose Season no longer holds one. No action yet (#3504).
 - `SLOT_NOT_PLAYED` (#2644, WARNING): a real Season slot no event plays and no open or live contest
   covers (those are `SLOT_HAS_NO_GAMES`), still SCHEDULED past its fed `endsAt`
-  (`findSlotsNoEventPlays`); an undated one is not raised (#3505). Nothing moves such a slot, since
+  (`findSlotsNoEventPlays`), or undated once its Season's schedule is stated complete
+  (`isSeasonScheduleComplete`) and no real slot an event plays is still SCHEDULED or IN_PROGRESS
+  (#3505): statuses only, since until then an event may still arrive for it. Nothing moves such a slot, since
   its status follows an event's Matches, so every cup covering it would wait for good. A root admin
   completes or cancels it from its Season (`setSeasonSlotStatus`); the move resolves it in its
   transaction with `SLOT_NOT_SETTLED` (`resolveSlotFinishFindingsIn`), and a later run resolves it
   once an event takes the slot. No action yet (#3504).
+- `EVENT_LISTED_FOR_FINISHED_SLOT` (#3505, WARNING): the feed lists an event for a Season slot a
+  root admin already completed or cancelled, which no event plays. A finished slot is final
+  (`takesAnEvent`), so the import makes no event on it, and the provider event is skipped as
+  `SLOT_FINISHED` when it would have taken nothing else. Raised by the events sync once per slot
+  (keyed by the Season's provider id, the provider event in the value's name), only where the event
+  would have been made with the slot free; the sync resolves it once the feed no longer lists an
+  event there, and otherwise a root admin waives it. No action.
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from

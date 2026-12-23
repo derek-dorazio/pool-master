@@ -7,7 +7,7 @@
  */
 import { compareSlotDefinitions } from './sport-league-structure';
 import { latestStart, type StartWithPrecision } from './slot-matching';
-import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, type SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
 export interface SportLeagueSeasonProviderMapping {
@@ -361,4 +361,18 @@ export interface SportLeagueSeasonList {
   seasons: SportLeagueSeasonDetail[];
   events: ReadonlyMap<string, SeasonSlotEventWithCounts>;
   openFindingsBySlot: ReadonlyMap<string, number>;
+}
+
+/** The schedule states that say a Season's every event is listed (#2644): COMPLETE alone. */
+export const COMPLETE_SEASON_SCHEDULE_STATES: readonly SeasonScheduleState[] = [SeasonScheduleState.COMPLETE];
+
+/**
+ * Whether a Season's schedule is stated complete (#2644), the feed's statement or a root admin's
+ * fill (`SportLeagueSeason.scheduleState`, written only by `SeasonScheduleStateService`). The one
+ * test: an all-slots cup crowns only once it holds, an undated slot no event plays is asked about
+ * only once it holds (#3505), and until it holds an event may still be made for such a slot. A
+ * query asks it as `scheduleState in COMPLETE_SEASON_SCHEDULE_STATES`.
+ */
+export function isSeasonScheduleComplete(scheduleState: SeasonScheduleState | null): boolean {
+  return scheduleState !== null && COMPLETE_SEASON_SCHEDULE_STATES.includes(scheduleState);
 }

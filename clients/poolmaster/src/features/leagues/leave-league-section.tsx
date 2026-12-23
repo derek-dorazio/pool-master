@@ -15,6 +15,7 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { type LeagueListCache, removeLeague } from './league-cache';
+import { leagueListReads } from './use-leagues-query';
 import { buildLeaguePath } from './league-routing';
 import { listLeaguesQueryKey } from '@/lib/api';
 
@@ -34,10 +35,12 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
       return response.data;
     },
     onSuccess: () => {
-      const remainingLeagues = queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) =>
+      const remaining = queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) =>
         removeLeague(current, league.id),
-      )?.leagues ?? [];
-      const nextLeague = remainingLeagues.find((candidate) => candidate.status === LeagueStatus.ACTIVE);
+      );
+      // The first league the selector still offers, as the API listed them (#3169).
+      const nextId = remaining?.offeredLeagueIds[0];
+      const nextLeague = remaining?.leagues.find((candidate) => candidate.id === nextId);
 
       setIsDialogOpen(false);
       showToast({ title: displayString('page.leagues.leaveLeagueLeft', { name: league.name }), tone: 'success' });
@@ -45,7 +48,8 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
       // league they can select or shows the zero-league page.
       void navigate(nextLeague ? buildLeaguePath(nextLeague.leagueCode) : '/welcome', { replace: true });
     },
-    invalidates: [],
+    // The API works out the list's sets again (whether the viewer still runs an active league).
+    invalidates: leagueListReads(),
   });
 
   return (

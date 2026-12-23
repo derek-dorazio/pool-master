@@ -1048,6 +1048,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     squads: adapters.squads,
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
+    openContests: contestService,
   });
   app.register(plansModule, {
     prefix: '/api/v1/plans',

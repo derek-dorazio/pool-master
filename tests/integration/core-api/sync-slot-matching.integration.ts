@@ -574,6 +574,29 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     ]);
   });
 
+  it('makes no event on a week a root admin cancelled before any event played it, raising one WARNING EVENT_LISTED_FOR_FINISHED_SLOT however often the feed lists it, and resolving it once the feed stops (#3505)', async () => {
+    const { league, slotIdOf } = await footballLeague([{ place: reg(5) }, { place: reg(6) }]);
+    const finished = expectDefined(slotIdOf(reg(6)));
+    await setSlotStatusByHand(getPrisma(), [finished], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const weekFive = slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), '2027-10-07T00:15:00Z', '2027-10-12T00:15:00Z')]);
+    const weekSix = slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')]);
+    const listed = () => getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT } });
+
+    await runSync(buildSync({ events: [weekFive, weekSix] }), league.id);
+    await runSync(buildSync({ events: [weekFive, weekSix] }), league.id);
+
+    await expect(getPrisma().sportEventSlot.count({ where: { sportLeagueSeasonCompetitionSlotId: finished } })).resolves.toBe(0);
+    await expect(getPrisma().sportEvent.count({ where: { sportLeagueId: league.id } })).resolves.toBe(1);
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: finished }, select: { status: true } })).resolves.toEqual({ status: SeasonSlotStatus.CANCELLED });
+    expect((await listed()).map((finding) => [finding.seasonSlotId, finding.sportEventId, finding.severity, finding.status, finding.seenCount])).toEqual([
+      [finished, null, ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingStatus.OPEN, 2],
+    ]);
+
+    await runSync(buildSync({ events: [weekFive] }), league.id);
+
+    expect((await listed()).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+
   it('reads and writes the same statements to sync completed weeks with late games, however many weeks there are (#2351)', async () => {
     const syncOver = async (weeks: number) => {
       const codes = Array.from({ length: weeks }, (_, index) => reg(index + 1));

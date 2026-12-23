@@ -4,6 +4,7 @@
  * refuses, the status each refusal is sent with, and that an error the handler does not own
  * reaches the global error handler unchanged.
  */
+import type { OpenContestsSummary } from '../../../packages/core-api/src/modules/contests/service';
 import { expect } from '@jest/globals';
 import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
@@ -55,9 +56,9 @@ function planService(overrides: Partial<LeaguePlanService> = {}) {
   } satisfies Partial<LeaguePlanService>;
   return Object.assign(defaults, overrides);
 }
-interface Repos { viewer?: boolean; squadEdge?: boolean }
+interface Repos { viewer?: boolean; squadEdge?: boolean; openContests?: Map<string, OpenContestsSummary> }
 function handlersOver(service = leagueService(), plans = planService(), repos: Repos = {}) {
-  const { viewer = true, squadEdge: hasEdge = true } = repos;
+  const { viewer = true, squadEdge: hasEdge = true, openContests = new Map<string, OpenContestsSummary>() } = repos;
   const users = fakeUserRepo({ findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) });
   const squads = fakeSquadRepo({ countActiveByLeague: () => Promise.resolve(5) });
   const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) });
@@ -67,7 +68,9 @@ function handlersOver(service = leagueService(), plans = planService(), repos: R
     squadMemberships,
     users,
     platinumEntitlements(),
-    stubInstance(LeaguePlanService, plans), () => new Date(),
+    stubInstance(LeaguePlanService, plans),
+    { summarizeOpenContests: () => Promise.resolve(openContests) },
+    () => new Date(),
   );
 }
 
@@ -97,7 +100,20 @@ describe('league list handler', () => {
 
     const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: admin }));
 
-    expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'] });
+    expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'], runningLeagueIds: ['league-1'], runsOnlyInactiveLeagues: false });
+  });
+
+  it('answers what each league has open as the contest service sums it, in league order, leaving out a league with nothing open', async () => {
+    const fake = leagueService();
+    const closesAt = new Date('2099-05-01T12:00:00.000Z');
+    const openContests = new Map([['league-2', { openCount: 3, closesAt }], ['league-1', { openCount: 1, closesAt: null }]]);
+
+    const reply = await callHandler(handlersOver(fake, planService(), { openContests }).listLeagues, stubRequest({ query: {}, authUser: me }));
+
+    expect(reply.body).toMatchObject({ openContests: [
+      { leagueId: 'league-1', openCount: 1, closesAt: null },
+      { leagueId: 'league-2', openCount: 3, closesAt: closesAt.toISOString() },
+    ] });
   });
 
   it('sends no memberships when the viewer\'s user record is gone', async () => {

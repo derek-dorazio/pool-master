@@ -71,7 +71,8 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     statusChangedBy: null,
     needsAction: true,
     actions: ['MAP_PARTICIPANT', 'RESOLVE', 'WAIVE'],
-    kickoffGame: null, slotStart: null,
+    kickoffGame: null,
+    slotStart: null, resettleQueuedAt: null,
     ...overrides,
   };
 }
@@ -492,6 +493,27 @@ describe('RootAdminSyncFindingsPage', () => {
     await waitFor(() => expect(mocks.resettleEventSlot).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-3' } })));
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
     await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
+  });
+
+  it('says when the slot\'s waiting Re-settle is due, as the API gives it, in the list, the finding and its Re-settle confirm', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [{ ...RESULT_CHANGED, resettleQueuedAt: '2099-05-01T17:30:00.000Z' }] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(2) });
+    renderPage();
+
+    expect(await screen.findByTestId('sync-finding-finding-7-resettle-queued')).toHaveTextContent(/^Re-settle queued at .*2099/);
+    await openFinding('finding-7');
+    expect(screen.getByTestId(`${DIALOG}-resettle-queued`)).toHaveTextContent(/^Re-settle queued at .*2099/);
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+
+    expect(await screen.findByTestId(`${DIALOG}-resettle-due`)).toHaveTextContent(/^Re-settle queued at .*2099/);
+  });
+
+  it('says nothing of a queued Re-settle on a finding whose slot has none waiting', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    renderPage();
+
+    await openFinding('finding-7');
+    expect(screen.queryByText(/Re-settle queued at/)).not.toBeInTheDocument();
   });
 
   it('says a slot no contest covers settles no contest again, and still lets it be confirmed', async () => {

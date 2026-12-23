@@ -998,6 +998,8 @@ export interface ContestRepository {
   findByIds(ids: readonly string[]): Promise<Contest[]>;
   /** The league's contests in one of `statuses`, newest first. */
   findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
+  /** The contests of any of these leagues in any of these statuses, in one read, oldest first (#3169). */
+  findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
    * How many of each league's contests are in a status a league counts as active
    * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read; a league with none is absent from the map.

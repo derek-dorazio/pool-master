@@ -139,7 +139,8 @@ export interface SeasonScheduleUnstatedView {
 export interface SlotNoEventPlaysView {
   sportLeagueId: string;
   seasonSlotId: string;
-  endsAt: Date;
+  /** Its fed end; null for an undated slot (#3505). */
+  endsAt: Date | null;
 }
 
 /** One Season's span, as the tick reads it to tell whether its league is in season (`syncSeasonStateOf`). */
@@ -211,9 +212,11 @@ export interface SyncDueWorkReader {
   findSeasonsWithNoSlotToStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<SeasonScheduleUnstatedView[]>;
   /**
    * The leagues' real Season slots no event plays and no active contest covers, still SCHEDULED,
-   * whose fed end is before `now` (#2644). A slot with no end is left out (#3505), and a test slot
-   * never is. In one read.
-   * Due: a slot whose fed end has passed: the check raises SLOT_NOT_PLAYED.
+   * whose fed end is before `now` (#2644), or which have no end and whose Season's schedule is
+   * stated complete with no real slot an event plays still SCHEDULED or IN_PROGRESS (#3505). A test
+   * slot never is. In one read.
+   * Due: a dated slot whose fed end has passed, or an undated one by statuses alone: the check
+   * raises SLOT_NOT_PLAYED.
    */
   findSlotsNoEventPlays(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SlotNoEventPlaysView[]>;
   /**

@@ -10,7 +10,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' }, sportEvent: null, sportLeagueSeason: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
     providerValue: null, providerValueName: null, providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, competition: null, adminOverride: null, reason: null, reasonCount: null, waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z', lastSeenAt: '2026-11-23T12:00:00.000Z', seenCount: 1,
-    statusChangedAt: '2026-11-20T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null, slotStart: null,
+    statusChangedAt: '2026-11-20T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null, slotStart: null, resettleQueuedAt: null,
     ...overrides,
   };
 }

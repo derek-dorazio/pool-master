@@ -217,6 +217,8 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     slotNamePatterns: patterns.repository,
     // Every finding offers its kind's actions here; what an override offers is AdminOverrideOffers' own test.
     offers: { findingOffersOf: async (rows) => new Map(rows.map((row) => [row.id, { actions: providerSyncFindingActions(row), kickoffGame: null, slotStart: null }])) },
+    // No Re-settle waits unless a test queues one.
+    queuedJobs: { queuedRunAtOf: async () => new Map() },
     now: () => NOW,
     logger,
     ...overrides,
@@ -310,7 +312,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, the finished slot the feed lists an event for, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId'] as const;
@@ -342,6 +344,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
       ProviderSyncFindingKind.SLOT_NOT_SETTLED,
       ProviderSyncFindingKind.SLOT_NOT_PLAYED,
+      ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
       ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE,
       ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED,
       ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
@@ -371,6 +374,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: 'seasonSlotId',
       [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: 'sportLeagueSeasonId',
       [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: 'sportLeagueCompetitionId',
@@ -753,6 +757,34 @@ describe('ProviderSyncFindingService after a Re-settle (18.B)', () => {
   });
 });
 
+describe('ProviderSyncFindingService views of Re-settle findings (#3088)', () => {
+  const slot = (id: string) => ({ id, name: null, slotKind: SlotKind.TOURNAMENT, weekNumber: null });
+  const changed = (id: string, seasonSlotId: string, status: ProviderSyncFinding['status'] = ProviderSyncFindingStatus.OPEN) =>
+    finding({ id, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, providerValue: null, providerValueName: null, seasonSlot: slot(seasonSlotId), status });
+  const dueAt = new Date(NOW.getTime() + 30 * 60_000);
+
+  it('says when the slot\'s waiting Re-settle is due on each finding that offers Re-settle, in one read for them all, and nothing where none waits', async () => {
+    // The first slot asked about (slot-1) has a Re-settle waiting; the second has none.
+    const queuedRunAtOf = jest.fn(async (keys: readonly string[]) => new Map(keys.slice(0, 1).map((key) => [key, dueAt] as const)));
+    const { findings } = service({ queuedJobs: { queuedRunAtOf } });
+
+    const views = await findings.viewsOf([changed('waiting', 'slot-1'), changed('none-waiting', 'slot-2'), finding({ id: 'unmapped' })]);
+
+    expect(views.map((view) => [view.finding.id, view.resettleQueuedAt])).toEqual([['waiting', dueAt], ['none-waiting', null], ['unmapped', null]]);
+    expect(queuedRunAtOf).toHaveBeenCalledTimes(1);
+    expect(queuedRunAtOf.mock.calls[0]?.[0]).toHaveLength(2);
+  });
+
+  it('says nothing of a waiting Re-settle on a resolved finding, which offers no Re-settle', async () => {
+    const queuedRunAtOf = jest.fn(async (keys: readonly string[]) => new Map(keys.map((key) => [key, dueAt] as const)));
+    const { findings } = service({ queuedJobs: { queuedRunAtOf } });
+
+    const [view] = await findings.viewsOf([changed('resolved', 'slot-1', ProviderSyncFindingStatus.RESOLVED)]);
+
+    expect(view.resettleQueuedAt).toBeNull();
+  });
+});
+
 describe('ProviderSyncFindingService for one Season slot (#2158)', () => {
   it('resolves the slot\'s open findings of the one kind it names, and no other slot\'s', async () => {
     const { findings, table } = service();
@@ -944,7 +976,7 @@ describe('ProviderSyncFindingService reads', () => {
   it('lists every finding and answers one by id, each with the actions it offers now', async () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
-    const view = { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, slotStart: null };
+    const view = { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, slotStart: null, resettleQueuedAt: null };
 
     await expect(findings.list()).resolves.toEqual([view]);
     await expect(findings.get('finding-1')).resolves.toEqual(view);

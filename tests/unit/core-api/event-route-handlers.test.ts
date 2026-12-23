@@ -64,7 +64,7 @@ const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true };
 
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
-  toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventBecomes: null, undoable: false,
+  toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventMayStillBeMade: false, eventBecomes: null, undoable: false,
 };
 const boom = new Error('feed down');
 const admin = authUser('admin', { isRootAdmin: true, email: 'admin@example.test' });

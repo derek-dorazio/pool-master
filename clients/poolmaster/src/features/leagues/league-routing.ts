@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, LeagueStatus } from '@poolmaster/contract';
+import { ContestStatus } from '@poolmaster/contract';
 import type { ContestDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
@@ -244,14 +244,4 @@ export function resolveDefaultLeagueCode(leagues: LeagueDto[]) {
   }
 
   return leagues.length === 1 ? leagues[0]?.leagueCode ?? null : null;
-}
-
-// An inactive league stays in the selector for its commissioner, who is the one who can act
-// on it; for everyone else it drops out. The API lists leagues newest first (#3140), and the
-// selector keeps that order.
-export function getLeagueSelectorOptions(
-  leagues: LeagueDto[],
-  commissionerLeagueIds: ReadonlySet<string>,
-) {
-  return leagues.filter((league) => league.status === LeagueStatus.ACTIVE || commissionerLeagueIds.has(league.id));
 }

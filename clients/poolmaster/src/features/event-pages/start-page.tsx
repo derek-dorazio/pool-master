@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { PlanCap, LeagueStatus } from '@poolmaster/contract';
+import { PlanCap } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
 import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
@@ -102,7 +102,7 @@ function StartForUser({ request }: { request: StartRequest }) {
   const navigate = useNavigate();
   const logger = useMemo(() => getLogger().child({ feature: 'start-page' }), []);
   const pageQuery = useEventPageAtAnyAddressQuery(request);
-  const { query: leaguesQuery, leagues, commissionerLeagueIds } = useLeaguesQuery();
+  const { query: leaguesQuery, leagues, runningLeagues, runsOnlyInactiveLeagues: runsOnlyInactive } = useLeaguesQuery();
   const [isCreating, setIsCreating] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -137,8 +137,8 @@ function StartForUser({ request }: { request: StartRequest }) {
     );
   }
 
-  const runs = leagues.filter((league) => league.status === LeagueStatus.ACTIVE && commissionerLeagueIds.has(league.id));
-  const runsOnlyInactive = !runs.length && leagues.some((league) => commissionerLeagueIds.has(league.id));
+  // The active leagues the viewer runs, and whether they run only inactive ones, as the API answers (#3169).
+  const runs = runningLeagues ?? [];
   if (runs.length === 1) {
     return <Navigate replace to={buildStartDestination(runs[0].leagueCode, request, offer)} />;
   }

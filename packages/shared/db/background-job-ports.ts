@@ -73,11 +73,11 @@ export interface BackgroundJobRepository {
    */
   hasActiveJob(input: { type: BackgroundJobType; sportEventId: string; now: Date }): Promise<boolean>;
   /**
-   * When the job waiting for its first try under `dedupeKey` is due (#3346), or null when none
-   * waits: one read. Only a waiting job holds its key, so a claimed or finished one is never it.
-   * Due: the waiting job's run time, as queued.
+   * When the job waiting for its first try under each of `dedupeKeys` is due (#3346, #3088), by
+   * key: one read however many keys. A key no job waits under is absent. Only a waiting job holds
+   * its key, so a claimed or finished one is never it. Due: the waiting job's run time, as queued.
    */
-  queuedRunAt(dedupeKey: string): Promise<Date | null>;
+  queuedRunAtOf(dedupeKeys: readonly string[]): Promise<Map<string, Date>>;
   /*
    * Each mark is fenced to the claim that ran the try: it writes only while the job is still
    * RUNNING on that attempt, and resolves to whether it did. A try that outran its lease was
