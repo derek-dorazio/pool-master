@@ -126,7 +126,6 @@ describe('An event\'s field', () => {
       ['SELECT participants', 1],
       ['SELECT sport_event_participant_standings', 1],
       ['SELECT sport_event_participants', 1],
-      ['SELECT sport_event_provider_mappings', 1],
       // The golfers' rounds: their side results in the rounds' FIELD Games (#2008), with each Game.
       ['SELECT sport_event_round_match_game_side_result_period_scores', 1],
       ['SELECT sport_event_round_match_game_side_results', 1],
@@ -135,26 +134,20 @@ describe('An event\'s field', () => {
       ['SELECT sport_event_round_match_sides', 2],
       ['SELECT sport_event_round_matches', 2],
       // The event's rounds, and the event read counting its Round rows by event id (#2008).
-      ['SELECT sport_event_rounds', 2],
+      ['SELECT sport_event_rounds', 1],
       // A field row's price is its event's tier-set slot's (#2044).
       ['SELECT sport_event_slot_participant_valuations', 1],
       // The event's slot definitions (#2010), where templates are offered; and in the field's own
       // query, its event's slots in their places in play, one of which prices the field (#2044).
-      ['SELECT sport_event_slots', 2],
+      ['SELECT sport_event_slots', 1],
       ['SELECT sport_events', 2],
-      // The event's rounds are played in its slot (#2006): the slot's definition and its place in
-      // play, read for the event and again in the field's query.
-      ['SELECT sport_league_competition_slots', 2],
-      ['SELECT sport_league_competitions', 1],
-      ['SELECT sport_league_phases', 1],
+      // The event's rounds are played in its slot (#2006): the slot's definition, read in the field's
+      // query. The event's read joins its provider ids, slots and their places in play, Season,
+      // league, its sync providers and sport into its own statement (#3290, #2042).
+      ['SELECT sport_league_competition_slots', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 2],
-      ['SELECT sport_league_seasons', 1],
-      ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
-      ['SELECT sport_leagues', 1],
-      // The event's sport, read through its league (#2042).
-      ['SELECT sports', 1],
+      ['SELECT sport_league_season_competition_slots', 1],
     ]);
     expect(field.map((row) => [row.entry.id, row.affiliatedWithSportLeague])).toEqual([[ana.id, true], [bea.id, true], [cal.id, false]]);
     const [anaRow, beaRow] = field;

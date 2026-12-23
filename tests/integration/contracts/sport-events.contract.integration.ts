@@ -188,8 +188,8 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const synced = await w.event(league, { name: 'The Open', startsAt: at(5) });
         const test = await w.event(league, { name: 'Test Open', startsAt: at(12), testEvent: true });
-        expect(await w.events.findNameShape(synced)).toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
-        expect(await w.events.findNameShape(test)).toEqual({ isTestData: true, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+        expect(await w.events.findNameShape(synced)).toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+        expect(await w.events.findNameShape(test)).toEqual({ handEntry: { testEvent: true, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
         expect(await w.events.findNameShape(randomUUID())).toBeNull();
       });
     });
@@ -435,25 +435,15 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.isTestEvent', () => {
-      it('answers true for an event on a test slot, false for one the sync keeps, null for no event', async () => {
+    describe('SportEventRepository.findHandEntryState', () => {
+      it('answers whether the event is on a test slot and the kinds a provider feeds it by: a test event of a league no provider syncs is fed by none, as is an event the sync keeps; null for no event', async () => {
         const w = world();
         const league = await w.sportLeague();
         const test = await w.event(league, { startsAt: at(5), testEvent: true });
         const synced = await w.event(league, { startsAt: at(12) });
-        expect(await w.events.isTestEvent(test)).toBe(true);
-        expect(await w.events.isTestEvent(synced)).toBe(false);
-        expect(await w.events.isTestEvent(randomUUID())).toBeNull();
-      });
-    });
-
-    describe('SportEventRepository.coversTestSlot', () => {
-      it('answers true for an event on a test slot, false for one the sync keeps and for no event', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const test = await w.event(league, { startsAt: at(5), testEvent: true });
-        const synced = await w.event(league, { startsAt: at(12) });
-        expect([await w.events.coversTestSlot(test), await w.events.coversTestSlot(synced), await w.events.coversTestSlot(randomUUID())]).toEqual([true, false, false]);
+        expect(await w.events.findHandEntryState(test)).toEqual({ testEvent: true, fedKinds: [] });
+        expect(await w.events.findHandEntryState(synced)).toEqual({ testEvent: false, fedKinds: [] });
+        expect(await w.events.findHandEntryState(randomUUID())).toBeNull();
       });
     });
 

@@ -201,6 +201,7 @@ export type {
   SportEventAutoReleaseCandidate,
   LiveScoreTargetRead,
   SportEventSyncState,
+  SportEventHandEntryState,
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
   ProviderIdNotifiedEventQuery,

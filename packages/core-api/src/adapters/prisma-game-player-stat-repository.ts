@@ -8,7 +8,7 @@ import type { Prisma } from '@prisma/client';
 import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
-import { NOT_TEST_EVENT } from './prisma-synced-event';
+import { syncMayWrite } from './prisma-synced-event';
 import type { RepositoryClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
@@ -76,7 +76,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         status: MatchStatus.COMPLETED,
         finalBoxScoreAt: null,
         movedToGameId: null,
-        eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] }, sportEvent: NOT_TEST_EVENT },
+        eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] }, sportEvent: syncMayWrite(ProviderSyncKind.BOX_SCORES) },
       },
       select: {
         id: true,

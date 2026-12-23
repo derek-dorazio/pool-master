@@ -25,7 +25,8 @@ import {
 import { useContestLeague } from './use-contest-league';
 import { useSurvivorLeaderboardQuery } from './use-contest-leaderboard';
 import { useGamePicksQueries } from './use-game-picks';
-import { useLeaderboardFallback } from './use-leaderboard-fallback';
+import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
+import { useMyEntriesFilter } from './use-my-entries-filter';
 
 /** The prefix of the board's test ids. */
 const TEST_ID = 'survivor-leaderboard';
@@ -155,7 +156,10 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const contestId = contest.id;
   const { locale } = useDisplayPreferences();
   const { formatKickoff } = useKickoffFormat();
+  const myEntriesFilter = useMyEntriesFilter();
+  // The whole board heads the page; the rows are the API's answer to My entries (#3173).
   const leaderboardQuery = useSurvivorLeaderboardQuery(contestId, contest.status);
+  const shownQuery = useSurvivorLeaderboardQuery(contestId, contest.status, { mine: myEntriesFilter.isOn });
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const mySquadId = viewer.mySquadId;
   const board = leaderboardQuery.data;
@@ -165,18 +169,9 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const currentWeek = board?.weeks.find((week) => week.contestSeasonSlotId === board.currentWeekId) ?? null;
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownTeams = useOwnWeekTeams(contest, currentWeek && !currentWeek.decided ? ownEntryIds : [], currentWeek);
-  const fallback = useLeaderboardFallback(
-    {
-      data: leaderboardQuery.data,
-      error: leaderboardQuery.error,
-      isError: leaderboardQuery.isError,
-      isLoading: leaderboardQuery.isLoading,
-      refetch: leaderboardQuery.refetch,
-    },
-    { action: 'survivorLeaderboard.load.failed', contestId },
-  );
+  const fallback = useLeaderboardFallback(bothReads(leaderboardQuery, shownQuery), { action: 'survivorLeaderboard.load.failed', contestId });
 
-  if (fallback || !board) {
+  if (fallback || !board || !shownQuery.data) {
     return fallback;
   }
 
@@ -247,9 +242,10 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
       <SeasonWeeksGrid
         board={{ contestId, leagueCode, leagueId: contest.leagueId, mySquadId }}
         currentWeek={{ id: board.currentWeekId, isLive: board.currentWeekLive }}
-        data={board.entries}
+        data={shownQuery.data.entries}
         details={details}
         emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
+        hasMine={ownEntryIds.length > 0}
         summaryColumns={[
           {
             id: 'standing',

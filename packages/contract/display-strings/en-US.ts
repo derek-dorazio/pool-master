@@ -1816,6 +1816,7 @@ export const enUS = {
     SPORT_EVENT_NOT_RELEASED: 'This event is not released for contests yet.',
     SPORT_EVENT_TAKES_NO_SCORES: 'This event takes no more scores: it is cancelled, or past its correction window.',
     SPORT_EVENT_NOT_TEST_DATA: 'Results for this event come only from its data feed. Only a test event takes them by hand.',
+    SPORT_EVENT_FED_BY_DOCUMENTS: 'This test event takes these from its loaded documents. Load a corrected document, or correct one value through its own edit.',
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
     SPORT_EVENT_TIERS_LOCKED: 'This event has been released, so its tiers and prices are locked.',

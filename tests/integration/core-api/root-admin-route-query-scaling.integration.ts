@@ -1055,8 +1055,10 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       // and the events' (#3366). Its events are counted through the leagues it syncs, with no read of
       // its row (#2614). The Provider rows are read with the request (#3383): the rows, their leagues,
       // the leagues' sports and their load expectations, one read each; the synced leagues' read
-      // carries each provider league's load expectations, one more (#3384).
-      statements: 23,
+      // carries each provider league's load expectations, one more (#3384). The events' read joins
+      // its relations into one statement (#3290 P1b), with whether a names-our-keys provider can
+      // name each event counted inside it.
+      statements: 15,
     });
   });
 });

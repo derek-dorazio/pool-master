@@ -1010,7 +1010,8 @@ dedupe key `CHECK_PROVIDER_FINDINGS:<providerCode>`, so a tick before the job ru
 The job (`ProviderFindingsCheck` in `ingestion/findings/provider-findings-check.ts`) reads every
 league synced from the provider when it runs, the same set its resolves cover, and raises and resolves the clock-driven
 findings below (overdue, postponed with no date, covered slot with no Games, quiet live scores, plan
-with no player stats) under each league's feed. A slow findings write never delays the syncs the
+with no player stats) under each league's feed. Each check is a part of the job (#3005), committed in
+a unit of work of its own, so one check that fails is undone alone. A slow findings write never delays the syncs the
 tick queues, and one that fails shows as a FAILED job on Activity; the next tick queues a fresh one,
 so a check that keeps failing leaves one FAILED row per provider each minute: one problem.
 A run that opens and resolves nothing leaves no row.
@@ -1804,6 +1805,10 @@ the switch waits on it.
    reason's code and words beside it.
    Within one vendor the game, event and player ids are the same, so only the data rows and the
    confirmed slot games are re-mapped. The same Participants are kept; the old provider's rows stay.
+   The job runs in parts (#3005): the data rows, then each Season (its events locked), then the
+   roster (its players locked), each committed on its own. A part that fails leaves the rest to
+   run and the job failed, so the re-map is not finished and the switch below stays refused; the
+   next run maps only what is still missing.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
 4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every

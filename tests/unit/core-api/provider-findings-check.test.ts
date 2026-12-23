@@ -13,7 +13,7 @@ import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/in
 import type { GameFindingKind, LeagueFindingKind, ProviderSyncFindingService, SeasonFindingKind, SlotFindingKind } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { mockFn } from '../../support/mock-fn';
 import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';
-import { fakeLogger } from '../../support/fake-logger';
+import { inParts } from '../../support/fetch-then-write';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
@@ -133,7 +133,6 @@ function checkOf(options: {
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
     findCompletedFieldEvents: jest.fn(async () => options.completedFieldEvents ?? []),
   };
-  const logger = fakeLogger();
   const failedJobs = { findOpenFailedOfTypes: jest.fn(async (_types: readonly BackgroundJobType[]) => options.openFailures ?? []) };
   const check = new ProviderFindingsCheck({
     failedJobs,
@@ -144,16 +143,14 @@ function checkOf(options: {
     documents,
     findings,
     now: () => now,
-    logger,
   });
   return {
     check,
-    run: () => check.run({ providerCode: ProviderCode.BALLDONTLIE }),
+    run: () => inParts(check.parts({ providerCode: ProviderCode.BALLDONTLIE })),
     findings,
     dueWork,
     documents,
     failedJobs,
-    logger,
     advance: (ms: number) => { now = new Date(now.getTime() + ms); },
   };
 }
@@ -188,15 +185,48 @@ describe('ProviderFindingsCheck', () => {
       }]);
     });
 
-    it('logs the failure and fails the job for good when raising No live scores fails, so the next tick queues it afresh', async () => {
+    it('fails the job for good when raising No live scores fails, so the next tick queues it afresh, and still runs every other check', async () => {
       const nfl = league();
       const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playStartedAt: null, playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
-      const { run, findings, logger } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
+      const { run, findings } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
       findings.raiseOfProviderCounted.mockRejectedValueOnce(new Error('findings write failed'));
 
-      await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+      const failure = run();
+      await expect(failure).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+      await expect(failure).rejects.toThrow('Could not raise No live scores for the quiet events in play');
 
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.quietLiveScoresFailed' }), expect.any(String));
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalled();
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalled();
+    });
+
+    it('commits each check in a unit of its own, so a failed check is undone alone and the job answers no counts', async () => {
+      const nfl = league();
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playStartedAt: null, playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
+      const { check, findings } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
+      findings.raiseOfProviderCounted.mockRejectedValueOnce(new Error('findings write failed'));
+      const units: string[] = [];
+      const unitOfWork = { run: async <T>(work: () => Promise<T>) => { units.push('open'); try { return await work(); } finally { units.push('end'); } } };
+
+      const plan = await check.parts({ providerCode: ProviderCode.BALLDONTLIE });
+      await expect(inParts(Promise.resolve(plan), unitOfWork)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+
+      // One unit per check, then the closing one.
+      expect(units).toHaveLength((plan.parts.length + 1) * 2);
+      expect(plan.parts.map((part) => part.name)).toContain(`ingestion.syncFinding.quietLiveScoresFailed:${providerRowOf(nfl.eventsMapping).id}`);
+    });
+
+    it('leaves out of its counts a check whose write ran but whose unit did not commit, since nothing it counted was kept', async () => {
+      const nfl = league();
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playStartedAt: null, playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
+      const { check, findings } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
+      const quiet = `ingestion.syncFinding.quietLiveScoresFailed:${providerRowOf(nfl.eventsMapping).id}`;
+      const plan = await check.parts({ providerCode: ProviderCode.BALLDONTLIE });
+      // Every check's write runs, the quiet scores one raising one finding; then its commit fails.
+      for (const part of plan.parts) if (part.write !== undefined) await part.write();
+
+      expect(findings.raiseOfProviderCounted).toHaveBeenCalledTimes(1);
+      await expect(plan.close([])).resolves.toMatchObject({ result: { opened: 1 } });
+      await expect(plan.close([{ name: quiet, error: new Error('commit failed') }])).resolves.toBe(DISCARD_BACKGROUND_JOB);
     });
 
     it('counts quiet from when play got under way when the scores never changed, and from a later notification when there was one', async () => {
@@ -392,15 +422,16 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.raiseOfProviderCounted).toHaveBeenCalledWith(providerRowOf(unknown.eventsMapping), [expect.objectContaining({ kind: 'GAME_POSTPONED_NO_DATE' })]);
     });
 
-    it('still checks the covered slots, logs the failure and fails the job for good when the overdue check fails', async () => {
+    it('still checks the covered slots and fails the job for good when the overdue check fails', async () => {
       const nfl = league();
-      const { run, findings, logger } = checkOf({ leagues: [nfl], overdue: [overdueGame(nfl.id, 'late', OVERDUE_AFTER_MS + 30_000)] });
+      const { run, findings } = checkOf({ leagues: [nfl], overdue: [overdueGame(nfl.id, 'late', OVERDUE_AFTER_MS + 30_000)] });
       findings.raiseOfProviderCounted.mockRejectedValueOnce(new Error('findings write failed'));
 
-      await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+      const failure = run();
+      await expect(failure).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+      await expect(failure).rejects.toThrow('Could not raise or resolve the overdue and postponed Game findings');
 
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', providerRowOf(nfl.eventsMapping), []);
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.overdueGamesFailed' }), expect.any(String));
     });
   });
   describe('the covered slot with no Games finding (#2383)', () => {
@@ -449,18 +480,19 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', providerRowOf(nfl.eventsMapping), []);
     });
 
-    it('still checks the Games, logs the failure and fails the job for good when the slot check fails', async () => {
+    it('still checks the Games and fails the job for good when the slot check fails', async () => {
       const nfl = league();
-      const { run, findings, logger } = checkOf({ leagues: [nfl], slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + 30_000)] });
+      const { run, findings } = checkOf({ leagues: [nfl], slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + 30_000)] });
       findings.resolveSlotFindingsNoLongerHeld.mockImplementation(async (kind) => {
         if (kind === 'SLOT_HAS_NO_GAMES') throw new Error('findings write failed');
         return 0;
       });
 
-      await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+      const failure = run();
+      await expect(failure).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+      await expect(failure).rejects.toThrow('Could not raise or resolve the covered slots with no Games');
 
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(4);
-      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.slotsWithoutGamesFailed' }), expect.any(String));
     });
   });
   describe('the slot started with no games finding (#3064)', () => {

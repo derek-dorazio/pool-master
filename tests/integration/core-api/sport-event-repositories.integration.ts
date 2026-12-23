@@ -213,7 +213,7 @@ describe('SportEventRepository — writes', () => {
 
     expect(result.map((row) => row.id)).toEqual([thisSeason.id]);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
-      .toContain('"public"."sport_events"."sport_league_season_id" = $?');
+      .toMatch(/"(public"\."sport_events|t0)"\."sport_league_season_id" = \$\?/);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAll by Season' })))).resolves.toEqual([]);
   });
 
@@ -242,9 +242,9 @@ describe('SportEventRepository — writes', () => {
     const { slots } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: linked.id }, select: { slots: { select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { id: true } } } } } } } } } });
     await prisma.sportLeagueCompetition.updateMany({ where: { id: { in: slots.map(({ seasonSlot }) => seasonSlot.seasonCompetition.competition.id) } }, data: { name: 'The Shape Championship' } });
 
-    expect(fed).toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+    expect(fed).toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
     expect(statements.filter(({ sql }) => sql.startsWith('SELECT'))).toHaveLength(1);
-    await expect(events.findNameShape(linked.id)).resolves.toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'The Shape Championship' });
+    await expect(events.findNameShape(linked.id)).resolves.toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'The Shape Championship' });
     await expect(events.findNameShape(randomUUID())).resolves.toBeNull();
   });
 
@@ -474,7 +474,7 @@ describe('SportEventParticipantRepository — the field', () => {
     expect(await field.countDistinctParticipants([])).toBe(0);
   });
 
-  it('reads events\' links by id, just the id, name, sport league and provider, in a fixed five statements for unsynced leagues (events, their provider ids, Seasons, leagues and their events sync rows, none, #3288), leaving out an id with no event', async () => {
+  it('reads events\' links by id, just the id, name, sport league and provider, in one statement that joins their slots, Seasons, leagues and events sync rows and asks whether a provider naming our keys can name each (#3288, #3290), leaving out an id with no event', async () => {
     const { events } = repos();
     const [week1, week2] = [await createEvent('Week 1'), await createEvent('Week 2')];
 
@@ -484,7 +484,7 @@ describe('SportEventParticipantRepository — the field', () => {
       { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerCode: null },
       { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerCode: null },
     ]);
-    expect(statements).toHaveLength(5);
+    expect(statements).toHaveLength(1);
     expect(await events.findLinks([])).toEqual([]);
   });
 

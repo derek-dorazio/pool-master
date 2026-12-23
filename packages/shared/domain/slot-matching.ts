@@ -116,6 +116,11 @@ export interface SyncSeasonSlot {
   seasonCompetitionId: string;
   /** Whether its competition's slots make one event or one each (#2182). */
   eventGrouping: EventGrouping;
+  /**
+   * Whether it is a test slot (#2004), which a names-our-keys document reaches by its own id alone
+   * (#3290): its event's slots are the ones that one provider event names (`providerEventGroupOf`).
+   */
+  testSlot: boolean;
   /** Its competition's own proper name, which names the event the sync makes for it; null for none (#2154). */
   competitionName: string | null;
   /**
@@ -692,7 +697,19 @@ export function placeSlotsByName(
 /**
  * The Season slots that make one event together (#2182), by an id they share: the slot's Season
  * competition when its slots make one event, or the slot itself when each is an event of its own.
+ * A test slot is an event group of its own here; one provider event's test slots are grouped by
+ * `providerEventGroupOf`.
  */
 export function eventGroupOf(slot: Pick<SyncSeasonSlot, 'eventGrouping' | 'seasonCompetitionId' | 'seasonSlotId'>): string {
   return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? slot.seasonSlotId : slot.seasonCompetitionId;
+}
+
+/**
+ * The event groups of the slots one provider event matched (#3290): `eventGroupOf`, except that
+ * every test slot it matched is one group, the event its document states by those slots' ids, keyed
+ * by the first of them by id. A synced slot keeps its own group, so no test slot joins a synced event.
+ */
+export function providerEventGroupOf(matched: ReadonlyArray<Pick<SyncSeasonSlot, 'eventGrouping' | 'seasonCompetitionId' | 'seasonSlotId' | 'testSlot'>>): (slot: Pick<SyncSeasonSlot, 'eventGrouping' | 'seasonCompetitionId' | 'seasonSlotId' | 'testSlot'>) => string {
+  const testGroup = matched.filter((slot) => slot.testSlot).map((slot) => slot.seasonSlotId).sort()[0];
+  return (slot) => (slot.testSlot && testGroup !== undefined ? testGroup : eventGroupOf(slot));
 }

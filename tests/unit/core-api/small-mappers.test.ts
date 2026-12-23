@@ -184,7 +184,7 @@ describe('toPickEmLeaderboardResponse', () => {
 
   it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
     const response = toPickEmLeaderboardResponse({
-      contestId: 'contest-1', currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
+      contestId: 'contest-1', currentWeekId: 'week-1', currentWeekLive: true, mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
       entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)], currentWeekGames: [],
     });
 

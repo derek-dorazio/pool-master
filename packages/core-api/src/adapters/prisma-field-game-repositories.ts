@@ -141,7 +141,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       sides: [...new Map(game.sides.map((side) => [side.sportEventParticipantId, side])).values()],
     }));
     await forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
-      // A test event never holds EVENT_ROUND_NOT_SCORED: the check reads only NOT_TEST_EVENT events.
+      // A test event never holds EVENT_ROUND_NOT_SCORED: the check reads only events that count as real (REAL_EVENT).
       let onTestEvent = false;
       if (games.length > 0) {
         const { rounds, testEvent } = await findOrCreateFieldMatches(tx, sportEventId, games, apply.writtenAt);
@@ -194,7 +194,7 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
       roundNumber: true,
       sportEventSlotId: true,
       // The event's slots' test flags, read in the same statement, so isTestEvent decides the test
-      // event as NOT_TEST_EVENT does on the raise side: a test event's writes resolve no finding.
+      // event as REAL_EVENT does on the raise side: a test event's writes resolve no finding.
       sportEvent: { select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } } } },
       // What FIELD_MATCH_WHERE reads: a match is FIELD when its round's slot plays the FIELD format.
       eventSlot: { select: { seasonSlot: { select: { definition: { select: { matchFormat: true } } } } } },

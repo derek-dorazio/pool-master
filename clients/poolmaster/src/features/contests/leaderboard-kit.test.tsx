@@ -34,7 +34,7 @@ function renderBoard(
           columns={columns}
           data={data}
           emptyMessage="Nobody yet."
-          isMine={isMySquadsEntry(mySquadId)}
+          hasMine={data.some(isMySquadsEntry(mySquadId))}
           rowTestIdPrefix="board-row"
           tableTestId="board"
         />
@@ -119,22 +119,21 @@ describe('ScoreboardGrid', () => {
     expect(section).not.toHaveClass('border');
   });
 
-  it('lists only the viewer\'s entries, each at its real place, once My entries is turned on, and every entry again once it is off', () => {
-    const board = [...rows, { ...rows[0], entryId: 'entry-3', entryName: 'Crushers 2', displayPosition: '3', position: 3 }];
-    renderBoard([placeColumn('board')], board, { mySquadId: 'squad-1' });
+  it('turns My entries on and off for a viewer with an entry, leaving the rows to the board\'s read, which asks the API for them', () => {
+    renderBoard([placeColumn('board')], rows, { mySquadId: 'squad-1' });
 
     fireEvent.click(screen.getByTestId('contest-leaderboard-my-entries'));
 
     expect(screen.getByTestId('contest-leaderboard-my-entries')).toBeChecked();
-    expect(screen.queryByTestId('board-row-entry-2')).not.toBeInTheDocument();
-    expect(screen.getByTestId('board-place-entry-3')).toHaveTextContent('3');
+    // The grid shows the rows it is given: narrowing them is the API's.
+    expect(screen.getByTestId('board-row-entry-2')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('contest-leaderboard-my-entries'));
 
-    expect(screen.getByTestId('board-row-entry-2')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-leaderboard-my-entries')).not.toBeChecked();
   });
 
-  it('lists all of the viewer\'s entries with My entries on, and every entry once it is turned off, with no pages', () => {
+  it('shows every row it is given with no pages, My entries on or off', () => {
     const board = Array.from({ length: 60 }, (_, index) => ({
       ...rows[0],
       entryId: `entry-${String(index + 1)}`,
@@ -145,10 +144,6 @@ describe('ScoreboardGrid', () => {
     }));
     renderBoard([placeColumn('board')], board, { address: '/?mine=1', mySquadId: 'squad-1' });
 
-    expect(screen.getAllByTestId(/^board-row-entry-\d+$/)).toHaveLength(30);
-
-    fireEvent.click(screen.getByTestId('contest-leaderboard-my-entries'));
-
     expect(screen.getAllByTestId(/^board-row-entry-\d+$/)).toHaveLength(60);
     expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
@@ -157,8 +152,6 @@ describe('ScoreboardGrid', () => {
     renderBoard([placeColumn('board')], rows, { address: '/?mine=1', mySquadId: 'squad-1' });
 
     expect(screen.getByTestId('contest-leaderboard-my-entries')).toBeChecked();
-    expect(screen.getByTestId('board-row-entry-1')).toBeInTheDocument();
-    expect(screen.queryByTestId('board-row-entry-2')).not.toBeInTheDocument();
   });
 
   it('offers no My entries switch to a viewer with no entry on the board, and lists every entry even with ?mine=1', () => {
