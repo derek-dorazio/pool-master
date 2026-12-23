@@ -3,7 +3,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
+import { StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, EventGrouping, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -35,7 +35,7 @@ import {
 import { findUnindexedScans } from '../index-check';
 import { recordStatements, statementShape } from '../statement-log';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
-import { freshEventEdition, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
+import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
@@ -230,6 +230,44 @@ describe('SportEventRepository — writes', () => {
     await expect(prisma.sportEventParticipant.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
     await expect(prisma.sportEventRoundMatchGameSideResult.count({ where: { game: { sportEventId: event.id } } })).resolves.toBe(0);
     await expect(prisma.sportEventParticipantStanding.count({ where: { sportEventParticipant: { sportEventId: event.id } } })).resolves.toBe(0);
+  });
+
+  it('reads who names an event from its one competition in one joined statement: a nameless competition\'s event as the feed\'s, and a named one\'s by the competition, and none for no event (#3285)', async () => {
+    const { events } = repos();
+    const prisma = getPrisma();
+    const linked = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `shape-${randomUUID()}`, name: 'Shape Open', startDate: new Date('2026-06-04T12:00:00.000Z') });
+
+    const { result: fed, statements } = await recordStatements(() => events.findNameShape(linked.id));
+    const { slots } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: linked.id }, select: { slots: { select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { id: true } } } } } } } } } });
+    await prisma.sportLeagueCompetition.updateMany({ where: { id: { in: slots.map(({ seasonSlot }) => seasonSlot.seasonCompetition.competition.id) } }, data: { name: 'The Shape Championship' } });
+
+    expect(fed).toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+    expect(statements.filter(({ sql }) => sql.startsWith('SELECT'))).toHaveLength(1);
+    await expect(events.findNameShape(linked.id)).resolves.toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'The Shape Championship' });
+    await expect(events.findNameShape(randomUUID())).resolves.toBeNull();
+  });
+
+  it('writes an event\'s own name and venue as sent, a venue cleared with null and an omitted fact left alone, and applies the write\'s override effects with it (#3285)', async () => {
+    const { events } = repos();
+    const event = await createEvent();
+    const at = new Date('2026-06-01T12:00:00.000Z');
+
+    await events.writeFacts({ sportEventId: event.id, values: { name: 'Written Open' }, enterableFacts: { source: { kind: 'UNFED', userId: 'admin-1' }, at, overrideEffects: [] } });
+    await events.writeFacts({ sportEventId: event.id, values: { venue: null }, enterableFacts: { source: { kind: 'UNFED', userId: 'admin-1' }, at, overrideEffects: [] } });
+
+    await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true } })).resolves.toEqual({ name: 'Written Open', venue: null });
+  });
+
+  it('deletes an event a root admin\'s correction of its own venue stands on, removing the override first, which its key would otherwise refuse (#3285)', async () => {
+    const { events } = repos();
+    const event = await createEvent();
+    const admin = await createTestUser({ isRootAdmin: true });
+    await getPrisma().adminOverride.create({ data: { fact: AdminOverrideFact.EVENT_VENUE, sportEventId: event.id, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The course moved.' } });
+
+    await events.delete(event.id);
+
+    await expect(events.findById(event.id)).resolves.toBeNull();
+    await expect(getPrisma().adminOverride.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
   });
 
   it('counts tiers per event slot and contests per event, zero where there are none', async () => {

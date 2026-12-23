@@ -85,6 +85,12 @@ export const enUS = {
       ONE_EVENT: 'One event',
       EVENT_PER_SLOT: 'An event per slot',
     },
+    EventNameSetBy: {
+      FEED: 'From the feed',
+      ADMIN: 'Set by hand',
+      COMPETITION: 'The competition\'s name',
+      SLOT_DEFINITION: 'The slot\'s name',
+    },
     CompetitionFieldSource: {
       FEED: 'From the feed',
       SEATS: 'From the seats',
@@ -451,6 +457,8 @@ export const enUS = {
       PARTICIPANT_STATUS: 'Status',
       SLOT_VALUATION_TIER: 'Tier',
       SLOT_VALUATION_PRICE: 'Price',
+      EVENT_NAME: 'Event name',
+      EVENT_VENUE: 'Venue',
     },
     AdminOverrideSubject: {
       GAME: 'Game',
@@ -459,6 +467,7 @@ export const enUS = {
       SEASON: 'Season',
       PARTICIPANT: 'Participant',
       SLOT_VALUATION: 'Tier and price',
+      EVENT: 'Event',
     },
     AdminOverrideKind: {
       FILL: 'Fill',
@@ -1571,6 +1580,8 @@ export const enUS = {
     ENTRY_LINEUP_INCOMPLETE: 'Fill every spot before you submit.',
     ENTRY_OVER_BUDGET: 'Your picks cost more than the salary cap. Remove one to get under it, then submit.',
     EVENT_HAS_CONTESTS: 'This event has contests, so it cannot be deleted.',
+    EVENT_NAME_SET_BY_COMPETITION: 'This event is named by its competition. Change the competition\'s name instead.',
+    EVENT_NAME_SET_BY_SLOT_DEFINITION: 'This event is named by its slot. Change the slot\'s name instead.',
     EVENT_NOT_FOUND: 'Event not found.',
     EVENT_NOT_LINKED: 'This event is not linked to a provider.',
     EVENT_PAGE_NOT_FOUND: 'Page not found.',

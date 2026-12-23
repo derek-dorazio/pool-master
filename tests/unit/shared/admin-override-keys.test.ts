@@ -15,7 +15,7 @@ describe('an admin override\'s key and location', () => {
     }
   });
 
-  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores, final score and golf round by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a participant\'s own facts by the participant, its tier and price in a slot\'s set by its valuation', () => {
+  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores, final score and golf round by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a participant\'s own facts by the participant, its tier and price in a slot\'s set by its valuation, an event\'s own name and venue by the event', () => {
     expect(Object.fromEntries(FACTS.map((fact) => [fact, [ADMIN_OVERRIDE_FACT_SUBJECTS[fact], adminOverrideSubjectKeyOf(fact)]]))).toEqual({
       [AdminOverrideFact.GAME_KICKOFF]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
       [AdminOverrideFact.GAME_PERIOD_SCORES]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
@@ -31,6 +31,8 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.PARTICIPANT_STATUS]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.SLOT_VALUATION_TIER]: [AdminOverrideSubject.SLOT_VALUATION, 'sportEventSlotParticipantValuationId'],
       [AdminOverrideFact.SLOT_VALUATION_PRICE]: [AdminOverrideSubject.SLOT_VALUATION, 'sportEventSlotParticipantValuationId'],
+      [AdminOverrideFact.EVENT_NAME]: [AdminOverrideSubject.EVENT, 'sportEventId'],
+      [AdminOverrideFact.EVENT_VENUE]: [AdminOverrideSubject.EVENT, 'sportEventId'],
     });
   });
 });

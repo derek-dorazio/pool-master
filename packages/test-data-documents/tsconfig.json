@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // A list read by index may be missing, as in the other backend packages (#3153).
+    "noUncheckedIndexedAccess": true,
+    "rootDir": "../..",
+    "noEmit": true,
+    // The generated SDK client names fetch's types.
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["src/**/*"]
+}

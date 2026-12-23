@@ -15,6 +15,7 @@ import { EventLifecycleService } from '../../../packages/core-api/src/modules/ev
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
+import { EventFactEntries } from '../../../packages/core-api/src/modules/events/event-fact-entries';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
@@ -39,7 +40,7 @@ import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { eventOwnFacts, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -93,7 +94,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     () => new Date(),
   );
   const derivations = recordingDerivations();
-  const service = calledVia(new SportEventService({
+  const service = calledVia(new SportEventService({ ...eventOwnFacts(sportEvents),
     derivations,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
@@ -318,12 +319,15 @@ describe('SportEventService.requireTestEvent (#2074)', () => {
   });
 });
 
+/** A root admin's edit with a note: a synced event's name or venue changed is a correction of its feed's (#3285). */
+const ADMIN_EDIT = { userId: 'admin-1', note: 'Corrected by hand' };
+
 describe('SportEventService.updateEvent by a root admin (#2625)', () => {
   it('takes an edit of an event\'s details, such as its name; its dates are its slots\' and are not among them', async () => {
     const { store, service, sportLeague } = setup();
     const { event } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
 
-    const edited = await service.updateEvent(event.id, { name: 'Renamed Open' });
+    const edited = await service.updateEvent(event.id, { name: 'Renamed Open' }, ADMIN_EDIT);
 
     expect(edited.event.name).toBe('Renamed Open');
   });
@@ -1143,10 +1147,10 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     return { ...built, eventId: event.id };
   }
 
-  it('writes a released event\'s new provider name, venue and dates over the admin\'s, moving its rounds and telling its leagues of the moved start, though its dates come from its slots', async () => {
+  it('writes a released event\'s new provider venue and dates but holds a root admin\'s correction of its name out of the feed, moving its rounds and telling its leagues of the moved start, though its dates come from its slots', async () => {
     const notice = recordingSportEventChangedNotice();
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
-    await service.updateEvent(eventId, { name: 'Admin Renamed Open' });
+    await service.updateEvent(eventId, { name: 'Admin Renamed Open' }, ADMIN_EDIT);
     const moved = providerEvent('pga-2026-a', 'Alpha Invitational', 'B Links', new Date(listed.startDate.getTime() + 7 * DAY), new Date(listedEnd.getTime() + 7 * DAY));
     await service.importProviderSeason(importOf(sportLeague, [moved]));
 
@@ -1154,11 +1158,11 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     // Each change carries the details as they were and as written, the events sync's change row (#3283).
     expect(changes).toEqual([{
-      sportEventId: eventId, externalId: 'pga-2026-a', name: 'Admin Renamed Open', changed: ['name', 'venue', 'startDate', 'end'], membersToldRecently: false,
-      before: { name: 'Admin Renamed Open', venue: 'A Links', startDate: listed.startDate, end: timedEnd(listedEnd) },
-      after: { name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, end: moved.end },
+      sportEventId: eventId, externalId: 'pga-2026-a', name: 'Admin Renamed Open', changed: ['venue', 'startDate', 'end'], membersToldRecently: false,
+      before: { venue: 'A Links', startDate: listed.startDate, end: timedEnd(listedEnd) },
+      after: { venue: 'B Links', startDate: moved.startDate, end: moved.end },
     }]);
-    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: endAtOf(moved) }));
+    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Admin Renamed Open', venue: 'B Links', startDate: moved.startDate, endDate: endAtOf(moved) }));
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(eventId, { kind: 'RESCHEDULED' });
   });
 
@@ -1350,10 +1354,10 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     slotsFor(store, sportLeague, [listed, second]);
     const { created } = await service.importProviderSeason(importOf(sportLeague, [listed, second]));
     const [failing, kept] = created.map(({ event }) => event.id);
-    const realUpdate = sportEvents.edit.bind(sportEvents);
-    jest.spyOn(sportEvents, 'edit').mockImplementation(async (id, updates, options) => {
-      if (id === failing) throw new SportEventError('round shift refused', 'ROUND_BEYOND_SCHEDULE', 422);
-      return realUpdate(id, updates, options);
+    const realWrite = sportEvents.writeFacts.bind(sportEvents);
+    jest.spyOn(sportEvents, 'writeFacts').mockImplementation(async (write) => {
+      if (write.sportEventId === failing) throw new SportEventError('round shift refused', 'ROUND_BEYOND_SCHEDULE', 422);
+      return realWrite(write);
     });
 
     const { changes } = await service.keepProviderEventsCurrent({
@@ -1376,10 +1380,10 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     slotsFor(store, sportLeague, [listed, second]);
     const { created } = await service.importProviderSeason(importOf(sportLeague, [listed, second]));
     const [failing, other] = created.map(({ event }) => event.id);
-    const realUpdate = sportEvents.edit.bind(sportEvents);
-    jest.spyOn(sportEvents, 'edit').mockImplementation(async (id, updates, options) => {
-      if (id === failing) throw new Error('database unavailable');
-      return realUpdate(id, updates, options);
+    const realWrite = sportEvents.writeFacts.bind(sportEvents);
+    jest.spyOn(sportEvents, 'writeFacts').mockImplementation(async (write) => {
+      if (write.sportEventId === failing) throw new Error('database unavailable');
+      return realWrite(write);
     });
 
     await expect(service.keepProviderEventsCurrent({
@@ -1713,24 +1717,34 @@ describe('SportEventService — read, update, delete', () => {
     expect(findBySportLeague).not.toHaveBeenCalled();
   });
 
-  it('updates an admin-managed event, clearing a field set to null', async () => {
+  it('updates a test event\'s name and venue as sent, clearing a field set to null, with no note', async () => {
+    const { store, service, sportLeague } = setup();
+    const { event } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name, venue: 'Old Course' });
+
+    const updated = await service.updateEvent(event.id, { name: 'Renamed', venue: null }, { userId: 'admin-1', note: null });
+
+    expect(updated.event).toMatchObject({ name: 'Renamed', venue: undefined });
+  });
+
+  it('refuses a synced event\'s changed name or venue without a note, and a cleared venue with one (#3285)', async () => {
     const { store, service } = setup();
     const event = store.addEvent({ venue: 'Old Course' });
 
-    const updated = await service.updateEvent(event.id, { name: 'Renamed', venue: null });
-
-    expect(updated.event).toMatchObject({ name: 'Renamed', venue: undefined });
+    await expect(service.updateEvent(event.id, { venue: 'New Course' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(service.updateEvent(event.id, { venue: null }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    // A name or venue sent as it stands is no change, and needs no note.
+    await expect(service.updateEvent(event.id, { venue: 'Old Course', location: 'Fife' }, { userId: 'admin-1', note: null })).resolves.toMatchObject({ event: { venue: 'Old Course', location: 'Fife' } });
   });
 
   it('derives an event\'s statuses with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and not while it stays on or goes off', async () => {
     const { store, service, derivations } = setup();
     const off = store.addEvent({ autoLifecycleEnabled: false });
 
-    await service.updateEvent(off.id, { autoLifecycleEnabled: true });
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, ADMIN_EDIT);
     expect(derivations.calls).toEqual([{ sportEventId: off.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
 
-    await service.updateEvent(off.id, { autoLifecycleEnabled: true });
-    await service.updateEvent(off.id, { autoLifecycleEnabled: false });
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, ADMIN_EDIT);
+    await service.updateEvent(off.id, { autoLifecycleEnabled: false }, ADMIN_EDIT);
     expect(derivations.calls).toHaveLength(1);
   });
 
@@ -1738,8 +1752,8 @@ describe('SportEventService — read, update, delete', () => {
     const { store, service } = setup();
     const linked = store.addEvent({ providerRef: { providerCode: FEED, externalId: 'pga-2026-linked' } });
 
-    await expect(service.updateEvent(linked.id, { name: 'Renamed Open' })).resolves.toMatchObject({ event: { name: 'Renamed Open' } });
-    await expect(service.updateEvent('missing', { name: 'x' })).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.updateEvent(linked.id, { name: 'Renamed Open' }, ADMIN_EDIT)).resolves.toMatchObject({ event: { name: 'Renamed Open' } });
+    await expect(service.updateEvent('missing', { name: 'x' }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 
   it('deletes an event with no contests, and refuses one with contests with 409 EVENT_HAS_CONTESTS', async () => {
@@ -1821,7 +1835,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
   it('has the reminder sweep look again at the event\'s contests when its start moves, but not on an edit that leaves the start (#1170)', async () => {
     const built = await feedEvent(SportEventStatus.SCHEDULED);
 
-    await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
+    await built.service.updateEvent(built.eventId, { location: 'Pebble Beach' }, ADMIN_EDIT);
     expect(built.reminderRechecks).not.toHaveBeenCalled();
 
     await feedMovesStart(built, 1);
@@ -1832,7 +1846,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     const built = await feedEvent(SportEventStatus.SCHEDULED);
     const before = roundsOf(built.store, built.eventId);
 
-    await built.service.updateEvent(built.eventId, { name: 'Renamed', venue: 'B Links' });
+    await built.service.updateEvent(built.eventId, { name: 'Renamed', venue: 'B Links' }, ADMIN_EDIT);
 
     expect(roundsOf(built.store, built.eventId)).toEqual(before);
   });
@@ -1844,7 +1858,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     built.store.backgroundJobs.length = 0;
     domainEvents.changedSportEventIds.length = 0;
 
-    await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
+    await built.service.updateEvent(built.eventId, { location: 'Pebble Beach' }, ADMIN_EDIT);
     await feedMovesStart(built, 1);
 
     expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId, adminStart()), eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId, SYSTEM_START), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
@@ -1868,6 +1882,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       fieldCache: createEventFieldCache({}),
       services: {
         sportEvents: context.service,
+        eventFacts: stubInstance(EventFactEntries, {}),
         rounds: stubInstance(SportEventRoundService, {}),
         contests: stubInstance(SportEventContestService, {}),
         seats: stubInstance(BracketSeatService, {}),
