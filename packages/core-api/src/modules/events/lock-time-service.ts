@@ -121,7 +121,7 @@ export class LockTimeService {
    */
   async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
     await this.deps.locks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
-    return this.refreshHeldEventLocks(sportEventIds);
+    return this.refreshHeldEventLocks(sportEventIds, []);
   }
 
   /**
@@ -130,7 +130,7 @@ export class LockTimeService {
    * events the same write created: no board has read their schedule yet (a board's covered events name
    * them for the first time), so their first locks give them no new schedule version (#3114).
    */
-  async refreshHeldEventLocks(sportEventIds: readonly string[], created: readonly string[] = []): Promise<BackgroundJobOutcome> {
+  async refreshHeldEventLocks(sportEventIds: readonly string[], created: readonly string[]): Promise<BackgroundJobOutcome> {
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
     return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now, created) };
@@ -205,7 +205,7 @@ export class LockTimeService {
     const lock = lockTo(row, now);
     const move = lockMove(event, subject, row, lock, now);
     const consequence = await this.consequenceOf(move);
-    await this.write([move], now);
+    await this.write([move], now, []);
     this.deps.logger?.info({
       action: 'events.lock.setByHand',
       sportEventId,
@@ -234,7 +234,7 @@ export class LockTimeService {
    * One write of every moved lock of the events, with each moved event's `CONTEST_LOCKS_MOVED`
    * follow-ups, and a new schedule version for each moved event but those just `created`; answers how many moved.
    */
-  private async write(worked: readonly EventLockMove[], now: Date, created: readonly string[] = []): Promise<number> {
+  private async write(worked: readonly EventLockMove[], now: Date, created: readonly string[]): Promise<number> {
     const moved = worked.filter(({ writes }) => writes.slots.length + writes.games.length > 0);
     if (moved.length === 0) return 0;
     const followUps = await this.deps.domainEvents.collectAll(moved.map(({ event, writes }) => locksMovedEvent(event, writes)));

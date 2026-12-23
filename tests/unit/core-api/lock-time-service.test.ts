@@ -94,7 +94,7 @@ describe('LockTimeService.refreshEventLocks', () => {
 
   it('gives an event whose locks moved a new schedule version in the same write, but not one the same write created, whose schedule no board has read yet (#3114)', async () => {
     const moving = serviceOver([slot({ games: [game()] })]);
-    await moving.service.refreshHeldEventLocks(['event-week-5']);
+    await moving.service.refreshHeldEventLocks(['event-week-5'], []);
     expect(moving.steps).toEqual(['read', 'write', 'schedule event-week-5']);
 
     const created = serviceOver([slot({ games: [game()] })]);
