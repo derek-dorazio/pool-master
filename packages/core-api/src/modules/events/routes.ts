@@ -45,6 +45,7 @@ export interface EventsModuleOptions {
   sportLeaguePageService: EventHandlerDeps['eventOverviews'];
   seasonSlotGamesService: EventHandlerDeps['slotGames'];
   seasonSlotWindowService: EventHandlerDeps['slotWindows'];
+  lockTimes: EventHandlerDeps['lockTimes'];
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   slotStatuses: Pick<AdminSlotStatusService, 'setSlotStatus' | 'statusMoves'>;
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
@@ -65,6 +66,8 @@ const uuid = { type: 'string', format: 'uuid' };
 const EVENT_PARAMS = { type: 'object', required: ['eventId'], properties: { eventId: uuid } };
 /** An event and a Season slot it is played in: the slot whose tier set a slot route reads or writes (#2044). */
 const SLOT_PARAMS = { type: 'object', required: ['eventId', 'seasonSlotId'], properties: { eventId: uuid, seasonSlotId: uuid } };
+/** An event and one of its Games. */
+const GAME_PARAMS = { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } };
 const ROUND_PARAMS = {
   type: 'object',
   required: ['eventId', 'roundNumber'],
@@ -87,6 +90,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     jobs: opts.jobs,
     slotGames: opts.seasonSlotGamesService,
     slotWindows: opts.seasonSlotWindowService,
+    lockTimes: opts.lockTimes,
   });
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
@@ -1131,6 +1135,108 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('SaveGameSideLineResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.saveGameSideLine,
+  });
+
+  fastify.get('/:eventId/slots/:seasonSlotId/lock', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Read what a root admin may do with a Season slot\'s lock',
+      description: 'The Season slot\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and no later than when, and clear the one they set, with why not or what the clear would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
+        + 'Until #3637 adds the time-asked read with its web caller, a set\'s consequence (whom its lock-moved email tells) is answered by the set itself, from the same call its notice uses; a clear\'s is answered here. '
+        + 'A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_SLOT_NOT_FOUND for a slot the event does not play. Root admin only.',
+      operationId: 'getSeasonSlotLockOptions',
+      params: SLOT_PARAMS,
+      response: { 200: schemaRef('AdminLockOptionsResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.getSeasonSlotLockOptions,
+  });
+
+  fastify.put('/:eventId/slots/:seasonSlotId/lock', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a Season slot\'s lock by hand',
+      description: 'A root admin sets when entries close on one Season slot the event plays (#3080, epic #3074), for a week its league\'s lock profile does not fit (a Thanksgiving week\'s Wednesday game, a golf week\'s first tee time): Upcoming starts\' ADJUST_LOCK action. The slot\'s lock caps the week\'s entries; each Game keeps its own lock for its picks. '
+        + 'A lock is moved by hand only while it has not passed (409 LOCK_PASSED), on a row that takes one (409 LOCK_NOT_TAKEN), to a time still ahead (422 LOCK_NOT_AHEAD) and no later than the lock its fed start gives (422 LOCK_AFTER_START): a fed start that gives an earlier lock wins, so nobody picks after it. '
+        + 'A feed move never moves the hand-set lock later, nor does a date window\'s fallback. '
+        + 'The event\'s other locks are worked out again with it, in the same write (a Game\'s lock moves its slot\'s); a lock that moved raises CONTEST_LOCKS_MOVED, so contests go live at it and each open or live contest whose close moved is emailed (the lock-moved notice). '
+        + 'The move, who made it and the lock it replaced are logged. Answers its consequence; read the locks again through Upcoming starts. '
+        + '404 EVENT_NOT_FOUND; 404 LOCK_SLOT_NOT_FOUND for a slot the event does not play. Root admin only.',
+      operationId: 'setSeasonSlotLock',
+      params: SLOT_PARAMS,
+      body: schemaRef('SetLockRequest'),
+      response: { 200: schemaRef('LockMoveResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setSeasonSlotLock,
+  });
+
+  fastify.delete('/:eventId/slots/:seasonSlotId/lock', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Clear a Season slot\'s hand-set lock',
+      description: 'A root admin clears the lock they set on the Season slot (#3080): it goes back to the lock its start, its Games or its window give, by the same rule as any refresh. '
+        + 'Only while it has not passed (409 LOCK_PASSED), on a row that takes a lock (409 LOCK_NOT_TAKEN), with a lock set by hand to clear (409 LOCK_NOT_SET_BY_ADMIN), and with a lock to return to (409 LOCK_NOT_COMPUTED, so a row is never left with none). '
+        + 'The event\'s other locks are worked out again with it, in the same write (a Game\'s lock moves its slot\'s); a lock that moved raises CONTEST_LOCKS_MOVED, so contests go live at it and each open or live contest whose close moved is emailed (the lock-moved notice). '
+        + 'The move, who made it and the lock it replaced are logged. Answers its consequence; read the locks again through Upcoming starts. '
+        + '404 EVENT_NOT_FOUND; 404 LOCK_SLOT_NOT_FOUND for a slot the event does not play. Root admin only.',
+      operationId: 'clearSeasonSlotLock',
+      params: SLOT_PARAMS,
+      response: { 200: schemaRef('LockMoveResponse'), ...errors(401, 403, 404, 409) },
+    },
+    handler: handler.clearSeasonSlotLock,
+  });
+
+  fastify.get('/:eventId/games/:gameId/lock', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Read what a root admin may do with a Game\'s lock',
+      description: 'The Game\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and no later than when, and clear the one they set, with why not or what the clear would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
+        + 'Until #3637 adds the time-asked read with its web caller, a set\'s consequence (whom its lock-moved email tells) is answered by the set itself, from the same call its notice uses; a clear\'s is answered here. '
+        + 'A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_GAME_NOT_FOUND for a Game not in the event. Root admin only.',
+      operationId: 'getGameLockOptions',
+      params: GAME_PARAMS,
+      response: { 200: schemaRef('AdminLockOptionsResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.getGameLockOptions,
+  });
+
+  fastify.put('/:eventId/games/:gameId/lock', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a Game\'s lock by hand',
+      description: 'A root admin sets when picks close on one Game of the event (#3080, epic #3074), for a week its league\'s lock profile does not fit (a Thanksgiving week\'s Wednesday game, a golf week\'s first tee time): Upcoming starts\' ADJUST_LOCK action. Its slot\'s lock follows it as it follows any of its Games, so the slot\'s entries close no later than the Game\'s picks. '
+        + 'A lock is moved by hand only while it has not passed (409 LOCK_PASSED), on a row that takes one (409 LOCK_NOT_TAKEN), to a time still ahead (422 LOCK_NOT_AHEAD) and no later than the lock its fed start gives (422 LOCK_AFTER_START): a fed start that gives an earlier lock wins, so nobody picks after it. '
+        + 'A feed move never moves the hand-set lock later, nor does a date window\'s fallback. '
+        + 'The event\'s other locks are worked out again with it, in the same write (a Game\'s lock moves its slot\'s); a lock that moved raises CONTEST_LOCKS_MOVED, so contests go live at it and each open or live contest whose close moved is emailed (the lock-moved notice). '
+        + 'The move, who made it and the lock it replaced are logged. Answers its consequence; read the locks again through Upcoming starts. '
+        + '404 EVENT_NOT_FOUND; 404 LOCK_GAME_NOT_FOUND for a Game not in the event. Root admin only.',
+      operationId: 'setGameLock',
+      params: GAME_PARAMS,
+      body: schemaRef('SetLockRequest'),
+      response: { 200: schemaRef('LockMoveResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setGameLock,
+  });
+
+  fastify.delete('/:eventId/games/:gameId/lock', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Clear a Game\'s hand-set lock',
+      description: 'A root admin clears the lock they set on the Game (#3080): it goes back to the lock its start, its Games or its window give, by the same rule as any refresh. '
+        + 'Only while it has not passed (409 LOCK_PASSED), on a row that takes a lock (409 LOCK_NOT_TAKEN), with a lock set by hand to clear (409 LOCK_NOT_SET_BY_ADMIN), and with a lock to return to (409 LOCK_NOT_COMPUTED, so a row is never left with none). '
+        + 'The event\'s other locks are worked out again with it, in the same write (a Game\'s lock moves its slot\'s); a lock that moved raises CONTEST_LOCKS_MOVED, so contests go live at it and each open or live contest whose close moved is emailed (the lock-moved notice). '
+        + 'The move, who made it and the lock it replaced are logged. Answers its consequence; read the locks again through Upcoming starts. '
+        + '404 EVENT_NOT_FOUND; 404 LOCK_GAME_NOT_FOUND for a Game not in the event. Root admin only.',
+      operationId: 'clearGameLock',
+      params: GAME_PARAMS,
+      response: { 200: schemaRef('LockMoveResponse'), ...errors(401, 403, 404, 409) },
+    },
+    handler: handler.clearGameLock,
   });
 
   fastify.put('/:eventId/games/:gameId/kickoff', {

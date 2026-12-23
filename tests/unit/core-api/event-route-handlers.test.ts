@@ -9,7 +9,7 @@ import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -145,6 +145,11 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
 
 function fakes() {
   const fn = <T>(value: T) => jest.fn((..._args: unknown[]) => Promise.resolve(value));
+  const lockTimes = {
+    adminLockOptions: fn(LOCK_OPTIONS),
+    setAdminLock: fn({ toldOfMove: { contests: 2, leagues: 1 } }),
+    clearAdminLock: fn({ toldOfMove: { contests: 1, leagues: 1 } }),
+  };
   // A service these tests never reach: it fits any method that answers a promise, and fails if called.
   const notCalledHere = async (): Promise<never> => {
     throw new Error('These tests do not call this service.');
@@ -256,11 +261,15 @@ function fakes() {
     slotResettles,
     slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
     slotWindows,
+    lockTimes,
     jobs,
   });
-  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, jobs, handlers, resettleJob };
+  return { lockTimes, services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, jobs, handlers, resettleJob };
 }
 const params = { eventId: EVENT_ID };
+
+const LOCK_AT = new Date('2099-10-04T16:55:00.000Z');
+const LOCK_OPTIONS = { lock: { locksAt: LOCK_AT, lockSource: LockSource.START_TIME }, adjustRefusal: null, latestLocksAt: LOCK_AT, clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN' as const, consequence: null } };
 
 describe('event reads: drafts and admin counts are a root admin\'s', () => {
   it('passes a root admin\'s list on as asked, with the admin counts', async () => {
@@ -891,5 +900,42 @@ describe('a Season slot\'s date window', () => {
     expect(slotWindows.setWindow).toHaveBeenCalledWith('slot-1', { startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt), status: SlotWindowStatus.CONFIRMED }, admin.userId);
 
     await expect(callHandler(handlers.setSeasonSlotWindow, stubRequest({ params: slotParams, body }))).rejects.toThrow('without a signed-in user');
+  });
+});
+
+describe('a slot\'s or Game\'s lock moved by hand (#3080)', () => {
+  const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
+  const gameParams = { eventId: EVENT_ID, gameId: 'game-1' };
+  const earlier = '2099-10-03T16:55:00.000Z';
+
+  it('reads a slot\'s and a Game\'s lock options by the subject in the path, mapped as the service answered them', async () => {
+    const { handlers, lockTimes } = fakes();
+    const mapped = { lock: { locksAt: LOCK_AT.toISOString(), lockSource: LockSource.START_TIME }, adjustRefusal: null, latestLocksAt: LOCK_AT.toISOString(), clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN', consequence: null } };
+
+    await expect(callHandler(handlers.getSeasonSlotLockOptions, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: mapped }));
+    await expect(callHandler(handlers.getGameLockOptions, stubRequest({ params: gameParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: mapped }));
+    expect(lockTimes.adminLockOptions.mock.calls).toEqual([[EVENT_ID, { seasonSlotId: 'slot-1' }], [EVENT_ID, { gameId: 'game-1' }]]);
+  });
+
+  it('sets and clears a slot\'s and a Game\'s lock as the signed-in root admin, answering whom each move tells', async () => {
+    const { handlers, lockTimes } = fakes();
+    const actor = { userId: admin.userId };
+
+    await expect(callHandler(handlers.setSeasonSlotLock, stubRequest({ params: slotParams, body: { locksAt: earlier }, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { sportEventId: EVENT_ID, consequence: { toldOfMove: { contests: 2, leagues: 1 } } } }));
+    await callHandler(handlers.setGameLock, stubRequest({ params: gameParams, body: { locksAt: earlier }, authUser: admin }));
+    await expect(callHandler(handlers.clearSeasonSlotLock, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { sportEventId: EVENT_ID, consequence: { toldOfMove: { contests: 1, leagues: 1 } } } }));
+    await callHandler(handlers.clearGameLock, stubRequest({ params: gameParams, authUser: admin }));
+
+    expect(lockTimes.setAdminLock.mock.calls).toEqual([[EVENT_ID, { seasonSlotId: 'slot-1' }, new Date(earlier), actor], [EVENT_ID, { gameId: 'game-1' }, new Date(earlier), actor]]);
+    expect(lockTimes.clearAdminLock.mock.calls).toEqual([[EVENT_ID, { seasonSlotId: 'slot-1' }, actor], [EVENT_ID, { gameId: 'game-1' }, actor]]);
+  });
+
+  it('refuses to move a lock with no one signed in rather than log a blank actor', async () => {
+    const { handlers, lockTimes } = fakes();
+
+    await expect(callHandler(handlers.setSeasonSlotLock, stubRequest({ params: slotParams, body: { locksAt: earlier } }))).rejects.toThrow('without a signed-in user');
+    await expect(callHandler(handlers.clearGameLock, stubRequest({ params: gameParams }))).rejects.toThrow('without a signed-in user');
+    expect(lockTimes.setAdminLock).not.toHaveBeenCalled();
+    expect(lockTimes.clearAdminLock).not.toHaveBeenCalled();
   });
 });

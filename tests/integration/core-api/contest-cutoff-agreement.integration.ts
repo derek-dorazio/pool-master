@@ -106,10 +106,13 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
   });
 
   it('covers both answers, so the agreement is not one of every draft open or every draft closed', async () => {
-    const answers = await Promise.all(CASES.map(async (draft) => {
+    // One draft at a time: each seeds its lock in a unit of work of its own (#3080), and all at once
+    // they would wait on each other for the test pool's connections.
+    const answers: boolean[] = [];
+    for (const draft of CASES) {
       const { contestId, leagueId } = await draftCovering(draft);
-      return (await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } })) === 1;
-    }));
+      answers.push((await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } })) === 1);
+    }
 
     expect(new Set(answers)).toEqual(new Set([true, false]));
   });

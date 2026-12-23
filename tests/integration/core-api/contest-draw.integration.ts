@@ -752,7 +752,10 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
 
   it('costs the same statements to sweep 2 due Sweepstakes as 20: its one read and one insert of the jobs', async () => {
     const statementsFor = async (contests: number) => {
-      const seeded = await Promise.all(Array.from({ length: contests }, () => seedDueDraw(3)));
+      // One contest at a time: each seeds its locks in a unit of work of its own (#3080), and twenty
+      // at once would wait on each other for the test pool's connections.
+      const seeded: Awaited<ReturnType<typeof seedDueDraw>>[] = [];
+      for (let contest = 0; contest < contests; contest += 1) seeded.push(await seedDueDraw(3));
       const { statements } = await recordStatements(() => sweep().runSweep());
       // The contests are left behind, no longer due, so the next count sweeps only its own.
       await getPrisma().contest.updateMany({ where: { id: { in: seeded.map((fixture) => fixture.contestId) } }, data: { status: 'COMPLETED' } });

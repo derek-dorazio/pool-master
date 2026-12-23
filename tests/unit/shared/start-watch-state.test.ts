@@ -116,7 +116,13 @@ describe('slotStartWatchActionsOf', () => {
     placedByWindow: false,
     placedByConfirmedGames: false,
     openFindingKinds: [],
+    lockAdjustable: false,
     ...overrides,
+  });
+
+  it('offers adjusting a slot\'s lock while it is adjustable, but not before an event plays the slot (#3080)', () => {
+    expect(slotStartWatchActionsOf(slot({ lockAdjustable: true }))).toEqual([StartWatchAction.ADJUST_LOCK, StartWatchAction.OPEN_EVENT]);
+    expect(slotStartWatchActionsOf(slot({ lockAdjustable: true, eventStatus: null, state: StartWatchState.NOT_RELEASED }))).not.toContain(StartWatchAction.ADJUST_LOCK);
   });
 
   it('offers only opening the event for a slot on time', () => {
@@ -152,23 +158,27 @@ describe('slotStartWatchActionsOf', () => {
 
 describe('gameStartWatchActionsOf', () => {
   it('offers a schedule sync and the admin\'s kickoff for a Game with no kickoff, and never a waive of its finding', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.START_MISSING, kickoffEntered: false }))
+    expect(gameStartWatchActionsOf({ state: StartWatchState.START_MISSING, kickoffEntered: false, lockAdjustable: false }))
       .toEqual([StartWatchAction.SYNC_SCHEDULE, StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
   });
 
   it('offers no kickoff entry for a Game whose feed sent its kickoff, and offers correcting one an admin entered until the game is under way', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: false })).toEqual([StartWatchAction.OPEN_EVENT]);
-    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: true })).toEqual([StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
-    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START, kickoffEntered: true }))
+    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: false, lockAdjustable: false })).toEqual([StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: true, lockAdjustable: false })).toEqual([StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START, kickoffEntered: true, lockAdjustable: false }))
       .toEqual([StartWatchAction.SYNC_SCORES, StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT]);
-    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE, kickoffEntered: true })).toEqual([StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE, kickoffEntered: true, lockAdjustable: false })).toEqual([StartWatchAction.OPEN_EVENT]);
   });
 
   it('offers a scores sync for a Game whose kickoff passed with the feed still scheduled', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START, kickoffEntered: false })).toEqual([StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.NOT_LIVE_AFTER_START, kickoffEntered: false, lockAdjustable: false })).toEqual([StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT]);
+  });
+
+  it('offers adjusting a Game\'s lock while it is adjustable, before opening the event (#3080)', () => {
+    expect(gameStartWatchActionsOf({ state: StartWatchState.UPCOMING, kickoffEntered: true, lockAdjustable: true })).toEqual([StartWatchAction.ENTER_KICKOFF, StartWatchAction.ADJUST_LOCK, StartWatchAction.OPEN_EVENT]);
   });
 
   it('offers only opening the event for a live Game', () => {
-    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE, kickoffEntered: false })).toEqual([StartWatchAction.OPEN_EVENT]);
+    expect(gameStartWatchActionsOf({ state: StartWatchState.LIVE, kickoffEntered: false, lockAdjustable: false })).toEqual([StartWatchAction.OPEN_EVENT]);
   });
 });

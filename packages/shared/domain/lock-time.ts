@@ -116,8 +116,9 @@ export function isLocked(lock: { locksAt: Date | null }, now: Date): boolean {
  * null to leave it as it is:
  * - a lock that has passed is never rewritten;
  * - a missing candidate (the start went missing) never clears a lock;
- * - a root admin's lock is kept, unless the start now gives an earlier one, which wins so nobody
- *   picks after the start;
+ * - a root admin's lock is kept, unless a fed start now gives an earlier one, which wins so nobody
+ *   picks after the start (#3080); a date window's fallback never moves it, since the admin set it
+ *   where the fallback did not fit;
  * - a weaker candidate never replaces a stronger lock (`LockSourceOrder`);
  * - otherwise the lock follows the start, earlier or later.
  */
@@ -126,11 +127,82 @@ export function nextLock(current: LockTime | null, candidate: LockTime | null, n
   if (candidate === null) return null;
   if (current === null) return candidate;
   if (current.lockSource === LockSource.ADMIN) {
-    return candidate.locksAt.getTime() < current.locksAt.getTime() ? candidate : null;
+    return isFedLock(candidate) && candidate.locksAt.getTime() < current.locksAt.getTime() ? candidate : null;
   }
   if (LockSourceOrder.orderIndex[candidate.lockSource] < LockSourceOrder.orderIndex[current.lockSource]) return null;
   const same = candidate.locksAt.getTime() === current.locksAt.getTime() && candidate.lockSource === current.lockSource;
   return same ? null : candidate;
+}
+
+/** A lock worked out from a fed start (its time, or its day only), not from a date window or by hand. */
+function isFedLock(lock: LockTime): boolean {
+  return lock.lockSource === LockSource.START_TIME || lock.lockSource === LockSource.START_DATE;
+}
+
+/**
+ * A Game's lock as its slot's lock is worked out from it (#3080): a root admin's Game lock passes up
+ * with the source the Game's own kickoff gives (its day only, or its time; its day only with none),
+ * so the slot is ADMIN only when the admin set the slot itself, and keeps following its Games.
+ */
+export function slotShareOfGameLock(lock: LockTime, kickoff: { precision: StartPrecision } | null): LockTime {
+  if (lock.lockSource !== LockSource.ADMIN) return lock;
+  const lockSource = kickoff !== null && kickoff.precision !== StartPrecision.DATE ? LockSource.START_TIME : LockSource.START_DATE;
+  return { locksAt: lock.locksAt, lockSource };
+}
+
+/** A row a root admin may set a lock on by hand (#3080): a Season slot or a Game, with its lock and the one its start gives. */
+export interface AdminLockRow {
+  /** Whether it takes a lock at all: a cancelled slot, or a Game cancelled or moved to another, does not. */
+  takesLock: boolean;
+  lock: LockTime | null;
+  /** The lock its start, its Games or its window give now, as if it had none: what a clear returns to. */
+  computed: LockTime | null;
+}
+
+/** Why a row's lock cannot be set by hand now: each the API error code its refusal sends. */
+export const LOCK_ADJUST_REFUSALS = ['LOCK_NOT_TAKEN', 'LOCK_PASSED'] as const;
+export type LockAdjustRefusal = (typeof LOCK_ADJUST_REFUSALS)[number];
+/** Why a row's lock cannot be set by hand to a given time: it cannot be set now, or the time is not ahead or is after its start's lock. */
+export type LockSetRefusal = LockAdjustRefusal | 'LOCK_NOT_AHEAD' | 'LOCK_AFTER_START';
+/** Why a row's hand-set lock cannot be cleared now. */
+export const LOCK_CLEAR_REFUSALS = ['LOCK_NOT_TAKEN', 'LOCK_PASSED', 'LOCK_NOT_SET_BY_ADMIN', 'LOCK_NOT_COMPUTED'] as const;
+export type LockClearRefusal = (typeof LOCK_CLEAR_REFUSALS)[number];
+
+/**
+ * The one answer to what a root admin may do with a row's lock now (#3080, epic #3074 §2d): set it,
+ * and clear the one they set, each with why not. A lock is moved by hand only while it has not
+ * passed, on a row that takes one; a clear needs a hand-set lock and a computed one to return to, so
+ * a row is never left with no lock. The routes' refusals and Upcoming starts' ADJUST_LOCK read it.
+ */
+export function adminLockOptions(row: AdminLockRow, now: Date): { adjust: LockAdjustRefusal | null; clear: LockClearRefusal | null } {
+  const adjust = adminLockAdjustRefusal(row, now);
+  const clear: LockClearRefusal | null = adjust ?? (row.lock?.lockSource !== LockSource.ADMIN ? 'LOCK_NOT_SET_BY_ADMIN' : row.computed === null ? 'LOCK_NOT_COMPUTED' : null);
+  return { adjust, clear };
+}
+
+/** Why a row's lock cannot be set by hand now, or null when it can: the half of `adminLockOptions` a row's offer of ADJUST_LOCK reads, which needs no computed lock. */
+export function adminLockAdjustRefusal(row: Pick<AdminLockRow, 'takesLock' | 'lock'>, now: Date): LockAdjustRefusal | null {
+  if (!row.takesLock) return 'LOCK_NOT_TAKEN';
+  return row.lock !== null && isLocked(row.lock, now) ? 'LOCK_PASSED' : null;
+}
+
+/**
+ * Why a row's lock cannot be set by hand to `locksAt`, or null when it can: it must be adjustable,
+ * still ahead, and no later than the lock a fed start gives, since that earlier lock wins at the
+ * next refresh (`nextLock`), so nobody picks after the start.
+ */
+export function adminLockSetRefusal(row: AdminLockRow, locksAt: Date, now: Date): LockSetRefusal | null {
+  const { adjust } = adminLockOptions(row, now);
+  if (adjust !== null) return adjust;
+  if (locksAt.getTime() <= now.getTime()) return 'LOCK_NOT_AHEAD';
+  const latest = adminLockLatest(row);
+  if (latest !== null && locksAt.getTime() > latest.getTime()) return 'LOCK_AFTER_START';
+  return null;
+}
+
+/** The latest time a row's lock may be set by hand to: the lock its fed start gives, or null when no start is fed (a window, or nothing, dates it). */
+export function adminLockLatest(row: Pick<AdminLockRow, 'computed'>): Date | null {
+  return row.computed !== null && isFedLock(row.computed) ? row.computed.locksAt : null;
 }
 
 /** The earliest of some locks, or null for none: a slot's lock from its Games' (`LockTimeService`). */
