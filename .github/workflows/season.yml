@@ -79,6 +79,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - name: Run ${{ matrix.row }}
         run: npm run test:season -- tests/season/${{ matrix.row }}

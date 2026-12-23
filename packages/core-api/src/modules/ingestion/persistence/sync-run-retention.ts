@@ -6,6 +6,7 @@
 
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../../core/nightly-cleanup';
+import { addCalendarMonths } from '../../../core/calendar';
 
 /** How long a sync run's diagnostics are kept, and a provider document's history with them (#3372). */
 export const SYNC_RUN_DETAILS_KEPT_DAYS = 30;
@@ -31,8 +32,8 @@ export class SyncRunRetention implements NightlyCleanupStep {
   constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'deleteBatchSubmittedBefore'>) {}
 
   purge(now: Date): Promise<number> {
-    const before = new Date(now);
-    before.setUTCMonth(before.getUTCMonth() - SYNC_RUNS_KEPT_MONTHS);
+    // Held at the month's end, never rolled into the next month (Mar 31 less a month is Feb 28).
+    const before = addCalendarMonths(now, -SYNC_RUNS_KEPT_MONTHS);
     return deleteInBatches((limit) => this.syncRuns.deleteBatchSubmittedBefore(before, limit));
   }
 }

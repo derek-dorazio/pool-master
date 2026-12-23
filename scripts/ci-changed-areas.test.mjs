@@ -39,8 +39,16 @@ describe('ci-changed-areas (#300)', () => {
       { code: false, service: false, client: false });
   });
 
-  it('runs the service suites for a core-api change, and not the client ones', () => {
-    const r = classifyChanges(['packages/core-api/src/modules/contests/service.ts']);
+  it('runs the client suites too for a core-api change, because the SDK the web app imports is built from the API\'s routes', () => {
+    // #3632: the SDK is built, never committed, so a route change no longer shows up as a
+    // changed file under packages/contract. The API's own files are the web app's input.
+    const r = classifyChanges(['packages/core-api/src/modules/contests/routes.ts']);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client },
+      { code: true, service: true, client: true });
+  });
+
+  it('runs the service suites for a test-only change, and not the client ones', () => {
+    const r = classifyChanges(['tests/unit/core-api/provider-game-slate.test.ts']);
     assert.deepEqual({ code: r.code, service: r.service, client: r.client },
       { code: true, service: true, client: false });
   });
@@ -89,7 +97,7 @@ describe('ci-changed-areas (#300)', () => {
   it('does not let one doc file in a code PR suppress the code jobs', () => {
     const r = classifyChanges([
       'docs/CI-AND-QUALITY-GATES.md',
-      'packages/core-api/src/modules/leagues/permissions.ts',
+      'tests/unit/core-api/provider-game-slate.test.ts',
     ]);
     assert.deepEqual({ code: r.code, service: r.service, client: r.client },
       { code: true, service: true, client: false });
@@ -130,7 +138,7 @@ describe('ci-changed-areas on a push to main (#778)', () => {
   });
 
   it('runs the client suites too for a service-only push, because main never runs part of the suites', () => {
-    const r = classifyChanges(['packages/core-api/src/modules/contests/service.ts'],
+    const r = classifyChanges(['tests/unit/core-api/provider-game-slate.test.ts'],
       { allOrNothing: true });
     assert.deepEqual(areas(r), { code: true, service: true, client: true });
   });

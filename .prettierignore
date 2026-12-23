@@ -6,7 +6,7 @@
 # than on built-in defaults.
 
 # --- Generated output: never hand-format -------------------------------------
-# Regenerated wholesale by `npm run api:refresh`, so a formatting pass here is
+# Built wholesale by `npm run api:refresh` (and never committed), so a formatting pass here is
 # undone by the next codegen run and shows up as diff noise in between. Measured
 # 2026-10-05: exactly 35 files under these two trees differ from Prettier's
 # output, which is the set #163 required this file to cover regardless of what

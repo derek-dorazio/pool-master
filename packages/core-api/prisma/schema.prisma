@@ -5275,6 +5275,14 @@ model SportEventRoundMatchGame {
   /// Game keeps its picks; the provider's id moves to the new Game.
   /// Source: SYSTEM (the sync, when the provider moves the game). Write: ONCE.
   movedToGameId              String?               @map("moved_to_game_id") @db.Uuid
+  /// When we recorded this Game's play as started (#3558): the moment its status owner
+  /// (`moveGameStatus`) first moved it to IN_PROGRESS, from the one clock. It is our record of the
+  /// start, not the real-world kickoff. Kept on a move on to COMPLETED; cleared by a move back to
+  /// a status in which play has not begun (SCHEDULED, POSTPONED) and set again by the next start;
+  /// null for a Game that went straight to COMPLETED, since no start was seen. Null while
+  /// SCHEDULED (database check). "Play under way since" reads it first (`playUnderwaySince`).
+  /// Source: COMPUTED (with the status, by `moveGameStatus`). Write: UPDATED.
+  playStartedAt              DateTime?             @map("play_started_at") @db.Timestamptz
   /// When a provider last sent a webhook notification about this game (#1499), or about its event
   /// while the game was in play, as a golf tournament's is about its current round (#2008). Null
   /// until one arrives. The scheduler warns when play is under way and none has arrived for a while.

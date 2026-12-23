@@ -65,7 +65,7 @@ function liveEvent(sportLeagueId: string, overrides: Partial<LiveEventView> = {}
     sportEventId: randomUUID(),
     sportLeagueId,
     timeZone: 'UTC',
-    games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(30)), precision: StartPrecision.DATE_TIME }, playedAsField: false }],
+    games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(30)), precision: StartPrecision.DATE_TIME }, playStartedAt: null, playedAsField: false }],
     lastHeardAt: null,
     lastScoresChangedAt: null,
     ...overrides,
@@ -563,7 +563,7 @@ describe('SyncTick', () => {
 
     it('syncs a notified event played as a FIELD (a golf round) every 2 minutes', async () => {
       const pga = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga' }) }, PGA_PACE);
-      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(30)), precision: StartPrecision.DATE_TIME }, playedAsField: true }] });
+      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(30)), precision: StartPrecision.DATE_TIME }, playStartedAt: null, playedAsField: true }] });
       const { tick, queued, advance, finishAll } = tickOf({ leagues: [pga], live: [round], schedule: scoresOnly, cadence: cadence() });
       await tick.tick();
       finishAll();
@@ -576,7 +576,7 @@ describe('SyncTick', () => {
 
     it("keeps the SCORES interval for a league subscribed to no webhook events, and never warns it quiet, though its provider's other leagues are notified", async () => {
       const f1 = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'f1' }) }, SCHEDULE_ONLY_PACE);
-      const race = liveEvent(f1.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(30)), precision: StartPrecision.DATE_TIME }, playedAsField: true }] });
+      const race = liveEvent(f1.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(30)), precision: StartPrecision.DATE_TIME }, playStartedAt: null, playedAsField: true }] });
       const { tick, queued, advance, finishAll, logger } = tickOf({ leagues: [f1], live: [race], schedule: scoresOnly, cadence: cadence() });
       await tick.tick();
       finishAll();
@@ -592,7 +592,7 @@ describe('SyncTick', () => {
 
     it('warns once per quiet window about a notified event in play with no notification for its league\'s window', async () => {
       const nfl = league();
-      const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(20)), precision: StartPrecision.DATE_TIME }, playedAsField: false }] });
+      const quiet = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(20)), precision: StartPrecision.DATE_TIME }, playStartedAt: null, playedAsField: false }] });
       const { tick, logger, advance } = tickOf({ leagues: [nfl], live: [quiet], schedule: scoresOnly, cadence: cadence() });
       const warnings = (): unknown[][] => callsLogging(logger.warn, 'ingestion.providerNotifications.quiet');
 
@@ -603,9 +603,28 @@ describe('SyncTick', () => {
       expect(warnings()).toHaveLength(1);
     });
 
+    it("does not warn about a day-only Game that went in progress a minute ago, though its day began hours before, and warns once its quiet window passes with no notification (#3558)", async () => {
+      const nfl = league();
+      // A bowl sent as a day only, live from a minute ago in a New York league: its day began in New York hours earlier.
+      const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
+      const live = liveEvent(nfl.id, { timeZone: 'America/New_York', games: [{ status: MatchStatus.IN_PROGRESS, kickoff: day, playStartedAt: at(-minutes(1)), playedAsField: false }] });
+      const { tick, logger, advance } = tickOf({ leagues: [nfl], live: [live], schedule: scoresOnly, cadence: cadence() });
+      const warnings = (): unknown[][] => callsLogging(logger.warn, 'ingestion.providerNotifications.quiet');
+
+      await tick.tick();
+      const atFirstTick = warnings().length;
+      for (let minute = 0; minute < 30; minute += 1) {
+        advance(minutes(1));
+        await tick.tick();
+      }
+
+      expect(atFirstTick).toBe(0);
+      expect(warnings().length).toBeGreaterThanOrEqual(1);
+    });
+
     it('takes each league\'s own quiet window, and never warns about an event whose provider sends no notifications', async () => {
       const pga = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga' }) }, PGA_PACE);
-      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(20)), precision: StartPrecision.DATE_TIME }, playedAsField: true }] });
+      const round = liveEvent(pga.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: { at: at(-minutes(20)), precision: StartPrecision.DATE_TIME }, playStartedAt: null, playedAsField: true }] });
       const notified = tickOf({ leagues: [pga], live: [round], schedule: scoresOnly, cadence: cadence() });
       const unnotified = tickOf({ leagues: [league()], live: [liveEvent(randomUUID())], schedule: scoresOnly });
 

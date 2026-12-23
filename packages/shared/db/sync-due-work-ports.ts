@@ -36,8 +36,12 @@ export interface LiveEventView {
   sportLeagueId: string;
   /** Its sport league's time zone, which a day-only kickoff's day is read in (#3098). */
   timeZone: string;
-  /** Its Games in play (`gameInPlayWhere`): each one's status, kickoff with its precision (`gameKickoffWithPrecisionOf`), and whether it is played as a FIELD (a golf round, a race). */
-  games: ReadonlyArray<{ status: MatchStatus; kickoff: StartWithPrecision | null; playedAsField: boolean }>;
+  /**
+   * Its Games in play (`gameInPlayWhere`): each one's status, kickoff with its precision
+   * (`gameKickoffWithPrecisionOf`), when its play was recorded as started (#3558), and whether it is
+   * played as a FIELD (a golf round, a race).
+   */
+  games: ReadonlyArray<{ status: MatchStatus; kickoff: StartWithPrecision | null; playStartedAt: Date | null; playedAsField: boolean }>;
   /** The latest webhook notification about the event or any of its Games; null before the first. */
   lastHeardAt: Date | null;
   /** When a completed scores sync of the event last changed something (#2094); null before the first. */

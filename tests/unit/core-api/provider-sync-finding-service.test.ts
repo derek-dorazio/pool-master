@@ -122,6 +122,16 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       }
       return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([sportLeagueId, count]) => ({ sportLeagueId, count }));
     },
+    countOpenOfSeveritiesBySubject: async (sportLeagueId, severities) => {
+      const bySeasonSlot = new Map<string, number>();
+      const bySportEvent = new Map<string, number>();
+      for (const row of rows) {
+        if (row.sportLeague.id !== sportLeagueId || row.status !== ProviderSyncFindingStatus.OPEN || !severities.includes(row.severity)) continue;
+        if (row.seasonSlot !== null) bySeasonSlot.set(row.seasonSlot.id, (bySeasonSlot.get(row.seasonSlot.id) ?? 0) + 1);
+        if (row.sportEvent !== null) bySportEvent.set(row.sportEvent.id, (bySportEvent.get(row.sportEvent.id) ?? 0) + 1);
+      }
+      return { bySeasonSlot, bySportEvent };
+    },
     findOpenLeagueValues: async () => new Set<string>(),
     // The setup checks read it, never the findings service.
     findOpenOfLeagueKinds: async () => [],

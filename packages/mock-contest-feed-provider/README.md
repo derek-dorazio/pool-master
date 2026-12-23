@@ -101,10 +101,10 @@ npm run validate:scenarios --workspace @poolmaster/mock-contest-feed-provider
 
 ## OpenAPI And Client Generation
 
-The package includes its own local export and client-generation setup:
+The package's `generate` task exports its spec and generates the response types. It is built
+with the contract package's output by `npm run api:refresh`, cached by turbo, and never committed
+(`rules/architecture-rules.md` §2 *Contract Output Is Built, Never Committed*):
 
-- `npm run generate:openapi --workspace @poolmaster/mock-contest-feed-provider`
-- `npm run generate:client --workspace @poolmaster/mock-contest-feed-provider`
 - `npm run generate --workspace @poolmaster/mock-contest-feed-provider`
 
 The OpenAPI export writes to `packages/mock-contest-feed-provider/generated/openapi.json`, and its generated response types live in `packages/mock-contest-feed-provider/generated/hey-api/types.gen.ts`. Only types are generated: the test-code fake provider reads the feed with them, not a generated client.

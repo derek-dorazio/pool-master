@@ -82,10 +82,26 @@ export class RowLocks {
    * conflicts with the key-share lock an insert that names the account takes through its foreign
    * key, so a join or a seat for the account and its delete take turns: the delete counts a row
    * inserted first, and an insert behind the delete finds the account gone. It also waits for and
-   * blocks the member's lock, so it keeps that lock's order with a refresh.
+   * blocks the member's lock, so it keeps that lock's order with a refresh. Answers false when
+   * the account is gone. An account deleting itself takes it as its route's first lock, ahead of
+   * the key share every other write route takes on its actor (`actor`, #3580): a key share first
+   * would let a join behind the delete share the row and insert before the delete could lock it.
    */
-  async memberForDelete(userId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+  async memberForDelete(userId: string): Promise<boolean> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+    return rows.length === 1;
+  }
+
+  /**
+   * The signed-in actor's row, `FOR KEY SHARE`, the first lock of each write route's unit of work
+   * (#3580). Answers false when the account is gone, so a write from a deleted account's live
+   * access token is refused before it writes. It waits behind a delete in flight, which holds the
+   * row `FOR UPDATE` (`memberForDelete`), and then finds the row gone; every other lock on a user
+   * row is weaker than `FOR UPDATE` and leaves it free (`rules/architecture-rules.md` §5).
+   */
+  async actor(userId: string): Promise<boolean> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR KEY SHARE`;
+    return rows.length === 1;
   }
 
   /**

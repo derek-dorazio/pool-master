@@ -59,6 +59,15 @@ export interface ProviderSyncFindingLeagueCount {
   count: number;
 }
 
+/**
+ * How many of one sport league's OPEN findings name each Season slot and each event (#3409): a
+ * finding naming both counts for both; a slot or event with none is left out.
+ */
+export interface ProviderSyncFindingSubjectCounts {
+  bySeasonSlot: ReadonlyMap<string, number>;
+  bySportEvent: ReadonlyMap<string, number>;
+}
+
 /** A sport league's OPEN findings of one severity, for the Sports page. */
 export interface ProviderSyncFindingOpenCount {
   sportLeagueId: string;
@@ -83,6 +92,11 @@ export interface ProviderSyncFindingRepository {
    * entry, so the two always agree. One grouped count.
    */
   countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]>;
+  /**
+   * How many of one sport league's OPEN findings of these severities name each Season slot and each
+   * event (#3409): the same rule as `countOpenOfSeveritiesByLeague`, grouped by subject. One grouped count.
+   */
+  countOpenOfSeveritiesBySubject(sportLeagueId: string, severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingSubjectCounts>;
   /**
    * A sport league's OPEN findings of these kinds and severities (#3303), one entry a kind it has
    * open: how many, and the first seen of them with its slot. What the league's setup checks are

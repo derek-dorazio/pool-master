@@ -329,7 +329,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       for (const { sideNumber, outcome } of outcomes) await tx.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber }, data: { outcome } });
       if (gameOne !== null) {
         // A single game's Game 1 is the match: it takes the result's status and completion time.
-        await moveGameStatus(tx, [gameOne.gameId], matchStatusMoveTo(status), completedAt);
+        await moveGameStatus(tx, [gameOne.gameId], matchStatusMoveTo(status), gameOne.enterableFacts?.at ?? null, completedAt);
         await writeSideScores(tx, [{ sportEventRoundMatchId: id, gameId: gameOne.gameId, scores: gameOne.scores }]);
         // What the write did to the standing overrides of the side scores it reached (#3284).
         if (gameOne.enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, gameOne.enterableFacts.overrideEffects, gameOne.enterableFacts.at);
@@ -612,7 +612,7 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       // The later Games one sync gave a new kickoff, each row its own value (waits on #2834)
       for (const { id, scheduledDate, scheduledDatePrecision } of rescheduled) await updateGame(tx, id, { scheduledDate, scheduledDatePrecision });
       // The Games one sync scored, each row its own value (waits on #2834).
-      for (const { id, status, completedAt } of scores) await moveGameStatus(tx, [id], matchStatusMoveTo(status), completedAt);
+      for (const { id, status, completedAt } of scores) await moveGameStatus(tx, [id], matchStatusMoveTo(status), enterableFacts?.at ?? null, completedAt);
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
       // Each Game's periods, with its score (#2476).
       await writePeriodScores(tx, periods);
