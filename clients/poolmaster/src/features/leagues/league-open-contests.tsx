@@ -8,7 +8,7 @@ export function LeagueOpenContests({ open }: { open: LeagueOpenContestsDto | und
   return (
     <span data-testid="league-open-contests">
       {displayString('page.leagues.leaguesOpenContestCount', { count: open.openCount })}
-      {open.closesAt ? <> · {displayString('page.leagues.leaguesOpenContestsClose')} <DateDisplay timeStyle={null} tone="inherit" value={open.closesAt} /></> : null}
+      {open.closesAt ? <> · {displayString('page.leagues.leaguesOpenContestsClose')} <DateDisplay tone="inherit" value={open.closesAt} /></> : null}
     </span>
   );
 }
