@@ -51,7 +51,10 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationOverrideOffers, integrationAdapters, integrationParticipantService } from '../helpers';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
+import { whileTableRefuses } from '../refused-writes';
+import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationOverrideOffers, integrationAdapters, integrationParticipantService } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -111,7 +114,7 @@ async function positionMappedAt(sportLeagueId: string, code: string, mappingIds:
 }
 
 function findingsService() {
-  const prisma = getPrisma();
+  const prisma = getAppPrisma();
   const provider = balldontlieTestProvider();
   return new ProviderSyncFindingService({
     jobs: testJobQueue(),
@@ -128,11 +131,18 @@ function findingsService() {
 
 /** The identity action's own service, which a re-map onto a provider naming our keys writes through (#3288). */
 function identityMappings() {
-  return new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getPrisma()), findings: findingsService() });
+  return new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getAppPrisma()), findings: findingsService() });
 }
 
+/** The re-map job as the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work. */
 function remapService(now: () => Date = () => NOW) {
-  const prisma = getPrisma();
+  const service = remapServiceBuilt(now);
+  const jobUnit = new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK);
+  return { run: async (payload: Parameters<ProviderRemapService['fetch']>[0]) => jobUnit.run(await service.fetch(payload)) };
+}
+
+function remapServiceBuilt(now: () => Date = () => NOW) {
+  const prisma = getAppPrisma();
   return new ProviderRemapService({
     remap: new PrismaProviderRemapRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -140,7 +150,8 @@ function remapService(now: () => Date = () => NOW) {
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
     identity: identityMappings(),
-    providerLeagues: integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues,
+    providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
+    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     jobs: testJobQueue(),
     now,
   });
@@ -155,18 +166,19 @@ async function runRemapJob(
   now: () => Date = () => NOW,
   seasonGames: readonly ProviderSeasonGame[] = [],
 ): Promise<void> {
-  const jobs = integrationBackgroundJobs(getPrisma());
+  const jobs = integrationBackgroundJobs(getAppPrisma());
   const service = new ProviderRemapService({
-    remap: new PrismaProviderRemapRepository(getPrisma()),
-    sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
+    remap: new PrismaProviderRemapRepository(getAppPrisma()),
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
     identity: identityMappings(),
-    providerLeagues: integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues,
+    providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
+    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     jobs: jobs.queue,
     now,
   });
-  const runner = jobs.runWith({ REMAP_PROVIDER: (payload) => service.run(payload) });
+  const runner = jobs.runWith({ REMAP_PROVIDER: { fetch: (payload) => service.fetch(payload) } });
   const admin = await createTestUser({ isRootAdmin: true });
   // As the admin route does: the service answers the job, the route queues it under the admin's start.
   await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: admin.user.id }, async () => jobs.queue.enqueueRequestReturning(await service.remapJob({ sportLeagueId: league.id, syncProviderLeagueId: league.nextProviderLeagueId })));
@@ -395,13 +407,13 @@ describe('The re-map\'s reads (#2032)', () => {
     const prisma = getPrisma();
     const { repository, to } = await remapMappings(league);
     const unmapped = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'nba', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
-    const { gameId } = await mappedGame(league, 'g-unread');
+    const { gameId, sportEventId } = await mappedGame(league, 'g-unread');
     const admin = await createTestUser({ isRootAdmin: true });
     const override = await integrationAdapters().adminOverrides.open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.user.id, enteredAt: NOW, note: 'Kickoff from the league\'s site' });
     await prisma.sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId } });
 
     await expect(repository.findLatestRemap(league.id, unmapped.id)).resolves.toBeNull();
-    await expect(repository.findKickoffOverridesAt(to)).resolves.toEqual([{ adminOverrideId: override.id, kickoff: null, externalIdAtTarget: null, providerSeasonIdAtTarget: null }]);
+    await expect(repository.findKickoffOverridesAt(to)).resolves.toEqual([{ adminOverrideId: override.id, sportEventId, kickoff: null, externalIdAtTarget: null, providerSeasonIdAtTarget: null }]);
   });
 
   it('reads a league\'s data, Games, players and confirmed slot games in the same number of queries whatever their count', async () => {
@@ -533,6 +545,35 @@ describe('The re-map\'s writes (#2032)', () => {
 });
 
 describe('REMAP_PROVIDER job', () => {
+  it('keeps none of a re-map\'s rows when its write\'s last statement, raising its findings, is refused: the slot game it confirmed for the new mapping goes with it (#3005)', async () => {
+    const league = await footballLeague();
+    const prisma = getPrisma();
+    await positionMappedAt(league.id, 'QB', [league.currentMappingId]);
+    const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
+    await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-501' } });
+    const payload = { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId };
+
+    await expect(whileTableRefuses(prisma, 'provider_sync_findings', 'INSERT', () => remapService().run(payload))).rejects.toThrow('test refuses INSERT on provider_sync_findings');
+
+    expect(await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.count({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId } })).toBe(0);
+    expect(await openFindings(league.id)).toEqual([]);
+  });
+
+  it('confirms a slot game a root admin confirmed between the re-map\'s fetch and its write, since the write reads the confirmed games again (#3005)', async () => {
+    const league = await footballLeague();
+    const prisma = getPrisma();
+    const payload = { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId };
+    const service = remapServiceBuilt();
+
+    const write = await service.fetch(payload);
+    const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
+    await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-502' } });
+    const outcome = await new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK).run(write);
+
+    expect(outcome.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1 }));
+    expect(await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId }, select: { externalId: true } })).toEqual([{ externalId: 'g-502' }]);
+  });
+
   it('[run-twice] a second re-map onto the same provider league confirms no slot game again and raises nothing new, only seeing its open finding once more', async () => {
     const league = await footballLeague();
     const prisma = getPrisma();

@@ -921,7 +921,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     documents: adapters.providerDocuments,
     failedJobs: adapters.backgroundJobs,
     findings: syncFindings,
-    logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = buildEventSyncJobs(adapters, {
@@ -970,6 +969,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerRemap = new ProviderRemapService({
     identity: providerIdentityMappings,
     providerLeagues: sportEventServices.sportLeagues,
+    scopeLocks: adapters.scopeLocks,
     now: now,
     remap: adapters.providerRemap,
     sportLeagues: adapters.sportLeagues,
@@ -1009,13 +1009,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
     SYNC_LEAGUE_ROSTER: { fetch: (payload, context) => leagueRosterSync.fetch(payload, context) },
     SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
-    CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
+    CHECK_PROVIDER_FINDINGS: { parts: (payload) => providerFindingsCheck.parts(payload) },
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
-    REMAP_PROVIDER: (payload) => providerRemap.run(payload),
+    REMAP_PROVIDER: { fetch: (payload) => providerRemap.fetch(payload) },
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),

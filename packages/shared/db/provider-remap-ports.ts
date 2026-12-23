@@ -103,6 +103,8 @@ export interface LatestRemap {
 /** A standing kickoff override a re-map compares with the new feed (#3288). */
 export interface RemapKickoffOverride {
   adminOverrideId: string;
+  /** The Game's event, whose lock a re-map's write takes before it reads the override (#3005). */
+  sportEventId: string;
   /** The Game's kickoff as stored (`gameKickoffWithPrecisionOf`: Game 1's is its match's); null when unknown. */
   kickoff: StartWithPrecision | null;
   /** The Game's id at the new provider; null while it has none there. */
