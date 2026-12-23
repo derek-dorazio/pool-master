@@ -254,7 +254,7 @@ async function testSlotsOf(client: Client, league: League, events: DocumentOf<'E
       const definition = definitions.find((slot) => slot.key === code);
       if (definition === undefined) throw new Error(`${event.externalId}: ${league.name} has no slot definition "${code}"`);
       const found = slots.find((slot) => slot.isTestData && slot.slotDefinitionId === definition.id && slot.label === event.externalId);
-      const made = found ?? (await must(createTestSlot({ client, path: { sportLeagueId: league.id }, body: { slotDefinitionId: definition.id, label: event.externalId, startsAt: play.startsAt, endsAt: play.endsAt } }), `Make ${event.externalId}'s test slot`)).slot;
+      const made = found ?? (await must(createTestSlot({ client, path: { sportLeagueId: league.id }, body: { slotDefinitionId: definition.id, label: event.externalId, startsAt: play.startsAt, startsAtPrecision: play.startsAtPrecision, endsAt: play.endsAt, endsAtPrecision: play.endsAtPrecision } }), `Make ${event.externalId}'s test slot`)).slot;
       ofEvent.set(code, made.id);
     }
     bySlot.set(event.externalId, ofEvent);

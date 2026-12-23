@@ -41,6 +41,15 @@ describe('a finish-position Season as documents', () => {
     ]);
   });
 
+  it('states a race with a set moment as a slot that runs from that moment to itself, as the feed states a timed event, and a race known by its days as those days (#3707)', () => {
+    const events = documentAt(0);
+    if (events.kind !== 'EVENTS') throw new Error('The first document is the EVENTS one');
+    expect(events.events.map((event) => [event.externalId, event.providerSlots])).toEqual([
+      ['derby', [{ place: { matchType: 'PROVIDER_CODE', code: 'DERBY' }, startsAt: '2025-05-03T00:00:00.000Z', startsAtPrecision: 'DATE', endsAt: '2025-05-04T00:00:00.000Z', endsAtPrecision: 'DATE' }]],
+      ['monaco', [{ place: { matchType: 'PROVIDER_CODE', code: 'MONACO' }, startsAt: '2025-05-25T13:00:00.000Z', startsAtPrecision: 'DATE_TIME', endsAt: '2025-05-25T13:00:00.000Z', endsAtPrecision: 'DATE_TIME' }]],
+    ]);
+  });
+
   it('states each runner\'s nationality and ranking in the field, no odds as no feed sends them, and leaves out what the description does not state', () => {
     const field = documentAt(3);
     if (field.kind !== 'FIELD') throw new Error('Not the FIELD document');

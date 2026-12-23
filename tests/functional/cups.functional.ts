@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
 import {  getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listContestConfigTemplates, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
@@ -133,7 +134,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       const slot = expectDefined((await createTestSlot({
         client: a,
         path: { sportLeagueId: majorsMen.id },
-        body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate },
+        body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME },
       })).data).slot;
       const eventId = expectDefined((await createEvent({
         client: a,

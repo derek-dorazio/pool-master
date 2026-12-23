@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus, type Client } from '@poolmaster/contract/sdk';
 import { randomUUID } from 'node:crypto';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
@@ -428,7 +429,7 @@ export async function createTestEvent({ client, body }: { client: Client; body: 
     throwOnError: false,
     client,
     path: { sportLeagueId },
-    body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate, ...(endDate !== undefined && { endsAt: endDate }) },
+    body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, ...(endDate !== undefined && { endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }) },
   });
   if (!slot.data) throw new Error(`Could not add a test slot: ${JSON.stringify(slot.error)}`);
   return createEvent({ throwOnError: false, client, body: { ...event, seasonSlotIds: [slot.data.slot.id], ...(rounds !== undefined && { rounds }) } });
@@ -465,7 +466,7 @@ async function testRoundSlotIds(client: Client, where: { sportLeagueId: string; 
   const ids: string[] = [];
   for (const [index, slotDefinitionId] of (await roundSlotDefinitionIds(where.sportLeagueId, roundSlots)).entries()) {
     const startsAt = new Date(new Date(where.startDate).getTime() + index * 24 * 60 * 60 * 1000).toISOString();
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId: where.sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt, startsAtPrecision: StartPrecision.DATE_TIME } });
     if (!slot.data) throw new Error(`Could not add round ${index + 1}'s test slot: ${JSON.stringify(slot.error)}`);
     ids.push(slot.data.slot.id);
   }

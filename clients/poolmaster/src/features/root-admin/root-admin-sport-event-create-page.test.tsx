@@ -236,7 +236,7 @@ describe('RootAdminSportEventCreatePage', () => {
     await waitFor(() => expect(createTestSlotMock).toHaveBeenCalledTimes(1));
     const call = z.object({ path: z.object({ sportLeagueId: z.string() }), body: TestSlotBodySchema }).parse(createTestSlotMock.mock.calls[0][0]);
     expect(call.path).toEqual({ sportLeagueId: 'league-1' });
-    expect(call.body).toMatchObject({ slotDefinitionId: 'def-masters', label: 'QA B' });
+    expect(call.body).toMatchObject({ slotDefinitionId: 'def-masters', label: 'QA B', startsAtPrecision: 'DATE_TIME' });
     expect(call.body.startsAt).toContain('2026-04-09T');
     expect(call.body).not.toHaveProperty('endsAt');
     await waitFor(() => expect(screen.getByTestId('root-admin-sport-event-create-slot')).toHaveValue('added'));

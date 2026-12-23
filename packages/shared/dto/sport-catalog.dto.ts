@@ -658,8 +658,10 @@ const CreateTestSlotRequestSchema = z.object({
   slotDefinitionId: z.uuid().describe('The slot definition it plays (SportLeagueSlotDefinitionDto), one of the league\'s: 404 SLOT_DEFINITION_NOT_FOUND otherwise.'),
   label: z.string().trim().min(1).max(64).describe('Tells it apart from the Season\'s other test slots of that definition: 409 TEST_SLOT_LABEL_TAKEN when one already has it.'),
   startsAt: DateTimeSchema.describe('When its test event starts.'),
+  startsAtPrecision: z.enum(StartPrecision).describe('How precisely startsAt is stated, stored as sent (#3707): DATE for a day only (sent as that day\'s 00:00 UTC), DATE_TIME for a time of day. A root admin\'s form sends DATE_TIME; the test data sender sends what its document states.'),
   endsAt: DateTimeSchema.optional().describe('When its test event ends: 422 TEST_SLOT_ENDS_BEFORE_START when not after startsAt. Omitted, the end is not known.'),
-}).describe('A labelled test slot for the league\'s current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season.');
+  endsAtPrecision: z.enum(StartPrecision).optional().describe('How precisely endsAt is stated, stored as sent: sent exactly when endsAt is (400 otherwise).'),
+}).refine((body) => (body.endsAt === undefined) === (body.endsAtPrecision === undefined), { error: 'endsAtPrecision is sent exactly when endsAt is', path: ['endsAtPrecision'] }).describe('A labelled test slot for the league\'s current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season.');
 export type CreateTestSlotRequest = z.infer<typeof CreateTestSlotRequestSchema>;
 
 const CreateSportLeagueSeasonRequestSchema = z.object({

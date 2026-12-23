@@ -74,9 +74,21 @@ function eventOf(season: FinishPositionSeason, event: FinishPositionEvent) {
     end: { at: endDate, precision: 'DATE' as const },
     ...(event.venue !== undefined && { venue: event.venue }),
     ...(event.location !== undefined && { location: event.location }),
-    providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: event.slotKey }, startsAt: startDate, startsAtPrecision: 'DATE' as const, endsAt: endDate, endsAtPrecision: 'DATE' as const }],
+    providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: event.slotKey }, ...slotSpanOf(event, startDate, endDate) }],
     sessions: [sessionOf(season, event)],
   };
+}
+
+/**
+ * The slot's span, as a feed states it (#3707). A race with a set moment is the slot's one session,
+ * so the slot runs from that session to itself, stated as a moment as the Formula 1 feed states its
+ * events and as a head-to-head slot runs from its first game's kickoff to its last; a race known
+ * only by its days is stated as those days.
+ */
+function slotSpanOf(event: FinishPositionEvent, startDate: string, endDate: string) {
+  return event.startsAt === undefined
+    ? { startsAt: startDate, startsAtPrecision: 'DATE' as const, endsAt: endDate, endsAtPrecision: 'DATE' as const }
+    : { startsAt: event.startsAt, startsAtPrecision: 'DATE_TIME' as const, endsAt: event.startsAt, endsAtPrecision: 'DATE_TIME' as const };
 }
 
 function eventsDocument(season: FinishPositionSeason, events: readonly FinishPositionEvent[]): DocumentOf<'EVENTS'> {

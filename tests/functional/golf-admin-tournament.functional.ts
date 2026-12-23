@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import {
@@ -435,7 +436,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       throwOnError: false,
       client: c,
       path: { sportLeagueId: ANY_UUID },
-      body: { slotDefinitionId: ANY_UUID, label: 'x', startsAt: '2030-01-01T00:00:00.000Z' },
+      body: { slotDefinitionId: ANY_UUID, label: 'x', startsAt: '2030-01-01T00:00:00.000Z', startsAtPrecision: StartPrecision.DATE_TIME },
     }), deny);
     expectFunctionalError(await createParticipant({ throwOnError: false, client: c, body: { sportLeagueId: ANY_UUID, participantType: 'INDIVIDUAL', name: `denied-${RUN}` } }), deny);
   });
