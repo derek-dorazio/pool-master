@@ -237,6 +237,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       LEAGUE_MEMBER_JOINED: [
         'tell-member-joined',
+        'welcome-joiner',
       ],
     });
   });
@@ -987,6 +988,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       '| `LEAGUE_CHAMPIONSHIP_YEAR_CLOSED` | `send-year-in-review` | `YEAR_IN_REVIEW_EMAILS` |',
       '| `LEAGUE_MEMBER_JOINED` | `tell-member-joined` | `LEAGUE_MEMBER_JOINED_EMAIL` |',
+      '| `LEAGUE_MEMBER_JOINED` | `welcome-joiner` | `LEAGUE_JOIN_SUCCESS_EMAIL` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });

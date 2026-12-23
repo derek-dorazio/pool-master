@@ -192,6 +192,7 @@ import { settleContestJobHandler } from '../modules/contests/settle-slot-job-req
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
+import { joinWelcomeJobHandler } from '../modules/leagues/join-welcome-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from '../modules/notifications/entry-reminders-job-handler';
@@ -1007,6 +1008,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
+    LEAGUE_JOIN_SUCCESS_EMAIL: joinWelcomeJobHandler(invitationService),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, now),
     LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, now),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, now),

@@ -869,5 +869,7 @@ championship off it has no championship section, with the cups off no cups and n
 and with both off nothing is sent. Its subject (league, year, per person) sends each once, so a
 job run again sends nobody a second.
 
-If the outbox cannot record a welcome, a receipt, a new contest, a contest-started, a final results or an event changed email, the action that
-sends it still succeeds and PoolMaster logs the template and ids.
+If the outbox cannot record a receipt, a new contest, a contest-started, a final results or an event changed email, the action that
+sends it still succeeds and PoolMaster logs the template and ids. A league join's welcome (`LEAGUE_JOIN_SUCCESS`) is sent by a
+`LEAGUE_JOIN_SUCCESS_EMAIL` job the join queues in its own transaction (#3646), so a welcome the outbox cannot record fails
+that job alone, which the runner tries again, and never the join.

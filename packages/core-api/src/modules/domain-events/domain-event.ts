@@ -406,6 +406,11 @@ export interface LeagueMemberJoined {
   leagueId: string;
   /** The joiner: one membership per person per league, so the two name it. */
   userId: string;
+  /**
+   * The league invitation the joiner accepted, whose welcome email they are sent (#3646); null for
+   * a join with no league invitation of its own, as a squad's co-owner seated by its invitation.
+   */
+  leagueInvitationId: string | null;
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */

@@ -577,7 +577,7 @@ export class SquadOwnerInvitationService {
    * the membership write queues when the account joins. None when no account joins.
    */
   private async joinFollowUps(leagueId: string, userId: string | undefined): Promise<JobsForBatchWrite> {
-    return this.domainEvents.collectEach(userId === undefined ? [] : [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId, userId }], (event) => event.userId);
+    return this.domainEvents.collectEach(userId === undefined ? [] : [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId, userId, leagueInvitationId: null }], (event) => event.userId);
   }
 
   /** Seats `userId` on the squad, bringing them into the league; returns their league membership. */

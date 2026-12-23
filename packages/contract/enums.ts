@@ -3594,6 +3594,8 @@ export const BackgroundJobType = {
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
   /** Tells one league's commissioners of one join at once, when it is one of the league's day's first three (#3446): queued by the join, in its transaction. */
   LEAGUE_MEMBER_JOINED_EMAIL: 'LEAGUE_MEMBER_JOINED_EMAIL',
+  /** Sends one joiner the welcome email of the league invitation they accepted (#3646): queued by the join, in its transaction. */
+  LEAGUE_JOIN_SUCCESS_EMAIL: 'LEAGUE_JOIN_SUCCESS_EMAIL',
   /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
   LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
   /** Sends one commissioner notice due to one league (C1 or C2 on a slot set, the weekly digest, or C4 on a draft) (#3069): queued by LEAGUE_COMMISSIONER_NOTICES, one job per notice. */
