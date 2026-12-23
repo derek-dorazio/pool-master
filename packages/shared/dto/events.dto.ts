@@ -536,3 +536,9 @@ const GolfRoundEntryResponseSchema = SportEventParticipantResponseSchema.extend(
 }).describe('The golfer\'s field row after a root admin\'s round was saved, with what the entry did.');
 export type GolfRoundEntryResponse = z.infer<typeof GolfRoundEntryResponseSchema>;
 registerSchema('GolfRoundEntryResponse', GolfRoundEntryResponseSchema);
+
+const RaceResultEntryResponseSchema = SportEventParticipantResponseSchema.extend({
+  entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose result opens no override.'),
+}).describe('The runner\'s field row after a root admin\'s race result was saved, with what the entry did.');
+export type RaceResultEntryResponse = z.infer<typeof RaceResultEntryResponseSchema>;
+registerSchema('RaceResultEntryResponse', RaceResultEntryResponseSchema);

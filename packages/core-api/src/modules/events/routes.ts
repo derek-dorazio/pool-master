@@ -623,6 +623,30 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.applyRaceResults,
   });
 
+  fastify.put('/:eventId/rounds/:roundNumber/race-results/:sportEventParticipantId', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter one runner\'s race result',
+      description: 'One runner\'s result in the session played as the event\'s round (#3284): how its race ended and its place, entered whole and stored exactly as sent, on a test or a synced event alike. '
+        + 'On a test event it is the admin\'s own result path, and `note` is null. On a synced event the result is a correction over the feed, or a fill where the feed has not placed the runner, which needs a `note` saying why: '
+        + 'one override on the runner\'s result, opened with the write. The score sync leaves the result standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
+        + 'One runner at a time: no entry checks the whole finishing order, so a swap of two places is two entries. The race\'s official state is its Game\'s and is left as it stands. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event\'s result without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the result the runner already holds; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s result a standing correction holds out: removing the correction writes it. '
+        + 'A result changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. '
+        + '422 RACE_RESULT_ROWS_INVALID for a place on a runner that did not finish. 404 EVENT_PARTICIPANT_NOT_FOUND for a runner with no result in that round. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by finishing place. Refreshes standings. Root admin only.',
+      operationId: 'enterEventRaceResult',
+      params: {
+        type: 'object',
+        required: ['eventId', 'roundNumber', 'sportEventParticipantId'],
+        properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
+      },
+      body: schemaRef('EnterRaceResultRequest'),
+      response: { 200: schemaRef('RaceResultEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterRaceResult,
+  });
+
   fastify.put('/:eventId/games/:gameId/box-score', {
     ...write,
     schema: {

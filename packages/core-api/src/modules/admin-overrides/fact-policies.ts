@@ -51,6 +51,16 @@ export interface StrokePlayRound {
   status: GameSideStatus | null;
 }
 
+/**
+ * One runner's result in a race's FIELD Game (#3284): how its race ended, and its finishing place
+ * (null for a runner that did not finish, or a finisher the feed has not placed yet). The two are
+ * one value, everything the race feed states for a runner: a corrected result is corrected whole.
+ */
+export interface RaceResult {
+  status: GameSideStatus;
+  position: number | null;
+}
+
 /** The value of each fact, as its writer and the decision function hold it. */
 export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_KICKOFF]: StartWithPrecision;
@@ -60,6 +70,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_SIDE_SCORE]: SideFinalScore;
   /** One competitor's round of stroke play. */
   [AdminOverrideFact.STROKE_PLAY_ROUND]: StrokePlayRound;
+  /** One runner's result in a race. */
+  [AdminOverrideFact.RACE_RESULT]: RaceResult;
   /** A field row's ranking in its event (1 is best). */
   [AdminOverrideFact.FIELD_ROW_RANKING]: number;
   /** A field row's seed in its event. */
@@ -209,6 +221,24 @@ const strokePlayRound: AdminOverrideFactPolicy<StrokePlayRound> = {
   fromStored: (stored, overrideId) => readStored(storedStrokePlayRound, AdminOverrideFact.STROKE_PLAY_ROUND, stored, overrideId),
 };
 
+/** A runner's race result as an override stores it; a place read back as text is the number. */
+const storedRaceResult = z.object({
+  status: z.enum(GameSideStatus),
+  position: z.coerce.number().int().nullable(),
+});
+
+const raceResult: AdminOverrideFactPolicy<RaceResult> = {
+  policy: AdminOverridePolicy.CORRECT,
+  // The score sync writes each runner's result in a race's sessions.
+  syncKinds: [ProviderSyncKind.SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  // A finisher not yet placed is less than the whole result: a fill stands until the feed places them.
+  isFull: (value) => value.status !== GameSideStatus.FINISHED || value.position !== null,
+  equal: (a, b) => a.status === b.status && a.position === b.position,
+  toStored: (value) => ({ status: value.status, position: value.position }),
+  fromStored: (stored, overrideId) => readStored(storedRaceResult, AdminOverrideFact.RACE_RESULT, stored, overrideId),
+};
+
 /** A whole number as an override stores it; one read back as text (`"3"`) is the number. */
 const storedWholeNumber = z.coerce.number().int();
 
@@ -347,6 +377,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
   [AdminOverrideFact.GAME_SIDE_SCORE]: sideScore,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: strokePlayRound,
+  [AdminOverrideFact.RACE_RESULT]: raceResult,
   [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_RANKING, storedWholeNumber),
   [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_SEED, storedWholeNumber),
   // Odds are a decimal (two places): the number, never its spelling.

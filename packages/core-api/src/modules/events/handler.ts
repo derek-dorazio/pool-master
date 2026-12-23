@@ -17,6 +17,7 @@ import type {
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
   GolfRoundEntryResponse,
+  RaceResultEntryResponse,
   SportEventResponse,
   SportEventContestListResponse,
   SportEventRoundListResponse,
@@ -34,6 +35,7 @@ import type {
 import type {
   RaceResultPreviewResponse,
   RaceResultUploadRequest,
+  EnterRaceResultRequest,
 } from '@poolmaster/shared/dto/race-results.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto/game-box-score.dto';
@@ -150,7 +152,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -444,6 +446,15 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
       const { note, ...patch } = request.body;
       const entry = await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
+      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
+    },
+
+    enterRaceResult: async (
+      request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; sportEventParticipantId: string }; Body: EnterRaceResultRequest }>,
+    ): Promise<RaceResultEntryResponse> => {
+      const { eventId, roundNumber, sportEventParticipantId } = request.params;
+      const { note, status, position } = request.body;
+      const entry = await raceResultEntries.enter(eventId, roundNumber, sportEventParticipantId, { status, position }, { userId: rootAdminUserId(request), note });
       return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
     },
 

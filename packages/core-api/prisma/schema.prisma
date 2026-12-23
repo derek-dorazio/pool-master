@@ -795,6 +795,7 @@ enum PrismaAdminOverrideFact {
   EVENT_VENUE
   SEASON_SLOT_START
   GAME_STATUS
+  RACE_RESULT
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -7523,7 +7524,7 @@ model AdminOverride {
   /// The Game whose kickoff or status this is; set exactly for GAME_KICKOFF and GAME_STATUS.
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Game side whose period scores, final score or round of stroke play this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE and STROKE_PLAY_ROUND.
+  /// The Game side whose period scores, final score, round of stroke play or race result this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE, STROKE_PLAY_ROUND and RACE_RESULT.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
   /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.

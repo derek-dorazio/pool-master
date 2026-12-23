@@ -4411,6 +4411,8 @@ export const AdminOverrideFact = {
   GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
   /** A competitor's round of stroke play in a FIELD Game: strokes, to par, holes thru and how it ended (#3284). The subject is the Game side result. */
   STROKE_PLAY_ROUND: 'STROKE_PLAY_ROUND',
+  /** A runner's result in a race's FIELD Game: how it ended and its finishing place (#3284). The subject is the Game side result. */
+  RACE_RESULT: 'RACE_RESULT',
   /** A field row's ranking in the event (#3286). The subject is the field row. */
   FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
   /** A field row's seed in the event (#3286). The subject is the field row. */
@@ -4450,6 +4452,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
   [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: 3,
+  [AdminOverrideFact.RACE_RESULT]: 18,
   [AdminOverrideFact.FIELD_ROW_RANKING]: 4,
   [AdminOverrideFact.FIELD_ROW_SEED]: 5,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
