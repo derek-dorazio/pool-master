@@ -17,7 +17,7 @@ export function WelcomePage() {
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   // A root admin's home is Manage (#658); the member landing below is for everyone else.
-  const { query: leaguesQuery, offeredLeagues: leagues } = useLeaguesQuery({
+  const { query: leaguesQuery, offeredLeagues: leagues, openContestsByLeagueId } = useLeaguesQuery({
     enabled: !auth.isRootAdmin,
   });
   // Land only on a league the header selector offers, as the API lists them (#3169): an inactive
@@ -75,7 +75,7 @@ export function WelcomePage() {
       <PageHeader
         title={auth.user ? displayString('page.leagues.leaguesWelcomeNamed', { product: PRODUCT_NAME, name: auth.user.name }) : displayString('page.leagues.leaguesWelcome', { product: PRODUCT_NAME })}
       />
-      <WelcomeLeaguesSection leagues={leagues} />
+      <WelcomeLeaguesSection leagues={leagues} openContestsByLeagueId={openContestsByLeagueId} />
     </section>
   );
 }

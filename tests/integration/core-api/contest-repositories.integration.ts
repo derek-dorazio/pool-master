@@ -609,6 +609,22 @@ describe('ContestRepository', () => {
     expect(found.map((contest) => contest.id)).toEqual([open.id]);
   });
 
+  it("lists the contests of several leagues in the given statuses in one read, oldest first, and leaves other leagues' and statuses' out", async () => {
+    const first = await createLeagueAndEvent();
+    const second = await createLeagueAndEvent();
+    const third = await createLeagueAndEvent();
+    const older = await createContest(first.league.id, first.event.id, 'Older Open', ContestStatus.OPEN);
+    await createContest(first.league.id, first.event.id, 'Draft', ContestStatus.DRAFT);
+    const newer = await createContest(second.league.id, second.event.id, 'Newer Open', ContestStatus.OPEN);
+    await createContest(third.league.id, third.event.id, 'Open Elsewhere', ContestStatus.OPEN);
+    await getPrisma().contest.update({ where: { id: older.id }, data: { createdAt: new Date('2025-01-01T00:00:00.000Z') } });
+
+    const found = await repos().contests.findByLeagues([first.league.id, second.league.id], [ContestStatus.OPEN]);
+
+    expect(found.map((contest) => contest.id)).toEqual([older.id, newer.id]);
+    expect(await repos().contests.findByLeagues([], [ContestStatus.OPEN])).toEqual([]);
+  });
+
   it("lists a league's completed contests of a championship year however late they went final, latest finish first, and the championship years it has them in (#1161, #2021)", async () => {
     const { league, event } = await createLeagueAndEvent();
     const other = await createLeagueAndEvent();

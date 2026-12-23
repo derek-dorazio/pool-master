@@ -220,6 +220,7 @@ describe('AppShell', () => {
         offeredLeagueIds: ['league-1', 'league-membership-1'],
         runningLeagueIds: [],
         runsOnlyInactiveLeagues: false,
+        openContests: [],
       },
     });
 
@@ -262,7 +263,7 @@ describe('AppShell', () => {
 
   it('forwards isRootAdmin from auth into the account menu', async () => {
     clearSessionMock.mockResolvedValue(undefined);
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
     authState.isRootAdmin = true;
 
     renderAppShell();
@@ -291,6 +292,7 @@ describe('AppShell', () => {
         offeredLeagueIds: ['league-1'],
         runningLeagueIds: [],
         runsOnlyInactiveLeagues: false,
+        openContests: [],
       },
     });
     authState.isRootAdmin = false;
@@ -303,7 +305,7 @@ describe('AppShell', () => {
 
   it('shows no league menu outside a league', async () => {
     clearSessionMock.mockResolvedValue(undefined);
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell(['/welcome']);
 
@@ -313,7 +315,7 @@ describe('AppShell', () => {
 
   it('hides the league menu inside Commissioner tools, which has its own area header', async () => {
     clearSessionMock.mockResolvedValue(undefined);
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell(['/league/LEAGUE1/admin']);
 
@@ -361,7 +363,7 @@ describe('AppShell', () => {
     ['Plans', '/plans'],
     ['an event page', '/play/football/championship-weekend'],
   ])('makes the header brand a Home link to / on %s, signed in and signed out', async (_page, path) => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
     const { unmount } = renderAppShell([path]);
 
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
@@ -376,7 +378,7 @@ describe('AppShell', () => {
   });
 
   it('takes a member home when they follow the header brand from a page outside their league', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
     renderAppShell(['/how-to-play']);
 
     fireEvent.click(screen.getByRole('link', { name: 'Home' }));
@@ -405,7 +407,7 @@ describe('AppShell', () => {
   });
 
   it('keeps How to Play and Plans in a signed-in member\'s footer, with the header given to their account menu', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell(['/welcome']);
 
@@ -437,6 +439,7 @@ describe('AppShell', () => {
         offeredLeagueIds: [],
         runningLeagueIds: [],
         runsOnlyInactiveLeagues: false,
+        openContests: [],
       },
     });
 
@@ -459,7 +462,7 @@ describe('AppShell', () => {
   });
 
   it('opens the create-league dialog from the league selector and closes it again', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell();
 
@@ -471,7 +474,7 @@ describe('AppShell', () => {
   });
 
   it('opens the join-by-code dialog from the league selector for a member already in a league, and closes it on Cancel', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell();
 
@@ -483,7 +486,7 @@ describe('AppShell', () => {
   });
 
   it('opens the create-league dialog when the page is reached with createLeague=1 in the address', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell(['/league/LEAGUE1?createLeague=1']);
 
@@ -491,7 +494,7 @@ describe('AppShell', () => {
   });
 
   it('closes the create-league dialog and goes to the new league once it is created', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell();
 
@@ -503,7 +506,7 @@ describe('AppShell', () => {
   });
 
   it('goes to the league a member picks in the league selector', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell(['/league/OTHER']);
 
@@ -515,7 +518,7 @@ describe('AppShell', () => {
 
   it('labels the account menu "Account" when the signed-in user has no name on record', async () => {
     authState.user = null;
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] } });
 
     renderAppShell(['/plans']);
 

@@ -56,7 +56,7 @@ describe('takesRoleChange', () => {
 describe('leagueListSets (#3169)', () => {
   const commissioner = { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER };
   const member = { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER };
-  const row = (id: string, status: LeagueStatus, membership: typeof member | null) => ({ league: { id, status }, membership });
+  const row = (id: string, status: LeagueStatus, membership: { status: LeagueMembershipStatus; role: LeagueRole } | null) => ({ league: { id, status }, membership });
 
   it('offers every active league, and an inactive one to its commissioner only, in the leagues\' order; the viewer runs the leagues they commission, the active ones listed apart', () => {
     const sets = leagueListSets([

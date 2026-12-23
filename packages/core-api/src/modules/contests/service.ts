@@ -2196,6 +2196,31 @@ export class ContestService {
     return contests.filter((contest) => areContestEntriesOpen(contest, (windows.get(contest.id) ?? []).map(({ window }) => window), now));
   }
 
+  /**
+   * What each of the leagues has open (#3169): how many of its contests take entries now, by the
+   * rule `filterEntriesOpen` applies, and the earliest of their locks (`findContestTimes`), when
+   * the first of them closes. A league with no contest open is left out. The same few reads
+   * however many leagues and contests.
+   */
+  async summarizeOpenContests(leagueIds: readonly string[]): Promise<Map<string, OpenContestsSummary>> {
+    if (leagueIds.length === 0) return new Map();
+    const contests = await this.deps.contests.findByLeagues(leagueIds, [ContestStatus.OPEN]);
+    if (contests.length === 0) return new Map();
+    const eventsById = await this.findEventsForContests(contests);
+    const now = this.now();
+    const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
+    const summaries = new Map<string, OpenContestsSummary>();
+    for (const contest of contests) {
+      const contestWindows = windows.get(contest.id) ?? [];
+      if (!areContestEntriesOpen(contest, contestWindows.map(({ window }) => window), now)) continue;
+      const locksAt = contestWindows.at(0)?.window.startDate ?? null;
+      const before = summaries.get(contest.leagueId);
+      const closesAt = before === undefined ? locksAt : earlierLock(before.closesAt, locksAt);
+      summaries.set(contest.leagueId, { openCount: (before?.openCount ?? 0) + 1, closesAt });
+    }
+    return summaries;
+  }
+
   private async findEntriesBySquad(
     contestId: string,
     squadId: string,
@@ -2545,3 +2570,15 @@ function positionsOn(board: LiveBoard): RankedContestEntry[] {
   return board.rows.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
 }
 
+/** What a league has open (#3169): its contests taking entries now, and when the first of them closes. */
+export interface OpenContestsSummary {
+  openCount: number;
+  /** The earliest lock among them; null while none has a lock (none of those takes entries, so never in practice). */
+  closesAt: Date | null;
+}
+
+function earlierLock(a: Date | null, b: Date | null): Date | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return a.getTime() <= b.getTime() ? a : b;
+}

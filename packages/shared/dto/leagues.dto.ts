@@ -341,6 +341,11 @@ export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
  * your leagues you run, so the relationship travels as a SET: one `LeagueMembership[]`
  * beside the leagues, not a field repeated on every row.
  */
+const LeagueOpenContestsDtoSchema = z.object({
+  leagueId: z.string().describe('The league (LeagueDto.id).'),
+  openCount: z.number().int().min(1).describe('How many of its contests take entries now, by the rule the entry create applies (ContestDto.entriesOpen).'),
+  closesAt: z.iso.datetime().nullable().describe('The earliest lock among them (ContestDto.locksAt, #3079): when the first of them closes. Never a game\'s start. Null while none has a lock.'),
+}).describe('What one league has open: its contests taking entries now, and when the first closes (#3169).');
 export const LeagueListResponseSchema = z.object({
   leagues: z.array(LeagueDtoSchema).describe('The caller\'s leagues, newest first (by when each was created); a client keeps this order.'),
   memberships: z.array(LeagueMembershipDtoSchema)
@@ -353,6 +358,8 @@ export const LeagueListResponseSchema = z.object({
     .describe("The active returned leagues the viewer runs, in `leagues` order (#3169): where Create contest and Start take the viewer."),
   runsOnlyInactiveLeagues: z.boolean()
     .describe('Whether the viewer runs at least one returned league and every one is inactive (#3169), so Start says why it offers none.'),
+  openContests: z.array(LeagueOpenContestsDtoSchema)
+    .describe('What each returned league has open (#3169), in `leagues` order: a league with no contest taking entries now is left out. The leagues page and Welcome show "N open · closes …" from it and count or compare nothing.'),
 }).describe('League-list response, with the viewer\'s memberships once as an array.');
 export type LeagueListResponse = z.infer<typeof LeagueListResponseSchema>;
 
@@ -413,6 +420,7 @@ export type ResendLeagueInvitationResponse = z.infer<typeof ResendLeagueInvitati
 // Each name becomes `components.schemas.<name>` and an importable generated type. There is
 // one league shape to import — `LeagueDto` — because #202 step 3.4 collapsed the summary and
 // detail variants into it.
+registerSchema('LeagueOpenContestsDto', LeagueOpenContestsDtoSchema);
 registerSchema('CreateLeagueRequest', CreateLeagueRequestSchema);
 registerSchema('DeleteLeagueRequest', DeleteLeagueRequestSchema);
 registerSchema('UpdateLeagueDetailsRequest', UpdateLeagueDetailsRequestSchema);

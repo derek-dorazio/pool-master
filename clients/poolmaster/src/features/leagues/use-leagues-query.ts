@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { listLeaguesOptions, listLeaguesQueryKey } from '@/lib/api';
+import { listLeaguesOptions, listLeaguesQueryKey, type LeagueOpenContestsDto } from '@/lib/api';
+
+const NO_OPEN_CONTESTS: ReadonlyMap<string, LeagueOpenContestsDto> = new Map();
 
 /** The viewer's leagues list: what joining, leaving, creating, renaming or deleting a league makes stale. */
 export function leagueListReads() {
@@ -39,6 +41,7 @@ export function useLeaguesQuery({ enabled = true }: { enabled?: boolean } = {}) 
       offeredLeagues: pick(data.offeredLeagueIds),
       commissionedLeagues: pick(data.commissionerLeagueIds),
       runningLeagues: pick(data.runningLeagueIds),
+      openContestsByLeagueId: new Map(data.openContests.map((open) => [open.leagueId, open])),
     };
   }, [data]);
 
@@ -53,5 +56,7 @@ export function useLeaguesQuery({ enabled = true }: { enabled?: boolean } = {}) 
     /** The active leagues the viewer runs. */
     runningLeagues: lists?.runningLeagues,
     runsOnlyInactiveLeagues: data?.runsOnlyInactiveLeagues ?? false,
+    /** What each league has open, as the API sums it (#3169): a league with nothing open is absent. */
+    openContestsByLeagueId: lists?.openContestsByLeagueId ?? NO_OPEN_CONTESTS,
   };
 }

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LeagueSelector } from './league-selector';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
+import type { LeagueOpenContestsDto } from '@/lib/api';
 
 const { mockLogger } = vi.hoisted(() => {
   const mockLogger = {
@@ -106,7 +107,7 @@ describe('LeagueSelector', () => {
     expect(within(other).queryByTestId('dropdown-menu-check')).not.toBeInTheDocument();
   });
 
-  it('shows the league code and, for a league the viewer runs, Commissioner under its name', async () => {
+  it('never shows a league code, and shows Commissioner under the name of a league the viewer runs', async () => {
     const { user } = renderSelector(
       [
         buildLeague({ id: 'league-1', leagueCode: 'LEAGUE1', name: 'League One' }),
@@ -118,9 +119,23 @@ describe('LeagueSelector', () => {
 
     await user.click(screen.getByTestId('league-selector-toggle'));
 
-    expect(screen.getByTestId('league-selector-option-LEAGUE1')).toHaveTextContent('LEAGUE1 · Commissioner');
-    expect(screen.getByTestId('league-selector-option-LEAGUE2')).toHaveTextContent('LEAGUE2');
-    expect(screen.getByTestId('league-selector-option-LEAGUE2')).not.toHaveTextContent('Commissioner');
+    expect(screen.getByTestId('league-selector-option-LEAGUE1')).toHaveTextContent('League OneCommissioner');
+    expect(screen.getByTestId('league-selector-option-LEAGUE2')).toHaveTextContent(/^League Two$/);
+    expect(screen.getByTestId('league-selector-menu')).not.toHaveTextContent('LEAGUE');
+  });
+
+  it('shows under each league how many of its contests are open and when the first closes, as the API answers them', async () => {
+    const leagues = [
+      buildLeague({ id: 'league-1', leagueCode: 'LEAGUE1', name: 'League One' }),
+      buildLeague({ id: 'league-2', leagueCode: 'LEAGUE2', name: 'League Two' }),
+    ];
+    const open = new Map([['league-1', { leagueId: 'league-1', openCount: 2, closesAt: '2099-05-01T17:00:00.000Z' }]]);
+    const { user } = renderSelector(leagues, 'LEAGUE1', new Set(['league-1']), {}, leagues, open);
+
+    await user.click(screen.getByTestId('league-selector-toggle'));
+
+    expect(screen.getByTestId('league-selector-option-LEAGUE1')).toHaveTextContent(/Commissioner · 2 open · closes .*2099/);
+    expect(within(screen.getByTestId('league-selector-option-LEAGUE2')).queryByTestId('league-open-contests')).not.toBeInTheDocument();
   });
 
   it('puts Create league below a divider when the viewer has leagues', async () => {
@@ -235,6 +250,7 @@ function renderSelector(
   handlers: { onCreateLeague?: () => void; onJoinLeague?: () => void; onNavigate?: (path: string) => void } = {},
   // The leagues the API offers (#3169): every one given, unless a test says otherwise.
   offeredLeagues: SelectorLeague[] = leagues,
+  openContestsByLeagueId: ReadonlyMap<string, LeagueOpenContestsDto> = new Map(),
 ) {
   const user = userEvent.setup();
   const utils = render(
@@ -244,6 +260,7 @@ function renderSelector(
         commissionerLeagueIds={commissionerLeagueIds}
         leagues={leagues}
         offeredLeagues={offeredLeagues}
+        openContestsByLeagueId={openContestsByLeagueId}
         onCreateLeague={handlers.onCreateLeague ?? (() => undefined)}
         onJoinLeague={handlers.onJoinLeague ?? (() => undefined)}
         onNavigate={handlers.onNavigate ?? (() => undefined)}

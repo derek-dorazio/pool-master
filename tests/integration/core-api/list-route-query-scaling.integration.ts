@@ -271,6 +271,26 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a viewer's leagues: the same statements for 2 leagues with a contest open as for 20, each with its open count and close (#3169)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/',
+      seed: async (leagues) => {
+        const viewer = await createTestUser();
+        for (let index = 0; index < leagues; index += 1) {
+          const { league } = await seedLeagueWithContests(1);
+          await getPrisma().leagueMembership.create({ data: { leagueId: league.id, userId: viewer.user.id, role: 'MEMBER', status: 'ACTIVE' } });
+        }
+        return viewer;
+      },
+      call: (viewer) => get('/api/v1/leagues/', viewer),
+      rowsShown: (response) => {
+        const { openContests } = okBody(response, LeagueListResponseSchema);
+        expect(openContests.map((open) => open.openCount)).toEqual(openContests.map(() => 1));
+        return openContests.length;
+      },
+    });
+  });
+
   it("GET a league's teams with their owners: the same statements for 2 teams as for 20 (#1207)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/squads/',

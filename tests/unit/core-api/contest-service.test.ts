@@ -2805,6 +2805,37 @@ describe('ContestService list reads', () => {
     ]);
   });
 
+  it('summarizes each league\'s open contests as how many take entries now and the earliest of their locks, leaving out a started one and a league with none open', async () => {
+    const sooner = { ...FUTURE_EVENT, id: 'event-sooner', startDate: new Date('2099-05-01T12:00:00.000Z') };
+    const findByLeagues = jest.fn().mockResolvedValue([
+      buildContest({ id: 'contest-later', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] }),
+      buildContest({ id: 'contest-sooner', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [sooner.id] }),
+      buildContest({ id: 'contest-started', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [STARTED_EVENT.id] }),
+      buildContest({ id: 'contest-only-started', leagueId: 'league-2', status: ContestStatus.OPEN, sportEventIds: [STARTED_EVENT.id] }),
+      buildContest({ id: 'contest-other', leagueId: 'league-3', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] }),
+    ]);
+    const service = buildService({
+      contests: createMockContestRepo({ findByLeagues }),
+      sportEvents: eventsRepo([FUTURE_EVENT, sooner, STARTED_EVENT]),
+    });
+
+    const summaries = await service.summarizeOpenContests(['league-1', 'league-2', 'league-3']);
+
+    expect(Object.fromEntries(summaries)).toEqual({
+      'league-1': { openCount: 2, closesAt: sooner.startDate },
+      'league-3': { openCount: 1, closesAt: FUTURE_EVENT.startDate },
+    });
+    expect(findByLeagues).toHaveBeenCalledWith(['league-1', 'league-2', 'league-3'], [ContestStatus.OPEN]);
+  });
+
+  it('summarizes no open contests for no leagues without reading any', async () => {
+    const findByLeagues = jest.fn();
+    const service = buildService({ contests: createMockContestRepo({ findByLeagues }) });
+
+    expect((await service.summarizeOpenContests([])).size).toBe(0);
+    expect(findByLeagues).not.toHaveBeenCalled();
+  });
+
   it('reads each league\'s plan once for its contests\' entry caps, raising a contest\'s cap to its expansion', async () => {
     const entitlements = platinumEntitlements();
     const forLeague = jest.spyOn(entitlements, 'forLeague');
