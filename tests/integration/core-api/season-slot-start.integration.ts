@@ -9,12 +9,13 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
+  AdminOverrideSubject,
   SeasonSlotStatus,
   Sport,
   SportEventStatus,
   StartPrecision,
 } from '@poolmaster/shared/domain';
-import { zAdminOverrideActionResponse, zErrorEnvelope, zSeasonSlotStartConsequenceDto, zSeasonSlotStartResponse } from '@poolmaster/contract/sdk/schemas';
+import { zStandingAdminOverridesResponse, zAdminOverrideActionResponse, zErrorEnvelope, zSeasonSlotStartConsequenceDto, zSeasonSlotStartResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { seedFootballWeek } from '../list-route-seeds';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
@@ -193,5 +194,26 @@ describe('PrismaSportLeagueSeasonRepository.findSlotStartTargets (#3498)', () =>
       start: { at: DAY, precision: StartPrecision.DATE }, end: { at: new Date(Date.UTC(2027, 3, 11)), precision: StartPrecision.DATE },
       sportEventId: null, hasPlacedGames: false,
     }]);
+  });
+});
+
+describe('PrismaAdminOverrideRepository with a Season slot\'s start fill (#3498)', () => {
+  it('lists the fill among every standing override and the league\'s own, named by its Season and its slot, and reads it on its slot, leaving out another league\'s', async () => {
+    const { url, admin, seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();
+    const { adminOverrideId } = zSeasonSlotStartResponse.parse((await enter(url, admin.headers)).json());
+    const repository = integrationAdapters().adminOverrides;
+    const { name: seasonName } = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { name: true } });
+
+    const listed = zStandingAdminOverridesResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/admin-overrides/standing', headers: withoutJsonBodyHeaders(admin.headers) })).json());
+    const ofLeague = await repository.standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.SEASON_SLOT_START]);
+    const onSlot = await repository.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, [seasonSlotId]);
+
+    const where = { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId, sportLeagueSeasonId, seasonSlotId };
+    const entry = listed.standingOverrides.find((each) => each.id === adminOverrideId);
+    if (entry?.where.subject !== AdminOverrideSubject.SEASON_SLOT) throw new Error('the slot fill is not listed at its slot');
+    expect([entry.fact, entry.where.sportLeagueSeason, entry.where.seasonSlot.id, entry.sportLeague.id]).toEqual([AdminOverrideFact.SEASON_SLOT_START, { id: sportLeagueSeasonId, name: seasonName }, seasonSlotId, sportLeagueId]);
+    expect(ofLeague.map((each) => [each.id, each.where, each.named.subject === AdminOverrideSubject.SEASON_SLOT ? each.named.sportLeagueSeasonName : null])).toEqual([[adminOverrideId, where, seasonName]]);
+    expect(onSlot.map((each) => [each.id, each.where])).toEqual([[adminOverrideId, where]]);
+    await expect(repository.standingOverridesOfLeague(randomUUID(), [AdminOverrideFact.SEASON_SLOT_START])).resolves.toEqual([]);
   });
 });
