@@ -84,6 +84,12 @@ export interface AdminOverrideFactReads<Value, Fact extends AdminOverrideFact> {
    * by itself (#3060), by override id: null where no contest has settled on it.
    */
   settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+  /**
+   * The overrides whose removal could no longer undo what the entry did, given the settled slot each
+   * leaves behind (#3284): Remove is then not offered, so it never claims to put back what stays
+   * ended. None for a fact whose removal a re-settle counts like any change.
+   */
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /**
@@ -171,6 +177,14 @@ export interface AdminOverrideFeedAccess<Value, Fact extends AdminOverrideFact> 
    * writes it, so Remove always leaves a definite value. Null for a fact that can be empty.
    */
   unstatedValue: Value | null;
+  /**
+   * Whether the fact's sync leaves the value a correction wrote in place even once the correction
+   * is gone (#3284: a cancelled game, which the score sync never moves back on its own). Removing
+   * such a correction while the sync runs writes the unstated value first, and the queued sync
+   * writes the feed's from there; true needs an unstated value. While the sync cannot run, Remove
+   * is not offered: neither the unstated value nor a held one would be the feed's again.
+   */
+  syncLeavesCorrectedValue: boolean;
 }
 
 /** Every enterable fact's reads, exhaustively: a new fact does not compile without them. */
@@ -186,6 +200,7 @@ export interface StoredFactReads<Fact extends AdminOverrideFact> {
   equal: (override: Pick<AdminOverrideRecord, 'id'>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
   readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
   settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /** Every fact's stored-form reads, by fact. */
@@ -218,6 +233,7 @@ function storedFactRead<Value, Fact extends AdminOverrideFact>(policy: AdminOver
     equal: (override, a, b) => policy.equal(policy.fromStored(a, override.id), policy.fromStored(b, override.id)),
     readValues: async (overrides) => new Map([...await reads.readValues(overrides)].map(([id, value]) => [id, value === null ? null : policy.toStored(value)] as const)),
     settledSlotsOf: (overrides) => reads.settledSlotsOf(overrides),
+    removalsEndedOf: (overrides, settled) => reads.removalsEndedOf(overrides, settled),
   };
 }
 
@@ -241,6 +257,7 @@ function storedFeedAccess<Value, Fact extends AdminOverrideFact>(policy: AdminOv
     returns: feed.returns,
     write: (override, value, source, when) => feed.write(override, policy.fromStored(value, override.id), source, when),
     unstatedValue: feed.unstatedValue === null ? null : policy.toStored(feed.unstatedValue),
+    syncLeavesCorrectedValue: feed.syncLeavesCorrectedValue,
   };
 }
 
@@ -264,6 +281,7 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], reads[AdminOverrideFact.SLOT_VALUATION_PRICE]),
     [AdminOverrideFact.EVENT_NAME]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME], reads[AdminOverrideFact.EVENT_NAME]),
     [AdminOverrideFact.EVENT_VENUE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE], reads[AdminOverrideFact.EVENT_VENUE]),
+    [AdminOverrideFact.GAME_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS], reads[AdminOverrideFact.GAME_STATUS]),
   };
 }
 
@@ -287,6 +305,7 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], accesses[AdminOverrideFact.SLOT_VALUATION_PRICE]),
     [AdminOverrideFact.EVENT_NAME]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME], accesses[AdminOverrideFact.EVENT_NAME]),
     [AdminOverrideFact.EVENT_VENUE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE], accesses[AdminOverrideFact.EVENT_VENUE]),
+    [AdminOverrideFact.GAME_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS], accesses[AdminOverrideFact.GAME_STATUS]),
   };
 }
 
@@ -511,7 +530,8 @@ export class AdminOverrideActions {
    * there); otherwise by writing the feed's value the correction held out, as the
    * value of the provider the event's sync of the fact reads. A correction holding out no feed value
    * of a fact with an unstated value writes that value now (#3510; `valueRemovalWrites`, the answer
-   * an entry of it is refused by), and queues the sync too while it would run. Null where the event
+   * an entry of it is refused by), and queues the sync too while it would run; so does one of a fact
+   * its sync never moves back on its own (`syncLeavesCorrectedValue`, #3284), whatever it held out. Null where the event
    * can no longer be synced and nothing is written: Remove is then not offered.
    */
   private async removalOf(override: AdminOverrideRecord, automaticResettle: AutomaticResettle | null): Promise<AdminOverrideRemovalConsequence | null> {
@@ -531,8 +551,11 @@ export class AdminOverrideActions {
         if (event === null) return null;
         // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
         const syncs = (await this.deps.sync.eventSyncCheckOf({ ...event, id: sportEventId }, returns.syncKinds)).runs;
+        // A fact its sync never moves back on its own (a cancelled game, #3284) is put back only with
+        // the sync to follow: it goes back to its unstated value, and the sync writes the feed's from there.
+        if (afterRemoval.syncLeavesCorrectedValue && !syncs) return null;
         // Nothing held out: a fact the row always holds goes back to its unstated value (#3510).
-        const unstated = override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, afterRemoval.unstatedValue) : null;
+        const unstated = afterRemoval.syncLeavesCorrectedValue ? afterRemoval.unstatedValue : override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, afterRemoval.unstatedValue) : null;
         if (unstated !== null) return { action, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: unstated, syncQueued: syncs, automaticResettle };
         if (syncs) return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
         providerCode = eventFeedRef(event, returns.syncKinds[0])?.providerCode ?? null;

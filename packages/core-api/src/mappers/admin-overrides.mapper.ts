@@ -1,7 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
-import type { SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, GameCancelledEntryConsequenceDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { GameCancelledEntryConsequence, SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -54,6 +54,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, name: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.EVENT_VENUE:
       return { fact, venue: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.GAME_STATUS:
+      return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -77,6 +79,11 @@ export function toSettledResultEntryDto(entry: SettledResultEntryConsequence): S
 /** What a root admin's statement of a Season's schedule did (#2644): the Season member of every entry's one answer. */
 export function toSeasonScheduleEntryDto(entry: SeasonScheduleEntryConsequence): SeasonScheduleEntryConsequenceDto {
   return { reach: entry.reach, openCupCount: entry.openCupCount, unfinishedSlotCount: entry.unfinishedSlotCount };
+}
+
+/** What a root admin's cancellation of a game reached (#3284): the cancelled game's member of every entry's one answer. */
+export function toGameCancelledEntryDto(entry: GameCancelledEntryConsequence): GameCancelledEntryConsequenceDto {
+  return { reach: entry.reach, pickContestCount: entry.pickContestCount, pickCount: entry.pickCount, squaresContestCount: entry.squaresContestCount };
 }
 
 /** What a removal does, member by member: each carries only what its removal has (#3502). */

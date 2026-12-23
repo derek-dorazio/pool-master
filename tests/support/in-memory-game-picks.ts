@@ -239,6 +239,7 @@ export class InMemoryGamePicks {
           || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
+      countStandingOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.countStandingOnMatch'),
       // Mirrors the adapter: the contests of the given types with a standing pick on the games.
       findContestsToVoid: async (sportEventRoundMatchIds, contestTypes) => [...new Set([...this.predictions.values()].flatMap((row) => {
         const contestId = this.world.entries.get(row.contestEntryId)?.contestId;

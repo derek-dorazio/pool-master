@@ -653,7 +653,7 @@ export function boxScoreProblems(event: Pick<SportDataEvent, 'boxScores'>, match
 
 /**
  * What is wrong with the cancelled games: one with a result or period scores, or one in a
- * bracket, which the server refuses to cancel (`cancelMatch`).
+ * bracket, which the server refuses to cancel (`enterGameStatus`).
  */
 function cancelledGameProblems(matches: readonly SportDataMatch[]): string[] {
   const cancelled = matches.filter((match) => match.cancelled === true);

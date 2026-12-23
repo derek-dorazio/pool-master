@@ -11,6 +11,7 @@ import type { ProviderSeasonScheduleReader } from './provider-season-schedule-re
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { SeasonSlotStartService } from './season-slot-start-service';
+import { GameStatusEntry } from './game-status-entry';
 import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
@@ -259,6 +260,8 @@ export interface SportEventServices {
   kickoffEntries: RootAdminKickoffEntry;
   /** A Season slot's start, entered where its feed sends none and no Game can carry one (#3498). */
   seasonSlotStarts: SeasonSlotStartService;
+  /** A root admin's status for one single game: calling it off, on a test event or as a correction over the feed on a synced one (#3284). */
+  gameStatusEntries: GameStatusEntry;
   sportLeagues: SportLeagueService;
   /** A synced league's event's games from its provider (#1728). */
   providerGames: ProviderGameSlateService;
@@ -509,6 +512,17 @@ export function createSportEventServices(
       overrides: ports.adminOverrides,
       entries: overrideEntries,
       consequences: entryConsequences,
+      now: systemClock,
+      logger,
+    }),
+    gameStatusEntries: new GameStatusEntry({
+      sportEvents: events,
+      results: matchResults,
+      matches: ports.sportEventRoundMatches,
+      predictions: ports.contestEntryRoundMatchPredictions,
+      contests: ports.contests,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
       now: systemClock,
       logger,
     }),

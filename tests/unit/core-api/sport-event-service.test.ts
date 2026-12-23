@@ -38,6 +38,7 @@ import { MatchResultService } from '../../../packages/core-api/src/modules/scori
 import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
+import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/game-status-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
@@ -1859,6 +1860,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         testBoxScores: stubInstance(TestBoxScoreService, {}),
         testSeriesGames: stubInstance(TestSeriesGameService, {}),
         golfRoundEntries: stubInstance(GolfRoundEntry, {}),
+        gameStatusEntries: stubInstance(GameStatusEntry, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, { listUpcomingEvents: () => Promise.resolve([]) }),

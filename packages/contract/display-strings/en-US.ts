@@ -460,6 +460,7 @@ export const enUS = {
       SLOT_VALUATION_PRICE: 'Price',
       EVENT_NAME: 'Event name',
       EVENT_VENUE: 'Venue',
+      GAME_STATUS: 'Game status',
     },
     AdminOverrideSubject: {
       GAME: 'Game',
@@ -501,6 +502,7 @@ export const enUS = {
     AdminEntryReach: {
       SETTLED_RESULT: 'A result',
       SEASON_SCHEDULE: 'A Season\'s schedule',
+      GAME_CANCELLED: 'A cancelled game',
     },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',
@@ -1601,6 +1603,7 @@ export const enUS = {
     GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
     GAME_KICKOFF_TEST_EVENT: 'This is a test event: set its kickoffs in its bracket.',
     GAME_NOT_UNDER_WAY: 'This game has not been played yet, so it has no score.',
+    GAME_STATUS_INVALID: 'That status cannot be set by hand for this game: only a single game can be called off, and it is put back only from cancelled.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',
     INVALID_CURRENT_PASSWORD: 'Current password is incorrect.',

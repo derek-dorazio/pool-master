@@ -4425,6 +4425,8 @@ export const AdminOverrideFact = {
   EVENT_NAME: 'EVENT_NAME',
   /** A sport event's venue (#3285), as its feed names it. The subject is the event. */
   EVENT_VENUE: 'EVENT_VENUE',
+  /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
+  GAME_STATUS: 'GAME_STATUS',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4446,6 +4448,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: 13,
   [AdminOverrideFact.EVENT_NAME]: 14,
   [AdminOverrideFact.EVENT_VENUE]: 15,
+  [AdminOverrideFact.GAME_STATUS]: 17,
 });
 
 /**
@@ -4453,7 +4456,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
  * override's value is. Each fact has exactly one (`adminOverrideSubjectKeyOf`).
  */
 export const AdminOverrideSubject = {
-  /** A Game: its kickoff. */
+  /** A Game: its kickoff and its status. */
   GAME: 'GAME',
   /** One side's result in a Game: its period scores and its final score. */
   GAME_SIDE: 'GAME_SIDE',
@@ -4594,10 +4597,13 @@ export const AdminEntryReach = {
   SETTLED_RESULT: 'SETTLED_RESULT',
   /** A Season's stated schedule (#2644): the all-slots cups it lets go. */
   SEASON_SCHEDULE: 'SEASON_SCHEDULE',
+  /** A cancelled game (#3284): the picks on it that then count for nothing, and the squares contests on it that end. */
+  GAME_CANCELLED: 'GAME_CANCELLED',
 } as const;
 export type AdminEntryReach = (typeof AdminEntryReach)[keyof typeof AdminEntryReach];
 /** The order the values are declared in. */
 export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
   [AdminEntryReach.SETTLED_RESULT]: 0,
   [AdminEntryReach.SEASON_SCHEDULE]: 1,
+  [AdminEntryReach.GAME_CANCELLED]: 2,
 });

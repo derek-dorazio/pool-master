@@ -41,6 +41,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: AdminOverrideSubject.SLOT_VALUATION,
   [AdminOverrideFact.EVENT_NAME]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.EVENT_VENUE]: AdminOverrideSubject.EVENT,
+  [AdminOverrideFact.GAME_STATUS]: AdminOverrideSubject.GAME,
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubject };
 
 /** The column of an override that holds each kind of subject's id: one nullable foreign key per subject. */
@@ -90,6 +91,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.SLOT_VALUATION_PRICE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_NAME: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_VENUE: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.GAME_STATUS: return { fact: override.fact, subjectId: override.subjectId };
   }
 }
 

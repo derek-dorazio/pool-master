@@ -222,6 +222,17 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence.textContent.includes('The feed is asked for this event too')).toBe(asksFeed);
   });
 
+  it('says a removed cancellation of a game writes Scheduled now and asks the feed for the event too', async () => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'GAME_STATUS', kind: 'CORRECTION', value: { fact: 'GAME_STATUS', status: 'CANCELLED' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'WRITES_UNSTATED_VALUE' as const, valueBecomes: { fact: 'GAME_STATUS' as const, status: 'SCHEDULED' as const }, syncQueued: true, automaticResettle: null }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your correction is closed and Scheduled, the value it started with, is written now.');
+    expect(consequence).toHaveTextContent('The feed is asked for this event too');
+  });
+
   it.each([
     [{ fact: 'FIELD_ROW_RANKING' as const, ranking: 7 }, { fact: 'FIELD_ROW_RANKING' as const, ranking: 3 }, 'Your value 7 is written back over the feed\'s 3 as a correction'],
     [{ fact: 'FIELD_ROW_SEED' as const, seedNumber: 4 }, { fact: 'FIELD_ROW_SEED' as const, seedNumber: 1 }, 'Your value 4 is written back over the feed\'s 1 as a correction'],

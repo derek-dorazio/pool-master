@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, MatchStatus, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -86,6 +86,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.EVENT_NAME]: string;
   /** A sport event's venue (#3285). */
   [AdminOverrideFact.EVENT_VENUE]: string;
+  /** A Game's status, as far as an admin may enter one (#3284). */
+  [AdminOverrideFact.GAME_STATUS]: MatchStatus;
 }
 
 /** The parts of a participant's name, each compared on its own (#3285). */
@@ -323,6 +325,22 @@ function eventText(fact: typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverr
 
 const participantNameSchema = z.object({ name: z.string().min(1), firstName: z.string().nullable(), lastName: z.string().nullable() });
 
+/**
+ * A Game's status (#3284): the score sync writes it from the feed's game state, and a root admin
+ * corrects it, entering only a status of `ADMIN_ENTERED_GAME_STATUSES` (the one meaning the game
+ * will not be played); in progress and completed follow from scores. Any stated status is a full one.
+ */
+const gameStatus: AdminOverrideFactPolicy<MatchStatus> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKinds: [ProviderSyncKind.SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  // A cancelled game its settled slot counted for nothing stays cancelled: putting it back on the schedule would reopen nothing.
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.enum(MatchStatus), AdminOverrideFact.GAME_STATUS, stored, overrideId),
+};
+
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
@@ -357,6 +375,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),
   [AdminOverrideFact.EVENT_NAME]: eventText(AdminOverrideFact.EVENT_NAME),
   [AdminOverrideFact.EVENT_VENUE]: eventText(AdminOverrideFact.EVENT_VENUE),
+  [AdminOverrideFact.GAME_STATUS]: gameStatus,
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

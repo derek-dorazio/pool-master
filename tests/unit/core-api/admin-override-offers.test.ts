@@ -31,6 +31,7 @@ import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 
 const PERIODS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
+const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 const FINAL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const KICKOFF_AT = { at: new Date('2027-01-12T18:00:00Z'), precision: StartPrecision.DATE_TIME };
@@ -100,9 +101,15 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
   enteredStarts?: readonly string[];
 } = {}) {
   const reads: string[] = [];
-  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Fact> => ({
+  /** A fact's reads; `endsRemoval` for a fact whose removal is not offered once its slot settled (a game's cancellation). */
+  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean, endsRemoval = false): AdminOverrideFactReads<Value, Fact> => ({
     readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
     settledSlotsOf: (asked) => { reads.push(`${name} settled`); return Promise.resolve(new Map(asked.map(({ id }) => [id, settles && state.settled !== undefined ? SETTLED_SLOT : null] as const))); },
+    removalsEndedOf: (asked, settled) => {
+      if (!endsRemoval) return Promise.resolve(new Set<string>());
+      reads.push(`${name} removals ended`);
+      return Promise.resolve(new Set(asked.filter(({ id }) => (settled.get(id) ?? null) !== null).map(({ id }) => id)));
+    },
   });
   const offers = new AdminOverrideOffers({
     overrides: {
@@ -165,6 +172,8 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       // Nor an event's own name or venue.
       [AdminOverrideFact.EVENT_NAME]: reading('event name', 'The Open', false),
       [AdminOverrideFact.EVENT_VENUE]: reading('venue', 'Royal Troon', false),
+      // A game's status settles its slot's contests, as a final does.
+      [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true, true),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {
@@ -299,6 +308,20 @@ describe('AdminOverrideOffers, a closed championship year', () => {
     expect(whileOpen.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: SETTLED_SLOT });
     expect(whileUnsettled.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: null });
     expect(unsettled.reads).not.toContain('countCandidatesOfSlots');
+  });
+
+  it('offers no Remove where the fact says removing can no longer undo the entry (a cancellation once its slot settled), in an open year too, keeping Keep; Remove stands while it can (#3284)', async () => {
+    const cancelled = record({ fact: AdminOverrideFact.GAME_STATUS, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, heldFeedValue: GAME_STATUS.toStored(MatchStatus.COMPLETED) });
+    const settled = offersOver([cancelled], { settled: { yearClosed: false } });
+    const unsettled = offersOver([cancelled]);
+
+    const [afterSettling, beforeSettling] = [
+      await settled.offers.offeredOf([{ override: cancelled, value: null, fillReplacedOpen: false }]),
+      await unsettled.offers.offeredOf([{ override: cancelled, value: null, fillReplacedOpen: false }]),
+    ];
+
+    expect(afterSettling.get('override-1')?.actions).toEqual([ProviderSyncFindingAction.KEEP_OVERRIDE]);
+    expect(beforeSettling.get('override-1')?.actions).toEqual([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE]);
   });
 });
 
