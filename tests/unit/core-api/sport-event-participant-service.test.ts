@@ -48,7 +48,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   store.eventSlotOf(event.id, { isTestData: !synced });
   const domainEvents = new RecordingDomainEvents();
   // The field's result changes reach the results step (#3113), which raises them over the recording.
-  const derivations = recordingDerivations(undefined, { results: testEventResults(domainEvents) });
+  const derivations = recordingDerivations(undefined, { results: testEventResults(domainEvents, store.sportEventRepo()) });
   const rosterFollows: string[] = [];
   const { overrides, entries } = overridesOver(store);
   const raisedFlags: Array<{ sportEventId: string | null; flags: readonly { overrideId: string; flag: string }[] }> = [];
@@ -292,7 +292,7 @@ describe('SportEventParticipantService — changing the field', () => {
     expect(updateMany).toHaveBeenCalledWith({
       enterableFacts: { source: { kind: 'TEST_DATA', userId: ADMIN.userId }, at: expect.any(Date), overrideEffects: [] },
       entries: [{ id: same.id, updates: {} }, { id: moved.id, updates: { ranking: 2 } }],
-    }, [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
+    }, []);
     expect([same.ranking, moved.ranking]).toEqual([4, 2]);
   });
 

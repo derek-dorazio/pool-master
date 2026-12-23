@@ -43,7 +43,8 @@ export function recordingDerivations(onDerive?: (sportEventId: string) => unknow
     get resultEventIds() {
       return results.flatMap((change) => ('sportEventId' in change ? [change.sportEventId] : change.contestScoredSportEventIds));
     },
-    afterWrite: async (sportEventIds, wrote, _held, changes) => {
+    afterWrite: async (sportEventIds, wrote, _held, written?: readonly ResultChange[]) => {
+      const changes = written ?? [];
       results.push(...changes);
       const derivation = await derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })));
       await step?.record([], changes);

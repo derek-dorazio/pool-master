@@ -1,3 +1,4 @@
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
@@ -259,8 +260,8 @@ describe('writeGameScores', () => {
     // Each reports its status move, so the publisher works the event's locks and statuses out
     // again after the batch; the postponement also as a game postponed (#3117).
     expect(statusJobs).toEqual([[voidUnplayedGamePicksJob(EVENT_ID, SYSTEM_START)], []]);
-    expect(postponed.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_POSTPONED_OR_MOVED] }]);
-    expect(rescheduled.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(postponed.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_POSTPONED_OR_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
+    expect(rescheduled.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
   });
 
   it('carries no follow-up job on a sync that moves no match status', async () => {
@@ -313,7 +314,8 @@ describe('writeGameScores', () => {
     expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 'g2', disposition: 'UPDATED' })]);
     expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'liveScore.game.refused' }), expect.any(String));
     // Its Game is out of CANCELLED, which its slot's lock reads: the derivation works its locks out again.
-    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED] }]);
+    // The result path records its own results (#3113): the batch raises none for it.
+    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], results: [] }]);
   });
 
   it('reports no cancelled Game for a final on a game that was never cancelled, so its derivation reads no locks', async () => {
@@ -321,7 +323,7 @@ describe('writeGameScores', () => {
 
     const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
 
-    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED] }]);
+    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [] }]);
   });
 
   it('links a game no match is linked to yet to the match its two teams play, in either order, and records its final or live score', async () => {
@@ -382,11 +384,11 @@ describe('writeGameScores', () => {
     expect(moved.changed).toEqual([
       { sportEventId: 'week-11', wrote: [EventWrite.GAMES_CHANGED] },
       { sportEventId: 'week-11', wrote: [EventWrite.GAMES_POSTPONED_OR_MOVED] },
-      { sportEventId: EVENT_ID, wrote: [] },
+      { sportEventId: EVENT_ID, wrote: [], results: [] },
     ]);
     expect(still.applySync.mock.calls.flatMap(([, jobs]) => jobs ?? [])).toEqual([]);
     // A live score moves the match's status and nothing else (#3117).
-    expect(live.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(live.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
   });
 
   it('maps nothing, and logs it, when a game\'s place is a Game whose own id is still in the batch: two provider games for one Game', async () => {
@@ -664,7 +666,7 @@ describe('writeGameScores', () => {
       // and the batch reports the event's games changed and decided, so the publisher dates, locks,
       // chooses tiebreaker games for and moves its slots again (#3117).
       expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }]]);
-      expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED] }]);
+      expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.
       expect(scoresOf(applySync).map(([, status, sides]) => [status, sides])).toEqual([

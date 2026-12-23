@@ -303,6 +303,8 @@ export class StrokePlayResultService {
     writes: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
     { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
   ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[] }> {
+    // A tick that sends no round and no call on the tournament has nothing to write or to read.
+    if (writes.length === 0 && !final && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [] };
     // The event's lock before anything the write is decided on is read (#3113): two writers of
     // one event's rounds come one after the other, each with its own results version.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });

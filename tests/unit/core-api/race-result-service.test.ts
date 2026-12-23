@@ -1,4 +1,5 @@
-import { calledVia, viaAdmin, adminStart, SYSTEM_START, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { calledVia, viaAdmin, adminStart, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { GameSideStatus, MatchStatus, Sport, SportEventParticipantStatus, ProviderCode } from '@poolmaster/shared/domain';
 import {
@@ -42,7 +43,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
   const scratched = store.addToField(event.id, scratchedHorse.id, { status: SportEventParticipantStatus.WITHDRAWN });
   const domainEvents = new RecordingDomainEvents();
   // The writes' result changes reach the results step (#3113), which raises them over the recording.
-  const derivations = recordingDerivations(() => onDerive?.(store), { results: testEventResults(domainEvents) });
+  const derivations = recordingDerivations(() => onDerive?.(store), { results: testEventResults(domainEvents, store.sportEventRepo()) });
   const service = calledVia(new RaceResultService({ derivations, settledSlots,
     events: store.sportEventRepo(),
     field: store.fieldRepo(),
@@ -369,13 +370,14 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     expect(outcome).toMatchObject({ updatesReturned: 5, updatesPersisted: 3, updatesSkipped: 2, unmappedExternalIds: [] });
   });
 
-  it('writes the race with its board rebuild in the same write, and reports its match status moved so the publisher derives its locks and statuses once for the batch', async () => {
+  it('reports the race\'s match status moved and its results changed, so the publisher derives its locks and statuses and records its results version once for the batch (#3113)', async () => {
     const { store, service, event } = await setup(Sport.AUTO_RACING);
 
     const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, SYSTEM_START), eventLiveStandingsJob(event.id, SYSTEM_START)]);
-    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    // The publisher's derive records the results: the feed write itself writes no rebuild.
+    expect(store.backgroundJobs).toEqual([]);
+    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
   });
 
   it('writes a race under way as in progress, with no completion time', async () => {

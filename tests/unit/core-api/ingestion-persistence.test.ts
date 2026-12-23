@@ -97,7 +97,8 @@ const JOB_SCOPE = { sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_I
 /**
  * A Prisma double for one event's field sync: the event's two reads, one provider participant
  * already mapped to `participant-1`, and that participant's stored field row, or none. Batched
- * writes run as Prisma runs a `$transaction` of them: all, in order.
+ * writes run as Prisma runs a `$transaction` of them: all, in order; a callback transaction runs
+ * on the double itself.
  */
 function fieldSyncPrisma(options: {
   externalId: string;
@@ -106,11 +107,12 @@ function fieldSyncPrisma(options: {
   fieldRow: Record<string, unknown> | null;
   createField?: jest.Mock;
 }) {
-  return {
+  const double = {
     // A league of teams with no conferences: the field's teams get Season rows with none (#2336).
     sportLeagueConference: { findMany: jest.fn().mockResolvedValue([]) },
     sportLeagueSeasonTeam: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
-    sportEvent: { update: jest.fn().mockResolvedValue({ id: 'sport-event-1' }), findUnique: jobEventRead([options.eventRow], options.linkedEvent) },
+    // The field write gives the event a new results version (#3113).
+    sportEvent: { update: jest.fn().mockResolvedValue({ id: 'sport-event-1' }), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUnique: jobEventRead([options.eventRow], options.linkedEvent) },
     sportEventProviderMapping: eventReads([options.eventRow]),
     participantProviderMapping: {
       findMany: jest.fn().mockResolvedValue([{
@@ -137,8 +139,11 @@ function fieldSyncPrisma(options: {
     // The league offers no Clutch Card, so a draft event's field gets no player rows (#2025).
     contestConfigTemplate: { findMany: jest.fn().mockResolvedValue([]) },
     backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
-    $transaction: jest.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
   };
+  const $transaction = jest.fn((work: ((tx: typeof double) => Promise<unknown>) | ReadonlyArray<Promise<unknown>>): Promise<unknown> => (typeof work === 'function'
+    ? work(double)
+    : Promise.all(work)));
+  return { ...double, $transaction };
 }
 
 describe('IngestionPersistence', () => {
@@ -403,7 +408,7 @@ describe('IngestionPersistence', () => {
     });
   });
 
-  it('writes the event\'s leaderboard rebuild job and the sync\'s follow-up job in the one transaction of a field sync that changes a row, and wakes the runner after it (#1435, #1466, #1952)', async () => {
+  it('writes the sync\'s follow-up job with a field sync that changes a row, then the event\'s new results version with its leaderboard rebuild, in the sync\'s unit of work, and wakes the runner after it (#1435, #1466, #1952, #3113)', async () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
@@ -453,14 +458,11 @@ describe('IngestionPersistence', () => {
 
     await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
-    expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
-      data: [
-        expect.objectContaining({ type: eventRebuildJob('sport-event-1', SYSTEM_START).type, dedupeKey: eventRebuildJob('sport-event-1', SYSTEM_START).dedupeKey }),
-        expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:sport-event-1` }),
-        expect.objectContaining({ type: BackgroundJobType.VALUE_SYNCED_FIELD, dedupeKey: `${BackgroundJobType.VALUE_SYNCED_FIELD}:sport-event-1` }),
-      ],
-    }));
-    expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
+    expect(prisma.backgroundJob.createMany.mock.calls.map(([{ data }]) => data.map((job) => job.type))).toEqual([
+      [BackgroundJobType.VALUE_SYNCED_FIELD],
+      [eventRebuildJob('sport-event-1', SYSTEM_START).type, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
+    ]);
+    expect(prisma.sportEvent.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['sport-event-1'] } }, data: { resultsVersion: { increment: 1 } } });
     expect(domainEvents.changedSportEventIds).toEqual(['sport-event-1']);
   });
 
@@ -545,7 +547,8 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   function unmappedPrisma(siteParticipants: SiteParticipant[] = [], linked = true) {
     const double = {
       sportLeague: { findMany: jest.fn().mockResolvedValue([]) },
-      sportEvent: { findUnique: jobEventRead([], linked ? linkedRow() : null) },
+      // The field write gives the event a new results version (#3113).
+      sportEvent: { findUnique: jobEventRead([], linked ? linkedRow() : null), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       sportEventProviderMapping: eventReads([]),
       sportEventParticipant: {
         findMany: jest.fn().mockResolvedValue([]),

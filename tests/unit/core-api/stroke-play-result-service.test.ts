@@ -1,3 +1,4 @@
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
@@ -40,7 +41,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const domainEvents = new RecordingDomainEvents();
   const fieldGames = store.fieldGameRepo();
   // The writes' result changes reach the results step (#3113), which raises them over the recording.
-  const derivations = recordingDerivations(() => onDerive?.(store), { results: testEventResults(domainEvents) });
+  const derivations = recordingDerivations(() => onDerive?.(store), { results: testEventResults(domainEvents, store.sportEventRepo()) });
   const service = calledVia(new StrokePlayResultService({ derivations, ...NO_SETTLED_SLOTS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
@@ -437,7 +438,7 @@ describe('StrokePlayResultService — provider sync', () => {
     const called = await service.persistRoundUpdatesForSportEvent(event.id, rounds, ProviderCode.BALLDONTLIE, { final: true });
 
     // The final call moves the rounds' Games: the event's locks are derived with its statuses (#3111).
-    expect(called.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    expect(called.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBeInstanceOf(Date);
   });
 
@@ -451,7 +452,7 @@ describe('StrokePlayResultService — provider sync', () => {
 
     const repeated = await service.persistRoundUpdatesForSportEvent(event.id, rounds, ProviderCode.BALLDONTLIE, { final: true });
 
-    expect(repeated.changed).toEqual([{ sportEventId: event.id, wrote: [] }]);
+    expect(repeated.changed).toEqual([{ sportEventId: event.id, wrote: [], results: [] }]);
     expect(store.backgroundJobs).toEqual([]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBe(firstCall);
   });
@@ -470,7 +471,7 @@ describe('StrokePlayResultService — provider sync', () => {
     const cancelled = await service.persistRoundUpdatesForSportEvent(event.id, [], ProviderCode.BALLDONTLIE, { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
-    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
+    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
   });
 
   it('records the feed\'s call-off as its final word on the tournament, once, so a slot with a round played completes on it (#2384)', async () => {
@@ -496,7 +497,7 @@ describe('StrokePlayResultService — provider sync', () => {
     const cancelled = await service.persistRoundUpdatesForSportEvent(event.id, [], ProviderCode.BALLDONTLIE, { cancelled: true });
 
     expect(roundStatuses(store, event.id)).toEqual([1, 2, 3, 4].map((roundNumber) => [roundNumber, MatchStatus.CANCELLED]));
-    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
+    expect(cancelled.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
   });
 
   it('cancels a round still being played when the feed\'s call to cancel comes on the same tick as its scores', async () => {
@@ -517,8 +518,8 @@ describe('StrokePlayResultService — provider sync', () => {
 
     const rescored = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, -3)], ProviderCode.BALLDONTLIE);
 
-    expect(played.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
-    expect(rescored.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED] }]);
+    expect(played.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
+    expect(rescored.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
   });
 
   it('writes nothing and queues no job on a later tick that repeats the feed\'s call to cancel', async () => {
@@ -804,7 +805,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
-  it('wakes no runner when the write carrying the rebuild fails, and the failure reaches the caller', async () => {
+  it('hands out no rebuild and wakes no runner when the results write fails, and the failure reaches the caller (#3113: results are recorded after the write)', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
     const failing = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS,
       events: store.sportEventRepo(),
@@ -818,7 +819,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(failing.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }])).rejects.toThrow('results write failed');
-    expect(domainEvents.handedOutSportEventIds).toEqual([event.id]);
+    expect(domainEvents.handedOutSportEventIds).toEqual([]);
     expect(domainEvents.changedSportEventIds).toEqual([]);
   });
 });

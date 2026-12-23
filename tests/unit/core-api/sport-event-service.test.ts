@@ -1,6 +1,7 @@
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
+import { testEventResults } from '../../support/event-results';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/events/admin-slot-status-service';
@@ -89,7 +90,9 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     NO_SETTLE_JOBS,
     () => new Date(),
   );
-  const derivations = recordingDerivations();
+  // The edits' result changes reach the results step (#3113), which writes their jobs to the store.
+  const results = testEventResults(domainEvents ?? testDomainEvents({ sportEventChanged }), sportEvents);
+  const derivations = recordingDerivations(undefined, { results });
   const service = calledVia(new SportEventService({
     derivations,
     unitOfWork: passThroughUnitOfWork,
@@ -100,7 +103,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ derivations, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

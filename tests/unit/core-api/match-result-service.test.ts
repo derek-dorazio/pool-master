@@ -13,7 +13,7 @@ import { eventContestsActivationJob, remindersRecheckJob } from '../../support/s
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { DomainEventType, type DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
-import { testEventResults } from '../../support/event-results';
+import { testEventResults, type TestEventResults } from '../../support/event-results';
 import { adminStart, calledVia, inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
@@ -54,10 +54,17 @@ const BRACKET_ENTRIES: TestEntryPoints<SportEventBracketService> = { loadBracket
  * A test's result service: the event's lock never contended, and the feed's results raised by the
  * real results step (#3113) over the test's own domain events, so what they record is what follows.
  */
-type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLocks' | 'eventResults'> & {
+type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLocks' | 'eventResults' | 'derivations'> & {
   domainEvents: MatchResultServiceDeps['domainEvents'] & Pick<DomainEvents, 'collectResults'>;
+  /** The results step a test reads; one over the test's domain events when it reads none. */
+  eventResults?: TestEventResults;
+  /** The admin writes' derivations; recording ones over the same results step when a test reads none. */
+  derivations?: MatchResultServiceDeps['derivations'];
 };
-const resultService = (deps: ResultServiceDeps) => calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, eventResults: testEventResults(deps.domainEvents), ...deps }), RESULT_ENTRIES);
+const resultService = ({ eventResults, derivations, ...deps }: ResultServiceDeps) => {
+  const results = eventResults ?? testEventResults(deps.domainEvents);
+  return calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, eventResults: results, derivations: derivations ?? recordingDerivations(undefined, { results }), ...deps }), RESULT_ENTRIES);
+};
 type BracketServiceDeps = ConstructorParameters<typeof SportEventBracketService>[0];
 const bracketService = (deps: Omit<BracketServiceDeps, 'derivations'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), ...deps }), BRACKET_ENTRIES);
 
@@ -68,8 +75,8 @@ class HomeAwayResults {
   private readonly service: MatchResultService;
   private readonly matches: MatchResultServiceDeps['matches'];
 
-  constructor(deps: Omit<ResultServiceDeps, 'settledSlots' | 'derivations' | 'games'> & Partial<Pick<ResultServiceDeps, 'settledSlots' | 'derivations' | 'games'>>) {
-    this.service = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), games: NO_GAME_SCORE_WRITES, ...deps });
+  constructor(deps: Omit<ResultServiceDeps, 'settledSlots' | 'games'> & Partial<Pick<ResultServiceDeps, 'settledSlots' | 'games'>>) {
+    this.service = resultService({ ...NO_SETTLED_SLOTS, games: NO_GAME_SCORE_WRITES, ...deps });
     this.matches = deps.matches;
   }
 
@@ -116,9 +123,11 @@ function gameSettlement() {
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const queued = jest.spyOn(queue, 'queued');
   const domainEvents = new RecordingDomainEvents({ queue });
+  // The results step over the same events (#3113): a result's rebuild is written with its new results version.
+  const eventResults = testEventResults(domainEvents);
   const decided = (sportEventId: string, sportEventRoundMatchId: string) => domainEvents.collected.filter((event) => event.type === DomainEventType.GAME_DECIDED
     && event.sportEventId === sportEventId && event.sportEventRoundMatchId === sportEventRoundMatchId && event.decidedAt.getTime() === AS_OF.getTime());
-  return { domainEvents, queued, decided };
+  return { domainEvents, eventResults, queued, decided };
 }
 
 /** Game 1's period write for the week's first game: each quarter's own points, home and away. */
@@ -385,14 +394,17 @@ describe('MatchResultService.recordResult', () => {
       sportEvents: store.sportEventRepo(),
       matches,
       domainEvents: settlement.domainEvents,
+      eventResults: settlement.eventResults,
       now: () => AS_OF,
     });
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
     expect(settlement.decided(event.id, 'match-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [eventRebuildJob(event.id, FED), remindersRecheckJob(event.id, FED), eventLiveStandingsJob(event.id, FED), settleGameJob(event.id, 'match-1', FED)] }));
-    expect(settlement.queued).toHaveBeenCalledTimes(1);
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [settleGameJob(event.id, 'match-1', FED)] }));
+    // The decided game's rebuild comes with the event's new results version (#3113), in the same unit of work.
+    expect(settlement.eventResults.jobs).toEqual([[eventRebuildJob(event.id, FED), remindersRecheckJob(event.id, FED), eventLiveStandingsJob(event.id, FED)]]);
+    expect(settlement.queued).toHaveBeenCalledTimes(2);
     expect(applyResult.mock.invocationCallOrder[0]).toBeLessThan(expectDefined(settlement.queued.mock.invocationCallOrder[0]));
   });
 
@@ -405,6 +417,7 @@ describe('MatchResultService.recordResult', () => {
       sportEvents: store.sportEventRepo(),
       matches,
       domainEvents: settlement.domainEvents,
+      eventResults: settlement.eventResults,
       now: () => AS_OF,
     });
 
@@ -816,14 +829,16 @@ describe('MatchResultService.cancelMatch', () => {
       sportEvents: store.sportEventRepo(),
       matches,
       domainEvents: settlement.domainEvents,
+      eventResults: settlement.eventResults,
       now: () => AS_OF,
     });
 
     await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id, ADMIN), remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN), settleGameJob(event.id, 'game-1', ADMIN)] }));
-    expect(settlement.queued).toHaveBeenCalledTimes(1);
+    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [settleGameJob(event.id, 'game-1', ADMIN)] }));
+    expect(settlement.eventResults.jobs).toEqual([[eventRebuildJob(event.id, ADMIN), remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]]);
+    expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
 
   it('changes nothing when the game is already cancelled', async () => {
@@ -903,10 +918,12 @@ describe('MatchResultService.saveSideLine', () => {
       sportEvents: store.sportEventRepo(),
       matches,
       domainEvents: settlement.domainEvents,
+      eventResults: settlement.eventResults,
       now: () => AS_OF,
     });
     await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] });
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7]), source: TEST_DATA_SOURCE }, [eventRebuildJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7]), source: TEST_DATA_SOURCE }, []);
+    expect(settlement.eventResults.jobs.at(-1)).toEqual([eventRebuildJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]);
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(0);
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
     settlement.queued.mockClear();
@@ -915,8 +932,9 @@ describe('MatchResultService.saveSideLine', () => {
 
     // Decided twice: by its result, then by the periods saved after it.
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(2);
-    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7, 3, 7]), source: TEST_DATA_SOURCE }, [eventRebuildJob(event.id, ADMIN), remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN), settleGameJob(event.id, 'game-1', ADMIN)]);
-    expect(settlement.queued).toHaveBeenCalledTimes(1);
+    expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7, 3, 7]), source: TEST_DATA_SOURCE }, [settleGameJob(event.id, 'game-1', ADMIN)]);
+    expect(settlement.eventResults.jobs.at(-1)).toEqual([eventRebuildJob(event.id, ADMIN), remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]);
+    expect(settlement.queued).toHaveBeenCalledTimes(2);
   });
 
   it('derives the event with what each write changed: a result and a cancellation move a match status and decide a game, the cancellation also cancels a Game, which locks read, periods after the result decide it again, periods before it derive nothing (#3117)', async () => {
@@ -1272,20 +1290,23 @@ describe('MatchResultService on a bracket numbered within each round (#2161)', (
 });
 
 describe('MatchResultService — leaderboard rebuild (#1466)', () => {
-  /** The context's store, with a service that hands each write the event's rebuild. */
+  /**
+   * The context's store, with a service whose results step (#3113) writes the event's new results
+   * version and its rebuild to the store, after each write's own jobs.
+   */
   function rebuilding(store: InMemorySportEvents) {
     const domainEvents = new RecordingDomainEvents();
-    const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), domainEvents, now: () => AS_OF });
+    const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), domainEvents, eventResults: testEventResults(domainEvents, store.sportEventRepo()), now: () => AS_OF });
     return { service, domainEvents };
   }
 
-  it('writes the rebuild job with a result, after the game\'s settling job, and wakes both once the result is written', async () => {
+  it('writes the rebuild job with a result, after the game\'s settling job, with the event\'s new results version, and wakes both once the result is written (#3113)', async () => {
     const { store, event } = await setup();
     const { service, domainEvents } = rebuilding(store);
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id, FED), remindersRecheckJob(event.id, FED), eventLiveStandingsJob(event.id, FED), settleGameJob(event.id, 'match-1', FED)]);
+    expect(store.backgroundJobs).toEqual([settleGameJob(event.id, 'match-1', FED), eventRebuildJob(event.id, FED), remindersRecheckJob(event.id, FED), eventLiveStandingsJob(event.id, FED)]);
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
@@ -1298,9 +1319,9 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
-    expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id, FED), remindersRecheckJob(context.event.id, FED), eventLiveStandingsJob(context.event.id, FED), settleGameJob(context.event.id, 'match-1', FED)]);
+    expect(context.store.backgroundJobs).toEqual([settleGameJob(context.event.id, 'match-1', FED), eventRebuildJob(context.event.id, FED), remindersRecheckJob(context.event.id, FED), eventLiveStandingsJob(context.event.id, FED)]);
     expect(domainEvents.changedSportEventIds).toEqual([context.event.id]);
-    expect(games.store.backgroundJobs).toEqual([eventRebuildJob(games.event.id, ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN), settleGameJob(games.event.id, 'game-1', ADMIN)]);
+    expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1', ADMIN), eventRebuildJob(games.event.id, ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 
@@ -1314,14 +1335,14 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     expect(domainEvents.changedSportEventIds).toEqual([event.id]);
   });
 
-  it('wakes no runner when the result write carrying the rebuild fails', async () => {
+  it('hands out no rebuild and wakes no runner when the result write fails: the results step comes after the write (#3113)', async () => {
     const { store, event } = await setup();
     const matches = { ...store.matchRepo(), applyResult: () => Promise.reject(new Error('result write failed')) };
     const domainEvents = new RecordingDomainEvents();
     const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches, domainEvents, now: () => AS_OF });
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toThrow('result write failed');
-    expect(domainEvents.handedOutSportEventIds).toEqual([event.id]);
+    expect(domainEvents.handedOutSportEventIds).toEqual([]);
     expect(domainEvents.changedSportEventIds).toEqual([]);
   });
 });
@@ -1332,7 +1353,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
     const setUp = await week();
     const first = expectDefined(setUp.store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })));
     first.games = [];
-    const bySide = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: setUp.store.sportEventRepo(), matches: setUp.store.matchRepo(), games: setUp.store.gameRepo(), now: () => AS_OF });
+    const bySide = resultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), sportEvents: setUp.store.sportEventRepo(), matches: setUp.store.matchRepo(), games: setUp.store.gameRepo(), now: () => AS_OF });
     return { ...setUp, first, bySide };
   }
 
@@ -1347,7 +1368,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
 
   it('leaves a side\'s Game 1 score as it was when a walkover names no side\'s score', async () => {
     const { store, event } = await week();
-    const bySide = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
+    const bySide = resultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
 
     const after = await bySide.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 2, sides: [], ending: MatchEnding.WALKOVER }, FED_FACTS);
 
@@ -1398,7 +1419,6 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
       matches,
       games: store.gameRepo(),
       domainEvents: settlement.domainEvents,
-      derivations: recordingDerivations(),
       now: () => AS_OF,
       settledSlots: {
         raiseIfSettled: (...args) => {
@@ -1492,7 +1512,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     const { store, event, game } = await weekWithSettledSlots();
     const written: unknown[] = [];
     const games: MatchResultServiceDeps['games'] = { applySync: (sync) => { written.push(sync.scores.map((score) => score.sides.map((side) => [side.sideNumber, side.score]))); return Promise.resolve(); } };
-    const clearing = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games, domainEvents: testDomainEvents(), now: () => AS_OF });
+    const clearing = resultService({ ...NO_SETTLED_SLOTS, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games, domainEvents: testDomainEvents(), now: () => AS_OF });
 
     await clearing.saveSideFinal(event.id, game.id, 1, null, ADMIN_SOURCE);
 

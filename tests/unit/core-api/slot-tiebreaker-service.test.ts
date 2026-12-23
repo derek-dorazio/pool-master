@@ -67,18 +67,22 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   };
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
-  const service = calledVia(new SlotTiebreakerService({ eventResults: testEventResults(), slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
-  return { service, saved, reads, raise, notice };
+  const eventResults = testEventResults();
+  const service = calledVia(new SlotTiebreakerService({ eventResults, slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
+  // The event's new results version and its board rebuild, from the results step after the write (#3113).
+  const resultJobs = () => eventResults.jobs.flat().map((job) => job.type);
+  return { service, saved, reads, raise, notice, eventResults, resultJobs };
 }
 
 describe('SlotTiebreakerService.refresh', () => {
   it('names the latest start by the rule, writing it with the event\'s leaderboard rebuild', async () => {
-    const { service, saved, raise } = setup([slot()]);
+    const { resultJobs, service, saved, raise } = setup([slot()]);
 
     expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0 });
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(saved[0]?.jobs).toEqual([]);
+    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(raise).toHaveBeenCalledWith([]);
   });
 
@@ -152,7 +156,7 @@ describe('SlotTiebreakerService.refresh', () => {
   });
 
   it('follows up only the slots written when one of an event\'s rule writes did not land: the event\'s rebuild, and a change told for the written slot alone', async () => {
-    const { service, saved, notice } = setup([
+    const { resultJobs, service, saved, notice } = setup([
       slot({ tiebreakerGameId: 'g-1' }),
       slot({ sportEventSlotId: 'taken', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' }),
     ], ['taken']);
@@ -161,7 +165,8 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
     expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' }]);
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
+    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 });
 
@@ -190,7 +195,7 @@ describe('SlotTiebreakerService.refresh on a polled week (#2165)', () => {
 
 describe('SlotTiebreakerService, telling the entries that guessed a replaced game', () => {
   it('tells each slot whose game the rule replaced by another, with the new game and its start, in the same write', async () => {
-    const { service, saved, notice } = setup([
+    const { resultJobs, service, saved, notice } = setup([
       slot({ tiebreakerGameId: 'g-1' }),
       slot({ sportEventSlotId: 'cancelled', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-2', games: [game('g-1', EARLY), game('g-2', LATE, { status: MatchStatus.CANCELLED })] }),
     ]);
@@ -201,11 +206,12 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
       { seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2' },
       { seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' },
     ]);
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
+    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 
   it('tells nobody when a slot gets its first game or is left with none, since no guess was made on a game', async () => {
-    const { service, saved, notice } = setup([
+    const { resultJobs, service, saved, notice } = setup([
       slot(),
       slot({ sportEventSlotId: 'emptied', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1', games: [game('g-1', EARLY, { status: MatchStatus.CANCELLED })] }),
     ]);
@@ -213,7 +219,8 @@ describe('SlotTiebreakerService, telling the entries that guessed a replaced gam
     await service.refresh([EVENT_ID]);
 
     expect(notice.tiebreakerGamesChangedJobs).not.toHaveBeenCalled();
-    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(saved[0]?.jobs).toEqual([]);
+    expect(resultJobs()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('tells a root admin\'s choice of another game, and not a choice of the game the slot already has', async () => {
