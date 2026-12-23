@@ -28,6 +28,7 @@ import {
   type StartWithPrecision,
   type AdminOverrideScope,
   AdminOverrideLockScope,
+  MatchStatus,
 } from '@poolmaster/shared/domain';
 import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -110,7 +111,7 @@ function eventOf(state: EventSyncState) {
   };
 }
 
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; gameStatus?: MatchStatus | null } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   // Each scope lock taken, with how many overrides had been read when it was: an action reads its fact under the lock.
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
@@ -118,12 +119,12 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   // An event fact's feed comes back by its event's syncs; a participant's by the feed's next write, read by the league's selected provider.
   const bySync = <Fact extends AdminOverrideFact>(syncKinds: readonly [EventSyncKind, ...EventSyncKind[]]): AdminOverrideFeedReturnOf<Fact> => ({ by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds, sportEventIdOf: () => 'event-1' });
   const byNextWrite = <Fact extends AdminOverrideFact>(): AdminOverrideFeedReturnOf<Fact> => ({ by: AdminOverrideFeedReturn.NEXT_FEED_WRITE, selectedProviderOf: () => Promise.resolve(state.leagueProvider === undefined ? ProviderCode.BALLDONTLIE : state.leagueProvider) });
-  const access = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, returns: AdminOverrideFeedReturnOf<Fact> | null, unstatedValue: Value | null = null): AdminOverrideFactAccess<Value, Fact> => ({
+  const access = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, returns: AdminOverrideFeedReturnOf<Fact> | null, unstatedValue: Value | null = null, syncLeavesCorrectedValue = false): AdminOverrideFactAccess<Value, Fact> => ({
     read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
     settledSlotsOf: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.settled === undefined ? null : SETTLED_SLOT] as const))),
     readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
-    feed: returns === null ? null : { returns, write: (_override, written, source) => { calls.push([`${name}.feedWrite`, written, source]); return Promise.resolve(); }, unstatedValue },
+    feed: returns === null ? null : { returns, write: (_override, written, source) => { calls.push([`${name}.feedWrite`, written, source]); return Promise.resolve(); }, unstatedValue, syncLeavesCorrectedValue },
   });
   // The one set of fact accesses both the actions and the offers read through, as the composition root wires them.
   const facts = storedFactAccesses({
@@ -139,6 +140,8 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.PARTICIPANT_NAME]: access<ParticipantName, typeof AdminOverrideFact.PARTICIPANT_NAME>('name', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: access<string, typeof AdminOverrideFact.PARTICIPANT_NATIONALITY>('nationality', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_STATUS]: access<ParticipantStatus, typeof AdminOverrideFact.PARTICIPANT_STATUS>('participant status', null, byNextWrite()),
+    // A game's status: the score sync never moves a cancelled game back, so a removal writes the unstated status first.
+    [AdminOverrideFact.GAME_STATUS]: access<MatchStatus, typeof AdminOverrideFact.GAME_STATUS>('game status', state.gameStatus ?? null, bySync([ProviderSyncKind.SCORES]), MatchStatus.SCHEDULED, true),
   });
   const actions = new AdminOverrideActions({
     overrides: {
@@ -428,6 +431,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.PARTICIPANT_NAME]: { fact: AdminOverrideFact.PARTICIPANT_NAME, where: PARTICIPANT_ONE },
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: { fact: AdminOverrideFact.PARTICIPANT_NATIONALITY, where: PARTICIPANT_ONE },
       [AdminOverrideFact.PARTICIPANT_STATUS]: { fact: AdminOverrideFact.PARTICIPANT_STATUS, where: PARTICIPANT_ONE },
+      [AdminOverrideFact.GAME_STATUS]: { fact: AdminOverrideFact.GAME_STATUS, where: GAME_ONE },
     };
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);

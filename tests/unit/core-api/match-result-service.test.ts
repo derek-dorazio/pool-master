@@ -37,7 +37,8 @@ const AS_OF = new Date('2027-03-19T04:00:00.000Z');
 const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   recordResult: viaJobHandler,
   enterResult: viaAdmin(),
-  cancelMatch: viaAdmin(),
+  enterGameStatus: viaAdmin(),
+  writeGameStatus: viaAdmin(),
   saveSideLine: viaAdmin(),
   saveSideFinal: viaAdmin(),
   saveSidePeriodScores: viaAdmin(),
@@ -72,8 +73,19 @@ class HomeAwayResults {
     return (await this.service.enterResult(sportEventId, place, homeAwayResult(result), TEST_DATA_SOURCE)).map(homeAwayOf);
   }
 
-  async cancelMatch(sportEventId: string, place: MatchPlace) {
-    return (await this.service.cancelMatch(sportEventId, place)).map(homeAwayOf);
+  /** A root admin's status of the match's Game 1 (#3284): cancelled unless another is named. */
+  async enterGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus = MatchStatus.CANCELLED) {
+    return (await this.service.enterGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status)).map(homeAwayOf);
+  }
+
+  /** The status a removal of the root admin's status writes back, past the entry's own gates. */
+  async writeGameStatus(sportEventId: string, place: MatchPlace, status: MatchStatus) {
+    return (await this.service.writeGameStatus(sportEventId, await this.gameOneOf(sportEventId, place), status)).map(homeAwayOf);
+  }
+
+  private async gameOneOf(sportEventId: string, place: MatchPlace): Promise<string> {
+    const match = expectDefined((await this.matches.findBySportEvent(sportEventId)).find((each) => isAtPlace(each, place)));
+    return expectDefined(match.games.find((game) => game.gameNumber === 1)).id;
   }
 
   /** One side's line in the match's Game 1 (#3284): `periods` its own points in each period of regulation, in order. */
@@ -314,7 +326,7 @@ describe('MatchResultService.recordResult', () => {
   it('gives a cancelled game no completion time (#1889)', async () => {
     const { service, event } = await week();
 
-    const cancelled = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    const cancelled = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(cancelled.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.CANCELLED, completedAt: null });
   });
@@ -328,7 +340,7 @@ describe('MatchResultService.recordResult', () => {
     expect(derivations.derived).toEqual([]);
 
     await service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     expect(derivations.derived).toEqual([event.id, event.id]);
   });
 
@@ -597,18 +609,16 @@ describe('MatchResultService on a series, whose Games no squares contest is play
     expect(checked).toEqual([[event.id, [first.slot.seasonSlotId], []]]);
   });
 
-  it('cancels a series match with no Game of its own to settle, so no squares settling job is written', async () => {
+  it('refuses a series game\'s status 422 GAME_STATUS_INVALID and writes nothing: only a single game is called off by hand (#3284)', async () => {
     const { store, event } = await week();
     for (const match of store.matchRows) match.slot = { ...match.slot, seriesGames: 7 };
     const matches = store.matchRepo();
     const applyResult = jest.spyOn(matches, 'applyResult');
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
 
-    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
 
-    expect(games.find((game) => game.matchNumber === 1)?.status).toBe(MatchStatus.CANCELLED);
-    expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ gameOne: null }) }));
-    expect(settleJobsOf(applyResult)).toEqual([]);
+    expect(applyResult).not.toHaveBeenCalled();
   });
 });
 
@@ -786,11 +796,11 @@ describe('describeScoreProblem for matches that ended early (#704)', () => {
 });
 
 // #715: a postponed regular-season game is cancelled in its week and added to the week it moves to.
-describe('MatchResultService.cancelMatch', () => {
+describe('MatchResultService.enterGameStatus', () => {
   it('cancels a game of a released week that has not been played, as the feed\'s doing, leaving the week\'s other game as it was', async () => {
     const { service, event } = await week();
 
-    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    const games = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(games.map((game) => [game.matchNumber, game.status, game.winnerSide])).toEqual([
       [1, MatchStatus.CANCELLED, null],
@@ -810,7 +820,7 @@ describe('MatchResultService.cancelMatch', () => {
       now: () => AS_OF,
     });
 
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
     expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ result: expect.objectContaining({ status: MatchStatus.CANCELLED }), jobs: [eventRebuildJob(event.id, ADMIN), remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN), settleGameJob(event.id, 'game-1', ADMIN)] }));
@@ -819,9 +829,9 @@ describe('MatchResultService.cancelMatch', () => {
 
   it('changes nothing when the game is already cancelled', async () => {
     const { service, event } = await week();
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
 
-    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    const games = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
 
     expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.CANCELLED);
   });
@@ -830,21 +840,53 @@ describe('MatchResultService.cancelMatch', () => {
     const { service, event } = await week();
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    await expect(service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
   });
 
   it('refuses (422 MATCH_IN_BRACKET) a bracket game, which sends its winner on or takes a team from an earlier game', async () => {
     const { service, event } = await setup();
 
-    await expect(service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
-    await expect(service.cancelMatch(event.id, { roundNumber: 2, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 2, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
   });
 
   it('refuses (409 SPORT_EVENT_NOT_RELEASED) a game of a draft week, whose games are still edited freely', async () => {
     const { service, event } = await week();
     event.status = SportEventStatus.DRAFT;
 
-    await expect(service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+  });
+
+  it('refuses (422 GAME_STATUS_INVALID) a played status, and a scheduled one on a game that is not cancelled: an admin only calls a game off or puts it back', async () => {
+    const { service, event } = await week();
+
+    for (const status of [MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.POSTPONED]) {
+      await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, status)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+    }
+  });
+
+  it('puts a cancelled game back to scheduled when its cancellation is removed, with no squares settling job, so the feed scores it again', async () => {
+    const { store, event } = await week();
+    const settlement = gameSettlement();
+    const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: settlement.domainEvents, now: () => AS_OF });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
+
+    const games = await service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
+
+    expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.SCHEDULED);
+    // Only the cancellation decided the game.
+    expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
+  });
+
+  it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) a game of an event whose scores are not taken, before it writes, but a removal still writes the status back', async () => {
+    const { service, event } = await week();
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
+    event.status = SportEventStatus.COMPLETED;
+
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+    const games = await service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
+
+    expect(games.map((game) => [game.matchNumber, game.status])).toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED]]);
   });
 });
 
@@ -924,7 +966,7 @@ describe('MatchResultService.saveSideLine', () => {
     expect(await derivedBy(() => service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 })))
       .toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED]]);
     expect(await derivedBy(() => service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7, 3, 7] }))).toEqual([[EventWrite.GAME_DECIDED]]);
-    expect(await derivedBy(() => service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 }))).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED]]);
+    expect(await derivedBy(() => service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 }))).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED]]);
   });
 
   it('saves a final below the sum of a side\'s periods as sent: nothing is worked out from another value, so a corrected final stands beside the feed\'s periods', async () => {
@@ -993,7 +1035,7 @@ describe('MatchResultService.saveSideLine', () => {
 
   it('refuses (409 MATCH_CANCELLED) a cancelled game, and (409 SPORT_EVENT_NOT_RELEASED) a game of a draft week', async () => {
     const { service, event } = await week();
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 2 }, MatchSide.HOME, { periods: [7] }))
       .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
 
@@ -1006,16 +1048,16 @@ describe('MatchResultService.saveSideLine', () => {
 describe('MatchResultService results — a cancelled game', () => {
   it('refuses (409 MATCH_CANCELLED) an entered result for a cancelled game of a week, leaving it cancelled: a cancelled game has no score', async () => {
     const { service, event } = await week();
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
 
     await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 }))
       .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
-    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    const games = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.status).toBe(MatchStatus.CANCELLED);
   });
   it('takes the feed\'s final for a game it had cancelled, completing it with the score: the provider reversed the cancellation', async () => {
     const { service, event } = await week();
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
 
     const games = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 });
 
@@ -1056,7 +1098,7 @@ describe('MatchResultService.saveSideLine — refusals and clock', () => {
 
     await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] });
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
 
     const after = Date.now();
     const stamps = store.standingRows.flatMap((row) => (row.asOf === null ? [] : [row.asOf.getTime()]));
@@ -1124,7 +1166,7 @@ describe('MatchResultService on a week of games that form no bracket', () => {
   it('marks a cancelled game\'s teams COMPLETE with no place, since their week is over', async () => {
     const { service, event, bills, jets, standingOf } = await week();
 
-    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 1 });
+    await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
 
     for (const team of [bills, jets]) {
       expect(standingOf(team.id)).toMatchObject({ position: null, displayPosition: null, status: ParticipantStandingStatus.COMPLETE });
@@ -1286,7 +1328,7 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await service.recordResult(context.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
     const games = await week();
     const weekly = rebuilding(games.store);
-    await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
+    await weekly.service.enterGameStatus(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
     expect(context.store.backgroundJobs).toEqual([eventRebuildJob(context.event.id, FED), remindersRecheckJob(context.event.id, FED), eventLiveStandingsJob(context.event.id, FED), settleGameJob(context.event.id, 'match-1', FED)]);

@@ -95,6 +95,7 @@ function setup() {
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const saveSidePeriodScores = jest.fn(async () => undefined);
   const saveSideFinal = jest.fn(async () => undefined);
+  const writeGameStatus = jest.fn(async () => []);
   const findBySportEvents = jest.fn(async (_ids: readonly string[]) => matches);
   const findBySportEvent = jest.fn(async (_id: string) => matches);
   const findResultsOfGames = jest.fn(async (_gameIds: readonly string[]) => GOLF_ROUNDS);
@@ -120,7 +121,7 @@ function setup() {
     matches: { findBySportEvent, findBySportEvents },
     bracket: { updateMatch },
     games: { applySync },
-    results: { saveSidePeriodScores, saveSideFinal },
+    results: { saveSidePeriodScores, saveSideFinal, writeGameStatus },
     slots: { findBySportEvents: slotsOf },
     contests: { findSquaresOnGames: squaresOn },
     domainEvents: testDomainEvents(),

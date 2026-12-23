@@ -141,6 +141,8 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
       [AdminOverrideFact.PARTICIPANT_STATUS]: reading('participant status', ParticipantStatus.ACTIVE, false),
+      // A game's status settles its slot's contests, as a final does.
+      [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {
