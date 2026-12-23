@@ -192,6 +192,17 @@ export async function openFindings(admin: Client) {
   return (await must(listProviderSyncFindings({ client: admin }), 'List the sync findings')).findings.filter((finding) => finding.status === 'OPEN');
 }
 
+/**
+ * Whether a finding asks the root admin if this Season's schedule is complete (#2644). A row that
+ * plays only a Season's postseason or tournament never gets an event for its other slots, so once
+ * its own slots have all started, `SEASON_SCHEDULE_NOT_COMPLETE` is raised on the findings check's
+ * next run, which comes on the tick's cadence and may or may not have come when the row reads its
+ * findings (#3667). The schedule is not complete, so the row leaves the question open either way.
+ */
+export function asksAboutSchedule(seasonId: string) {
+  return (finding: { kind: string; sportLeagueSeason?: { id: string } | null }) => finding.kind === 'SEASON_SCHEDULE_NOT_COMPLETE' && finding.sportLeagueSeason?.id === seasonId;
+}
+
 export interface Member {
   key: string;
   email: string;
