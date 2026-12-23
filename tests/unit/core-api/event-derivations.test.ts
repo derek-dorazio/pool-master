@@ -17,7 +17,12 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
   };
   const service = new EventDerivations({
     dates: { refreshFromGames: step('dates', 1) },
-    locks: { refreshHeldEventLocks: step('locks', 1) },
+    locks: {
+      refreshHeldEventLocks: async (sportEventIds, created) => {
+        steps.push(`locks(${JSON.stringify(sportEventIds)}${created.length > 0 ? `, created ${JSON.stringify(created)}` : ''})`);
+        return { changedCount: 1 };
+      },
+    },
     tiebreakers: {
       refreshHeld: async (sportEventIds, options) => {
         steps.push(`tiebreakers(${JSON.stringify(sportEventIds)}${options?.recordsResults === false ? '' : ', records'})`);
@@ -77,14 +82,13 @@ describe('EventDerivations.afterWrite', () => {
   // the results step (#3113) for a change to a result a board reads, which gives the event a new
   // results version.
   it.each([
-    [EventWrite.GAMES_CHANGED, ['dates', 'locks', 'tiebreakers'], false, true],
-    [EventWrite.SLOTS_RESCHEDULED, ['locks', 'tiebreakers'], false, true],
-    [EventWrite.GAMES_POSTPONED_OR_MOVED, ['locks'], false, true],
-    [EventWrite.SLOT_WINDOW_SET, ['locks'], false, true],
-    [EventWrite.EVENT_CREATED, ['locks'], false, true],
+    [EventWrite.GAMES_CHANGED, ['dates', 'locks', 'tiebreakers'], false, false],
+    [EventWrite.SLOTS_RESCHEDULED, ['locks', 'tiebreakers'], false, false],
+    [EventWrite.GAMES_POSTPONED_OR_MOVED, ['locks'], false, false],
+    [EventWrite.SLOT_WINDOW_SET, ['locks'], false, false],
     [EventWrite.GAME_DECIDED, ['tiebreakers'], true, false],
     [EventWrite.MATCH_STATUS_MOVED, [], true, false],
-    [EventWrite.GAMES_CANCELLED, ['locks'], true, true],
+    [EventWrite.GAMES_CANCELLED, ['locks'], true, false],
     [EventWrite.LIFECYCLE_RESUMED, [], false, false],
     [EventWrite.EVENT_START_MOVED, [], false, true],
   ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs and the write is no result (a writer of results holds it already), and reads its FINAL competitions\' champion and gives the event a new results version: %s; a new schedule version: %s', async (wrote, before, result, schedule) => {
@@ -102,12 +106,23 @@ describe('EventDerivations.afterWrite', () => {
     ]);
   });
 
+  it('hands the lock step the events a write created, so their first locks give them no schedule version, and the events it only moved without them (#3114)', async () => {
+    const { service, steps } = derivations();
+
+    await service.writeAndDerive(async () => ({ changed: [
+      { sportEventId: 'event-1', wrote: [EventWrite.EVENT_CREATED] },
+      { sportEventId: 'event-2', wrote: [EventWrite.SLOT_WINDOW_SET] },
+    ] }));
+
+    expect(steps.slice(0, 2)).toEqual(['rowLocks(["event-1","event-2"])', 'locks(["event-1","event-2"], created ["event-1"])']);
+  });
+
   it('hands the results step the result changes a write made, after the statuses, with each event they reached', async () => {
     const { service, steps } = derivations();
 
     await expect(service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED], [], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-2' }]))
       .resolves.toMatchObject({ results: 1 });
-    expect(steps.slice(-3)).toEqual(['competitions([], ["playoffs"])', 'schedule(["event-1"])', 'results(["event-2"], ["SPORT_EVENT_RESULTS_CHANGED"])']);
+    expect(steps.slice(-2)).toEqual(['competitions([], ["playoffs"])', 'results(["event-2"], ["SPORT_EVENT_RESULTS_CHANGED"])']);
   });
 
   it('records a tiebreaker game the step changed as a new version of its event\'s results, once with the write\'s own, and leaves the step to record nothing itself (#3113)', async () => {
@@ -147,7 +162,7 @@ describe('EventDerivations.afterWrite', () => {
     const { service, steps } = derivations();
 
     await expect(service.afterWrite(['event-1'], [EventWrite.GAME_DECIDED, EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CHANGED, EventWrite.GAME_DECIDED])).resolves.toMatchObject({ dates: 1, locks: 1, tiebreakers: 1 });
-    expect(steps).toEqual(['dates(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', ...AFTER_A_RESULT, 'schedule(["event-1"])', 'results(["event-1"], [])']);
+    expect(steps).toEqual(['dates(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', ...AFTER_A_RESULT, 'results(["event-1"], [])']);
   });
 
   it('takes the row lock only of the events whose write made no result change, since a writer of results holds its event\'s lock from before its first write (#3113)', async () => {
@@ -173,7 +188,7 @@ describe('EventDerivations.afterWrite', () => {
     const original = steps.push.bind(steps);
     steps.push = (...items: string[]) => { seen.push(open); return original(...items); };
 
-    await service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED]);
+    await service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED, EventWrite.EVENT_START_MOVED]);
 
     expect(seen).toHaveLength(8);
     expect(seen.every(Boolean)).toBe(true);
@@ -185,7 +200,7 @@ describe('EventDerivations.afterWrite', () => {
     await expect(service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED])).resolves.toMatchObject({ locks: 1, tiebreakers: 1, slotStatuses: 1 });
     expect(steps).toEqual([
       'rowLocks(["event-1","event-2"])', 'locks(["event-1","event-2"])', 'tiebreakers(["event-1","event-2"])',
-      'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions([], ["playoffs"])', 'schedule(["event-1","event-2"])',
+      'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions([], ["playoffs"])',
     ]);
   });
 
@@ -221,7 +236,6 @@ describe('EventDerivations.writeAndDerive', () => {
       // Only event-1 had a result, so only its FINAL competitions are read for a champion.
       'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions(["event-1"], ["playoffs"])',
       // event-2's postponement can move a pick reveal (#3114).
-      'schedule(["event-2"])',
       // event-1's result writes and event-2's result change, in one write of their new versions.
       'results(["event-1","event-2"], ["SPORT_EVENT_RESULTS_CHANGED"])',
     ]);

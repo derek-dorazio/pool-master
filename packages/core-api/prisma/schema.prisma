@@ -4859,10 +4859,12 @@ model SportEvent {
   /// can move when one of the event's picks is revealed: a kickoff, start or postponement written
   /// by the feed or a root admin, a Game cancelled, or a slot or Game lock moved by the rule or set
   /// by hand. A leaderboard's key carries it in its structural part, so a board worked out before
-  /// such a write is never served after it (its `validUntil` may be too late). At least one more
-  /// per such write: a write the derivations and the lock step both see may move it twice. Kept
+  /// such a write is never served after it (its `validUntil` may be too late). One more per write
+  /// that moved the event's start or any of its locks; a write that moved neither leaves it, and an
+  /// event's first locks, written with the event, leave it at 0 (no board has read it yet). Kept
   /// apart from `resultsVersion` so a kickoff move never reads as a result change. Never shown.
-  /// Written only by the event derivations' schedule writes, the lock write and a moved event start.
+  /// Written only by the lock write (`LockTimeService`, for each event whose locks moved) and the
+  /// event derivations for a moved event start (`EVENT_START_MOVED`).
   /// Source: COMPUTED. Write: UPDATED.
   scheduleVersion         Int                            @default(0) @map("schedule_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz

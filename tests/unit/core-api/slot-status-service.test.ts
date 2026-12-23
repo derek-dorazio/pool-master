@@ -398,7 +398,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
     expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
-    expect(test.locks.refreshHeldEventLocks).toHaveBeenCalledWith([EVENT_ID]);
+    expect(test.locks.refreshHeldEventLocks).toHaveBeenCalledWith([EVENT_ID], []);
     expect(test.tiebreakers.refreshHeld).toHaveBeenCalledWith([EVENT_ID], { recordsResults: false });
   });
 

@@ -126,12 +126,14 @@ export class LockTimeService {
 
   /**
    * `refreshEventLocks` for a caller that already holds the events' row locks in its unit of work:
-   * the event derivation, which takes them once for every step that needs them.
+   * the event derivation, which takes them once for every step that needs them. `created` names the
+   * events the same write created: no board has read their schedule yet (a board's covered events name
+   * them for the first time), so their first locks give them no new schedule version (#3114).
    */
-  async refreshHeldEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
+  async refreshHeldEventLocks(sportEventIds: readonly string[], created: readonly string[] = []): Promise<BackgroundJobOutcome> {
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
-    return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now) };
+    return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now, created) };
   }
 
   /**
@@ -228,8 +230,11 @@ export class LockTimeService {
     return { toldOfMove: await this.deps.toldOfLockMove.lockMovedReach(locksMovedEvent(event, writes)) };
   }
 
-  /** One write of every moved lock of the events, with each moved event's `CONTEST_LOCKS_MOVED` follow-ups; answers how many moved. */
-  private async write(worked: readonly EventLockMove[], now: Date): Promise<number> {
+  /**
+   * One write of every moved lock of the events, with each moved event's `CONTEST_LOCKS_MOVED`
+   * follow-ups, and a new schedule version for each moved event but those just `created`; answers how many moved.
+   */
+  private async write(worked: readonly EventLockMove[], now: Date, created: readonly string[] = []): Promise<number> {
     const moved = worked.filter(({ writes }) => writes.slots.length + writes.games.length > 0);
     if (moved.length === 0) return 0;
     const followUps = await this.deps.domainEvents.collectAll(moved.map(({ event, writes }) => locksMovedEvent(event, writes)));
@@ -237,7 +242,7 @@ export class LockTimeService {
     const games = moved.flatMap(({ writes }) => writes.games);
     await this.deps.seasons.writeLocks({ slots, games, now, jobs: followUps.jobs });
     followUps.queued();
-    await this.deps.schedule.markScheduleChanged(moved.map(({ event }) => event.sportEventId));
+    await this.deps.schedule.markScheduleChanged(moved.map(({ event }) => event.sportEventId).filter((sportEventId) => !created.includes(sportEventId)));
     for (const { event: { sportEventId }, writes } of moved) {
       this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
     }

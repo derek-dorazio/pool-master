@@ -18,8 +18,8 @@
  * 4. the Season competitions the moved slots are in, and, after a result, those whose FINAL an
  *    event plays (the champion follows a corrected final), each once, with its phase
  *    (`SeasonCompetitionStatusService`);
- * 5. the schedule versions of the events a schedule write reached (#3114, `SportEvent.scheduleVersion`),
- *    which a board's key reads as structural; then
+ * 5. the schedule versions of the events whose start moved (#3114, `SportEvent.scheduleVersion`),
+ *    which a board's key reads as structural (a moved lock gets one from the lock step); then
  * 6. the results step (#3113): a new version of the results of every event a result write
  *    reached (`SportEvent.resultsVersion`), written with the jobs of the result changes the
  *    writers report (`ResultChange`), which only this step raises. An event a writer reports
@@ -122,19 +122,14 @@ function movesChampion(wrote: readonly DerivedWrite[]): boolean {
 const RESULT_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([EventWrite.GAME_DECIDED, EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED]);
 
 /**
- * The writes that can move when a board reveals picks (#3114): a kickoff, a slot's dates or window,
- * a Game postponed, moved or cancelled, a new event, an event's start. An event reporting one gets a new schedule
- * version, which a board's key reads as structural, so a board worked out before is never served.
+ * The writes a writer reports only when they moved when a board reveals picks (#3114): an event's
+ * start. An event reporting one gets a new schedule version, which a board's key reads as
+ * structural, so a board worked out before is never served. A kickoff, a slot's dates or window, a
+ * postponement or a cancellation that moves a reveal moves a lock, and the lock writer
+ * (`LockTimeService`) gives each event whose locks it moved a new version itself. A write that
+ * moved nothing, a run again, moves no version.
  */
-const SCHEDULE_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([
-  EventWrite.GAMES_CHANGED,
-  EventWrite.SLOTS_RESCHEDULED,
-  EventWrite.GAMES_POSTPONED_OR_MOVED,
-  EventWrite.SLOT_WINDOW_SET,
-  EventWrite.EVENT_CREATED,
-  EventWrite.GAMES_CANCELLED,
-  EventWrite.EVENT_START_MOVED,
-]);
+const SCHEDULE_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([EventWrite.EVENT_START_MOVED]);
 
 /** The events a result change reaches. */
 function eventsOfResult(change: ResultChange): readonly string[] {
@@ -280,7 +275,7 @@ export class EventDerivations {
       // the lock and tiebreaker steps take none again for the events its results reach.
       const callerHolds = [...lockedByCaller, ...resultEventIds];
       const { tiebreakerEventIds, ...derived } = sportEventIds.length === 0 ? { ...NOTHING_DERIVED, tiebreakerEventIds: [] } : await this.deriveStatuses(sportEventIds, wroteBy, held, setByAdmin, callerHolds);
-      // A kickoff, start, postponement or cancellation can move a pick reveal: a new schedule version (#3114).
+      // A moved start can move a pick reveal: a new schedule version (#3114). A moved lock gets one from the lock writer.
       await this.deps.schedule.markScheduleChanged(sportEventIds.filter((sportEventId) => (wroteBy.get(sportEventId) ?? []).some((kind) => SCHEDULE_WRITES.has(kind))));
       // A tiebreaker the step changed is a new version of its event's results, recorded with the write's own, once (#3113).
       const tiebreakerResults = tiebreakerEventIds.filter((sportEventId) => !resultEventIds.includes(sportEventId));
@@ -300,7 +295,8 @@ export class EventDerivations {
     for (const step of STEP_ORDER) {
       const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
       if (reached.length === 0) continue;
-      const stepRan = await this.runStep(step, reached);
+      const created = reached.filter((sportEventId) => (wroteBy.get(sportEventId) ?? []).includes(EventWrite.EVENT_CREATED));
+      const stepRan = await this.runStep(step, reached, created);
       ran[step] = stepRan.changedCount;
       if (stepRan.changedEventIds !== undefined) tiebreakerEventIds = stepRan.changedEventIds;
     }
@@ -317,10 +313,10 @@ export class EventDerivations {
     return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved, results: 0, tiebreakerEventIds };
   }
 
-  private runStep(step: ScheduleStep, sportEventIds: readonly string[]): Promise<{ changedCount: number; changedEventIds?: string[] }> {
+  private runStep(step: ScheduleStep, sportEventIds: readonly string[], created: readonly string[]): Promise<{ changedCount: number; changedEventIds?: string[] }> {
     switch (step) {
       case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
-      case 'locks': return this.deps.locks.refreshHeldEventLocks(sportEventIds);
+      case 'locks': return this.deps.locks.refreshHeldEventLocks(sportEventIds, created);
       // The step's tiebreaker changes are this derivation's results to record (#3113).
       case 'tiebreakers': return this.deps.tiebreakers.refreshHeld(sportEventIds, { recordsResults: false });
     }

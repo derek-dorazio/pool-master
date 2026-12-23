@@ -686,7 +686,9 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
       const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { startsAt, endsAt: new Date(startsAt.getTime() + 3 * DAY) } });
       await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { startDate: startsAt } });
-      await integrationEventDerivations().afterWrite([sportEventId], [EventWrite.SLOTS_RESCHEDULED]);
+      // The slot's move and the event's start move, each as its writer reports it: a start that moves
+      // after its lock has passed moves no lock, and only the start move gives a new schedule version.
+      await integrationEventDerivations().afterWrite([sportEventId], [EventWrite.SLOTS_RESCHEDULED, EventWrite.EVENT_START_MOVED]);
     }
 
     /** The poll after only the clock moved two minutes on. */

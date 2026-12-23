@@ -1341,7 +1341,7 @@ export class SportEventService {
     if (shiftMs !== 0) {
       await this.deps.rounds.shiftSchedule(sportEventId, shiftMs);
       // A moved start can move when its contests reveal picks: the derivation gives the event a
-      // new schedule version, as it does for every other kickoff writer (#3114).
+      // new schedule version (#3114); a kickoff or slot move that moves a lock gets one from the lock step.
       await this.deps.derivations.afterWrite([sportEventId], [EventWrite.EVENT_START_MOVED]);
       await this.deps.contests.recheckReminders({ sportEventId }, this.now());
     }

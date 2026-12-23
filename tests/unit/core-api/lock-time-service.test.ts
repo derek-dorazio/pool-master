@@ -92,6 +92,16 @@ describe('LockTimeService.refreshEventLocks', () => {
     }]);
   });
 
+  it('gives an event whose locks moved a new schedule version in the same write, but not one the same write created, whose schedule no board has read yet (#3114)', async () => {
+    const moving = serviceOver([slot({ games: [game()] })]);
+    await moving.service.refreshHeldEventLocks(['event-week-5']);
+    expect(moving.steps).toEqual(['read', 'write', 'schedule event-week-5']);
+
+    const created = serviceOver([slot({ games: [game()] })]);
+    await created.service.refreshHeldEventLocks(['event-week-5'], ['event-week-5']);
+    expect(created.steps).toEqual(['read', 'write']);
+  });
+
   it('says CONTEST_LOCKS_MOVED, naming each lock written beside the one it replaced, when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
     const moved = serviceOver([slot({
       lock: timed('2027-10-08T00:10:00Z'),
