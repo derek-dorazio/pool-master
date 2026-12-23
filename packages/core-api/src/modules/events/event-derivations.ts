@@ -60,6 +60,8 @@ export const EventWrite = {
   GAMES_CANCELLED: 'GAMES_CANCELLED',
   /** The event's own status may lag its slots: its automatic lifecycle was switched on, or it was released from draft. */
   LIFECYCLE_RESUMED: 'LIFECYCLE_RESUMED',
+  /** Rounds its feed now states were added to an event not yet started (#3653). */
+  ROUNDS_ADDED: 'ROUNDS_ADDED',
 } as const;
 export type EventWrite = (typeof EventWrite)[keyof typeof EventWrite];
 
@@ -96,6 +98,8 @@ const STEPS_FOR = {
   MATCH_STATUS_MOVED: ['champion'],
   GAMES_CANCELLED: ['locks', 'champion'],
   LIFECYCLE_RESUMED: [],
+  // A round's lock is its own start (a golf round's), so a new round has one to work out.
+  ROUNDS_ADDED: ['locks'],
   // A slot set COMPLETED or CANCELLED by hand can finish a FINAL its competition crowns from.
   SLOT_STATUS_SET: ['champion'],
 } as const satisfies Record<DerivedWrite, ReadonlyArray<ScheduleStep | 'champion'>>;

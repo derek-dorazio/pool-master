@@ -6,6 +6,7 @@ export * from './writer';
 export * from './read-set';
 export * from './seats';
 export * from './set-seats';
+export * from './part-of-set';
 export * from './rate-limited-fetch';
 export * from './send-sets';
 export * from './play';

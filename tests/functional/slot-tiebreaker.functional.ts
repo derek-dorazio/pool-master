@@ -1,24 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import {
-  addEventParticipants,
   chooseEventSlotTiebreakerGame,
-  createParticipant,
+  getEvent,
+  getEventBracket,
   listEventParticipants,
   listEventSlotTiebreakers,
-  loadEventBracket,
 } from '@poolmaster/contract/sdk';
+import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
 import { Sport } from '@poolmaster/shared/domain';
 import { SportEventSlotTiebreakerResponseSchema, SportEventSlotTiebreakersResponseSchema } from '@poolmaster/shared/dto';
-import { buildRegisteredUser, createTestEvent, promoteToRootAdmin } from './builders';
+import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { awaitEventJobsStopped, cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { bracketMatch } from '../support/match-requests';
-import { passMatchKickoff } from '../support/clock-passes';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
 // A root admin chooses a slot's tiebreaker game over HTTP (#2048): the choice is kept with who
 // made it and when, a change once the slot's lock has passed is refused (#3078), and the Slots
@@ -26,7 +23,9 @@ import { passMatchKickoff } from '../support/clock-passes';
 
 const RUN = `slot-tiebreaker-${Date.now()}`;
 const TEAMS = ['Owls', 'Hawks', 'Crows', 'Doves'];
-const created = { sportEventIds: new Set<string>(), participantIds: new Set<string>(), sportLeagueIds: new Set<string>() };
+const created = { sportEventIds: new Set<string>() };
+/** The feed states that the first test's early game has kicked off. */
+let kickOffEarlyGame: (() => Promise<unknown>) | undefined;
 
 afterAll(async () => {
   const db = getFunctionalPrisma();
@@ -34,16 +33,7 @@ afterAll(async () => {
   await cleanupFunctionalData();
   // The events' own jobs (a tiebreaker refresh the bracket load queued) finish first (#3555).
   await awaitEventJobsStopped(eventIds);
-  if (eventIds.length) {
-    await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
+  await deleteTestDataLeagues(db);
   await disconnectFunctionalPrisma();
 });
 
@@ -55,45 +45,34 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     await promoteToRootAdmin(admin);
     const a = admin.client;
 
-    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.FOOTBALL, name: `Tiebreaker League ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const id = expectDefined((await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } })).data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId, championshipYear: 2099, name: `Week 1 ${RUN}`, startDate: '2099-09-10T17:00:00.000Z', rounds: 1, autoLifecycleEnabled: false },
-    });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    const seasonSlotId = expectDefined(expectDefined(event.data).event.slots[0], 'the event\'s slot').id;
+    // A week of two games far enough ahead that the slot has not locked, loaded as its feed states it.
+    const league = await testDataLeague(db, { sport: Sport.FOOTBALL, name: `Tiebreaker League ${RUN}` });
+    const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] });
+    const calendar = testDataCalendar();
+    const week: HeadToHeadEvent = {
+      externalId: `week-1-${RUN}`,
+      name: `Week 1 ${RUN}`,
+      slotKeys: [slotKey],
+      startDay: calendar.day(0),
+      endDay: calendar.day(1),
+      field: TEAMS.map((team) => ({ externalId: team })),
+      matches: [
+        { slotKey, games: [{ externalId: 'early', gameNumber: 1, start: { at: calendar.at(0, 17) }, homeTeam: 'Owls', awayTeam: 'Hawks' }] },
+        { slotKey, games: [{ externalId: 'future', gameNumber: 1, start: { at: calendar.at(1, 0, 20) }, homeTeam: 'Crows', awayTeam: 'Doves' }] },
+      ],
+    };
+    const season = headToHeadSeason(league, calendar, { teams: TEAMS.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [week] });
+    await season.load(a);
+    kickOffEarlyGame = () => season.kickOff(a, [{ eventExternalId: week.externalId, gameExternalId: 'early' }]);
+    const eventId = await loadedEventId(a, league, week.externalId);
     created.sportEventIds.add(eventId);
-    await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } });
+    const seasonSlotId = expectDefined(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.slots[0], 'the event\'s slot').id;
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
-    // Two games far ahead, so the slot has not locked.
-    const kickoffs = ['2099-09-13T17:00:00.000Z', '2099-09-14T00:20:00.000Z'];
-    const loaded = await loadEventBracket({
-      throwOnError: false,
-      client: a,
-      path: { eventId },
-      body: {
-        matches: [0, 1].map((index) => (bracketMatch({
-          matchNumber: index + 1,
-          roundNumber: 1,
-          homeSportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2])),
-          awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
-          isNeutralSite: false,
-          scheduledDate: expectDefined(kickoffs[index]),
-          advancesTo: null,
-        }))),
-      },
-    });
-    const matches = expectDefined(loaded.data, JSON.stringify(loaded.error)).matches;
-    const earlyMatchId = expectDefined(matches.find((match) => match.matchNumber === 1)).id;
-    const futureMatchId = expectDefined(matches.find((match) => match.matchNumber === 2)).id;
+    const { matches } = expectDefined((await getEventBracket({ client: a, path: { eventId } })).data);
+    const matchOf = (home: string) => expectDefined(matches.find((match) => match.sides.some((side) => side.sportEventParticipantId === rowOf(home))), home).id;
+    const earlyMatchId = matchOf('Owls');
+    const futureMatchId = matchOf('Crows');
 
     const listed = await listEventSlotTiebreakers({ client: a, path: { eventId } });
     expectMatchesSchema(SportEventSlotTiebreakersResponseSchema, listed.data);
@@ -121,10 +100,9 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     const eventId = expectDefined([...created.sportEventIds][0], 'the first test\'s event');
     const slotRow = await db.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const games = await db.sportEventRoundMatchGame.findMany({ where: { sportEventId: eventId }, select: { id: true, sportEventRoundMatchId: true, match: { select: { matchNumber: true } } } });
-    const firstGame = expectDefined(games.find((game) => game.match.matchNumber === 1), 'the first game');
     const laterGame = expectDefined(games.find((game) => game.match.matchNumber === 2), 'the game ahead');
     // The first game kicks off, so the slot's lock passes; the later game has not started.
-    await passMatchKickoff(db, eventId, firstGame.sportEventRoundMatchId);
+    await expectDefined(kickOffEarlyGame, 'the first test\'s Season')();
 
     const refused = await chooseEventSlotTiebreakerGame({
       throwOnError: false,

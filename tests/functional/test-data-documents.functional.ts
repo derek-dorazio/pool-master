@@ -7,8 +7,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma,
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { insertTestSportLeague } from '../support/test-sport-league';
+import { deleteTestDataLeagues, testDataLeague, testDataSetOf } from '../support/test-data-league';
 
 // Test data as documents (#3290): the sender loads a document set through the API as a root admin
 // does, with its dates moved by one whole number of weeks, and a second run sends nothing new.
@@ -17,26 +16,8 @@ const RUN = getFunctionalRunId().slice(0, 8);
 const DAY = 24 * 60 * 60 * 1000;
 const GOLFERS = ['Ada Stone', 'Bea Lake', 'Cy Reed', 'Dee Marsh', 'Eve Hart', 'Flo Pine'] as const;
 
-const sportLeagueIds: string[] = [];
-const providerLeagueCodes: string[] = [];
-
 afterEach(async () => {
-  const database = getFunctionalPrisma();
-  const leagueIds = sportLeagueIds.splice(0);
-  const ofLeagues = { sportEvent: { sportLeagueId: { in: leagueIds } } };
-  await database.sportEventRoundMatch.deleteMany({ where: ofLeagues });
-  await database.sportEventRound.deleteMany({ where: ofLeagues });
-  const ofFields = { sportEventParticipant: ofLeagues };
-  await database.sportEventParticipantStanding.deleteMany({ where: ofFields });
-  await database.sportEventSlotParticipantValuation.deleteMany({ where: ofFields });
-  await database.sportEventParticipant.deleteMany({ where: ofLeagues });
-  await database.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await database.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await database.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  await deleteTestSportLeagues(database, leagueIds);
-  const codes = providerLeagueCodes.splice(0);
-  await database.providerDocument.deleteMany({ where: { providerLeague: { code: { in: codes } } } });
-  await database.providerLeague.deleteMany({ where: { code: { in: codes } } });
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await cleanupFunctionalData();
 });
 
@@ -53,28 +34,14 @@ async function rootAdmin(): Promise<Client> {
 /** A golf league of the test's own, with one tournament slot no provider maps yet, and a set of last season's tournament for it. */
 async function golfLeagueAndItsSet(startDay: string): Promise<{ sportLeagueId: string; set: DocumentSet; event: StrokePlayEvent }> {
   const database = getFunctionalPrisma();
-  const league = await insertTestSportLeague(database, { sport: Sport.GOLF, name: `Test Data ${RUN} L${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
-  sportLeagueIds.push(league.id);
-  const { urlSegment, currentSeasonId } = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { urlSegment: true, currentSeasonId: true } });
-  const slot = await unmappedSlotFor(database, { sportLeagueId: league.id, seasonIds: [currentSeasonId ?? ''] });
-  const code = `test-${RUN}-${randomUUID().slice(0, 8)}`;
-  providerLeagueCodes.push(code);
+  const league = await testDataLeague(database, { sport: Sport.GOLF, name: `Test Data ${RUN} L${randomUUID().slice(0, 8)}` });
+  const slot = await unmappedSlotFor(database, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] });
   const event: StrokePlayEvent = {
     externalId: `open-${randomUUID().slice(0, 8)}`, name: `The Open ${RUN}`, slotKey: slot.key, startDay, endDay: dayOf(Date.parse(`${startDay}T00:00:00.000Z`) + 3 * DAY), rounds: 4, par: 71, holesPerRound: 18,
     field: GOLFERS.map((name, index) => ({ externalId: `g-${String(index + 1)}`, name: `${name} ${RUN}`, ranking: index + 1, rounds: [68 + index, 69 + index, 70 + index, 71 + index] })),
   };
-  const written = strokePlayDocuments({ source: { providerCode: 'TEST_DATA', providerLeagueCode: code }, providerSeasonId: `season-${code}`, events: [event] });
-  const files = written.map((each, index) => ({ file: `${String(index + 1)}.json`, ...each }));
-  const set = documentSetOf(
-    {
-      provenance: 'Made up for this test.',
-      sportLeagueUrlSegment: urlSegment,
-      providerLeague: { code, name: `Test data ${code}`, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 1 },
-      documents: files.map(({ file, dueAt }) => ({ file, ...(dueAt !== null && { dueAt }) })),
-    },
-    new Map(files.map(({ file, document }) => [file, document])),
-  );
-  return { sportLeagueId: league.id, set, event };
+  const set = testDataSetOf(league, strokePlayDocuments({ source: league.source, providerSeasonId: league.providerSeasonId, events: [event] }), { typicalGameMinutes: 300 });
+  return { sportLeagueId: league.sportLeagueId, set, event };
 }
 
 const WEEK = 7 * DAY;

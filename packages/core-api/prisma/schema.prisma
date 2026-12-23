@@ -867,6 +867,7 @@ enum PrismaProviderSyncFindingKind {
   GAME_MATCH_AMBIGUOUS
   RESULT_CHANGED_AFTER_SETTLEMENT
   EVENT_ROUNDS_UNLISTED
+  EVENT_ROUNDS_MISMATCH
   SLOT_HAS_NO_GAMES
   CHAMPION_UNDETERMINED
   CHAMPION_CHANGED
@@ -5107,9 +5108,11 @@ model SportEventRound {
   /// round per slot.
   /// Source: FK (SportEventSlot). Write: ONCE.
   sportEventSlotId String    @map("sport_event_slot_id") @db.Uuid
-  /// Source: COMPUTED (the event's round schedule at creation). Write: ONCE.
+  /// Source: COMPUTED (the event's round schedule at creation, or numbered on from its last when its feed adds rounds before it starts, #3653). Write: ONCE.
   roundNumber      Int       @map("round_number")
-  /// Source: FEED (a session's start, or the feed's round count) | COMPUTED (`dailyRoundSchedule`; shifted with the event) | ADMIN. Write: UPDATED.
+  /// A head-to-head event's rounds in one slot each carry the slot's start until its first game is
+  /// placed and dates it (`slotRoundSchedule`, `dateRoundsByKickoff`, #3653).
+  /// Source: FEED (a session's start, or the feed's round count) | COMPUTED (`dailyRoundSchedule`, `slotRoundSchedule`; shifted with the event) | ADMIN. Write: UPDATED.
   scheduledDate    DateTime  @map("scheduled_date") @db.Timestamptz
   /// Source: COMPUTED (the event's round schedule) | ADMIN. Write: UPDATED.
   scheduledEndAt   DateTime? @map("scheduled_end_at") @db.Timestamptz
@@ -7709,7 +7712,8 @@ model ProviderSyncFinding {
   /// Source: SYSTEM (the sync that raises it, again on each raise that gives one). Write: UPDATED.
   reason                   PrismaProviderSyncFindingReason?  @map("reason")
   /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
-  /// ROUNDS_NOT_SCORED: the rounds); null otherwise.
+  /// ROUNDS_NOT_SCORED: the rounds), or for an EVENT_ROUNDS_MISMATCH the round count its feed
+  /// states (#3653); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no

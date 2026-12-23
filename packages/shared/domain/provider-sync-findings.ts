@@ -195,6 +195,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS]: [],
   [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: [ProviderSyncFindingAction.RESETTLE],
   [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
+  [ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH]: [],
   [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: [],
   [ProviderSyncFindingKind.CHAMPION_UNDETERMINED]: [],
   [ProviderSyncFindingKind.CHAMPION_CHANGED]: [],
@@ -319,6 +320,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: ['seasonSlotId'],
   // The feed's own id for the tournament, in providerValue: no row of ours exists yet.
   [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
+  // Our event where one was made (sportEventId), else the feed's own id for it in providerValue.
+  [ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH]: [],
   [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: ['seasonSlotId'],
   [ProviderSyncFindingKind.CHAMPION_UNDETERMINED]: ['seasonSlotId'],
   [ProviderSyncFindingKind.CHAMPION_CHANGED]: ['seasonSlotId'],
