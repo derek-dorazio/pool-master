@@ -5,7 +5,7 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { ContestType, EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ContestScoring, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import { ContestType, EventGrouping, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, TemplateCoverageMode, type ContestScoring, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
 import { newRulesConfigurationId, testRules } from './rules-configuration';
@@ -133,7 +133,7 @@ export interface TestRoundDefinition {
  */
 export async function unmappedRoundSlotsFor(
   prisma: Db & Pick<PrismaClient, 'sportLeagueCompetitionSeedGroup' | 'sportLeagueCompetitionSlotBracketSeat' | 'sportLeagueSeasonCompetitionSlotBracketSeat'>,
-  input: { sportLeagueId: string; seasonIds: readonly string[]; competitionCode: string; rounds: readonly TestRoundDefinition[]; scoring?: ContestScoring; coverageMode?: 'ONE_SLOT' | 'ALL_LISTED' },
+  input: { sportLeagueId: string; seasonIds: readonly string[]; competitionCode: string; rounds: readonly TestRoundDefinition[]; scoring?: ContestScoring; coverageMode?: TemplateCoverageMode },
 ): Promise<string[]> {
   const { sportLeagueId } = input;
   const competition = await competitionFor(prisma, { sportLeagueId, phase: 'POSTSEASON', code: input.competitionCode, orderIndex: await nextOrderIndex(prisma, sportLeagueId, 'POSTSEASON') });
@@ -188,10 +188,14 @@ async function slotDefinitionFor(
   input: SlotMappingInput & {
     sportLeagueId: string;
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
-    /** How the template that lists the slot scores, where a suite's contests need other than the fixture's. */
+    /**
+     * How the template that lists the slot scores, where a suite's contests need other than the
+     * fixture's. It and `coverageMode` apply when the league's covering template is first made: a
+     * later call for the same league lists its slot on that template as it stands.
+     */
     scoring?: ContestScoring;
     /** What a contest of that template covers: one of its slots (the default), or all of them. */
-    coverageMode?: 'ONE_SLOT' | 'ALL_LISTED';
+    coverageMode?: TemplateCoverageMode;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
     /** A postseason round's kind; by default a TOURNAMENT, or a WEEK where `weekNumber` is given. */
     slotKind?: TestRoundDefinition['slotKind'];
@@ -255,7 +259,7 @@ async function slotDefinitionFor(
         name: 'Synced slot pool',
         description: 'Lists the synced slots a test made.',
         sortOrder: 999,
-        coverageMode: input.coverageMode ?? 'ONE_SLOT',
+        coverageMode: input.coverageMode ?? TemplateCoverageMode.ONE_SLOT,
         rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.TIERED)),
       },
       update: {},

@@ -25,7 +25,7 @@ import {
   updateEvent,
   selectContestPick,
 } from '@poolmaster/contract/sdk';
-import { ContestStatus, isAtPlace, MatchStatus, ContestType, Sport, type ContestScoringSettings } from '@poolmaster/shared/domain';
+import { ContestStatus, isAtPlace, MatchStatus, ContestType, Sport, TemplateCoverageMode, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import {
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
@@ -98,7 +98,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       competitionCode: `CLASSIC_${randomUUID().slice(0, 8).toUpperCase()}`,
       // The setup that lists the rounds covers them all and scores by knockout round points, as basketball's own do.
       scoring: DOUBLING_KNOCKOUT_SCORING,
-      coverageMode: 'ALL_LISTED',
+      coverageMode: TemplateCoverageMode.ALL_LISTED,
       // Duke (1) against Texas (16) in match 1, Houston (2) against Vermont (15) in match 2.
       rounds: [{ slotKind: 'SEMIFINAL', seats: [[16, 1, 1], [1, 1, 2], [15, 2, 1], [2, 2, 2]] }, { slotKind: 'FINAL' }],
     });
