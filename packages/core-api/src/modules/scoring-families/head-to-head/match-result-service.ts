@@ -267,11 +267,13 @@ export function gameStandings(matches: readonly SportEventRoundMatch[], asOf: Da
  * Every bracket team's standing from the bracket's results. A team is ranked by how far it went:
  * the champion first, then each team by the round it went out in (later is better), and a team
  * still alive just ahead of those out in the round it has reached. Teams out in the same round,
- * and teams alive in the same round, share a place.
+ * and teams alive in the same round, share a place. Out in round N is the lost Game's round, so
+ * a fed draw whose games no link joins is ranked the same way, its final the last of the event's
+ * `eventRoundCount` rounds (#3722).
  */
-export function bracketStandings(matches: readonly SportEventRoundMatch[], asOf: Date): BracketStandingWrite[] {
+export function bracketStandings(matches: readonly SportEventRoundMatch[], asOf: Date, eventRoundCount: number): BracketStandingWrite[] {
   const highestRound = Math.max(0, ...matches.map((match) => match.roundNumber));
-  const finalRounds = finalRoundsOfMatches(matches);
+  const finalRounds = finalRoundsOfMatches(matches, eventRoundCount);
   const progress = new Map<string, { roundReached: number; lostInRound: number | null; champion: boolean }>();
   for (const match of matches) {
     // The third-place match (#2353) is played by teams already out in the semifinals: its winner
@@ -447,7 +449,7 @@ export class MatchResultService {
     // result, and the match's being decided (its contests past their cutoff going live, #2914) by
     // the caller's results step (#3113).
     const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now);
-    const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
+    const after = await this.write(sportEvent, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
     // A result the match already holds is written again (its overrides' effects with it) but
@@ -476,7 +478,7 @@ export class MatchResultService {
     // A draft's games are edited freely, so only a released event's game is called off.
     const event = await this.requireReleasedBracketEvent(sportEventId);
     this.requireTakesScores(event);
-    return this.writeGameStatusOf(sportEventId, gameId, status);
+    return this.writeGameStatusOf(event, gameId, status);
   }
 
   /**
@@ -485,11 +487,11 @@ export class MatchResultService {
    */
   async writeGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
     await this.lockEvent(sportEventId);
-    await this.requireReleasedBracketEvent(sportEventId);
-    return this.writeGameStatusOf(sportEventId, gameId, status);
+    return this.writeGameStatusOf(await this.requireReleasedBracketEvent(sportEventId), gameId, status);
   }
 
-  private async writeGameStatusOf(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+  private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+    const sportEventId = event.id;
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const { match } = this.requireGame(sportEventId, bracket, gameId);
     const place = matchPlaceOf(match);
@@ -539,7 +541,7 @@ export class MatchResultService {
     // new version of the event's results (`resultWrote`, #3113).
     const now = this.deps.now();
     const jobs = cancels ? await this.gamesDecided(sportEventId, gameOne === null ? [] : [gameOne.id], now) : null;
-    const after = await this.write(sportEventId, bracket, result, [], jobs?.jobs ?? []);
+    const after = await this.write(event, bracket, result, [], jobs?.jobs ?? []);
     jobs?.queued();
     await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status), [], cancels ? [matchDecided(sportEventId, match.id, now)] : []);
     this.deps.logger?.info({ sportEventId, ...place, from: match.status, to: status }, cancels ? 'Cancelled a game' : 'Put a cancelled game back');
@@ -718,12 +720,13 @@ export class MatchResultService {
   }
 
   private async write(
-    sportEventId: string,
+    sportEvent: Pick<SportEvent, 'id' | 'roundCount'>,
     bracket: readonly SportEventRoundMatch[],
     result: MatchResultWrite,
     sideFills: readonly MatchSideFill[],
     jobs: readonly BackgroundJobRequest[],
   ): Promise<SportEventRoundMatch[]> {
+    const sportEventId = sportEvent.id;
     // The standings are read off the bracket as it will stand after this write, which is answered.
     const after = bracket.map((candidate) => {
       if (candidate.id === result.id) return withResult(candidate, result);
@@ -739,7 +742,7 @@ export class MatchResultService {
       };
     });
     const asOf = this.deps.now();
-    const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf);
+    const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf, sportEvent.roundCount);
     // A result write may move the match's status: its writer derives the slot after it (#3111).
     await this.deps.matches.applyResult({ result, sideFills, standings, jobs });
     this.deps.logger?.debug({ sportEventId, matchId: result.id }, 'Rewrote the event standings');

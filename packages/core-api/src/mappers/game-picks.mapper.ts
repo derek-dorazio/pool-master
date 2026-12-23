@@ -69,7 +69,8 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
 }
 
 export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
-  const finalRounds = finalRoundsOfMatches(view.games.map(({ match }) => match));
+  // A pick'em's games: its final is its FINAL slot's or where its links end; a fed draw's is not named here (#3722).
+  const finalRounds = finalRoundsOfMatches(view.games.map(({ match }) => match), null);
   return {
     contestId: view.contestId,
     entryId: view.entryId,
@@ -141,7 +142,7 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
 
 /** A game setup's pick preview (#1612): its games, with the trial picks that stand. */
 export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPreviewResponse {
-  const finalRounds = finalRoundsOfMatches(preview.games.map(({ match }) => match));
+  const finalRounds = finalRoundsOfMatches(preview.games.map(({ match }) => match), null);
   return {
     sportEventId: preview.sportEventId,
     contestType: preview.contestType,

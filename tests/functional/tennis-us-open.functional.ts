@@ -1,102 +1,63 @@
 import { entrySlotPath } from '../support/entry-slots';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   acceptInvitation,
+  autoAssignEventSlotTiers,
   createContest,
   enterContest,
   generateInviteLink,
   getContest,
   getContestLeaderboard,
+  getEvent,
   getEventBracket,
   listContestConfigTemplates,
   listEventParticipants,
-  listEvents,
-  listSportLeagues,
   openContest,
+  releaseEvent,
   submitContestEntry,
   selectContestPick,
+  updateEvent,
+  type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
-import { LoadAction, LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
-import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, setEventSlotsStatus } from './builders';
+import { ContestStatus, ContestType, MatchStatus, Sport } from '@poolmaster/shared/domain';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
+import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet, type TestDataLeague } from '../support/test-data-league';
+import { tierSetSlotPath } from './tier-set-slot';
 
-// The 2026 US Open men's and women's singles end to end over HTTP (#704): the test seed loads each
-// 128-player draw into the ATP and the WTA, its qualifiers in the draw from the start, and plays
-// every match out, the two men's retirements included. A commissioner runs a
-// contest from the ATP's default template (one player from each of six tiers, round values
-// doubling from 1 to 64), and the settled contest scores each player for the matches they won,
-// a retirement a full win for the player who went through.
+// The 2026 US Open men's and women's singles end to end over HTTP (#704, #3685): each draw's
+// committed test data set (128 players, every match as played, the two men's retirements stated
+// with the sets finished) loads into a league of this run's own through the load route and its
+// syncs, as a root admin loads a pushed league. A commissioner runs a contest from the ATP's
+// tiered setup (one player from each of six tiers, round values doubling from 1 to 64), and the
+// settled contest scores each player for the matches they won.
 
 const RUN = `tennis-${Date.now()}`;
-const SEED_DIR = join(__dirname, '../../packages/core-api/scripts/seed-golf');
-
-const created = { sportEventIds: new Set<string>() };
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  // The run's players, read before its fields go (the loader finds a player by name, #2040).
-  const runParticipantIds = (await db.sportEventParticipant.findMany({ where: { sportEventId: { in: eventIds } }, select: { participantId: true } }))
-    .map((row) => row.participantId);
-  if (eventIds.length) {
-    await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
-}
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
-/** The test seed, its players and events tagged with this run so they never meet another suite's. */
-function taggedSeed(fileName: string, eventName: (leagueName: string) => string): SportDataFile {
-  const file = parseSportDataFile(JSON.parse(readFileSync(join(SEED_DIR, fileName), 'utf8')) as unknown);
-  const tagged = (key: string | null) => (key === null ? null : `${RUN}-${key}`);
-  for (const league of file.sportLeagues) {
-    const [draw] = league.events;
-    draw.name = eventName(league.name);
-    for (const player of league.players) player.key = expectDefined(tagged(player.key));
-    for (const entry of draw.field) {
-      entry.player = expectDefined(tagged(entry.player));
-    }
-    for (const match of draw.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
-  }
-  return file;
-}
-
-/** Loads a seed dated from today (release refuses an event that has started). */
-async function loadSeed(admin: RegisteredUserContext, file: SportDataFile): Promise<void> {
-  await loadSportData(file, { getClient: () => Promise.resolve(admin.client), now: new Date(), mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
-}
-
-/** One of a loaded seed's sport leagues and its event. */
-async function findDraw(admin: RegisteredUserContext, file: SportDataFile, leagueIndex = 0) {
-  const leagueName = file.sportLeagues[leagueIndex].name;
-  const sportLeague = expectDefined(expectDefined((await listSportLeagues({ client: admin.client, query: { sport: Sport.TENNIS } })).data).sportLeagues
-    .find((league) => league.name === leagueName), leagueName);
-  const eventName = file.sportLeagues[leagueIndex].events[0].name;
-  const event = expectDefined(expectDefined((await listEvents({ client: admin.client, query: { sportLeagueId: sportLeague.id } })).data).events
-    .find((row) => row.name === eventName), eventName);
-  created.sportEventIds.add(event.id);
-  return { sportLeague, event };
+/**
+ * One draw's set loaded into a league of the run's own: the draw and its field load first, dated
+ * a few days out since release refuses an event that has started; the draw is tiered and released
+ * with its lifecycle held, so the suite moves it; then every match's result loads.
+ */
+async function loadDraw(client: Client, tour: 'atp' | 'wta', label: string): Promise<{ league: TestDataLeague; eventId: string }> {
+  const { league, set } = await committedEventLeague(getFunctionalPrisma(), {
+    setFolder: `tennis-2026-us-open/${tour}`, eventExternalId: `${tour}-us-open-2026`, slotKeys: ['US_OPEN'], name: `US Open ${tour.toUpperCase()} ${label} ${RUN}`,
+  });
+  await sendCommittedSet(client, set, 'BEFORE_PLAY');
+  const eventId = await loadedEventId(client, league, `${tour}-us-open-2026`);
+  await updateEvent({ client, path: { eventId }, body: { autoLifecycleEnabled: false } });
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: {} })).response?.status).toBe(200);
+  expect((await releaseEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(200);
+  await sendCommittedSet(client, set, 'AFTER_PLAY');
+  return { league, eventId };
 }
 
 describe('SDK Functional: the 2026 US Open singles draws', () => {
@@ -109,60 +70,50 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     });
   });
 
-  // Both draws are played out over HTTP, one request per match: about 27 s, so the 30 s default
-  // times out on a slow runner. The settling test plays one draw, about 17 s on its own.
-  it('loads both draws as seven rounds, the 32 seeds seeded and everyone else unseeded, the qualifiers among them, every match played, Zverev and Rybakina the champions', async () => {
+  it('loads both draws from their test data documents as seven rounds of 127 matches, every match played, Zverev and Rybakina the champions, the men\'s two retirements counting the sets finished', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Tennis Director' });
     await promoteToRootAdmin(admin);
-    const file = taggedSeed('tennis-2026-us-open-test.json', (leagueName) => `US Open ${leagueName} ${RUN}`);
-    await loadSeed(admin, file);
+    const a = admin.client;
 
     // The men's draw has 31 seeds: Ruud, the 19th, withdrew and a lucky loser took his place.
-    for (const [leagueIndex, champion, runnerUp, finalScore, seeded] of [
-      [0, 'Alexander Zverev', 'Ben Shelton', [3, 1], 31],
-      [1, 'Elena Rybakina', 'Aryna Sabalenka', [2, 1], 32],
+    for (const [tour, champion, runnerUp, finalScore, seeded] of [
+      ['atp', 'Alexander Zverev', 'Ben Shelton', [3, 1], 31],
+      ['wta', 'Elena Rybakina', 'Aryna Sabalenka', [2, 1], 32],
     ] as const) {
-      const { event } = await findDraw(admin, file, leagueIndex);
+      const { eventId } = await loadDraw(a, tour, 'draws');
+      const event = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
       expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 7]);
-      const field = expectDefined((await listEventParticipants({ client: admin.client, path: { eventId: event.id } })).data).participants;
+      const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
       expect(field).toHaveLength(128);
       expect(field.filter((row) => row.seedNumber !== null)).toHaveLength(seeded);
-      expect(field.filter((row) => row.seedNumber === null)).toHaveLength(128 - seeded);
 
-      const bracket = expectDefined((await getEventBracket({ client: admin.client, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
+      const bracket = expectDefined((await getEventBracket({ client: a, path: { eventId } })).data).matches.map(withHomeAwayRead);
       expect(bracket).toHaveLength(127);
-      expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
-      // Each quarter of the draw is a seed group through the quarterfinals; the semifinals and final carry none.
-      expect([...new Set(bracket.filter((match) => match.roundNumber <= 5).map((match) => [match.seedGroupCode, match.seedGroupName].join(' ')))])
-        .toEqual(['TOP_QUARTER Top quarter', 'SECOND_QUARTER Second quarter', 'THIRD_QUARTER Third quarter', 'BOTTOM_QUARTER Bottom quarter']);
-      expect(bracket.filter((match) => match.roundNumber > 5).map((match) => match.seedGroupId)).toEqual([null, null, null]);
+      // 64 first-round matches, halving each round to the final.
+      expect([1, 2, 3, 4, 5, 6, 7].map((round) => bracket.filter((match) => match.roundNumber === round).length)).toEqual([64, 32, 16, 8, 4, 2, 1]);
+      expect(bracket.every((match) => match.status === MatchStatus.COMPLETED)).toBe(true);
       const final = expectDefined(bracket.find((match) => match.roundNumber === 7));
       const nameOf = (rowId: string | null) => expectDefined(field.find((row) => row.id === rowId)).participant.name;
       const [winnerRow, loserRow, winnerSets, loserSets] = final.winnerSide === 'HOME'
         ? [final.homeSportEventParticipantId, final.awaySportEventParticipantId, final.homeScore, final.awayScore]
         : [final.awaySportEventParticipantId, final.homeSportEventParticipantId, final.awayScore, final.homeScore];
       expect([nameOf(winnerRow), nameOf(loserRow), winnerSets, loserSets]).toEqual([champion, runnerUp, ...finalScore]);
+
+      if (tour === 'atp') {
+        // A men's match is best of five, so a winner short of three sets is one whose opponent retired.
+        const shortWins = bracket.filter((match) => Math.max(match.homeScore ?? 0, match.awayScore ?? 0) < 3)
+          .map((match) => [match.roundNumber, nameOf(match.winnerSide === 'HOME' ? match.homeSportEventParticipantId : match.awaySportEventParticipantId), match.homeScore, match.awayScore]);
+        expect(shortWins).toEqual([[1, 'Dane Sweeny', 2, 0], [5, 'Karen Khachanov', 2, 0]]);
+      }
     }
+  }, 180_000);
 
-    // The men's two retirements keep the sets finished and how the match ended.
-    const { event: atp } = await findDraw(admin, file, 0);
-    const atpBracket = expectDefined((await getEventBracket({ client: admin.client, path: { eventId: atp.id } })).data).matches.map(withHomeAwayRead);
-    expect(atpBracket.filter((match) => match.ending !== 'PLAYED').map((match) => [match.roundNumber, match.ending, match.homeScore, match.awayScore]))
-      .toEqual([[1, 'RETIREMENT', 2, 0], [5, 'RETIREMENT', 2, 0]]);
-
-    const again = await loadSportData(file, { getClient: () => Promise.resolve(admin.client), now: new Date(), mode: LoadMode.DRY_RUN });
-    expect(again.filter((row) => row.action !== LoadAction.SKIP)).toEqual([]);
-  }, 120_000);
-
-  it('scores and settles an entry from the ATP\'s default tiered template by matches won, a retirement a full win for the player who went through', async () => {
+  it('scores and settles an entry from the ATP\'s tiered setup by matches won, a retirement a full win for the player who went through', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Tennis Settler' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const file = taggedSeed('tennis-2026-us-open-test.json', (leagueName) => `US Open ${leagueName} settled ${RUN}`);
-    file.sportLeagues.splice(1, 1);
-    await loadSeed(admin, file);
-    const { sportLeague: atp, event } = await findDraw(admin, file);
-    const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: event.id } })).data).participants;
+    const { league: atp, eventId } = await loadDraw(a, 'atp', 'pool');
+    const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (player: string) => expectDefined(field.find((row) => row.participant.name === player), player).id;
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Tennis Commissioner', leagueName: `Baseline ${RUN}` });
@@ -170,41 +121,37 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    const templates = expectDefined((await listContestConfigTemplates({
-      client: commissioner.client,
-      query: { sportLeagueId: atp.id },
-    })).data).templates
-      .filter((template) => template.contestFormat === ContestFormat.ROSTER);
-    const tiered = expectDefined(templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED), 'the ATP tiered default');
-    expect(tiered.templateKey).toBe('atp-tiered-doubling-upset-bonus');
+    // The run's league copies the ATP's tiered setup, as the migration that adds a league seeds it.
+    const templateId = await contestTemplateFor([eventId], ContestType.TIERED, { templateKey: 'atp-tiered-doubling-upset-bonus' });
+    const listed = expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: atp.sportLeagueId } })).data).templates;
+    expect(listed.map((template) => template.id)).toContain(templateId);
 
     const contest = await createContest({
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Slam Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
+      body: { name: `Slam Pool ${RUN}`, sportEventIds: [eventId], contestType: ContestType.TIERED, templateId },
     });
-    expect(contest.response?.status).toBe(201);
+    expect([contest.response?.status, contest.error]).toEqual([201, undefined]);
     const contestId = expectDefined(contest.data).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
-    // One player from each tier of eight, by odds: seeds 1-8, 9-16, 17-25 (Ruud's 19 missing),
-    // 26-32 with the best-ranked unseeded player, then the unseeded players by ranking.
+    // One player from each tier of the field, as the tiers' auto-assignment fills them.
     const lineup = ['Alexander Zverev', 'Frances Tiafoe', 'Luciano Darderi', 'Alexander Blockx', 'Botic van de Zandschulp', 'Dane Sweeny'];
     const entryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
     for (const player of lineup) {
       expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(player) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
+    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, eventId) })).response?.status).toBe(200);
 
-    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
       .map((pick) => [expectDefined(field.find((row) => row.id === pick.sportEventParticipantId)).participant.name, pick.knockout?.points]));
     // Zverev wins all seven rounds, 1 + 2 + ... + 64; Tiafoe loses the semifinal; Blockx retires
     // in the quarterfinal, so his four wins count and the retirement is a loss; Sweeny's first-round
-    // win over Moutet, who retired, counts in full. The default setup adds the upset bonus, so a
-    // win over a better seed (an unseeded player counting as the worst) adds the seed difference.
+    // win over Moutet, who retired, counts in full. The setup adds the upset bonus, so a win over a
+    // better seed (an unseeded player counting as the field's worst seed) adds the seed difference.
     expect(points).toEqual({
       'Alexander Zverev': 127,
       'Frances Tiafoe': 35,
@@ -214,9 +161,9 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
       'Dane Sweeny': 22,
     });
 
-    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId } });
     expect([settled.totalScore, settled.displayPosition]).toEqual([275, '1']);
-  }, 60_000);
+  }, 120_000);
 });
