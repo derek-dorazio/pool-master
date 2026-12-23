@@ -580,13 +580,14 @@ export function integrationAdminSlotStatuses(
 ): AdminSlotStatusService {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   // Its methods are a root admin's routes (#3414): a test that names its signed-in admin opens
-  // `viaAdmin` with that person around the call.
-  return calledVia(buildAdminSlotStatusService(integrationAdapters(prisma), {
+  // `viaAdmin` with that person around the call. A slot's move takes its event's row lock first
+  // (#3080), which holds only inside the unit of work its route opens, so it runs in one.
+  return eachCallAsWriteRoute(calledVia(buildAdminSlotStatusService(integrationAdapters(prisma), {
     now: () => new Date(),
     domainEvents,
     derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
-  }), viaRootAdminRequest);
+  }), viaRootAdminRequest), ['setSlotStatus']);
 }
 
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
