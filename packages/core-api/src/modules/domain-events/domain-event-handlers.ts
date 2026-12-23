@@ -55,7 +55,7 @@ import { sendYearInReviewHandler } from '../history/year-review-job-requests';
 import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { welcomeJoinerHandler } from '../leagues/join-welcome-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
-import { syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
+import { syncFieldOfReadyReseededRoundHandler, syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -77,6 +77,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
   // Games a feed placed after their scores window have their scores read at once (#3278).
   [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
+  // A result that finishes the round before an open reseeded round reads the event's field again (#3724).
+  [DomainEventType.RESEEDED_ROUND_READY]: [syncFieldOfReadyReseededRoundHandler],
   [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],

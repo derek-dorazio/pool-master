@@ -47,6 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   AdminOverrideLockScope,
+  ProviderSyncKind,
   MatchEnding,
   type EnterableFactsWrite,
   type FactSource,
@@ -90,7 +91,8 @@ import {
 import { SportEventError } from '../../events/errors';
 import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvents, type ResultChange as EventResultChange } from '../../domain-events';
+import { DomainEventType, type DomainEvents, type ReseededRoundReady, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
+import { reseededRounds } from '../../events/bracket-reseed';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
 import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
 
@@ -446,7 +448,10 @@ export class MatchResultService {
     // The game is decided: what follows (its squares contests' settling) is written with its
     // result, and the match's being decided (its contests past their cutoff going live, #2914) by
     // the caller's results step (#3113).
-    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now);
+    // A result that finishes the round before an open reseeded round has the event's field read
+    // again, which places the round (#3724), with its write.
+    const ready = match.status === MatchStatus.COMPLETED ? null : reseededRoundReady(sportEvent, bracket, match);
+    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now, ready === null ? [] : [ready]);
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
@@ -759,8 +764,11 @@ export class MatchResultService {
     else await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
   }
 
-  private async gamesDecided(sportEventId: string, gameIds: readonly string[], decidedAt: Date): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collectAll(gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })));
+  private async gamesDecided(sportEventId: string, gameIds: readonly string[], decidedAt: Date, also: readonly WriterDomainEvent[] = []): Promise<JobsForWrite> {
+    return this.deps.domainEvents.collectAll([
+      ...gameIds.map((sportEventRoundMatchGameId): WriterDomainEvent => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })),
+      ...also,
+    ]);
   }
 
   private assertNextMatchOpen(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): void {
@@ -1014,4 +1022,19 @@ export function sideFinalChangeOf(match: SportEventRoundMatch, gameId: string): 
  */
 export function gameStatusChangeOf(match: SportEventRoundMatch, gameId: string): ResultChange {
   return { sportEventId: match.sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: periodsChangedOn(match, gameId) };
+}
+
+/**
+ * The reseeded round a match's first result readies (#3724), or null: the round after the match's
+ * is reseeded and still has an open side, every other match of the match's round is already final,
+ * and a provider syncs the event's field, whose sync places the round (`placeReseededRounds`). A
+ * root admin places a round of an event no feed fields.
+ */
+function reseededRoundReady(event: SportEvent, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): ReseededRoundReady | null {
+  if (!event.kindSyncProviders.some((each) => each.syncKind === ProviderSyncKind.FIELD)) return null;
+  const roundNumber = match.roundNumber + 1;
+  if (!reseededRounds(bracket).has(roundNumber)) return null;
+  if (!bracket.some((each) => each.roundNumber === roundNumber && each.sides.some((side) => side.sportEventParticipantId === null))) return null;
+  if (bracket.some((each) => each.roundNumber === match.roundNumber && each.id !== match.id && each.status !== MatchStatus.COMPLETED)) return null;
+  return { type: DomainEventType.RESEEDED_ROUND_READY, sportEventId: event.id, roundNumber };
 }

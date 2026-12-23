@@ -38,6 +38,7 @@ import type { DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
 import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
 import { offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
+import { supersedingDocument } from './superseding-document';
 
 export const SendOutcome = {
   /** Loaded through the load route. */
@@ -47,8 +48,9 @@ export const SendOutcome = {
   /** Its moment has not passed yet. */
   NOT_DUE: 'NOT_DUE',
   /**
-   * A later document of the same sync and event is due too: it restates everything this one
-   * states, so only the later one is sent, and a run never sends an event's scores backwards.
+   * A later document of the same sync and event is due too, with no due document of another sync
+   * between them: it restates everything this one states, so only the later one is sent, and a run
+   * never sends an event's scores backwards (`supersedingDocument`).
    */
   SUPERSEDED: 'SUPERSEDED',
   /** The API took no sync of it now (a draft event takes no scores until it is released), so it stored nothing; a later run sends it again. */
@@ -137,8 +139,8 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
       rows.push({ file, kind, outcome: SendOutcome.NOT_DUE, detail: `due ${new Date(movedDueAt(dueAt) ?? 0).toISOString()}` });
       continue;
     }
-    const later = set.documents.slice(index + 1).find((each) => each.document.kind === kind && sameScope(each.document, committed) && isDue(each.dueAt));
-    if (later !== undefined) {
+    const later = supersedingDocument(set.documents, index, isDue);
+    if (later !== null) {
       rows.push({ file, kind, outcome: SendOutcome.SUPERSEDED, detail: `${later.file} is due too and states all of it` });
       continue;
     }
@@ -348,12 +350,6 @@ async function newestLoaded(client: Client, sportLeagueId: string, kind: Documen
 }
 
 /** Whether two documents of one kind are for the same Season or event. */
-function sameScope(a: TestDataDocument, b: TestDataDocument): boolean {
-  if ('eventReadId' in a && 'eventReadId' in b) return a.eventReadId === b.eventReadId;
-  if ('providerSeasonId' in a && 'providerSeasonId' in b) return a.providerSeasonId === b.providerSeasonId;
-  return false;
-}
-
 /** Equal as the API stores them: the same keys and values, whatever their order. */
 function sameDocument(a: unknown, b: unknown): boolean {
   return canonical(a) === canonical(b);
