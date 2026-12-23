@@ -51,6 +51,20 @@ describe('playedThrough restates a game\'s start as just past', () => {
     expect(slotStartsOf(played, next)).toEqual(slotStartsOf(golf, next));
   });
 
+  it('moves the start of a race session reported by the moment, in its SCORES document, and leaves a later race\'s session alone', () => {
+    const f1 = readDocumentSet(join(SETS, 'auto-racing-2026', 'f1'));
+    const sessionStartsOf = (set: typeof f1, eventId: string) => set.documents.flatMap(({ document }) => (
+      document.kind === 'SCORES' && document.scores.category === 'RACE' && document.eventReadId === eventId ? document.scores.sessions.map((session) => session.startsAt) : []
+    ));
+    const first = 'barcelona-catalunya-grand-prix'; // raced 2026-06-14, the set's first
+    const next = 'austrian-grand-prix';
+    const played = playedThrough(f1, { through: '2026-06-15T00:00:00.000Z', offset, startedAt });
+    const restated = new Date(startedAt.getTime() - offset.weeks * WEEK_MS).toISOString();
+    expect(sessionStartsOf(f1, first).length).toBeGreaterThan(0);
+    expect(new Set(sessionStartsOf(played, first))).toEqual(new Set([restated]));
+    expect(sessionStartsOf(played, next)).toEqual(sessionStartsOf(f1, next));
+  });
+
   it('refuses a moment that is not an instant', () => {
     expect(() => playedThrough(nflPlayoffs(), { through: 'kickoff', offset, startedAt })).toThrow('"kickoff" is not an instant');
   });
