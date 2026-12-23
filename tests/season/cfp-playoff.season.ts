@@ -22,7 +22,7 @@ import {
   updateIngestionSchedule,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
@@ -215,6 +215,11 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
     if (nextCard !== undefined) await clutchCardOn(nextCard);
   }
 
+  // Every round has now been played and the feed never states the schedule complete, so
+  // the findings check's next run asks the root admin whether it is (#2644, #3723). The row waits for that
+  // run, so it reads its findings after it every time, not only when a tick happened to come first.
+  const checkedSince = new Date();
+  await awaitJob(active.admin, 'CHECK_PROVIDER_FINDINGS', checkedSince);
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
@@ -222,7 +227,9 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   // finding left open can only be the regular-season games', which no slot here places.
   const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
   expect(matches.filter((match) => match.isFinal).length).toBe(world.games.filter((game) => game.week === PLAYOFF_WEEK).length);
-  expect(unexpected(await openFindings(active.admin), league.id, roundSlots)).toEqual([]);
+  const findings = await openFindings(active.admin);
+  expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
+  expect(unexpected(findings.filter((finding) => !asksAboutSchedule(league.seasonId)(finding)), league.id, roundSlots)).toEqual([]);
   for (const { castLeague, bracket, rosters, drawn, squares, survivor, cards } of plays) {
     expect(cards.length).toBe(CLUTCH_CARDS.size);
     // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the last game.
