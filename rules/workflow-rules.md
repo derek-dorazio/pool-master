@@ -1101,8 +1101,8 @@ Rules:
 - **Items 8 and 9 are unconditional, not "only if API contracts changed."** Building the
   contract output boots the app in-process to export OpenAPI, so anything touching application
   *bootstrap* fails it with no contract change at all — a required env var added to the logger
-  did exactly that. The CI `all-contract-gates` job runs `api:refresh`, `rules:check` and
-  `api:validate`; skipping them locally and pushing is how a red build gets discovered in CI
+  did exactly that. The CI `contract-output` job runs `api:refresh`, and `all-contract-gates`
+  runs `rules:check` and `api:validate`; skipping them locally and pushing is how a red build gets discovered in CI
   rather than before it.
 
 - Treat these as pre-push gates, not optional follow-up checks.

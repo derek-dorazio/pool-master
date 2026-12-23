@@ -96,26 +96,25 @@ jobs:
           ui-batch: ${{ startsWith(github.base_ref, 'ui-batch/') }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-  # Repo-wide gates: the published contract and the model/rule guards. Scope is the
-  # whole repository, so this blocks both service and web work.
-  all-contract-gates:
-    name: all-contract-gates
+  # The contract output (packages/contract/generated and the mock feed's), built here once per run
+  # from the route schemas. Turbo's cache entry for it is the artifact: every later job restores it
+  # (.github/actions/contract-output) instead of building it again. A route whose schema cannot be
+  # exported fails this step. Every test and build job needs this job, not `all-contract-gates`, so
+  # a failed rule check no longer hides the tests' results behind it: on 2026-12-21 to 12-23, 16
+  # PR runs failed in all-contract-gates and skipped every test, and the next push found the test
+  # failures. If this job fails, the jobs behind it skip (which a required check counts as
+  # passing), so `all-contract-gates` below fails in its first step instead.
+  contract-output:
+    name: contract-output
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        with:
-          # #266 — the migration timestamp check compares against HEAD^1 (the base tip for a
-          # PR's merge ref, the previous main for a push), so the job needs one parent.
-          fetch-depth: 2
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
-      # The contract output is built here, once per run, from the route schemas. Turbo's cache
-      # entry for it is the artifact: every later job restores it (.github/actions/contract-output)
-      # instead of building it again. A route whose schema cannot be exported fails this step.
       - name: all - contract output
         run: npm run api:refresh
       - name: Upload the contract output's cache entry
@@ -126,6 +125,36 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
+
+  # Repo-wide gates: the published contract and the model/rule guards. Scope is the whole
+  # repository, so this required check blocks both service and web work. It runs beside the
+  # test jobs rather than ahead of them, and the merge needs it and them alike.
+  all-contract-gates:
+    name: all-contract-gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [contract-output]
+    # `always()`: a contract output that did not build skips every job behind it, and this
+    # required check must then be red, not skipped.
+    if: ${{ always() }}
+    steps:
+      - name: all - the contract output built
+        env:
+          RESULT: ${{ needs.contract-output.result }}
+        run: |
+          echo "contract-output: $RESULT"
+          test "$RESULT" = success
+      - uses: actions/checkout@v7
+        with:
+          # #266 — the migration timestamp check compares against HEAD^1 (the base tip for a
+          # PR's merge ref, the previous main for a push), so the job needs one parent.
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npm run build --workspace @poolmaster/shared
       - name: all - rule enforcement checks
         run: npm run rules:check
@@ -140,7 +169,7 @@ jobs:
       # #284 — advisory, not a gate: the script warns and exits 0 when the marker is missing.
       # It sits in this job only because this is where the PR context is already set up; it is
       # deliberately not one of the gates above, and must not grow into one. A presence check
-      # cannot judge disclosure quality, and this job gates every downstream job.
+      # cannot judge disclosure quality.
       - name: all - review triggers marker (PRs only, advisory)
         if: github.event_name == 'pull_request'
         env:
@@ -165,7 +194,7 @@ jobs:
       contents: read
     # One pass took at most ~3 min of the old job's lint step; setup is ~2 to 3 min.
     timeout-minutes: 15
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # #300 — see docs/CI-AND-QUALITY-GATES.md. A documentation-only change cannot break lint or typecheck.
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
@@ -174,8 +203,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     strategy:
       # Every pass reports, so one red pass does not hide another.
@@ -208,9 +237,9 @@ jobs:
       contents: read
     # Its three steps took 2.4 to 4.2 min together on the old job; setup is ~2 to 3 min.
     timeout-minutes: 15
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # The same condition as service-lint, for the same reasons (#300, #350, #778).
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -243,7 +272,7 @@ jobs:
   # pass and the typecheck job succeeded (#3674). `always()`, so it runs even when a pass failed
   # or the run was cancelled, and fails then: a required check that is skipped counts as passing,
   # which would let a red lint through. Where a documentation-only change skips the passes it is
-  # skipped as the single job was, and a failed all-contract-gates is its own required check.
+  # skipped as the single job was, and a failed contract-output fails all-contract-gates, its own required check.
   service-lint-typecheck:
     name: service-lint-typecheck
     runs-on: ubuntu-latest
@@ -251,8 +280,8 @@ jobs:
     permissions: {}
     # The ten-minute floor every job's limit keeps (docs/CI-AND-QUALITY-GATES.md); it takes seconds.
     timeout-minutes: 10
-    needs: [all-contract-gates, changes, service-lint, service-typecheck]
-    if: ${{ always() && needs.all-contract-gates.result == 'success'
+    needs: [contract-output, changes, service-lint, service-typecheck]
+    if: ${{ always() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     steps:
       - name: service - every lint pass and the typecheck succeeded
@@ -267,7 +296,7 @@ jobs:
   # Service test suites (#294)
   # =========================================================================
   # One job per suite, in parallel, each with its own database. They need
-  # all-contract-gates and changes (#300), not service-lint-typecheck: lint and typecheck
+  # contract-output and changes (#300), not service-lint-typecheck or all-contract-gates: lint and typecheck
   # still block publish (deploy-publish-images needs service-lint-typecheck), but no longer
   # hold the tests back.
   #
@@ -281,7 +310,7 @@ jobs:
     name: service-unit-tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
     # is a job that can be cancelled before it starts: twice on 2026-10-05 it waited 15
@@ -289,8 +318,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     env:
       # Required at bootstrap with no fallback (#134, core/config.ts). The test
@@ -345,7 +374,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
     # is a job that can be cancelled before it starts: twice on 2026-10-05 it waited 15
@@ -353,8 +382,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     services:
       postgres:
@@ -423,7 +452,7 @@ jobs:
   # The required check and deploy-publish-images' dependency keep this name, so sharding
   # changed neither. It skips whenever the shards skip, which branch protection counts as
   # passing, exactly as the unsharded job did: on a PR with no service change, and when
-  # all-contract-gates fails (that required check is already red, so nothing slips through).
+  # contract-output fails (all-contract-gates, a required check, is then red, so nothing slips through).
   #
   # #1483 -- it also merges the six shards' coverage and fails when any file under a floor in
   # scripts/coverage-floors.json (repositories: 90% lines, 80% branches) falls short. Only the
@@ -523,7 +552,7 @@ jobs:
     name: schema-migration-drift
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
     # is a job that can be cancelled before it starts: twice on 2026-10-05 it waited 15
@@ -531,8 +560,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     services:
       postgres:
@@ -580,7 +609,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
     # is a job that can be cancelled before it starts: twice on 2026-10-05 it waited 15
@@ -588,8 +617,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.service != 'false' }}
     services:
       postgres:
@@ -650,7 +679,7 @@ jobs:
     name: poolmaster-unit-tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
     # is a job that can be cancelled before it starts: twice on 2026-10-05 it waited 15
@@ -658,8 +687,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.client != 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -821,7 +850,7 @@ jobs:
     name: poolmaster-build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
     # succeed is skipped by default unless its `if` uses a status function, and `changes`
     # is a job that can be cancelled before it starts: twice on 2026-10-05 it waited 15
@@ -829,8 +858,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -870,7 +899,7 @@ jobs:
     name: poolmaster-browser-e2e-local
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    needs: [all-contract-gates, changes]
+    needs: [contract-output, changes]
     # #300 — see docs/CI-AND-QUALITY-GATES.md. Gated on `code`, not `client`: it runs the whole stack, core-api included.
     # Skipped on a PR into a UI batch branch: the batch's landing PR into main runs it once.
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
@@ -880,8 +909,8 @@ jobs:
     # instantly. That skipped all eight gated jobs and, transitively, the whole deploy
     # chain -- the run reported failure having tested nothing and deployed nothing. A
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
-    # rather than skipping it (#778). `all-contract-gates` stays a real gate.
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    # rather than skipping it (#778). `contract-output` stays a real gate.
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' && needs.changes.outputs.batch != 'true' }}
     services:
       postgres:
@@ -1079,8 +1108,8 @@ jobs:
   # an unfinished `changes` runs it rather than skipping it.
   season-rows:
     name: season
-    needs: [all-contract-gates, changes]
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    needs: [contract-output, changes]
+    if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.season != 'false' && needs.changes.outputs.batch != 'true' }}
     permissions:
       contents: read
@@ -1981,6 +2010,7 @@ jobs:
     timeout-minutes: 10
     needs:
       - changes
+      - contract-output
       - all-contract-gates
       - service-lint-typecheck
       - service-unit-tests
@@ -2011,5 +2041,5 @@ jobs:
         run: |
           node scripts/ci-failure-report.mjs \
             --title "CI is failing on main" \
-            --jobs "changes,all-contract-gates,service-lint-typecheck,service-unit-tests,service-integration-tests (1/6),service-integration-tests (2/6),service-integration-tests (3/6),service-integration-tests (4/6),service-integration-tests (5/6),service-integration-tests (6/6),service-integration-tests,service-functional-api-tests (1/3),service-functional-api-tests (2/3),service-functional-api-tests (3/3),service-functional-api-tests,service-build,service-image-smoke,service-mock-provider-build,poolmaster-unit-tests,poolmaster-build,poolmaster-browser-e2e-local" \
+            --jobs "changes,contract-output,all-contract-gates,service-lint-typecheck,service-unit-tests,service-integration-tests (1/6),service-integration-tests (2/6),service-integration-tests (3/6),service-integration-tests (4/6),service-integration-tests (5/6),service-integration-tests (6/6),service-integration-tests,service-functional-api-tests (1/3),service-functional-api-tests (2/3),service-functional-api-tests (3/3),service-functional-api-tests,service-build,service-image-smoke,service-mock-provider-build,poolmaster-unit-tests,poolmaster-build,poolmaster-browser-e2e-local" \
             --managed-note "This issue is managed by the \`main-ci-health-issue\` CI job: it is commented on, with log excerpts, for every further failed build on main and closed automatically by the next green one."
