@@ -59,10 +59,11 @@ import {
   AdminOverrideLockScope,
   type HandFactSource,
   ContestStatus,
+  isInField,
 } from '@poolmaster/shared/domain';
 import type { EventDerivations } from './event-derivations';
 import { DomainEventType } from '../domain-events';
-import { SportEventError } from './errors';
+import { notInFieldError, SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
@@ -338,6 +339,12 @@ export class SportEventParticipantService implements EventFieldReads {
     const changed = [...changedOf.values()].flat();
     // Every value is checked before anything is written: the save stands or falls whole.
     const valuationChanges = valued === null ? [] : await this.valuationChanges(valued, updates);
+    // A row out of the field keeps the tier and price it held when it left; it is placed by no one (#3708).
+    const placedOut = [...new Set(valuationChanges.map((change) => change.rowId))].filter((rowId) => {
+      const entry = entryById.get(rowId);
+      return entry !== undefined && !isInField(entry);
+    });
+    if (placedOut.length > 0) throw notInFieldError(sportEventId, placedOut);
     const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, [...changed.map((entry) => FIELD_ROW_NUMBER_FACTS[entry.column]), ...valuationChanges.map((change) => change.fact)], admin);
     const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
     const enteredValuations = source?.kind === 'ADMIN' ? await this.decideValuationEntries(valuationChanges) : [];
