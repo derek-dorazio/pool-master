@@ -154,7 +154,7 @@ export async function writeGameScores(
   games: readonly GameScoreUpdate[],
 ): Promise<LiveScorePersistenceResult> {
   const first = await writeGameScoresOnce(deps, event, games);
-  const passes: LiveScorePersistenceResult[] = [first.result];
+  const passes: PassResult[] = [first.result];
   let { unplaced, resultsRecorded } = first;
   let left = games;
   // A result that fills a later match's side lets a game of the batch that no match could hold be
@@ -170,8 +170,11 @@ export async function writeGameScores(
   return passes.length === 1 ? first.result : mergedPasses(games.length, passes);
 }
 
+/** A pass's write: every list it can answer is stated, so passes merge without a missing list. */
+type PassResult = LiveScorePersistenceResult & Required<Pick<LiveScorePersistenceResult, 'gameFindings' | 'resolvedGameFindings' | 'overrideFlags' | 'closedOverrideIds'>>;
+
 /** One batch written in passes, said as one write: its rows, findings and changes each pass's together. */
-function mergedPasses(updatesReturned: number, passes: readonly LiveScorePersistenceResult[]): LiveScorePersistenceResult {
+function mergedPasses(updatesReturned: number, passes: readonly PassResult[]): LiveScorePersistenceResult {
   const updatesPersisted = passes.reduce((total, pass) => total + pass.updatesPersisted, 0);
   return {
     updatesReturned,
@@ -179,10 +182,10 @@ function mergedPasses(updatesReturned: number, passes: readonly LiveScorePersist
     updatesSkipped: updatesReturned - updatesPersisted,
     writeDiagnostics: mergeSyncWriteDiagnostics(passes.map((pass) => pass.writeDiagnostics)),
     changed: passes.flatMap((pass) => pass.changed),
-    gameFindings: passes.flatMap((pass) => pass.gameFindings ?? []),
-    resolvedGameFindings: passes.flatMap((pass) => pass.resolvedGameFindings ?? []),
-    overrideFlags: passes.flatMap((pass) => pass.overrideFlags ?? []),
-    closedOverrideIds: passes.flatMap((pass) => pass.closedOverrideIds ?? []),
+    gameFindings: passes.flatMap((pass) => pass.gameFindings),
+    resolvedGameFindings: passes.flatMap((pass) => pass.resolvedGameFindings),
+    overrideFlags: passes.flatMap((pass) => pass.overrideFlags),
+    closedOverrideIds: passes.flatMap((pass) => pass.closedOverrideIds),
   };
 }
 
@@ -191,7 +194,7 @@ async function writeGameScoresOnce(
   deps: GameScoreWriterDeps,
   event: LiveScoreTargetEvent,
   games: readonly GameScoreUpdate[],
-): Promise<{ result: LiveScorePersistenceResult; unplaced: readonly GameScoreUpdate[]; resultsRecorded: boolean }> {
+): Promise<{ result: PassResult; unplaced: readonly GameScoreUpdate[]; resultsRecorded: boolean }> {
   const sportEventId = event.id;
   const providerCode = deps.providerCode;
   // The standing overrides of the event's side scores and periods (#3281, #3284), read first, under
