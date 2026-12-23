@@ -74,6 +74,19 @@ describe('playedThrough restates a game\'s start as just past', () => {
     expect(slotStartsOf(played, next)).toEqual(slotStartsOf(golf, next));
   });
 
+  it('states a restated start to the time, as a feed reports a start that has happened, though the committed start was the day alone (#3290)', () => {
+    const golf = readDocumentSet(join(SETS, 'golf-2026', 'pga'));
+    const first = 'pga-tour-2026-biltmore-championship-asheville'; // stated 2026-09-17, the day alone
+    const precisionsOf = (set: typeof golf) => set.documents.flatMap(({ document }) => {
+      if (document.kind === 'EVENTS') return document.events.filter((event) => event.externalId === first).flatMap((event) => event.providerSlots.map((slot) => slot.startsAtPrecision));
+      if (document.kind === 'FIELD' && document.eventReadId === first) return document.event.providerSlots.map((slot) => slot.startsAtPrecision);
+      return [];
+    });
+    expect(precisionsOf(golf)).toContain('DATE');
+    const played = playedThrough(golf, { through: '2026-09-18T00:00:00.000Z', offset, startedAt });
+    expect(new Set(precisionsOf(played))).toEqual(new Set(['DATE_TIME']));
+  });
+
   it('moves the start of a race session reported by the moment, in its SCORES document, and leaves a later race\'s session alone', () => {
     const f1 = readDocumentSet(join(SETS, 'auto-racing-2026', 'f1'));
     const sessionStartsOf = (set: typeof f1, eventId: string) => set.documents.flatMap(({ document }) => (

@@ -22,8 +22,8 @@
  * and that match's Game of the game's number (`GameScoreUpdate.gameNumber`, 1 for a single game),
  * created when the match has none yet. In a single-game round two teams meet once in a week or a
  * playoff, and in a best-of series once a playoff. A game two matches would fit, or a Game two
- * games would, is left for a later sync, never guessed at. A match whose side a result fills is
- * placed on the next sync. Two changes the provider makes to its own ids raise a finding:
+ * games would, is left for a later sync, never guessed at. A match whose side a result of the
+ * batch fills takes its game in the same batch, written again for the games left (#3290). Two changes the provider makes to its own ids raise a finding:
  * - A re-issued id (#2007): the Game the new id is placed at is mapped to another id the batch no
  *   longer carries. The mapping moves to the new id (GAME_ID_REISSUED).
  * - A moved game (#2007): the id is mapped to a Game of another event, a game the provider moved
@@ -94,7 +94,7 @@ import { SportEventError } from '../../events/errors';
 import { combineJobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult } from '../../ingestion/core/score-publisher';
-import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
+import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
@@ -153,6 +153,48 @@ export async function writeGameScores(
   event: LiveScoreTargetEvent,
   games: readonly GameScoreUpdate[],
 ): Promise<LiveScorePersistenceResult> {
+  const first = await writeGameScoresOnce(deps, event, games);
+  const passes: PassResult[] = [first.result];
+  let { unplaced, resultsRecorded } = first;
+  let left = games;
+  // A result that fills a later match's side lets a game of the batch that no match could hold be
+  // placed (#3290): the batch is written again for those games alone, against the bracket the
+  // results left, so a feed that states a round's last final and the next round's first game in one
+  // batch places both. Each pass places at least one game or stops, so it ends.
+  while (resultsRecorded && unplaced.length > 0 && unplaced.length < left.length) {
+    left = unplaced;
+    const pass = await writeGameScoresOnce(deps, event, left);
+    passes.push(pass.result);
+    ({ unplaced, resultsRecorded } = pass);
+  }
+  return passes.length === 1 ? first.result : mergedPasses(games.length, passes);
+}
+
+/** A pass's write: every list it can answer is stated, so passes merge without a missing list. */
+type PassResult = LiveScorePersistenceResult & Required<Pick<LiveScorePersistenceResult, 'gameFindings' | 'resolvedGameFindings' | 'overrideFlags' | 'closedOverrideIds'>>;
+
+/** One batch written in passes, said as one write: its rows, findings and changes each pass's together. */
+function mergedPasses(updatesReturned: number, passes: readonly PassResult[]): LiveScorePersistenceResult {
+  const updatesPersisted = passes.reduce((total, pass) => total + pass.updatesPersisted, 0);
+  return {
+    updatesReturned,
+    updatesPersisted,
+    updatesSkipped: updatesReturned - updatesPersisted,
+    writeDiagnostics: mergeSyncWriteDiagnostics(passes.map((pass) => pass.writeDiagnostics)),
+    changed: passes.flatMap((pass) => pass.changed),
+    gameFindings: passes.flatMap((pass) => pass.gameFindings),
+    resolvedGameFindings: passes.flatMap((pass) => pass.resolvedGameFindings),
+    overrideFlags: passes.flatMap((pass) => pass.overrideFlags),
+    closedOverrideIds: passes.flatMap((pass) => pass.closedOverrideIds),
+  };
+}
+
+/** One pass of a batch: what it wrote, the games no match could hold, and whether it recorded a result. */
+async function writeGameScoresOnce(
+  deps: GameScoreWriterDeps,
+  event: LiveScoreTargetEvent,
+  games: readonly GameScoreUpdate[],
+): Promise<{ result: PassResult; unplaced: readonly GameScoreUpdate[]; resultsRecorded: boolean }> {
   const sportEventId = event.id;
   const providerCode = deps.providerCode;
   // The standing overrides of the event's side scores and periods (#3281, #3284), read first, under
@@ -359,7 +401,15 @@ export async function writeGameScores(
   statusChanged.queued();
 
   const persisted = rows.filter((row) => row.disposition === 'UPDATED').length;
-  return {
+  // A game no stored match held: unmapped and placed nowhere. An ambiguous one waits for a later
+  // sync or an admin, and one past its series' length is the series' to report.
+  const placedIds = new Set([
+    ...placement.placed.map(({ feed }) => feed.providerGameId),
+    ...placement.ambiguous.map((game) => game.providerGameId),
+    ...[...placement.overLength.values()].flat().map((game) => game.providerGameId),
+  ]);
+  const unplaced = unmapped.filter((game) => !placedIds.has(game.providerGameId));
+  return { unplaced, resultsRecorded, result: {
     updatesReturned: games.length,
     updatesPersisted: persisted,
     // What the batch changed in each event it reached, as the domain events above name it: the
@@ -392,7 +442,7 @@ export async function writeGameScores(
     resolvedGameFindings: periods.agree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
     overrideFlags: [...periods.overrideFlags, ...sideScoreOverrides.flags, ...finalOverrides.flags, ...statuses.flags],
     closedOverrideIds: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...finalOverrides.effects, ...statuses.effects].flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
-  };
+  } };
 }
 
 /**
