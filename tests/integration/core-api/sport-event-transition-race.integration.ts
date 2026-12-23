@@ -1,6 +1,6 @@
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
@@ -30,9 +30,9 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 /**
- * A lifecycle service over the real event and job tables. What is counted is the jobs the winning
- * status change writes with it: the rebuild of the event's boards (#1466). Its contests settle by
- * their slots (18.A), so the event's own completion settles nothing.
+ * A lifecycle service over the real event and job tables. What is counted is what the winning
+ * status change writes with it: one move of the event's results version (#3113). Its contests
+ * settle by their slots (18.A), so the event's own completion settles nothing.
  */
 function lifecycleCountingSettlements() {
   const settlement: FinishedSportEventSettlement = {
@@ -55,11 +55,13 @@ function lifecycleCountingSettlements() {
     () => new Date(),
     fakeLogger(),
   );
-  const completionJobs = async () => (await getPrisma().backgroundJob.findMany({
-    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS },
-    select: { payload: true },
-  })).map(({ payload }) => (payload as { id: string }).id);
-  return { service, completionJobs };
+  // The winning status change moves the event's results version, which the boards read (#3113,
+  // #3114); a second winner would move it twice.
+  const completions = async (sportEventId: string) => (await getPrisma().sportEvent.findUniqueOrThrow({
+    where: { id: sportEventId },
+    select: { resultsVersion: true },
+  })).resultsVersion;
+  return { service, completions };
 }
 
 async function createInProgressEvent() {
@@ -74,9 +76,10 @@ async function createInProgressEvent() {
 }
 
 describe('a sport event status change made by two callers at once', () => {
-  it('writes the completion\'s jobs once when two callers complete the event at the same moment', async () => {
+  it('moves the event\'s results version once when two callers complete the event at the same moment', async () => {
     const event = await createInProgressEvent();
-    const { service, completionJobs } = lifecycleCountingSettlements();
+    const { service, completions } = lifecycleCountingSettlements();
+    const before = await completions(event.id);
     const complete = () => viaJobHandler(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
@@ -85,13 +88,14 @@ describe('a sport event status change made by two callers at once', () => {
 
     await Promise.all([complete(), complete()]);
 
-    await expect(completionJobs()).resolves.toEqual([event.id]);
+    await expect(completions(event.id)).resolves.toBe(before + 1);
     expect((await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id } })).status).toBe('COMPLETED');
   });
 
-  it('writes no second set of the completion\'s jobs when the scheduler completes the event after an admin already has', async () => {
+  it('moves the event\'s results version no second time when the scheduler completes the event after an admin already has', async () => {
     const event = await createInProgressEvent();
-    const { service, completionJobs } = lifecycleCountingSettlements();
+    const { service, completions } = lifecycleCountingSettlements();
+    const before = await completions(event.id);
     await asRootAdminRequest(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
@@ -106,6 +110,6 @@ describe('a sport event status change made by two callers at once', () => {
       fromStatus: SportEventStatus.IN_PROGRESS,
     }));
 
-    await expect(completionJobs()).resolves.toEqual([event.id]);
+    await expect(completions(event.id)).resolves.toBe(before + 1);
   });
 });

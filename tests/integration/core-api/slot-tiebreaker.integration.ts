@@ -115,7 +115,7 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId: event.id }, select: { type: true } });
     // A changed tiebreaker is a results change: its event's live contests hear their standings (#2849).
-    expect(jobs.map((job) => job.type).sort()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(jobs.map((job) => job.type)).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('moves the event\'s results version once with the rule\'s chosen game, and not when the rule runs again and its game is already chosen (#3113)', async () => {
@@ -160,7 +160,9 @@ describe('SlotTiebreakerService.refresh', () => {
     const one = await week();
     const two = await week();
 
-    expect(await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id])).toEqual({ changedCount: 2, replacedCount: 0, changedEventIds: [one.event.id, two.event.id] });
+    // The changed events come back in no set order: they are a set.
+    const changed = await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id]);
+    expect({ ...changed, changedEventIds: [...changed.changedEventIds].sort() }).toEqual({ changedCount: 2, replacedCount: 0, changedEventIds: [one.event.id, two.event.id].sort() });
 
     expect(await storedTiebreaker(one.slot.id)).toBe(one.gameOf(2));
     expect(await storedTiebreaker(two.slot.id)).toBe(two.gameOf(2));

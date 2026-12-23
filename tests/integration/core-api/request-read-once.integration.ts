@@ -80,9 +80,9 @@ const TIER_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // A result clears the Game's shoot-out scores before it writes its own (#2046).
   ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-  // The result's jobs with it; then, in the derivation, the tiebreaker games' write, the moved
-  // slot's follow-ups and the event's.
-  ['INSERT background_jobs', 4],
+  // The result's jobs with it; then, in the derivation, the tiebreaker games' write and the moved
+  // slot's follow-ups. Boards read the event's results version, so no rebuild is written (#3114).
+  ['INSERT background_jobs', 3],
   ['INSERT sport_event_participant_standings', 1],
   // No contest is read: the contests past cutoff go live in the job the result queues (#2914).
   ['SELECT sport_event_participant_standings', 1],
@@ -152,8 +152,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
  * however many contests the event holds.
  */
 const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
-  // The slot's follow-ups, written with it, then the event's, written with its status.
-  ['INSERT background_jobs', 2],
+  // The slot's follow-ups, written with it. Boards read the event's results version, so the
+  // status writes no rebuild of its own (#3114).
+  ['INSERT background_jobs', 1],
   // The answer's consequence (#3300): the contests the slot settles and those that finish with it,
   // and the leagues of each, four bounded counts whatever the slot covers.
   ['SELECT contests', 2],
@@ -614,7 +615,6 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
-      { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       // A decided game moves its Match, and the request's derivation completes its slot (#2013,
       // #3111), which settles its contests in a job of its own (18.A); no slot refresh waits.
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, settleAt: expect.any(String) } },
@@ -717,9 +717,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     expect(seasonCompetition).toEqual({ status: 'COMPLETED', seasonPhase: { status: 'COMPLETED' } });
     expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
-      // Ordered as the job types are declared: the event's, then the slot's, which is settled
-      // (18.A). Its contests went live at their lock, never at a status (#3078).
-      { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
+      // Ordered as the job types are declared: the slot's, which is settled (18.A). Its contests went live at their lock, never at a status (#3078).
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
       // The completed slot settles its contests in a job of its own (18.A).
@@ -733,15 +731,11 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
-    // The settle job's contest wrote its final results email job, which queued the email, and the
-    // settlement's frozen week asked for one more rebuild of the event's boards after the status
-    // change's own, and its completion the rebuild of its own boards. No event closes a
-    // championship year (#2666).
+    // The settle job's contest wrote its final results email job, which queued the email. Boards
+    // read their inputs' versions, so neither the status nor the settlement writes a rebuild
+    // (#3114). No event closes a championship year (#2666).
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, status: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       { type: 'CONTEST_SETTLED_EMAILS', status: 'SUCCEEDED' },
-      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
-      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
