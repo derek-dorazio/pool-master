@@ -272,7 +272,8 @@ jobs:
     runs-on: ubuntu-latest
     # It reads only its needs' results.
     permissions: {}
-    timeout-minutes: 5
+    # The ten-minute floor every job's limit keeps (docs/CI-AND-QUALITY-GATES.md); it takes seconds.
+    timeout-minutes: 10
     needs: [all-contract-gates, changes, service-lint, service-typecheck]
     if: ${{ always() && needs.all-contract-gates.result == 'success'
         && needs.changes.outputs.code != 'false' }}
