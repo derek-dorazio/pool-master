@@ -125,7 +125,7 @@ import {
 } from './leaderboard-snapshots';
 import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
-import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
+import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
@@ -1563,6 +1563,8 @@ export class ContestService {
     const leaderboard: PickEmLeaderboardModel = {
       contestId,
       currentWeekId: currentWeek?.weekId ?? null,
+      // Live while its standings are scored live: started and not yet settled.
+      currentWeekLive: boardCurrentWeekLive(currentWeek, (week) => week.settled),
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       rankedTopN: scoring.rankedTopN,
@@ -1710,7 +1712,7 @@ export class ContestService {
       contestId,
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
-      currentWeekLive: currentWeek !== undefined && currentWeek.started && !decidedOf(currentWeek),
+      currentWeekLive: boardCurrentWeekLive(currentWeek, decidedOf),
       weeks: season.weeks.map((week, index) => ({
         contestSeasonSlotId: week.contestSeasonSlotId,
         sportEventId: week.event.id,

@@ -314,12 +314,13 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
       .toEqual(Array.from({ length: 5 }, () => [null, []]));
   });
 
-  it('opens on the latest week that has started, carrying each entry\'s picks on its games with how each stands', async () => {
+  it('opens on the latest week that has started, says it is live while it plays, and carries each entry\'s picks on its games with how each stands', async () => {
     const season = await midSeason();
 
     const leaderboard = (await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), season.contest.id, season.liveWeek.event.id));
+    expect(leaderboard.currentWeekLive).toBe(true);
     const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
     expect(row.currentWeekPicks).toEqual(season.liveWeek.games.map((game, index) => ({
       sportEventRoundMatchId: game.id,

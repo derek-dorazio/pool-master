@@ -166,7 +166,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
     >
       <SeasonWeeksGrid
         board={{ contestId, leagueCode, leagueId: contest.leagueId, mySquadId }}
-        currentWeek={{ id: board.currentWeekId, isLive: Boolean(currentWeek?.started && !currentWeek.settled) }}
+        currentWeek={{ id: board.currentWeekId, isLive: board.currentWeekLive }}
         data={board.entries}
         details={currentWeekId ? details : undefined}
         emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
