@@ -143,13 +143,15 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
 }
 
 /** The API's preview of a change, in one of its three states. */
-/** Where a standing override is, by its place's shown name: its event, its Season or its participant. */
+/** Where a standing override is, by its place's shown name: its event, its Season, its Season slot or its participant. */
 function overridePlaceLabel(where: SyncProviderChangeDto['overrides'][number]['where']): string {
   switch (where.subject) {
     case AdminOverrideSubject.SEASON:
       return where.sportLeagueSeason.name;
     case AdminOverrideSubject.PARTICIPANT:
       return where.participant.name;
+    case AdminOverrideSubject.SEASON_SLOT:
+      return `${where.sportLeagueSeason.name}, ${where.seasonSlot.name ?? enumLabel('SlotKind', where.seasonSlot.slotKind)}${where.seasonSlot.weekNumber === null ? '' : ` ${String(where.seasonSlot.weekNumber)}`}`;
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
     case AdminOverrideSubject.FIELD_ROW:

@@ -13,7 +13,7 @@
  * browser's region by the same function the API uses (`englishLocaleFor`). Components read them with
  * `useDisplayPreferences`.
  */
-import { englishLocaleFor, TimeFormat } from "@poolmaster/contract";
+import { englishLocaleFor, StartPrecision, TimeFormat } from "@poolmaster/contract";
 import type { UserDto } from "@/lib/api";
 
 export type DisplayPreferences = {
@@ -108,6 +108,19 @@ export function toDateTimeLocalValue(value: Date | string | null | undefined, ti
   }
   const wall = wallClockParts(date, timeZone);
   return `${wall.year}-${wall.month}-${wall.day}T${wall.hour}:${wall.minute}`;
+}
+
+/**
+ * A fed start as a `datetime-local` input starts out for entering its time: a timed start at its
+ * wall clock in the member's zone; a day-only start (held at 00:00 UTC of its day) on that day
+ * itself at 00:00, never the evening before, which is where its instant falls west of UTC.
+ */
+export function startToDateTimeLocalValue(at: Date | string | null | undefined, precision: StartPrecision | null, timeZone: string) {
+  const date = normalizeDate(at);
+  if (!date) {
+    return "";
+  }
+  return precision === StartPrecision.DATE ? `${date.toISOString().slice(0, 10)}T00:00` : toDateTimeLocalValue(date, timeZone);
 }
 
 /**
