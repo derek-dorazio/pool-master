@@ -2122,8 +2122,9 @@ export const StartWatchHorizonOrder = explicitOrder<StartWatchHorizon>({
  * SYNC_SCORES: submitEventSync (SCORES) on the row's event. SYNC_SCHEDULE: syncLeagueEvents on the
  * row's sport league. SET_SLOT_WINDOW: setSeasonSlotWindow on a slot dated by window.
  * CONFIRM_SLOT_GAMES: setSeasonSlotGames (a slot started with no Game placed). WAIVE_FINDING:
- * changeProviderSyncFindingStatus (WAIVE) on the row's open start finding. OPEN_EVENT: the event's
- * admin page.
+ * changeProviderSyncFindingStatus (WAIVE) on the row's open start finding. ADJUST_LOCK: setSeasonSlotLock
+ * or setGameLock (#3080), offered while the row's lock has not passed on a slot or Game that takes
+ * one. OPEN_EVENT: the event's admin page.
  */
 export const StartWatchAction = {
   SYNC_SCORES: 'SYNC_SCORES',
@@ -2131,6 +2132,7 @@ export const StartWatchAction = {
   ENTER_KICKOFF: 'ENTER_KICKOFF',
   SET_SLOT_WINDOW: 'SET_SLOT_WINDOW',
   CONFIRM_SLOT_GAMES: 'CONFIRM_SLOT_GAMES',
+  ADJUST_LOCK: 'ADJUST_LOCK',
   WAIVE_FINDING: 'WAIVE_FINDING',
   OPEN_EVENT: 'OPEN_EVENT',
 } as const;
@@ -2142,8 +2144,9 @@ export const StartWatchActionOrder = explicitOrder<StartWatchAction>({
   [StartWatchAction.ENTER_KICKOFF]: 2,
   [StartWatchAction.SET_SLOT_WINDOW]: 3,
   [StartWatchAction.CONFIRM_SLOT_GAMES]: 4,
-  [StartWatchAction.WAIVE_FINDING]: 5,
-  [StartWatchAction.OPEN_EVENT]: 6,
+  [StartWatchAction.ADJUST_LOCK]: 5,
+  [StartWatchAction.WAIVE_FINDING]: 6,
+  [StartWatchAction.OPEN_EVENT]: 7,
 });
 
 /** What an admin can do with a sync finding (#1999); the API says which each finding offers. */

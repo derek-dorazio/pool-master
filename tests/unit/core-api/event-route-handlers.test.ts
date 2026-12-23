@@ -236,6 +236,7 @@ function fakes() {
     slotResettles,
     slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
     slotWindows,
+    lockTimes: { adminLockOptions: notCalledHere, setAdminLock: notCalledHere, clearAdminLock: notCalledHere },
     jobs,
   });
   return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, jobs, handlers, resettleJob };

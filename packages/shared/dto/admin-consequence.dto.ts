@@ -6,8 +6,9 @@
  * counts only: the web words the sentence.
  */
 import { z } from 'zod';
-import { SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
+import { LockSource, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
+import { LOCK_ADJUST_REFUSALS, LOCK_CLEAR_REFUSALS, LOCK_SET_REFUSALS } from '../domain/lock-time';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 const ConsequenceContestReachDtoSchema = z.object({
@@ -138,6 +139,44 @@ const SetFieldRowStatusResponseSchema = z.object({
 export type SetFieldRowStatusResponse = z.infer<typeof SetFieldRowStatusResponseSchema>;
 
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
+/** A root admin's lock move (#3080): set by hand, or a hand-set lock cleared. */
+
+const AdminLockConsequenceDtoSchema = z.object({
+  toldOfMove: ConsequenceContestReachDtoSchema.describe('The open and live contests whose entries or picks close at another time with the move, each emailed that entries now close at the new time (the lock-moved notice), and their leagues; zero when no contest\'s close moves. Counted by the notice\'s own rule.'),
+}).describe('What a root admin\'s lock move does (#3080): every lock the rule moves with it (a Game\'s lock moves its slot\'s) closes contests at another time. A lock moved by hand can be moved again, or cleared, until it passes.');
+export type AdminLockConsequenceDto = z.infer<typeof AdminLockConsequenceDtoSchema>;
+
+const LockDtoSchema = z.object({
+  locksAt: z.iso.datetime().nullable().describe('When entries and picks on it close (Poolmaster\'s own time, apart from the feed\'s start); null while it has none yet.'),
+  lockSource: z.enum(LockSource).nullable().describe('Where `locksAt` came from: its window, its fed start (a day only, or with its time), or a root admin (ADMIN). Null exactly when `locksAt` is.'),
+}).describe('A Season slot\'s or Game\'s lock.');
+
+const SetLockRequestSchema = z.object({
+  locksAt: z.iso.datetime().describe('When entries or picks on it close, set by hand: still ahead (422 LOCK_NOT_AHEAD), and no later than the lock its fed start gives (422 LOCK_AFTER_START).'),
+}).describe('A root admin\'s lock on a Season slot or Game (#3080, epic #3074), for a week its league\'s lock profile does not fit.');
+export type SetLockRequest = z.infer<typeof SetLockRequestSchema>;
+
+const AdminLockOptionsResponseSchema = z.object({
+  lock: LockDtoSchema,
+  adjustRefusal: z.enum(LOCK_ADJUST_REFUSALS).nullable().describe('Why its lock cannot be set by hand now (LOCK_NOT_TAKEN: a cancelled slot, or a Game cancelled or moved; LOCK_PASSED), or null when it can.'),
+  set: z.object({
+    locksAt: z.iso.datetime().describe('The time asked about (`locksAt`).'),
+    refusal: z.enum(LOCK_SET_REFUSALS).nullable().describe('Why it cannot be set to that time, the code the set would refuse with; null when it can.'),
+    consequence: AdminLockConsequenceDtoSchema.nullable().describe('What setting it there does; null exactly when `refusal` is set.'),
+  }).nullable().describe('Setting the lock to the time asked about; null when no time was asked about.'),
+  clear: z.object({
+    refusal: z.enum(LOCK_CLEAR_REFUSALS).nullable().describe('Why its hand-set lock cannot be cleared, the code the clear would refuse with (LOCK_NOT_SET_BY_ADMIN when it was not set by hand; LOCK_NOT_COMPUTED when nothing gives a lock to return to); null when it can.'),
+    consequence: AdminLockConsequenceDtoSchema.nullable().describe('What clearing it does; null exactly when `refusal` is set.'),
+  }).describe('Clearing the hand-set lock, back to the one its start, its Games or its window give.'),
+}).describe('What a root admin may do with a Season slot\'s or Game\'s lock now (#3080), and what each would do, by the same rules the set and the clear take.');
+export type AdminLockOptionsResponse = z.infer<typeof AdminLockOptionsResponseSchema>;
+
+const LockMoveResponseSchema = z.object({
+  sportEventId: z.uuid().describe('The event, to read its locks again through Upcoming starts or the event.'),
+  consequence: AdminLockConsequenceDtoSchema,
+}).describe('What a root admin\'s lock move did (#3080).');
+export type LockMoveResponse = z.infer<typeof LockMoveResponseSchema>;
+
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
 registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);
@@ -150,3 +189,8 @@ registerSchema('ReleaseEventResponse', ReleaseEventResponseSchema);
 registerSchema('FieldRowStatusConsequenceDto', FieldRowStatusConsequenceDtoSchema);
 registerSchema('FieldRowStatusMovesResponse', FieldRowStatusMovesResponseSchema);
 registerSchema('SetFieldRowStatusResponse', SetFieldRowStatusResponseSchema);
+registerSchema('AdminLockConsequenceDto', AdminLockConsequenceDtoSchema);
+registerSchema('LockDto', LockDtoSchema);
+registerSchema('SetLockRequest', SetLockRequestSchema);
+registerSchema('AdminLockOptionsResponse', AdminLockOptionsResponseSchema);
+registerSchema('LockMoveResponse', LockMoveResponseSchema);

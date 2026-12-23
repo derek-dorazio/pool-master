@@ -7,11 +7,15 @@ import { expect } from '@jest/globals';
 import type { EventLockGame, EventLockSlot, EventLocks, LockWrites } from '@poolmaster/shared/db';
 import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
-import { DomainEventType, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
+import { DomainEventType, type ContestLocksMoved, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 
 /** The follow-up job the fake domain events give for CONTEST_LOCKS_MOVED, written with the locks. */
 const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: TEST_JOB_START };
+
+/** Who the fake notice says a root admin's lock move would tell. */
+const TOLD = { contests: 2, leagues: 1 };
+const ACTOR = { userId: 'admin-1' };
 
 const at = (iso: string) => new Date(iso);
 const timed = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.START_TIME });
@@ -31,6 +35,7 @@ function slot(overrides: Partial<EventLockSlot> = {}): EventLockSlot {
 
 function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
   const written: LockWrites[] = [];
+  const steps: string[] = [];
   const event: EventLocks | null = slots === null ? null : {
     sportEventId: 'event-week-5',
     timeZone: 'America/New_York',
@@ -38,15 +43,23 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
     slots,
   };
   const said: DomainEvent[] = [];
+  const told: ContestLocksMoved[] = [];
+  const logged: object[] = [];
   const service = new LockTimeService({
+    locks: {
+      lock: async (scope) => { steps.push(`lock ${scope.kind}`); },
+      lockEach: async (kind, ids) => { steps.push(`lock each ${kind} ${ids.join(',')}`); },
+    },
     seasons: {
-      findEventLocks: async (sportEventIds) => (event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId }))),
-      writeLocks: async (writes) => { written.push(writes); },
+      findEventLocks: async (sportEventIds) => { steps.push('read'); return event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId })); },
+      writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
     },
     domainEvents: { collectAll: async (domainEvents) => { said.push(...domainEvents); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
+    toldOfLockMove: { lockMovedReach: async (moved) => { told.push(moved); return TOLD; } },
+    logger: { info: (fields: object) => { logged.push(fields); } },
     now: () => now,
   });
-  return { service, written, said };
+  return { service, written, said, steps, told, logged };
 }
 
 describe('LockTimeService.refreshEventLocks', () => {
@@ -58,8 +71,8 @@ describe('LockTimeService.refreshEventLocks', () => {
 
     await expect(service.refreshEventLocks(['event-week-5'])).resolves.toEqual({ changedCount: 3 });
     expect(written).toEqual([{
-      games: [{ gameId: 'game-thu', ...timed('2027-10-08T00:10:00Z') }, { gameId: 'game-sun', ...timed('2027-10-10T16:55:00Z') }],
-      slots: [{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z') }],
+      games: [{ gameId: 'game-thu', ...timed('2027-10-08T00:10:00Z')}, { gameId: 'game-sun', ...timed('2027-10-10T16:55:00Z')}],
+      slots: [{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z')}],
       now: BEFORE_ALL,
       jobs: [MOVED_JOB],
     }]);
@@ -128,8 +141,8 @@ describe('LockTimeService.refreshEventLocks', () => {
     })]);
 
     await service.refreshEventLocks(['event-week-5']);
-    expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-07T00:10:00Z') }]);
-    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-07T00:10:00Z') }]);
+    expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-07T00:10:00Z')}]);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-07T00:10:00Z')}]);
   });
 
   it('leaves cancelled and moved Games out: they take no lock and do not set their slot\'s', async () => {
@@ -143,7 +156,7 @@ describe('LockTimeService.refreshEventLocks', () => {
 
     await service.refreshEventLocks(['event-week-5']);
     expect(written[0]?.games.map((written) => written.gameId)).toEqual(['game-sun']);
-    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-10T16:55:00Z') }]);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-10T16:55:00Z')}]);
   });
 
   it('locks a slot with no Game kickoff before its posted start, and one with neither at its window\'s fallback time', async () => {
@@ -154,8 +167,8 @@ describe('LockTimeService.refreshEventLocks', () => {
 
     await service.refreshEventLocks(['event-bowls']);
     expect(written[0]?.slots).toEqual([
-      { seasonSlotId: 'dated-by-sync', ...timed('2027-10-08T00:10:00Z') },
-      { seasonSlotId: 'bowl-window', locksAt: at('2027-12-19T17:00:00Z'), lockSource: LockSource.WINDOW },
+      { seasonSlotId: 'dated-by-sync', ...timed('2027-10-08T00:10:00Z')},
+      { seasonSlotId: 'bowl-window', locksAt: at('2027-12-19T17:00:00Z'), lockSource: LockSource.WINDOW},
     ]);
   });
 
@@ -164,7 +177,7 @@ describe('LockTimeService.refreshEventLocks', () => {
 
     await service.refreshEventLocks(['event-week-5']);
     // Noon in New York on 8 October (EDT), as a Game fed a day only locks.
-    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE }]);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE}]);
   });
 
   it('locks a Game fed a day only at the profile\'s fallback time that day in the league\'s zone, not at midnight UTC, and its slot with it (#3068)', async () => {
@@ -173,8 +186,8 @@ describe('LockTimeService.refreshEventLocks', () => {
     await service.refreshEventLocks(['event-week-5']);
     // Noon in New York on 8 October (EDT), the profile's fallback time with no days before.
     const dateLock = { locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE };
-    expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...dateLock }]);
-    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...dateLock }]);
+    expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...dateLock}]);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...dateLock}]);
   });
 
   it('moves a day-only lock to the timed one once the feed sends the kickoff\'s time, and never back to a day-only lock after', async () => {
@@ -185,8 +198,17 @@ describe('LockTimeService.refreshEventLocks', () => {
     await timedNow.service.refreshEventLocks(['event-week-5']);
     await dayAgain.service.refreshEventLocks(['event-week-5']);
 
-    expect(timedNow.written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-08T23:10:00Z') }]);
+    expect(timedNow.written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-08T23:10:00Z')}]);
     expect(dayAgain.written[0]?.games).toEqual([]);
+  });
+
+  it('locks a slot whose earliest Game lock is a root admin\'s with that Game kickoff\'s source, not ADMIN, so a later Game move still moves the slot (#3080)', async () => {
+    const { service, written } = serviceOver([slot({
+      games: [game({ lock: { locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.ADMIN } }), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z'), lock: timed('2027-10-10T16:55:00Z') })],
+    })]);
+
+    await service.refreshEventLocks(['event-week-5']);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-07T23:00:00Z')}]);
   });
 
   it('gives a later round with no Game, start or window no lock yet', async () => {
@@ -220,7 +242,7 @@ describe('gameLockOf', () => {
 
     await service.refreshEventLocks(['event-week-5']);
 
-    expect(newGames.map((each) => ({ gameId: each.gameId, ...gameLockOf(each, rule, BEFORE_ALL) }))).toEqual(written[0]?.games);
+    expect(newGames.map((each) => ({ gameId: each.gameId, ...gameLockOf(each, rule, BEFORE_ALL)}))).toEqual(written[0]?.games);
   });
 
   it('gives no lock to a Game cancelled or moved, or to one with no kickoff', () => {
@@ -229,5 +251,170 @@ describe('gameLockOf', () => {
       gameLockOf(game({ moved: true }), rule, BEFORE_ALL),
       gameLockOf(game({ kickoff: null }), rule, BEFORE_ALL),
     ]).toEqual([null, null, null]);
+  });
+});
+
+describe('LockTimeService root admin lock moves (#3080)', () => {
+  const admin = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.ADMIN });
+  // Week 5 locks at Thursday 8:10 PM ET from its first Game; Thanksgiving's Wednesday game is not in the feed yet.
+  const week5 = () => [slot({
+    lock: timed('2027-10-08T00:10:00Z'),
+    games: [game({ lock: timed('2027-10-08T00:10:00Z') }), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z'), lock: timed('2027-10-10T16:55:00Z') })],
+  })];
+
+  it('sets a slot\'s lock earlier behind the event\'s row lock, says CONTEST_LOCKS_MOVED with the lock it replaced, answers who the email tells, and logs who moved it from what', async () => {
+    const { service, written, said, steps, told, logged } = serviceOver(week5());
+
+    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'), ACTOR)).resolves.toEqual({ toldOfMove: TOLD });
+
+    expect(steps).toEqual(['lock SPORT_EVENT', 'read', 'write']);
+    expect(written).toEqual([{ slots: [{ seasonSlotId: 'week-5', ...admin('2027-10-07T00:10:00Z') }], games: [], now: BEFORE_ALL, jobs: [MOVED_JOB] }]);
+    const moved = {
+      type: DomainEventType.CONTEST_LOCKS_MOVED,
+      sportEventId: 'event-week-5',
+      slotLocks: [{ seasonSlotId: 'week-5', locksAt: at('2027-10-07T00:10:00Z'), previousLocksAt: at('2027-10-08T00:10:00Z') }],
+      gameLocks: [],
+    };
+    // The consequence is read from the very moves the write says.
+    expect(said).toEqual([moved]);
+    expect(told).toEqual([moved]);
+    expect(logged).toContainEqual(expect.objectContaining({ action: 'events.lock.setByHand', seasonSlotId: 'week-5', userId: 'admin-1', previous: timed('2027-10-08T00:10:00Z'), lock: admin('2027-10-07T00:10:00Z') }));
+  });
+
+  it('sets a Game\'s lock earlier and moves its slot\'s with it, as a timed lock and not as ADMIN, so the slot keeps following its Games', async () => {
+    const { service, written } = serviceOver(week5());
+
+    await service.setAdminLock('event-week-5', { gameId: 'game-thu' }, at('2027-10-07T23:00:00Z'), ACTOR);
+
+    expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...admin('2027-10-07T23:00:00Z') }]);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-07T23:00:00Z') }]);
+  });
+
+  it('[late-data] moves a slot locked from a Game\'s admin lock back later when the admin clears the Game\'s lock', async () => {
+    const { service, written } = serviceOver([slot({
+      lock: timed('2027-10-07T23:00:00Z'),
+      games: [game({ lock: admin('2027-10-07T23:00:00Z') }), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z'), lock: timed('2027-10-10T16:55:00Z') })],
+    })]);
+
+    await service.clearAdminLock('event-week-5', { gameId: 'game-thu' }, ACTOR);
+
+    expect(written[0]?.games).toEqual([{ gameId: 'game-thu', ...timed('2027-10-08T00:10:00Z') }]);
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z') }]);
+  });
+
+  it('clears a slot\'s admin lock back to the lock its Games give', async () => {
+    const weekLocked = week5().map((each) => ({ ...each, lock: admin('2027-10-07T00:10:00Z') }));
+    const { service, written } = serviceOver(weekLocked);
+
+    await service.clearAdminLock('event-week-5', { seasonSlotId: 'week-5' }, ACTOR);
+
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-08T00:10:00Z') }]);
+  });
+
+  it('sets a slot dated only by its window later than its fallback, and a refresh after keeps it (a golf week whose fallback falls before its first tee time)', async () => {
+    const windowed = [slot({ seasonSlotId: 'masters', windowStartsAt: at('2028-04-06T04:00:00Z'), lock: { locksAt: at('2028-04-06T16:00:00Z'), lockSource: LockSource.WINDOW } })];
+    const set = serviceOver(windowed);
+    await set.service.setAdminLock('event-masters', { seasonSlotId: 'masters' }, at('2028-04-06T20:00:00Z'), ACTOR);
+    const refreshed = serviceOver([{ ...windowed[0], lock: admin('2028-04-06T20:00:00Z') }]);
+
+    await expect(refreshed.service.refreshEventLocks(['event-masters'])).resolves.toEqual({ changedCount: 0 });
+    expect(set.written[0]?.slots).toEqual([{ seasonSlotId: 'masters', ...admin('2028-04-06T20:00:00Z') }]);
+    expect(refreshed.written).toEqual([]);
+  });
+
+  it('[late-data] lets an earlier fed start win over an admin lock at the next refresh, telling members once', async () => {
+    const { service, written, said } = serviceOver([slot({
+      lock: admin('2027-10-07T23:00:00Z'),
+      // Thanksgiving's Wednesday game arrives in the feed, earlier than the hand-set lock.
+      games: [game({ gameId: 'game-wed', kickoff: kick('2027-10-07T20:00:00Z') }), game({ lock: timed('2027-10-08T00:10:00Z') })],
+    })]);
+
+    await service.refreshEventLocks(['event-week-5']);
+
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', ...timed('2027-10-07T19:55:00Z') }]);
+    expect(said).toHaveLength(1);
+  });
+
+  it('writes nothing and tells no one when the admin sets the lock the row already has', async () => {
+    const weekLocked = week5().map((each) => ({ ...each, lock: admin('2027-10-07T00:10:00Z') }));
+    const { service, written, told } = serviceOver(weekLocked);
+
+    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'), ACTOR)).resolves.toEqual({ toldOfMove: { contests: 0, leagues: 0 } });
+    expect(written).toEqual([]);
+    expect(told).toEqual([]);
+  });
+
+  it('refuses a lock that has passed with 409 LOCK_PASSED, and writes nothing', async () => {
+    const { service, written } = serviceOver(week5(), at('2027-10-08T00:11:00Z'));
+
+    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-08T00:30:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_PASSED', statusCode: 409 });
+    expect(written).toEqual([]);
+  });
+
+  it('refuses a time not ahead with 422 LOCK_NOT_AHEAD, and one after its start\'s lock with 422 LOCK_AFTER_START, since the start\'s earlier lock would win', async () => {
+    const { service, written } = serviceOver(week5(), at('2027-10-06T12:00:00Z'));
+
+    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-06T12:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_AHEAD', statusCode: 422 });
+    await expect(service.setAdminLock('event-week-5', { gameId: 'game-thu' }, at('2027-10-08T00:11:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_AFTER_START', statusCode: 422 });
+    expect(written).toEqual([]);
+  });
+
+  it('refuses a cancelled slot or Game with 409 LOCK_NOT_TAKEN, one the event does not play with 404, a clear of a lock not set by hand with 409 LOCK_NOT_SET_BY_ADMIN, and a clear with nothing to work a lock out from with 409 LOCK_NOT_COMPUTED', async () => {
+    const { service, written } = serviceOver([
+      slot({ seasonSlotId: 'cancelled', status: SeasonSlotStatus.CANCELLED }),
+      slot({ seasonSlotId: 'round-2', lock: admin('2027-10-20T00:00:00Z'), games: [game({ gameId: 'game-off', status: MatchStatus.CANCELLED })] }),
+      ...week5(),
+    ]);
+
+    await expect(service.setAdminLock('event-1', { seasonSlotId: 'cancelled' }, at('2027-10-07T00:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_TAKEN', statusCode: 409 });
+    await expect(service.setAdminLock('event-1', { gameId: 'game-off' }, at('2027-10-07T00:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_TAKEN', statusCode: 409 });
+    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'elsewhere' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(service.clearAdminLock('event-1', { gameId: 'elsewhere' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_GAME_NOT_FOUND', statusCode: 404 });
+    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'week-5' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_SET_BY_ADMIN', statusCode: 409 });
+    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'round-2' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_COMPUTED', statusCode: 409 });
+    expect(written).toEqual([]);
+  });
+
+  it('refuses an event that is gone with 404 EVENT_NOT_FOUND', async () => {
+    const { service } = serviceOver(null);
+
+    await expect(service.clearAdminLock('event-gone', { seasonSlotId: 'week-5' }, ACTOR)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('LockTimeService.adminLockOptions', () => {
+  const admin = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.ADMIN });
+  const week5 = () => [slot({ lock: timed('2027-10-08T00:10:00Z'), games: [game({ lock: timed('2027-10-08T00:10:00Z') })] })];
+
+  it('answers a set\'s refusal or consequence by the rule the action takes, without a row lock or a write', async () => {
+    const { service, written, steps } = serviceOver(week5());
+
+    const options = await service.adminLockOptions('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'));
+
+    expect(options).toEqual({
+      lock: timed('2027-10-08T00:10:00Z'),
+      adjustRefusal: null,
+      set: { locksAt: at('2027-10-07T00:10:00Z'), refusal: null, consequence: { toldOfMove: TOLD } },
+      clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN', consequence: null },
+    });
+    expect(steps).toEqual(['read']);
+    expect(written).toEqual([]);
+  });
+
+  it('answers a clear\'s consequence for a hand-set lock, and a set\'s refusal for a time after the start\'s lock', async () => {
+    const { service } = serviceOver(week5().map((each) => ({ ...each, lock: admin('2027-10-07T00:10:00Z') })));
+
+    const options = await service.adminLockOptions('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-08T01:00:00Z'));
+
+    expect(options.set).toEqual({ locksAt: at('2027-10-08T01:00:00Z'), refusal: 'LOCK_AFTER_START', consequence: null });
+    expect(options.clear).toEqual({ refusal: null, consequence: { toldOfMove: TOLD } });
+  });
+
+  it('answers no set when no time was asked about, and why not adjust a passed lock', async () => {
+    const { service } = serviceOver(week5(), at('2027-10-08T00:11:00Z'));
+
+    const options = await service.adminLockOptions('event-week-5', { gameId: 'game-thu' }, null);
+
+    expect(options).toMatchObject({ adjustRefusal: 'LOCK_PASSED', set: null, clear: { refusal: 'LOCK_PASSED', consequence: null } });
   });
 });

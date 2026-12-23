@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import {
+  LockSource,
   MatchStatus,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
@@ -44,6 +45,12 @@ const WATCH_FIELDS = {
   openFindings: z.array(UpcomingStartFindingDtoSchema).describe('Its open start findings.'),
 };
 
+/** A row's lock (#3080): when entries or picks on it close, apart from its posted start. */
+const LOCK_FIELDS = {
+  locksAt: DateTimeSchema.nullable().describe('When its entries (a slot) or picks (a Game) close: Poolmaster\'s own lock, apart from its posted start; null while it has none yet. ADJUST_LOCK sets it by hand.'),
+  lockSource: z.enum(LockSource).nullable().describe('Where `locksAt` came from: its window, its fed start (a day only, or with its time), or a root admin (ADMIN); null exactly when `locksAt` is.'),
+};
+
 const UpcomingStartGameDtoSchema = z.object({
   id: z.uuid(),
   matchNumber: z.number().int().describe('Its Match\'s number in its event.'),
@@ -56,6 +63,7 @@ const UpcomingStartGameDtoSchema = z.object({
     sideNumber: z.number().int().min(1),
     participantName: z.string().nullable().describe('The side\'s participant; null while its seat is not filled.'),
   })).describe('Its Match\'s sides, in side order.'),
+  ...LOCK_FIELDS,
   ...WATCH_FIELDS,
 }).describe('A Game of the slot whose kickoff is in the window, or that holds an open start finding.');
 
@@ -73,6 +81,7 @@ const UpcomingStartSlotDtoSchema = z.object({
     status: z.enum(SportEventStatus),
   }).nullable().describe('The event playing the slot; null while no event plays it yet.'),
   covered: z.boolean().describe('Whether a contest open or live covers the slot.'),
+  ...LOCK_FIELDS,
   ...WATCH_FIELDS,
   games: z.array(UpcomingStartGameDtoSchema).describe('Its Games on the watch, earliest kickoff first, those with none last.'),
 }).describe('A synced Season slot starting in the window, holding an open start finding, or holding a Game that is.');

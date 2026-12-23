@@ -12,6 +12,7 @@ import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
+import { LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -1836,6 +1837,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
       slotWindows: stubInstance(SeasonSlotWindowService, {}),
+      lockTimes: stubInstance(LockTimeService, {}),
       jobs: { enqueueAll: async () => 0 },
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');

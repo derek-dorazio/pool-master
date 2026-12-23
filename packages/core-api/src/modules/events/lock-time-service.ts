@@ -7,23 +7,95 @@
  * (`lockTimeOf`). Each lock follows its start until it passes and is never rewritten after
  * (`nextLock`), so a game postponed or moved after its lock stays locked, and a start that goes
  * missing keeps the last lock. A cancelled slot or Game keeps whatever lock it had. Test slots go
- * the same way, from their own starts.
+ * the same way, from their own starts. A root admin may set a slot's or Game's lock by hand while
+ * it has not passed, and clear it again (#3080); a fed start that gives an earlier lock still wins.
+ *
+ * Every writer of an event's locks takes the event's row lock before it reads them (#3080): the
+ * refresh and a root admin's lock write take turns, so neither writes over what the other set.
  */
-import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
+import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, ScopeLocks, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import {
+  adminLockOptions,
+  adminLockSetRefusal,
+  AdminOverrideLockScope,
+  earliestLock,
+  lockStartOf,
+  lockTimeOf,
+  LockSource,
+  MatchStatus,
+  NO_CONTEST_REACH,
+  nextLock,
+  SeasonSlotStatus,
+  slotShareOfGameLock,
+  type AdminLockConsequence,
+  type AdminLockRow,
+  type BackgroundJobOutcome,
+  type LockAdjustRefusal,
+  type LockClearRefusal,
+  type LockSetRefusal,
+  type LockTime,
+} from '@poolmaster/shared/domain';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType, type ContestLocksMoved } from '../domain-events/domain-event';
+import type { SportEventChangedNotice } from '../notifications/contest-notices';
+import { SportEventError } from './errors';
+
+/**
+ * The row a root admin sets a lock on (#3080): one of an event's Season slots, or one of its Games.
+ * A Season slot is played by one event at most (its event slot's unique key), so the event's row
+ * lock covers it.
+ */
+export type AdminLockSubject = { seasonSlotId: string } | { gameId: string };
+
+/** What a root admin may do with a row's lock now, and what each would do (#3080). */
+export interface AdminLockOptions {
+  lock: LockTime | null;
+  /** Why the lock cannot be set by hand now, or null when it can. */
+  adjustRefusal: LockAdjustRefusal | null;
+  /** Setting it to the time asked about: why not, or what it would do. Null when no time was asked about. */
+  set: { locksAt: Date; refusal: LockSetRefusal | null; consequence: AdminLockConsequence | null } | null;
+  /** Clearing the hand-set lock: why not, or what it would do. */
+  clear: { refusal: LockClearRefusal | null; consequence: AdminLockConsequence | null };
+}
+
+/** Who moved a lock by hand, for the log. */
+export interface AdminLockActor {
+  userId: string;
+}
 
 export interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
+  /** The events' row locks every lock writer takes before its read (#3080). */
+  locks: Pick<ScopeLocks, 'lock' | 'lockEach'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
+  /** Who the lock-moved email tells of a move (#3440): a root admin's move answers it before it is taken. */
+  toldOfLockMove: Pick<SportEventChangedNotice, 'lockMovedReach'>;
   logger?: Pick<FastifyBaseLogger, 'info'>;
   /** The clock a lock is judged passed by (one clock, #3082). */
   now: Clock;
 }
+
+const REFUSAL_STATUS: { readonly [Refusal in LockSetRefusal | LockClearRefusal]: number } = {
+  LOCK_NOT_TAKEN: 409,
+  LOCK_PASSED: 409,
+  LOCK_NOT_SET_BY_ADMIN: 409,
+  LOCK_NOT_COMPUTED: 409,
+  LOCK_NOT_AHEAD: 422,
+  LOCK_AFTER_START: 422,
+};
+
+const REFUSAL_MESSAGE: { readonly [Refusal in LockSetRefusal | LockClearRefusal]: string } = {
+  LOCK_NOT_TAKEN: 'A cancelled slot, or a Game cancelled or moved to another, takes no lock.',
+  LOCK_PASSED: 'Its lock has passed: a passed lock is never moved.',
+  LOCK_NOT_SET_BY_ADMIN: 'Its lock was not set by hand, so there is none to clear.',
+  LOCK_NOT_COMPUTED: 'Nothing dates it to work its lock out from: set a lock instead.',
+  LOCK_NOT_AHEAD: 'A lock is set only to a time still ahead.',
+  LOCK_AFTER_START: 'Its start already locks it earlier: a lock is never set after that, since nobody may pick after the start.',
+};
 
 export class LockTimeService {
   constructor(private readonly deps: LockTimeServiceDeps) {}
@@ -31,14 +103,103 @@ export class LockTimeService {
   /**
    * Works out the events' locks (#3117: one read and one write however many events, as an events
    * sync derives every event it made): one write of every lock that moved, with each moved event's
-   * `CONTEST_LOCKS_MOVED` follow-ups. A single event is a set of one.
+   * `CONTEST_LOCKS_MOVED` follow-ups. A single event is a set of one. Takes the events' row locks
+   * first, in one statement in id order, so a root admin's lock write on one of them waits (#3080).
    */
   async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
+    await this.deps.locks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
-    const moved = events.map((event) => ({ event, writes: locksToWrite(event, now) }))
-      .filter(({ writes }) => writes.slots.length + writes.games.length > 0);
-    if (moved.length === 0) return { changedCount: 0 };
+    return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now) };
+  }
+
+  /**
+   * What a root admin may do with one row's lock now (#3080): set it (to `locksAt`, when asked
+   * about a time) or clear the one they set, each with why not or what it would do, by the same
+   * functions the actions take. A read: it takes no lock.
+   */
+  async adminLockOptions(sportEventId: string, subject: AdminLockSubject, locksAt: Date | null): Promise<AdminLockOptions> {
+    const event = await this.eventLocks(sportEventId);
+    const now = this.deps.now();
+    const row = rowOf(event, subject);
+    const options = adminLockOptions(row, now);
+    const setRefusal = locksAt === null ? null : adminLockSetRefusal(row, locksAt, now);
+    const set = locksAt === null ? null : {
+      locksAt,
+      refusal: setRefusal,
+      consequence: setRefusal === null ? await this.consequenceOf(lockMove(event, subject, row, { locksAt, lockSource: LockSource.ADMIN }, now)) : null,
+    };
+    const clear = {
+      refusal: options.clear,
+      consequence: options.clear === null && row.computed !== null ? await this.consequenceOf(lockMove(event, subject, row, row.computed, now)) : null,
+    };
+    return { lock: row.lock, adjustRefusal: options.adjust, set, clear };
+  }
+
+  /**
+   * A root admin's lock on one of the event's slots or Games (#3080, epic #3074 §2d): allowed only
+   * while the row's lock has not passed, and only to a time still ahead and no later than the lock a
+   * fed start gives (`adminLockSetRefusal`). The event's other locks are worked out again over it in
+   * the same write (a Game's lock moves its slot's), with `CONTEST_LOCKS_MOVED`. Takes the event's
+   * row lock before its read, so a refresh or another admin's write waits. Answers what it did.
+   */
+  async setAdminLock(sportEventId: string, subject: AdminLockSubject, locksAt: Date, actor: AdminLockActor): Promise<AdminLockConsequence> {
+    return this.moveByHand(sportEventId, subject, actor, (row, now) => {
+      const refusal = adminLockSetRefusal(row, locksAt, now);
+      if (refusal !== null) throw refused(refusal);
+      return { locksAt, lockSource: LockSource.ADMIN };
+    });
+  }
+
+  /**
+   * Clears a root admin's lock (#3080): the row goes back to the lock its start, its Games or its
+   * window give, by the same rule and in the same kind of write as a set (`adminLockOptions`).
+   */
+  async clearAdminLock(sportEventId: string, subject: AdminLockSubject, actor: AdminLockActor): Promise<AdminLockConsequence> {
+    return this.moveByHand(sportEventId, subject, actor, (row, now) => {
+      const { clear } = adminLockOptions(row, now);
+      if (clear !== null || row.computed === null) throw refused(clear ?? 'LOCK_NOT_COMPUTED');
+      return row.computed;
+    });
+  }
+
+  private async moveByHand(sportEventId: string, subject: AdminLockSubject, actor: AdminLockActor, lockTo: (row: AdminLockRow, now: Date) => LockTime): Promise<AdminLockConsequence> {
+    await this.deps.locks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    const event = await this.eventLocks(sportEventId);
+    const now = this.deps.now();
+    const row = rowOf(event, subject);
+    const lock = lockTo(row, now);
+    const move = lockMove(event, subject, row, lock, now);
+    const consequence = await this.consequenceOf(move);
+    await this.write([move], now);
+    this.deps.logger?.info({
+      action: 'events.lock.setByHand',
+      sportEventId,
+      ...subject,
+      userId: actor.userId,
+      previous: row.lock,
+      lock,
+      contestsTold: consequence.toldOfMove.contests,
+    }, 'A root admin moved a lock');
+    return consequence;
+  }
+
+  private async eventLocks(sportEventId: string): Promise<EventLocks> {
+    const [event] = await this.deps.seasons.findEventLocks([sportEventId]);
+    if (event === undefined) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    return event;
+  }
+
+  /** Who a move's lock-moved email tells: by the notice's own rule, from the same moved locks. */
+  private async consequenceOf({ event, writes }: EventLockMove): Promise<AdminLockConsequence> {
+    if (writes.slots.length + writes.games.length === 0) return { toldOfMove: NO_CONTEST_REACH };
+    return { toldOfMove: await this.deps.toldOfLockMove.lockMovedReach(locksMovedEvent(event, writes)) };
+  }
+
+  /** One write of every moved lock of the events, with each moved event's `CONTEST_LOCKS_MOVED` follow-ups; answers how many moved. */
+  private async write(worked: readonly EventLockMove[], now: Date): Promise<number> {
+    const moved = worked.filter(({ writes }) => writes.slots.length + writes.games.length > 0);
+    if (moved.length === 0) return 0;
     const followUps = await this.deps.domainEvents.collectAll(moved.map(({ event, writes }) => locksMovedEvent(event, writes)));
     const slots = moved.flatMap(({ writes }) => writes.slots);
     const games = moved.flatMap(({ writes }) => writes.games);
@@ -47,8 +208,65 @@ export class LockTimeService {
     for (const { event: { sportEventId }, writes } of moved) {
       this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
     }
-    return { changedCount: slots.length + games.length };
+    return slots.length + games.length;
   }
+}
+
+/** An event's locks as read, and the locks to write over them. */
+interface EventLockMove {
+  event: EventLocks;
+  writes: Omit<LockWrites, 'jobs'>;
+}
+
+function refused(refusal: LockSetRefusal | LockClearRefusal): SportEventError {
+  return new SportEventError(REFUSAL_MESSAGE[refusal], refusal satisfies ApiErrorCode, REFUSAL_STATUS[refusal]);
+}
+
+function rowOf(event: EventLocks, subject: AdminLockSubject): AdminLockRow {
+  if ('seasonSlotId' in subject) {
+    const slot = event.slots.find((each) => each.seasonSlotId === subject.seasonSlotId);
+    if (slot === undefined) throw new SportEventError(`Sport event ${event.sportEventId} plays no Season slot ${subject.seasonSlotId}.`, 'LOCK_SLOT_NOT_FOUND', 404);
+    return { takesLock: slot.status !== SeasonSlotStatus.CANCELLED, lock: slot.lock, computed: slotCandidate(slot, slotGameLocks(slot), event) };
+  }
+  const game = event.slots.flatMap((slot) => slot.games).find((each) => each.gameId === subject.gameId);
+  if (game === undefined) throw new SportEventError(`Sport event ${event.sportEventId} has no Game ${subject.gameId}.`, 'LOCK_GAME_NOT_FOUND', 404);
+  return { takesLock: takesLock(game), lock: game.lock, computed: gameCandidate(game, event) };
+}
+
+/**
+ * The writes that set the row's lock to `lock`: the row's own write, over the lock it had, and every
+ * other lock of the event the rule moves over it (a Game's lock moves its slot's). The rule may move
+ * the row again from there (a cleared slot whose Games move with it): its write is then the rule's.
+ */
+function lockMove(event: EventLocks, subject: AdminLockSubject, row: AdminLockRow, lock: LockTime, now: Date): EventLockMove {
+  const worked = locksToWrite(withLock(event, subject, lock), now);
+  const writes = 'seasonSlotId' in subject
+    ? { ...worked, slots: withRowWrite(worked.slots, (slot) => slot.seasonSlotId === subject.seasonSlotId, { seasonSlotId: subject.seasonSlotId, ...lock }, row.lock) }
+    : { ...worked, games: withRowWrite(worked.games, (game) => game.gameId === subject.gameId, { gameId: subject.gameId, ...lock }, row.lock) };
+  return { event, writes };
+}
+
+/** The event as it reads with the row's lock set: the other locks are worked out over it. */
+function withLock(event: EventLocks, subject: AdminLockSubject, lock: LockTime): EventLocks {
+  return {
+    ...event,
+    slots: event.slots.map((slot) => ({
+      ...slot,
+      lock: 'seasonSlotId' in subject && slot.seasonSlotId === subject.seasonSlotId ? lock : slot.lock,
+      games: slot.games.map((game) => ('gameId' in subject && game.gameId === subject.gameId ? { ...game, lock } : game)),
+    })),
+  };
+}
+
+/** The writes with the row's own: the rule's write of it if there is one, else its new lock, else none when that is the lock it had. */
+function withRowWrite<Row extends LockTime>(writes: readonly Row[], isRow: (write: Row) => boolean, set: Row, had: LockTime | null): Row[] {
+  const lock = writes.find(isRow) ?? set;
+  const others = writes.filter((write) => !isRow(write));
+  return sameLock(had, lock) ? others : [lock, ...others];
+}
+
+function sameLock(a: LockTime | null, b: LockTime): boolean {
+  return a !== null && a.locksAt.getTime() === b.locksAt.getTime() && a.lockSource === b.lockSource;
 }
 
 /** What an event's lock writes say (#3440): each lock written beside the one it replaced, read from the locks the writes were worked out from. */
@@ -75,12 +293,17 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
       const next = gameLockOf(game, event, now);
       if (next !== null) games.push({ gameId: game.gameId, ...next });
       const lock = next ?? game.lock;
-      if (lock !== null) gameLocks.push(lock);
+      if (lock !== null) gameLocks.push(slotShareOfGameLock(lock, game.kickoff));
     }
     const next = nextLock(slot.lock, slotCandidate(slot, gameLocks, event), now);
     if (next !== null) slots.push({ seasonSlotId: slot.seasonSlotId, ...next });
   }
   return { slots, games, now };
+}
+
+/** A slot's Games' locks as they stand, as its lock is worked out from them. */
+function slotGameLocks(slot: EventLockSlot): LockTime[] {
+  return slot.games.flatMap((game) => (takesLock(game) && game.lock !== null ? [slotShareOfGameLock(game.lock, game.kickoff)] : []));
 }
 
 /**
@@ -92,8 +315,12 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
  */
 export function gameLockOf(game: Pick<EventLockGame, 'status' | 'moved' | 'kickoff' | 'lock'>, rule: EventLockRule, now: Date): LockTime | null {
   if (!takesLock(game)) return null;
-  const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), rule.profile, rule.timeZone);
-  return nextLock(game.lock, candidate, now);
+  return nextLock(game.lock, gameCandidate(game, rule), now);
+}
+
+/** The lock a Game's kickoff gives under the profile, or null with none. */
+function gameCandidate(game: Pick<EventLockGame, 'kickoff'>, rule: EventLockRule): LockTime | null {
+  return game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), rule.profile, rule.timeZone);
 }
 
 /** A Game takes a lock unless it was cancelled or moved to another. */

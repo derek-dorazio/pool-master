@@ -4,7 +4,7 @@
  * open start finding at any age. One read, a fixed few statements however many rows there are.
  */
 
-import type { EventName, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '../domain';
+import type { EventName, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, LockTime } from '../domain';
 
 /** An open start finding (`START_FINDING_KINDS`) a row holds. */
 export interface UpcomingStartFindingView {
@@ -25,6 +25,8 @@ export interface UpcomingStartGameView {
   kickoffPrecision: StartPrecision | null;
   /** The feed's status. */
   status: MatchStatus;
+  /** When its picks close (#3080): Poolmaster's lock, apart from its kickoff; null while it has none. */
+  lock: LockTime | null;
   /** Its Match's sides in side order; a side's participant is null while its seat is not filled. */
   sides: ReadonlyArray<{ sideNumber: number; participantName: string | null }>;
   openFindings: readonly UpcomingStartFindingView[];
@@ -45,6 +47,8 @@ export interface UpcomingStartSlotView {
   /** How precise `startsAt` is (#3097): a DATE start is a missing time (START_MISSING); null exactly when `startsAt` is. */
   startsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
+  /** When its entries close (#3080): Poolmaster's lock, apart from its posted start; null while it has none. */
+  lock: LockTime | null;
   /** The event playing it; null while no event plays it yet. */
   event: { id: string; name: EventName; status: SportEventStatus } | null;
   /** Its league's selected provider places it by date window, so a root admin sets its window. */

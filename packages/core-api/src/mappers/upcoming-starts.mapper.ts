@@ -1,4 +1,5 @@
 /** Upcoming starts mapper (#3065): the service's rows to their DTO. */
+import type { LockTime } from '@poolmaster/shared/domain';
 import type { UpcomingStartsResponse } from '@poolmaster/shared/dto';
 import type { UpcomingStartGame, UpcomingStartSlot, UpcomingStarts } from '../modules/ingestion/upcoming-starts-service';
 
@@ -24,6 +25,7 @@ function toUpcomingStartSlotDto(slot: UpcomingStartSlot): SlotDto {
     status: slot.status,
     event: slot.event === null ? null : { id: slot.event.id, name: slot.event.name.name, weekName: slot.event.name.weekName, status: slot.event.status },
     covered: slot.covered,
+    ...toLockFields(slot.lock),
     watchState: slot.watchState,
     minutesToStart: slot.minutesToStart,
     actions: slot.actions,
@@ -42,9 +44,15 @@ function toUpcomingStartGameDto(game: UpcomingStartGame): SlotDto['games'][numbe
     kickoffOverrideId: game.kickoffOverrideId,
     status: game.status,
     sides: game.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.participantName })),
+    ...toLockFields(game.lock),
     watchState: game.watchState,
     minutesToStart: game.minutesToStart,
     actions: game.actions,
     openFindings: game.openFindings.map((finding) => ({ id: finding.id, kind: finding.kind, status: finding.status })),
   };
+}
+
+/** A row's lock (#3080), or none yet. */
+function toLockFields(lock: LockTime | null): Pick<SlotDto, 'locksAt' | 'lockSource'> {
+  return { locksAt: lock?.locksAt.toISOString() ?? null, lockSource: lock?.lockSource ?? null };
 }

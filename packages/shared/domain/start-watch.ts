@@ -209,7 +209,7 @@ export function startWatchStateOf(row: StartWatchFacts, now: Date): StartWatchSt
 }
 
 /** A slot row's facts for its actions, beyond its state. */
-export interface SlotWatchActionFacts {
+export interface SlotWatchActionFacts extends LockAdjustFacts {
   state: StartWatchState;
   eventStatus: SportEventStatus | null;
   /** Its league's selected provider places it by date window (`placesByWindow`). */
@@ -225,7 +225,8 @@ export interface SlotWatchActionFacts {
  * feed again (SYNC_SCHEDULE) and, for a slot dated by window, takes its window; a start passed with
  * the feed still scheduled asks for scores; a slot started with no Game placed asks the feed again
  * and, while its event is not released, takes its confirmed games; a slot no event plays yet asks
- * the events sync to make it. Any open start finding can be waived, and a slot with an event opens it.
+ * the events sync to make it. A slot an event plays takes a lock set by hand while its lock has not
+ * passed (#3080). Any open start finding can be waived, and a slot with an event opens it.
  */
 export function slotStartWatchActionsOf(slot: SlotWatchActionFacts): StartWatchAction[] {
   const notPlaced = slot.openFindingKinds.includes(ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START);
@@ -236,6 +237,7 @@ export function slotStartWatchActionsOf(slot: SlotWatchActionFacts): StartWatchA
     [StartWatchAction.ENTER_KICKOFF]: false,
     [StartWatchAction.SET_SLOT_WINDOW]: slot.state === StartWatchState.START_MISSING && slot.placedByWindow,
     [StartWatchAction.CONFIRM_SLOT_GAMES]: notPlaced && unreleased && slot.placedByConfirmedGames,
+    [StartWatchAction.ADJUST_LOCK]: slot.eventStatus !== null && slot.lockAdjustable,
     [StartWatchAction.WAIVE_FINDING]: slot.openFindingKinds.length > 0,
     [StartWatchAction.OPEN_EVENT]: slot.eventStatus !== null,
   };
@@ -257,17 +259,23 @@ const NOT_UNDER_WAY: ReadonlySet<StartWatchState> = new Set([
  * still scheduled asks for scores, and every Game opens its event. A Game's missing kickoff is never
  * waived from here: waiving it is how an entered kickoff is held (#3066).
  */
-export function gameStartWatchActionsOf(game: GameKickoffEntryFacts): StartWatchAction[] {
+export function gameStartWatchActionsOf(game: GameKickoffEntryFacts & LockAdjustFacts): StartWatchAction[] {
   const offered: Record<StartWatchAction, boolean> = {
     [StartWatchAction.SYNC_SCORES]: game.state === StartWatchState.NOT_LIVE_AFTER_START,
     [StartWatchAction.SYNC_SCHEDULE]: game.state === StartWatchState.START_MISSING,
     [StartWatchAction.ENTER_KICKOFF]: gameKickoffEnterable(game),
     [StartWatchAction.SET_SLOT_WINDOW]: false,
     [StartWatchAction.CONFIRM_SLOT_GAMES]: false,
+    [StartWatchAction.ADJUST_LOCK]: game.lockAdjustable,
     [StartWatchAction.WAIVE_FINDING]: false,
     [StartWatchAction.OPEN_EVENT]: true,
   };
   return explicitOrderValues(StartWatchActionOrder).filter((action) => offered[action]);
+}
+
+/** Whether a root admin may set the row's lock by hand now (`adminLockAdjustRefusal`, #3080): the one rule the lock routes refuse by. */
+export interface LockAdjustFacts {
+  lockAdjustable: boolean;
 }
 
 /** A Game as the kickoff entry offer reads it: where it stands (`startWatchStateOf`), and whether its kickoff is a root admin's. */

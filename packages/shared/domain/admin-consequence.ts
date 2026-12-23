@@ -181,3 +181,14 @@ export type AdminOverrideConsequence =
   | { action: typeof ProviderSyncFindingAction.KEEP_OVERRIDE; keptAgainst: AdminOverrideStoredValue }
   | { action: typeof ProviderSyncFindingAction.PUT_VALUE_BACK; valueBecomes: AdminOverrideStoredValue; replaces: AdminOverrideStoredValue | null; automaticResettle: AutomaticResettle | null }
   | { action: typeof ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL };
+
+/**
+ * A root admin's lock move (#3080): setting a Season slot's or Game's lock by hand, or clearing one
+ * set by hand. Every lock the rule moves with it (a Game's lock moves its slot's) closes contests at
+ * another time, and each is emailed so (the lock-moved notice, #3440). A lock moved by hand can be
+ * moved again or cleared until it passes, so it carries no `undoable`.
+ */
+export interface AdminLockConsequence {
+  /** The open and live contests whose entries or picks close at another time, by the lock-moved notice's own rule. */
+  toldOfMove: ContestReach;
+}

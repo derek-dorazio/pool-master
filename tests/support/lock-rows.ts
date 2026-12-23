@@ -16,6 +16,8 @@ import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/backgroun
 import { testDomainEvents } from './domain-events';
 import { buildLockTimeService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver } from './adapters-over';
+import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { unexercised } from './unexercised';
 
 /** A time before every start test data posts, so no lock has passed when the job runs. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
@@ -30,9 +32,9 @@ const SEEDING_QUEUES_NO_FOLLOW_UPS = { collectAll: async () => NO_JOBS_FOR_WRITE
 export async function refreshEventLockRows(prisma: PrismaClient | Prisma.TransactionClient, sportEventIds: readonly string[], now: Date = BEFORE_EVERY_LOCK, followUps: 'none' | 'queued' = 'none'): Promise<void> {
   if (!('$transaction' in prisma)) throw new Error('Lock times are worked out on the client, as the job runs, not inside a transaction.');
   const domainEvents = followUps === 'queued' ? testDomainEvents() : SEEDING_QUEUES_NO_FOLLOW_UPS;
-  const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, now: () => now });
-  // The lock-time job runs it.
-  await viaJobHandler(() => service.refreshEventLocks(sportEventIds));
+  const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now });
+  // The lock-time job runs it, in the job's unit of work, where it takes the events' row locks (#3080).
+  await viaJobHandler(() => unitOfWork(prisma, () => service.refreshEventLocks(sportEventIds), JOB_UNIT_OF_WORK));
 }
 
 /** The earliest lock of the event's Season slots, as the job wrote it: when entries on a contest of the event close. */

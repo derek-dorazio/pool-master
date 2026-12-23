@@ -13,6 +13,7 @@ import {
   AdminOverrideKind,
   ContestStatus,
   ContestType,
+  LockSource,
   MatchStatus,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
@@ -29,6 +30,7 @@ import { PrismaContestRepository } from '../../../packages/core-api/src/adapters
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { get } from '../list-route-seeds';
+import { refreshEventLocks } from '../event-locks';
 import { expectConstantQueries } from '../query-scaling';
 import { createContestRow } from '../../support/contest-rows';
 import { linkedProviderEvent } from '../../support/event-edition';
@@ -217,6 +219,8 @@ describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
     const sportLeagueId = await syncedLeague();
     const event = await eventStarting(sportLeagueId, at(-HOUR, now));
     const game = await gameOf(event, at(-HOUR, now));
+    // Its lock, worked out as the job works it out, passed five minutes before the kickoff, so no lock move is offered.
+    await refreshEventLocks([event.id], now);
     const rootAdmin = await createTestUser({ isRootAdmin: true });
 
     const response = await get('/api/v1/ingestion/upcoming-starts', rootAdmin);
@@ -225,6 +229,7 @@ describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
     const body = UpcomingStartsResponseSchema.parse(response.json());
     const slot = body.slots.find((row) => row.seasonSlotId === event.seasonSlotId);
     expect(slot?.watchState).toBe(StartWatchState.NOT_LIVE_AFTER_START);
+    expect(slot?.games[0]?.lockSource).toBe(LockSource.START_TIME);
     expect(slot?.games).toEqual([expect.objectContaining({
       id: game.id,
       watchState: StartWatchState.NOT_LIVE_AFTER_START,

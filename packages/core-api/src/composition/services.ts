@@ -217,8 +217,8 @@ export function buildParticipantService(adapters: Adapters, deps: { domainEvents
   return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, deps.logger);
 }
 
-export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons'>): LockTimeService {
-  return new LockTimeService({ ...deps, seasons: adapters.sportLeagueSeasons });
+export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons' | 'locks'>): LockTimeService {
+  return new LockTimeService({ ...deps, seasons: adapters.sportLeagueSeasons, locks: adapters.scopeLocks });
 }
 
 export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
