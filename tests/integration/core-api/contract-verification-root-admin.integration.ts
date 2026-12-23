@@ -107,7 +107,9 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationAdminSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService,
   integrationEventFieldCache,
-  integrationAdapters, integrationJobUnitOfWork } from '../helpers';
+  integrationAdapters, integrationJobUnitOfWork,
+  integrationEventResults,
+} from '../helpers';
 import type {
   ProviderPayloadCapture,
   ProviderPayloadDiagnostics,
@@ -412,7 +414,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     eventFieldCache: integrationEventFieldCache,
     cdn: new RecordingCdnInvalidator(),
     ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
-    slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
     jobs: backgroundJobs.queue,

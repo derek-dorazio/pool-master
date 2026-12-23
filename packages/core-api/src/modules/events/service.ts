@@ -121,7 +121,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -449,8 +449,10 @@ export interface SportEventServiceDeps {
   /**
    * The events sync's linked events, locked together in id order before any is written (#3005,
    * architecture-rules §5): each one's update then reads its standing overrides under that lock.
+   * A root admin's edit takes its event's lock before it reads the event it decides on, since the
+   * edit ends by moving its results version (#3113).
    */
-  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
   /** A root admin's edit of an event's own name and venue, through their one entry (#3285). */
   eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf'>;
   /**
@@ -467,7 +469,7 @@ export interface SportEventServiceDeps {
    */
   unitOfWork: Pick<UnitOfWork, 'runOrUndo'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
@@ -1298,7 +1300,11 @@ export class SportEventService {
     updates: SportEventEdit,
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
-    const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    const stored = await this.requireEvent(sportEventId);
+    const { startDate: startedAt, status, autoLifecycleEnabled } = stored;
+    // Whether it changes anything, decided before the write moves the event.
+    const changesBoards = editChanges(stored, updates);
     const startDate = updates.startDate ?? startedAt;
     const shiftMs = startDate.getTime() - startedAt.getTime();
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
@@ -1306,17 +1312,17 @@ export class SportEventService {
     const told = shiftMs !== 0
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
-    // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
-    const written = combineJobsForWrite(
-      told,
-      await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
-    );
+    const written = told;
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
     // practice they don't fail here.
     await this.deps.sportEvents.edit(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
+    // The edit can change what the event's contests' boards show (#1466): a new version of its
+    // results, under the event's lock it took first (#3113).
+    // An edit that sends every value as it was changes no board, and moves no version.
+    if (changesBoards) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
@@ -1977,4 +1983,14 @@ function notTestEvent(sportEventId: string): SportEventError {
 
 function eventNotFound(sportEventId: string): SportEventError {
   return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+}
+
+/** Whether an edit sends any value other than the event's own (#3113): an edit that sends them all as they were changes nothing. */
+function editChanges(event: SportEvent, updates: SportEventEdit): boolean {
+  const differs = (sent: unknown, stored: unknown) => sent !== undefined && (sent instanceof Date && stored instanceof Date ? sent.getTime() !== stored.getTime() : sent !== stored);
+  if (differs(updates.name, event.name) || differs(updates.venue, event.venue ?? null) || differs(updates.location, event.location ?? null)) return true;
+  if (differs(updates.format, event.format) || differs(updates.startDate, event.startDate) || differs(updates.autoLifecycleEnabled, event.autoLifecycleEnabled)) return true;
+  if (updates.end === undefined) return false;
+  if (updates.end === null) return event.endDate !== undefined;
+  return event.endDate?.getTime() !== updates.end.at.getTime() || event.endDatePrecision !== updates.end.precision;
 }

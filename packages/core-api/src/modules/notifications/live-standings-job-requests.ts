@@ -100,12 +100,18 @@ export function contestStandingsMomentJob(jobs: JobRequests, subject: EmailSubje
 }
 
 /**
- * A write of an event's results can finish a round, or settle an event or week (settlement says
- * so for each event whose standings it froze), so it tells the event's live contests their
- * standings once due.
+ * A write of an event's results can finish a round, so it tells the event's live contests their
+ * standings once due. A settle says so on its own (`CONTEST_EVENT_STANDINGS_FROZEN`).
  */
 export const tellLiveStandingsOnResultsChangedHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESULTS_CHANGED> = {
   key: 'tell-live-standings-for-changed-results',
+  queues: [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
+  jobs: (event, { queue }) => [sportEventLiveStandingsJob(queue, event.sportEventId)],
+};
+
+/** A settle froze a contest's standings for an event: a week or an event settled, so the event's live contests hear their standings once due (#2849, #3113). */
+export const tellLiveStandingsOnStandingsFrozenHandler: DomainEventHandler<typeof DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN> = {
+  key: 'tell-live-standings-for-frozen-standings',
   queues: [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS],
   jobs: (event, { queue }) => [sportEventLiveStandingsJob(queue, event.sportEventId)],
 };

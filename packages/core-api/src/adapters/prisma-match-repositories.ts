@@ -33,7 +33,7 @@ import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES,
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
-import { rewriteStandings } from './prisma-standing-rewrite';
+import { findStandingsOf, rewriteStandings } from './prisma-standing-rewrite';
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
@@ -343,7 +343,10 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         });
       }
       // Every team's standing in a fixed number of statements, however big the bracket (#1252).
-      await rewriteStandings(tx, standings.map(({ sportEventParticipantId, ...standing }) => ({ sportEventParticipantId, standing })));
+      if (standings.length > 0) {
+        const named = standings.map(({ sportEventParticipantId }) => sportEventParticipantId);
+        await rewriteStandings(tx, standings.map(({ sportEventParticipantId, ...standing }) => ({ sportEventParticipantId, standing })), await findStandingsOf(tx, named));
+      }
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
     });
   }

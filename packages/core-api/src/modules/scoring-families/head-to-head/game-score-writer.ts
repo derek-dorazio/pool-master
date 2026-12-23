@@ -232,10 +232,7 @@ export async function writeGameScores(
       .map((changedEventId) => deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: changedEventId })),
     ...[...placement.movedFromEventIds]
       .map((movedFromEventId) => deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId: movedFromEventId })),
-    ...periods.decided.flatMap(({ gameId, match }) => [
-      deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
-      deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
-    ]),
+    ...periods.decided.map(({ gameId }) => deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt })),
   ]));
   await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes,
     enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...statuses.effects] },
@@ -264,6 +261,8 @@ export async function writeGameScores(
   const finalOverrides = emptyOverrideOutcomes();
   const unwrittenFinalEffects: AdminOverrideSyncEffect[] = [];
   let resultsRecorded = false;
+  // Each match a final decided, raised by the publisher's derivation with the batch's results (#3113).
+  const matchesDecided: string[] = [];
   // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
   // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
   let cancelMoved = false;
@@ -301,6 +300,7 @@ export async function writeGameScores(
       }, { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: decided?.effects ?? [] });
       for (const each of bracket) rewritten.set(each.id, each);
       resultsRecorded = true;
+      matchesDecided.push(match.id);
       if (match.status === MatchStatus.CANCELLED) cancelMoved = true;
       rows.push({ ...row, disposition: 'UPDATED' });
       if (decided !== null) addOutcomes(finalOverrides, decided);
@@ -376,6 +376,14 @@ export async function writeGameScores(
           ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
           ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : []),
         ])],
+        // The results the batch changed (#3113), raised by the derivations' results step: each match
+        // a final decided, a decided Game's periods, and any Game's score or periods the write moved.
+        // A batch that moved none gives the event no new results version.
+        results: [
+          ...matchesDecided.map((sportEventRoundMatchId) => ({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt })),
+          ...periods.decided.map(({ match }) => ({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt })),
+          ...(scores.length > 0 || periods.writes.length > 0 ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []),
+        ],
       },
     ],
     updatesSkipped: games.length - persisted,

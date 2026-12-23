@@ -1,5 +1,6 @@
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inParts } from '../../support/fetch-then-write';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -11,7 +12,6 @@ import { createRaceResultService } from '../../../packages/core-api/src/modules/
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { testDomainEvents } from '../../support/domain-events';
 import { syncLeagueTo, syncSeasonsTo, SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -31,7 +31,7 @@ import {
   endJobAnswer,
   integrationAdapters,
   integrationEventDerivations,
-  viaRootAdminRequest, integrationJobUnitOfWork } from '../helpers';
+  viaRootAdminWriteRoute, viaScoreSyncUnit, integrationJobUnitOfWork } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';
@@ -196,7 +196,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     const [norris, leclerc, piastri] = await gridOf(event.id, league.id, ['31', '32', '33']);
 
-    const outcome = await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
     ], SYNCED_PROVIDER_CODE);
@@ -221,11 +221,12 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     await gridOf(event.id, league.id, ['31', '32']);
 
-    const outcome = await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_CODE);
 
-    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    // Its results are the publisher's derivation's to record, with the event's new results version (#3113).
+    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
     // What the score publisher runs once the batch is written.
     await integrationEventDerivations().afterWrite([event.id], []);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });

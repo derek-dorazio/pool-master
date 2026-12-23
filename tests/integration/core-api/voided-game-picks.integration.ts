@@ -63,6 +63,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { rowLocksOver } from '../../support/lock-code';
+import { resultsVersionsSince } from '../results-version';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -333,6 +334,21 @@ describe('VOID_UNPLAYED_GAME_PICKS job', () => {
     await expect(expectSecondRunWritesNothing(() => handler({ sportEventId: week.event.id }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 
+  it('gives the event a new results version with a void, and none with a second run that voids nothing (#3113)', async () => {
+    const week = await providerWeek(WEEK_1);
+    await enteredContest(ContestType.PICK_EM, [week]);
+    await postpone(week, expectDefined(week.games[0]));
+    const handler = voidUnplayedGamePicksJobHandler(predictionsOnApp());
+    const since = await resultsVersionsSince([week.event.id]);
+
+    await handler({ sportEventId: week.event.id });
+    const [voided] = await since();
+    await handler({ sportEventId: week.event.id });
+
+    expect(voided).toBe(1);
+    expect(await since()).toEqual([1]);
+  });
+
   it('[late-data] a second game postponed after the first void ran voids its picks and queues the pool\'s reopen job again, which reopens what the new void left short', async () => {
     const week1 = await providerWeek(WEEK_1);
     const week2 = await providerWeek(WEEK_2);
@@ -469,6 +485,23 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     expect([again.statusCode, again.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
     expect(await statusOf()).toBe(MatchStatus.CANCELLED);
     expect(await overrides()).toEqual([{ fact: AdminOverrideFact.GAME_STATUS, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, closeReason: null, note: NOTE }]);
+  });
+
+  it('gives the week a new results version with the cancellation, none for the same status refused, none for a feed final held out, and one more when the removal puts the game back (#3113)', async () => {
+    const { week, admin, enter, feedSays, onlyOverrideId } = await cancellableWeek();
+    const moved = await resultsVersionsSince([week.event.id]);
+
+    expect((await enter()).statusCode).toBe(200);
+    const [cancelled] = await moved();
+    expect(cancelled).toBeGreaterThan(0);
+    expect((await enter()).statusCode).toBe(409);
+    await feedSays(ProviderGameState.FINAL, [24, 17]);
+    await expect(moved()).resolves.toEqual([cancelled]);
+
+    await syncTheWeek(week.event.id);
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${await onlyOverrideId()}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+    expect(removed.statusCode).toBe(200);
+    expect(expectDefined((await moved())[0])).toBeGreaterThan(expectDefined(cancelled));
   });
 
   it('holds the cancelled game against the feed\'s final, raising one FEED_DISAGREES_WITH_OVERRIDE warning it counts again on the next sync, and writes no score or result for it', async () => {

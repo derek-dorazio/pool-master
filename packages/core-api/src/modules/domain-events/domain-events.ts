@@ -7,7 +7,7 @@
 
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests, JobWake, JobsForWrite } from '../background-jobs/background-job-queue';
-import type { DomainEvent, DomainEventOf, DomainEventType } from './domain-event';
+import type { DomainEvent, DomainEventOf, DomainEventType, ResultChange, WriterDomainEvent } from './domain-event';
 import type { DomainEventHandlerContext, DomainEventHandlerMap } from './domain-event-handler';
 import { DOMAIN_EVENT_HANDLERS } from './domain-event-handlers';
 
@@ -34,7 +34,7 @@ export class DomainEvents {
   constructor(private readonly deps: DomainEventsDeps) {}
 
   /** The jobs that follow `event`, from each of its handlers whose `when` takes it, in map order. */
-  async collect(event: DomainEvent): Promise<JobsForWrite> {
+  async collect(event: WriterDomainEvent): Promise<JobsForWrite> {
     return this.forWrite(await this.jobsOf(event));
   }
 
@@ -43,7 +43,19 @@ export class DomainEvents {
    * committed. A job whose dedupe key an earlier one holds is left out (#1969): the queue would
    * keep only the first, so a draw submitting every entry sends one rebuild, not one per entry.
    */
-  async collectAll(events: readonly DomainEvent[]): Promise<JobsForWrite> {
+  async collectAll(events: readonly WriterDomainEvent[]): Promise<JobsForWrite> {
+    return this.collectEvery(events);
+  }
+
+  /**
+   * The jobs that follow result changes (#3113): held only by the event derivations' results step,
+   * which writes them with the new version of each event's results.
+   */
+  async collectResults(events: readonly ResultChange[]): Promise<JobsForWrite> {
+    return this.collectEvery(events);
+  }
+
+  private async collectEvery(events: readonly DomainEvent[]): Promise<JobsForWrite> {
     const jobs: BackgroundJobRequest[] = [];
     const keys = new Set<string>();
     for (const event of events) {
@@ -63,7 +75,7 @@ export class DomainEvents {
    * (`subjectOf`, a contest's id for a contest's change): collected before the write, and handed
    * to it for only the subjects it moved.
    */
-  async collectEach<E extends DomainEvent>(events: readonly E[], subjectOf: (event: E) => string): Promise<JobsForBatchWrite> {
+  async collectEach<E extends WriterDomainEvent>(events: readonly E[], subjectOf: (event: E) => string): Promise<JobsForBatchWrite> {
     const bySubject = new Map<string, BackgroundJobRequest[]>();
     for (const event of events) {
       const jobs = await this.jobsOf(event);

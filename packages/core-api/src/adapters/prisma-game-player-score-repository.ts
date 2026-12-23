@@ -6,8 +6,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
-import { SeasonSlotStatus, type BackgroundJobRequest, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { SeasonSlotStatus, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { updateGamesWhere } from './match-status';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient } from '../core/repository-client';
@@ -144,7 +143,6 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
-    jobs?: readonly BackgroundJobRequest[];
     finalBoxScoreGameIds?: readonly string[];
     scoredAt: Date;
   }): Promise<boolean> {
@@ -160,7 +158,6 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
           this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
         ]),
         ...(finalGameIds.length === 0 ? [] : [this.markFinalBoxScores(finalGameIds, input.scoredAt)]),
-        ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
       ]));
       return true;
     } catch (error) {

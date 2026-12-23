@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, ProviderRowRef, SlotKind, SlotPairing } from '../domain';
+import type { BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, ProviderRowRef, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -245,20 +245,19 @@ export interface BracketSeatRepository {
    * Replaces a PLAY_IN Season slot's links (10h.2f.2) and re-applies them to the stored play-in
    * matches of the event playing it, all in one transaction: every given match's advance columns
    * cleared, then set; and every pick still standing of a re-pointed seat voided
-   * (PLAY_IN_LINK_CHANGED), with the jobs the void sets off written when one is. A fixed number of
-   * statements, but one per match re-applied.
+   * (PLAY_IN_LINK_CHANGED). Answers how many picks it voided. A fixed number of statements, but
+   * one per match re-applied.
    */
   setPlayInLinks(
     target: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string },
     links: readonly PlayInLink[],
     advances: readonly PlayInMatchAdvances[],
     seatPickVoids: PlayInSeatPickVoids | null,
-  ): Promise<void>;
+  ): Promise<number>;
 }
 
-/** The picks a link correction voids (10h.2f.2): those of the seats it re-points, at a time, with the jobs that follow. */
+/** The picks a link correction voids (10h.2f.2): those of the seats it re-points, at a time. */
 export interface PlayInSeatPickVoids {
   seasonSeatIds: readonly string[];
   at: Date;
-  jobs: readonly BackgroundJobRequest[];
 }

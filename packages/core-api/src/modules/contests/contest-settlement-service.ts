@@ -336,8 +336,9 @@ export class ContestSettlementService {
     // A Re-settle may freeze later weeks again too (survivor), so it can rebuild any counted slot's board.
     const rebuilt = input.resettleSeasonSlotId === null ? toSettle : counted.filter(isPlayedSlot);
     const settledEventIds = [...new Set(rebuilt.map((slot) => slot.sportEventId))];
+    // The contest's own fact, not the event's results (#3113): no results version moves and no event lock is taken.
     const rebuild = await this.deps.domainEvents.collectEach(
-      settledEventIds.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
+      settledEventIds.map((sportEventId) => ({ type: DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN, contestId, sportEventId })),
       (event) => event.sportEventId,
     );
     const run: ContestSettlementRun = {

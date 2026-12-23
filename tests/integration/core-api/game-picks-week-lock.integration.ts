@@ -31,7 +31,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getPrisma, integrationAdapters, integrationEventResults, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
@@ -77,7 +77,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     },
   };
   // A member's pick requests (#3414).
-  return calledVia(new PredictionService({
+  return calledVia(new PredictionService({ eventResults: integrationEventResults(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks,
     now: () => new Date(),
     seats: new PrismaBracketSeatRepository(prisma),
     polls: new PrismaPollRankReader(prisma),

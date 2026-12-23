@@ -22,6 +22,8 @@ import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
+import { holdSportEventLock } from '../contest-lock';
+import { resultsVersionsSince } from '../results-version';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -121,6 +123,30 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
       where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId },
       select: { status: true },
     })).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+  });
+
+  it('moves no results version on the event: a Re-settle is its contests\' fact, not the event\'s (#3113)', async () => {
+    const corrected = await weekOneCorrected();
+    const moved = await resultsVersionsSince([corrected.event.id]);
+
+    expect((await corrected.resettle()).statusCode).toBe(200);
+    await drainWithCloseJob();
+
+    expect((await corrected.settled()).totals).toEqual([{ totalScore: 2 * GAMES_PER_WEEK - 1, position: 1 }]);
+    await expect(moved()).resolves.toEqual([0]);
+  });
+
+  it('settles the contest again to the end while another writer holds the event\'s lock, so a live score write never waits behind a Re-settle (#3113)', async () => {
+    const corrected = await weekOneCorrected();
+    expect((await corrected.resettle()).statusCode).toBe(200);
+    const holder = holdSportEventLock(getPrisma(), corrected.event.id);
+    await holder.ready;
+
+    await drainWithCloseJob().finally(() => holder.release());
+
+    expect((await corrected.settled()).slotStandings).toEqual(expect.arrayContaining([
+      { contestSeasonSlotId: corrected.week1.input.contestSeasonSlotId, totalScore: GAMES_PER_WEEK - 1, position: 1 },
+    ]));
   });
 
   it('keeps the contest\'s standings as they were when recording it re-settled fails, since the re-settle job is one unit of work', async () => {
