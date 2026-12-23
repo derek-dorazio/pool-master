@@ -8,7 +8,7 @@
  * are built from the repositories alone, for the Findings page's offered actions too (#3349).
  * Built once, in the composition root.
  */
-import type { FieldGameRepository, FieldSideResult, ParticipantRepository, SlotStatusState, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, ParticipantRepository, SlotStatusState, SportEventParticipantRepository, SportEventRepository, SportEventRoundMatchRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
 import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type Participant, type SportEvent, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
@@ -27,6 +27,7 @@ import { participantNameOf } from '../participants/participant-fact-overrides';
 import type { EventFactEntries } from './event-fact-entries';
 import type { LeagueEventsSync } from './league-events-sync';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { BoxScoreStatEntry } from './box-score-stat-entry';
 
 /** What the facts' reads need: the brackets, the field rows, and the slots and squares contests a change leaves settled. Repositories alone. */
 export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
@@ -43,6 +44,8 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findTierKeysAndPrices'>;
   /** An event's own facts (its name and venue, #3285) are read from its row, many in one read. */
   events: Pick<SportEventRepository, 'findByIds'>;
+  /** A player's box score stats (#3284) are read from their Games' stat rows, many Games in one read. */
+  boxScores: Pick<GamePlayerStatRepository, 'findGameStats'>;
 }
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, AdminOverrideFactReadDeps {
@@ -57,6 +60,8 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   seasonSchedule: Pick<SeasonScheduleStateService, 'writeByAdmin'>;
   /** A participant's own facts are written through their one writer (#3285). */
   participantFacts: Pick<ParticipantFactEntries, 'writeFacts'>;
+  /** A player's box score stat is written through the box score writer, as a root admin's entry is (#3284). */
+  boxScoreStats: Pick<BoxScoreStatEntry, 'writeStat' | 'boxScoreProviderOf'>;
   /** Which provider a participant's league reads for each sync that writes its facts: whose value the feed's next write is (#3285). */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** A tier and a price are written through the tier set's owner, and calculated again by it (#3287). */
@@ -69,7 +74,7 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
 }
 
 /** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
-type GameFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
+type GameFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE | typeof AdminOverrideSubject.GAME_PLAYER_STAT>;
 type GameOverride = AdminOverrideRecord<GameFact>;
 type GameWhere = AdminOverrideWhere<GameFact>;
 /** An override of a fact of one side of a Game: what a result's settled slot is read by. */
@@ -105,7 +110,7 @@ async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactRead
  * none): the brackets in one read, then what the write would change (`changeOf`, the writer's own
  * rule) answered for them all by the one settled rule (`settledSlotsOf`), in two reads at most.
  */
-async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly SideWhere[], changeOf: (match: SportEventRoundMatch, gameId: string) => ResultChange | null): Promise<ReadonlyMap<string, SlotStatusState | null>> {
+async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly (SideWhere | StatWhere)[], changeOf: (match: SportEventRoundMatch, gameId: string) => ResultChange | null): Promise<ReadonlyMap<string, SlotStatusState | null>> {
   const changing = (await gamesOf(deps, overrides)).flatMap(({ override, match, game }) => {
     const change = changeOf(match, game.id);
     return change === null ? [] : [{ override, match, change }];
@@ -127,6 +132,25 @@ async function settledSlotOfChange(deps: AdminOverrideFactReadDeps, change: Resu
 async function settledSlotOfRound(deps: AdminOverrideFactReadDeps, sportEventId: string, result: FieldSideResult): Promise<SlotStatusState | null> {
   const [settled] = await settledSlotsOf(deps, [roundChangeOf(sportEventId, result)]);
   return settled?.find((slot) => slot.seasonSlotId === result.seasonSlotId) ?? null;
+}
+
+/** An override of one stat of a player's box score (#3284). */
+type StatWhere = AdminOverrideWhere<typeof AdminOverrideFact.GAME_PLAYER_STAT>;
+
+/** Each stat override's value: its Games' stat rows in one read; null where the player has no row of the stat (a fill removed, or not yet written). */
+async function statValuesOf(deps: Pick<AdminOverrideFactReadDeps, 'boxScores'>, overrides: readonly StatWhere[]): Promise<Map<string, number | null>> {
+  if (overrides.length === 0) return new Map();
+  const rows = await deps.boxScores.findGameStats([...new Set(overrides.map(({ where }) => where.gameId))]);
+  return new Map(overrides.map(({ id, where }) => [id, rows.find((row) => row.sportEventRoundMatchGameId === where.gameId && row.participantId === where.participantId && row.stat === where.stat)?.value ?? null] as const));
+}
+
+/**
+ * What a write to a player's stat changes of settled play: the Game's own Season slot, as a box
+ * score's change raises STATS_CHANGED_AFTER_SETTLEMENT by. A stat names no Game a squares contest
+ * is played on.
+ */
+function statChangeOf(sportEventId: string) {
+  return (match: SportEventRoundMatch): ResultChange => ({ sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: [] });
 }
 
 /** No settled slot for any override: a fact no contest settles on. Reads nothing. */
@@ -312,6 +336,10 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     [AdminOverrideFact.RACE_RESULT]: {
       readValues: async (overrides) => new Map((await overriddenRoundResultsOf(deps, overrides)).map(({ id, result }) => [id, raceResultOfSide(result)] as const)),
       settledSlotsOf: (overrides) => settledSlotsOfRounds(deps, overrides),
+    },
+    [AdminOverrideFact.GAME_PLAYER_STAT]: {
+      readValues: (overrides) => statValuesOf(deps, overrides),
+      settledSlotsOf: (overrides) => settledSlotsOfChanges(deps, overrides, (match) => statChangeOf(match.sportEventId)(match)),
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowReads(deps, numberOf('ranking')),
     [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowReads(deps, numberOf('seedNumber')),
@@ -517,6 +545,24 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES], sportEventIdOf: ({ where }) => where.sportEventId },
         write: async ({ where }, result, source, at) => deps.raceResults.correctResult(where.sportEventId, where, result, source, at),
         // A runner's result can be empty: a removal the feed holds nothing against clears it.
+        unstatedValue: null,
+      },
+    },
+    [AdminOverrideFact.GAME_PLAYER_STAT]: {
+      ...reads[AdminOverrideFact.GAME_PLAYER_STAT],
+      read: async (override) => {
+        const [values, { match }] = await Promise.all([statValuesOf(deps, [override]), gameOf(deps, override)]);
+        return { value: values.get(override.id) ?? null, settledSlot: () => settledSlotOfChange(deps, statChangeOf(override.where.sportEventId)(match), match) };
+      },
+      // A removed fill takes the stat away (null): the feed never sent one.
+      write: ({ where }, value, source) => deps.boxScoreStats.writeStat(where, value, source),
+      // No event sync reads box scores (the sync tick reads the Games contests cover): a removed
+      // correction writes the feed's value it held out now, or the box score sync's next write of the stat brings it.
+      afterRemoval: {
+        kind: 'FEED',
+        returns: { by: AdminOverrideFeedReturn.NEXT_FEED_WRITE, selectedProviderOf: ({ where }) => deps.boxScoreStats.boxScoreProviderOf(where.sportEventId) },
+        write: ({ where }, value, source) => deps.boxScoreStats.writeStat(where, value, source),
+        // A player's stat can be absent: a removal the feed holds nothing against leaves it to the sync.
         unstatedValue: null,
       },
     },

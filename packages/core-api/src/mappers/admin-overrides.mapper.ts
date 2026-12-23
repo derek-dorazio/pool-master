@@ -26,6 +26,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.RACE_RESULT:
       return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.GAME_PLAYER_STAT:
+      return { fact, value: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_RANKING:
       return { fact, ranking: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_SEED:
@@ -171,6 +173,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
   switch (where.subject) {
     case AdminOverrideSubject.GAME: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId };
     case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, sideNumber: where.sideNumber };
+    case AdminOverrideSubject.GAME_PLAYER_STAT: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, participantId: where.participantId, stat: where.stat };
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId };
     case AdminOverrideSubject.PARTICIPANT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, participantId: where.participantId };
@@ -184,6 +187,7 @@ export function toAdminOverrideNamedWhereDto(named: AdminOverrideNamedLocation):
   switch (named.subject) {
     case AdminOverrideSubject.GAME: return { subject: named.subject, sportEvent: sportEventOf(named), gameId: named.gameId };
     case AdminOverrideSubject.GAME_SIDE: return { subject: named.subject, sportEvent: sportEventOf(named), gameId: named.gameId, sideNumber: named.sideNumber };
+    case AdminOverrideSubject.GAME_PLAYER_STAT: return { subject: named.subject, sportEvent: sportEventOf(named), gameId: named.gameId, participantId: named.participantId, stat: named.stat };
     case AdminOverrideSubject.FIELD_ROW: return { subject: named.subject, sportEvent: sportEventOf(named), sportEventParticipantId: named.sportEventParticipantId };
     case AdminOverrideSubject.SLOT_VALUATION: return { subject: named.subject, sportEvent: sportEventOf(named), sportEventParticipantId: named.sportEventParticipantId, seasonSlotId: named.seasonSlotId };
     case AdminOverrideSubject.SEASON: return { subject: named.subject, sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName } };

@@ -131,6 +131,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.GAME_SIDE_SCORE]: reading('final', state.final ?? null, true),
       [AdminOverrideFact.STROKE_PLAY_ROUND]: reading<StrokePlayRound, typeof AdminOverrideFact.STROKE_PLAY_ROUND>('round', null, false),
       [AdminOverrideFact.RACE_RESULT]: reading<RaceResult, typeof AdminOverrideFact.RACE_RESULT>('race result', null, false),
+      [AdminOverrideFact.GAME_PLAYER_STAT]: reading<number, typeof AdminOverrideFact.GAME_PLAYER_STAT>('stat', null, false),
       // A field row's facts settle nothing: contests settle on results.
       [AdminOverrideFact.FIELD_ROW_RANKING]: reading('ranking', 3, false),
       [AdminOverrideFact.FIELD_ROW_SEED]: reading('seed', 2, false),

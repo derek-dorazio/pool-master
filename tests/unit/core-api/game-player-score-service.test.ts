@@ -31,7 +31,7 @@ function statsGrowing(): Pick<GamePlayerStatRepository, 'findGameStats'> {
   return {
     findGameStats: async () => {
       goals += 1;
-      return [{ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: goals }];
+      return [{ id: 'stat-row-1', sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: goals }];
     },
   };
 }
@@ -83,7 +83,7 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }, { stat: SportStat.ASSISTS, points: 1, perUnits: 1 }]]]),
       replaceGameScores: async (input) => { written = [...input.rows]; return true; },
     };
-    const stat = (stat: SportStat, value: number) => ({ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat, value });
+    const stat = (stat: SportStat, value: number) => ({ id: 'stat-row-1', sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat, value });
     const service = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores, stats: { findGameStats: async () => [stat(SportStat.GOALS, 1), stat(SportStat.ASSISTS, 3)] }, domainEvents: testDomainEvents() }), viaJobHandler);
 
     await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1', 'game-quiet'] })).resolves.toEqual({ gamesScored: 2, rowsWritten: 2 });
@@ -96,7 +96,7 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
 
 
 describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
-  const oneGoal = { findGameStats: async () => [{ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: 1 }] };
+  const oneGoal = { findGameStats: async () => [{ id: 'stat-row-1', sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: 1 }] };
   const jobsWritten = async (inRatingWindow: boolean, contestScored = false) => {
     const jobs: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
@@ -161,7 +161,7 @@ describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read s
 
 describe('GamePlayerScoreService.scoreGames over scores already stored', () => {
   const stats: Pick<GamePlayerStatRepository, 'findGameStats'> = {
-    findGameStats: async () => [{ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: 3 }],
+    findGameStats: async () => [{ id: 'stat-row-1', sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: 3 }],
   };
   const storedRow = { sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', participantId: 'player-1', platformScoringProfileId: 'profile-1', value: 6 };
   const scoringOver = (stored: typeof storedRow[], game: typeof GAME = { ...GAME, inRatingWindow: true, contestScored: true }) => {

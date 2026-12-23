@@ -195,6 +195,16 @@ describe('AdminOverrideConfirm', () => {
     expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
   });
 
+  it('words a player\'s box score stat kept over the feed\'s as its number', async () => {
+    const keptAgainst = { fact: 'GAME_PLAYER_STAT' as const, value: 112 };
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'GAME_PLAYER_STAT', where: { subject: 'GAME_PLAYER_STAT', sportEventId: 'event-1', gameId: 'game-1', participantId: 'player-1', stat: 'RUSHING_YARDS' }, value: { fact: 'GAME_PLAYER_STAT', value: 121 }, heldFeedValue: keptAgainst, actions: [{ action: 'KEEP_OVERRIDE' as const, keptAgainst }] }),
+    });
+    openConfirm('KEEP_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('Your value stays over the feed\'s 112.');
+  });
+
   it.each([
     [{ fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 3 }, { fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 2 }, 'Your value stays over the feed\'s Place 2 · Finished.'],
     [{ fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 3 }, { fact: 'RACE_RESULT' as const, status: 'DID_NOT_FINISH' as const, position: null }, 'Your value stays over the feed\'s Did not finish.'],

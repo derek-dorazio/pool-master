@@ -72,6 +72,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.STROKE_PLAY_ROUND]: StrokePlayRound;
   /** One runner's result in a race. */
   [AdminOverrideFact.RACE_RESULT]: RaceResult;
+  /** One stat of a player's box score in one Game: its value. */
+  [AdminOverrideFact.GAME_PLAYER_STAT]: number;
   /** A field row's ranking in its event (1 is best). */
   [AdminOverrideFact.FIELD_ROW_RANKING]: number;
   /** A field row's seed in its event. */
@@ -238,6 +240,21 @@ const raceResult: AdminOverrideFactPolicy<RaceResult> = {
 /** A whole number as an override stores it; one read back as text (`"3"`) is the number. */
 const storedWholeNumber = z.coerce.number().int();
 
+/**
+ * One stat of a player's box score in one Game (#3284): the box score sync writes it, one row per
+ * Game, player and stat, as the feed states it. A root admin corrects a value the feed has wrong,
+ * or fills one it never sent; any stated value is the whole value.
+ */
+const gamePlayerStat: AdminOverrideFactPolicy<number> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKinds: [ProviderSyncKind.BOX_SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(storedWholeNumber, AdminOverrideFact.GAME_PLAYER_STAT, stored, overrideId),
+};
+
 /** A field row's number fact (#3286): fed by the field sync, a fill when a root admin enters it; any stated value is a full one. */
 function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): AdminOverrideFactPolicy<number> {
   return {
@@ -341,6 +358,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.GAME_SIDE_SCORE]: sideScore,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: strokePlayRound,
   [AdminOverrideFact.RACE_RESULT]: raceResult,
+  [AdminOverrideFact.GAME_PLAYER_STAT]: gamePlayerStat,
   [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_RANKING, storedWholeNumber),
   [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_SEED, storedWholeNumber),
   // Odds are a decimal (two places): the number, never its spelling.

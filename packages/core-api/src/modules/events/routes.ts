@@ -659,6 +659,25 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.writeGameBoxScore,
   });
 
+  fastify.put('/:eventId/games/:gameId/players/:participantId/stats', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a player\'s box score stats in a Game',
+      description: 'A root admin\'s stats for one player in one Game, on a test or a real event alike (#3284): a list of stats with one note, written together through the one box score writer, and the Game\'s players scored again once. Each stat named takes the value sent; every other stat of the player\'s line keeps what is stored. '
+        + 'On a test event they are the admin\'s own box score, and `note` is null. On a real event each stat is its own correction over the feed, or a fill of one the feed never sent, which needs a `note` saying why: one override per stat, opened with the write. '
+        + 'The box score sync leaves each stat standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override, while the player\'s other stats follow the feed. '
+        + 'The line goes on the side its player plays, else the side the player\'s rows in the Game are already on: 422 BOX_SCORE_PLAYER_NOT_IN_GAME for a player with no rows in the Game who is not a side of it, as the request names no team. '
+        + '400 BAD_REQUEST for a stat named twice. 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event. 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player not in the event\'s league. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a real event\'s stats without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for a stat the player already holds at that value; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s value a standing correction holds out: removing the correction writes it. '
+        + 'A change in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. Root admin only.',
+      operationId: 'enterEventGamePlayerStats',
+      params: { type: 'object', required: ['eventId', 'gameId', 'participantId'], properties: { eventId: uuid, gameId: uuid, participantId: uuid } },
+      body: schemaRef('PlayerGameStatsRequest'),
+      response: { 200: schemaRef('PlayerGameStatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterGamePlayerStats,
+  });
+
   // --- Bracket: an event's matches, for a sport that plays a bracket (#698) ---------------
 
   const BRACKET_NOT_A_BRACKET = 'SPORT_EVENT_NOT_BRACKET when the event\'s sport is not played as a bracket.';

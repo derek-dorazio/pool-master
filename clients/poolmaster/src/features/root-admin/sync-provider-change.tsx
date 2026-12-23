@@ -152,6 +152,7 @@ function overridePlaceLabel(where: SyncProviderChangeDto['overrides'][number]['w
       return where.participant.name;
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
     case AdminOverrideSubject.EVENT:

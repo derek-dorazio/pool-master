@@ -38,7 +38,7 @@ import type {
   EnterRaceResultRequest,
 } from '@poolmaster/shared/dto/race-results.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
-import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto/game-box-score.dto';
+import type { GameBoxScoreRequest, GameBoxScoreResponse, PlayerGameStatsRequest, PlayerGameStatsResponse } from '@poolmaster/shared/dto/game-box-score.dto';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto/test-series-game.dto';
 import type {
   EnterGameKickoffRequest,
@@ -425,6 +425,14 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       await sportEvents.requireTestEvent(eventId);
       const event = await sportEvents.requireEvent(eventId);
       return services.testBoxScores.write({ sportLeagueId: event.sportLeagueId, sportEventId: eventId, sportEventRoundMatchGameId: gameId, body: request.body });
+    },
+
+    enterGamePlayerStats: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string; participantId: string }; Body: PlayerGameStatsRequest }>,
+    ): Promise<PlayerGameStatsResponse> => {
+      const { eventId, gameId, participantId } = request.params;
+      const { entry, stats } = await services.boxScoreStatEntries.enter({ sportEventId: eventId, gameId, participantId }, request.body.stats, { userId: rootAdminUserId(request), note: request.body.note });
+      return { participantId, gameId, stats, entry: entry === null ? null : toSettledResultEntryDto(entry) };
     },
 
     writeTestSeriesGame: async (

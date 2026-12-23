@@ -41,6 +41,7 @@ import { eventNameIn, eventNamesOf } from './event-names';
 const SUBJECT_SELECTS = {
   [AdminOverrideSubject.GAME]: { game: { select: { sportEventId: true } } },
   [AdminOverrideSubject.GAME_SIDE]: { sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } }, game: { select: { sportEventId: true } } } } },
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: { playerStat: { select: { sportEventRoundMatchGameId: true, participantId: true, stat: true, game: { select: { sportEventId: true } } } } },
   [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { select: { sportEventId: true } } },
   [AdminOverrideSubject.SEASON]: { sportLeagueSeason: { select: { sportLeagueId: true } } },
   [AdminOverrideSubject.PARTICIPANT]: { participant: { select: { sportLeagueId: true } } },
@@ -55,6 +56,7 @@ const STANDING_SELECT = {
   status: true,
   sportEventRoundMatchGameId: true,
   sportEventRoundMatchGameSideResultId: true,
+  sportEventRoundMatchGamePlayerStatId: true,
   sportEventParticipantId: true,
   sportLeagueSeasonId: true,
   participantId: true,
@@ -69,6 +71,7 @@ const STANDING_SELECT = {
   // Where its value is, through each subject's key: each subject's event, Season or league, and a side's Game and number.
   ...SUBJECT_SELECTS[AdminOverrideSubject.GAME],
   ...SUBJECT_SELECTS[AdminOverrideSubject.GAME_SIDE],
+  ...SUBJECT_SELECTS[AdminOverrideSubject.GAME_PLAYER_STAT],
   ...SUBJECT_SELECTS[AdminOverrideSubject.FIELD_ROW],
   ...SUBJECT_SELECTS[AdminOverrideSubject.SEASON],
   ...SUBJECT_SELECTS[AdminOverrideSubject.PARTICIPANT],
@@ -137,6 +140,7 @@ const LISTED_SELECT = {
   enteredBy: RECORD_SELECT.enteredBy,
   game: { select: LISTED_GAME_SELECT },
   sideResult: { select: { ...STANDING_SELECT.sideResult.select, game: { select: LISTED_GAME_SELECT } } },
+  playerStat: { select: { ...STANDING_SELECT.playerStat.select, game: { select: LISTED_GAME_SELECT } } },
   fieldRow: { select: { sportEventId: true, sportEvent: { select: LISTED_EVENT_SELECT } } },
   sportLeagueSeason: { select: LISTED_SEASON_SELECT },
   participant: { select: LISTED_PARTICIPANT_SELECT },
@@ -161,6 +165,7 @@ type ListedPlace =
 const LISTED_PLACE_OF: { readonly [Subject in AdminOverrideSubject]: (row: ListedRow) => ListedPlace | null } = {
   [AdminOverrideSubject.GAME]: (row) => (row.game === null ? null : { of: 'EVENT', event: row.game.eventSlot.sportEvent }),
   [AdminOverrideSubject.GAME_SIDE]: (row) => (row.sideResult === null ? null : { of: 'EVENT', event: row.sideResult.game.eventSlot.sportEvent }),
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: (row) => (row.playerStat === null ? null : { of: 'EVENT', event: row.playerStat.game.eventSlot.sportEvent }),
   [AdminOverrideSubject.FIELD_ROW]: (row) => (row.fieldRow === null ? null : { of: 'EVENT', event: row.fieldRow.sportEvent }),
   [AdminOverrideSubject.SEASON]: (row) => (row.sportLeagueSeason === null ? null : { of: 'SEASON', season: row.sportLeagueSeason }),
   [AdminOverrideSubject.PARTICIPANT]: (row) => (row.participant === null ? null : { of: 'PARTICIPANT', participant: row.participant }),
@@ -193,6 +198,7 @@ function namedOf(override: StandingAdminOverride, names: PlaceNames): AdminOverr
   switch (where.subject) {
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
     case AdminOverrideSubject.EVENT: {
@@ -249,6 +255,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     const bySubject = {
       [AdminOverrideSubject.GAME]: readOf(AdminOverrideSubject.GAME),
       [AdminOverrideSubject.GAME_SIDE]: readOf(AdminOverrideSubject.GAME_SIDE),
+      [AdminOverrideSubject.GAME_PLAYER_STAT]: readOf(AdminOverrideSubject.GAME_PLAYER_STAT),
       [AdminOverrideSubject.FIELD_ROW]: readOf(AdminOverrideSubject.FIELD_ROW),
       [AdminOverrideSubject.SEASON]: readOf(AdminOverrideSubject.SEASON),
       [AdminOverrideSubject.PARTICIPANT]: readOf(AdminOverrideSubject.PARTICIPANT),
@@ -340,17 +347,19 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * Cases:
    * - an override of a Game: answered whatever its status
    * - an override of a side of a Game: answered through its side result's Game
+   * - an override of a player's stat in a Game (#3284): answered through its stat row's Game
    * - no Games: no read
    */
   async overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]> {
     if (gameIds.length === 0) return [];
-    // Two reads, each by its own index: an OR across the side result join reads the table whole.
+    // Three reads, each by its own index: an OR across the side result and stat row joins reads the table whole.
     const read = (where: Prisma.AdminOverrideWhereInput) => this.prisma.adminOverride.findMany({ where, select: RECORD_SELECT, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }], relationLoadStrategy: 'join' });
-    const [onGames, onSides] = await Promise.all([
+    const [onGames, onSides, onPlayerStats] = await Promise.all([
       read({ sportEventRoundMatchGameId: { in: [...gameIds] } }),
       read({ sideResult: { sportEventRoundMatchGameId: { in: [...gameIds] } } }),
+      read({ playerStat: { sportEventRoundMatchGameId: { in: [...gameIds] } } }),
     ]);
-    return [...onGames, ...onSides].sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime() || a.id.localeCompare(b.id)).map(toRecord);
+    return [...onGames, ...onSides, ...onPlayerStats].sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime() || a.id.localeCompare(b.id)).map(toRecord);
   }
 
   /**
@@ -370,6 +379,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     const subjectsOfLeague = {
       [AdminOverrideSubject.GAME]: { game: ofLeague },
       [AdminOverrideSubject.GAME_SIDE]: { sideResult: { game: ofLeague } },
+      [AdminOverrideSubject.GAME_PLAYER_STAT]: { playerStat: { game: ofLeague } },
       [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEvent: { sportLeagueId } } },
       [AdminOverrideSubject.SEASON]: { sportLeagueSeason: { sportLeagueId } },
       [AdminOverrideSubject.PARTICIPANT]: { participant: { sportLeagueId } },
@@ -520,6 +530,7 @@ function subjectsInScopeOf(scope: AdminOverrideScope): { readonly [Subject in Ad
       return {
         [AdminOverrideSubject.GAME]: { game: ofEvent },
         [AdminOverrideSubject.GAME_SIDE]: { sideResult: { game: ofEvent } },
+        [AdminOverrideSubject.GAME_PLAYER_STAT]: { playerStat: { game: ofEvent } },
         [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEventId: scope.sportEventId } },
         [AdminOverrideSubject.SEASON]: null,
         [AdminOverrideSubject.PARTICIPANT]: null,
@@ -531,6 +542,7 @@ function subjectsInScopeOf(scope: AdminOverrideScope): { readonly [Subject in Ad
       return {
         [AdminOverrideSubject.GAME]: null,
         [AdminOverrideSubject.GAME_SIDE]: null,
+        [AdminOverrideSubject.GAME_PLAYER_STAT]: null,
         [AdminOverrideSubject.FIELD_ROW]: null,
         [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: scope.sportLeagueSeasonId },
         [AdminOverrideSubject.PARTICIPANT]: null,
@@ -541,6 +553,7 @@ function subjectsInScopeOf(scope: AdminOverrideScope): { readonly [Subject in Ad
       return {
         [AdminOverrideSubject.GAME]: null,
         [AdminOverrideSubject.GAME_SIDE]: null,
+        [AdminOverrideSubject.GAME_PLAYER_STAT]: null,
         [AdminOverrideSubject.FIELD_ROW]: null,
         [AdminOverrideSubject.SEASON]: null,
         [AdminOverrideSubject.PARTICIPANT]: { participantId: { in: [...scope.participantIds] } },
@@ -630,6 +643,10 @@ const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: Sta
     subjectId: row.sportEventRoundMatchGameSideResultId,
     where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: row.sideResult.game.sportEventId, gameId: row.sideResult.sportEventRoundMatchGameId, sideNumber: row.sideResult.side.sideNumber },
   }),
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: (row) => (row.playerStat === null || row.sportEventRoundMatchGamePlayerStatId === null ? null : {
+    subjectId: row.sportEventRoundMatchGamePlayerStatId,
+    where: { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: row.playerStat.game.sportEventId, gameId: row.playerStat.sportEventRoundMatchGameId, participantId: row.playerStat.participantId, stat: row.playerStat.stat },
+  }),
   [AdminOverrideSubject.FIELD_ROW]: (row) => (row.fieldRow === null || row.sportEventParticipantId === null ? null : {
     subjectId: row.sportEventParticipantId,
     where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: row.fieldRow.sportEventId, sportEventParticipantId: row.sportEventParticipantId },
@@ -677,6 +694,7 @@ function factAtOf(row: StandingRow): { subjectId: string } & AdminOverrideFactAt
     case AdminOverrideFact.GAME_SIDE_SCORE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.STROKE_PLAY_ROUND: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.RACE_RESULT: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.GAME_PLAYER_STAT: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_RANKING: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_SEED: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);

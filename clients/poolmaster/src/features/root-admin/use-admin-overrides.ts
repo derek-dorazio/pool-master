@@ -72,6 +72,7 @@ function placeReadsOf(where: AdminOverrideWhereDto): QueryKey[] {
   switch (where.subject) {
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
       return [readsOf(getEventBracketQueryKey, { path: { eventId: where.sportEventId } })];

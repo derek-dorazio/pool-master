@@ -6,7 +6,7 @@ import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, SportStat, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -2126,14 +2126,21 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect([openBefore, await findings.hasOpenOfOverride({ kind: disagrees, adminOverrideId: byAdmin.id }), await findings.hasOpenOfOverride({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: byAdmin.id })]).toEqual([true, false, true]);
   });
 
-  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286, #3285)', async () => {
+  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286, #3285, #3284)', async () => {
     const { event, first } = await gamesWithSides();
     const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true, participantId: true } });
     const eventSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
     const valuation = await getPrisma().sportEventSlotParticipantValuation.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlot.id, sportEventParticipantId: fieldRow.id }, select: { id: true } });
+    // A box score stat row in the first Game, on its first side (#3284).
+    const firstGame = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: first.id }, select: { sportEventRoundMatchId: true, match: { select: { sides: { select: { id: true }, orderBy: { sideNumber: 'asc' }, take: 1 } } } } });
+    const statRow = await getPrisma().sportEventRoundMatchGamePlayerStat.create({ data: {
+      sportLeagueId: event.sportLeagueId, sportEventRoundMatchId: firstGame.sportEventRoundMatchId, sportEventRoundMatchGameId: first.id,
+      sportEventRoundMatchSideId: expectDefined(firstGame.match.sides[0], 'side').id, participantId: fieldRow.participantId, stat: SportStat.POINTS, value: 3,
+    }, select: { id: true } });
     const subjectIds = {
       sportEventRoundMatchGameId: first.id,
       sportEventRoundMatchGameSideResultId: expectDefined(first.sideResultIds[0], 'side result'),
+      sportEventRoundMatchGamePlayerStatId: statRow.id,
       sportEventParticipantId: fieldRow.id,
       sportEventSlotParticipantValuationId: valuation.id,
       sportLeagueSeasonId: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId,
@@ -2146,7 +2153,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       // Each key once: a side's periods and its final share the side result's key (#3284).
       for (const key of new Set(Object.values(AdminOverrideFact).map(adminOverrideSubjectKeyOf))) {
         const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
-        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|participant|valuation|event)_subject/));
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|player_stat|field_row|season|participant|valuation|event)_subject/));
       }
     }
   });
@@ -2214,7 +2221,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
   });
 
-  it('overridesOnGames reads every override on the Games asked, by its Game or by a side result of it, closed ones included and other Games\' left out, in two statements (#3500)', async () => {
+  it('overridesOnGames reads every override on the Games asked, by its Game, a side result of it or a player\'s stat in it, closed ones included and other Games\' left out, in three statements (#3500, #3284)', async () => {
     const { admin, first, second } = await gamesWithSides();
     const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
     const periods = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
@@ -2224,8 +2231,8 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
     const { result, statements } = await recordStatements(() => overrides().overridesOnGames([first.id]));
 
-    // One read by the Game's key, one by its side results': each by its own index.
-    expect(statements).toHaveLength(2);
+    // One read by the Game's key, one by its side results', one by its players' stat rows' (#3284): each by its own index.
+    expect(statements).toHaveLength(3);
     expect(result.map((each) => each.id).sort()).toEqual([kickoff.id, periods.id, closed.id].sort());
     await expect(overrides().overridesOnGames([])).resolves.toEqual([]);
   });

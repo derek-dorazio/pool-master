@@ -39,6 +39,7 @@ export type AdminOverrideScopeAt = { sportEventId: string } | { sportLeagueSeaso
 interface AdminOverrideScopeAtBySubject {
   [AdminOverrideSubject.GAME]: { sportEventId: string };
   [AdminOverrideSubject.GAME_SIDE]: { sportEventId: string };
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: { sportEventId: string };
   [AdminOverrideSubject.FIELD_ROW]: { sportEventId: string };
   [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: string };
   [AdminOverrideSubject.PARTICIPANT]: { participantId: string };
