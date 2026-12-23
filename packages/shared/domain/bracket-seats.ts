@@ -108,8 +108,13 @@ export const BracketShapeProblemKind = {
   MATCH_NUMBER_INVALID: 'MATCH_NUMBER_INVALID',
   /** A seat with no match on a slot whose previous slot is FIXED: nothing would place it. */
   SEAT_WITHOUT_MATCH: 'SEAT_WITHOUT_MATCH',
-  /** A main-round seat with no seed line (no group and seed): only a PLAY_IN slot's seats go without one (10h.2f.2). */
+  /** A main-round seat with a group but no seed: a seat is seeded in its group, or unseeded with neither (#3695). */
   SEAT_WITHOUT_SEED_LINE: 'SEAT_WITHOUT_SEED_LINE',
+  /**
+   * An unseeded seat (#3695) in a RESEEDED slot, or in the slot a RESEEDED slot leads into: reseeding
+   * pairs teams by seed, and its team has none.
+   */
+  UNSEEDED_SEAT_IN_RESEEDED_ROUND: 'UNSEEDED_SEAT_IN_RESEEDED_ROUND',
   /** A first-round side no seat holds, which nothing fills. */
   SIDE_NEITHER_SEEDED_NOR_FED: 'SIDE_NEITHER_SEEDED_NOR_FED',
   /**
@@ -256,7 +261,7 @@ export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly 
       loserAdvancesTo: null,
       seedGroupIds: new Set<string>(),
     }));
-    const problem = seatOn(slot, round, here, previous?.slot.pairing === SlotPairing.FIXED) ?? (previous === null ? unfilledFirstRound(slot, round) : linkFrom(previous, slot, round));
+    const problem = seatOn(slot, round, here, previous?.slot ?? null) ?? (previous === null ? unfilledFirstRound(slot, round) : linkFrom(previous, slot, round));
     if (problem !== null) {
       problems.push(problem);
       break;
@@ -344,13 +349,32 @@ export function reseededByes(slots: readonly BracketSlot[], seats: readonly Brac
     : []));
 }
 
-/** Puts each seat with a match on its side; a problem for a seat with no seed line, a match or side the slot lacks, a side taken twice, or a seat that nothing would place. */
-function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly BracketSeat[], afterFixed: boolean): BracketShapeProblem | null {
+/**
+ * Whether a seat is an unseeded seat (#3695): a match place with neither seed nor group, whose team
+ * each Season's bracket names (a committee's first-round places). Its team has no seed. The one
+ * reading of that shape, for the shape rule and for the play-in seat it looks like (10h.2f.2).
+ */
+export function isUnseededSeat(seat: Pick<BracketSeat, 'seedGroupId' | 'seed'>): boolean {
+  return seat.seed === null && seat.seedGroupId === null;
+}
+
+/**
+ * Puts each seat with a match on its side; a problem for a seat with a group but no seed, an
+ * unseeded seat where reseeding pairs by seed or with no match, a match or side the slot lacks, a
+ * side taken twice, or a seat that nothing would place.
+ */
+function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly BracketSeat[], previous: BracketSlot | null): BracketShapeProblem | null {
+  const reseeded = reseedsNextSlot(slot) || (previous !== null && reseedsNextSlot(previous));
   for (const seat of seats) {
-    if (seat.seed === null) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_SEED_LINE, slotId: slot.slotId, matchNumber: seat.matchNumber };
     const start = seatStartOf(seat);
+    if (isUnseededSeat(seat)) {
+      if (reseeded) return { kind: BracketShapeProblemKind.UNSEEDED_SEAT_IN_RESEEDED_ROUND, slotId: slot.slotId, matchNumber: seat.matchNumber };
+      if (waitsOutReseed(start)) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: null };
+    } else if (seat.seed === null) {
+      return { kind: BracketShapeProblemKind.SEAT_WITHOUT_SEED_LINE, slotId: slot.slotId, matchNumber: seat.matchNumber };
+    }
     if (waitsOutReseed(start)) {
-      if (afterFixed) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: null };
+      if (previous?.pairing === SlotPairing.FIXED) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: null };
       continue;
     }
     const side = round.find((match) => match.matchNumber === start.matchNumber)?.sides.find((each) => each.sideNumber === start.sideNumber);

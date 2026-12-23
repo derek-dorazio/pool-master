@@ -6544,17 +6544,21 @@ model SportLeagueCompetitionSlotBracketSeat {
   sportLeagueCompetitionId     String   @map("sport_league_competition_id") @db.Uuid
   /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
-  /// Null in two cases. With `seed` null too, a PLAY_IN slot's seat whose seed line changes every
-  /// Season (the NCAA's First Four): its team's seed is the seat its play-in match's winner is
-  /// linked to (`SportLeagueSeasonCompetitionPlayInLink`). With a `seed`, a seat whose group each
-  /// Season sets with its team (a World Cup round-of-32 seat for one of the eight best third-placed
-  /// teams, whose group depends on which thirds qualify): the Season seat's group is then a root
-  /// admin's (10h.3a). A database check holds a null seed to a null group; the service holds the
-  /// rest (a check cannot read the slot's kind).
+  /// Null in two cases. With `seed` null too, a seat with no seed line: on a PLAY_IN slot, one whose
+  /// seed line changes every Season (the NCAA's First Four), its team's seed the seat its play-in
+  /// match's winner is linked to (`SportLeagueSeasonCompetitionPlayInLink`); on a main-round slot,
+  /// an unseeded seat (#3695), a first-round place the format fixes but holds no seed for (NCAA
+  /// soccer's 32 unseeded teams), whose team each Season's bracket names and which plays with no
+  /// seed. With a `seed`, a seat whose group each Season sets with its team (a World Cup round-of-32
+  /// seat for one of the eight best third-placed teams, whose group depends on which thirds
+  /// qualify): the Season seat's group is then a root admin's (10h.3a). A database check holds a
+  /// null seed to a null group; the shape rule holds the rest (`bracketFromSeats`: no unseeded seat
+  /// where reseeding pairs by seed, none without a match; a check cannot read the slot's kind).
   /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.
   seedGroupId                  String?  @map("seed_group_id") @db.Uuid
   /// The team's place in its seed group, from 1 (a third-placed team's 3 where the group is the
-  /// Season's); null only on a PLAY_IN slot's seat, whose group is null too.
+  /// Season's); null on a seat with no seed line, whose group is null too: a PLAY_IN slot's, or an
+  /// unseeded main-round seat (#3695).
   /// Source: MIGRATION. Write: ONCE.
   seed                         Int?
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for

@@ -20,6 +20,7 @@ import {
   type SetSeasonSlotBracketSeatsRequest,
   type SetSeasonSlotPlayInLinksRequest,
 } from '@poolmaster/contract/sdk';
+import { SlotKind } from '@poolmaster/contract';
 import type { EventSeats } from './set-seats';
 
 type SeatsOfSlot = SeasonSlotBracketSeatsResponse['slot'];
@@ -42,9 +43,13 @@ export async function seatEvent(client: Client, options: {
   const { event } = await must(getEvent({ client, path: { eventId: options.sportEventId } }), `Read event ${options.sportEventId}`);
   const name = event.name ?? options.seats.eventExternalId;
   const slots: SeatsOfSlot[] = [];
+  const keyOf = new Map<string, string>();
+  const playInSlots = new Set<string>();
   for (const slot of event.slots) {
     const { slot: seats } = await must(getSeasonSlotBracketSeats({ client, path: { seasonSlotId: slot.id } }), `Read the bracket seats of ${name}`);
     if (seats.seats.length > 0) slots.push(seats);
+    keyOf.set(slot.id, slot.key);
+    if (slot.slotKind === SlotKind.PLAY_IN) playInSlots.add(slot.id);
   }
   if (slots.length === 0) throw new Error(`${name}: the set states seats, and the event has none`);
   const namesWritten = await nameSeedGroups(client, name, slots[0]?.seasonSlotId ?? '', options.seats.seedGroupNames);
@@ -59,8 +64,14 @@ export async function seatEvent(client: Client, options: {
     if (participantId === undefined) throw new Error(`${name}: ${entry.teamExternalId} is not one of the Season's teams by the test data provider's ids`);
     const { playIn } = entry;
     if (playIn !== null) {
-      const fits = slots.flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.matchNumber === playIn.matchNumber && seat.startingSideNumber === playIn.sideNumber));
+      const fits = slots.filter((slot) => playInSlots.has(slot.seasonSlotId)).flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.matchNumber === playIn.matchNumber && seat.startingSideNumber === playIn.sideNumber));
       wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s play-in match ${String(playIn.matchNumber)} side ${String(playIn.sideNumber)}`).id, participantId);
+      continue;
+    }
+    const { unseeded } = entry;
+    if (unseeded !== null) {
+      const fits = slots.filter((slot) => keyOf.get(slot.seasonSlotId) === unseeded.slotKey).flatMap((slot) => slot.seats.filter((seat) => seat.seed === null && seat.seedGroupId === null && seat.matchNumber === unseeded.matchNumber && seat.startingSideNumber === unseeded.sideNumber));
+      wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s unseeded place, ${unseeded.slotKey} match ${String(unseeded.matchNumber)} side ${String(unseeded.sideNumber)}`).id, participantId);
       continue;
     }
     if (entry.seed === null) continue;
@@ -88,7 +99,7 @@ export async function seatEvent(client: Client, options: {
   for (const { seasonSlotId, seats } of [...emptied, ...seated]) {
     await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${name}`);
   }
-  const linksWritten = await linkPlayIns(client, name, slots, options.seats);
+  const linksWritten = await linkPlayIns(client, name, slots.filter((slot) => playInSlots.has(slot.seasonSlotId)), slots, options.seats);
   // The set's seats must fill the bracket: an empty seat or an unnamed group is a set to fix, never a run to go on with.
   const { event: seatedEvent } = await must(getEvent({ client, path: { eventId: options.sportEventId } }), `Read event ${name}`);
   // A released event has no ready checks left; its seats were filled before it was.
@@ -121,10 +132,10 @@ async function nameSeedGroups(client: Client, name: string, seasonSlotId: string
 }
 
 /** Sets where each play-in winner goes, on the slot whose seats the play-in teams start on; links already right are not written again. */
-async function linkPlayIns(client: Client, name: string, slots: readonly SeatsOfSlot[], seats: EventSeats): Promise<boolean> {
+async function linkPlayIns(client: Client, name: string, playInSlots: readonly SeatsOfSlot[], slots: readonly SeatsOfSlot[], seats: EventSeats): Promise<boolean> {
   if (seats.playInLinks.length === 0) return false;
   const starts = seats.seats.flatMap((entry) => (entry.playIn === null ? [] : [entry.playIn]));
-  const playIn = onlyOne(slots.filter((slot) => slot.seats.some((seat) => seat.seed === null && starts.some((start) => start.matchNumber === seat.matchNumber && start.sideNumber === seat.startingSideNumber))), `${name}: the slot its play-in teams start on`);
+  const playIn = onlyOne(playInSlots.filter((slot) => slot.seats.some((seat) => seat.seed === null && starts.some((start) => start.matchNumber === seat.matchNumber && start.sideNumber === seat.startingSideNumber))), `${name}: the slot its play-in teams start on`);
   const wanted: PlayInLinkWrite[] = seats.playInLinks.map((link) => {
     const fits = slots.filter((slot) => slot !== playIn).flatMap((slot) => slot.seats.filter((seat) => seat.seed === link.toSeed && slot.groups.find((group) => group.id === seat.seedGroupId)?.code === link.toSeedGroupCode));
     return { matchNumber: link.matchNumber, outcome: 'WINNER', toSeatId: onlyOne(fits, `${name}: play-in match ${String(link.matchNumber)}'s winner's seat ${link.toSeedGroupCode} ${String(link.toSeed)}`).id, toMatchNumber: null, toSideNumber: null };

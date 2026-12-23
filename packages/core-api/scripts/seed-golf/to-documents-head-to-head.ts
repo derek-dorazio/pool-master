@@ -49,6 +49,7 @@ export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: strin
       conferenceCode: conferenceOf.get(entry.player) ?? null,
       seed: seatSeedOf(event, entry),
       playIn: entry.playIn ?? null,
+      unseeded: null,
     })),
     seedGroupNames: Object.entries(event.seedGroupNames ?? {}).map(([seedGroupCode, name]) => ({ seedGroupCode, name })),
     playInLinks: (event.playInLinks ?? []).map((link) => ({ matchNumber: link.matchNumber, toSeedGroupCode: link.toSeedGroup, toSeed: link.toSeed })),
