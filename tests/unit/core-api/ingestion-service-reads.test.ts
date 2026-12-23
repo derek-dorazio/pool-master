@@ -264,7 +264,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
     const ingestion = service({ registry: registryWith(null), syncRuns: runs, sportEvents: sportEvents() });
 
     await expect(ingestion.eventSyncCheckOf(event, ['SCORES'])).resolves.toEqual({ runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: ProviderCode.BALLDONTLIE });
-    await expect(ingestion.eventSyncCheckOf({ ...event, status: SportEventStatus.COMPLETED, endDate: new Date('2020-01-01T00:00:00Z'), syncCorrectionHours: 1 }, ['SCORES']))
+    await expect(ingestion.eventSyncCheckOf({ ...event, status: SportEventStatus.COMPLETED, endsBy: new Date('2020-01-01T00:00:00Z'), syncCorrectionHours: 1 }, ['SCORES']))
       .resolves.toMatchObject({ runs: false, refusal: { code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 } });
     expect(runs.createWithJob).not.toHaveBeenCalled();
   });

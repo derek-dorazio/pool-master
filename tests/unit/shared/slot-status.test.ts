@@ -53,10 +53,16 @@ describe('seasonSlotStatusOf', () => {
 
 describe('adminSlotStatusMoves', () => {
   it('lets a root admin start, complete or cancel a scheduled slot, complete or cancel one in progress, and move a completed or cancelled one nowhere', () => {
-    expect(adminSlotStatusMoves(SeasonSlotStatus.SCHEDULED)).toEqual([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
-    expect(adminSlotStatusMoves(SeasonSlotStatus.IN_PROGRESS)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
-    expect(adminSlotStatusMoves(SeasonSlotStatus.COMPLETED)).toEqual([]);
-    expect(adminSlotStatusMoves(SeasonSlotStatus.CANCELLED)).toEqual([]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: true })).toEqual([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.IN_PROGRESS, { playedByEvent: true })).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.COMPLETED, { playedByEvent: true })).toEqual([]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.CANCELLED, { playedByEvent: true })).toEqual([]);
+  });
+
+  it('never offers a start for a slot no event plays (#2644), since nothing can start it: a scheduled one may be completed or cancelled, a finished one moved nowhere', () => {
+    expect(adminSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: false })).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.COMPLETED, { playedByEvent: false })).toEqual([]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.CANCELLED, { playedByEvent: false })).toEqual([]);
   });
 });
 

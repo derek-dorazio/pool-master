@@ -156,6 +156,35 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence).not.toHaveTextContent('the feed is asked for this event now');
   });
 
+  it('says a removed correction of a participant\'s name with no feed value held stays until the feed next writes it, naming no time, and removes it on Yes', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'FEEDS_NEXT_WRITE' as const, automaticResettle: null };
+    const participant = { subject: 'PARTICIPANT' as const, sportLeagueId: 'league-1', participantId: 'participant-1' };
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', where: participant, value: { fact: 'PARTICIPANT_NAME', name: 'Ludvig Åberg', firstName: 'Ludvig', lastName: 'Åberg' }, actions: [remove] }),
+    });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: participant, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your correction is closed. Your value stays until the feed next writes it, which can\'t be asked for now.');
+    expect(consequence).not.toHaveTextContent(/sent .*2026/);
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it.each([
+    [{ fact: 'STROKE_PLAY_ROUND' as const, strokes: 69, scoreToPar: -3, thru: 18, status: 'FINISHED' as const }, { fact: 'STROKE_PLAY_ROUND' as const, strokes: 70, scoreToPar: -2, thru: null, status: null }, 'Your value stays over the feed\'s 70 strokes · -2 to par.'],
+    [{ fact: 'STROKE_PLAY_ROUND' as const, strokes: 69, scoreToPar: -3, thru: 18, status: 'FINISHED' as const }, { fact: 'STROKE_PLAY_ROUND' as const, strokes: 35, scoreToPar: -1, thru: 9, status: null }, 'Your value stays over the feed\'s 35 strokes · -1 to par · thru 9.'],
+  ])('words a golfer\'s round kept over the feed\'s %o as its strokes, to par and the holes played while it is being played', async (value, keptAgainst, sentence) => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'STROKE_PLAY_ROUND', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value, heldFeedValue: keptAgainst, actions: [{ action: 'KEEP_OVERRIDE' as const, keptAgainst }] }),
+    });
+    openConfirm('KEEP_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
+  });
+
   it.each([
     [true, true],
     [false, false],

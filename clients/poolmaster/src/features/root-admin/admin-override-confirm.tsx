@@ -19,7 +19,8 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
 /**
  * A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as
  * their points in order, a side's final as its score with its shoot-out kicks, named by the sport's
- * own word for a shoot-out where it has one, a field row's number or status as itself.
+ * own word for a shoot-out where it has one, a field row's number or status as itself, a golfer's
+ * round as its strokes, to par and how far it went.
  */
 function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sport: Sport }) {
   switch (value.fact) {
@@ -37,13 +38,27 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{String(value.oddsToWin)}</span>;
     case AdminOverrideFact.FIELD_ROW_STATUS:
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
+    case AdminOverrideFact.STROKE_PLAY_ROUND:
+      return <span>{strokePlayRoundText(value)}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.SEASON_SLOT_START:
       return <DateDisplay value={value.startsAt} />;
+    case AdminOverrideFact.PARTICIPANT_NAME:
+      return <span>{value.name}</span>;
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY:
+      return <span>{value.nationality}</span>;
+    case AdminOverrideFact.PARTICIPANT_STATUS:
+      return <span>{enumLabel('ParticipantStatus', value.status)}</span>;
     default:
       return assertNever(value);
   }
+}
+
+/** A golfer's round as the admin entered it: strokes, to par, then how it ended, or the holes played while it is being played. */
+function strokePlayRoundText(round: Extract<AdminOverrideValueDto, { fact: typeof AdminOverrideFact.STROKE_PLAY_ROUND }>): string {
+  const where = round.status !== null ? enumLabel('GameSideStatus', round.status) : round.thru === null ? null : `thru ${String(round.thru)}`;
+  return [`${String(round.strokes)} strokes`, `${String(round.scoreToPar)} to par`, where].filter((part) => part !== null).join(' · ');
 }
 
 /** The override's badge: Admin with its kind, and Kept over feed once an admin has ruled. */
@@ -81,6 +96,8 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
               {automaticResettleText(consequence.automaticResettle)}
             </>
           );
+        case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
+          return <>Your correction is closed. Your value stays until the feed next writes it, which can&apos;t be asked for now.{automaticResettleText(consequence.automaticResettle)}</>;
         case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
           return (
             <>

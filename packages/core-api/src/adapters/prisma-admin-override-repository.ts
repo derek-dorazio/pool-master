@@ -45,6 +45,7 @@ const SUBJECT_SELECTS = {
   [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { select: { sportEventId: true } } },
   [AdminOverrideSubject.SEASON]: { sportLeagueSeason: { select: { sportLeagueId: true } } },
   [AdminOverrideSubject.SEASON_SLOT]: { seasonSlot: { select: { sportLeagueId: true, sportLeagueSeasonId: true } } },
+  [AdminOverrideSubject.PARTICIPANT]: { participant: { select: { sportLeagueId: true } } },
 } as const satisfies { readonly [Subject in AdminOverrideSubject]: Prisma.AdminOverrideSelect };
 
 const STANDING_SELECT = {
@@ -57,18 +58,20 @@ const STANDING_SELECT = {
   sportEventParticipantId: true,
   sportLeagueSeasonId: true,
   seasonSlotId: true,
+  participantId: true,
   enteredByUserId: true,
   enteredAt: true,
   note: true,
   keptAgainstFeedValue: true,
   heldFeedValue: true,
   heldFeedValueAt: true,
-  // Where its value is, through each subject's key: each subject's event or Season, and a side's Game and number.
+  // Where its value is, through each subject's key: each subject's event, Season or league, and a side's Game and number.
   ...SUBJECT_SELECTS[AdminOverrideSubject.GAME],
   ...SUBJECT_SELECTS[AdminOverrideSubject.GAME_SIDE],
   ...SUBJECT_SELECTS[AdminOverrideSubject.FIELD_ROW],
   ...SUBJECT_SELECTS[AdminOverrideSubject.SEASON],
   ...SUBJECT_SELECTS[AdminOverrideSubject.SEASON_SLOT],
+  ...SUBJECT_SELECTS[AdminOverrideSubject.PARTICIPANT],
 } as const satisfies Prisma.AdminOverrideSelect;
 
 type StandingRow = Prisma.AdminOverrideGetPayload<{ select: typeof STANDING_SELECT }>;
@@ -114,6 +117,12 @@ const LISTED_SLOT_NAME_SELECT = {
   label: true,
   definition: { select: { name: true, slotKind: true, weekNumber: true } },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+/** A participant's name and its league, as the list of every standing override reads them (#3285). */
+const LISTED_PARTICIPANT_SELECT = {
+  sportLeagueId: true,
+  name: true,
+  sportLeague: LISTED_SPORT_LEAGUE_SELECT,
+} as const satisfies Prisma.ParticipantSelect;
 
 /** A Game's event, as the list of every standing override reads it. */
 const LISTED_GAME_SELECT = {
@@ -135,6 +144,7 @@ const LISTED_SELECT = {
   fieldRow: { select: { sportEventId: true, sportEvent: { select: LISTED_EVENT_SELECT } } },
   sportLeagueSeason: { select: LISTED_SEASON_SELECT },
   seasonSlot: { select: { ...SUBJECT_SELECTS[AdminOverrideSubject.SEASON_SLOT].seasonSlot.select, ...LISTED_SLOT_NAME_SELECT, season: { select: LISTED_SEASON_SELECT } } },
+  participant: { select: LISTED_PARTICIPANT_SELECT },
   findings: OVERRIDE_FINDINGS,
 } as const satisfies Prisma.AdminOverrideSelect;
 
@@ -147,21 +157,37 @@ type ListedSportLeague = NonNullable<ListedRow['fieldRow']>['sportEvent']['sport
  * Where a listed override's subject is, read by the subject's own relation: its event, or its Season
  * (#2644), each with its sport league. One case per kind of subject.
  */
-type ListedPlace = { of: 'EVENT'; event: NonNullable<ListedRow['fieldRow']>['sportEvent'] } | { of: 'SEASON'; season: NonNullable<ListedRow['sportLeagueSeason']> } | { of: 'SEASON_SLOT'; slot: NonNullable<ListedRow['seasonSlot']> };
+type ListedPlace =
+  | { of: 'EVENT'; event: NonNullable<ListedRow['fieldRow']>['sportEvent'] }
+  | { of: 'SEASON'; season: NonNullable<ListedRow['sportLeagueSeason']> }
+  | { of: 'SEASON_SLOT'; slot: NonNullable<ListedRow['seasonSlot']> }
+  | { of: 'PARTICIPANT'; participant: NonNullable<ListedRow['participant']> };
 const LISTED_PLACE_OF: { readonly [Subject in AdminOverrideSubject]: (row: ListedRow) => ListedPlace | null } = {
   [AdminOverrideSubject.GAME]: (row) => (row.game === null ? null : { of: 'EVENT', event: row.game.eventSlot.sportEvent }),
   [AdminOverrideSubject.GAME_SIDE]: (row) => (row.sideResult === null ? null : { of: 'EVENT', event: row.sideResult.game.eventSlot.sportEvent }),
   [AdminOverrideSubject.FIELD_ROW]: (row) => (row.fieldRow === null ? null : { of: 'EVENT', event: row.fieldRow.sportEvent }),
   [AdminOverrideSubject.SEASON]: (row) => (row.sportLeagueSeason === null ? null : { of: 'SEASON', season: row.sportLeagueSeason }),
   [AdminOverrideSubject.SEASON_SLOT]: (row) => (row.seasonSlot === null ? null : { of: 'SEASON_SLOT', slot: row.seasonSlot }),
+  [AdminOverrideSubject.PARTICIPANT]: (row) => (row.participant === null ? null : { of: 'PARTICIPANT', participant: row.participant }),
 };
 
-/** The names an override's place is shown by: its event's shown name, by event id, and its Season's name, by Season id. */
+/** The sport league a listed override's place is in: one case per kind of place. */
+function sportLeagueOfPlace(place: ListedPlace): ListedSportLeague {
+  switch (place.of) {
+    case 'EVENT': return place.event.sportLeague;
+    case 'SEASON': return place.season.sportLeague;
+    case 'SEASON_SLOT': return place.slot.season.sportLeague;
+    case 'PARTICIPANT': return place.participant.sportLeague;
+  }
+}
+
+/** The names an override's place is shown by: its event's shown name, by event id, its Season's name, by Season id, and its participant's name, by participant id. */
 interface PlaceNames {
   events: ReadonlyMap<string, EventName>;
   seasons: ReadonlyMap<string, string>;
   /** Each Season slot's own names, by slot id (#3498). */
   slots: ReadonlyMap<string, AdminOverrideNamedSeasonSlot>;
+  participants: ReadonlyMap<string, string>;
 }
 
 /** A Season slot as a list names it: its league's name for it, a test slot's label, or the word for its kind. */
@@ -194,6 +220,11 @@ function namedOf(override: StandingAdminOverride, names: PlaceNames): AdminOverr
       if (sportLeagueSeasonName === undefined || seasonSlot === undefined) throw new Error(`Override ${override.id}'s Season slot ${where.seasonSlotId} was not named.`);
       return { ...where, sportLeagueSeasonName, seasonSlot };
     }
+    case AdminOverrideSubject.PARTICIPANT: {
+      const participantName = names.participants.get(where.participantId);
+      if (participantName === undefined) throw new Error(`Override ${override.id}'s participant ${where.participantId} was not named.`);
+      return { ...where, participantName };
+    }
   }
 }
 
@@ -207,6 +238,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * - a field row's override: its field row is in the event
    * - a Season's own override (#2644): keyed by the Season
    * - a Season slot's override (#3498): its slot is in the Season
+   * - a participant's own override (#3285): keyed by one of the participants
    * - no facts: the lock taken, no read
    */
   async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
@@ -234,6 +266,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       [AdminOverrideSubject.FIELD_ROW]: readOf(AdminOverrideSubject.FIELD_ROW),
       [AdminOverrideSubject.SEASON]: readOf(AdminOverrideSubject.SEASON),
       [AdminOverrideSubject.SEASON_SLOT]: readOf(AdminOverrideSubject.SEASON_SLOT),
+      [AdminOverrideSubject.PARTICIPANT]: readOf(AdminOverrideSubject.PARTICIPANT),
     } as const satisfies { readonly [Subject in AdminOverrideSubject]: Promise<unknown> };
     const rows = (await Promise.all(Object.values(bySubject))).flat();
     return rows
@@ -312,6 +345,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * - a field row's override: its field row is in an event of the league
    * - a Season's own override (#2644): the Season is the league's
    * - a Season slot's override (#3498): the slot is the league's
+   * - a participant's own override (#3285): the participant is the league's
    */
   async standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<NamedStandingAdminOverride[]> {
     if (facts.length === 0) return [];
@@ -323,6 +357,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEvent: { sportLeagueId } } },
       [AdminOverrideSubject.SEASON]: { sportLeagueSeason: { sportLeagueId } },
       [AdminOverrideSubject.SEASON_SLOT]: { seasonSlot: { sportLeagueId } },
+      [AdminOverrideSubject.PARTICIPANT]: { participant: { sportLeagueId } },
     } as const satisfies { readonly [Subject in AdminOverrideSubject]: Prisma.AdminOverrideWhereInput };
     const rows = await this.prisma.adminOverride.findMany({
       where: { ...STANDING, fact: { in: [...facts] }, OR: Object.values(subjectsOfLeague) },
@@ -333,16 +368,19 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     const eventIds = [...new Set(standing.flatMap(({ where }) => ('sportEventId' in where ? [where.sportEventId] : [])))];
     const seasonIds = [...new Set(standing.flatMap(({ where }) => (where.subject === AdminOverrideSubject.SEASON || where.subject === AdminOverrideSubject.SEASON_SLOT ? [where.sportLeagueSeasonId] : [])))];
     const slotIds = [...new Set(standing.flatMap(({ where }) => (where.subject === AdminOverrideSubject.SEASON_SLOT ? [where.seasonSlotId] : [])))];
-    const [events, seasons, slots] = await Promise.all([
+    const participantIds = [...new Set(standing.flatMap(({ where }) => (where.subject === AdminOverrideSubject.PARTICIPANT ? [where.participantId] : [])))];
+    const [events, seasons, slots, participants] = await Promise.all([
       eventIds.length === 0 ? [] : this.prisma.sportEvent.findMany({ where: { id: { in: eventIds } }, select: EVENT_NAME_SELECT }),
       seasonIds.length === 0 ? [] : this.prisma.sportLeagueSeason.findMany({ where: { id: { in: seasonIds } }, select: { id: true, name: true } }),
       slotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: slotIds } }, select: { id: true, ...LISTED_SLOT_NAME_SELECT } }),
+      participantIds.length === 0 ? [] : this.prisma.participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, name: true } }),
     ]);
     const eventNames = await eventNamesOf(this.prisma, events);
     const names: PlaceNames = {
       events: new Map(eventIds.map((id) => [id, eventNameIn(eventNames, id)] as const)),
       seasons: new Map(seasons.map((season) => [season.id, season.name] as const)),
       slots: new Map(slots.map((slot) => [slot.id, namedSlotOf(slot)] as const)),
+      participants: new Map(participants.map((participant) => [participant.id, participant.name] as const)),
     };
     return standing.map((override) => ({ ...override, named: namedOf(override, names) }));
   }
@@ -354,6 +392,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * - a field row's override: read through its field row
    * - a Season's own override (#2644): its Season and league read through its Season
    * - a Season slot's override (#3498): its slot, Season and league read through its slot
+   * - a participant's own override (#3285): its participant and league read through its participant
    * - the run that last met it: the latest raised of its findings, open or not; null with none
    * - its open finding: null when none is open
    */
@@ -378,16 +417,18 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       seasons: new Map(placed.flatMap(({ place }): Array<readonly [string, string]> => {
         switch (place.of) {
           case 'EVENT': return [];
+          case 'PARTICIPANT': return [];
           case 'SEASON': return [[place.season.id, place.season.name]];
           case 'SEASON_SLOT': return [[place.slot.sportLeagueSeasonId, place.slot.season.name]];
         }
       })),
       slots: new Map(placed.flatMap(({ standing, place }) => (place.of === 'SEASON_SLOT' && standing.where.subject === AdminOverrideSubject.SEASON_SLOT ? [[standing.where.seasonSlotId, namedSlotOf(place.slot)] as const] : []))),
+      participants: new Map(placed.flatMap(({ standing, place }) => (place.of === 'PARTICIPANT' && standing.where.subject === AdminOverrideSubject.PARTICIPANT ? [[standing.where.participantId, place.participant.name] as const] : []))),
     };
     return placed.map(({ row, standing, place }) => ({
       ...standing,
       named: namedOf(standing, names),
-      sportLeague: listedSportLeagueOf(listedLeagueOf(place)),
+      sportLeague: listedSportLeagueOf(sportLeagueOfPlace(place)),
       enteredBy: row.enteredBy,
       lastSyncRunId: row.findings.find((finding) => finding.syncRunId !== null)?.syncRunId ?? null,
       openFindingId: row.findings.find((finding) => finding.status === ProviderSyncFindingStatus.OPEN)?.id ?? null,
@@ -440,15 +481,6 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
   }
 }
 
-/** The sport league of a listed override's place. */
-function listedLeagueOf(place: ListedPlace): ListedSportLeague {
-  switch (place.of) {
-    case 'EVENT': return place.event.sportLeague;
-    case 'SEASON': return place.season.sportLeague;
-    case 'SEASON_SLOT': return place.slot.season.sportLeague;
-  }
-}
-
 /** A listed override's sport league, as the list names it. */
 function listedSportLeagueOf(sportLeague: ListedSportLeague): ListedStandingAdminOverride['sportLeague'] {
   return { id: sportLeague.id, name: sportLeague.name, sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment };
@@ -469,6 +501,7 @@ function subjectsInScopeOf(scope: AdminOverrideScope): { readonly [Subject in Ad
         [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEventId: scope.sportEventId } },
         [AdminOverrideSubject.SEASON]: null,
         [AdminOverrideSubject.SEASON_SLOT]: null,
+        [AdminOverrideSubject.PARTICIPANT]: null,
       };
     }
     case AdminOverrideLockScope.SEASON:
@@ -478,6 +511,16 @@ function subjectsInScopeOf(scope: AdminOverrideScope): { readonly [Subject in Ad
         [AdminOverrideSubject.FIELD_ROW]: null,
         [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: scope.sportLeagueSeasonId },
         [AdminOverrideSubject.SEASON_SLOT]: { seasonSlot: { sportLeagueSeasonId: scope.sportLeagueSeasonId } },
+        [AdminOverrideSubject.PARTICIPANT]: null,
+      };
+    case AdminOverrideLockScope.PARTICIPANT:
+      return {
+        [AdminOverrideSubject.GAME]: null,
+        [AdminOverrideSubject.GAME_SIDE]: null,
+        [AdminOverrideSubject.FIELD_ROW]: null,
+        [AdminOverrideSubject.SEASON]: null,
+        [AdminOverrideSubject.SEASON_SLOT]: null,
+        [AdminOverrideSubject.PARTICIPANT]: { participantId: { in: [...scope.participantIds] } },
       };
   }
 }
@@ -569,6 +612,10 @@ const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: Sta
     subjectId: row.seasonSlotId,
     where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: row.seasonSlot.sportLeagueId, sportLeagueSeasonId: row.seasonSlot.sportLeagueSeasonId, seasonSlotId: row.seasonSlotId },
   }),
+  [AdminOverrideSubject.PARTICIPANT]: (row) => (row.participant === null || row.participantId === null ? null : {
+    subjectId: row.participantId,
+    where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: row.participant.sportLeagueId, participantId: row.participantId },
+  }),
 };
 
 /** An override's subject key and location of one kind of subject, with its fact: one fact's pairing. */
@@ -588,12 +635,16 @@ function factAtOf(row: StandingRow): { subjectId: string } & AdminOverrideFactAt
     case AdminOverrideFact.GAME_KICKOFF: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.GAME_PERIOD_SCORES: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.GAME_SIDE_SCORE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.STROKE_PLAY_ROUND: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_RANKING: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_SEED: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.FIELD_ROW_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.SEASON_SCHEDULE_STATE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.SEASON_SLOT_START: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.PARTICIPANT_NAME: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.PARTICIPANT_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
   }
 }
 

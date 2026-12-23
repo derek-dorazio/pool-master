@@ -38,12 +38,12 @@ import type {
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, type SeasonScheduleState } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
-import { resolveNextSeasonMissingIn } from './prisma-provider-sync-finding-repository';
+import { resolveNextSeasonMissingIn, resolveSeasonScheduleNotCompleteIn } from './prisma-provider-sync-finding-repository';
 import { createSeasonSlot, createSeasonSlots, moveSlotWindowStatus, updateSeasonSlot, updateSeasonSlotsWhere, writeSlotWindow } from './season-slot-status';
 import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
 import { updateGamesWhere } from './match-status';
@@ -118,6 +118,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       await tx.sportLeagueSeason.update({ where: { id: sportLeagueSeasonId }, data: { scheduleState }, select: { id: true } });
       // A feed's write changes the standing override of the value in the same transaction (#3281).
       await applyAdminOverrideSyncEffects(tx, enterableFacts.overrideEffects, enterableFacts.at);
+      // A schedule stated complete resolves the Season's SEASON_SCHEDULE_NOT_COMPLETE in the same write (#2644).
+      if (scheduleState === SeasonScheduleState.COMPLETE) await resolveSeasonScheduleNotCompleteIn(tx, sportLeagueSeasonId, enterableFacts.at);
       if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
     });
   }

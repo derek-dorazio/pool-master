@@ -121,7 +121,9 @@ function lifecycleService(
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     activeJobs: jobTableOf(queue),
-    slots: { findBySportEvents: async (sportEventIds) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => sportEventIds.includes(slot.sportEventId)) },
+    slots: { findBySportEvents: async (sportEventIds) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => sportEventIds.includes(slot.sportEventId)),
+      findSeasonSlot: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? { seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', status: slotStatus, isTestData: false, sportEventId: null } : null),
+    },
   }, () => clockAt ?? new Date(), logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
   const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>
@@ -570,6 +572,30 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     expect(answer).toEqual({ changedCount: 1 });
     expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.settle.contestNotLive' }), expect.any(String));
+  });
+
+  it('settles every contest covering a finished slot no event plays, OPEN ones too, reading the slot by its own id and waiting on no go-live job, since none can take them live (#2644, #3625)', async () => {
+    const settlement = fakeSettlement();
+    const contests = contestDeps({ startedContest: true });
+    const jobs = startedJobs();
+    const hasActiveJob = jest.spyOn(jobTableOf(jobs), 'hasActiveJob');
+    const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
+    const logger = fakeLogger();
+
+    const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, logger, jobs, settlement)
+      .settleSlotContests({ seasonSlotId: 'season-slot-1', settleAt: settleAt.toISOString() });
+
+    expect(answer).toEqual({ changedCount: 2 });
+    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-1', settleAt), settleContestRow('contest-2', settleAt)]]]);
+    expect(hasActiveJob).not.toHaveBeenCalled();
+    expect(contests.contests.findIdsCoveringSeasonSlot).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('fails for good the settle job of a slot no event plays that is not finished or not found (#2644)', async () => {
+    const service = lifecycleService(contestDeps(), seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, fakeLogger(), startedJobs(), fakeSettlement());
+
+    await expect(service.settleSlotContests({ seasonSlotId: 'season-slot-9', settleAt: settleAt.toISOString() })).rejects.toThrow('it was not found');
   });
 
   it('waits on no contest for a slot that reads as cancelled when the job runs, and settles its covering contests at once', async () => {

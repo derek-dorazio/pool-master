@@ -106,7 +106,10 @@ export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | type
 
 /** The findings the provider findings check holds on a Season slot it reads (#2383, #3064, #3301). */
 export type SlotFindingKind = typeof ProviderSyncFindingKind.SLOT_HAS_NO_GAMES | typeof ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START | typeof ProviderSyncFindingKind.START_TIME_MISSING
-  | typeof ProviderSyncFindingKind.SLOT_NOT_SETTLED;
+  | typeof ProviderSyncFindingKind.SLOT_NOT_SETTLED | typeof ProviderSyncFindingKind.SLOT_NOT_PLAYED;
+
+/** The findings the provider findings check holds on a Season it reads (#2644). */
+export type SeasonFindingKind = typeof ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE;
 
 /** The findings the provider findings check holds on a whole sport league it reads (#3303). */
 export type LeagueFindingKind = typeof ProviderSyncFindingKind.NEXT_SEASON_MISSING;
@@ -651,6 +654,15 @@ export class ProviderSyncFindingService {
    */
   async resolveEventRoundsNotScoredNoLongerHeld(provider: ProviderRowRef, read: { sportEventIds: readonly string[]; held: readonly { sportEventId: string; seasonSlotId: string }[] }): Promise<number> {
     return this.deps.repository.resolveOpenOfProviderEventsExceptSlots({ kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, provider, sportEventIds: read.sportEventIds, except: read.held }, this.now());
+  }
+
+  /**
+   * The findings check found these Seasons of the Provider's leagues (by its row id) still holding
+   * the kind (#2644). Every other OPEN finding of the kind of the Provider resolves, in one
+   * statement. Returns how many did.
+   */
+  async resolveSeasonFindingsNoLongerHeld(kind: SeasonFindingKind, provider: ProviderRowRef, heldSportLeagueSeasonIds: readonly string[]): Promise<number> {
+    return this.deps.repository.resolveOpenOfProviderExceptSeasons({ kind, provider, exceptSportLeagueSeasonIds: heldSportLeagueSeasonIds }, this.now());
   }
 
   /**

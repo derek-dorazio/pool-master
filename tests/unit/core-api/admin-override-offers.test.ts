@@ -14,6 +14,7 @@ import {
   ProviderSyncFindingStatus,
   SeasonScheduleState,
   SportEventParticipantStatus,
+  ParticipantStatus,
   SportEventStatus,
   StartPrecision,
   type AdminOverrideRecord,
@@ -22,7 +23,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { AdminOverrideOffers, type FindingOfferInput } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
 import { storedFactReads, type AdminOverrideFactReads } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 
 // Which actions an override offers now (#3349): the one rule the override's own read and the
@@ -145,6 +146,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.GAME_KICKOFF]: reading('kickoff', KICKOFF_AT, false),
       [AdminOverrideFact.GAME_PERIOD_SCORES]: reading('period', state.periods ?? null, true),
       [AdminOverrideFact.GAME_SIDE_SCORE]: reading('final', state.final ?? null, true),
+      [AdminOverrideFact.STROKE_PLAY_ROUND]: reading<StrokePlayRound, typeof AdminOverrideFact.STROKE_PLAY_ROUND>('round', null, false),
       // A field row's facts settle nothing: contests settle on results.
       [AdminOverrideFact.FIELD_ROW_RANKING]: reading('ranking', 3, false),
       [AdminOverrideFact.FIELD_ROW_SEED]: reading('seed', 2, false),
@@ -153,6 +155,10 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       // A Season's stated schedule settles nothing either.
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: reading('schedule', SeasonScheduleState.COMPLETE, false),
       [AdminOverrideFact.SEASON_SLOT_START]: reading('slotStart', KICKOFF_AT, false),
+      // Nor does a participant's own fact.
+      [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
+      [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
+      [AdminOverrideFact.PARTICIPANT_STATUS]: reading('participant status', ParticipantStatus.ACTIVE, false),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {

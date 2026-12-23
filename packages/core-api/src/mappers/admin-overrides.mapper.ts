@@ -1,6 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -21,6 +22,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       const { score, shootoutScore } = SIDE_SCORE.fromStored(stored, overrideId);
       return { fact, score, shootoutScore };
     }
+    case AdminOverrideFact.STROKE_PLAY_ROUND:
+      return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_RANKING:
       return { fact, ranking: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_SEED:
@@ -35,6 +38,14 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       const start = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
       return { fact, startsAt: start.at.toISOString(), precision: start.precision };
     }
+    case AdminOverrideFact.PARTICIPANT_NAME: {
+      const { name, firstName, lastName } = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
+      return { fact, name, firstName, lastName };
+    }
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY:
+      return { fact, nationality: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.PARTICIPANT_STATUS:
+      return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -46,11 +57,26 @@ function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticRe
   return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
 }
 
+/** What a root admin's entry of a result did (#3284): the result member of every entry's one answer. */
+export function toSettledResultEntryDto(entry: SettledResultEntryConsequence): SettledResultEntryConsequenceDto {
+  return {
+    reach: entry.reach,
+    automaticResettle: toAutomaticResettleDto(entry.automaticResettle),
+    resettleQueued: entry.resettleQueued === null ? null : { seasonSlotId: entry.resettleQueued.seasonSlotId, dueAt: entry.resettleQueued.dueAt.toISOString() },
+  };
+}
+
+/** What a root admin's statement of a Season's schedule did (#2644): the Season member of every entry's one answer. */
+export function toSeasonScheduleEntryDto(entry: SeasonScheduleEntryConsequence): SeasonScheduleEntryConsequenceDto {
+  return { reach: entry.reach, openCupCount: entry.openCupCount, unfinishedSlotCount: entry.unfinishedSlotCount };
+}
+
 /** What a removal does, member by member: each carries only what its removal has (#3502). */
 function toRemovalDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideRemovalConsequence): AdminOverrideConsequenceDto {
   const automaticResettle = toAutomaticResettleDto(consequence.automaticResettle);
   switch (consequence.removal) {
     case AdminOverrideRemoval.CLEARS_VALUE:
+    case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
       return { action: consequence.action, removal: consequence.removal, automaticResettle };
     case AdminOverrideRemoval.SYNCS_FEED:
       return { action: consequence.action, removal: consequence.removal, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle };
@@ -140,6 +166,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId };
     case AdminOverrideSubject.SEASON_SLOT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId };
+    case AdminOverrideSubject.PARTICIPANT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, participantId: where.participantId };
   }
 }
 
@@ -155,6 +182,7 @@ export function toAdminOverrideNamedWhereDto(named: AdminOverrideNamedLocation):
       sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName },
       seasonSlot: { id: named.seasonSlotId, name: named.seasonSlot.name, slotKind: named.seasonSlot.slotKind, weekNumber: named.seasonSlot.weekNumber },
     };
+    case AdminOverrideSubject.PARTICIPANT: return { subject: named.subject, sportLeagueId: named.sportLeagueId, participant: { id: named.participantId, name: named.participantName } };
   }
 }
 

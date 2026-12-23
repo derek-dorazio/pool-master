@@ -29,11 +29,13 @@ export interface AdminOverrideScopeLock {
 
 /**
  * Where a fact's value is, as much as its scope is found by: the event for a fact of a row of an
- * event, the Season for a Season's own fact (#2644). An override's location is one.
+ * event, the Season for a Season's own fact (#2644), the participant for a participant's own fact
+ * (#3285). An override's location is one. A feed's write step of participants names every
+ * existing participant it writes.
  */
-export type AdminOverrideScopeAt = { sportEventId: string } | { sportLeagueSeasonId: string };
+export type AdminOverrideScopeAt = { sportEventId: string } | { sportLeagueSeasonId: string } | { participantId: string } | { participantIds: readonly string[] };
 
-/** Where each kind of subject's scope is found: a row of an event by its event, a Season by itself. */
+/** Where each kind of subject's scope is found: a row of an event by its event, a Season or a participant by itself. */
 interface AdminOverrideScopeAtBySubject {
   [AdminOverrideSubject.GAME]: { sportEventId: string };
   [AdminOverrideSubject.GAME_SIDE]: { sportEventId: string };
@@ -41,6 +43,7 @@ interface AdminOverrideScopeAtBySubject {
   [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: string };
   /** A Season slot's start is written with its Season's slots: its scope is found by its Season (#3498). */
   [AdminOverrideSubject.SEASON_SLOT]: { sportLeagueSeasonId: string };
+  [AdminOverrideSubject.PARTICIPANT]: { participantId: string };
 }
 
 /**
@@ -56,6 +59,10 @@ export type AdminOverrideScopeAtOf<Fact extends AdminOverrideFact> = AdminOverri
 const SCOPE_OF: { readonly [Scope in AdminOverrideLockScope]: (at: AdminOverrideScopeAt) => AdminOverrideScope | null } = {
   [AdminOverrideLockScope.SPORT_EVENT]: (at) => ('sportEventId' in at ? { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: at.sportEventId } : null),
   [AdminOverrideLockScope.SEASON]: (at) => ('sportLeagueSeasonId' in at ? { kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: at.sportLeagueSeasonId } : null),
+  [AdminOverrideLockScope.PARTICIPANT]: (at) => {
+    if ('participantIds' in at) return { kind: AdminOverrideLockScope.PARTICIPANT, participantIds: [...at.participantIds] };
+    return 'participantId' in at ? { kind: AdminOverrideLockScope.PARTICIPANT, participantIds: [at.participantId] } : null;
+  },
 };
 
 /** The scope whose lock a fact at this place takes; a place outside the fact's scope is a mistake, and throws. */

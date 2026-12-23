@@ -1098,7 +1098,14 @@ posted start, so the same check watches the starts themselves, under the same ru
   next slot's start grace, a cup's crowning, the championship year's correction window, a slot in
   progress for an overdue load) reads it through `seasonSlotEndsBy`, the end of that day in the
   sport league's time zone. The in-progress read takes the day-only ends 10 to 38 hours old first
-  (`dayOnlySlotsEndedInBand`). API answers still send the stored end, as they send the stored start.
+  (`dayOnlySlotsEndedInBand`). An **event's** end carries its precision too (`endDatePrecision`):
+  its latest slot end with that end's precision (`eventDatesFromSlots`, by `latestStart`), or for a
+  slotless event the feed's own end (a PGA `end_date` is a day only; every other feed states a time),
+  and a status move's end is the moment it completed. Its correction window counts from
+  `sportEventEndsBy` (`eventTakesScores`, `eventSyncKindsOf`, the score publisher's window, the
+  completed FIELD events read), so a day-only end keeps the window open until it has passed the end
+  of that day in the league's zone. API answers still send the stored end, as they send the stored
+  start.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to
@@ -1151,6 +1158,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
+- `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
+  `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
+  not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none
+  left to start (it has at least one, and none is SCHEDULED; `findSeasonsWithNoSlotToStart`). Its
+  all-slots cups wait on the statement. Slots no event plays are not counted, so one cannot hide it.
+  Stating the schedule complete resolves it in the same write (`writeScheduleState`, from the admin
+  or the feed); a later run resolves any whose Season no longer holds one. No action yet (#3504).
+- `SLOT_NOT_PLAYED` (#2644, WARNING): a real Season slot no event plays and no open or live contest
+  covers (those are `SLOT_HAS_NO_GAMES`), still SCHEDULED past its fed `endsAt`
+  (`findSlotsNoEventPlays`); an undated one is not raised (#3505). Nothing moves such a slot, since
+  its status follows an event's Matches, so every cup covering it would wait for good. A root admin
+  completes or cancels it from its Season (`setSeasonSlotStatus`); the move resolves it in its
+  transaction with `SLOT_NOT_SETTLED` (`resolveSlotFinishFindingsIn`), and a later run resolves it
+  once an event takes the slot. No action yet (#3504).
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
@@ -1408,7 +1429,7 @@ which the sync leaves standing, that side left out of its write, until the feed'
 side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
 it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
 raised. A side's final score is its own fact (`GAME_SIDE_SCORE`, #3284), decided the same way
-below, so a corrected final stands beside the feed's periods and is never worked out from them. A decided Game whose periods change queues its Game's settling again, so a squares pool
+below, so a corrected final stands beside the feed's periods and is never worked out from them. A golfer's round is one fact (`STROKE_PLAY_ROUND`, #3284) on the round's FIELD Game side result: the golf score sync reads the standing round overrides once per write, keeps a corrected round while the feed differs (raising `FEED_DISAGREES_WITH_OVERRIDE`), writes the feed's round over a fill and closes it, and closes a correction the feed agrees with. A root admin enters a round through `updateGolfRoundScore` (one golfer's round, a note on a synced event). A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 
@@ -1417,7 +1438,7 @@ slot has already completed (a root admin re-settles it).
 The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
 ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
 `fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
-side's whole set of periods, and for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+side's whole set of periods, for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, and for `STROKE_PLAY_ROUND`, a golfer's round of stroke play (strokes, to par, holes thru and status together), #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
 where it had), who and why. The value itself stays in the fact's own column, written by the fact's
 own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
 a kickoff takes a fill only, a side's periods and a side's final score each take a fill or a
@@ -1531,6 +1552,32 @@ reads the fills under the Season's lock in its unit of work, and the slot-dates 
 unlocked (the event's lock is held there, and the entry is refused while a Game is placed).
 Removing the fill clears the start; the next events sync writes what the feed states. Deleting the
 league removes the slots' overrides first, as a named step.
+
+**A participant's own facts (#3285).** A participant's name (`PARTICIPANT_NAME`, one value of its
+name with its first and last names), its nationality (`PARTICIPANT_NATIONALITY`) and its status
+(`PARTICIPANT_STATUS`, `Participant.status`, not a field row's) take a correction only; each is
+keyed by the participant (`participantId`, subject `PARTICIPANT`), so its `where` names the league
+and the participant and no event. Three syncs write them, each at its own scope: the field sync
+(an event's field), the events sync (a Season's teams, `persistSeasonTeams`) and the roster sync
+(the league's players). Nothing is common to those scopes but the participants' rows, so each
+writer locks the existing participants it is about to write, in one statement in id order
+(`RowLocks.participantsForOverrides`), reads their standing overrides and their values under that
+lock (`participants/participant-fact-overrides.ts`), decides each with `decideAutoWrite`, and
+writes, all in its unit of work; a new participant has nothing to lock. A value the feed does not
+state this run (a nationality it leaves out, a status it does not send) changes nothing. The
+roster states a player's name alone, so the name it is decided with keeps the first and last
+names the row holds. The league's row is not taken: a Clutch Card's create and a profile edit
+hold it, and a feed's write of the league's participants never waits on them.
+
+A root admin enters these through the participant's own edit (`updateParticipant`, with a
+`note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): each changed value is a correction of the
+fed value, under the participant's row lock, and an edit that changes nothing is 409
+`ADMIN_OVERRIDE_SAME_AS_FEED`. A participant no feed writes (added by hand, with no provider
+mapping: `participantAddedByOf`, the League page's `addedBy`) takes them as a plain write, with no
+note and no override, which nothing could ever close. Short name and ranking stay plain edits. No sync can be queued for
+a participant, so removing a correction writes the feed's value it held at once, where it holds
+one; otherwise the value is left to the feed's next write of the participant, offered only while
+a sync that writes participants is selected for the league.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

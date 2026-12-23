@@ -38,6 +38,8 @@ import {
   type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
+  type StartPrecision,
+  type StartWithPrecision,
   testEventSlotRefusal,
   type TestEventSlotRefusal,
   eventPlaysMatches,
@@ -211,7 +213,8 @@ export interface ProviderEventDetail {
   name: string | null;
   venue: string | null;
   startDate: Date;
-  endDate: Date | null;
+  /** Its end with its precision (#3570); null where the provider states none. */
+  end: StartWithPrecision | null;
   /** The places its games are in, by the provider's code (#2005). */
   providerSlots: readonly ProviderSlotPlay[];
   /**
@@ -334,7 +337,7 @@ export interface ProviderEventDetailsChange {
   externalId: string;
   /** The event's name before the write; null for an event the model names (#2314). */
   name: string | null;
-  changed: ReadonlyArray<keyof Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
+  changed: ReadonlyArray<keyof Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'end' | 'format'>>;
   /** The changed details as they were, and as written (#3283): the sync's change row. */
   before: Record<string, unknown>;
   after: Record<string, unknown>;
@@ -361,9 +364,9 @@ function isToldOtherStart(toldStart: Date | undefined, event: Pick<SportEvent, '
  * the start that already happened), and none once it is over.
  */
 const PROVIDER_DETAILS_BY_STATUS: Readonly<Record<SportEventStatus, ReadonlyArray<ProviderEventDetailsChange['changed'][number]>>> = {
-  [SportEventStatus.DRAFT]: ['name', 'venue', 'startDate', 'endDate', 'format'],
-  [SportEventStatus.SCHEDULED]: ['name', 'venue', 'startDate', 'endDate', 'format'],
-  [SportEventStatus.IN_PROGRESS]: ['name', 'venue', 'endDate', 'format'],
+  [SportEventStatus.DRAFT]: ['name', 'venue', 'startDate', 'end', 'format'],
+  [SportEventStatus.SCHEDULED]: ['name', 'venue', 'startDate', 'end', 'format'],
+  [SportEventStatus.IN_PROGRESS]: ['name', 'venue', 'end', 'format'],
   [SportEventStatus.COMPLETED]: [],
   [SportEventStatus.CANCELLED]: [],
 };
@@ -426,7 +429,7 @@ const TEST_EVENT_SLOT_REFUSALS: Readonly<Record<TestEventSlotRefusal, (seasonSlo
 };
 
 /** What a root admin may change on an event: never its dates, which are its slots' (#2004). */
-export type SportEventAdminUpdate = Omit<SportEventEdit, 'startDate' | 'endDate'>;
+export type SportEventAdminUpdate = Omit<SportEventEdit, 'startDate' | 'end'>;
 
 /**
  * Owns sport events: creation, reads, updates, release and deletion; status moves go through
@@ -542,7 +545,7 @@ export class SportEventService {
         venue: input.venue,
         location: input.location,
         startDate: dates.startDate,
-        endDate: dates.endDate ?? undefined,
+        ...(dates.end !== null && { end: dates.end }),
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: found.sportLeagueSeasonId,
         autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
@@ -784,7 +787,7 @@ export class SportEventService {
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
           providerCode: input.providerCode,
-          plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt, matchFormat: slot.matchFormat })),
+          plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt, endsAtPrecision: play.endsAtPrecision, matchFormat: slot.matchFormat })),
           unplayedSeasonSlotIds: unplayed.map((slot) => slot.seasonSlotId),
           sessionRounds: rounds,
         }));
@@ -1015,7 +1018,7 @@ export class SportEventService {
       const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, input.eventNames?.get(event.id));
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
       // The details as they were, read before the write (#3283).
-      const before = Object.fromEntries(changed.map((field) => [field, event[field]]));
+      const before = Object.fromEntries(changed.map((field) => [field, eventDetailOf(event, field)]));
       return [{ event, externalId, changed, before, name: event.name, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
     });
     const pending = listed.filter(({ changed }) => changed.length > 0);
@@ -1652,7 +1655,7 @@ function providerEdition(
     providerCode: ProviderCode;
     rounds?: number;
     /** The free slots its games matched, at least one, each with its games' span and its definition's match format. */
-    plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date; matchFormat: MatchFormat }>;
+    plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date; endsAtPrecision: StartPrecision; matchFormat: MatchFormat }>;
     /** The other free slots of a one-event competition, which no game has reached yet; they date nothing. */
     unplayedSeasonSlotIds?: readonly string[];
     /** The sessions it plays as Rounds, numbered, for an event that lists sessions (#2045); at least one. */
@@ -1677,7 +1680,7 @@ function providerEdition(
       venue: input.venue ?? undefined,
       ...(input.format !== undefined && { format: input.format }),
       startDate: dates.startDate,
-      endDate: dates.endDate ?? undefined,
+      ...(dates.end !== null && { end: dates.end }),
       sportLeagueId: input.sportLeagueId,
       sportLeagueSeasonId: input.sportLeagueSeasonId,
       autoLifecycleEnabled: true,
@@ -1763,7 +1766,7 @@ function providerDetailUpdates(
   event: SportEvent,
   providerEvent: ProviderEventDetail,
   modelName: ModelEventName | undefined,
-): Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'> {
+): Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'end' | 'format'> {
   // The model's name where it gives one, none for a week event (#2314); else the feed's, which a
   // feed that sends none leaves as it is.
   const name = modelName === undefined ? providerEvent.name ?? event.name : modelName.name;
@@ -1773,8 +1776,19 @@ function providerDetailUpdates(
     ...(name !== event.name && { name }),
     ...(providerEvent.venue !== null && providerEvent.venue !== (event.venue ?? null) && { venue: providerEvent.venue }),
     ...(providerEvent.startDate.getTime() !== event.startDate.getTime() && { startDate: providerEvent.startDate }),
-    ...(providerEvent.endDate !== null && providerEvent.endDate.getTime() !== event.endDate?.getTime() && { endDate: providerEvent.endDate }),
+    ...(providerEvent.end !== null && !sameEnd(providerEvent.end, event) && { end: providerEvent.end }),
   };
+}
+
+/** Whether an end and its precision are the event's stored ones (#3570). */
+function sameEnd(end: StartWithPrecision, event: Pick<SportEvent, 'endDate' | 'endDatePrecision'>): boolean {
+  return end.at.getTime() === event.endDate?.getTime() && end.precision === event.endDatePrecision;
+}
+
+/** A detail of an event as the sync's change row states it (#3283): its end with its precision. */
+function eventDetailOf(event: SportEvent, field: ProviderEventDetailsChange['changed'][number]): unknown {
+  if (field !== 'end') return event[field];
+  return event.endDate === undefined ? null : { at: event.endDate, precision: event.endDatePrecision };
 }
 
 /**

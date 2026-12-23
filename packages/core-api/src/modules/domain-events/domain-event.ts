@@ -277,7 +277,8 @@ export interface SlotTiebreakerGamesChanged {
 
 export interface SeasonSlotStatusChanged {
   type: typeof DomainEventType.SEASON_SLOT_STATUS_CHANGED;
-  sportEventId: string;
+  /** The event that plays the slot; null for a slot no event plays, which only a root admin moves (#2644). */
+  sportEventId: string | null;
   /** The slot's sport league. */
   sportLeagueId: string;
   /** A test slot (`isTestData`), which no rating counts. */

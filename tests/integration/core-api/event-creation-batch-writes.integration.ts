@@ -72,7 +72,7 @@ function providerSlate(count: number, year: number) {
       name: `Open ${index + 1}`,
       venue: `Course ${index + 1}`,
       startDate,
-      endDate,
+      end: { at: endDate, precision: StartPrecision.DATE_TIME },
       // The feed lists a tournament's rounds (#2355).
       rounds: 4,
       providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }],
@@ -123,7 +123,7 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
       const moved = slate.map((event) => ({
         ...event,
         startDate: later(event.startDate),
-        endDate: later(event.endDate),
+        end: { ...event.end, at: later(event.end.at) },
         providerSlots: event.providerSlots.map((play) => ({ ...play, startsAt: later(play.startsAt), endsAt: later(play.endsAt) })),
       }));
       const { result: { created, skipped }, statements } = await recordStatements(() => sportEvents.importProviderSeason({ ...season, providerEvents: moved }));

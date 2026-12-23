@@ -12,10 +12,8 @@ import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'crypto';
 import { expect } from '@jest/globals';
 import { Sport, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest, viaFieldSyncUnit } from '../helpers';
+import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest, viaFieldSyncUnit, integrationParticipantService } from '../helpers';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
-import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
-import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { feedScopeOf, linkedProviderEvent } from '../../support/event-edition';
 
@@ -24,7 +22,6 @@ const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEve
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { deleteTestSportLeagues } from '../../support/test-slots';
-import { rowLocksOver } from '../../support/lock-code';
 
 // A feed's participants are mapped to its Provider row (#2040), so the suite syncs as BALLDONTLIE.
 const PROVIDER = ProviderCode.BALLDONTLIE;
@@ -158,7 +155,7 @@ describe('the sync matches feed participants by feed id only, within the event\'
     const { golfer, detail, event, sportLeagueId } = await fieldOf();
     // As the loader writes a test player: created in its league under the file's spelling, then its feed id bound.
     const seeded = await prisma.participant.create({ data: { sportLeagueId, name: `${golfer.name} (test spelling)`, participantType: 'INDIVIDUAL' } });
-    const participants = new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date());
+    const participants = integrationParticipantService(getAppPrisma(), testDomainEvents());
     await asRootAdminRequest(() => participants.bindProviderMapping(seeded.id, BALLDONTLIE_TEST_PROVIDER_ID, golfer.externalId));
 
     await sync(detail);

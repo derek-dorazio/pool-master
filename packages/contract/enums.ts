@@ -1985,6 +1985,26 @@ export const ProviderSyncFindingKind = {
    */
   EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
   /**
+   * A Season whose every slot an event plays has started or finished, and whose schedule no source
+   * has stated complete (#2644). An all-slots cup (a Season or Clutch cup) waits for that statement
+   * before it crowns, so a league that publishes its whole schedule needs a root admin to state it.
+   * WARNING, one per Season, raised by the findings check under the league's events provider. A
+   * slot no event plays does not count (SLOT_NOT_PLAYED is about those). Stating the schedule
+   * complete resolves it in that write; the check resolves the rest once a slot still to start
+   * appears.
+   */
+  SEASON_SCHEDULE_NOT_COMPLETE: 'SEASON_SCHEDULE_NOT_COMPLETE',
+  /**
+   * A real Season slot no event plays, still SCHEDULED after its fed end (#2644): the import made no
+   * event for it (the provider's event had started when the league was synced, or no template lists
+   * it), so nothing moves its status and every cup covering it waits for good. WARNING, one per
+   * slot, raised by the findings check under the league's events provider. A slot an active contest
+   * covers is SLOT_HAS_NO_GAMES instead, and a slot with no dates is not raised. A root admin's
+   * status move for the slot resolves it in that write; the check resolves it once an event takes
+   * the slot.
+   */
+  SLOT_NOT_PLAYED: 'SLOT_NOT_PLAYED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -4353,6 +4373,8 @@ export const AdminOverrideFact = {
   GAME_PERIOD_SCORES: 'GAME_PERIOD_SCORES',
   /** One side's final score in a Game, with its shoot-out kicks where a shoot-out settled it. The subject is the Game side result. */
   GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
+  /** A competitor's round of stroke play in a FIELD Game: strokes, to par, holes thru and how it ended (#3284). The subject is the Game side result. */
+  STROKE_PLAY_ROUND: 'STROKE_PLAY_ROUND',
   /** A field row's ranking in the event (#3286). The subject is the field row. */
   FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
   /** A field row's seed in the event (#3286). The subject is the field row. */
@@ -4368,6 +4390,12 @@ export const AdminOverrideFact = {
    * a golf tournament or a race before its first results. The subject is the Season slot.
    */
   SEASON_SLOT_START: 'SEASON_SLOT_START',
+  /** A participant's name, with its first and last names, as one value (#3285): the feed writes the three together. The subject is the participant. */
+  PARTICIPANT_NAME: 'PARTICIPANT_NAME',
+  /** A participant's nationality (#3285). The subject is the participant. */
+  PARTICIPANT_NATIONALITY: 'PARTICIPANT_NATIONALITY',
+  /** A participant's status in its sport league: active or inactive (#3285); not a field row's status in an event. The subject is the participant. */
+  PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4375,12 +4403,16 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_KICKOFF]: 0,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
   [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
-  [AdminOverrideFact.FIELD_ROW_RANKING]: 3,
-  [AdminOverrideFact.FIELD_ROW_SEED]: 4,
-  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
-  [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
-  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
-  [AdminOverrideFact.SEASON_SLOT_START]: 8,
+  [AdminOverrideFact.STROKE_PLAY_ROUND]: 3,
+  [AdminOverrideFact.FIELD_ROW_RANKING]: 4,
+  [AdminOverrideFact.FIELD_ROW_SEED]: 5,
+  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
+  [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
+  [AdminOverrideFact.SEASON_SLOT_START]: 16,
+  [AdminOverrideFact.PARTICIPANT_NAME]: 9,
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 10,
+  [AdminOverrideFact.PARTICIPANT_STATUS]: 11,
 });
 
 /**
@@ -4398,6 +4430,8 @@ export const AdminOverrideSubject = {
   SEASON: 'SEASON',
   /** A Season slot (#3498): its start, where no Game can carry it. In no event: a slot's start is the events sync's, at Season level. */
   SEASON_SLOT: 'SEASON_SLOT',
+  /** A sport league's participant (#3285): its name, nationality and status. In no event and no Season. */
+  PARTICIPANT: 'PARTICIPANT',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4406,7 +4440,8 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
-  [AdminOverrideSubject.SEASON_SLOT]: 4,
+  [AdminOverrideSubject.SEASON_SLOT]: 7,
+  [AdminOverrideSubject.PARTICIPANT]: 4,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
@@ -4471,6 +4506,11 @@ export const AdminOverrideRemoval = {
   /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
   WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
   /**
+   * A correction of a fact no sync can be queued for (a participant's own fact, #3285), holding no
+   * feed value: the value stays until the feed's next write of the fact, by a sync selected for the league.
+   */
+  FEEDS_NEXT_WRITE: 'FEEDS_NEXT_WRITE',
+  /**
    * A correction holding out no feed value, of a fact whose row is never empty (#3510): the fact's
    * unstated value is written now, and the feed's sync of the event queued where it would still run.
    */
@@ -4482,5 +4522,23 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.CLEARS_VALUE]: 0,
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
-  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 3,
+  [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
+  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 4,
+});
+
+/**
+ * What a root admin's entry reaches (#3284 F4): which member of the one entry consequence an
+ * entry route answers, so each names only what its fact can do.
+ */
+export const AdminEntryReach = {
+  /** A result of play (a side's line, a golfer's round): the automatic Re-settle of a settled slot it changes. */
+  SETTLED_RESULT: 'SETTLED_RESULT',
+  /** A Season's stated schedule (#2644): the all-slots cups it lets go. */
+  SEASON_SCHEDULE: 'SEASON_SCHEDULE',
+} as const;
+export type AdminEntryReach = (typeof AdminEntryReach)[keyof typeof AdminEntryReach];
+/** The order the values are declared in. */
+export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
+  [AdminEntryReach.SETTLED_RESULT]: 0,
+  [AdminEntryReach.SEASON_SCHEDULE]: 1,
 });

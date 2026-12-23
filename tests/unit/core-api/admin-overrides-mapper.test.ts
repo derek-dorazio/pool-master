@@ -8,6 +8,7 @@ import {
   AdminOverrideStatus,
   AdminOverrideSubject,
   adminOverrideKeyOf,
+  ParticipantStatus,
   PeriodKind,
   ProviderSyncFindingAction,
   SportEventParticipantStatus,
@@ -107,7 +108,7 @@ describe('toAdminOverrideResponse', () => {
     });
   });
 
-  it('answers removing a correction past its event\'s sync window with the feed value it writes and when the feed sent it, and a fill\'s removal with neither (#3502)', () => {
+  it('answers removing a correction past its event\'s sync window with the feed value it writes and when the feed sent it, and a fill\'s removal, or one left to the feed\'s next write, with neither (#3502, #3285)', () => {
     const override = record({ heldFeedValue: quarters(3, 3, 14), heldFeedValueAt: HELD_AT });
     const actionsOf = (consequence: AdminOverrideRemovalConsequence) => toAdminOverrideResponse({ override, value: quarters(7, 3, 14), consequences: [consequence], yearClosed: false }).adminOverride.actions;
 
@@ -116,6 +117,10 @@ describe('toAdminOverrideResponse', () => {
     ]);
     expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null })).toEqual([
       { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null },
+    ]);
+    // A correction left to the feed's next write (#3285) carries neither a value nor a time either.
+    expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null })).toEqual([
+      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null },
     ]);
   });
 
@@ -180,6 +185,27 @@ describe('toAdminOverrideResponse', () => {
     expect(response.adminOverride).toMatchObject({ where, value: null, closedValue: { fact: AdminOverrideFact.SEASON_SLOT_START, startsAt: KICKOFF.at, precision: StartPrecision.DATE_TIME } });
   });
 
+  it('answers each of a participant\'s own facts in its own shape, keyed by the participant, the feed\'s name held against a corrected one (#3285)', () => {
+    const participantId = '77777777-7777-4777-8777-777777777777';
+    const where = { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId } as const;
+    const name = toAdminOverrideResponse({
+      override: record({ fact: AdminOverrideFact.PARTICIPANT_NAME, subjectId: participantId, where, heldFeedValue: { name: 'Nicolai Hojgaard', firstName: 'Nicolai', lastName: 'Hojgaard' }, heldFeedValueAt: HELD_AT }),
+      value: { name: 'Nicolai Højgaard', firstName: 'Nicolai', lastName: 'Højgaard' }, consequences: [], yearClosed: false,
+    }).adminOverride;
+    const valueOf = (fact: typeof AdminOverrideFact.PARTICIPANT_NATIONALITY | typeof AdminOverrideFact.PARTICIPANT_STATUS, value: string) => toAdminOverrideResponse({ override: record({ fact, subjectId: participantId, where }), value, consequences: [], yearClosed: false }).adminOverride.value;
+
+    expect([name.where, name.value, name.heldFeedValue, name.periodsDifferingFromFeed]).toEqual([
+      where,
+      { fact: AdminOverrideFact.PARTICIPANT_NAME, name: 'Nicolai Højgaard', firstName: 'Nicolai', lastName: 'Højgaard' },
+      { fact: AdminOverrideFact.PARTICIPANT_NAME, name: 'Nicolai Hojgaard', firstName: 'Nicolai', lastName: 'Hojgaard' },
+      [],
+    ]);
+    expect([valueOf(AdminOverrideFact.PARTICIPANT_NATIONALITY, 'DEN'), valueOf(AdminOverrideFact.PARTICIPANT_STATUS, ParticipantStatus.INACTIVE)]).toEqual([
+      { fact: AdminOverrideFact.PARTICIPANT_NATIONALITY, nationality: 'DEN' },
+      { fact: AdminOverrideFact.PARTICIPANT_STATUS, status: ParticipantStatus.INACTIVE },
+    ]);
+  });
+
   it('names no differing period for a correction the feed has sent nothing against, or whose side holds no periods now', () => {
     const noHeld = toAdminOverrideResponse({ override: record(), value: quarters(7), consequences: [], yearClosed: false });
     const noValue = toAdminOverrideResponse({ override: record({ heldFeedValue: quarters(3), heldFeedValueAt: HELD_AT }), value: null, consequences: [], yearClosed: true });
@@ -210,6 +236,23 @@ describe('toAdminOverrideActionResponse', () => {
       resettleQueued: { seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE.toISOString() },
     });
   });
+
+  it('answers removing a participant\'s correction with the participant to read again, and the feed\'s next write to bring its value back (#3285)', () => {
+    const where = { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } as const;
+    const season = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
+    const removed = (at: typeof where | typeof season) => toAdminOverrideActionResponse({
+      adminOverrideId: '11111111-1111-4111-8111-111111111111',
+      fact: AdminOverrideFact.PARTICIPANT_NATIONALITY,
+      where: at,
+      consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null },
+      resettleQueued: null,
+    });
+
+    expect([removed(where), removed(season)].map(({ where: answered, consequence }) => [answered, consequence])).toEqual([
+      [where, { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null }],
+      [season, { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null }],
+    ]);
+  });
 });
 
 describe('adminOverrideKeyOf', () => {
@@ -221,7 +264,7 @@ describe('adminOverrideKeyOf', () => {
 });
 
 describe('toStandingAdminOverridesResponse', () => {
-  it('lists each standing override with its event or Season named, linked out by its Game, its side, its Event Field row, its Season or its Season slot', () => {
+  it('lists each standing override with its event or Season named, linked out by its Game, its side, its Event Field row, its Season, its Season slot or its participant (#3285)', () => {
     const sportEventName = { name: 'The Open', weekName: null };
     const listed = (id: string, at: AdminOverrideFactAt) => {
       const { kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt } = record({ id, ...at });
@@ -244,6 +287,7 @@ describe('toStandingAdminOverridesResponse', () => {
       listed('ranking', { fact: AdminOverrideFact.FIELD_ROW_RANKING, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' } }),
       listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } }),
       listed('slot-start', { fact: AdminOverrideFact.SEASON_SLOT_START, where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' } }),
+      listed('name', { fact: AdminOverrideFact.PARTICIPANT_NAME, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } }),
     ]);
     const sportEvent = { id: EVENT_ID, ...sportEventName };
     expect(response.standingOverrides.map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
@@ -252,6 +296,7 @@ describe('toStandingAdminOverridesResponse', () => {
       ['ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEvent, sportEventParticipantId: 'row-1' }, null, null],
       ['schedule', { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: 'season-1', name: '2026' } }, null, null],
       ['slot-start', { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueSeason: { id: 'season-1', name: '2026' }, seasonSlot: { id: 'slot-1', name: 'The Masters', slotKind: 'TOURNAMENT', weekNumber: null } }, null, null],
+      ['name', { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participant: { id: 'participant-1', name: 'Pat Doe' } }, null, null],
     ]);
   });
 });

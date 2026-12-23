@@ -57,5 +57,7 @@ function gameOfOverride({ id, where }: AdminOverrideRecord): string {
       throw new Error(`Admin override ${id} is of a Season, read as a Game's.`);
     case AdminOverrideSubject.SEASON_SLOT:
       throw new Error(`Admin override ${id} is of a Season slot, read as a Game's.`);
+    case AdminOverrideSubject.PARTICIPANT:
+      throw new Error(`Admin override ${id} is of a participant, read as a Game's.`);
   }
 }

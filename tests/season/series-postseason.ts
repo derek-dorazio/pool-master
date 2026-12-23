@@ -298,7 +298,12 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
   await expectWeekPlayedInDraft(active, league, busyWeek.length);
-  expect(await openFindings(active.admin)).toEqual([]);
+  // The row plays only the postseason: the Season's regular-season slots never get an event, so
+  // once every slot an event plays has finished, the root admin is asked whether the Season's
+  // schedule is complete (#2644), on the findings check's next run, which may or may not have come
+  // yet. It is not complete, and the row leaves the question open.
+  const askedAboutSchedule = (finding: { kind: string; sportLeagueSeason?: { id: string } | null }) => finding.kind === 'SEASON_SCHEDULE_NOT_COMPLETE' && finding.sportLeagueSeason?.id === league.seasonId;
+  expect((await openFindings(active.admin)).filter((finding) => !askedAboutSchedule(finding))).toEqual([]);
   for (const { castLeague, contests, cards, drawn } of plays) {
     if (drawn === undefined) throw new Error('No wave played a round the random draw covers');
     expect(cards.length).toBe(Object.keys(clutchCards).length);

@@ -7,7 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowStatusMovesResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
@@ -136,7 +136,7 @@ describe('a root admin\'s removal of an Event Field row\'s status correction bri
     return { ...field, id, read, remove };
   }
   /** Completes the event a month ago, past any correction window, so its field sync runs no more (set-up only). */
-  const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+  const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000), endDatePrecision: StartPrecision.DATE_TIME } });
   const HELD_AT = new Date('2026-04-20T12:00:00.000Z');
   const removalOf = (override: AdminOverrideResponse['adminOverride']) => override.actions.find((each) => each.action === ProviderSyncFindingAction.REMOVE_OVERRIDE);
 
@@ -241,7 +241,7 @@ describe('PrismaSportEventRepository.findSyncState (#3502)', () => {
     const { sportEvents } = integrationAdapters();
     const syncStateOf = async (id: string) => {
       const whole = expectDefined(await sportEvents.findById(id), 'the event');
-      return { status: whole.status, endDate: whole.endDate, syncProviderCode: whole.syncProviderCode, syncCorrectionHours: whole.syncCorrectionHours, providerMappings: whole.providerMappings, kindSyncProviders: whole.kindSyncProviders, slotDefinitions: whole.slotDefinitions.map(({ slotKind, matchFormat }) => ({ slotKind, matchFormat })) };
+      return { status: whole.status, endDate: whole.endDate, endDatePrecision: whole.endDatePrecision, endsBy: whole.endsBy, syncProviderCode: whole.syncProviderCode, syncCorrectionHours: whole.syncCorrectionHours, providerMappings: whole.providerMappings, kindSyncProviders: whole.kindSyncProviders, slotDefinitions: whole.slotDefinitions.map(({ slotKind, matchFormat }) => ({ slotKind, matchFormat })) };
     };
 
     const { result, statements } = await recordStatements(() => sportEvents.findSyncState(synced));

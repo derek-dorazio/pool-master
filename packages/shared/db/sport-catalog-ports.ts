@@ -234,8 +234,10 @@ export interface ParticipantRanking {
  * mapping, which must be that provider's. A test event has none. It names no status: an event is
  * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders' | 'endDate' | 'endDatePrecision' | 'endsBy'> & {
   providerRef?: ProviderEventRef;
+  /** Its end with its precision (#3570), where it has one. */
+  end?: StartWithPrecision;
   /** The Season slots it covers (#2004), in its own Season: a test event's test slot. */
   seasonSlotIds?: readonly string[];
 };
@@ -249,7 +251,8 @@ export interface SportEventEdit {
   /** The feed's format (#2430); a sync writes it only when the feed names one. */
   format?: CompetitionFormat;
   startDate?: Date;
-  endDate?: Date | null;
+  /** Its end with its precision (#3570): a day-only end stored at 00:00 UTC of its day; null clears it. */
+  end?: StartWithPrecision | null;
   autoLifecycleEnabled?: boolean;
 }
 
@@ -258,7 +261,7 @@ export interface SportEventEdit {
  * with what is written beside it. Any undeclared move does not compile.
  */
 export type SportEventStatusMoveWrite = SportEventStatusMove & {
-  /** Written with the status, for an event that completes without an end date of its own. */
+  /** Written with the status, for an event that completes without an end date of its own: the moment it completes, a time of day. */
   endDate?: Date;
   /**
    * Written with a release, DRAFT to SCHEDULED: when the event was released (#1865), and its
@@ -344,7 +347,7 @@ export interface FieldSyncTarget {
  * its status and end, its league's sync providers and correction window (none for a test event or
  * an unsynced league), and the provider ids it has.
  */
-export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
 };
@@ -353,7 +356,8 @@ export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncP
 export interface LiveScoreTargetRead {
   id: string;
   status: SportEventStatus;
-  endDate: Date | null;
+  /** When it is over by (`sportEventEndsBy`, #3570): a day-only end at the end of its local day; null with no end. */
+  endsBy: Date | null;
   /** How long after it completes its provider still corrects it (#2357); null when its league is not synced. */
   syncCorrectionHours: number | null;
   sportLeagueId: string;

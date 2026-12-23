@@ -38,7 +38,7 @@ function seasonWith(slots: Slot[]): SportLeagueSeasonDto {
 
 const UNPLACED: ProviderSyncFindingDto = {
   id: 'finding-1', kind: 'GAMES_UNPLACED', severity: 'WARNING', status: 'OPEN',
-  sportLeague: { id: 'league-1', name: 'NCAAF', sport: 'FOOTBALL', sportUrlSegment: 'football' }, sportEvent: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
+  sportLeague: { id: 'league-1', name: 'NCAAF', sport: 'FOOTBALL', sportUrlSegment: 'football' }, sportEvent: null, sportLeagueSeason: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
   providerValue: '2026', providerValueName: null, providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, competition: null, adminOverride: null, reason: null, reasonCount: null, waiveNote: null,
   firstSeenAt: '2026-12-01T12:00:00.000Z', lastSeenAt: '2026-12-03T12:00:00.000Z', seenCount: 3,
   statusChangedAt: '2026-12-01T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null, slotStart: null,

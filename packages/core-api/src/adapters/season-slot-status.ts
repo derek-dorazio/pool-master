@@ -10,7 +10,7 @@ import type { Prisma } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
 import { isSlotStatusSettled, type SeasonSlotStatusMove, type SlotWindow, type SlotWindowStatusMove, type StartPrecision } from '@poolmaster/shared/domain';
-import { resolveSlotNotSettledIn } from './prisma-provider-sync-finding-repository';
+import { resolveSlotFinishFindingsIn } from './prisma-provider-sync-finding-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /**
@@ -36,7 +36,7 @@ export async function moveSeasonSlotStatus(
   });
   // Only a real slot is covered, so only a real one can hold the finding: a test slot's settle reads nothing more.
   const realSettled = rows.filter((row) => !row.isTestData).map((row) => row.id);
-  if (isSlotStatusSettled(move.to)) await resolveSlotNotSettledIn(tx, realSettled, movedAt);
+  if (isSlotStatusSettled(move.to)) await resolveSlotFinishFindingsIn(tx, realSettled, movedAt);
   return rows.map((row) => row.id);
 }
 

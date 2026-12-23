@@ -143,6 +143,22 @@ export function SyncProviderChangeSection({ isSynced, onChanged, sportLeagueId, 
 }
 
 /** The API's preview of a change, in one of its three states. */
+/** Where a standing override is, by its place's shown name: its event, its Season, its Season slot or its participant. */
+function overridePlaceLabel(where: SyncProviderChangeDto['overrides'][number]['where']): string {
+  switch (where.subject) {
+    case AdminOverrideSubject.SEASON:
+      return where.sportLeagueSeason.name;
+    case AdminOverrideSubject.PARTICIPANT:
+      return where.participant.name;
+    case AdminOverrideSubject.SEASON_SLOT:
+      return `${where.sportLeagueSeason.name}, ${where.seasonSlot.name ?? enumLabel('SlotKind', where.seasonSlot.slotKind)}${where.seasonSlot.weekNumber === null ? '' : ` ${String(where.seasonSlot.weekNumber)}`}`;
+    case AdminOverrideSubject.GAME:
+    case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.FIELD_ROW:
+      return eventNameLabel(where.sportEvent);
+  }
+}
+
 function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }: {
   onRemap: () => void;
   preview: SyncProviderChangeDto;
@@ -195,7 +211,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
         <SimpleTable data-testid={`${testId}-overrides`} density="compact">
           <TableHead>
             <TableRow>
-              <TableHeaderCell>Event or Season</TableHeaderCell>
+              <TableHeaderCell>Event, Season or participant</TableHeaderCell>
               <TableHeaderCell>Your entry</TableHeaderCell>
               <TableHeaderCell>At the first sync from the new provider</TableHeaderCell>
               <TableHeaderCell>The new provider sends</TableHeaderCell>
@@ -204,7 +220,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
           <TableBody>
             {preview.overrides.map((override) => (
               <TableRow key={override.adminOverrideId}>
-                <TableCell>{placeNameOf(override.where)}</TableCell>
+                <TableCell>{overridePlaceLabel(override.where)}</TableCell>
                 <TableCell>{override.where.subject === AdminOverrideSubject.GAME_SIDE ? `${enumLabel('AdminOverrideFact', override.fact)}, side ${String(override.where.sideNumber)}` : enumLabel('AdminOverrideFact', override.fact)}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchOverrideOutcome', override.outcome)}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchNewProviderValue', override.newProviderValue)}</TableCell>
@@ -215,13 +231,4 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
       ) : null}
     </div>
   );
-}
-
-/** Where an override's entry is, by its shown name: its event, its Season, or its Season's slot. */
-function placeNameOf(where: SyncProviderChangeDto['overrides'][number]['where']): string {
-  if (where.subject === AdminOverrideSubject.SEASON) return where.sportLeagueSeason.name;
-  if (where.subject === AdminOverrideSubject.SEASON_SLOT) {
-    return `${where.sportLeagueSeason.name}, ${where.seasonSlot.name ?? enumLabel('SlotKind', where.seasonSlot.slotKind)}${where.seasonSlot.weekNumber === null ? '' : ` ${String(where.seasonSlot.weekNumber)}`}`;
-  }
-  return eventNameLabel(where.sportEvent);
 }

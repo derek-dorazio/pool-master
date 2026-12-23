@@ -7,7 +7,7 @@
  */
 import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
+import { addSyncedSeason, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NflWorld, type NflGameRow, type NflTeam } from './world/nfl-world';
@@ -76,6 +76,15 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   const since = new Date();
   await active.whileStopped(runAutoReleaseSweep);
   await awaitJobsIdle(active.admin, since);
+  // Week 1 was played before the league was synced, so the import made no event for it: once its
+  // games' end has passed it is a slot no event plays, raised as SLOT_NOT_PLAYED on the findings
+  // check's next run, and only a root admin finishes it (#2644). Its move resolves the finding.
+  const weekOneKey = league.slots.find((slot) => slot.place?.seasonType === 'REGULAR_SEASON' && slot.place.place === firstWeek)?.key;
+  const weekOne = slots.find((slot) => slot.key === weekOneKey);
+  if (!weekOne) throw new Error('The NFL Season has no first week');
+  const notPlayed = (finding: { kind: string; seasonSlot?: { id: string } | null }) => finding.kind === 'SLOT_NOT_PLAYED' && finding.seasonSlot?.id === weekOne.id;
+  expect((await openFindings(active.admin)).filter((finding) => !notPlayed(finding))).toEqual([]);
+  await finishSlotNoEventPlays(active, league, weekOne.id);
   expect(await openFindings(active.admin)).toEqual([]);
 
   const cast = await seasonCast(active, 'Season Suite Playoffs');

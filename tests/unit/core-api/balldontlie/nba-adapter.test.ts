@@ -120,7 +120,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
         externalId: '2024',
         sport: Sport.BASKETBALL,
         startDate: new Date('2025-04-16T02:00:00Z'),
-        endDate: new Date('2025-06-23T00:30:00Z'),
+        end: { at: new Date('2025-06-23T00:30:00Z'), precision: StartPrecision.DATE_TIME },
       });
       expect(detail?.participants.map((team) => team.externalId)).toEqual(['10', '18', '6', '20', '21', '12']);
       expect(detail?.participants.find((team) => team.externalId === '21')).toMatchObject({ name: 'Oklahoma City Thunder', abbreviation: 'OKC', conference: { providerCode: 'West', divisionProviderCode: 'Northwest' } });
@@ -167,7 +167,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('2025', feedScope('nba', '2025'));
 
-      expect(detail).toMatchObject({ endDate: new Date('2026-04-21T00:00:00Z') });
+      expect(detail).toMatchObject({ end: { at: new Date('2026-04-21T00:00:00Z'), precision: StartPrecision.DATE_TIME } });
       expect(detail?.participants).toHaveLength(4);
     });
 

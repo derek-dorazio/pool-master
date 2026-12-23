@@ -21,7 +21,7 @@ are covered by the `sports/` row, not one row each.
 | Concept | Module | Use |
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
-| What an event's status says: started, finished, not over, offerable; whether a Season slot has started, or is due to start; when its play is over by | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses, never a slot's stored `endsAt` read as a time |
+| What an event's status says: started, finished, not over, offerable; whether a Season slot has started, or is due to start; when a slot's or an event's play is over by | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `hasSeasonSlotEnded`, `sportEventEndsBy`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses, never a slot's stored `endsAt` or an event's stored `endDate` read as a time |
 | The day a day-only start or end names, in the sport league's time zone | `lock-time.ts` | `dayOnlyDay`; never the stored 00:00 UTC instant read as a time |
 | A Game kickoff's earliest and latest start (a day-only kickoff's whole day) | `game-overdue.ts` | `gameStartSpan`; scores due by `isScheduledGameDueForScores` (`sync-due-work.ts`) |
 | Picking from an in-memory list by position: exactly one, at most one, the item at an index, the two ends by a stated order | `list-picks.ts` | `onlyOne`, `atMostOne`, `soleItem`, `itemAt`, `firstAndLastBy`; never a bare `[0]` or `.at(-1)` (a query that can return one row says so in the query) |
@@ -151,6 +151,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Season slot status and dates | `SlotStatusService` (`events/slot-status-service.ts`) |
 | Whether a Season's schedule is complete (`SportLeagueSeason.scheduleState`) | `SeasonScheduleStateService` (`sport-catalog/season-schedule-state-service.ts`) |
 | A Season slot's start a root admin entered where no feed or Game states it (`SEASON_SLOT_START` fill) | `SeasonSlotStartService` (`events/season-slot-start-service.ts`); both feed writers decide against it by `fedSlotStarts` there; whether it can be entered, `slotStartEntryRefusalOf` (`start-watch.ts`) |
+| A participant's name, nationality and status as a root admin corrects them (#3285) | `ParticipantFactEntries` (`participants/participant-fact-entries.ts`), behind `updateParticipant`; the feed's writes of them decide against its standing overrides through `participantFactsToWrite` and `ParticipantOverrides` (`participants/participant-fact-overrides.ts`) |
 | Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |

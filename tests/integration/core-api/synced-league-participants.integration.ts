@@ -25,6 +25,8 @@ afterAll(async () => {
   const leagues = { sportLeagueId: { in: createdSportLeagueIds } };
   const events = new PrismaSportEventRepository(getPrisma());
   for (const { id } of await getPrisma().sportEvent.findMany({ where: leagues, select: { id: true } })) await events.delete(id);
+  // A participant's overrides go first, as its own delete takes them (#3285).
+  await getPrisma().adminOverride.deleteMany({ where: { participant: leagues } });
   await getPrisma().participantProviderMapping.deleteMany({ where: leagues });
   await getPrisma().participant.deleteMany({ where: leagues });
   await deleteTestSportLeagues(getPrisma(), createdSportLeagueIds);
@@ -180,5 +182,35 @@ describe('Removing a test slot (#2075)', () => {
     expect(synced.json()).toMatchObject({ error: { code: 'SEASON_SLOT_NOT_TEST' } });
     expect(elsewhere.statusCode).toBe(404);
     await expect(getPrisma().sportLeagueSeasonCompetitionSlot.count({ where: { id: { in: [slotId, otherSlotId] } } })).resolves.toBe(2);
+  });
+});
+
+describe('A root admin\'s edit of a participant\'s own facts (#3285)', () => {
+  function editParticipant(headers: Record<string, string>, participantId: string, payload: Record<string, unknown>) {
+    return getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${participantId}`, headers, payload });
+  }
+
+  it('writes a participant added by hand as sent, with no note, and opens no override, since no feed writes it', async () => {
+    const headers = await rootAdminHeaders();
+    const sportLeagueId = await golfLeague(false);
+    const participantId = (await createParticipant(headers, { sportLeagueId, name: 'Hand Golfer' })).json<ParticipantResponse>().participant.id;
+
+    const edited = await editParticipant(headers, participantId, { name: 'Hand Golfer Jr.', nationality: 'DEN' });
+
+    expect(edited.statusCode).toBe(200);
+    expect(await getAppPrisma().participant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, nationality: true } })).toEqual({ name: 'Hand Golfer Jr.', nationality: 'DEN' });
+    expect(await getAppPrisma().adminOverride.count({ where: { participantId } })).toBe(0);
+  });
+
+  it('holds a changed country of a participant a feed added as a correction, which needs a note: 422 without one, writing nothing', async () => {
+    const headers = await rootAdminHeaders();
+    const sportLeagueId = await golfLeague();
+    const participantId = (await createParticipant(headers, { sportLeagueId, name: 'Fed Golfer', feedId: `golfer-${randomUUID()}` })).json<ParticipantResponse>().participant.id;
+
+    const withoutNote = await editParticipant(headers, participantId, { nationality: 'SWE' });
+    const withNote = await editParticipant(headers, participantId, { nationality: 'SWE', note: 'The tour lists Sweden.' });
+
+    expect([withoutNote.statusCode, withNote.statusCode]).toEqual([422, 200]);
+    expect(await getAppPrisma().adminOverride.findMany({ where: { participantId }, select: { fact: true, kind: true, note: true } })).toEqual([{ fact: 'PARTICIPANT_NATIONALITY', kind: 'FILL', note: 'The tour lists Sweden.' }]);
   });
 });
