@@ -20,19 +20,19 @@ describe('slotStatusMoveText', () => {
   it('says a complete on final results settles and finishes the contests the API counted', () => {
     expect(slotStatusMoveText({
       toStatus: 'COMPLETED', resultsFinal: true, matches: 4, matchesNotDecided: 0,
-      settles: { contests: 9, leagues: 6 }, finishes: { contests: 9, leagues: 6 }, eventBecomes: 'COMPLETED', undoable: false,
+      settles: { contests: 9, leagues: 6 }, finishes: { contests: 9, leagues: 6 }, eventMayStillBeMade: false, eventBecomes: 'COMPLETED', undoable: false,
     })).toBe('The slot\'s results are final. Completing settles 9 contests in 6 leagues. 9 contests in 6 leagues go Final with it, and their leagues are emailed the results. The event becomes Completed. This cannot be undone.');
   });
 
   it('says how many results are not decided when a complete comes before they are final, and that no contest settles when none is covered', () => {
     expect(slotStatusMoveText({
       toStatus: 'COMPLETED', resultsFinal: false, matches: 16, matchesNotDecided: 2,
-      settles: NONE, finishes: NONE, eventBecomes: null, undoable: false,
+      settles: NONE, finishes: NONE, eventMayStillBeMade: false, eventBecomes: null, undoable: false,
     })).toBe('The slot\'s results are not final: 2 of 16 not decided. Contests are scored on the results as they stand. Completing settles no contest. This cannot be undone.');
   });
 
   it('says a cancel settles its contests with no results emails while none goes Final, and says so when the API calls a move undoable', () => {
-    expect(slotStatusMoveText({ toStatus: 'CANCELLED', settles: { contests: 1, leagues: 1 }, finishes: NONE, eventBecomes: 'CANCELLED', undoable: true }))
+    expect(slotStatusMoveText({ toStatus: 'CANCELLED', settles: { contests: 1, leagues: 1 }, finishes: NONE, eventMayStillBeMade: false, eventBecomes: 'CANCELLED', undoable: true }))
       .toBe('Cancelling settles 1 contest in 1 league. None of them goes Final yet, so no results emails go out. The event becomes Cancelled. This can be undone.');
   });
 });

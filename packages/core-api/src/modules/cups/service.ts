@@ -32,7 +32,7 @@ import {
   compareByEnumOrder,
   isCupRecentlyCrowned,
   isSlotStatusSettled,
-  SeasonScheduleState,
+  isSeasonScheduleComplete,
   type CupDefinition,
   type CupTrophy,
   markSharedPlaces,
@@ -571,7 +571,7 @@ interface CoveredSlots {
 function coveredSlots({ cup, definition }: Pick<ListedCup, 'cup' | 'definition'>, seasons: readonly CupSeason[]): CoveredSlots {
   const season = seasons.find((each) => each.sportLeagueId === cup.sportLeagueId && each.championshipYear === cup.championshipYear);
   if (season === undefined) return { slots: [], isKnown: false };
-  if (definition.coverage === CupCoverage.ALL_SLOTS) return { slots: season.slots, isKnown: season.scheduleState === SeasonScheduleState.COMPLETE };
+  if (definition.coverage === CupCoverage.ALL_SLOTS) return { slots: season.slots, isKnown: isSeasonScheduleComplete(season.scheduleState) };
   const listed = new Set(definition.slotDefinitionIds);
   const slots = season.slots.filter((slot) => listed.has(slot.slotDefinitionId));
   return { slots, isKnown: definition.slotDefinitionIds.every((slotDefinitionId) => slots.some((slot) => slot.slotDefinitionId === slotDefinitionId)) };
