@@ -57,3 +57,15 @@ JOIN sport_league_competition_slots slot ON slot.id = link.slot_id
 JOIN sport_leagues league ON league.id = slot.sport_league_id AND league.url_segment = 'mls'
 JOIN sport_league_season_competition_slots play_in ON play_in.sport_league_competition_slot_id = slot.id AND NOT play_in.is_test_data
 JOIN sport_league_season_competition_slot_bracket_seats target ON target.definition_seat_id = link.to_definition_seat_id AND target.sport_league_season_competition_id = play_in.sport_league_season_competition_id AND NOT target.is_test_data;
+
+-- A play-in round is no round of a bracket (#2014): its winner is picked as the seat it fills. The
+-- MLS bracket templates listed the Wild Card as a round, as the NBA's no longer do; they now
+-- start at Round One.
+DELETE FROM contest_config_template_slots template_slot
+USING contest_config_templates template, sport_league_competition_slots slot, sport_leagues league
+WHERE template.id = template_slot.template_id
+  AND template.contest_type = 'BRACKET'
+  AND slot.id = template_slot.sport_league_competition_slot_id
+  AND slot.slot_kind = 'PLAY_IN'
+  AND league.id = slot.sport_league_id
+  AND league.url_segment = 'mls';

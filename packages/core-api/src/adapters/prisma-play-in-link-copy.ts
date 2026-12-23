@@ -49,37 +49,58 @@ export async function copyPlayInLinks(
 }
 
 /**
+ * What a test slot's link copy reads of a Season slot (#3693): its definition's play-in links and
+ * its own test seats. A select an event read can carry, so an event made with its slots reads it
+ * in the same joined statement (`SportEventRepository.createMany`).
+ */
+export const EVENT_LINK_SEASON_SLOT_SELECT = {
+  id: true,
+  isTestData: true,
+  sportLeagueSeasonCompetitionId: true,
+  definition: { select: { playInLinks: { select: DEFINITION_LINK_SELECT } } },
+  bracketSeats: { where: { isTestData: true }, select: { id: true, definitionSeatId: true } },
+} as const;
+
+/** A Season slot as `EVENT_LINK_SEASON_SLOT_SELECT` reads it. */
+interface EventLinkSlot {
+  id: string;
+  isTestData: boolean;
+  sportLeagueSeasonCompetitionId: string;
+  definition: { playInLinks: ReadonlyArray<{ id: string; matchNumber: number; outcome: PrismaPlayInOutcome; toDefinitionSeatId: string | null; toMatchNumber: number | null; toSideNumber: number | null }> };
+  bracketSeats: ReadonlyArray<{ id: string; definitionSeatId: string | null }>;
+}
+
+/**
  * Copies the definition's play-in links (#2369) between the test slots each of these events holds
  * (#3693): a test event is one bracket of its own, the slots its document names
- * (`providerEventGroupOf`), so a test play-in slot links only to its own event's seats. Called where
- * an event takes slots; a link whose main-round slot the event does not hold yet waits for the
- * document that names it, and a link already copied is skipped by its source key. One read, and
- * one write when a link is new.
+ * (`providerEventGroupOf`), so a test play-in slot links only to its own event's seats. A link
+ * whose main-round slot the event does not hold yet waits for the document that names it, and a
+ * link already copied is skipped by its source key. Writes once, only when a link is new; reads
+ * nothing, the events' slots having been read with `EVENT_LINK_SEASON_SLOT_SELECT`.
  */
+export async function writeEventPlayInLinks(tx: RepositoryTransactionClient, events: ReadonlyArray<{ slots: ReadonlyArray<{ seasonSlot: EventLinkSlot }> }>): Promise<void> {
+  const data = events.flatMap((event) => {
+    const slots = event.slots.map(({ seasonSlot }) => seasonSlot).filter((slot) => slot.isTestData);
+    const seats = slots.flatMap((slot) => slot.bracketSeats);
+    return slots.flatMap((source) => source.definition.playInLinks.flatMap((link) => {
+      if (link.toDefinitionSeatId === null) return [seasonLinkOf(source, link, null)];
+      const toSeat = seats.find((seat) => seat.definitionSeatId === link.toDefinitionSeatId);
+      // The event holds no main-round slot with that seat yet: the link is copied when it takes one.
+      return toSeat === undefined ? [] : [seasonLinkOf(source, link, toSeat.id)];
+    }));
+  });
+  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+}
+
+/** `writeEventPlayInLinks` for events whose slots are not read yet: one read of them first. */
 export async function copyEventPlayInLinks(tx: RepositoryTransactionClient, sportEventIds: readonly string[]): Promise<void> {
   if (sportEventIds.length === 0) return;
-  const slots = await tx.sportLeagueSeasonCompetitionSlot.findMany({
+  const events = await tx.sportEvent.findMany({
     relationLoadStrategy: 'join',
-    where: { isTestData: true, eventSlot: { sportEventId: { in: [...new Set(sportEventIds)] } } },
-    select: {
-      id: true,
-      sportLeagueSeasonCompetitionId: true,
-      eventSlot: { select: { sportEventId: true } },
-      definition: { select: { playInLinks: { select: DEFINITION_LINK_SELECT } } },
-      bracketSeats: { select: { id: true, definitionSeatId: true } },
-    },
+    where: { id: { in: [...new Set(sportEventIds)] } },
+    select: { slots: { where: { seasonSlot: { isTestData: true } }, select: { seasonSlot: { select: EVENT_LINK_SEASON_SLOT_SELECT } } } },
   });
-  const data = slots.flatMap((source) => source.definition.playInLinks.flatMap((link) => {
-    if (link.toDefinitionSeatId === null) return [seasonLinkOf(source, link, null)];
-    const eventId = source.eventSlot?.sportEventId;
-    const toSeat = slots
-      .filter((slot) => slot.eventSlot?.sportEventId === eventId)
-      .flatMap((slot) => slot.bracketSeats)
-      .find((seat) => seat.definitionSeatId === link.toDefinitionSeatId);
-    // The event holds no main-round slot with that seat yet: the link is copied when it takes one.
-    return toSeat === undefined ? [] : [seasonLinkOf(source, link, toSeat.id)];
-  }));
-  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+  await writeEventPlayInLinks(tx, events);
 }
 
 /** A Season play-in link row: the definition link copied from one Season slot, to its Season seat or a match side. */

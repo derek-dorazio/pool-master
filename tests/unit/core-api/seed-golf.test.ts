@@ -660,7 +660,15 @@ describe('soccer-2025-mls-cup-playoffs-test.json', () => {
     expect(playoffs.rounds).toBe(5);
     for (let seed = 1; seed <= 9; seed += 1) expect(playoffs.field.filter((entry) => entry.seed === seed)).toHaveLength(2);
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5]);
-    expect(matches.filter((match) => match.roundNumber === 1).every((match) => match.advancesTo?.side === 'AWAY')).toBe(true);
+    // Each Wild Card's winner takes Round One's seat for the 8 place, side 2 of its conference's
+    // first match, the away side to the 1 seed (#3693): the file numbers matches and sides as the seats do.
+    const rawMatches = playoffs.matches ?? [];
+    expect(rawMatches.filter((match) => match.roundNumber === 1).map((match) => match.advancesTo)).toEqual([
+      { roundNumber: 2, matchNumber: 1, sideNumber: 2 },
+      { roundNumber: 2, matchNumber: 5, sideNumber: 2 },
+    ]);
+    expect(rawMatches.filter((match) => match.roundNumber === 2 && [1, 5].includes(match.matchNumber)).map((match) => match.sides.map((side) => [side.sideNumber, side.homeAway])))
+      .toEqual([[[1, 'HOME'], [2, 'AWAY']], [[1, 'HOME'], [2, 'AWAY']]]);
     expect(matches.filter((match) => match.roundNumber < 5).every((match) => match.seedGroup === 'EAST' || match.seedGroup === 'WEST')).toBe(true);
   });
 
@@ -668,10 +676,11 @@ describe('soccer-2025-mls-cup-playoffs-test.json', () => {
     const series = matches.filter((match) => match.roundNumber === 2);
     expect(series.every((match) => match.result !== undefined && Math.max(expectDefined(match.result.homeScore), expectDefined(match.result.awayScore)) === 2 && match.periodScores === undefined)).toBe(true);
     expect(matches.filter((match) => match.roundNumber !== 2).every((match) => match.periodScores?.length === 1)).toBe(true);
-    expect(matches.at(-1)).toMatchObject({
-      home: null, away: null, isNeutralSite: false, advancesTo: null, scheduledAt: '2025-12-06T19:30:00Z',
-      result: { winner: 'HOME', homeScore: 3, awayScore: 1 },
-    });
+    // MLS Cup: the East's champion on side 1, at home.
+    const cup = expectDefined((playoffs.matches ?? []).at(-1));
+    expect(cup).toMatchObject({ isNeutralSite: false, advancesTo: null, scheduledAt: '2025-12-06T19:30:00Z' });
+    expect(cup.sides.map((side) => [side.sideNumber, side.player, side.homeAway])).toEqual([[1, null, 'HOME'], [2, null, 'AWAY']]);
+    expect(cup.result).toMatchObject({ winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 3 }, { sideNumber: 2, score: 1 }] });
   });
 });
 
