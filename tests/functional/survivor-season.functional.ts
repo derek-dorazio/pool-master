@@ -4,8 +4,8 @@ import {
   addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
-  cancelEventMatch,
   createContest,
+  enterGameStatus,
   createParticipant,
   enterContest,
   generateInviteLink,
@@ -174,7 +174,8 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   };
   /** The admin calls off game `matchNumber`, as for a postponed game. */
   const cancel = async (matchNumber: number) => {
-    const cancelled = await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber } });
+    const gameOne = expectDefined(game(matchNumber).games.find((each) => each.gameNumber === 1), `game ${matchNumber}'s Game 1`);
+    const cancelled = await enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId: gameOne.id }, body: { status: 'CANCELLED', note: null } });
     expect([cancelled.error, cancelled.response?.status]).toEqual([undefined, 200]);
   };
   return { eventId, gameId: (matchNumber: number) => game(matchNumber).id, pick, result, cancel };

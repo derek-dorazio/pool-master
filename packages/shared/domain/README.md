@@ -150,6 +150,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Lock time (`locksAt`, `lockSource`) on a Season slot and a Game | `LockTimeService` (`events/lock-time-service.ts`) |
 | Season slot status and dates | `SlotStatusService` (`events/slot-status-service.ts`) |
 | Whether a Season's schedule is complete (`SportLeagueSeason.scheduleState`) | `SeasonScheduleStateService` (`sport-catalog/season-schedule-state-service.ts`) |
+| A Season slot's start a root admin entered where no feed or Game states it (`SEASON_SLOT_START` fill) | `SeasonSlotStartService` (`events/season-slot-start-service.ts`); both feed writers decide against it by `fedSlotStarts` there; whether it can be entered, `slotStartEntryRefusalOf` (`start-watch.ts`) |
 | A participant's name, nationality and status as a root admin corrects them (#3285) | `ParticipantFactEntries` (`participants/participant-fact-entries.ts`), behind `updateParticipant`; the feed's writes of them decide against its standing overrides through `participantFactsToWrite` and `ParticipantOverrides` (`participants/participant-fact-overrides.ts`) |
 | Season competition and phase status, a competition's champion | `SeasonCompetitionStatusService` (`events/season-competition-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |

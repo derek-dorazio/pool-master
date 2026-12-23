@@ -5,8 +5,8 @@ import {
   addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
-  cancelEventMatch,
   createContest,
+  enterGameStatus,
   createParticipant,
   getEventBracket,
   listEventParticipants,
@@ -163,9 +163,15 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     });
     expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
     expect(expectMatchesSchema(SportEventBracketResponseSchema, loaded.data).matches.map(withHomeAwayRead).map((game) => [game.matchNumber, game.advancesToMatchId])).toEqual([[1, null], [2, null], [3, null], [4, null]]);
+    /** Calls off game `matchNumber` by its Game 1, a single game's one Game. */
+    const cancelGame = (matchNumber: number) => {
+      const match = expectDefined(expectDefined(loaded.data).matches.find((each) => each.matchNumber === matchNumber), `game ${String(matchNumber)}`);
+      const gameId = expectDefined(match.games.find((each) => each.gameNumber === 1), `game ${String(matchNumber)}'s Game 1`).id;
+      return enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId }, body: { status: MatchStatus.CANCELLED, note: null } });
+    };
 
     // --- Released, a game is cancelled one by one; a draft's games are edited freely -----------
-    expectFunctionalError(await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
+    expectFunctionalError(await cancelGame(4), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
@@ -192,12 +198,12 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
 
     // Eagles-Giants is called off for this week: cancelled here, it would be added to the week it
     // moves to. Only the feed postpones a game (#2074).
-    const cancelled = await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } });
+    const cancelled = await cancelGame(4);
     expect([cancelled.error, cancelled.response?.status]).toEqual([undefined, 200]);
     const statusOf = (matches: readonly { matchNumber: number; status: string }[]) => matches.map((game) => [game.matchNumber, game.status]);
     expect(statusOf(expectMatchesSchema(SportEventBracketResponseSchema, cancelled.data).matches.map(withHomeAwayRead)))
       .toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED], [3, MatchStatus.SCHEDULED], [4, MatchStatus.CANCELLED]]);
-    expect(statusOf(expectDefined((await cancelEventMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 4 } })).data).matches))
+    expect(statusOf(expectDefined((await cancelGame(4)).data).matches))
       .toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED], [3, MatchStatus.SCHEDULED], [4, MatchStatus.CANCELLED]]);
 
     // --- The other three games are played, and the week completes -------------------------------
@@ -218,7 +224,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect(expectMatchesSchema(SportEventBracketResponseSchema, packersWin.data).matches.map(withHomeAwayRead).map((game) => [game.matchNumber, game.status, game.winnerSide]))
       .toEqual([[1, MatchStatus.COMPLETED, MatchSide.HOME], [2, MatchStatus.COMPLETED, MatchSide.AWAY], [3, MatchStatus.COMPLETED, MatchSide.HOME], [4, MatchStatus.CANCELLED, null]]);
     // A played game is not cancelled.
-    expectFunctionalError(await cancelEventMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 } }), { status: 409, code: 'MATCH_ALREADY_PLAYED' });
+    expectFunctionalError(await cancelGame(1), { status: 409, code: 'MATCH_ALREADY_PLAYED' });
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
   });

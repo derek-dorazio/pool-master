@@ -53,6 +53,7 @@ import {
   mapSportLeaguePositionToDto,
   mapSportLeagueToDto,
   mapSportToDto,
+  toSeasonSlotStartResponse,
 } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
 import { mapSportEventRoundMatchToDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
@@ -643,5 +644,19 @@ describe('toLeaguePlanUsageResponse', () => {
     );
     expect(dto.fullestOpenContest).toEqual(over);
     expect(dto.planChanges[0]?.sportLeaguesOver).toEqual({ championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 });
+  });
+});
+
+describe('toSeasonSlotStartResponse (#3498)', () => {
+  it('answers the entered start and what it does, with the lock time as an ISO string, or null where no event plays the slot', () => {
+    const answer = (locksAt: Date | null) => toSeasonSlotStartResponse({
+      seasonSlotId: 'slot-1', start: { at: new Date('2027-04-08T12:40:00.000Z'), precision: 'DATE_TIME' }, adminOverrideId: 'override-1',
+      consequence: { contestCount: locksAt === null ? 0 : 2, locksAt, locksAtOnce: false },
+    });
+
+    expect([answer(new Date('2027-04-08T12:35:00.000Z')), answer(null)]).toEqual([
+      { seasonSlotId: 'slot-1', startsAt: '2027-04-08T12:40:00.000Z', adminOverrideId: 'override-1', consequence: { contestCount: 2, locksAt: '2027-04-08T12:35:00.000Z', locksAtOnce: false } },
+      { seasonSlotId: 'slot-1', startsAt: '2027-04-08T12:40:00.000Z', adminOverrideId: 'override-1', consequence: { contestCount: 0, locksAt: null, locksAtOnce: false } },
+    ]);
   });
 });

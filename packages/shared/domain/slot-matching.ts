@@ -496,6 +496,15 @@ export function playKeepingTimedStart<Play extends Pick<ProviderSlotPlay, 'start
   return sameDate ? { ...play, startsAt: slot.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, ...endNotBefore(play, slot.startsAt) } : play;
 }
 
+/**
+ * A provider's play for a slot whose start a root admin filled (#3498): the fill's start stands,
+ * a time of day, while the feed sends none or a day only (`decideAutoWrite` keeps it), and the
+ * play's end is kept no earlier than it, as a timed start's is (`playKeepingTimedStart`).
+ */
+export function playKeepingFilledStart<Play extends Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>>(play: Play, filled: Date): Play {
+  return { ...play, startsAt: filled, startsAtPrecision: StartPrecision.DATE_TIME, ...endNotBefore(play, filled) };
+}
+
 /** A Season slot's start as a provider times it (#2781): the earliest moment its play begins, for the code it names the slot by. */
 export interface ProviderTimedStart {
   code: string;

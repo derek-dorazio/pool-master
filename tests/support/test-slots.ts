@@ -186,7 +186,7 @@ export async function dateSyncedSlot(
 ): Promise<void> {
   await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
   if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates }], confirmedWindows: [] });
+  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, endsAtPrecision: StartPrecision.DATE_TIME, ...dates }], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
   // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }
@@ -269,6 +269,8 @@ export async function deleteTestSportLeagues(
   await prisma.contest.deleteMany({ where: { id: { in: contestIds } } });
   await prisma.cup.deleteMany({ where: { sportLeagueId: { in: ids } } });
   await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: ids } } });
+  // A slot's overrides (its entered start, #3498) restrict the slot's delete.
+  await prisma.adminOverride.deleteMany({ where: { seasonSlot: { sportLeagueId: { in: ids } } } });
   await prisma.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: { in: ids } } });
   await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: { in: ids } } });
   await prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: { in: ids } } });

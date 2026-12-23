@@ -353,7 +353,8 @@ A cancelled event counts for nothing, whatever scores or results it already hold
 - A contest still in draft is not settled; delete it from its page.
 
 A single game is cancelled instead, for a week of games that forms no bracket (an NFL
-regular-season week): the feed cancels it (test data through `cancelEventMatch`), only on a
+regular-season week): the feed cancels it, or a root admin does through `enterGameStatus` (a
+test event's own data, or a synced game's correction the feed then holds to, #3284), only on a
 released week (a draft's games are edited freely) and an unplayed game. A
 cancelled game counts for nothing in any contest. A game put off to a later day of its own week,
 or of a bracket round, is postponed by the feed, which sets its new time; its picks stay open

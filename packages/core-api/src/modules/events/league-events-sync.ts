@@ -451,9 +451,11 @@ export class LeagueEventsSync {
     // Whether the Season's schedule is whole, as the feed states it (#2644), written after its events
     // are, so a document's new events have their slots before its COMPLETE can crown a cup.
     const scheduleRows = await this.writeScheduleState(sportLeagueId, season, providerCode, scheduleState);
+    const startFillRows = await this.closeSlotStartFills(sportLeagueId, providerCode, imported.slotStartFills);
     const rows = [
       ...seasonTeams.rows,
       ...scheduleRows,
+      ...startFillRows,
       ...createdEventRows(providerCode, imported.created),
       ...updated.map((change): SyncWriteDetailRow => ({
         ...eventRow(providerCode, change.sportEventId, change.name),
@@ -498,6 +500,25 @@ export class LeagueEventsSync {
       after: { scheduleState: incoming },
       disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
     }];
+  }
+
+  /**
+   * What the feed's starts did to the root admins' start fills of the Season's slots (#3498), already
+   * written with the slots: a replaced fill is flagged and a closed one's findings resolve. Answers a
+   * change row for each fill met.
+   */
+  private async closeSlotStartFills(sportLeagueId: string, providerCode: ProviderCode, fills: ProviderSeasonImport['slotStartFills']): Promise<SyncWriteDetailRow[]> {
+    if (fills.flags.length > 0) await this.options.findings.raiseOverrideFlags({ sportLeagueId, sportEventId: null, flags: fills.flags });
+    if (fills.closedOverrideIds.length > 0) await this.options.findings.resolveOfClosedOverrides(fills.closedOverrideIds);
+    return fills.met.map((met): SyncWriteDetailRow => ({
+      id: met.overrideId,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE,
+      providerCode,
+      internalId: met.seasonSlotId,
+      before: { start: met.stored },
+      after: { start: met.fed },
+      disposition: OVERRIDE_DISPOSITIONS[met.decision],
+    }));
   }
 
   /**

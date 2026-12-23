@@ -72,7 +72,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     needsAction: true,
     actions: ['MAP_PARTICIPANT', 'RESOLVE', 'WAIVE'],
     kickoffGame: null,
-    resettleQueuedAt: null,
+    slotStart: null, resettleQueuedAt: null,
     ...overrides,
   };
 }
@@ -245,7 +245,7 @@ describe('RootAdminSyncFindingsPage', () => {
   });
 
   it('offers no Enter kickoff button on a start finding the API names no Game for', async () => {
-    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding({ ...KICKOFF_MISSING, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null })] } });
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding({ ...KICKOFF_MISSING, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null, slotStart: null })] } });
     renderPage();
 
     const row = within(await screen.findByTestId('root-admin-sync-finding-finding-8'));

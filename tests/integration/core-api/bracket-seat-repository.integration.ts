@@ -415,7 +415,7 @@ describe('PrismaBracketSeatRepository', () => {
         data: { sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, name: 'Case test event', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null, endsAtPrecision: null }])).startDate },
       });
       const playedBy = (seasonSlotId: string) => ({ sportEventId: event.id, sportLeagueSeasonId: playoff.sportLeagueSeasonId, seasonSlotId });
-      await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({ eventSlots: [playedBy(testSlotId), playedBy(otherTestSlotId)], slotDates: [], confirmedWindows: [] });
+      await new PrismaSportLeagueSeasonRepository(prisma).recordSyncedSlots({ eventSlots: [playedBy(testSlotId), playedBy(otherTestSlotId)], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
 
       const read = await new PrismaBracketSeatRepository(prisma).findForSeasonSlot(testSlotId);
 
