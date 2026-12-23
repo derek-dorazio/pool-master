@@ -1,7 +1,7 @@
 /**
  * Writes many field rows' standings in a fixed number of statements (#1252). Prisma has no
  * update of many rows to different values, and nothing points at a standing, so the standings
- * named are read, deleted, and inserted again with the change applied. Each keeps its id, its
+ * named, as read, are deleted, and inserted again with the change applied. Each keeps its id, its
  * creation time and every column the change leaves alone; a field row with no standing yet gets
  * one.
  */
@@ -25,11 +25,12 @@ export interface StandingRewrite {
 }
 
 /**
- * Runs inside the caller's transaction: three statements at most, whatever the number of rows,
- * and two when the caller passes the standings it already read under the event's lock (`stored`,
- * any superset of those named). Answers each field row's standing as written, in the order first named.
+ * Runs inside the caller's transaction: two statements at most, whatever the number of rows.
+ * `stored` is the standings as the caller read them in this transaction, under the event's lock
+ * (any superset of those named): the rewrite keeps from them what each change leaves alone, and
+ * reads nothing. Answers each field row's standing as written, in the order first named.
  */
-export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[], stored?: readonly StoredStanding[]): Promise<StandingRow[]> {
+export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[], stored: readonly StoredStanding[]): Promise<StandingRow[]> {
   // A row changed twice keeps the later change, as two upserts in a row would leave it.
   const rewriteById = new Map<string, StandingRewrite>();
   for (const rewrite of rewrites) {
@@ -40,9 +41,7 @@ export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites
     });
   }
   if (rewriteById.size === 0) return [];
-  const existing = stored === undefined
-    ? await tx.sportEventParticipantStanding.findMany({ where: { sportEventParticipantId: { in: [...rewriteById.keys()] } } })
-    : stored.filter((row) => rewriteById.has(row.sportEventParticipantId));
+  const existing = stored.filter((row) => rewriteById.has(row.sportEventParticipantId));
   const existingById = new Map(existing.map((row) => [row.sportEventParticipantId, row]));
   if (existing.length > 0) {
     await tx.sportEventParticipantStanding.deleteMany({ where: { id: { in: existing.map((row) => row.id) } } });
@@ -76,4 +75,9 @@ export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites
     if (!row) throw new Error(`Standing ${id} was not written.`);
     return row;
   });
+}
+
+/** The stored standings of these field rows: what a rewrite keeps from, for a writer that has not read them. */
+export async function findStandingsOf(tx: RepositoryTransactionClient, sportEventParticipantIds: readonly string[]): Promise<StandingRow[]> {
+  return tx.sportEventParticipantStanding.findMany({ where: { sportEventParticipantId: { in: [...sportEventParticipantIds] } } });
 }

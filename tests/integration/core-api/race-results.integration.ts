@@ -95,8 +95,8 @@ const standing = (sportEventParticipantId: string, position: number | null): Fie
 function raceRepository() {
   const repo = new PrismaFieldGameRepository(getAppPrisma());
   return {
-    applyOrder: (sportEventId: string, order: { sides: FieldSideWrite[]; isOfficial: boolean; at: Date; standings: FieldStandingWrite[]; jobs?: BackgroundJobRequest[] }) =>
-      repo.applyResults(sportEventId, {
+    applyOrder: async (sportEventId: string, order: { sides: FieldSideWrite[]; isOfficial: boolean; at: Date; standings: FieldStandingWrite[]; jobs?: BackgroundJobRequest[] }) =>
+      repo.applyResults(sportEventId, { standingsBefore: await repo.findStandings(sportEventId),
         writtenAt: new Date(),
         games: [{
           roundNumber: 1,

@@ -28,7 +28,7 @@ export async function writeGolfRounds(
   sportEventId: string,
   rounds: ReadonlyArray<{ roundNumber: number; scores: readonly GolfRoundScore[]; completedAt?: Date | null }>,
 ): Promise<void> {
-  await adaptersOver(prisma).fieldGames.applyResults(sportEventId, {
+  await adaptersOver(prisma).fieldGames.applyResults(sportEventId, { standingsBefore: await adaptersOver(prisma).fieldGames.findStandings(sportEventId),
     writtenAt: new Date(),
     games: rounds.map(({ roundNumber, scores, completedAt }) => {
       const sides = scores.map((score) => {

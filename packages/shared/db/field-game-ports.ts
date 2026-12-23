@@ -76,9 +76,8 @@ export interface FieldResultsApply {
   /**
    * The event's standings as the writer read them, under the event's lock in this unit of work
    * (`findStandings`): the write keeps what each leaves alone from them and reads none again.
-   * Absent for a writer that read none (a race): the write reads the ones it names.
    */
-  standingsBefore?: readonly FieldStanding[];
+  standingsBefore: readonly FieldStanding[];
   /** Background jobs the results cause (the event's leaderboard rebuild, #1466), written with them. */
   jobs?: readonly BackgroundJobRequest[];
   /** The moment of the write (#3082): a side it adds takes it as the time its competitor was set. */

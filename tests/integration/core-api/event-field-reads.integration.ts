@@ -289,7 +289,7 @@ describe('An event\'s field, for every scoring family', () => {
     await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
     const fieldGames = new PrismaFieldGameRepository(getAppPrisma());
     const raced = { score: null, scoreToPar: null, periodsCompleted: null };
-    await fieldGames.applyResults(event.id, {
+    await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{
         roundNumber: 1,
@@ -404,7 +404,7 @@ describe('Within one request (#2371)', () => {
       const afterFirst = usage.queryCount;
       await fieldGames.findResults(event.id);
       const repeatQueries = usage.queryCount - afterFirst;
-      await fieldGames.applyResults(event.id, {
+      await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
         writtenAt: new Date(),
         games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sportEventParticipantId: bea.id, score: 71, scoreToPar: -1, periodsCompleted: 18, position: null, startPosition: null, status: null }] }],
         standings: [],

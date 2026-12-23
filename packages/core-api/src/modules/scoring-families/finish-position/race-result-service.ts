@@ -133,7 +133,7 @@ export interface RaceResultServiceDeps {
   /** The session types the event's league plays as Rounds: its session type provider mappings. */
   sessionTypes: Pick<SportLeagueSeasonRepository, 'findEventPlayedSessions'>;
   /** The race's FIELD Game: its side results and status (#2008). */
-  fieldGames: Pick<FieldGameRepository, 'findResults' | 'applyResults'>;
+  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findStandings' | 'applyResults'>;
   /**
    * Whether an event of this sport keeps race results, by its sport's scoring family. Any other
    * event is refused rather than given rows its leaderboard never reads.
@@ -313,6 +313,8 @@ export class RaceResultService {
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [{ roundNumber: RACE_ROUND_NUMBER, status, completedAt: input.isOfficial ? asOf : null, sides }],
       standings,
+      // Read under the event's lock, taken above: what each standing's rewrite keeps.
+      standingsBefore: await this.deps.fieldGames.findStandings(sportEventId),
       jobs: [],
       writtenAt: asOf,
     });
@@ -428,7 +430,7 @@ export class RaceResultService {
       await this.deps.settledSlots.raiseIfSettled(sportEventId, eventRounds.filter((round) => changedRoundNumbers.has(round.roundNumber)).map((round) => round.slot.seasonSlotId));
       // A Game's status moved with its results: the publisher derives the slot's status after the
       // batch (#3111), so a race the feed calls final completes its slot.
-      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: [], writtenAt: asOf });
+      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, standingsBefore: await this.deps.fieldGames.findStandings(sportEventId), jobs: [], writtenAt: asOf });
     }
     return {
       updatesReturned,

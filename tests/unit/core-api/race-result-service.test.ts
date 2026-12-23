@@ -104,7 +104,7 @@ describe('RaceResultService — preview', () => {
     const { store, service, event, arrow, bolt } = await setup();
     const side = (sportEventParticipantId: string, status: GameSideStatus | null) => ({ sportEventParticipantId, status, position: null, startPosition: null, score: null, scoreToPar: null, periodsCompleted: null });
     await store.addRounds(event.id, [{ roundNumber: 2, scheduledDate: NOW }]);
-    await store.fieldGameRepo().applyResults(event.id, {
+    await store.fieldGameRepo().applyResults(event.id, { standingsBefore: await store.fieldGameRepo().findStandings(event.id),
       writtenAt: new Date(),
       games: [
         { roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [side(arrow.id, null)] },

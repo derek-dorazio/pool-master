@@ -74,7 +74,7 @@ describe('SportEventParticipantService.listEventParticipants', () => {
     const golfer = store.addParticipant(sport.id, 'Ana');
     const entry = store.addToField(event.id, golfer.id, { seedNumber: 1 });
     const [round] = await (async () => { await store.addRounds(event.id, [{ roundNumber: 1, scheduledDate: new Date() }]); return store.roundRows; })();
-    await store.fieldGameRepo().applyResults(event.id, {
+    await store.fieldGameRepo().applyResults(event.id, { standingsBefore: await store.fieldGameRepo().findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: round.roundNumber, status: 'COMPLETED', completedAt: null, sides: [{ sportEventParticipantId: entry.id, score: 70, scoreToPar: -2, periodsCompleted: 18, position: null, startPosition: null, status: 'FINISHED' }] }],
       standings: [{ sportEventParticipantId: entry.id, position: 1, displayPosition: '1', status: 'COMPLETE', asOf: new Date(), total: 70, scoreToPar: -2 }],
