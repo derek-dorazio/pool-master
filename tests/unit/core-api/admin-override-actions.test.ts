@@ -22,6 +22,7 @@ import {
   type AutomaticResettle,
   type StandingAdminOverride,
   Sport,
+  SportStat,
   SportEventParticipantStatus,
   SportEventStatus,
   type ParticipantStatus,
@@ -52,6 +53,7 @@ const timedAt = (iso: string): StartWithPrecision => ({ at: new Date(iso), preci
 
 /** Where the tests' overrides stand: side 1 of a Game, the Game itself, or an Event Field row. */
 const SIDE_ONE = { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 } as const;
+const STAT_ONE = { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: 'event-1', gameId: 'game-1', participantId: 'player-1', stat: SportStat.POINTS } as const;
 const GAME_ONE = { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' } as const;
 const FIELD_ROW_ONE = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'field-row-1' } as const;
 const SEASON_ONE = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
@@ -148,6 +150,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.GAME_SIDE_SCORE]: access<SideFinalScore, typeof AdminOverrideFact.GAME_SIDE_SCORE>('final', null, bySync([ProviderSyncKind.SCORES])),
     [AdminOverrideFact.STROKE_PLAY_ROUND]: access<StrokePlayRound, typeof AdminOverrideFact.STROKE_PLAY_ROUND>('round', null, bySync([ProviderSyncKind.SCORES])),
     [AdminOverrideFact.RACE_RESULT]: access<RaceResult, typeof AdminOverrideFact.RACE_RESULT>('race result', null, bySync([ProviderSyncKind.SCORES])),
+    [AdminOverrideFact.GAME_PLAYER_STAT]: access<number, typeof AdminOverrideFact.GAME_PLAYER_STAT>('stat', null, byNextWrite()),
     [AdminOverrideFact.FIELD_ROW_RANKING]: access('ranking', state.ranking ?? null, null),
     [AdminOverrideFact.FIELD_ROW_SEED]: access<number, typeof AdminOverrideFact.FIELD_ROW_SEED>('seed', null, null),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: access<number, typeof AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN>('odds', null, null),
@@ -552,6 +555,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.EVENT_NAME]: { fact: AdminOverrideFact.EVENT_NAME, where: EVENT_ONE },
       [AdminOverrideFact.EVENT_VENUE]: { fact: AdminOverrideFact.EVENT_VENUE, where: EVENT_ONE },
       [AdminOverrideFact.GAME_STATUS]: { fact: AdminOverrideFact.GAME_STATUS, where: GAME_ONE },
+      [AdminOverrideFact.GAME_PLAYER_STAT]: { fact: AdminOverrideFact.GAME_PLAYER_STAT, where: STAT_ONE },
     };
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);

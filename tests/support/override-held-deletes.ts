@@ -15,6 +15,6 @@ export async function deleteFieldRowsAndOverrides(prisma: Pick<PrismaClient, 'ad
  * sides first: their keys restrict the delete (#3500), as a field row's does.
  */
 export async function deleteMatchesAndOverrides(prisma: Pick<PrismaClient, 'adminOverride' | 'sportEventRoundMatch'>, where: Prisma.SportEventRoundMatchWhereInput): Promise<void> {
-  await prisma.adminOverride.deleteMany({ where: { OR: [{ game: { match: where } }, { sideResult: { game: { match: where } } }] } });
+  await prisma.adminOverride.deleteMany({ where: { OR: [{ game: { match: where } }, { sideResult: { game: { match: where } } }, { playerStat: { game: { match: where } } }] } });
   await prisma.sportEventRoundMatch.deleteMany({ where });
 }

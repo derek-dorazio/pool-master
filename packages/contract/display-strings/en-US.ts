@@ -448,6 +448,7 @@ export const enUS = {
       GAME_SIDE_SCORE: 'Final score',
       STROKE_PLAY_ROUND: 'Round score',
       RACE_RESULT: 'Race result',
+      GAME_PLAYER_STAT: 'Box score stat',
       FIELD_ROW_RANKING: 'Ranking',
       FIELD_ROW_SEED: 'Seed',
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',
@@ -466,6 +467,7 @@ export const enUS = {
     AdminOverrideSubject: {
       GAME: 'Game',
       GAME_SIDE: 'Game side',
+      GAME_PLAYER_STAT: 'Player stat',
       FIELD_ROW: 'Event Field row',
       SEASON: 'Season',
       SEASON_SLOT: 'Season slot',
@@ -1482,6 +1484,7 @@ export const enUS = {
     AUTH_SESSION_REQUIRED: 'Sign in to continue.',
     BAD_REQUEST: 'The request is not valid. Check the details and try again.',
     BOX_SCORE_GAME_NOT_FOUND: 'That game is not in this event.',
+    BOX_SCORE_PLAYER_NOT_IN_GAME: 'This player has no stats in the game and is not one of its sides, so the feed has to send their first stats.',
     BOX_SCORE_PLAYER_NOT_IN_LEAGUE: 'A player in the box score is not in this event\'s league.',
     BOX_SCORE_TEAM_NOT_IN_GAME: 'A box score line names a team that is not playing in this game.',
     BRACKET_INVALID: 'The bracket cannot be changed this way.',

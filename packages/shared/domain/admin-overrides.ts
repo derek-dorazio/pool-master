@@ -7,17 +7,18 @@
  */
 
 import type { BackgroundJobStarter } from './background-jobs';
-import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type FactCalculation, type ProviderCode, type SlotKind } from '@poolmaster/contract';
+import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type FactCalculation, type SportStat, type ProviderCode, type SlotKind } from '@poolmaster/contract';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };
 
 /** The column of an override that holds its subject's id, one per kind of row an override hangs on. */
-type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId' | 'sportLeagueSeasonId' | 'seasonSlotId' | 'participantId' | 'sportEventSlotParticipantValuationId' | 'sportEventId';
+type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventRoundMatchGamePlayerStatId' | 'sportEventParticipantId' | 'sportLeagueSeasonId' | 'seasonSlotId' | 'participantId' | 'sportEventSlotParticipantValuationId' | 'sportEventId';
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
- * scores, its final score, a competitor's round of stroke play and a runner's race result by that side's result in the Game, a field row's ranking, seed, odds and status by the
+ * scores, its final score, a competitor's round of stroke play and a runner's race result by that side's result in the Game, one stat of a
+ * player's box score by the player's stat row in the Game (#3284), a field row's ranking, seed, odds and status by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a Season slot's start
  * where no Game can carry it by the Season slot (#3498), a participant's name,
  * nationality and status by the participant (#3285), a field row's tier and price in a slot's tier set by its valuation in that set (#3287), an event's name and venue by the event (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
@@ -29,6 +30,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.GAME_SIDE_SCORE]: AdminOverrideSubject.GAME_SIDE,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: AdminOverrideSubject.GAME_SIDE,
   [AdminOverrideFact.RACE_RESULT]: AdminOverrideSubject.GAME_SIDE,
+  [AdminOverrideFact.GAME_PLAYER_STAT]: AdminOverrideSubject.GAME_PLAYER_STAT,
   [AdminOverrideFact.FIELD_ROW_RANKING]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_SEED]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: AdminOverrideSubject.FIELD_ROW,
@@ -49,6 +51,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
 const ADMIN_OVERRIDE_SUBJECT_KEYS = {
   [AdminOverrideSubject.GAME]: 'sportEventRoundMatchGameId',
   [AdminOverrideSubject.GAME_SIDE]: 'sportEventRoundMatchGameSideResultId',
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: 'sportEventRoundMatchGamePlayerStatId',
   [AdminOverrideSubject.FIELD_ROW]: 'sportEventParticipantId',
   [AdminOverrideSubject.SEASON]: 'sportLeagueSeasonId',
   [AdminOverrideSubject.SEASON_SLOT]: 'seasonSlotId',
@@ -144,6 +147,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.GAME_SIDE_SCORE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.STROKE_PLAY_ROUND: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.RACE_RESULT: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.GAME_PLAYER_STAT: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_RANKING: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_SEED: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return { fact: override.fact, subjectId: override.subjectId };
@@ -171,6 +175,8 @@ export type AdminOverrideEventLocation =
   | { subject: typeof AdminOverrideSubject.GAME; sportEventId: string; gameId: string }
   /** A fact of one side's result in a Game (its period scores): keyed by the side result, linked by its Game and side. */
   | { subject: typeof AdminOverrideSubject.GAME_SIDE; sportEventId: string; gameId: string; sideNumber: number }
+  /** One stat of a player's box score in a Game (#3284): keyed by the stat row, linked by its Game, its player and the stat. */
+  | { subject: typeof AdminOverrideSubject.GAME_PLAYER_STAT; sportEventId: string; gameId: string; participantId: string; stat: SportStat }
   /** A fact of one row of an event's field. */
   | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string }
   /**

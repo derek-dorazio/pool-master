@@ -15,7 +15,7 @@ describe('an admin override\'s key and location', () => {
     }
   });
 
-  it('holds each fact\'s subject in the one column for its kind of row: a kickoff and a status by its Game, a side\'s period scores, final score, golf round and race result by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a Season slot\'s entered start by the slot, a participant\'s own facts by the participant, its tier and price in a slot\'s set by its valuation, an event\'s own name and venue by the event', () => {
+  it('holds each fact\'s subject in the one column for its kind of row: a kickoff and a status by its Game, a side\'s period scores, final score, golf round and race result by the side result, a player\'s box score stat by its stat row, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a Season slot\'s entered start by the slot, a participant\'s own facts by the participant, its tier and price in a slot\'s set by its valuation, an event\'s own name and venue by the event', () => {
     expect(Object.fromEntries(FACTS.map((fact) => [fact, [ADMIN_OVERRIDE_FACT_SUBJECTS[fact], adminOverrideSubjectKeyOf(fact)]]))).toEqual({
       [AdminOverrideFact.GAME_KICKOFF]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
       [AdminOverrideFact.GAME_STATUS]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
@@ -23,6 +23,7 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.GAME_SIDE_SCORE]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
       [AdminOverrideFact.STROKE_PLAY_ROUND]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
       [AdminOverrideFact.RACE_RESULT]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
+      [AdminOverrideFact.GAME_PLAYER_STAT]: [AdminOverrideSubject.GAME_PLAYER_STAT, 'sportEventRoundMatchGamePlayerStatId'],
       [AdminOverrideFact.FIELD_ROW_RANKING]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.FIELD_ROW_SEED]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],

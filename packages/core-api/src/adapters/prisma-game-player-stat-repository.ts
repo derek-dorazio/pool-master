@@ -5,11 +5,12 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
+import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchStatus, type SportStat, ParticipantType, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, type EnterableFactsWrite, type ProviderCode } from '@poolmaster/shared/domain';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { NOT_TEST_EVENT } from './prisma-synced-event';
-import type { RepositoryClient } from '../core/repository-client';
+import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
 /** A settled contest picking players: a change to the stats of a Game it covers is raised, not scored. */
@@ -148,21 +149,39 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
   }
 
-  async findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<GamePlayerStatRow[]> {
+  async findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<StoredGamePlayerStatRow[]> {
     if (sportEventRoundMatchGameIds.length === 0) return [];
     return this.prisma.sportEventRoundMatchGamePlayerStat.findMany({
       where: { sportEventRoundMatchGameId: { in: [...sportEventRoundMatchGameIds] } },
-      select: { sportEventRoundMatchId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchSideId: true, participantId: true, stat: true, value: true },
+      select: { id: true, sportEventRoundMatchId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchSideId: true, participantId: true, stat: true, value: true },
     });
   }
 
-  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
+  async removeStatRow(input: { sportEventRoundMatchGameId: string; statRowId: string }): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await this.locks.gamePlayerStatsOf([input.sportEventRoundMatchGameId]);
+      // The overrides that name the row first: their key refuses its delete.
+      await tx.adminOverride.deleteMany({ where: { sportEventRoundMatchGamePlayerStatId: input.statRowId } });
+      await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { id: input.statRowId, sportEventRoundMatchGameId: input.sportEventRoundMatchGameId } });
+    });
+  }
+
+  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; enterableFacts?: EnterableFactsWrite }): Promise<void> {
     if (input.sportEventRoundMatchGameIds.length === 0) return;
     const gameIds = [...input.sportEventRoundMatchGameIds];
     const named = new Set(gameIds);
     const stray = input.rows.find((row) => !named.has(row.sportEventRoundMatchGameId));
     if (stray !== undefined) throw new Error(`A stat row of Game ${stray.sportEventRoundMatchGameId} was given, which is not one of the Games named.`);
-    const data = input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row }));
+    // Only a row's own columns: a kept row the writer passes back carries its old id, which a fresh insert does not keep.
+    const data = input.rows.map((row) => ({
+      sportLeagueId: input.sportLeagueId,
+      sportEventRoundMatchId: row.sportEventRoundMatchId,
+      sportEventRoundMatchGameId: row.sportEventRoundMatchGameId,
+      sportEventRoundMatchSideId: row.sportEventRoundMatchSideId,
+      participantId: row.participantId,
+      stat: row.stat,
+      value: row.value,
+    }));
     // Two reads of one Game's box score can overlap (a queued read is not held back by another
     // running for the same event), and each replaces the Game's whole set: without a lock the
     // second's insert meets the first's rows on the (game, player, stat) key (#2844). Each write
@@ -172,10 +191,37 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     // not the Games' row locks: the score sync updates an event's Games in the feed's order, and
     // a row lock taken here in another order would deadlock with it. A hash collision only makes
     // two unrelated writes wait for each other.
+    //
+    // A row an override holds (#3284) is not deleted: its key refuses it. The rows left after the
+    // delete are those, read once, and each is written in place where its value changes, a few at
+    // most; every other row given is inserted.
     await this.prisma.$transaction(async (tx) => {
       await this.locks.gamePlayerStatsOf(gameIds);
-      await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } });
-      await tx.sportEventRoundMatchGamePlayerStat.createMany({ data });
+      await tx.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds }, adminOverrides: { none: {} } } });
+      const held = await tx.sportEventRoundMatchGamePlayerStat.findMany({
+        where: { sportEventRoundMatchGameId: { in: gameIds } },
+        select: { id: true, sportEventRoundMatchGameId: true, participantId: true, stat: true, value: true },
+      });
+      const heldByKey = new Map(held.map((row) => [statRowKey(row), row]));
+      await tx.sportEventRoundMatchGamePlayerStat.createMany({ data: data.filter((row) => !heldByKey.has(statRowKey(row))) });
+      for (const row of input.rows) {
+        const stored = heldByKey.get(statRowKey(row));
+        // A stat row an override holds, a few at most, written in place with what the writer sent:
+        // the writer decided it against its override (`decideAutoWrite`) and sends the value that
+        // decision writes, so only a fill the feed now states changes here.
+        if (stored !== undefined && stored.value !== row.value) await updateHeldStatValue(tx, stored.id, row.value);
+      }
+      if (input.enterableFacts !== undefined) await applyAdminOverrideSyncEffects(tx, input.enterableFacts.overrideEffects, input.enterableFacts.at);
     });
   }
+}
+
+/** One held stat row's value, written in place (its key keeps the row: an override names it). */
+async function updateHeldStatValue(tx: RepositoryTransactionClient, id: string, value: number): Promise<void> {
+  await tx.sportEventRoundMatchGamePlayerStat.update({ where: { id }, data: { value } });
+}
+
+/** A stat row's key: its Game, player and stat, one row each. */
+function statRowKey(row: { sportEventRoundMatchGameId: string; participantId: string; stat: SportStat }): string {
+  return [row.sportEventRoundMatchGameId, row.participantId, row.stat].join('|');
 }

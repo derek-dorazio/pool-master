@@ -9,7 +9,7 @@ import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -48,6 +48,7 @@ import { TestBoxScoreService } from '../../../packages/core-api/src/modules/even
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
+import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
@@ -204,6 +205,7 @@ function fakes() {
     gameStatusEntries: { enter: fn({ matches: [], entry: null }) },
     golfRoundEntries: { enter: fn(null) },
     raceResultEntries: { enter: fn(null) },
+    boxScoreStatEntries: { enter: fn({ entry: null, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -246,6 +248,7 @@ function fakes() {
     gameStatusEntries: stubInstance(GameStatusEntry, services.gameStatusEntries),
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
     raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),
+    boxScoreStatEntries: stubInstance(BoxScoreStatEntry, services.boxScoreStatEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),
@@ -610,6 +613,15 @@ describe('results', () => {
     expect(services.golfRoundEntries.enter).toHaveBeenCalledWith(EVENT_ID, 2, 'sep-1', { strokes: 70 }, { userId: admin.userId, note: 'The card was signed for 70.' });
     expect(services.field.getEventParticipant).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
     expect(reply.body).toMatchObject({ participant: { id: 'sep-1' }, entry: null });
+  });
+
+  it('enters one player\'s box score stats as the root admin\'s own entry with its note, and answers the player\'s line', async () => {
+    const { services, handlers } = fakes();
+
+    const reply = await callHandler(handlers.enterGamePlayerStats, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, body: { stats: [{ stat: SportStat.POINTS, value: 31 }], note: 'Official scorer changed a basket.' }, authUser: admin }));
+
+    expect(services.boxScoreStatEntries.enter).toHaveBeenCalledWith({ sportEventId: EVENT_ID, gameId: 'game-1', participantId: 'player-1' }, [{ stat: SportStat.POINTS, value: 31 }], { userId: admin.userId, note: 'Official scorer changed a basket.' });
+    expect(reply.body).toEqual({ participantId: 'player-1', gameId: 'game-1', stats: [{ stat: SportStat.POINTS, value: 31 }], entry: null });
   });
 });
 

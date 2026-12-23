@@ -43,6 +43,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{strokePlayRoundText(value)}</span>;
     case AdminOverrideFact.RACE_RESULT:
       return <span>{raceResultText(value)}</span>;
+    case AdminOverrideFact.GAME_PLAYER_STAT:
+      return <span>{String(value.value)}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.SEASON_SLOT_START:
