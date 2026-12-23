@@ -1,5 +1,5 @@
 import { expectDefined } from '../../support/expect-defined';
-import { TEST_JOB_START, calledVia } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { ownEventName } from '../../support/provider-own-event';
 import { FED_FIELD_FACTS } from '../../support/fed-facts';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -13,7 +13,6 @@ import {
   getPrisma,
   integrationSyncFindings,
   withBackgroundJobsFailing, integrationAdapters, asWriteRoute, providerRowIdOf, createTestUser, viaFieldSyncUnit } from '../helpers';
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, SyncWriteDisposition, type StandingAdminOverride, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
@@ -127,20 +126,6 @@ describe('IngestionPersistence', () => {
     await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: other.id } })).resolves.toBe(0);
   });
 
-  it('writes the event\'s leaderboard rebuild job with the field a sync changes, and none for a sync that changes nothing (#1466)', async () => {
-    const detail = await linkedField('integration-rebuild-sync', 'ingestion-rebuild-1');
-    const persistence = withRebuilds();
-
-    await persistLinked(persistence, detail);
-    const sportEventId = await eventIdOf(detail.externalId);
-    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
-    await expect(rebuildJobs()).resolves.toBe(1);
-
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
-    await persistLinked(persistence, detail);
-    await expect(rebuildJobs()).resolves.toBe(0);
-  });
-
   it('moves the event\'s results version once with the field a sync changes, and not with a sync that changes nothing (#3113)', async () => {
     const detail = await linkedField('integration-version-sync', 'ingestion-version-1');
     const persistence = withRebuilds();
@@ -152,26 +137,25 @@ describe('IngestionPersistence', () => {
     await expect(moved()).resolves.toEqual([1]);
   });
 
-  it('leaves the seed a root admin\'s bracket seat gave a draft\'s team unchanged when a sync\'s feed sends that team none, and queues no rebuild for it', async () => {
+  it('leaves the seed a root admin\'s bracket seat gave a draft\'s team unchanged when a sync\'s feed sends that team none, and moves no results version for it', async () => {
     const detail = await linkedField('integration-admin-seed', 'ingestion-admin-seed-1');
     const persistence = withRebuilds();
     await persistLinked(persistence, detail);
     const sportEventId = await eventIdOf(detail.externalId);
-    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     // The seat write gives the team its seat's seed (#2182); the feed sends it none.
     await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId }, data: { seedNumber: 3 } });
-    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
+    const moved = await resultsVersionsSince([sportEventId]);
 
     await persistLinked(persistence, detail);
 
     await expect(getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, select: { seedNumber: true } })).resolves.toEqual([{ seedNumber: 3 }]);
-    await expect(rebuildJobs()).resolves.toBe(0);
+    await expect(moved()).resolves.toEqual([0]);
   });
 
-  it('writes none of the field when its rebuild job cannot be written, so the next sync writes it again (#1466)', async () => {
+  it('writes none of the field when its results step\'s live standings job cannot be written, so the next sync writes it again (#1466, #3113)', async () => {
     const detail = await linkedField('integration-rebuild-fail', 'ingestion-rebuild-2');
 
-    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => asWriteRoute(() => persistLinked(withRebuilds(), detail)))).rejects.toThrow();
+    await expect(withBackgroundJobsFailing('SPORT_EVENT_LIVE_STANDINGS', () => asWriteRoute(() => persistLinked(withRebuilds(), detail)))).rejects.toThrow();
 
     const sportEventId = await eventIdOf(detail.externalId);
     await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(0);

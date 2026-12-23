@@ -2439,10 +2439,8 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     }));
     await deliverQueuedEmail();
     expect(send).not.toHaveBeenCalled();
-    // The event's status takes no contest live (#3078): the start queues only its boards' rebuild.
-    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([
-      { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: event.id }, status: 'QUEUED' },
-    ]);
+    // The event's status takes no contest live (#3078), and queues no board rebuild (#3114): no job at all.
+    await expect(prisma.backgroundJob.findMany({ select: { type: true, payload: true, status: true } })).resolves.toEqual([]);
     await expect(repos().contests.findById(open.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.OPEN }));
     // The go-live job the contest's lock queued, run by the runner.
     await enqueueOne(jobs.queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id });

@@ -1,5 +1,5 @@
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
-import { TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
@@ -14,7 +14,6 @@ import {
   getProviderRegistry,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withBackgroundJobsFailing,
   drainBackgroundJobs,
   integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, integrationAdapters,
   integrationEventDerivations, providerRowIdOf,
@@ -35,7 +34,6 @@ import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } fro
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
 const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps));
-import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { enterGolfRound, writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
 import { setEventSlotPeriods } from '../../support/test-slots';
@@ -698,36 +696,25 @@ describe('Golf round scores — a live sync writes only what changed', () => {
   });
 });
 
-describe('Golf round scores — the leaderboard rebuild an admin upload carries (#1466)', () => {
-  const rebuildJobCount = (sportEventId: string) => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
+describe('Golf round scores — the results version boards read (#1466, #3114)', () => {
+  const resultsVersion = async (sportEventId: string) => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { resultsVersion: true } })).resultsVersion;
 
-  it('writes the event\'s rebuild job with the round and the standing it changes', async () => {
+  it('gives the event a new results version with the round and the standing an admin upload changes, and queues no leaderboard job', async () => {
     const { event, round1, rory } = await createField('ranks-carry');
+    const before = await resultsVersion(event.id);
 
     await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id)]);
 
-    await expect(rebuildJobCount(event.id)).resolves.toBe(1);
+    await expect(resultsVersion(event.id)).resolves.toBe(before + 1);
     expect(await roundCount(rory.sep.id)).toBe(1);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'REBUILD_LEADERBOARDS', sportEventId: event.id } })).resolves.toBe(0);
   });
 
-  it('stores no round and no standing when the rebuild job cannot be written', async () => {
-    const { event, round1, rory } = await createField('ranks-fail');
-    const service = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
-
-    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id)])))
-      .rejects.toThrow();
-
-    expect(await roundCount(rory.sep.id)).toBe(0);
-    expect(await getPrisma().sportEventParticipantStanding.count({ where: { sportEventParticipantId: rory.sep.id } })).toBe(0);
-    await expect(rebuildJobCount(event.id)).resolves.toBe(0);
-  });
-});
-
-describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s rebuild job with the tick\'s last write, the ranks', async () => {
+  it('gives the event a new results version with a live tick\'s rounds', async () => {
     const { event, rory } = await createField('live-rebuild');
     const prisma = getPrisma();
     await prisma.participantProviderMapping.create({ data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory-live', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId } });
+    const before = await resultsVersion(event.id);
 
     await publishLinked({
       category: 'GOLF',
@@ -735,7 +722,7 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],
     }, { now: () => new Date(), ports: integrationAdapters(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
-    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
+    await expect(resultsVersion(event.id)).resolves.toBe(before + 1);
   });
 });
 

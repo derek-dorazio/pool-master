@@ -10,7 +10,7 @@ import { createEmailOutbox, EMAIL_SETTINGS, type EmailService } from '../../../p
 import { QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { contestStandingsMomentJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia, TEST_JOB_START, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { whileTableRefuses } from '../refused-writes';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
@@ -54,8 +54,11 @@ describe('SETTLE_CONTEST job', () => {
 });
 
 describe('REBUILD_LEADERBOARDS job', () => {
-  it('[run-twice] queued again over unchanged data, it stores no board again and queues no second contest rebuild', async () => {
-    await seasonSettled();
+  it('[run-twice] a job left waiting from before the leaderboard cache runs, and runs again, writing nothing either time (#3114)', async () => {
+    const season = await seasonSettled();
+    await integrationAdapters(getAppPrisma()).backgroundJobs.enqueueReturning({
+      type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'CONTEST', id: season.contest.id }, start: TEST_JOB_START, runAt: new Date(Date.now() - 1_000),
+    });
 
     await expectJobQueuedAgainWritesNothing(BackgroundJobType.REBUILD_LEADERBOARDS, {});
   });
