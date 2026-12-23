@@ -79,7 +79,6 @@ function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEven
   const field: HeadToHeadFieldTeam[] = event.field.map((entry) => ({
     externalId: entry.player,
     ...(entry.ranking !== undefined && { ranking: entry.ranking }),
-    ...(entry.oddsToWin !== undefined && { oddsToWin: entry.oddsToWin }),
   }));
   const series = (event.matches ?? []).some((match) => (match.games ?? []).length > 0);
   const withoutGames = (event.matches ?? []).filter((match) => series && (match.games ?? []).length === 0 && match.result !== undefined);
