@@ -575,6 +575,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * An event's OPEN findings of the kind against a Provider (by its row id) about these matches
+   * resolve (#3656): the series a score sync counted and found its Games fit. Returns how many did.
+   */
+  async resolveOfEventMatchesOfProvider(provider: ProviderRowRef, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string; sportEventRoundMatchIds: readonly string[] }): Promise<number> {
+    if (input.sportEventRoundMatchIds.length === 0) return 0;
+    return this.deps.repository.resolveOpenOfEventMatches({ ...input, provider }, this.now());
+  }
+
+  /**
    * A league's OPEN findings of the kind against a Provider (by its row id) about one of
    * `subjects`' events and provider values, but naming another participant than that subject
    * does, resolve in one statement (#2388): the subject raised now replaces them. Returns how
