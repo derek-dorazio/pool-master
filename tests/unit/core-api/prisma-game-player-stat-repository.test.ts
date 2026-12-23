@@ -129,14 +129,14 @@ describe('PrismaGamePlayerStatRepository.findGameStats', () => {
     expect(stat.findMany).not.toHaveBeenCalled();
   });
 
-  it('answers only the stated stats: an emptied row is a stat not stated, as no row is', async () => {
+  it('answers only the stated stats, leaving out by the one rule an emptied row the read takes with the Games\' rows: a stat not stated, as no row is', async () => {
     const { repo, stat } = repository([
       { id: 'points', participantId: 'player-1', stat: SportStat.POINTS, value: 12 },
       { id: 'emptied-assists', participantId: 'player-1', stat: SportStat.ASSISTS, value: null },
     ]);
 
     await expect(repo.findGameStats([GAME_ID])).resolves.toEqual([expect.objectContaining({ id: 'points', value: 12 })]);
-    expect(stat.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportEventRoundMatchGameId: { in: [GAME_ID] }, value: { not: null } } }));
+    expect(stat.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sportEventRoundMatchGameId: { in: [GAME_ID] } } }));
   });
 });
 

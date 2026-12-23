@@ -1056,8 +1056,8 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
   });
 });
 
-/** The statements of a stat list's entry on a real event (#3284), pinned: however many stats it names. */
-const PINNED_STAT_LIST_ENTRY = 52;
+/** The statements of a stat list's entry on a real event (#3284), pinned: however many stats it names. 38 since main read every event with its includes joined (was 52). */
+const PINNED_STAT_LIST_ENTRY = 38;
 
 describe('a player\'s box score stat a root admin enters on a real event (#3284)', () => {
   /** A real week with one Chiefs player whose first read sends 3 touchdowns and 291 yards, a root admin, and the entry and removal routes. */
