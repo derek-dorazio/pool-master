@@ -1377,7 +1377,11 @@ closed in its row with the actions the API offers, and shows the information-onl
   raises `EVENT_ROUNDS_MISMATCH` (WARNING) on the league, Provider and the provider's event id, and
   on our event where one was made, with the count stated in `reasonCount`. It resolves on the sync
   that finds the counts agreeing or the rounds added, or with a full run that no longer sends the
-  event. A shortened event keeps its extra rounds: the warning is its only remedy for now.
+  event. The count is set against the event's rounds not called off (#3679): a shortened event
+  keeps every round, and since a count does not say which round was lost, the sync calls none off.
+  The feed names the round (and the sync cancels its Game, #3359), or a root admin cancels its
+  Games through the Game status entry; then the counts agree and the next sync resolves the
+  warning. A called-off round counts for nobody (#3529).
 - **Covered events the feed drops (#2431).** After each Season's import, the events sync compares
   the Season's events that hold an id at the league's selected provider mapping and that an OPEN
   or ACTIVE contest covers (test events, completed and cancelled ones left out) with the ids the

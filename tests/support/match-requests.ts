@@ -9,6 +9,7 @@ import { HomeAway, MatchSideOutcome, PeriodKind, type MatchEnding } from '@poolm
 import type {
   LoadSportEventBracketRequest,
   SaveGameSideLineRequest,
+  SetMatchSpreadRequest,
   RecordSportEventRoundMatchResultRequest,
   RoundMatchupDto,
   SportEventRoundMatchDto,
@@ -41,16 +42,14 @@ export function bracketMatch({ homeSportEventParticipantId, awaySportEventPartic
 }
 
 /** A match edit in the home-and-away shape: a side left out keeps its team. */
-export interface HomeAwayMatchEdit extends Omit<UpdateSportEventRoundMatchRequest, 'sides' | 'spread'> {
+export interface HomeAwayMatchEdit extends Omit<UpdateSportEventRoundMatchRequest, 'sides'> {
   homeSportEventParticipantId?: string | null;
   awaySportEventParticipantId?: string | null;
-  /** The spread from the home side; side 1, the away side, holds its opposite. */
-  homeSpread?: number | null;
 }
 
 /** A match edit on sides. Naming one side keeps the other's team as `current` has it. */
 export function matchEdit(
-  { homeSportEventParticipantId, awaySportEventParticipantId, homeSpread, ...edit }: HomeAwayMatchEdit,
+  { homeSportEventParticipantId, awaySportEventParticipantId, ...edit }: HomeAwayMatchEdit,
   current?: Pick<SportEventRoundMatchDto, 'id' | 'sides'>,
 ): UpdateSportEventRoundMatchRequest {
   const changesSides = homeSportEventParticipantId !== undefined || awaySportEventParticipantId !== undefined;
@@ -63,8 +62,12 @@ export function matchEdit(
         { sideNumber: HOME, sportEventParticipantId: teamOf(homeSportEventParticipantId, HOME) },
       ],
     }),
-    ...(homeSpread !== undefined && { spread: homeSpread === null ? null : 0 - homeSpread }),
   };
+}
+
+/** A spread request from the home side's spread: side 1, the away side, holds its opposite. */
+export function homeSpreadRequest(homeSpread: number | null): SetMatchSpreadRequest {
+  return { spread: homeSpread === null ? null : 0 - homeSpread };
 }
 
 /** A result request in the home-and-away shape. */

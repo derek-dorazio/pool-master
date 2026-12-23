@@ -108,6 +108,11 @@ export class SportEventRoundService {
     );
   }
 
+  /** How many of each event's rounds are called off (#3679): an event with none is absent. */
+  calledOffRoundCounts(sportEventIds: readonly string[]): Promise<Map<string, number>> {
+    return this.deps.rounds.countCalledOffRounds(sportEventIds);
+  }
+
   /** Moves every round, start and end, by `shiftMs`: the event's start date moved and its schedule moves with it. */
   async shiftSchedule(sportEventId: string, shiftMs: number): Promise<SportEventRound[]> {
     const existing = await this.deps.rounds.findBySportEvent(sportEventId);
@@ -161,10 +166,12 @@ export function statedRoundsFitSlots(slots: ReadonlyArray<{ matchFormat: MatchFo
 
 /**
  * What a feed's round count does to an event that already has its rounds (#3653), one rule for
- * every event: the same count agrees; more rounds on an event in one slot that has not started are
- * added there (`ADD`, numbered on from the last, dated as its rounds were made); anything else (a
- * count the slots do not fit, fewer rounds than it holds, more once it has started) is a mismatch,
- * raised and never reconciled. A shortened event keeps its extra rounds: a known limit.
+ * every event, counting only the rounds not called off (#3679, `isRoundOfMatchesCalledOff`): the
+ * same count agrees; more rounds on an event in one slot that has not started and called off none
+ * are added there (`ADD`, numbered on from the last, dated as its rounds were made); anything else
+ * (a count the slots do not fit, fewer rounds than count, more once it has started) is a mismatch,
+ * raised and never reconciled. A count does not say which round a shortened event lost, so no round
+ * is called off here: the feed names it, or a root admin cancels its Games, and then they agree.
  */
 export type StatedRoundCount =
   | { kind: 'AGREES' }
@@ -172,19 +179,19 @@ export type StatedRoundCount =
   | { kind: 'MISMATCH'; stated: number; held: number };
 
 export function statedRoundCountOf(
-  event: { roundCount: number; startDate: Date; status: SportEventStatus; slots: ReadonlyArray<{ seasonSlotId: string; startsAt: Date | null; matchFormat: MatchFormat }> },
+  event: { roundCount: number; calledOffRounds: number; startDate: Date; status: SportEventStatus; slots: ReadonlyArray<{ seasonSlotId: string; startsAt: Date | null; matchFormat: MatchFormat }> },
   stated: number,
   now: Date,
 ): StatedRoundCount {
-  const held = event.roundCount;
+  const held = event.roundCount - event.calledOffRounds;
   if (!statedRoundsFitSlots(event.slots, stated)) return { kind: 'MISMATCH', stated, held };
   if (stated === held) return { kind: 'AGREES' };
   const onlySlot = soleItem(event.slots);
   const started = (event.status !== SportEventStatus.DRAFT && event.status !== SportEventStatus.SCHEDULED) || now.getTime() >= event.startDate.getTime();
-  if (stated < held || onlySlot === undefined || started) return { kind: 'MISMATCH', stated, held };
+  if (stated < held || event.calledOffRounds > 0 || onlySlot === undefined || started) return { kind: 'MISMATCH', stated, held };
   const schedule = onlySlot.matchFormat === MatchFormat.HEAD_TO_HEAD
-    ? slotRoundSchedule(stated, onlySlot.startsAt ?? event.startDate, held + 1)
-    : dailyRoundSchedule(stated, event.startDate).slice(held);
+    ? slotRoundSchedule(stated, onlySlot.startsAt ?? event.startDate, event.roundCount + 1)
+    : dailyRoundSchedule(stated, event.startDate).slice(event.roundCount);
   return { kind: 'ADD', rounds: schedule.map((round) => ({ ...round, seasonSlotId: onlySlot.seasonSlotId })) };
 }
 
