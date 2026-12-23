@@ -49,12 +49,21 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
     expect(opened.map(({ fact, kind }) => ({ fact, kind }))).toEqual([{ fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.FILL }]);
   });
 
-  it('enters nothing, and needs no note, for a name and venue sent as the event holds them', async () => {
+  it('refuses a name and venue sent as the fed event holds them with 409 ADMIN_OVERRIDE_SAME_AS_FEED, writing nothing', async () => {
     const { eventFacts, opened, writes } = setup();
 
-    await eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Troon' }, { userId: 'admin-1', note: null });
+    await expect(eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Troon' }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
 
     expect([writes, opened]).toEqual([[], []]);
+  });
+
+  it('enters only the changed fact, with its note, when the other is sent as the event holds it', async () => {
+    const { eventFacts, opened, writes } = setup();
+
+    await eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Portrush' }, ADMIN);
+
+    expect(writes).toEqual([[EVENT_ID, { venue: 'Royal Portrush' }, { kind: 'ADMIN', ...ADMIN }]]);
+    expect(opened.map(({ fact }) => fact)).toEqual([AdminOverrideFact.EVENT_VENUE]);
   });
 
   it('refuses a changed fed name or venue without a note with 422, and a cleared venue with 409 asking for the override\'s removal', async () => {

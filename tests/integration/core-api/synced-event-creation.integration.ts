@@ -35,6 +35,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { linkedProviderEvent } from '../../support/event-edition';
+import { recordStatements } from '../statement-log';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -527,10 +529,11 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { path: ['sportLeagueId'], equals: unheld.synced.id } } })).resolves.toBe(queuedBefore + 1);
   });
 
-  it('refuses a name its competition gives with 409 EVENT_NAME_SET_BY_COMPETITION and reads it so, refuses a change without a note with 422, and opens no override', async () => {
+  it('refuses a name its competition gives with 409 EVENT_NAME_SET_BY_COMPETITION and reads it so, a change without a note with 422 and a venue sent as held with 409 ADMIN_OVERRIDE_SAME_AS_FEED, and opens no override', async () => {
     const { synced, patch, overrides, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
     const prisma = getPrisma();
     const noNote = await patch({ venue: 'Admin Course' });
+    const asHeld = await patch({ venue: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { venue: true } })).venue, note: NOTE });
     const competition = await prisma.sportLeagueCompetition.findFirstOrThrow({ where: { sportLeagueId: synced.id, leaguePhase: 'REGULAR' }, select: { id: true } });
     await prisma.sportLeagueCompetition.update({ where: { id: competition.id }, data: { name: 'The Tour Championship' } });
 
@@ -538,6 +541,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
 
     expect([noNote.statusCode, zErrorEnvelope.parse(noNote.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect([asHeld.statusCode, zErrorEnvelope.parse(asHeld.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
     expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_COMPETITION']);
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.COMPETITION);
     expect(await overrides()).toEqual([]);
@@ -555,5 +559,47 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_SLOT_DEFINITION']);
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.SLOT_DEFINITION);
     expect(await overrides()).toEqual([]);
+  });
+});
+
+describe('the events sync\'s write of a listed league\'s events, in statements (#3285)', () => {
+  /** A synced league with `count` events linked to the provider, and the sync's list of them as stored. */
+  async function listedEvents(count: number) {
+    const league = await golfLeague();
+    const startDate = new Date(Date.UTC(2027, 5, 10, 12));
+    const events = [];
+    for (let index = 0; index < count; index += 1) {
+      events.push(await linkedProviderEvent(getPrisma(), { providerCode: ProviderCode.BALLDONTLIE, externalId: `pinned-${randomUUID()}`, name: `Pinned Open ${String(index)}`, startDate, sportLeagueId: league.id }));
+    }
+    const listed = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true, name: true, startDate: true, providerMappings: { select: { externalId: true } } }, orderBy: { name: 'asc' } });
+    const providerEvents = (venues: ReadonlyMap<number, string> = new Map()) => listed.map((event, index) => ({
+      externalId: expectExternalId(event.providerMappings), idKind: ProviderEventIdKind.EVENT, name: event.name, venue: venues.get(index) ?? null, startDate: event.startDate, end: null, rounds: 4, providerSlots: [],
+    }));
+    const write = async (venues?: ReadonlyMap<number, string>) => (await recordStatements(() => integrationSportEventServices().sportEvents.keepProviderEventsCurrent({ sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: providerEvents(venues) }))).statements.length;
+    expect(events).toHaveLength(count);
+    return { write };
+  }
+
+  function expectExternalId(mappings: ReadonlyArray<{ externalId: string }>): string {
+    const mapping = mappings.at(0);
+    if (mapping === undefined) throw new Error('A linked event has its provider mapping.');
+    return mapping.externalId;
+  }
+
+  it('costs the same statements for an unchanged list of 2 events as of 20, and a fixed number more for each event the feed changes', async () => {
+    const two = await listedEvents(2);
+    const twenty = await listedEvents(20);
+    // The first write settles what the list states; each one after it is measured.
+    await two.write();
+    await twenty.write();
+
+    const unchangedTwo = await two.write();
+    const unchangedTwenty = await twenty.write();
+    const oneChanged = await twenty.write(new Map([[0, 'First Course']]));
+    const twoChanged = await twenty.write(new Map([[0, 'Second Course'], [1, 'First Course']]));
+
+    expect(unchangedTwenty).toBe(unchangedTwo);
+    expect(oneChanged - unchangedTwenty).toBeGreaterThan(0);
+    expect(twoChanged - oneChanged).toBe(oneChanged - unchangedTwenty);
   });
 });
