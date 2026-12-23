@@ -111,6 +111,8 @@ function tickOf(options: {
     findPlayerPickLeagueIds: jest.fn(async (input: { leagues: readonly SyncedLeagueRef[] }) => askedOf(input, options.playerPick)),
     findBoxScoreGames: jest.fn(async () => options.boxScoreGames ?? []),
     findLeaguesWithSlotInProgress: jest.fn(async () => []),
+    findSeasonsWithNoSlotToStart: jest.fn(async () => []),
+    findSlotsNoEventPlays: jest.fn(async () => []),
   };
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();

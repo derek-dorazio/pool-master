@@ -1,3 +1,4 @@
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -20,7 +21,9 @@ import {
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
   integrationEventFieldCache, integrationBackgroundJobs,
-  viaRootAdminWriteRoute, viaJobUnit } from '../helpers';
+  viaRootAdminWriteRoute,
+  viaScoreSyncUnit,
+} from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -81,7 +84,7 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
     // Entered as a root admin's round upload is, which works out each golfer's standing: the
     // first round carries the event's score to par, the second is level. The event keeps the
     // status the test gives it, so the upload derives nothing (#3111).
-    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaJobUnit });
+    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
     for (const roundNumber of [1, 2]) {
       await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
         const scoreToPar = scoresToPar.at(index);
@@ -437,7 +440,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   async function setScore(fieldRowId: string, scoreToPar: number) {
     // A correction of the golfer's first round, the second being level: the save works out the standing.
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaJobUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
   }
 
   async function liveContest() {
@@ -550,7 +553,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
 
 
   const correctRound = (eventId: string, fieldRowId: string, headers: Record<string, string>) => getApp().inject({
-    method: 'PATCH', url: `/api/v1/events/${eventId}/rounds/1/golf-scores/${fieldRowId}`, headers, payload: { strokes: 60, scoreToPar: -12 },
+    method: 'PATCH', url: `/api/v1/events/${eventId}/rounds/1/golf-scores/${fieldRowId}`, headers, payload: { strokes: 60, scoreToPar: -12, note: null },
   });
   it('writes a score correction\'s rebuild job with the score itself, so the board is rebuilt from it (#1466)', async () => {
     const { live, contest, viewerId, golfers } = await liveContest();

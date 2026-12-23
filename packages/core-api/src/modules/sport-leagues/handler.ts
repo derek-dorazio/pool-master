@@ -1,4 +1,7 @@
 import type { Clock } from '../../core/clock';
+import type { SetSeasonSlotStatusRequest, SetSlotStatusResponse, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
+import type { AdminSlotStatusService } from '../events/admin-slot-status-service';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   AddSportLeagueSeasonProviderIdRequest,
@@ -76,6 +79,7 @@ export function buildSportLeagueHandlers(
   identityMappings: ProviderIdentityMappingService,
   setupChecks: SportLeagueSetupChecksService,
   seasonSchedules: SeasonScheduleStateService,
+  slotStatuses: Pick<AdminSlotStatusService, 'unplayedSlotMoves' | 'setUnplayedSlotStatus'>,
   now: Clock,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
@@ -181,6 +185,19 @@ export function buildSportLeagueHandlers(
     ): Promise<SetSeasonScheduleStateResponse> => {
       const entry = await seasonSchedules.enterComplete(request.params.sportLeagueId, request.params.sportLeagueSeasonId, { kind: 'ADMIN', userId: requireAuthUser(request).userId, note: request.body.note });
       return mapSeasonScheduleCompleteEntryToDto(entry);
+    },
+
+    /** The statuses a root admin may set a Season slot no event plays to (#2644), each with what it does. */
+    listSeasonSlotStatusMoves: async (
+      request: FastifyRequest<{ Params: { sportLeagueId: string; sportLeagueSeasonId: string; seasonSlotId: string } }>,
+    ): Promise<SlotStatusMovesResponse> => toSlotStatusMovesResponse(request.params.seasonSlotId, await slotStatuses.unplayedSlotMoves(request.params)),
+
+    /** A root admin completes or cancels a Season slot no event plays (#2644); answers what the move did. */
+    setSeasonSlotStatus: async (
+      request: FastifyRequest<{ Params: { sportLeagueId: string; sportLeagueSeasonId: string; seasonSlotId: string }; Body: SetSeasonSlotStatusRequest }>,
+    ): Promise<SetSlotStatusResponse> => {
+      const { consequence } = await slotStatuses.setUnplayedSlotStatus({ ...request.params, toStatus: request.body.toStatus, actorUserId: requireAuthUser(request).userId });
+      return { seasonSlotId: request.params.seasonSlotId, consequence: consequence === null ? null : toSlotStatusMoveConsequenceDto(consequence) };
     },
 
     listSportLeagueOverviews: async (): Promise<SportLeagueOverviewListResponse> => {

@@ -103,7 +103,7 @@ describe('toNhlPlayoffGame', () => {
     const event = toPlayoffsEvent(Sport.HOCKEY, '2024', { series: postseason2024.map((game) => toNhlPlayoffGame(game, BALLDONTLIE_PATHS.nhl.games)).filter(hasTeams), playIn: [] });
     expect(event.providerSlots).toHaveLength(15);
     expect(event.providerSlots.every((play) => isRoundlessPostseason(play.place) && play.teams?.length === 2)).toBe(true);
-    expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
+    expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.end?.at);
   });
 
   it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, an event of 2025', () => {
@@ -112,7 +112,7 @@ describe('toNhlPlayoffGame', () => {
       externalId: '2024',
       sport: Sport.HOCKEY,
       startDate: new Date('2025-04-19T23:00:00Z'),
-      endDate: new Date('2025-06-14T23:00:00Z'),
+      end: { at: new Date('2025-06-14T23:00:00Z'), precision: StartPrecision.DATE_TIME },
     });
   });
 });

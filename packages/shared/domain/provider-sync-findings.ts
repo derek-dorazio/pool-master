@@ -43,6 +43,8 @@ export interface ProviderSyncFindingSubject {
   adminOverrideId?: string | null;
   /** The competition a seed load raised it for (SEED_GROUP_UNMAPPED, #3398); left out otherwise. */
   sportLeagueCompetitionId?: string | null;
+  /** The Season whose schedule is unstated (SEASON_SCHEDULE_NOT_COMPLETE, #2644); left out otherwise. */
+  sportLeagueSeasonId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -98,6 +100,8 @@ export interface ProviderSyncFinding {
   adminOverride: { id: string; fact: AdminOverrideFact } | null;
   /** The competition it is about (a SEED_GROUP_UNMAPPED finding's, #3398); null for kinds that name none. */
   competition: ProviderSyncFindingCompetition | null;
+  /** The Season it is about (a SEASON_SCHEDULE_NOT_COMPLETE finding's, #2644), by its name; null for kinds that name none. */
+  sportLeagueSeason: { id: string; name: string } | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -173,6 +177,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: [],
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
   [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: [],
+  [ProviderSyncFindingKind.POSITION_UNMAPPED]: [],
   [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: [],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
@@ -223,6 +228,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: [ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL],
   [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
   [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: [],
+  // No action until the screen ticket (#3504) gives them one.
+  [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: [],
+  [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: [],
 };
 
 /**
@@ -242,6 +250,7 @@ export const IDENTITY_MAPPED_VALUE_KINDS = [
   ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
   ProviderSyncFindingKind.DIVISION_UNMAPPED,
   ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+  ProviderSyncFindingKind.POSITION_UNMAPPED,
 ] as const satisfies readonly ProviderSyncFindingKind[];
 
 /** One of `IDENTITY_MAPPED_VALUE_KINDS`: the identity mapping action states the values it mapped for each. */
@@ -253,9 +262,9 @@ function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
 }
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
-export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId' | 'sportLeagueCompetitionId';
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId' | 'sportLeagueCompetitionId' | 'sportLeagueSeasonId';
 
-const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
+const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
 
 /**
  * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
@@ -289,6 +298,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
   // The competition whose seed load found the value (#3398): a value may be a group of each of two.
   [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: ['sportLeagueCompetitionId'],
+  [ProviderSyncFindingKind.POSITION_UNMAPPED]: [],
   [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: ['seasonSlotId'],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
@@ -343,6 +353,9 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
   // The Season slot whose rounds they are, beside the event.
   [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: ['seasonSlotId'],
+  // The Season whose schedule is unstated (#2644).
+  [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: ['sportLeagueSeasonId'],
+  [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: ['seasonSlotId'],
 };
 
 /**

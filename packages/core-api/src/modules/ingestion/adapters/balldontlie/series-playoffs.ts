@@ -17,7 +17,7 @@
  * league and kind of participant.
  */
 
-import { earliestStart, latestStart, ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { earliestStart, latestStart, ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
@@ -164,7 +164,8 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
     providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
-    endDate: new Date(Math.max(...times)),
+    // The vendor's playoff games carry their time of day.
+    end: { at: new Date(Math.max(...times)), precision: StartPrecision.DATE_TIME },
     // The vendor names no round, so a series' play is the postseason with no round, and its two teams:
     // the events sync places it in the slot of the bracket match they hold (#2182), and never in a
     // regular-season week, even one the playoffs start in (#3214). The play-in's games are placed by

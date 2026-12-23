@@ -2,7 +2,7 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
-import { BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
+import { StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
@@ -230,7 +230,7 @@ describe('MatchResultService.recordResult past its correction window (#3278)', (
 
   it('writes the feed\'s correction on an event completed within its correction window', async () => {
     const { service, event } = await setup({ status: SportEventStatus.COMPLETED });
-    Object.assign(event, { endDate: AS_OF, syncCorrectionHours: 48 });
+    Object.assign(event, { endDate: AS_OF, endDatePrecision: StartPrecision.DATE_TIME, endsBy: AS_OF, syncCorrectionHours: 48 });
 
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 

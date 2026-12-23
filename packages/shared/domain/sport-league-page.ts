@@ -2,7 +2,8 @@
  * The root admin's League page (#1865): one sport league's syncs, events and participants, each
  * read whole and never paged.
  */
-import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason, StartPrecision } from '@poolmaster/contract';
+import { ParticipantAddedBy } from '@poolmaster/contract';
+import type { EventNameFields, FieldOrderBasis, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason, StartPrecision } from '@poolmaster/contract';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
 import type { ProviderLoadExpectation } from './provider-settings';
 
@@ -220,4 +221,14 @@ export interface SportLeagueConference {
   providerCodes: SportLeaguePositionProviderCode[];
   /** By display order; empty where the conference has none. */
   divisions: SportLeagueConferenceDivision[];
+}
+
+/**
+ * Who added a participant to its sport league (#1865), the one answer of whether a feed writes it
+ * (#3285): a feed where it has a provider mapping, else the root admin who added it by hand. A
+ * root admin's change of a fed participant's own facts is a correction held over the feed; of one
+ * added by hand, a plain write.
+ */
+export function participantAddedByOf(mapping: object | null): ParticipantAddedBy {
+  return mapping === null ? ParticipantAddedBy.ADMIN : ParticipantAddedBy.FEED;
 }

@@ -8,7 +8,8 @@ import { ParticipantStatus, ParticipantType, type ParticipantProviderMapping } f
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { createParticipantHandlers } from '../../../packages/core-api/src/modules/participants/handler';
 import { ParticipantNotFoundError, ProviderNotFoundError, ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
-import { callHandler, stubRequest } from '../../support/handler-call';
+import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { ParticipantFactEntryError } from '../../../packages/core-api/src/modules/participants/participant-fact-entries';
 import { buildParticipant } from '../../factories';
 import { stubInstance } from '../../support/stub-instance';
 
@@ -150,7 +151,7 @@ describe('participant detail, create, update and delete', () => {
   });
 
   it('updates a participant, and answers a missing one with 404 PARTICIPANT_NOT_FOUND', async () => {
-    const request = () => stubRequest({ params: { id: 'p1' }, body: { name: 'Scottie' } });
+    const request = () => stubRequest({ params: { id: 'p1' }, body: { name: 'Scottie' }, authUser: authUser() });
     const updated = await callHandler(handlersOver(service()).updateParticipant, request());
     const missing = await callHandler(handlersOver(service({ update: () => Promise.reject(new ParticipantNotFoundError('p1')) })).updateParticipant, request());
 
@@ -158,10 +159,22 @@ describe('participant detail, create, update and delete', () => {
     expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'PARTICIPANT_NOT_FOUND' } } });
   });
 
+  it('updates a participant with the root admin\'s note passed apart from the edit, and answers a refused correction with its own status and code (#3285)', async () => {
+    const update = jest.fn((..._args: unknown[]) => Promise.resolve(buildParticipant({ id: 'p1' })));
+    await callHandler(handlersOver(service({ update })).updateParticipant, stubRequest({ params: { id: 'p1' }, body: { nationality: 'DEN', note: 'Official bio says Denmark.' }, authUser: authUser('admin-1') }));
+    const refused = await callHandler(
+      handlersOver(service({ update: () => Promise.reject(new ParticipantFactEntryError('needs a note', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422)) })).updateParticipant,
+      stubRequest({ params: { id: 'p1' }, body: { nationality: 'DEN' }, authUser: authUser('admin-1') }),
+    );
+
+    expect(update).toHaveBeenCalledWith('p1', { nationality: 'DEN' }, { userId: 'admin-1', note: 'Official bio says Denmark.' });
+    expect(refused).toMatchObject({ statusCode: 422, body: { error: { code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' } } });
+  });
+
   it('passes any other failure updating a participant on to the global error handler', async () => {
     const handlers = handlersOver(service({ update: () => Promise.reject(boom) }));
 
-    await expect(callHandler(handlers.updateParticipant, stubRequest({ params: { id: 'p1' }, body: { name: 'X' } }))).rejects.toBe(boom);
+    await expect(callHandler(handlers.updateParticipant, stubRequest({ params: { id: 'p1' }, body: { name: 'X' }, authUser: authUser() }))).rejects.toBe(boom);
   });
 
   it('deletes a participant with 204', async () => {

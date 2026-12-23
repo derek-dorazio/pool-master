@@ -228,6 +228,7 @@ import {
   buildEventSyncJobs,
   buildLockTimeService,
   buildParticipantService,
+  buildParticipantFactEntries,
   buildPredictionService,
   buildProviderDocumentService,
   buildProviderSettingsService,
@@ -337,6 +338,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // The one participant service (#3004): the participants routes and the sync findings' resolution.
   const participantService = buildParticipantService(adapters, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
+  // A participant's name, nationality and status: their one writer, which the override actions write through (#3285).
+  const participantFactEntries = buildParticipantFactEntries(adapters, now);
   // Which actions a root admin override offers now (#3349): one rule for the override's read and its Findings rows.
   const adminOverrideOffers = buildAdminOverrideOffers(adapters, now);
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
@@ -440,6 +443,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now,
     domainEvents,
     derivations: eventDerivations,
+    competitions: seasonCompetitionStatuses,
     logger: app.log,
   });
   // The one writer of players' composite Game scores (#2027): a box score write calls it in its
@@ -518,7 +522,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, routeUnitOfWork);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -844,6 +848,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
+    unitOfWork: jobUnitOfWork,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
     runLedger: providerSyncRunLedger,
@@ -857,6 +862,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     seasons: adapters.sportLeagueSeasons,
     rosterSource: seasonSchedule,
     rosters: adapters.sportLeagueRosters,
+    participants: adapters.participants,
+    adminOverrides: adapters.adminOverrides,
+    unitOfWork: jobUnitOfWork,
     findings: syncFindings,
     runLedger: providerSyncRunLedger,
     domainEvents,
@@ -1150,6 +1158,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeaguePages, findings: adapters.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
     seasonScheduleStateService: seasonScheduleStates,
+    adminSlotStatusService: adminSlotStatuses,
     providerIdentityMappingService: providerIdentityMappings,
   });
   const profiles = createProfileServices(adapters, app.log);
@@ -1186,7 +1195,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

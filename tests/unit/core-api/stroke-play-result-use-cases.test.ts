@@ -1,3 +1,5 @@
+import { NO_STANDING_OVERRIDES } from '../../support/standing-overrides';
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { PeriodUnit, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
@@ -37,7 +39,7 @@ async function setup() {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, participantId, sportLeagueId: store.leagueOf(participantId), participantType: 'INDIVIDUAL', mappedAt });
   }
   const logger = fakeLogger();
-  const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
+  const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -51,7 +53,7 @@ async function setup() {
 }
 
 type RoundStatus = 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
-const update = (participantExternalId: string, round: number, scoreToPar: number, overrides: { status?: RoundStatus; missedCut?: boolean; thru?: number; strokes?: number | null } = {}) => ({
+const update = (participantExternalId: string, round: number, scoreToPar: number, overrides: { status?: RoundStatus; missedCut?: boolean; thru?: number; strokes?: number | null; completedAt?: string } = {}) => ({
   participantExternalId,
   round,
   strokes: 72 + scoreToPar,
@@ -228,17 +230,33 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
     ], ProviderCode.BALLDONTLIE);
     expect(standingOf(store, anaEntry.id)?.position).toBeNull();
 
-    await service.updateRoundScore(event.id, 2, anaEntry.id, { status: 'FINISHED' });
+    await service.updateRoundScore(event.id, 2, anaEntry.id, { status: 'FINISHED', missedCut: false }, TEST_DATA_SOURCE);
 
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'COMPLETE', position: 1, displayPosition: '1' });
     expect(standingOf(store, benEntry.id)).toMatchObject({ position: 2, displayPosition: '2' });
+  });
+
+  it('a correction of a cut golfer\'s strokes that says nothing of the cut keeps them cut and unranked, and keeps when the round ended (#3284)', async () => {
+    const { store, service, event, anaEntry } = await setup();
+    const finishedAt = '2027-04-11T19:00:00.000Z';
+    await service.persistRoundUpdatesForSportEvent(event.id, [
+      update('ext-ana', 1, -1), update('ext-ana', 2, 4, { status: 'FINISHED', missedCut: true, completedAt: finishedAt }),
+      update('ext-ben', 1, 1), update('ext-ben', 2, 1, { status: 'FINISHED', completedAt: finishedAt }),
+    ], ProviderCode.BALLDONTLIE);
+    const roundTwoEnded = () => store.fieldSideRows.find((row) => row.sportEventParticipantId === anaEntry.id && row.roundNumber === 2)?.gameCompletedAt;
+    expect(roundTwoEnded()).toEqual(new Date(finishedAt));
+
+    await service.updateRoundScore(event.id, 2, anaEntry.id, { strokes: 75, scoreToPar: 3 }, TEST_DATA_SOURCE);
+
+    expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'ELIMINATED', position: null, displayPosition: null });
+    expect(roundTwoEnded()).toEqual(new Date(finishedAt));
   });
 
   it('a status-only correction keeps the round\'s stored strokes, to par and thru', async () => {
     const { store, service, event, anaEntry } = await setup();
     await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 14 })], ProviderCode.BALLDONTLIE);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { status: 'DID_NOT_FINISH' });
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { status: 'DID_NOT_FINISH' }, TEST_DATA_SOURCE);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ status: 'DID_NOT_FINISH', score: 70, scoreToPar: -2, periodsCompleted: 14 })]);
     expect(standingOf(store, anaEntry.id)?.status).toBe('WITHDRAWN');
@@ -248,10 +266,10 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
     const { store, service, event, anaEntry } = await setup();
     await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 14 })], ProviderCode.BALLDONTLIE);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 69, scoreToPar: -3 });
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 69, scoreToPar: -3 }, TEST_DATA_SOURCE);
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([14]);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { thru: null });
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { thru: null }, TEST_DATA_SOURCE);
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([null]);
   });
 
@@ -261,7 +279,7 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
       update('ext-ana', 1, -2), update('ext-ana', 2, 0), update('ext-ana', 3, -1, { status: null, thru: 6 }),
     ], ProviderCode.BALLDONTLIE);
 
-    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 72, scoreToPar: 0 });
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 72, scoreToPar: 0 }, TEST_DATA_SOURCE);
 
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'IN_PROGRESS', scoreToPar: -1 });
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([18, 18, 6]);

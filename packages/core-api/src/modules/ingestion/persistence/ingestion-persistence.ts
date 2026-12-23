@@ -7,7 +7,7 @@
 
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantMapping, FedParticipantValues, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   AdminOverrideLockScope,
@@ -45,11 +45,12 @@ import { FieldRowOverrides, type FedFieldRowValues } from './field-row-overrides
 import { FIELD_ROW_FACTS } from '../../events/field-row-facts';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
+import { ParticipantOverrides, participantFactsToWrite, type FedParticipantFacts } from '../../participants/participant-fact-overrides';
 
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
   bracketSeats: SeasonTeamPorts & Pick<BracketSeatRepository, 'hasSeasonTeams'>;
-  participants: Pick<ParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants'>;
+  participants: Pick<ParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
   participantProviderMappings: Pick<ParticipantProviderMappingRepository, 'findFedMappings'>;
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
   sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'> & EventResultsDeps['sportEvents'];
@@ -112,7 +113,7 @@ export class IngestionPersistence {
     const season = await this.ports.sportLeagueSeasons.findLeagueOfSeason(scope.sportLeagueSeasonId);
     if (season === null || season.participantType !== ParticipantType.TEAM) return emptySyncWriteDiagnostics();
     const sportLeague = { id: season.sportLeagueId, participantType: season.participantType };
-    const { participantIdByKey } = await this.persistParticipants(teams, sportLeague);
+    const { participantIdByKey, rows: participantRows } = await this.persistParticipants(teams, sportLeague, scope.providerCode);
     const written = await writeSeasonTeams(this.ports.bracketSeats, {
       sportLeagueId: sportLeague.id,
       sportLeagueSeasonId: scope.sportLeagueSeasonId,
@@ -124,7 +125,7 @@ export class IngestionPersistence {
       }),
     });
     await this.settleSeasonTeamFindings({ id: scope.providerRowId, code: scope.providerCode }, sportLeague.id, written);
-    return summarizeSyncWriteRows(written.rows);
+    return summarizeSyncWriteRows([...participantRows, ...written.rows]);
   }
 
   /** Whether the Season has any team row yet (#2907): until it has, the events sync reads its regular season for them. */
@@ -161,7 +162,8 @@ export class IngestionPersistence {
   private async persistParticipants(
     participants: readonly ProviderParticipant[],
     league: LeagueOfEvent,
-  ): Promise<{ count: number; participantIdByKey: Map<string, string> }> {
+    providerCode: ProviderCode,
+  ): Promise<{ count: number; participantIdByKey: Map<string, string>; rows: SyncWriteDetailRow[] }> {
     this.logger?.debug({
       count: participants.length,
       sportLeagueId: league.id,
@@ -181,7 +183,11 @@ export class IngestionPersistence {
     const mappingByKey = new Map(mappings.map((mapping) => [providerKey(mapping), mapping]));
     const participantIdByKey = new Map(mappings.map((mapping) => [providerKey(mapping), mapping.participantId]));
 
-    const changed: Array<{ participantId: string; values: FedParticipantValues }> = [];
+    // The mapped participants' rows locked, then their standing overrides and their own facts read
+    // under the lock (#3285): a root admin's correction of one is decided against, never written over.
+    const { standing, current } = await participantFactsToWrite(this.ports, [...new Set(mappings.map((mapping) => mapping.participantId))]);
+    const overrides = new ParticipantOverrides(standing, providerCode);
+    const changed: Array<{ participantId: string; values: FedParticipantChange }> = [];
     const unmapped: ProviderParticipant[] = [];
     for (const [key, participant] of latestByKey) {
       const mapping = mappingByKey.get(key);
@@ -189,14 +195,29 @@ export class IngestionPersistence {
         unmapped.push(participant);
         continue;
       }
-      const values = participantValues(participant);
-      if (!participantValuesEqual(mapping.participant, values)) changed.push({ participantId: mapping.participantId, values });
+      // A participant deleted since its mapping was read is not written.
+      const held = current.get(mapping.participantId);
+      if (held === undefined) continue;
+      const fed = participantValues(participant);
+      const values: FedParticipantChange = {
+        ...overrides.valuesOf(held, fedParticipantFactsOf(fed), participant.externalId),
+        ...((held.abbreviation ?? null) !== fed.abbreviation && { abbreviation: fed.abbreviation }),
+      };
+      if (Object.keys(values).length > 0) changed.push({ participantId: mapping.participantId, values });
     }
     const changedCount = changed.length;
     // Every mapped participant the feed listed was seen now (#1865), written with the changed values.
     const seenAt = this.now();
     if (mappings.length > 0) {
-      await this.ports.participants.refreshFedParticipants({ changed, seenMappingIds: mappings.map((mapping) => mapping.id), seenAt });
+      await this.ports.participants.refreshFedParticipants({
+        changed,
+        seenMappingIds: mappings.map((mapping) => mapping.id),
+        seenAt,
+        enterableFacts: { source: { kind: 'FEED', providerCode }, at: seenAt, overrideEffects: overrides.effects },
+      });
+      // What the values did to the overrides they met (#3285): flagged, or their findings resolved.
+      await this.findings?.raiseOverrideFlags({ sportLeagueId: league.id, sportEventId: null, flags: overrides.flags });
+      await this.findings?.resolveOfClosedOverrides(overrides.closedOverrideIds());
     }
 
     if (unmapped.length > 0) {
@@ -226,7 +247,7 @@ export class IngestionPersistence {
     }
 
     this.logger?.info({ count: latestByKey.size, sportLeagueId: league.id, updated: changedCount, created: unmapped.length }, 'Persisted participants from ingestion');
-    return { count: latestByKey.size, participantIdByKey };
+    return { count: latestByKey.size, participantIdByKey, rows: overrides.rows };
   }
 
 
@@ -287,7 +308,8 @@ export class IngestionPersistence {
     // The one event the sync is about (#2338): it is found by our id, never by the provider's.
     const eventsPersisted = 1;
     const { sportLeague } = persistedEvent;
-    const { count: participantsPersisted, participantIdByKey } = await this.persistParticipants(detail.participants, sportLeague);
+    const { count: participantsPersisted, participantIdByKey, rows: participantRows } = await this.persistParticipants(detail.participants, sportLeague, detail.providerCode);
+    detailRows.push(...participantRows);
     // Each team's row in the event's Season, from the same team payload (#2052, #2336), for the teams
     // its games name (#2907): a field can list a team no game of it names (the edition's whole teams
     // list, a team on a bye). A league of individuals has no Season teams.
@@ -598,10 +620,13 @@ function participantValues(participant: ProviderParticipant) {
   };
 }
 
-type ParticipantValues = ReturnType<typeof participantValues>;
-
-function participantValuesEqual(stored: { [K in keyof ParticipantValues]: unknown }, values: ParticipantValues): boolean {
-  return (Object.keys(values) as Array<keyof ParticipantValues>).every((key) => stored[key] === values[key]);
+/** The participant's own facts the feed states (#3285): its name as one value, its nationality and its status where it states them. */
+function fedParticipantFactsOf(values: ReturnType<typeof participantValues>): FedParticipantFacts {
+  return {
+    name: { name: values.name, firstName: values.firstName, lastName: values.lastName },
+    nationality: values.nationality,
+    status: values.status ?? null,
+  };
 }
 
 function readEventScopedOddsToWin(

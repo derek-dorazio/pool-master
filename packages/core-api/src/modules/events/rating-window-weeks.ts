@@ -4,7 +4,7 @@
  * sync reads that week's regular-season games and adds them to the Season's slate as plays of the
  * regular season with no week of their own, which the slot matcher places in the slot by its week.
  */
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay } from '@poolmaster/shared/domain';
+import { latestStart, ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay } from '@poolmaster/shared/domain';
 import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { ProviderEventDetailSummary } from './provider-season-schedule-reader';
 
@@ -34,7 +34,7 @@ export function withRegularSeasonPlays(events: readonly SlateEvent[], providerSe
     name: null,
     venue: null,
     startDate: new Date(Math.min(...times)),
-    endDate: new Date(Math.max(...times)),
+    end: latestStart(plays.map((play) => ({ at: play.endsAt, precision: play.endsAtPrecision }))),
     providerSlots: [...plays],
   }];
 }

@@ -8,12 +8,13 @@ import { AdminOverrideLockScope, type AdminOverrideScope } from '@poolmaster/sha
 import type { RowLocks } from './row-locks';
 
 export class PrismaScopeLocks implements ScopeLocks {
-  constructor(private readonly locks: Pick<RowLocks, 'sportEvent' | 'sportEventsAtOnce' | 'sportLeagueSeason' | 'sportLeagueSeasonsAtOnce'>) {}
+  constructor(private readonly locks: Pick<RowLocks, 'sportEvent' | 'sportEventsAtOnce' | 'sportLeagueSeason' | 'sportLeagueSeasonsAtOnce' | 'participantsForOverrides'>) {}
 
   /** Each kind of scope's lock of several rows, in one statement in id order. */
   private readonly lockMany: { readonly [Kind in AdminOverrideLockScope]: (ids: readonly string[]) => Promise<unknown> } = {
     [AdminOverrideLockScope.SPORT_EVENT]: (ids) => this.locks.sportEventsAtOnce(ids),
     [AdminOverrideLockScope.SEASON]: (ids) => this.locks.sportLeagueSeasonsAtOnce(ids),
+    [AdminOverrideLockScope.PARTICIPANT]: (ids) => this.locks.participantsForOverrides(ids),
   };
 
   /** Each kind of scope's lock of one row: a new kind does not compile without its case. */
@@ -24,6 +25,10 @@ export class PrismaScopeLocks implements ScopeLocks {
         return;
       case AdminOverrideLockScope.SEASON:
         await this.locks.sportLeagueSeason(scope.sportLeagueSeasonId);
+        return;
+      case AdminOverrideLockScope.PARTICIPANT:
+        // A participants' scope names its rows already (#3285): taken in id order in one statement.
+        await this.locks.participantsForOverrides(scope.participantIds);
         return;
     }
   }

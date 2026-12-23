@@ -237,6 +237,22 @@ describe('RowLocks', () => {
     });
   });
 
+  it('participantsForOverrides holds each participant named against another writer, answers the ids it locked in id order, leaves another participant of the league alone, and takes nothing for no ids (#3285)', async () => {
+    const rows = await paidLeague();
+    const prisma = getPrisma();
+    const [second, other] = await Promise.all(['Second', 'Other'].map((name) => prisma.participant.create({ data: { sportLeagueId: rows.sportLeagueId, name: `${name} ${randomUUID()}`, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } })));
+    const probe = (id: string) => prisma.$queryRaw`SELECT id FROM "participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`;
+
+    await getAppPrisma().$transaction(async () => {
+      await expect(locks().participantsForOverrides([])).resolves.toEqual([]);
+      await expect(probe(rows.participantId)).resolves.toHaveLength(1);
+      const locked = await locks().participantsForOverrides([second.id, rows.participantId, randomUUID()]);
+      expect(locked).toEqual([second.id, rows.participantId].sort());
+      for (const id of locked) await expect(probe(id)).rejects.toThrow(REFUSED);
+      await expect(probe(other.id)).resolves.toHaveLength(1);
+    });
+  });
+
   it('contestsAtOnce and contests take nothing for no ids, leaving every contest free to write', async () => {
     const rows = await paidLeague();
     await getAppPrisma().$transaction(async () => {

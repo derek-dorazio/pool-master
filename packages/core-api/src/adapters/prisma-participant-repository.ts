@@ -7,6 +7,7 @@ import type {
   FedParticipantsAdd,
   FedParticipantsRefresh,
   ParticipantEdit,
+  ParticipantFactsWrite,
   ParticipantFeedId,
   ParticipantRanking,
   ParticipantRepository,
@@ -14,6 +15,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -163,21 +165,35 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     }
   }
 
-  /** A root admin's edit. Any status may follow any (`PARTICIPANT_STATUS_MOVES`), so it is written whatever it was. */
+  /** A root admin's edit of the columns no feed writes. */
   async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
     const row = await this.prisma.participant.update({
       where: { id },
       data: {
-        ...(edit.name !== undefined && { name: edit.name }),
-        ...(edit.firstName !== undefined && { firstName: edit.firstName }),
-        ...(edit.lastName !== undefined && { lastName: edit.lastName }),
         ...(edit.shortName !== undefined && { shortName: edit.shortName }),
-        ...(edit.nationality !== undefined && { nationality: edit.nationality }),
-        ...(edit.status !== undefined && { status: edit.status }),
         ...(edit.ranking !== undefined && { ranking: edit.ranking }),
       },
     });
     return mapToParticipant(row);
+  }
+
+  /**
+   * A participant's own facts as their source writes them (#3285). Any status may follow any
+   * (`PARTICIPANT_STATUS_MOVES`), so it is written whatever it was. A feed's write records what it
+   * did to the standing overrides it met in the same unit of work.
+   */
+  async writeFacts({ participantId, values, enterableFacts }: ParticipantFactsWrite): Promise<void> {
+    await this.prisma.participant.update({
+      where: { id: participantId },
+      data: {
+        ...(values.name !== undefined && { name: values.name }),
+        ...(values.firstName !== undefined && { firstName: values.firstName }),
+        ...(values.lastName !== undefined && { lastName: values.lastName }),
+        ...(values.nationality !== undefined && { nationality: values.nationality }),
+        ...(values.status !== undefined && { status: values.status }),
+      },
+    });
+    await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
   }
 
   async deleteUnlessOnAField(id: string): Promise<number | null> {
@@ -187,6 +203,9 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       if (!(await this.locks.participant(id))) return null;
       const fieldEntries = await tx.sportEventParticipant.count({ where: { participantId: id } });
       if (fieldEntries > 0) return fieldEntries;
+      // The overrides of the participant's own facts removed first as a named step (#3285): their
+      // key refuses the delete otherwise. Their findings go with them.
+      await tx.adminOverride.deleteMany({ where: { participantId: id } });
       await tx.participantProviderMapping.deleteMany({ where: { participantId: id } });
       await tx.participant.delete({ where: { id } });
       return 0;
@@ -198,6 +217,8 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
       await this.prisma.participant.update({ where: { id: participantId }, data: values });
     }
+    // What the values did to the standing overrides of the participants' own facts (#3285), with them.
+    await applyAdminOverrideSyncEffects(this.prisma, refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
     // Every mapped participant the feed listed was seen now (#1865), in one statement for the whole field.
     if (refresh.seenMappingIds.length > 0) {
       await this.prisma.participantProviderMapping.updateMany({

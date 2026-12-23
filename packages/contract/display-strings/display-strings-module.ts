@@ -41,6 +41,7 @@ export type SharedEnums = {
   SeasonCompetitionStatus: Enums.SeasonCompetitionStatus;
   SlotWindowStatus: Enums.SlotWindowStatus;
   LockSource: Enums.LockSource;
+  PositionProviderCodeMeaning: Enums.PositionProviderCodeMeaning;
   SlotProviderMatchType: Enums.SlotProviderMatchType;
   ProviderSeasonType: Enums.ProviderSeasonType;
   MatchFormat: Enums.MatchFormat;
@@ -97,6 +98,7 @@ export type SharedEnums = {
   AdminOverrideStatus: Enums.AdminOverrideStatus;
   AdminOverrideCloseReason: Enums.AdminOverrideCloseReason;
   AdminOverrideRemoval: Enums.AdminOverrideRemoval;
+  AdminEntryReach: Enums.AdminEntryReach;
   StartWatchState: Enums.StartWatchState;
   StartWatchHorizon: Enums.StartWatchHorizon;
   StartWatchAction: Enums.StartWatchAction;

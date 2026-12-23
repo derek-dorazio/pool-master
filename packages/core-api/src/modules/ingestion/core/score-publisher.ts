@@ -287,11 +287,11 @@ function writeFor(
 
 /**
  * The parts of an event `eventTakesScores` reads: its status and its slots' kinds, and for a
- * completed one its end and its provider's correction window. A completed event with no stored end
+ * completed one when it is over by (`sportEventEndsBy`, #3570) and its provider's correction window. A completed event with no stored end
  * has no window.
  */
-function scoresWindowOf(event: Pick<LiveScoreTargetRead, 'status' | 'endDate' | 'syncCorrectionHours' | 'slotDefinitions'>) {
+function scoresWindowOf(event: Pick<LiveScoreTargetRead, 'status' | 'endsBy' | 'syncCorrectionHours' | 'slotDefinitions'>) {
   const { status, slotDefinitions } = event;
-  if (status !== SportEventStatus.COMPLETED || event.endDate === null) return { status, slotDefinitions };
-  return { status, slotDefinitions, endDate: event.endDate, ...(event.syncCorrectionHours !== null && { syncCorrectionHours: event.syncCorrectionHours }) };
+  if (status !== SportEventStatus.COMPLETED || event.endsBy === null) return { status, slotDefinitions };
+  return { status, slotDefinitions, endsBy: event.endsBy, ...(event.syncCorrectionHours !== null && { syncCorrectionHours: event.syncCorrectionHours }) };
 }

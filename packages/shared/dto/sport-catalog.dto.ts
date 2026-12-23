@@ -63,6 +63,7 @@ import { STRANDED_CLUTCH_CARDS_NAMED } from '../domain/clutch-card';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
+import { SeasonScheduleCompleteConsequenceDtoSchema, SeasonScheduleEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -855,11 +856,6 @@ const AddedSportLeagueSeasonProviderIdResponseSchema = z.object({
 }).describe('The Season\'s id a root admin entered for a provider league (#2596).');
 export type AddedSportLeagueSeasonProviderIdResponse = z.infer<typeof AddedSportLeagueSeasonProviderIdResponseSchema>;
 
-const SeasonScheduleCompleteConsequenceDtoSchema = z.object({
-  openCupCount: z.number().int().min(0).describe('How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished.'),
-  unfinishedSlotCount: z.number().int().min(0).describe('How many of the Season\'s real slots have not finished (neither completed nor cancelled) yet.'),
-}).describe('What stating a Season\'s schedule complete does (#2644), in numbers a screen words.');
-
 const SeasonScheduleStateResponseSchema = z.object({
   scheduleState: z.enum(SeasonScheduleState).nullable().describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.'),
   adminOverrideId: z.uuid().nullable().describe('The standing override that holds it (getAdminOverride): a root admin\'s entry. Null where the value, if any, is the feed\'s. Removing the override clears it.'),
@@ -876,11 +872,10 @@ export type SetSeasonScheduleStateRequest = z.infer<typeof SetSeasonScheduleStat
 const SetSeasonScheduleStateResponseSchema = z.object({
   scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters.'),
   adminOverrideId: z.uuid().describe('The override the entry opened (getAdminOverride).'),
-  consequence: SeasonScheduleCompleteConsequenceDtoSchema.describe('What stating it complete did: the same answer getSportLeagueSeasonScheduleState offered before it.'),
+  entry: SeasonScheduleEntryConsequenceDtoSchema.describe('What stating it complete did, as the Season member of every entry\'s one answer: the same counts getSportLeagueSeasonScheduleState offered before it.'),
 }).describe('A Season stated complete by a root admin.');
 export type SetSeasonScheduleStateResponse = z.infer<typeof SetSeasonScheduleStateResponseSchema>;
 
-registerSchema('SeasonScheduleCompleteConsequenceDto', SeasonScheduleCompleteConsequenceDtoSchema);
 registerSchema('SeasonScheduleStateResponse', SeasonScheduleStateResponseSchema);
 registerSchema('SetSeasonScheduleStateRequest', SetSeasonScheduleStateRequestSchema);
 registerSchema('SetSeasonScheduleStateResponse', SetSeasonScheduleStateResponseSchema);

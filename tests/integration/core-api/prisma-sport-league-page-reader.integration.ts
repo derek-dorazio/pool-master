@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, SportEventStatus, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -63,7 +63,7 @@ async function event(sportLeagueId: string, startsAt: Date) {
   const prisma = getPrisma();
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, 2026);
   // Its dates as the events service works them out from its slots' (one slot starting then).
-  return prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null }])) } });
+  return prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null, endsAtPrecision: null }])).startDate } });
 }
 
 async function participant(sportLeagueId: string, name: string, overrides: { isTestData?: boolean; participantType?: ParticipantType } = {}) {
@@ -82,7 +82,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
     // The league's selected mapping names a position code, so the roster sync runs; the other's does not.
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
     await prisma.sportLeaguePositionProviderMapping.create({
-      data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: expectDefined(league.mappingId), providerCode: 'G' },
+      data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: expectDefined(league.mappingId), providerCode: 'G' },
     });
     // The league offers an active contest picking players, so the box score sync runs; the other's
     // such setup is retired, so its box score sync does not.

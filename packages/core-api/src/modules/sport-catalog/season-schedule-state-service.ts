@@ -15,9 +15,10 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, CupRepository, SeasonScheduleStateFacts, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import type { SeasonScheduleCompleteConsequence, SeasonScheduleEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -37,14 +38,6 @@ export interface SeasonScheduleFeedWrite {
   override: { id: string; outcome: AutoWriteOutcome } | null;
 }
 
-/** What stating a Season's schedule complete does (#2644): what the screen words. */
-export interface SeasonScheduleCompleteConsequence {
-  /** The open all-slots cups of the Season, in every league: each then waits only on its slots and contests. */
-  openCupCount: number;
-  /** The Season's real slots not finished (neither completed nor cancelled) yet. */
-  unfinishedSlotCount: number;
-}
-
 /** A Season's schedule state as a root admin reads it: the value, the override holding it, and what stating it complete would do. */
 export interface SeasonScheduleStateView {
   scheduleState: SeasonScheduleState | null;
@@ -58,7 +51,8 @@ export interface SeasonScheduleStateView {
 export interface SeasonScheduleCompleteEntry {
   scheduleState: typeof SeasonScheduleState.COMPLETE;
   adminOverrideId: string;
-  consequence: SeasonScheduleCompleteConsequence;
+  /** What the entry did, as the Season member of every entry's one answer (#3284): the counts `read` offered. */
+  entry: SeasonScheduleEntryConsequence;
 }
 
 export interface SeasonScheduleStateServiceDeps {
@@ -117,7 +111,7 @@ export class SeasonScheduleStateService {
       { action: 'sportLeagues.season.scheduleComplete', sportLeagueId, sportLeagueSeasonId, adminOverrideId: override.id, userId: source.userId, ...consequence },
       'A root admin stated a Season\'s schedule complete',
     );
-    return { scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: override.id, consequence };
+    return { scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: override.id, entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...consequence } };
   }
 
   /**
