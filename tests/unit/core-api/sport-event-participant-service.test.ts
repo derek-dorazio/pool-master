@@ -324,6 +324,18 @@ describe('SportEventParticipantService — changing the field', () => {
     expect(store.valuationRows).toEqual([]);
   });
 
+  it('refuses a price or a tier move in the grid save for a golfer out of the field (409 FIELD_ROW_NOT_IN_FIELD), writing nothing, since there is nothing to place (#3708)', async () => {
+    const { store, service, sport, event } = setup();
+    await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
+    const withdrawn = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4, status: SportEventParticipantStatus.WITHDRAWN });
+
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: withdrawn.id, price: 11 }], ADMIN))
+      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: withdrawn.id, tierKey: 'tier-2' }], ADMIN))
+      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
+    expect(store.valuationRows).toEqual([]);
+  });
+
   describe('a tier move in the same save', () => {
     async function tiered() {
       const context = setup();

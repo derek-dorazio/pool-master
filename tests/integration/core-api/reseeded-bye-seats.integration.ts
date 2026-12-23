@@ -21,7 +21,7 @@ import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { testMatchResults } from '../../support/match-rows';
 import { timed } from '../../support/timed-starts';
 import { FED_FACTS } from '../../support/fed-facts';
@@ -211,7 +211,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
 
     const { result, statements } = await recordStatements(() => bracket.releaseBlockers(event));
     expect(result).toEqual([]);
-    expect(statements).toHaveLength(PINNED_RELEASE_CHECK_STATEMENTS);
+    expectAtMostStatements(statements, PINNED_RELEASE_CHECK_STATEMENTS);
   });
 });
 

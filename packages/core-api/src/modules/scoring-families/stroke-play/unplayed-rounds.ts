@@ -23,7 +23,7 @@ import {
   ParticipantStandingStatus,
   SportEventStatus,
   type SportEvent,
-  SportEventParticipantStatus,
+  isInField,
   soleItem,
 } from '@poolmaster/shared/domain';
 import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
@@ -84,7 +84,7 @@ export function isRoundFinished(round: ScoredRound, holes: number | null): boole
 export function isOutOfEvent(row: SportEventParticipantView): boolean {
   const status = row.standing?.status;
   return (
-    row.entry.status !== SportEventParticipantStatus.ACTIVE ||
+    !isInField(row.entry) ||
     status === ParticipantStandingStatus.WITHDRAWN ||
     status === ParticipantStandingStatus.ELIMINATED
   );
