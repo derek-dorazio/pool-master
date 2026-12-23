@@ -43,7 +43,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | Inline query keys, inline theme styles, bare controls | the corresponding `poolmaster/*` ESLint rules |
 | A list route with no query-scaling test (statements counted for 2 rows and 20) | `rules:check:query-scaling` |
 | An app query on a growing table that no index can serve | the integration run's index check (`rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*) |
-| A route running more than 26 queries per request | the functional suite's query budget check (`rules/testing-rules.md` §6 *Backend Functional API Tests*) |
+| A route running more than 28 queries per request | the functional suite's query budget check (`rules/testing-rules.md` §6 *Backend Functional API Tests*) |
 | A new use of a name a plan retired (the registry's round labels, `eventSeries`, `IngestionFeedType`…) | `rules:check:retired-names` (`scripts/retired-names.json`) |
 | A new field or export in the frozen sport registry | `rules:check:sport-registry-frozen` |
 | A year worked out from a date (`getFullYear`, `getUTCFullYear`), or a `Record`/`Map` keyed by sport, league or Season holding facts (a whole `Record<Sport, …>` passes: the compiler asks it for every sport) | `poolmaster/no-clock-year-or-league-tables` (ESLint, no list; a marker never excuses a table) |

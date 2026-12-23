@@ -252,7 +252,10 @@ export class EventDerivations {
     ])];
     if (sportEventIds.length === 0 && results.length === 0) return NOTHING_DERIVED;
     return this.deps.unitOfWork.run(async () => {
-      const { tiebreakerEventIds, ...derived } = sportEventIds.length === 0 ? { ...NOTHING_DERIVED, tiebreakerEventIds: [] } : await this.deriveStatuses(sportEventIds, wroteBy, held, setByAdmin, lockedByCaller);
+      // Every writer of a result holds its event's row lock from before its first write (#3113), so
+      // the lock and tiebreaker steps take none again for the events its results reach.
+      const callerHolds = [...lockedByCaller, ...resultEventIds];
+      const { tiebreakerEventIds, ...derived } = sportEventIds.length === 0 ? { ...NOTHING_DERIVED, tiebreakerEventIds: [] } : await this.deriveStatuses(sportEventIds, wroteBy, held, setByAdmin, callerHolds);
       // A tiebreaker the step changed is a new version of its event's results, recorded with the write's own, once (#3113).
       const tiebreakerResults = tiebreakerEventIds.filter((sportEventId) => !resultEventIds.includes(sportEventId));
       const recorded = [...resultEventIds, ...tiebreakerResults];
