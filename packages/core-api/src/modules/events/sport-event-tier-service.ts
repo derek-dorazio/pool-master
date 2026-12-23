@@ -22,6 +22,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  AdminOverrideRepository,
   ParticipantRepository,
   PlatformPricingProfileRepository,
   SportEventParticipantRepository,
@@ -62,6 +63,7 @@ import {
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type SportEventTierSlot,
+  type StandingAdminOverride,
   type PlatformPricingProfile,
   type PlatformTierProfile,
   TierSpread,
@@ -69,9 +71,19 @@ import {
   itemAt,
   hasSlotLeftToStart,
   SportEventStatus,
+  AdminOverrideCloseReason,
+  AdminOverrideFact,
+  FactCalculation,
+  type HandFactSource,
   AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
+import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
+import type { OverrideFindings } from '../ingestion/findings/override-findings';
+import { handFactSourceOf } from './test-data-source';
+import { VALUATION_FACTS, ValuationOverrides } from './valuation-overrides';
 
 /** One field row's place in a tier. */
 export interface TierPlacement {
@@ -116,16 +128,13 @@ export interface EventPickValues {
   salaryCap: number | null;
 }
 
-/** What a field sync's tiering did (#1822): made or found already made, kept as an admin edited them, or none because the event has no tiers. */
+/** What a field sync's tiering did (#1822): made or found already made, with how many rows a hand placement held (#3287), or none because the event has no tiers. */
 export type SyncedTiers =
-  | { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; tierCount: number }
-  | { result: 'KEPT_AS_EDITED'; untiered: number }
+  | { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; tierCount: number; heldByHand: number }
   | { result: 'NO_TIERS' };
 
-/** What a field sync's pricing did (#1822): made or found already made, or kept as an admin edited them. */
-export type SyncedPrices =
-  | { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; pricedCount: number; platformPricingProfileId: string }
-  | { result: 'KEPT_AS_EDITED'; unpriced: number };
+/** What a field sync's pricing did (#1822): made or found already made; a hand-set price holds either way (#3287). */
+export type SyncedPrices = { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; pricedCount: number; platformPricingProfileId: string; heldByHand: number };
 
 /** What tiering and pricing a synced field did, or why it did neither. */
 export type SyncedFieldValuation =
@@ -176,7 +185,7 @@ function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
 }
 
 export interface SportEventTierServiceDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'isTestEvent'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
@@ -194,6 +203,15 @@ export interface SportEventTierServiceDeps {
   platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'findById'>;
   /** The clock a slot's lock is judged passed by (#3078): a locked slot's set is fixed. */
   now: Clock;
+  /**
+   * A root admin's hand-placed tiers and hand-set prices (#3287): read standing under the event's
+   * lock before the calculation writes, and closed when a tier replace drops their tier.
+   */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite' | 'standingTierPlacementsIn' | 'closeManyByAdmin'>;
+  /** Records a hand placement's override beside its value, in the same unit of work. */
+  entries: Pick<AdminOverrideEntries, 'lockFor' | 'recordMany'>;
+  /** The findings about overrides the calculation met: a hand placement it differs from, a closed one. */
+  overrideFindings: Pick<OverrideFindings, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -459,7 +477,7 @@ export class SportEventTierService {
    * recorded on the event's tier-set slot with the tiers (#2044).
    */
   async autoAssignTiers(input: { sportEventId: string; seasonSlotId?: string; tierSize?: number }): Promise<SportEventTierGroup[]> {
-    const { event, slot } = await this.requireEditableSet(input.sportEventId, input.seasonSlotId);
+    const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
     if (input.tierSize !== undefined && (await this.requirePlatformTierProfile(event)).type === TierProfileType.RANGES) {
       throw new SportEventError(
         `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`,
@@ -467,12 +485,18 @@ export class SportEventTierService {
         422,
       );
     }
-    await this.placeFieldInTiers(event, slot, input.tierSize);
+    await this.placeFieldInTiers(event, slot, standing, { unordered: 'REFUSE', tierSize: input.tierSize });
     return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
   }
 
-  /** `autoAssignTiers`' placement, for a set already checked editable. */
-  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, tierSize?: number): Promise<void> {
+  /**
+   * `autoAssignTiers`' placement, for a set already checked editable. `unordered` says what a field
+   * with none of the profile's order values does: the button refuses it (409), while a tier list
+   * save, which only places again what it can, leaves the field as it is. `standing`: the event's
+   * standing tier and price overrides, read under its lock as the write began.
+   */
+  private async placeFieldInTiers(event: SportEvent, slot: SportEventTierSlot, standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number }): Promise<void> {
+    const { tierSize } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no tiers yet');
@@ -484,10 +508,18 @@ export class SportEventTierService {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no active field participants');
       return;
     }
+    if (order === 'NO_ORDER' && options.unordered === 'LEAVE') {
+      this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the field has none of the values its profile orders by');
+      return;
+    }
     const { ordered, source, firstSource } = requireFieldOrder(order, event.id);
-    const { placements, tierSettings } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
+    const { placements: calculated, tierSettings } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
     const { spread } = tierSettings;
-    await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements });
+    // A hand-placed row keeps its tier and place (#3287); every other row takes the calculation's.
+    const overrides = await this.valuationOverridesOf(slot, standing, tiers);
+    const placements = overrides.tierPlacements(calculated);
+    await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: overrides.writeOf(FactCalculation.FIELD_TIERING, this.deps.now()) });
+    await this.reportOverrides(event, overrides);
     this.deps.logger?.info(
       {
         sportEventId: event.id,
@@ -504,70 +536,80 @@ export class SportEventTierService {
   }
 
   /**
+   * What replacing the slot's tiers with `tiers` does to the hand placements (#3287, #3300): each
+   * row a root admin placed in a tier the new list drops, by row, which the replace returns to the
+   * tiering calculation. Read before the replace, so its confirm says what it drops. Nothing is
+   * written, so a locked set may be read too.
+   */
+  async replaceTiersConsequence(input: { sportEventId: string; seasonSlotId?: string; tierKeys: readonly string[] }): Promise<DroppedHandPlacement[]> {
+    const { slot } = await this.requireSet(input.sportEventId, input.seasonSlotId);
+    return (await this.droppedHandPlacements(slot, input.tierKeys)).map(({ dropped }) => dropped);
+  }
+
+  /**
    * Replaces the event's tier definitions, its optional override of the tiers it copied from its
-   * sport league's tier profile. While no tier was placed by hand, the field is then placed in
-   * the new tiers at once, as Auto-assign tiers would, so anyone in a removed tier simply moves.
-   * Once any tier was placed by hand (MANUAL, which freezes automatic tiering for the event), the
-   * places are kept, and a change that would strand participants on a removed tier is refused
-   * (409) unless `reassignOrphansTo` names a tier in the new list.
+   * sport league's tier profile, and places the field in the new tiers at once, as Auto-assign
+   * tiers would (#3287). A hand placement in a tier the new list keeps holds; one in a tier it
+   * drops closes in the admin's name (`replaceTiersConsequence` says which), and its row is placed
+   * by the calculation with the rest.
    */
   async replaceTiers(input: {
     sportEventId: string;
     seasonSlotId?: string;
     tiers: readonly SportEventSlotTierDefinition[];
-    reassignOrphansTo?: string;
+    admin: { userId: string };
   }): Promise<SportEventTierGroup[]> {
-    const { event, slot } = await this.requireEditableSet(input.sportEventId, input.seasonSlotId);
-    const newKeys = new Set(input.tiers.map((tier) => tier.tierKey));
-    if (input.reassignOrphansTo && !newKeys.has(input.reassignOrphansTo)) {
-      throw new SportEventError(
-        `reassignOrphansTo tier "${input.reassignOrphansTo}" is not present in the new tier list.`,
-        'REASSIGN_TARGET_TIER_NOT_FOUND',
-        422,
-      );
+    const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
+    const dropped = await this.droppedHandPlacements(slot, input.tiers.map((tier) => tier.tierKey));
+    // A save that ends no hand placement closes nothing and resolves nothing.
+    if (dropped.length > 0) {
+      const at = this.deps.now();
+      await this.deps.overrides.closeManyByAdmin(dropped.map(({ overrideId, dropped: { tierKey } }) => ({
+        overrideId,
+        close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: input.admin.userId, closedAt: at, closedValue: TIER.toStored(tierKey) },
+      })));
+      await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
     }
-    const [existing, counts, valuations] = await Promise.all([
-      this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
-      this.deps.tiers.countValuations([slot.id], [TierSetKind.FIELD]),
-      this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
-    ]);
-    const placedIn = new Map(counts.map((tier) => [tier.sportEventSlotTierId, tier.count]));
-    const placedByHand = valuations.some((valuation) => valuation.tierAssignedSource === ValuationSource.MANUAL);
-    const removed = existing.filter((tier) => !newKeys.has(tier.tierKey));
-    const orphaned = removed.reduce((sum, tier) => sum + (placedIn.get(tier.id) ?? 0), 0);
-    if (placedByHand && orphaned > 0 && !input.reassignOrphansTo) {
-      throw new SportEventError(
-        `Removing tier(s) ${removed.map((tier) => tier.tierKey).join(', ')} would orphan ${orphaned} assignment(s). Supply reassignOrphansTo to reassign them first.`,
-        'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS',
-        409,
-      );
-    }
-
-    await this.deps.tiers.replace(slot.id, input.tiers, placedByHand ? input.reassignOrphansTo : undefined);
+    await this.deps.tiers.replace(slot.id, input.tiers);
     this.deps.logger?.info(
-      { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: input.tiers.length, removedTierCount: removed.length, placedByHand, reassignedCount: placedByHand ? orphaned : 0 },
+      { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: input.tiers.length, droppedHandPlacements: dropped.length },
       'Replaced tier definitions',
     );
     // A second write: should it fail, the new tiers stand with the field partly untiered, which the
-    // next Auto-assign tiers or field sync places again.
-    if (!placedByHand) await this.placeFieldInTiers(event, slot);
-
+    // next Auto-assign tiers or field sync places again. A field with no order is left as it is.
+    const closed = new Set(dropped.map(({ overrideId }) => overrideId));
+    await this.placeFieldInTiers(event, slot, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE' });
     return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
   }
 
+  /** The standing hand placements of the slot's set in a tier `tierKeys` no longer names, each with its override: one read. */
+  private async droppedHandPlacements(slot: SportEventTierSlot, tierKeys: readonly string[]): Promise<Array<{ overrideId: string; dropped: DroppedHandPlacement }>> {
+    const kept = new Set(tierKeys);
+    // Read without a lock, so the preview reads it too: the replace holds the event's lock already.
+    const placements = await this.deps.overrides.standingTierPlacementsIn(slot.sportEventId, slot.id);
+    return placements.flatMap(({ overrideId, sportEventParticipantId, tierKey }) => (kept.has(tierKey) ? [] : [{ overrideId, dropped: { sportEventParticipantId, tierKey } }]));
+  }
+
   /**
-   * The drag-and-drop save: the full desired placement, applied all or none so a dropped
-   * request never leaves a half-moved field. Always MANUAL.
+   * The drag-and-drop save: the full desired placement, applied all or none so a dropped request
+   * never leaves a half-moved field. Each row it moves to another tier is a hand placement
+   * (#3287): an `AdminOverride` on the row's valuation, with the save's one note, holds it against
+   * the tiering calculation until it agrees or the override is removed. A row left in its tier is
+   * not an entry, whatever its place. On an event that is not a test event a save that moves a row
+   * needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED).
    */
   async replaceTierAssignments(input: {
     sportEventId: string;
     seasonSlotId?: string;
     assignments: ReadonlyArray<{ sportEventParticipantId: string; tierKey: string; tierOrderIndex: number }>;
+    admin: { userId: string; note: string | null };
   }): Promise<SportEventTierGroup[]> {
+    const lock = await this.deps.entries.lockFor(VALUATION_FACTS, { sportEventId: input.sportEventId });
     const { slot } = await this.requireEditableSet(input.sportEventId, input.seasonSlotId);
-    const [tiers, field] = await Promise.all([
+    const [tiers, field, valuations] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
       this.deps.field.findBySportEvent(input.sportEventId),
+      this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
     ]);
     const tierIdByKey = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
     const unknownKeys = [...new Set(input.assignments.map((assignment) => assignment.tierKey))].filter((key) => !tierIdByKey.has(key));
@@ -578,24 +620,60 @@ export class SportEventTierService {
     const notOnField = input.assignments.map((assignment) => assignment.sportEventParticipantId).filter((id) => !onField.has(id));
     if (notOnField.length > 0) {
       throw new SportEventError(
-        `Not on sport event ${input.sportEventId}'s field: ${notOnField.join(', ')}.`,
+        `Not on sport event ${input.sportEventId}'s field: ${notOnField.map((id) => id).join(', ')}.`,
         'EVENT_PARTICIPANT_NOT_FOUND',
         404,
       );
     }
+    const keyOf = new Map(tiers.map((tier) => [tier.id, tier.tierKey]));
+    const storedKeyOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation.sportEventSlotTierId === null ? null : keyOf.get(valuation.sportEventSlotTierId) ?? null]));
+    // Only a row moved to another tier is an entry: one left in its tier is skipped, not refused.
+    const moved = input.assignments.filter((assignment) => storedKeyOf.get(assignment.sportEventParticipantId) !== assignment.tierKey);
+    const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, input.admin, 'Moving a participant to another tier needs a note saying why.');
+    const entered = source?.kind === 'ADMIN' ? await this.decideTierEntries(slot, moved, storedKeyOf, valuations) : [];
 
     await this.deps.valuations.assignTiers(slot, input.assignments.map((assignment) => ({
       sportEventParticipantId: assignment.sportEventParticipantId,
       sportEventSlotTierId: tierIdByKey.get(assignment.tierKey) as string,
       tierOrderIndex: assignment.tierOrderIndex,
-      source: ValuationSource.MANUAL,
     })));
+    if (source?.kind === 'ADMIN' && entered.length > 0) {
+      // A row placed for the first time has its valuation only now: the overrides are keyed by it.
+      const valuationIdOf = new Map((await this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
+      await this.deps.entries.recordMany(lock, entered.map(({ sportEventParticipantId, decision }) => ({
+        subject: { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: requireValuationId(valuationIdOf, sportEventParticipantId) },
+        decision,
+      })), source, this.deps.now());
+    }
 
     this.deps.logger?.info(
-      { sportEventId: input.sportEventId, sportEventSlotId: slot.id, assignedCount: input.assignments.length },
+      { sportEventId: input.sportEventId, sportEventSlotId: slot.id, assignedCount: input.assignments.length, placedByHand: entered.length },
       'Replaced tier assignments',
     );
     return this.getEffectiveTiersForSportEvent(input.sportEventId, { seasonSlotId: slot.seasonSlotId });
+  }
+
+  /** Each moved row's hand placement, decided as an admin's entry against the override that stands on it. */
+  private async decideTierEntries(
+    slot: SportEventTierSlot,
+    moved: ReadonlyArray<{ sportEventParticipantId: string; tierKey: string }>,
+    storedKeyOf: ReadonlyMap<string, string | null>,
+    valuations: readonly SportEventSlotParticipantValuation[],
+  ): Promise<Array<{ sportEventParticipantId: string; decision: Extract<AdminEntryDecision, { refused: null }> }>> {
+    const standing = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.SLOT_VALUATION_TIER], { sportEventId: slot.sportEventId });
+    const valuationIdOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
+    return moved.map(({ sportEventParticipantId, tierKey }) => {
+      const valuationId = valuationIdOf.get(sportEventParticipantId);
+      const decision = decideAdminEntry(TIER, standing.find((override) => override.subjectId === valuationId) ?? null, storedKeyOf.get(sportEventParticipantId) ?? null, tierKey, null);
+      // A moved row's tier differs from the one it holds, and an admin may always place a row.
+      if (decision.refused !== null) throw new Error(`Field row ${sportEventParticipantId}'s move to tier ${tierKey} was refused as ${decision.refused}.`);
+      return { sportEventParticipantId, decision };
+    });
+  }
+
+  /** Who writes a hand placement: a test event's own write, or the root admin with their note (422 without one). */
+  private handSourceOf(sportEventId: string, admin: { userId: string; note: string | null }, noNoteMessage: string): Promise<HandFactSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, noNoteMessage);
   }
 
   /**
@@ -627,7 +705,7 @@ export class SportEventTierService {
 
   async autoAssignPrices(input: { sportEventId: string; seasonSlotId?: string; pricing: SlotPricing }): Promise<ParticipantValuationView[]> {
     const { sportEventId, pricing } = input;
-    const { event, slot } = await this.requireEditableSet(sportEventId, input.seasonSlotId);
+    const { event, slot, standing } = await this.requireEditableSetWithOverrides(sportEventId, input.seasonSlotId);
     const problem = findBudgetPricingProblem(pricing);
     if (problem) {
       throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
@@ -643,8 +721,12 @@ export class SportEventTierService {
       return [];
     }
     const { ordered, source } = requireFieldOrder(order, sportEventId);
-    const assignments = pricePlacements(ordered, source, pricing);
-    await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments });
+    // A hand-set price holds (#3287); every other row takes the calculation's.
+    // A price is decided without the set's tiers.
+    const overrides = await this.valuationOverridesOf(slot, standing, []);
+    const assignments = overrides.pricePlacements(pricePlacements(ordered, source, pricing));
+    await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments, write: overrides.writeOf(FactCalculation.FIELD_PRICING, this.deps.now()) });
+    await this.reportOverrides(event, overrides);
 
     this.deps.logger?.info(
       { sportEventId, sportEventSlotId: slot.id, source, platformPricingProfileId: pricing.platformPricingProfileId, salaryCap: pricing.salaryCap, pricedCount: assignments.length },
@@ -707,6 +789,7 @@ export class SportEventTierService {
 
   /** `valueSyncedField` for one slot whose set may change. */
   private async valueSlot(event: SportEvent, slot: SportEventTierSlot): Promise<SyncedFieldValuation> {
+    const now = this.deps.now();
     const [platformTierProfile, platformPricingProfile, knockedOut] = await Promise.all([
       this.requirePlatformTierProfile(event),
       this.requirePlatformPricingProfile(event),
@@ -720,11 +803,13 @@ export class SportEventTierService {
     }
     // Tiers follow the tier profile's sources and prices the pricing profile's. Both start with
     // the same source (a league's two profiles must), so the two orders agree on who is best.
-    const [tierOrder, priceOrder, tiers, valuations] = await Promise.all([
+    const [tierOrder, priceOrder, tiers, valuations, standing] = await Promise.all([
       this.orderedActiveField(event.id, platformTierProfile.sources, knockedOut),
       this.orderedActiveField(event.id, platformPricingProfile.sources, knockedOut),
       this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
       this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
+      // Read under the event's lock, which `valueSyncedField` took first.
+      standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId: event.id }),
     ]);
     if (tierOrder === 'NO_FIELD' || tierOrder === 'NO_ORDER') {
       return { outcome: 'SKIPPED', reason: tierOrder };
@@ -736,41 +821,108 @@ export class SportEventTierService {
     const stored = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation]));
 
     let tiersResult: SyncedTiers;
-    if (valuations.some((valuation) => valuation.tierAssignedSource === ValuationSource.MANUAL)) {
-      // A row placed beyond a capped last tier was placed, so only one never placed is waiting.
-      tiersResult = { result: 'KEPT_AS_EDITED', untiered: ordered.filter((entry) => !stored.get(entry.id)?.tierAssignedSource).length };
-    } else if (tiers.length === 0) {
+    if (tiers.length === 0) {
       tiersResult = { result: 'NO_TIERS' };
     } else {
-      const { placements, tierSettings } = tierPlacements(platformTierProfile, tiers, ordered, tierOrder.firstSource, source);
-      const unchanged = tieredWithProfileAlone(slot, platformTierProfile, tierSettings.spread) && placements.every((placement) => {
+      // A hand-placed row keeps its tier (#3287): the calculation is decided against its override, row by row.
+      const tierOverrides = new ValuationOverrides(standing, valuations, tiers);
+      const { placements: calculated, tierSettings } = tierPlacements(platformTierProfile, tiers, ordered, tierOrder.firstSource, source);
+      const placements = tierOverrides.tierPlacements(calculated);
+      const unchanged = tieredWithProfileAlone(slot, platformTierProfile, tierSettings.spread) && tierOverrides.effects.length === 0 && placements.every((placement) => {
         const current = stored.get(placement.sportEventParticipantId);
         return (current?.sportEventSlotTierId ?? null) === placement.sportEventSlotTierId
           && current?.tierOrderIndex === placement.tierOrderIndex
           && current.tierAssignedSource === placement.source;
       });
-      if (!unchanged) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements });
-      tiersResult = { result: unchanged ? 'UNCHANGED' : 'MADE', basis, tierCount: tiers.length };
+      if (!unchanged) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements, write: tierOverrides.writeOf(FactCalculation.FIELD_TIERING, now) });
+      await this.reportOverrides(event, tierOverrides);
+      tiersResult = { result: unchanged ? 'UNCHANGED' : 'MADE', basis, tierCount: tiers.length, heldByHand: calculated.length - placements.length };
     }
 
-    let pricesResult: SyncedPrices;
-    if (valuations.some((valuation) => valuation.priceAssignedSource === ValuationSource.MANUAL)) {
-      pricesResult = { result: 'KEPT_AS_EDITED', unpriced: ordered.filter((entry) => (stored.get(entry.id)?.price ?? null) === null).length };
-    } else {
-      const assignments = pricePlacements(priceOrder.ordered, priceOrder.source, pricing);
-      const unchanged = slot.pricing !== null && assignments.every((assignment) => {
-        const current = stored.get(assignment.sportEventParticipantId);
-        return current?.price === assignment.price && current.priceAssignedSource === assignment.source;
-      });
-      if (!unchanged) await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments });
-      pricesResult = { result: unchanged ? 'UNCHANGED' : 'MADE', basis: priceOrder.basis, pricedCount: assignments.length, platformPricingProfileId: pricing.platformPricingProfileId };
-    }
+    // A hand-set price holds the same way.
+    const priceOverrides = new ValuationOverrides(standing, valuations, tiers);
+    const calculatedPrices = pricePlacements(priceOrder.ordered, priceOrder.source, pricing);
+    const assignments = priceOverrides.pricePlacements(calculatedPrices);
+    const pricesUnchanged = slot.pricing !== null && priceOverrides.effects.length === 0 && assignments.every((assignment) => {
+      const current = stored.get(assignment.sportEventParticipantId);
+      return current?.price === assignment.price && current.priceAssignedSource === assignment.source;
+    });
+    if (!pricesUnchanged) await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments, write: priceOverrides.writeOf(FactCalculation.FIELD_PRICING, now) });
+    await this.reportOverrides(event, priceOverrides);
+    const pricesResult: SyncedPrices = { result: pricesUnchanged ? 'UNCHANGED' : 'MADE', basis: priceOrder.basis, pricedCount: assignments.length, platformPricingProfileId: pricing.platformPricingProfileId, heldByHand: calculatedPrices.length - assignments.length };
 
     this.deps.logger?.info(
       { sportEventId: event.id, sportEventSlotId: slot.id, basis, tiers: tiersResult, prices: pricesResult, fieldSize: ordered.length },
       'Tiered and priced a synced field',
     );
     return { outcome: 'VALUED', sportEventId: event.id, tiers: tiersResult, prices: pricesResult };
+  }
+
+  /**
+   * Calculates one row's tier or price again (#3287): what follows the removal of the override that
+   * held it by hand, in the removal's unit of work and under the event's lock it took. The tier is
+   * the one the tiering calculation places the row in with the layout the set was last tiered
+   * with, the price the one the pricing calculation gives it with the set's pricing; only this row
+   * is written. A row the calculation does not place (out of the active field, or a field with no
+   * order) keeps the value it holds.
+   */
+  async recalculateValuation(where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
+    const { event, slot } = await this.requireSet(where.sportEventId, where.seasonSlotId);
+    const knockedOut = await this.knockedOutEntering(event.id, slot);
+    const write = { source: { kind: 'SYSTEM', calculation: CALCULATION_OF[fact] }, at, overrideEffects: [] } as const;
+    if (fact === AdminOverrideFact.SLOT_VALUATION_TIER) {
+      const [profile, tiers] = await Promise.all([this.requirePlatformTierProfile(event), this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD)]);
+      const order = await this.orderedActiveField(event.id, profile.sources, knockedOut);
+      if (order === 'NO_FIELD' || order === 'NO_ORDER' || tiers.length === 0) return;
+      const layout = slot.tierLayout;
+      const tierSize = layout?.type === TierProfileType.EQUAL_GROUPS ? layout.tierSize ?? undefined : undefined;
+      const { placements, tierSettings } = tierPlacements(profile, tiers, order.ordered, order.firstSource, order.source, tierSize);
+      const placement = placements.find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
+      if (placement !== undefined) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
+      return;
+    }
+    const pricingProfile = await this.requirePlatformPricingProfile(event);
+    const pricing = slot.pricing ?? slotPricingOf(pricingProfile);
+    const order = await this.orderedActiveField(event.id, pricingProfile.sources, knockedOut);
+    if (order === 'NO_FIELD' || order === 'NO_ORDER') return;
+    const assignment = pricePlacements(order.ordered, order.source, pricing).find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
+    if (assignment !== undefined) await this.deps.valuations.assignSlotPrices({ slot, pricing, assignments: [assignment], write });
+  }
+
+  /**
+   * Writes one row's tier or price by hand (#3287): an override action's write of the value it
+   * holds (a replaced fill's value put back). A tier puts the row last in it. Clearing a value by
+   * hand is not one: a removed override calculates it again.
+   */
+  async writeValuationByHand(where: ValuationAt, fact: ValuationFact, value: string | number): Promise<void> {
+    const { slot } = await this.requireSet(where.sportEventId, where.seasonSlotId);
+    if (fact === AdminOverrideFact.SLOT_VALUATION_PRICE) {
+      if (typeof value !== 'number') throw new Error(`A price written by hand was ${value}, not a number.`);
+      await this.deps.field.updateMany({ enterableFacts: null, entries: [{ id: where.sportEventParticipantId, updates: {}, valuation: { slot, price: value } }] });
+      return;
+    }
+    const [tiers, valuations] = await Promise.all([this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)]);
+    const tier = tiers.find((each) => each.tierKey === value);
+    if (tier === undefined) throw new SportEventError(`Tier ${String(value)} is not one of the slot's tiers.`, 'UNKNOWN_TIER_KEY', 422);
+    const last = Math.max(0, ...valuations.filter((each) => each.sportEventSlotTierId === tier.id && each.sportEventParticipantId !== where.sportEventParticipantId).map((each) => each.tierOrderIndex ?? 0));
+    await this.deps.valuations.assignTiers(slot, [{ sportEventParticipantId: where.sportEventParticipantId, sportEventSlotTierId: tier.id, tierOrderIndex: last + 1 }]);
+  }
+
+  /**
+   * The event's standing tier and price overrides, read under its lock, against which one
+   * calculated write is decided (#3287). The set's rows are read only when an override stands: with
+   * none, every calculated value is written and nothing is compared.
+   */
+  private async valuationOverridesOf(slot: SportEventTierSlot, standing: readonly StandingAdminOverride[], tiers: readonly SportEventSlotTier[]): Promise<ValuationOverrides> {
+    const valuations = standing.length === 0 ? [] : await this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD);
+    return new ValuationOverrides(standing, valuations, tiers);
+  }
+
+  /** After a calculated write: the hand placements it differs from raise their warning, and those it closed resolve theirs. */
+  private async reportOverrides(event: Pick<SportEvent, 'id' | 'sportLeagueId'>, overrides: ValuationOverrides): Promise<void> {
+    await this.deps.overrideFindings.raiseOverrideFlags({ sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: overrides.flags });
+    const closed = overrides.closedOverrideIds();
+    if (closed.length > 0) await this.deps.overrideFindings.resolveOfClosedOverrides(closed);
   }
 
   /**
@@ -852,6 +1004,20 @@ export class SportEventTierService {
     // The event's lock first (#3506): the editable check and every read the write decides on come
     // after it, so a field sync's valuation and a release wait for this write, or it for them.
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    return this.requireEditable(sportEventId, seasonSlotId);
+  }
+
+  /**
+   * `requireEditableSet` for a write the calculation decides (#3287): the event's lock is taken by
+   * the read of its standing tier and price overrides, which the write is decided against.
+   */
+  private async requireEditableSetWithOverrides(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot; standing: StandingAdminOverride[] }> {
+    const standing = await standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId });
+    return { ...(await this.requireEditable(sportEventId, seasonSlotId)), standing };
+  }
+
+  /** The set's editable check, under the event's lock. */
+  private async requireEditable(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
     try {
       assertTierSetEditable(event, slot, this.deps.now());
@@ -878,6 +1044,37 @@ export class SportEventTierService {
     }
     return { event, slot };
   }
+}
+
+const TIER = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER];
+
+/** A fact of a row's valuation in a slot's set: its tier or its price (#3287). */
+export type ValuationFact = typeof AdminOverrideFact.SLOT_VALUATION_TIER | typeof AdminOverrideFact.SLOT_VALUATION_PRICE;
+
+/** Where a valuation fact is: the row, and the Season slot whose set it is in. */
+export interface ValuationAt {
+  sportEventId: string;
+  sportEventParticipantId: string;
+  seasonSlotId: string;
+}
+
+/** The calculation that writes each valuation fact. */
+const CALCULATION_OF = {
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: FactCalculation.FIELD_TIERING,
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: FactCalculation.FIELD_PRICING,
+} as const satisfies { readonly [Fact in ValuationFact]: FactCalculation };
+
+/** A hand placement a tier replace drops (#3287): the row, and the tier it was placed in. */
+export interface DroppedHandPlacement {
+  sportEventParticipantId: string;
+  tierKey: string;
+}
+
+/** The valuation a row was just written to: the write made it, so a miss is a broken write. */
+function requireValuationId(valuationIdOf: ReadonlyMap<string, string>, sportEventParticipantId: string): string {
+  const id = valuationIdOf.get(sportEventParticipantId);
+  if (id === undefined) throw new Error(`Field row ${sportEventParticipantId} has no valuation after its tier was written.`);
+  return id;
 }
 
 /** What an automatic tier or price records, by the value that decided the field's order (#1807); a player set's too (#2030). */

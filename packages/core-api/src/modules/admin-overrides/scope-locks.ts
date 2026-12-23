@@ -44,6 +44,7 @@ interface AdminOverrideScopeAtBySubject {
   /** A Season slot's start is written with its Season's slots: its scope is found by its Season (#3498). */
   [AdminOverrideSubject.SEASON_SLOT]: { sportLeagueSeasonId: string };
   [AdminOverrideSubject.PARTICIPANT]: { participantId: string };
+  [AdminOverrideSubject.SLOT_VALUATION]: { sportEventId: string };
 }
 
 /**

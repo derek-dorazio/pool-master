@@ -417,6 +417,7 @@ function buildGolfFieldView(input: {
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     },
     valuation: null,
+    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: golfStanding({
       sportEventParticipantId: input.id,
       status: input.status as ParticipantStandingStatus,

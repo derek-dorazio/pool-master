@@ -260,6 +260,8 @@ describe('Creating one event (#1253)', () => {
 });
 
 describe('Editing an event\'s tiers (#1253)', () => {
+  /** A root admin saving a test event's tier list: a test event's own write asks no note. */
+  const ADMIN = { userId: randomUUID(), note: null };
   const tier = (index: number) => ({ tierKey: `tier-${index}`, tierNumber: index });
 
   it('saves a tier list in the same number of queries however many tiers stay as they were', async () => {
@@ -267,12 +269,13 @@ describe('Editing an event\'s tiers (#1253)', () => {
     const { sportEvents, tiers } = integrationSportEventServices();
     const six = await sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-06T12:00:00.000Z'))], name: 'Six Tier Open' });
     const two = await sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, new Date('2087-05-13T12:00:00.000Z'))], name: 'Two Tier Open' });
-    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: two.event.id, tiers: [tier(1), tier(2)] }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: two.event.id, admin: ADMIN, tiers: [tier(1), tier(2)] }));
 
     const counts = [];
     for (const [event, size] of [[two, 2], [six, 6]] as const) {
       const { statements } = await recordStatements(() => asWriteRoute(() => integrationSportEventServices().tiers.replaceTiers({
         sportEventId: event.event.id,
+        admin: ADMIN,
         tiers: [...Array.from({ length: size }, (_, index) => tier(index + 1)), tier(size + 1)],
       })));
       counts.push(statementCounts(statements));
@@ -290,6 +293,7 @@ describe('Editing an event\'s tiers (#1253)', () => {
 
     await asWriteRoute(() => tiers.replaceTiers({
       sportEventId: created.event.id,
+      admin: ADMIN,
       tiers: [
         ...[1, 2, 3, 4, 5].map((index) => ({ ...tier(index), tierNumber: 6 - index })),
         { tierKey: 'tier-new', tierNumber: 6 },

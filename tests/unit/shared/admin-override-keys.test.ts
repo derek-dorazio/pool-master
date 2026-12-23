@@ -4,7 +4,6 @@ import {
   AdminOverrideSubject,
   adminOverrideKeyOf,
   adminOverrideSubjectKeyOf,
-  eventLocationOf,
 } from '@poolmaster/shared/domain';
 
 describe('an admin override\'s key and location', () => {
@@ -16,7 +15,7 @@ describe('an admin override\'s key and location', () => {
     }
   });
 
-  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores, final score and golf round by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a Season slot\'s entered start by the slot, a participant\'s own facts by the participant', () => {
+  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores, final score and golf round by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a Season slot\'s entered start by the slot, a participant\'s own facts by the participant, its tier and price in a slot\'s set by its valuation', () => {
     expect(Object.fromEntries(FACTS.map((fact) => [fact, [ADMIN_OVERRIDE_FACT_SUBJECTS[fact], adminOverrideSubjectKeyOf(fact)]]))).toEqual({
       [AdminOverrideFact.GAME_KICKOFF]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
       [AdminOverrideFact.GAME_PERIOD_SCORES]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
@@ -31,18 +30,8 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.PARTICIPANT_NAME]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.PARTICIPANT_STATUS]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
+      [AdminOverrideFact.SLOT_VALUATION_TIER]: [AdminOverrideSubject.SLOT_VALUATION, 'sportEventSlotParticipantValuationId'],
+      [AdminOverrideFact.SLOT_VALUATION_PRICE]: [AdminOverrideSubject.SLOT_VALUATION, 'sportEventSlotParticipantValuationId'],
     });
-  });
-});
-
-describe('eventLocationOf', () => {
-  it('answers the location itself for a subject in an event, and null for a Season, a Season slot or a participant, which are in none', () => {
-    const side = { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 } as const;
-    const fieldRow = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'row-1' } as const;
-    const season = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
-    const seasonSlot = { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' } as const;
-    const participant = { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } as const;
-
-    expect([eventLocationOf(side), eventLocationOf(fieldRow), eventLocationOf(season), eventLocationOf(seasonSlot), eventLocationOf(participant)]).toEqual([side, fieldRow, null, null, null]);
   });
 });

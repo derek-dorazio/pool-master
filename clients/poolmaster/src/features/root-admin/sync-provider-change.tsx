@@ -155,6 +155,7 @@ function overridePlaceLabel(where: SyncProviderChangeDto['overrides'][number]['w
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
     case AdminOverrideSubject.FIELD_ROW:
+    case AdminOverrideSubject.SLOT_VALUATION:
       return eventNameLabel(where.sportEvent);
   }
 }

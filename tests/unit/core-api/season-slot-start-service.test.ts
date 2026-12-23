@@ -64,6 +64,8 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing ? fill() : null),
     open: async (opening: { subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }) => { opened.push({ subject: opening.subject, kind: opening.kind, note: opening.note }); return { ...fill(), id: 'opened' }; },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
+    openMany: async () => { throw new Error('A slot start entry opens one override'); },
+    closeManyByAdmin: async () => { throw new Error('A slot start entry closes no overrides together'); },
   };
   const derivations = recordingDerivations();
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));

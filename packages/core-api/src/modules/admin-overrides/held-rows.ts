@@ -15,14 +15,37 @@ export interface RowsHeldByOverrides {
   overrides: readonly StandingAdminOverride[];
 }
 
-/** Which of these rows of one kind a standing override holds: one read for the batch, none for no rows. */
-export async function rowsHeldByOverrides(
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesOn'>,
-  subject: AdminOverrideSubject,
+/**
+ * Which of these field rows of one event a standing override holds: one on the row itself, or on its tier or
+ * price in any slot's set (#3287). Two reads for the batch, none for no rows.
+ */
+export async function fieldRowsHeldByOverrides(
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesOn' | 'standingOverridesOnValuationsOf'>,
+  sportEventId: string,
   rowIds: readonly string[],
 ): Promise<RowsHeldByOverrides> {
-  const standing = await overrides.standingOverridesOn(subject, rowIds);
-  return { held: new Set(standing.map((override) => override.subjectId)), overrides: standing };
+  if (rowIds.length === 0) return { held: new Set(), overrides: [] };
+  const [onRows, onValuations] = await Promise.all([overrides.standingOverridesOn(AdminOverrideSubject.FIELD_ROW, rowIds), overrides.standingOverridesOnValuationsOf(sportEventId, rowIds)]);
+  const standing = [...onRows, ...onValuations];
+  return { held: new Set(standing.map(fieldRowOfOverride)), overrides: standing };
+}
+
+/** The field row an override of a field row, or of its tier or price, is about; an override of anything else was asked by mistake. */
+function fieldRowOfOverride({ id, where }: StandingAdminOverride): string {
+  switch (where.subject) {
+    case AdminOverrideSubject.FIELD_ROW:
+    case AdminOverrideSubject.SLOT_VALUATION:
+      return where.sportEventParticipantId;
+    case AdminOverrideSubject.GAME:
+    case AdminOverrideSubject.GAME_SIDE:
+      throw new Error(`Admin override ${id} is of a Game, read as a field row's.`);
+    case AdminOverrideSubject.SEASON:
+      throw new Error(`Admin override ${id} is of a Season, read as a field row's.`);
+    case AdminOverrideSubject.PARTICIPANT:
+      throw new Error(`Admin override ${id} is of a participant, read as a field row's.`);
+    case AdminOverrideSubject.SEASON_SLOT:
+      throw new Error(`Admin override ${id} is of a Season slot, read as a field row's.`);
+  }
 }
 
 /** The Games of a batch that overrides hold, and those overrides. */
@@ -52,7 +75,8 @@ function gameOfOverride({ id, where }: AdminOverrideRecord): string {
     case AdminOverrideSubject.GAME_SIDE:
       return where.gameId;
     case AdminOverrideSubject.FIELD_ROW:
-      throw new Error(`Admin override ${id} is of a field row, read as a Game's.`);
+    case AdminOverrideSubject.SLOT_VALUATION:
+      throw new Error(`Admin override ${id} is of a field row or its valuation, read as a Game's.`);
     case AdminOverrideSubject.SEASON:
       throw new Error(`Admin override ${id} is of a Season, read as a Game's.`);
     case AdminOverrideSubject.SEASON_SLOT:

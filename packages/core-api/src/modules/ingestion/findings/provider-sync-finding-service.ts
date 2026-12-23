@@ -4,7 +4,8 @@
  * each. A finding that opens as an ERROR is logged with `ingestion.syncFinding.errorOpened`, which
  * a CloudWatch metric filter counts and alarms on (`infrastructure/terraform/monitoring.tf`).
  */
-import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
@@ -119,12 +120,6 @@ export type OverrideFindingKind = typeof ProviderSyncFindingKind.FEED_DISAGREES_
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
  */
-/** The finding each flag of an automatic write on a root admin's override raises (#3281). */
-const OVERRIDE_FLAG_KINDS = {
-  [AutoWriteFlag.FEED_DISAGREES]: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
-  [AutoWriteFlag.FILL_REPLACED]: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
-} as const satisfies { readonly [Flag in AutoWriteFlag]: ProviderSyncFindingKind };
-
 /** The findings that say a settled slot's result or stats changed: each raise is a new change (#3060). */
 const SETTLED_SLOT_CORRECTION_KINDS: ReadonlySet<ProviderSyncFindingKind> = new Set([
   ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
@@ -147,7 +142,11 @@ function settledSlotCorrectionsOf(raises: readonly ProviderSyncFindingRaise[], c
 }
 
 export class ProviderSyncFindingService {
-  constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
+  private readonly overrideFindings: OverrideFindings;
+
+  constructor(private readonly deps: ProviderSyncFindingServiceDeps) {
+    this.overrideFindings = new OverrideFindings({ repository: deps.repository, now: deps.now });
+  }
 
   private now(): Date {
     return this.deps.now();
@@ -535,35 +534,14 @@ export class ProviderSyncFindingService {
     return this.deps.repository.resolveOpenOfSeasonEventsExceptValues({ ...input, provider }, this.now());
   }
 
-  /**
-   * The findings about root admin overrides one automatic write met (#3281): a correction the feed
-   * differs from raises FEED_DISAGREES_WITH_OVERRIDE, a fill the feed replaced raises
-   * ADMIN_FILL_REPLACED, each a WARNING naming its override, raised once and bumped by each later
-   * run that still holds. One raise for the batch; none for no flag. They name no provider (#3349):
-   * they are about the override, so a provider switch leaves them open. A Season's override (#2644)
-   * names no event.
-   */
-  async raiseOverrideFlags(input: { sportLeagueId: string; sportEventId: string | null; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
-    if (input.flags.length === 0) return;
-    await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
-      kind: OVERRIDE_FLAG_KINDS[flag],
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId: input.sportLeagueId,
-      sportEventId: input.sportEventId,
-      providerId: null,
-      providerValue: null,
-      providerValueName: null,
-      adminOverrideId: overrideId,
-    })), this.now(), []);
+  /** The findings about root admin overrides one automatic write met (#3281): `OverrideFindings.raiseOverrideFlags`. */
+  raiseOverrideFlags(input: { sportLeagueId: string; sportEventId: string | null; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
+    return this.overrideFindings.raiseOverrideFlags(input);
   }
 
-  /**
-   * These overrides closed, or were kept over the feed (#3281): each one's open
-   * FEED_DISAGREES_WITH_OVERRIDE resolves. A replaced fill's ADMIN_FILL_REPLACED is about a closed
-   * override and stays until a root admin closes it. Answers how many resolved.
-   */
-  async resolveOfClosedOverrides(adminOverrideIds: readonly string[]): Promise<number> {
-    return this.deps.repository.resolveOpenOfOverrides({ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds, resolvedByUserId: null }, this.now());
+  /** These overrides closed, or were kept over the feed: `OverrideFindings.resolveOfClosedOverrides`. */
+  resolveOfClosedOverrides(adminOverrideIds: readonly string[]): Promise<number> {
+    return this.overrideFindings.resolveOfClosedOverrides(adminOverrideIds);
   }
 
   /**
