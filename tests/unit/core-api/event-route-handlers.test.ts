@@ -9,7 +9,7 @@ import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncKind, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -459,7 +459,7 @@ describe('a test event\'s box score', () => {
 
     const written = await callHandler(handlers.writeGameBoxScore, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body, authUser: admin }));
 
-    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID);
+    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID, [ProviderSyncKind.BOX_SCORES]);
     expect(services.testBoxScores.write).toHaveBeenCalledWith({ sportLeagueId: sportEvent().sportLeagueId, sportEventId: EVENT_ID, sportEventRoundMatchGameId: 'game-1', body });
     expect(written.body).toEqual({ changed: true, rowsWritten: 3 });
   });
@@ -481,7 +481,7 @@ describe('a test event\'s series game', () => {
 
     const written = await callHandler(handlers.writeTestSeriesGame, stubRequest({ params: { eventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3 }, body, authUser: admin }));
 
-    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, admin.userId);
+    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES], admin.userId);
     expect(services.testSeriesGames.write).toHaveBeenCalledWith({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3, body }, TEST_DATA_SOURCE);
     expect(written.body).toEqual({ sportEventRoundMatchGameId: 'game-3', created: true });
   });
@@ -621,7 +621,7 @@ describe('bracket', () => {
     await callHandler(handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin }));
 
     // The kickoff is written as the test event's source, which the test-event check gives, and as a time of day.
-    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, admin.userId);
+    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, [ProviderSyncKind.FIELD], admin.userId);
     expect(services.bracket.updateMatch.mock.calls).toEqual([
       [EVENT_ID, place, { kickoff: { scheduled: null, source: TEST_DATA_SOURCE } }],
       [EVENT_ID, place, { kickoff: { scheduled: { at: AT, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }],

@@ -41,6 +41,7 @@ import type {
   SportEventAutoReleaseCandidate,
   LiveScoreTargetRead,
   SportEventSyncState,
+  SportEventHandEntryState,
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
   ProviderIdNotifiedEventQuery,
@@ -369,6 +370,18 @@ function slotStillToStartWithin(after: Date, by: Date, dueInBandAfter: readonly 
   return {
     slots: { some: { seasonSlot: seasonSlotStartingWithinWhere(after, by, dueInBandAfter) } },
   };
+}
+
+/**
+ * An event's hand-entry state from its slots' test flags and its league's sync rows: a test event
+ * takes only the kinds whose provider names our keys (`eventSyncRowsOf`).
+ */
+function handEntryStateOfRow(row: {
+  slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean } }>;
+  sportLeagueSeason: { sportLeague: Parameters<typeof eventSyncRowsOf>[0] };
+}): SportEventHandEntryState {
+  const testEvent = isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
+  return { testEvent, fedKinds: kindSyncProvidersOf(eventSyncRowsOf(row.sportLeagueSeason.sportLeague, testEvent)).map((each) => each.syncKind) };
 }
 
 /** The statuses a provider's summary counts as its active events: still to play, or under way. */
@@ -919,20 +932,16 @@ export class PrismaSportEventRepository implements SportEventRepository {
       .map((group) => [group.sportEventSlotId, group._count._all]))]));
   }
 
-  async isTestEvent(sportEventId: string): Promise<boolean | null> {
-    // One read answers both: the event row, remembered for the request's later point reads of it
-    // (the write behind the guard reads the event again), and whether it covers a test slot, from
-    // the slots that read already takes by the event's id. Not a relation `_count`, which groups
-    // the whole slot table and joins the groups back (#2253).
-    const row = await this.prisma.sportEvent.findUnique({ where: { id: sportEventId }, include: SPORT_EVENT_INCLUDE });
-    if (row === null) return null;
-    await memoizedReadMany(this.prisma, ReadMemoKey.sportEvent, [sportEventId], () => Promise.resolve([toSportEvent(row)]));
-    return isTestEvent(row.slots.map((slot) => slot.seasonSlot));
-  }
-
-  async coversTestSlot(sportEventId: string): Promise<boolean> {
-    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, ...COVERS_TEST_SLOT }, select: { id: true } });
-    return slot !== null;
+  async findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null> {
+    // One joined statement: whether the event covers a test slot, and its league's sync rows,
+    // which the event takes as `eventSyncRowsOf` says. No slot `_count`, which groups the whole
+    // slot table and joins the groups back (#2253).
+    const row = await this.prisma.sportEvent.findUnique({
+      relationLoadStrategy: 'join',
+      where: { id: sportEventId },
+      select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } } },
+    });
+    return row === null ? null : handEntryStateOfRow(row);
   }
 
   async findNameShape(sportEventId: string): Promise<EventNameShape | null> {
@@ -950,6 +959,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
             },
           },
         },
+        sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } },
       },
       relationLoadStrategy: 'join',
     });
@@ -958,11 +968,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // one slot. Whether it is a test event is read from every slot, as `isTestEvent` reads it.
     const competition = soleItem([...new Map(row.slots.map(({ seasonSlot }) => [seasonSlot.seasonCompetition.competition.id, seasonSlot.seasonCompetition.competition] as const)).values()]);
     if (competition === undefined) return null;
-    const isTestData = isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
-    if (competition.eventGrouping === EventGrouping.ONE_EVENT) return { isTestData, eventGrouping: competition.eventGrouping, competitionName: competition.name };
+    const handEntry = handEntryStateOfRow(row);
+    if (competition.eventGrouping === EventGrouping.ONE_EVENT) return { handEntry, eventGrouping: competition.eventGrouping, competitionName: competition.name };
     const slot = soleItem(row.slots);
     if (slot === undefined) return null;
-    return { isTestData, eventGrouping: competition.eventGrouping, slotKind: slot.seasonSlot.definition.slotKind, slotName: slot.seasonSlot.definition.name };
+    return { handEntry, eventGrouping: competition.eventGrouping, slotKind: slot.seasonSlot.definition.slotKind, slotName: slot.seasonSlot.definition.name };
   }
 
   async writeFacts({ sportEventId, values, enterableFacts }: SportEventFactsWrite): Promise<void> {

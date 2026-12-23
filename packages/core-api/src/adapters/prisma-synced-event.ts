@@ -18,9 +18,6 @@ import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
 import { syncsKindFrom } from './prisma-sync-provider';
 
-/** An event on a test slot (#2074). */
-const ON_A_TEST_SLOT: Prisma.SportEventWhereInput = { slots: { some: { seasonSlot: { isTestData: true } } } };
-
 /** An event on no test slot: one that counts as real play. A test event never does, whoever loaded it. */
 export const REAL_EVENT: Prisma.SportEventWhereInput = { slots: { none: { seasonSlot: { isTestData: true } } } };
 
@@ -30,7 +27,9 @@ export const REAL_EVENT: Prisma.SportEventWhereInput = { slots: { none: { season
  * test event whose field is loaded as documents takes no scores from a vendor its scores sync reads.
  */
 export function syncMayWrite(kind: ProviderSyncKind): Prisma.SportEventWhereInput {
-  return { NOT: { ...ON_A_TEST_SLOT, sportLeague: { NOT: syncsKindFrom(kind, { providerLeague: { provider: { namesOurKeys: true } } }) } } };
+  // One anti-join on the event's slots, as `REAL_EVENT` reads them: no test slot of a league whose
+  // sync of `kind` names none of our keys. An OR of the two rules reads every Season slot instead.
+  return { slots: { none: { seasonSlot: { isTestData: true }, sportEvent: { sportLeague: { NOT: syncsKindFrom(kind, { providerLeague: { provider: { namesOurKeys: true } } }) } } } } };
 }
 
 /**

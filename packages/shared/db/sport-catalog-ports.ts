@@ -37,6 +37,7 @@ import type {
   SportEventParticipantStatus,
   EnterableFactsWrite,
   EventNameShape,
+  HandEntryState,
   FedFactsWrite,
   CalculatedFactsWrite,
   Participant,
@@ -364,6 +365,9 @@ export interface FieldSyncTarget {
  * its status and end, its league's sync providers and correction window (none for a test event or
  * an unsynced league), and the provider ids it has.
  */
+/** `SportEventRepository.findHandEntryState`'s answer: whether the event is a test event, and the kinds a provider feeds it by. */
+export type SportEventHandEntryState = HandEntryState;
+
 export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
@@ -578,16 +582,12 @@ export interface SportEventRepository {
    */
   findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null>;
   /**
-   * Whether the event is a test event, one covering a test slot (#2074): null when there is no such
-   * event. One read, for the admin result writes' guard.
+   * What a root admin's hand entry on the event writes through (#2074, #3290): whether it is a test
+   * event, one covering a test slot, and the sync kinds a provider feeds it by (its
+   * `kindSyncProviders`: a test event only those loaded as documents). Null when there is no such
+   * event. One read, for the hand entries' and the admin result writes' guards.
    */
-  isTestEvent(sportEventId: string): Promise<boolean | null>;
-  /**
-   * Whether the event covers a test slot (#3510), the database form of `isTestEvent`, without
-   * reading the event: false for an unknown event, so only a caller that has found the event (by
-   * a row on it) asks this. One read, for a route that only says whether an entry needs a note.
-   */
-  coversTestSlot(sportEventId: string): Promise<boolean>;
+  findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null>;
   /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one

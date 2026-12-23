@@ -241,9 +241,9 @@ describe('SportEventRepository — writes', () => {
     const { slots } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: linked.id }, select: { slots: { select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { id: true } } } } } } } } } });
     await prisma.sportLeagueCompetition.updateMany({ where: { id: { in: slots.map(({ seasonSlot }) => seasonSlot.seasonCompetition.competition.id) } }, data: { name: 'The Shape Championship' } });
 
-    expect(fed).toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+    expect(fed).toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
     expect(statements.filter(({ sql }) => sql.startsWith('SELECT'))).toHaveLength(1);
-    await expect(events.findNameShape(linked.id)).resolves.toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'The Shape Championship' });
+    await expect(events.findNameShape(linked.id)).resolves.toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'The Shape Championship' });
     await expect(events.findNameShape(randomUUID())).resolves.toBeNull();
   });
 

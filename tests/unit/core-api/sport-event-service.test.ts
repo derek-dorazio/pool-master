@@ -9,7 +9,7 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ProviderSyncKind, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -299,7 +299,7 @@ describe('SportEventService.requireTestEvent (#2074)', () => {
     const { store, service, sportLeague } = setup();
     const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
 
-    await expect(service.requireTestEvent(created.event.id)).resolves.toBeUndefined();
+    await expect(service.requireTestEvent(created.event.id, [ProviderSyncKind.SCORES])).resolves.toBeUndefined();
   });
 
   it('refuses an event covering only slots the sync keeps, or no slot, with 409 SPORT_EVENT_NOT_TEST_DATA', async () => {
@@ -310,14 +310,14 @@ describe('SportEventService.requireTestEvent (#2074)', () => {
     const slotless = await slotlessEvent(context, { name: 'Slotless Open' });
 
     for (const eventId of [synced.event.id, slotless.event.id]) {
-      await expect(service.requireTestEvent(eventId)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_TEST_DATA', statusCode: 409 });
+      await expect(service.requireTestEvent(eventId, [ProviderSyncKind.SCORES])).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_TEST_DATA', statusCode: 409 });
     }
   });
 
   it('answers 404 EVENT_NOT_FOUND for an unknown event', async () => {
     const { service } = setup();
 
-    await expect(service.requireTestEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.requireTestEvent('missing', [ProviderSyncKind.SCORES])).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 });
 

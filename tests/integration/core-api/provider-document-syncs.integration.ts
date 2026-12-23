@@ -28,7 +28,7 @@ import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/ada
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters/prisma-cup-repository';
 import { PrismaChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-championship-year-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
-import { deleteFieldRowsAndOverrides } from '../../support/override-held-deletes';
+import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../../support/override-held-deletes';
 import {
   asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
@@ -65,12 +65,14 @@ afterEach(async () => {
   const leagueIds = sportLeagueIds.splice(0);
   await prisma.backgroundJob.deleteMany();
   const ofLeagues = { sportEvent: { sportLeagueId: { in: leagueIds } } };
-  await prisma.sportEventRoundMatch.deleteMany({ where: ofLeagues });
+  await deleteMatchesAndOverrides(prisma, ofLeagues);
   await prisma.sportEventRound.deleteMany({ where: ofLeagues });
   const ofFields = { sportEventParticipant: ofLeagues };
   await prisma.sportEventParticipantStanding.deleteMany({ where: ofFields });
   await prisma.sportEventSlotParticipantValuation.deleteMany({ where: ofFields });
   await deleteFieldRowsAndOverrides(prisma, ofLeagues);
+  // An event's own name and venue overrides (#3285) hang from the event.
+  await prisma.adminOverride.deleteMany({ where: { sportEvent: { sportLeagueId: { in: leagueIds } } } });
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
@@ -337,6 +339,53 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(onVendorSlots[vendorTest]).toBeNull();
     expect(onVendorSlots[expectDefined(vendorSynced, 'the vendor\'s synced slot')]).toEqual(expect.any(String));
     expect(await findingsOf(fromVendor.sportLeagueId)).toEqual({ [`SLOT_VALUE_UNMAPPED ${vendorTest}`]: ProviderSyncFindingStatus.OPEN });
+  });
+
+  it('make a root admin\'s round entry and venue edit on a test event loaded as documents overrides, as on any fed event, and refuse its whole-round write as fed by documents: each entry needs a note, the next load of the same document is held and warns, and Remove puts the document\'s value back (#3290)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const [syncedSlot] = await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('the-open'), seasonIds: [league.sportLeagueSeasonId] });
+    const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: expectDefined(syncedSlot, 'the synced slot') }, select: { sportLeagueCompetitionSlotId: true } });
+    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', startsAt: new Date(Date.now() + 10 * DAY).toISOString(), endsAt: new Date(Date.now() + 13 * DAY).toISOString() }, admin.headers);
+    const testSlotId = made.json<{ slot: { id: string } }>().slot.id;
+    const documents = tournamentDocuments(providerLeague.code, `open-${randomUUID().slice(0, 8)}`, testSlotId);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    const { sportEventId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: testSlotId }, select: { sportEventId: true } });
+    await prisma.sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.SCHEDULED } });
+    await load(documents.scores, admin.headers);
+    const ada = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId, participant: { name: 'Ada Stone' } }, select: { id: true } });
+    const enter = (note: string | null) => runningEveryBackgroundJob(() => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${sportEventId}/rounds/1/golf-scores/${ada.id}`, headers: admin.headers, payload: { strokes: 68, scoreToPar: -4, note } }));
+    const adaRound = async () => (await leftIn(league.sportLeagueId)).scores.find((row) => row.name === 'Ada Stone')?.score;
+
+    // The test event's whole-round write is refused with what to do instead: its documents set its scores.
+    const { participantId: adaGolfer } = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: ada.id }, select: { participantId: true } });
+    const wholeRound = await getApp().inject({ method: 'POST', url: `/api/v1/events/${sportEventId}/rounds/1/golf-scores`, headers: admin.headers, payload: { rows: [{ participantId: adaGolfer, strokes: 68, scoreToPar: -4, thru: 18, status: 'FINISHED' }] } });
+    expect([wholeRound.statusCode, wholeRound.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SPORT_EVENT_FED_BY_DOCUMENTS']);
+
+    const unexplained = await enter(null);
+    expect([unexplained.statusCode, unexplained.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect((await enter('The card was signed for 68.')).statusCode).toBe(200);
+    const standing = await prisma.adminOverride.findMany({ where: { enteredByUserId: admin.user.id, status: 'OPEN' }, select: { id: true, fact: true, kind: true } });
+    expect(standing).toEqual([{ id: expect.any(String), fact: AdminOverrideFact.STROKE_PLAY_ROUND, kind: AdminOverrideKind.CORRECTION }]);
+
+    // The same document loaded again is held out by the override, and the disagreement is raised.
+    await load(documents.scores, admin.headers);
+    expect(await adaRound()).toBe(68);
+    expect(await findingsOf(league.sportLeagueId)).toEqual({ FEED_DISAGREES_WITH_OVERRIDE: ProviderSyncFindingStatus.OPEN });
+
+    const removed = await runningEveryBackgroundJob(() => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${expectDefined(standing[0], 'the override').id}/removal`, headers: admin.headers, payload: {} }));
+    expect(removed.statusCode).toBe(200);
+    expect(await adaRound()).toBe(70);
+
+    // The event's venue is the events document's too, so its edit is a correction with a note, not the admin's own write.
+    const venue = (note: string | null) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${sportEventId}`, headers: admin.headers, payload: { venue: 'Old Course', ...(note !== null && { note }) } });
+    const unexplainedVenue = await venue(null);
+    expect([unexplainedVenue.statusCode, unexplainedVenue.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect((await venue('Moved to the Old Course.')).statusCode).toBe(200);
+    expect(await prisma.adminOverride.findMany({ where: { enteredByUserId: admin.user.id, status: 'OPEN' }, select: { fact: true } })).toEqual([{ fact: AdminOverrideFact.EVENT_VENUE }]);
   });
 
   it('raise the unmapped-value finding for a slot definition with no mapping row and make no event; the identity mapping action writes the row and resolves it, and the next load makes the event', async () => {

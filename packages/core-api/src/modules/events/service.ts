@@ -92,6 +92,8 @@ import {
   type ProviderPlace,
   TierSetKind,
   eventNameSourceOf,
+  EVENT_FACT_SYNC_KINDS,
+  type HandEntryState,
   EventNameSetBy,
   type StandingAdminOverride,
   hasSportEventStarted,
@@ -102,6 +104,7 @@ import {
   type EventReleaseConsequence,
   type TestDataFactSource,
   onlyOne,
+  type ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import type { EventFactAdmin, EventFactEntries } from './event-fact-entries';
@@ -1564,27 +1567,29 @@ export class SportEventService {
   }
 
   /**
-   * The event, when it is a test event (#2074, domain-model-concepts §4 *Not in the model*): one that covers a test slot. Results,
-   * pairings and scores come only from the feed, so the admin result routes write them only on a
-   * test event, which the test-data loader and the journeys score through them. One read: 404
-   * EVENT_NOT_FOUND for no event, 409 SPORT_EVENT_NOT_TEST_DATA on any other event.
+   * The event, when it is a test event no provider feeds by `kinds` (#2074, #3290,
+   * domain-model-concepts §4 *Not in the model*): one that covers a test slot and whose league's
+   * syncs of those kinds read no provider. Results, pairings and scores come only from the feed, so
+   * the admin result routes write them only on such a test event, which the test-data loader and
+   * the journeys score through them; a test event loaded as documents takes its facts from them,
+   * and a root admin's edit of one is an override. One read: 404 EVENT_NOT_FOUND for no event, 409
+   * SPORT_EVENT_FED_BY_DOCUMENTS on a test event whose `kinds` its documents load, 409
+   * SPORT_EVENT_NOT_TEST_DATA on any other event.
    */
-  async requireTestEvent(sportEventId: string): Promise<void> {
-    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) throw eventNotFound(sportEventId);
-    if (!isTest) throw notTestEvent(sportEventId);
+  async requireTestEvent(sportEventId: string, kinds: readonly ProviderSyncKind[]): Promise<void> {
+    await this.requireTestDataSource(sportEventId, kinds, '');
   }
 
   /**
    * `requireTestEvent`, with its refusals, answering who writes the test event's kickoffs and
    * period scores (#3281): root admin `userId`, through a test-event route.
    */
-  async requireTestDataSource(sportEventId: string, userId: string): Promise<TestDataFactSource> {
-    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) throw eventNotFound(sportEventId);
-    const source = testDataSourceOf(isTest, userId);
-    if (source === null) throw notTestEvent(sportEventId);
-    return source;
+  async requireTestDataSource(sportEventId: string, kinds: readonly ProviderSyncKind[], userId: string): Promise<TestDataFactSource> {
+    const state = await this.deps.sportEvents.findHandEntryState(sportEventId);
+    if (state === null) throw eventNotFound(sportEventId);
+    const source = testDataSourceOf(state, kinds, userId);
+    if (source !== null) return source;
+    throw state.testEvent ? fedByDocuments(sportEventId) : notTestEvent(sportEventId);
   }
 
   /**
@@ -1833,16 +1838,19 @@ function providerEdition(
   };
 }
 
+/** An event as the events sync names it: fed by that sync. */
+const FED_BY_EVENTS_SYNC: HandEntryState = { testEvent: false, fedKinds: EVENT_FACT_SYNC_KINDS };
+
 /**
  * The name the model gives the event a slot's group makes (`eventNameSourceOf`, the one rule):
- * undefined where the feed's own name for the event stands (a tournament). The sync reads only
- * live slots, so none is a test slot's.
+ * undefined where the feed's own name for the event stands (a tournament). The events sync is what
+ * feeds the event it names, a test slot's included (#3290).
  */
 function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
   // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition alone.
   const source = eventNameSourceOf(slot.eventGrouping === EventGrouping.EVENT_PER_SLOT
-    ? { isTestData: false, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
-    : { isTestData: false, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
+    ? { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
+    : { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
   switch (source.setBy) {
     case EventNameSetBy.COMPETITION:
     case EventNameSetBy.SLOT_DEFINITION:
@@ -1953,7 +1961,12 @@ function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly Release
 }
 
 function notTestEvent(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} covers no test slot: its results come only from the feed.`, 'SPORT_EVENT_NOT_TEST_DATA', 409);
+  return new SportEventError(`Sport event ${sportEventId} is no test event its own results are entered on: its results come only from its feed or its loaded documents.`, 'SPORT_EVENT_NOT_TEST_DATA', 409);
+}
+
+/** A test event whose facts its loaded documents set: the documents, or one value's own entry, correct them (#3290). */
+function fedByDocuments(sportEventId: string): SportEventError {
+  return new SportEventError(`Sport event ${sportEventId} is a test event whose results its loaded documents set: load a corrected document, or correct one value through its own entry.`, 'SPORT_EVENT_FED_BY_DOCUMENTS', 409);
 }
 
 function eventNotFound(sportEventId: string): SportEventError {

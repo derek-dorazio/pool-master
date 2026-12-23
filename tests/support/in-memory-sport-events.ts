@@ -55,7 +55,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -272,6 +272,12 @@ export class InMemorySportEvents {
    * past their start with a contest at its cutoff is Postgres's, tested in the repository test.
    */
   coveredAtCutoff = new Set<string>();
+
+  /** An event's hand-entry state, as `findHandEntryState` answers it: its slots' test flags and its own fed kinds. */
+  private handEntryStateOf(id: string): HandEntryState | null {
+    const event = this.events.find((each) => each.id === id);
+    return event === undefined ? null : { testEvent: (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData), fedKinds: event.kindSyncProviders.map((each) => each.syncKind) };
+  }
 
   /**
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
@@ -960,13 +966,13 @@ export class InMemorySportEvents {
         // An event a test places in no stored league reads the zone every league the store adds has.
         return { timeZone: league?.timeZone ?? 'UTC', slots };
       },
-      isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
-      coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
+      findHandEntryState: async (id) => this.handEntryStateOf(id),
       // The store keeps no competitions: an event is one a ONE_EVENT competition with no proper name
       // makes, so the feed sets a synced event's name, and a test event's is its admin's.
-      findNameShape: async (id) => (this.events.some((event) => event.id === id)
-        ? { isTestData: (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData), eventGrouping: EventGrouping.ONE_EVENT, competitionName: null }
-        : null),
+      findNameShape: async (id) => {
+        const handEntry = this.handEntryStateOf(id);
+        return handEntry === null ? null : { handEntry, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null };
+      },
       writeFacts: async ({ sportEventId, values }) => {
         const event = this.events.find((row) => row.id === sportEventId);
         if (event === undefined) throw new Error(`No sport event ${sportEventId}.`);
