@@ -32,6 +32,20 @@ export const SPORT_EVENT_PARTICIPANT_STATUS_MOVES = {
  */
 export const SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS: SportEventParticipantStatus = SportEventParticipantStatus.ACTIVE;
 
+/**
+ * The status a field row is in its event's field by (#3708): a row that is ACTIVE still competes;
+ * WITHDRAWN, ELIMINATED or DISQUALIFIED is out. An out row keeps the tier and price it held when it
+ * left (picks on it were bought at them), but it is no golfer of a tier: picks are not offered on
+ * it, a tier's size and the release check count only rows in the field, and no hand placement
+ * moves it. Adapters that count in SQL filter by this status.
+ */
+export const IN_FIELD_STATUS = SportEventParticipantStatus.ACTIVE;
+
+/** Whether the field row is in its event's field (`IN_FIELD_STATUS`): the one question every reader asks, never a comparison of its own. */
+export function isInField(row: { status: SportEventParticipantStatus }): boolean {
+  return row.status === IN_FIELD_STATUS;
+}
+
 /** How one side's part in a FIELD Game ended. Written by `match-status.ts`, with its Game. */
 export const GAME_SIDE_STATUS_MOVES = {
   [GameSideStatus.FINISHED]: [GameSideStatus.DID_NOT_FINISH, GameSideStatus.DISQUALIFIED, GameSideStatus.DID_NOT_START],

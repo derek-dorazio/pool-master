@@ -30,7 +30,7 @@ const finding: ProviderSyncFinding = {
   severity: ProviderSyncFindingSeverity.ERROR,
   status: ProviderSyncFindingStatus.RESOLVED,
   sportLeague: { id: 'league-1', name: 'League', sport: Sport.GOLF, sportUrlSegment: 'golf' },
-  sportEvent: null, sportLeagueSeason: null,
+  sportEvent: null, sportLeagueSeason: null, seriesMatch: null,
   provider: null,
   providerValue: null,
   providerSeasonPlace: null,

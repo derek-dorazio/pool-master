@@ -56,6 +56,7 @@ import type {
   SportEventRoundMatchResponse,
   SportEventRoundMatchupsResponse,
   SquaresGameChoicesResponse,
+  SetMatchSpreadRequest,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
 import { ProviderSyncKind, StartPrecision, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
@@ -685,6 +686,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const source = await sportEvents.requireTestDataSource(request.params.eventId, [ProviderSyncKind.SCORES], rootAdminUserId(request));
       const matches = await matchResults.enterResult(request.params.eventId, matchPlaceOf(request.params), request.body, source);
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
+    },
+
+    setMatchSpread: async (
+      request: FastifyRequest<{ Params: { eventId: string } & MatchPlace; Body: SetMatchSpreadRequest }>,
+    ): Promise<SportEventRoundMatchResponse> => {
+      const match = await bracket.setSpread(request.params.eventId, matchPlaceOf(request.params), request.body.spread);
+      return { match: mapSportEventRoundMatchToDto(match) };
     },
 
     saveGameSideLine: async (

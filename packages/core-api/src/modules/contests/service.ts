@@ -161,6 +161,7 @@ import {
   areContestEntriesOpen,
   PickWindow,
   areEventPicksRevealed,
+  picksRevealOf,
   areMatchPicksRevealed,
   contestCutoff,
   cutoffFirstStart,
@@ -1092,7 +1093,9 @@ export class ContestService {
     if (requestedSportEventId !== undefined && !events.some((event) => event.id === requestedSportEventId)) {
       throw eventNotInContest();
     }
-    const revealed = events.filter((event) => areEventPicksRevealed(contest, event, now));
+    // Each event's picks are revealed at the contest's window on it: the lock of the slots it covers there (#3706).
+    const reveals = (await this.findContestWindows(contest, events)).map(({ event, window }) => ({ event, reveal: picksRevealOf(contest, window, now) }));
+    const revealed = reveals.filter(({ reveal }) => reveal.revealed).map(({ event }) => event);
     const shownEvent = requestedSportEventId === undefined
       ? revealed.at(-1)
       : revealed.find((event) => event.id === requestedSportEventId);
@@ -1237,10 +1240,10 @@ export class ContestService {
       };
     });
 
-    // The board shows only the events revealed now: the next to start reveals another.
-    const nextReveal = events
-      .filter((event) => !revealed.includes(event))
-      .reduce<Date | null>((soonest, event) => (soonest === null || event.startDate < soonest ? event.startDate : soonest), null);
+    // The board shows only the events revealed now: the next window to lock reveals another (#3706).
+    const nextReveal = reveals
+      .flatMap(({ reveal }) => (reveal.revealsAt === null ? [] : [reveal.revealsAt]))
+      .reduce<Date | null>((soonest, revealsAt) => (soonest === null || revealsAt < soonest ? revealsAt : soonest), null);
     const leaderboard: ContestLeaderboardModel = {
       contestId,
       sportEventId: shownEvent.id,

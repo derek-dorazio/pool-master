@@ -75,7 +75,9 @@ function gameId(event: SportDataEvent, roundNumber: number, matchNumber: number,
 }
 
 function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEvent {
-  const slotKeys = event.roundSlotKeys ?? (event.slotKey === undefined ? [] : [event.slotKey]);
+  // A slot that plays several rounds (a tennis draw's) is named once for each of them.
+  const { slotKey: eventSlotKey } = event;
+  const slotKeys = event.roundSlotKeys ?? (eventSlotKey === undefined ? [] : Array.from({ length: event.rounds }, () => eventSlotKey));
   if (slotKeys.length === 0) throw new Error(`${event.name} names no slot`);
   const field: HeadToHeadFieldTeam[] = event.field.map((entry) => ({
     externalId: entry.player,
@@ -93,7 +95,10 @@ function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEven
     const slotKey = slotKeys.at(match.roundNumber - 1);
     if (slotKey === undefined) throw new Error(`${event.name}: round ${String(match.roundNumber)} has no slot key`);
     const [one, two] = sides.get(matchKey(match.roundNumber, match.matchNumber)) ?? [null, null];
-    return { slotKey, games: gamesOf(event, match, one, two) };
+    // Where the slot plays several of the event's rounds, the match states which of them it is in (#3653).
+    const roundsOfSlot = slotKeys.filter((key) => key === slotKey).length;
+    const roundInPlace = slotKeys.slice(0, match.roundNumber).filter((key) => key === slotKey).length;
+    return { slotKey, ...(roundsOfSlot > 1 && { roundInPlace }), games: gamesOf(event, match, one, two) };
   });
   return {
     externalId: event.key,

@@ -153,10 +153,14 @@ export const UpdateSportEventRoundMatchRequestSchema = z.object({
   sides: bothSides(MatchSideTeamDtoSchema).optional().describe('Both sides\' teams; omitted keeps them, and a null team empties its side. Only until the event is released.'),
   isNeutralSite: z.boolean().optional(),
   scheduledDate: z.iso.datetime().nullable().optional().describe('Omitted keeps it; null clears it.'),
-  spread: z.number().min(-99.5).max(99.5).multipleOf(0.5).nullable().optional()
-    .describe('The points spread on side 1, in half points (-3.5: side 1 favoured by 3.5). Omitted keeps it; null clears it. Once the event is released, only while nobody has picked the game.'),
-}).describe('One match edit. Its time and site can change at any point; its sides only until the event is released; its spread until someone picks the game.');
+}).describe('One match edit. Its time and site can change at any point; its sides only until the event is released. Its spread has its own route (setMatchSpread).');
 export type UpdateSportEventRoundMatchRequest = z.infer<typeof UpdateSportEventRoundMatchRequestSchema>;
+
+const SetMatchSpreadRequestSchema = z.object({
+  spread: z.number().min(-99.5).max(99.5).multipleOf(0.5).nullable()
+    .describe('The points spread on side 1, in half points (-3.5: side 1 favoured by 3.5), or null to clear it. Once the event is released it can change only while nobody has picked the game, and never be cleared.'),
+}).describe('A game\'s spread (#720, #3673), the same on every event and in every league. No feed of ours sends one, so it is a plain entry: no override and no note.');
+export type SetMatchSpreadRequest = z.infer<typeof SetMatchSpreadRequestSchema>;
 
 const MatchSideResultRequestSchema = z.object({
   sideNumber: sideNumber.describe('The side: 1 or 2.'),
@@ -250,6 +254,7 @@ registerSchema('LoadSportEventBracketRequest', LoadSportEventBracketRequestSchem
 registerSchema('UpdateSportEventRoundMatchRequest', UpdateSportEventRoundMatchRequestSchema);
 registerSchema('RecordSportEventRoundMatchResultRequest', RecordSportEventRoundMatchResultRequestSchema);
 registerSchema('SaveGameSideLineRequest', SaveGameSideLineRequestSchema);
+registerSchema('SetMatchSpreadRequest', SetMatchSpreadRequestSchema);
 registerSchema('EnterGameKickoffRequest', EnterGameKickoffRequestSchema);
 registerSchema('EnterGameStatusRequest', EnterGameStatusRequestSchema);
 registerSchema('EnterGameStatusResponse', EnterGameStatusResponseSchema);

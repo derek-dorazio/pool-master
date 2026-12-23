@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { getSeasonSlotBracketSeats, listEventParticipants, listEvents, type Client } from '@poolmaster/contract/sdk';
-import { documentSetOf, headToHeadDocuments, sendDocumentSet, SendOutcome, type DocumentSet, type EventSeats, type HeadToHeadEvent, type HeadToHeadGame } from '@poolmaster/test-data-documents';
+import { headToHeadDocuments, sendDocumentSet, SendOutcome, type DocumentSet, type EventSeats, type HeadToHeadEvent, type HeadToHeadGame } from '@poolmaster/test-data-documents';
 import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getFunctionalRunId } from './setup';
-import { deleteRunParticipants } from './season-seats';
 import { unmappedRoundSlotsFor } from '../support/sync-slots';
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { insertTestSportLeague } from '../support/test-sport-league';
+import { deleteTestDataLeagues, testDataLeague, testDataSetOf } from '../support/test-data-league';
 
 // A seated postseason sent as test data documents (#3290): a game feed sends no seeds, so the set
 // states each team's seat and the sender keys them in through the root admin's seat routes once
@@ -21,23 +19,8 @@ const TEAMS = ['Owls', 'Hawks', 'Crows', 'Doves'] as const;
 /** The semifinal's seats as a migration gives them: 1 v 4 in match 1, 2 v 3 in match 2, the better seed starting on side 1. */
 const SEMIFINAL_SEATS = [[1, 1, 1], [4, 1, 2], [2, 2, 1], [3, 2, 2]] as const;
 
-const sportLeagueIds: string[] = [];
-const providerLeagueCodes: string[] = [];
-
 afterEach(async () => {
-  const database = getFunctionalPrisma();
-  const leagueIds = sportLeagueIds.splice(0);
-  const ofLeagues = { sportEvent: { sportLeagueId: { in: leagueIds } } };
-  await database.sportEventRoundMatch.deleteMany({ where: ofLeagues });
-  await database.sportEventRound.deleteMany({ where: ofLeagues });
-  await database.sportEventParticipant.deleteMany({ where: ofLeagues });
-  await database.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
-  const participants = await database.participant.findMany({ where: { sportLeagueId: { in: leagueIds } }, select: { id: true } });
-  await deleteRunParticipants(database, participants.map((participant) => participant.id), { unfieldedOnly: false });
-  await deleteTestSportLeagues(database, leagueIds);
-  const codes = providerLeagueCodes.splice(0);
-  await database.providerDocument.deleteMany({ where: { providerLeague: { code: { in: codes } } } });
-  await database.providerLeague.deleteMany({ where: { code: { in: codes } } });
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await cleanupFunctionalData();
 });
 
@@ -61,17 +44,13 @@ const dayOf = (instant: number) => new Date(instant).toISOString().slice(0, 10);
  */
 async function seatedPlayoffAndItsSet(seriesGames: number, { seatedTeams = TEAMS.length }: { seatedTeams?: number } = {}): Promise<{ sportLeagueId: string; set: DocumentSet; firstStartAfterMs: number; now: () => Date }> {
   const database = getFunctionalPrisma();
-  const league = await insertTestSportLeague(database, { sport: Sport.BASKETBALL, name: `Seated Test Data ${RUN} L${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
-  sportLeagueIds.push(league.id);
-  const { urlSegment, currentSeasonId } = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { urlSegment: true, currentSeasonId: true } });
+  const league = await testDataLeague(database, { sport: Sport.BASKETBALL, name: `Seated Test Data ${RUN} L${randomUUID().slice(0, 8)}` });
   const [semifinalKey, finalKey] = await unmappedRoundSlotsFor(database, {
-    sportLeagueId: league.id,
-    seasonIds: [currentSeasonId ?? ''],
+    sportLeagueId: league.sportLeagueId,
+    seasonIds: [league.seasonId],
     competitionCode: `PLAYOFFS_${randomUUID().slice(0, 8).toUpperCase()}`,
     rounds: [{ slotKind: 'SEMIFINAL', seriesGames, seats: SEMIFINAL_SEATS }, { slotKind: 'FINAL', seriesGames }],
   });
-  const code = `test-${RUN}-${randomUUID().slice(0, 8)}`;
-  providerLeagueCodes.push(code);
 
   const at = Date.now();
   const thisSeason = Date.parse(`${dayOf(at + 3 * DAY)}T00:00:00.000Z`);
@@ -95,8 +74,8 @@ async function seatedPlayoffAndItsSet(seriesGames: number, { seatedTeams = TEAMS
     ],
   };
   const written = headToHeadDocuments({
-    source: { providerCode: 'TEST_DATA', providerLeagueCode: code },
-    providerSeasonId: `season-${code}`,
+    source: league.source,
+    providerSeasonId: league.providerSeasonId,
     gameMinutes: 150,
     teams: TEAMS.map((name, index) => ({ externalId: teamId(index), name: `${name} ${RUN}` })),
     events: [event],
@@ -107,18 +86,7 @@ async function seatedPlayoffAndItsSet(seriesGames: number, { seatedTeams = TEAMS
     seedGroupNames: [],
     playInLinks: [],
   }];
-  const files = written.map((each, index) => ({ file: `${String(index + 1)}.json`, ...each }));
-  const set = documentSetOf(
-    {
-      provenance: 'Made up for this test.',
-      sportLeagueUrlSegment: urlSegment,
-      providerLeague: { code, name: `Test data ${code}`, quietAfterMinutes: 240, typicalGameMinutes: 150, statCorrectionHours: 1 },
-      documents: files.map(({ file, dueAt }) => ({ file, ...(dueAt !== null && { dueAt }) })),
-    },
-    new Map(files.map(({ file, document }) => [file, document])),
-    seats,
-  );
-  return { sportLeagueId: league.id, set, firstStartAfterMs: thisSeason - at, now: () => new Date(at) };
+  return { sportLeagueId: league.sportLeagueId, set: testDataSetOf(league, written, { seats }), firstStartAfterMs: thisSeason - at, now: () => new Date(at) };
 }
 
 function expectKey(key: string | undefined): string {

@@ -18,6 +18,10 @@
       "types": "./src/writer/index.ts",
       "default": "./src/writer/index.ts"
     },
+    "./part-of-set": {
+      "types": "./src/part-of-set.ts",
+      "default": "./src/part-of-set.ts"
+    },
     "./read-set": {
       "types": "./src/read-set.ts",
       "default": "./src/read-set.ts"

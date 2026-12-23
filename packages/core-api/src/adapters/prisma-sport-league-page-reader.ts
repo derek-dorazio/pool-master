@@ -34,7 +34,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { BOX_SCORES_SYNC_RUNS_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
-import { kindMappingIdOf, kindSyncSelect, SELECTED_MAPPING_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
+import { eventKindSyncProvidersOf, kindMappingIdOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
@@ -58,6 +58,10 @@ const EVENT_SELECT = {
   // Its slots' timing: a draft's planned release is its next slot to start less the window
   // (#2049), and a test event is one on a test slot (#2004).
   slots: { select: { seasonSlot: { select: { startsAt: true, startsAtPrecision: true, status: true, isTestData: true } } } },
+  // Its league's syncs and whether our keys name it: whether a test slot's start is fed (#3706).
+  // Each count is a lateral subquery on the event, so every read of it joins (`NAMED_AT_OUR_KEYS_COUNT`).
+  sportLeagueSeason: { select: { sportLeagueId: true, sportLeague: { select: SYNC_PROVIDER_SELECT } } },
+  _count: NAMED_AT_OUR_KEYS_COUNT,
 } as const;
 
 export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
@@ -92,6 +96,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const events = await this.prisma.sportEvent.findMany({
       where: { sportLeagueSeason: { sportLeagueId } },
       select: EVENT_SELECT,
+      relationLoadStrategy: 'join',
       orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
     });
     const eventIds = events.map((event) => event.id);
@@ -275,13 +280,14 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     if (leagues.length === 0) return [];
     const events = await this.prisma.sportEvent.findMany({
       where: { status: SportEventStatus.DRAFT, sportLeagueSeason: { sportLeagueId: { in: leagues.map((league) => league.id) } } },
-      select: { ...EVENT_SELECT, sportLeagueSeason: { select: { sportLeagueId: true } } },
+      select: EVENT_SELECT,
+      relationLoadStrategy: 'join',
       orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
     });
     const names = await eventNamesOf(this.prisma, events);
     return leagues.map((league) => ({
       league: toPageLeague(league),
-      events: events.filter((event) => event.sportLeagueSeason.sportLeagueId === league.id).map(({ sportLeagueSeason: _season, ...event }) => toPageEvent(event, names)),
+      events: events.filter((event) => event.sportLeagueSeason.sportLeagueId === league.id).map((event) => toPageEvent(event, names)),
     }));
   }
 
@@ -444,6 +450,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const event = await this.prisma.sportEvent.findUnique({
       where: { id: sportEventId },
       select: { ...EVENT_SELECT, sportLeagueId: true },
+      relationLoadStrategy: 'join',
     });
     if (event === null) return null;
     const { sportLeagueId, ...eventRow } = event;
@@ -567,12 +574,14 @@ function syncProviderSwitchOf(provider: PageProviderLeagueRow['provider']): Spor
 type RunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof RUN_SELECT }>;
 type EventRow = Prisma.SportEventGetPayload<{ select: typeof EVENT_SELECT }>;
 
-function toPageEvent({ autoReleaseCheckedAt, autoReleaseOutcome, autoReleaseFailedChecks, slots, ...event }: EventRow, names: ReadonlyMap<string, EventName>): SportLeaguePageEvent {
+function toPageEvent({ autoReleaseCheckedAt, autoReleaseOutcome, autoReleaseFailedChecks, slots, sportLeagueSeason, _count, ...event }: EventRow, names: ReadonlyMap<string, EventName>): SportLeaguePageEvent {
+  const isTestData = slots.some(({ seasonSlot }) => seasonSlot.isTestData);
   return {
     ...event,
     ...eventNameIn(names, event.id),
-    isTestData: slots.some(({ seasonSlot }) => seasonSlot.isTestData),
+    isTestData,
     slots: slots.map(({ seasonSlot }) => seasonSlot),
+    kindSyncProviders: eventKindSyncProvidersOf(sportLeagueSeason.sportLeague, isTestData, _count),
     // The check constraint sets the time and the outcome together.
     lastReleaseCheck: autoReleaseCheckedAt === null || autoReleaseOutcome === null
       ? null

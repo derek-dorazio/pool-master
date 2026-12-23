@@ -4,7 +4,7 @@
  */
 import { Prisma } from '@prisma/client';
 import type { PlayerSetPlacement, PlayerSetRow, PlayerTierSetRepository, SportEventSlotTierDefinition, ValuedSlot } from '@poolmaster/shared/db';
-import { SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { IN_FIELD_STATUS, TierSetKind } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient } from '../core/repository-client';
@@ -26,7 +26,7 @@ export class PrismaPlayerTierSetRepository implements PlayerTierSetRepository {
 
   async findActivePlayerRows(sportEventId: string): Promise<PlayerSetRow[]> {
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId, status: SportEventParticipantStatus.ACTIVE, teamSportEventParticipantId: { not: null } },
+      where: { sportEventId, status: IN_FIELD_STATUS, teamSportEventParticipantId: { not: null } },
       select: { id: true, participantId: true, teamSportEventParticipantId: true },
     });
     return rows.flatMap((row) => (row.teamSportEventParticipantId === null

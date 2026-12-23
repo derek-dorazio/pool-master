@@ -58,6 +58,8 @@ export async function seatEvent(client: Client, options: {
   const participantOf = await participantsOf(client, options.testDataProviderId, slots);
   const { conferences } = await must(listSportLeagueConferences({ client, path: { sportLeagueId: options.sportLeagueId } }), `Read the conferences of ${name}`);
   const conferenceIdOf = new Map(conferences.map((conference) => [conference.code, conference.id]));
+  // A seat a play-in link fills takes that match's winner, never a team of its own (the NBA's and MLS's 8 place).
+  const linkFilled = new Set(slots.flatMap((slot) => slot.playInLinks.flatMap((link) => (link.toSeatId === null ? [] : [link.toSeatId]))));
   const wanted = new Map<string, string>();
   for (const entry of options.seats.seats) {
     const participantId = participantOf.get(entry.teamExternalId);
@@ -79,7 +81,7 @@ export async function seatEvent(client: Client, options: {
     const fits = slots.flatMap((slot) => slot.seats.filter((seat) => {
       const group = slot.groups.find((each) => each.id === seat.seedGroupId);
       const inGroup = entry.seedGroupCode === null ? [null, conferenceId].includes(group?.conferenceId ?? null) : group?.code === entry.seedGroupCode;
-      return seat.seed === entry.seed && inGroup;
+      return seat.seed === entry.seed && inGroup && !linkFilled.has(seat.id);
     }));
     wanted.set(onlyOne(fits, `${name}: ${entry.teamExternalId}'s seed ${String(entry.seed)}`).id, participantId);
   }

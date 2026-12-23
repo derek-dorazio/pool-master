@@ -35,7 +35,7 @@ const timed = (at: Date) => ({ at, precision: StartPrecision.DATE_TIME });
 
 function target(overrides: Partial<SeasonSlotStartTarget> = {}): SeasonSlotStartTarget {
   return {
-    seasonSlotId: SLOT_ID, sportLeagueId: 'league-pga', sportLeagueSeasonId: 'season-2027', isTestData: false, status: SeasonSlotStatus.SCHEDULED,
+    seasonSlotId: SLOT_ID, sportLeagueId: 'league-pga', sportLeagueSeasonId: 'season-2027', datedByHand: false, status: SeasonSlotStatus.SCHEDULED,
     start: dayOnly, end: { at: new Date('2027-04-11T00:00:00.000Z'), precision: StartPrecision.DATE }, sportEventId: EVENT_ID, hasPlacedGames: false, ...overrides,
   };
 }
@@ -148,7 +148,7 @@ describe('SeasonSlotStartService', () => {
 
   it('refuses by the one offer rule, writing nothing: a test slot, a slot with a Game placed, one under way, and one its feed timed, each with its own 409', async () => {
     const cases = [
-      [target({ isTestData: true }), 'SEASON_SLOT_START_TEST_SLOT'],
+      [target({ datedByHand: true }), 'SEASON_SLOT_START_TEST_SLOT'],
       [target({ hasPlacedGames: true }), 'SEASON_SLOT_START_GAMES_PLACED'],
       [target({ status: SeasonSlotStatus.IN_PROGRESS }), 'SEASON_SLOT_START_NOT_SCHEDULED'],
       [target({ start: timed(new Date('2027-04-08T11:00:00.000Z')) }), 'SEASON_SLOT_START_FED'],

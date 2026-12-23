@@ -15,6 +15,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
+import { eventKindSyncProvidersOf, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
 
 /**
@@ -129,8 +130,11 @@ export class PrismaEventPageRepository implements EventPageRepository {
             season: { select: { championshipYear: true } },
           },
         },
-        sportEvent: { select: { id: true, name: true, startDate: true, status: true } },
+        // Its league's syncs and whether our keys name it: whether a test slot's start is fed (#3706).
+        sportEvent: { select: { id: true, name: true, startDate: true, status: true, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } }, _count: NAMED_AT_OUR_KEYS_COUNT } },
       },
+      // Each count a lateral subquery on the event (`NAMED_AT_OUR_KEYS_COUNT`).
+      relationLoadStrategy: 'join',
       orderBy: { id: 'asc' },
     });
     const names = await eventNamesOf(this.prisma, rows.map((row) => row.sportEvent));
@@ -147,7 +151,7 @@ export class PrismaEventPageRepository implements EventPageRepository {
           championshipYear: seasonSlot.season.championshipYear,
           startDate: placed ? seasonSlot.startsAt : seasonSlot.windowStartsAt,
           endDate: placed ? seasonSlot.endsAt : seasonSlot.windowEndsAt,
-          hasStarted: hasSeasonSlotStarted(seasonSlot, row.sportEvent, now),
+          hasStarted: hasSeasonSlotStarted(seasonSlot, { ...row.sportEvent, kindSyncProviders: eventKindSyncProvidersOf(row.sportEvent.sportLeagueSeason.sportLeague, seasonSlot.isTestData, row.sportEvent._count) }, now),
         },
       };
     });

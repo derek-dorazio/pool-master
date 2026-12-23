@@ -972,6 +972,39 @@ describe('SportEventTierService — the field changing between assignments', () 
     expect(groups[1].participants.map((placement) => placement.participantId)).toEqual(['p-long']);
   });
 
+  it('refuses a hand move of a golfer out of the field to another tier with 409 FIELD_ROW_NOT_IN_FIELD, writing nothing, while a save that lists them where they already are goes through (#3708)', async () => {
+    const { store, event, service } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    const withdrawn = store.addToField(event.id, 'p-withdrawn', { oddsToWin: 2 });
+    const fav = store.addToField(event.id, 'p-fav', { oddsToWin: 5 });
+    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
+    const before = store.valuationRows.map((row) => ({ ...row }));
+
+    await expect(service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: withdrawn.id, tierKey: 'tier-2', tierOrderIndex: 0 }] }))
+      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
+    expect(store.valuationRows).toEqual(before);
+
+    await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [
+      { sportEventParticipantId: withdrawn.id, tierKey: 'tier-1', tierOrderIndex: 0 },
+      { sportEventParticipantId: fav.id, tierKey: 'tier-1', tierOrderIndex: 1 },
+    ] });
+    expect(expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === fav.id)).sportEventSlotTierId).toBe(store.tierRows[0].id);
+  });
+
+  it('counts only the golfers still in the field in a tier\'s size, though a golfer who withdrew keeps their place in the tier (#3708)', async () => {
+    const { store, event, service } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    const withdrawn = store.addToField(event.id, 'p-withdrawn', { oddsToWin: 2 });
+    store.addToField(event.id, 'p-fav', { oddsToWin: 5 });
+    store.addToField(event.id, 'p-long', { oddsToWin: 50 });
+    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 2 });
+
+    withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
+
+    expect((await service.tierSizes([event.id])).get(event.id)).toEqual([1, 1]);
+  });
+
   it('lists a tier\'s golfers by their order index, with any that have none last', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, [TWO_TIERS[0]]);

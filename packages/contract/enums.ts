@@ -1599,7 +1599,12 @@ export const ProviderSyncFindingKind = {
    * admin confirmed on a Season slot and no seat places (#2012, #2349): they are not synced until a
    * root admin confirms a slot's games. INFO, since a feed with no round marker lists every game of
    * its days (college football's other bowls); inclusion only. Only games inside the Season's span
-   * count. Subject: league, Provider and the provider's id for the Season.
+   * count. Subject: league, Provider and the provider's id for the Season; a root admin's
+   * confirmation of a slot's games (`season-slot-games-service`) settles only this one.
+   * Also raised as a WARNING on an event, with no provider value (#3653): the field sync's slate
+   * read a game in a Season slot that plays several of the event's rounds that states none of
+   * them (`roundInPlace`), so the game is left out. It resolves on the field sync whose games all
+   * state their round.
    */
   GAMES_UNPLACED: 'GAMES_UNPLACED',
   /**
@@ -1823,6 +1828,18 @@ export const ProviderSyncFindingKind = {
    */
   EVENT_ROUNDS_UNLISTED: 'EVENT_ROUNDS_UNLISTED',
   /**
+   * A provider event whose feed states a round count our event cannot take (#3653): one across
+   * several head-to-head slots, a round in each, stating another count (not made: skip reason
+   * ROUND_COUNT_MISMATCH), or one already made whose feed now states fewer rounds than it holds
+   * not called off (#3679), or a new count once it has started (every round is kept; more rounds
+   * before its start are added instead, with no finding). WARNING. Subject: league, Provider and
+   * the provider's event id, and our event where one was made; `reasonCount` is the count stated.
+   * It resolves on the events sync that finds the counts agreeing or the rounds added, or with a
+   * full run that no longer sends the event. A shortened event's lost round is called off by the
+   * feed naming it or by a root admin cancelling its Games, never picked from a count.
+   */
+  EVENT_ROUNDS_MISMATCH: 'EVENT_ROUNDS_MISMATCH',
+  /**
    * A Season slot a contest open or live covers is past its end with no Game in it (#2383): the
    * feed never filled it, so its contests cannot settle. WARNING, raised by the sync tick once per
    * overdue wait after the slot's end while it holds. Subject: league, Provider and the Season slot.
@@ -2036,6 +2053,17 @@ export const ProviderSyncFindingKind = {
    * once the feed no longer lists an event there, and otherwise a root admin waives it.
    */
   EVENT_LISTED_FOR_FINISHED_SLOT: 'EVENT_LISTED_FOR_FINISHED_SLOT',
+  /**
+   * A best-of series whose Games, as the feed states them, do not fit it (#3656): more decided games
+   * than it can have (more than its length, or a side past the wins it takes), in play or decided,
+   * or a decided series they leave with no winner. WARNING, about the feed (domain-model-conventions
+   * §17: a mismatch is raised, not bridged): nothing is written to the series, which keeps what it
+   * has. Subject: the league, the event and our series match (seriesMatch, with its length);
+   * reasonCount is its Games the feed gives a winner. Raised by the score sync where it counts the
+   * series (`seriesStandingOf`), and resolved only by a run that counts that match's Games and finds
+   * them fitting again; a root admin can also correct a Game through the side's line.
+   */
+  SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

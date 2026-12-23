@@ -141,6 +141,8 @@ describe('PrismaSportLeaguePageReader.readEventFacts', () => {
     const event = {
       id: 'e1', name: 'Opener', startDate: NOW, endDate: null, status: SportEventStatus.DRAFT, slots: [], releasedAt: null,
       autoReleaseCheckedAt: NOW, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, autoReleaseFailedChecks: [ReleaseCheckKey.TIERS_ASSIGNED],
+      // A league no provider syncs, and no id at a provider naming our keys.
+      sportLeagueSeason: { sportLeagueId: 'tour', sportLeague: { syncProviders: [] } }, _count: { providerMappings: 0, matches: 0 },
     };
     prisma.sportEvent.findMany.mockImplementation(async (args: { where: { status?: unknown } }) => (args.where.status === undefined
       ? [event, { ...event, id: 'e2', autoReleaseCheckedAt: null, autoReleaseOutcome: null, autoReleaseFailedChecks: [] }]

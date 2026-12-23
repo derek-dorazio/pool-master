@@ -2,7 +2,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, asWriteRoute } from '../helpers';
-import { recordStatements, statementCounts } from '../statement-log';
+import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -235,7 +235,7 @@ describe('Creating one event (#1253)', () => {
     // taken first so a root admin's lock write waits (#3080), the league's lock profile, the event's slots and Games, one update of its slot's lock, whose move writes its
     // follow-up job), and its statuses' reads; and, its slot's lock having moved, one read of its
     // slots so the answer carries the lock as a read gives it.
-    expect(statementCounts(statements)).toEqual([
+    expectCountsWithin(statementCounts(statements), [
       ['INSERT background_jobs', 1], ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
       ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_lock_profiles', 1], ['SELECT platform_tier_profile_ranges', 1],
       ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 1], ['SELECT providers', 1],
