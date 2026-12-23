@@ -55,7 +55,9 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
   }
 
   async findSeasonSlot(seasonSlotId: string): Promise<SeasonSlotStatusState | null> {
+    // One statement: the slot with the event that plays it and its Season's schedule state (#3505).
     const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
+      relationLoadStrategy: 'join',
       where: { id: seasonSlotId },
       select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, status: true, isTestData: true, eventSlot: { select: { sportEventId: true } }, season: { select: { scheduleState: true } } },
     });

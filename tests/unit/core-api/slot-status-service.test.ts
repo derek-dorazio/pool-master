@@ -40,7 +40,7 @@ function slotStore(slots: SlotStatusState[]) {
     findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
     findSeasonSlot: async (seasonSlotId) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
-      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId };
+      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId, seasonScheduleState: null };
       const lone = noEventPlays.get(seasonSlotId);
       return lone === undefined ? null : { ...lone };
     },
