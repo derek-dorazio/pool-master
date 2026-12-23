@@ -16,9 +16,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { strokePlayDocuments, type StrokePlayEvent } from '@poolmaster/test-data-documents';
+import { headToHeadDocuments, strokePlayDocuments, type StrokePlayEvent } from '@poolmaster/test-data-documents';
 import { ScoringFamily } from '@poolmaster/shared/domain';
 import { parseSportDataFile, type SportDataFile, type SportDataLeague } from './sport-data-file';
+import { headToHeadSeasonOf } from './to-documents-head-to-head';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -81,8 +82,9 @@ function writtenDocuments(whole: SportDataFile, league: SportDataLeague, source:
   switch (whole.scope.scoringFamily) {
     case ScoringFamily.STROKE_PLAY:
       return strokePlayDocuments({ source, providerSeasonId: String(whole.scope.season), events: strokePlayEvents(league) });
-    case ScoringFamily.FINISH_POSITION:
     case ScoringFamily.HEAD_TO_HEAD:
+      return headToHeadDocuments({ source, providerSeasonId: String(whole.scope.season), gameMinutes: wholeNumber('typical-game-minutes'), ...headToHeadSeasonOf(league, inWindow) });
+    case ScoringFamily.FINISH_POSITION:
       throw new Error(`No writer converts the ${whole.scope.scoringFamily} family yet`);
   }
 }

@@ -1,0 +1,164 @@
+/**
+ * The HEAD_TO_HEAD half of the one-time converter (#3290, `to-documents.ts`): a test data file's
+ * week slates and brackets as the head-to-head writer's description. The file states a later
+ * round's teams through its earlier results (each match's winner and where it moves on to, or, in
+ * a round whose winners are placed by seed, the seeds still in), so the converter places them
+ * once, here; the committed documents then state every game's teams, as a game feed does. Deleted
+ * with the rest of this folder in #3290's deletion PR.
+ */
+import type { HeadToHeadBoxScoreLine, HeadToHeadEvent, HeadToHeadFieldTeam, HeadToHeadGame, HeadToHeadMatch, HeadToHeadRosterPlayer, HeadToHeadTeam } from '@poolmaster/test-data-documents';
+import type { SportStat } from '@poolmaster/shared/domain';
+import type { SportDataEvent, SportDataLeague, SportDataMatch } from './sport-data-file';
+
+type Side = 1 | 2;
+type Sides = Map<string, [string | null, string | null]>;
+const matchKey = (roundNumber: number, matchNumber: number) => `${String(roundNumber)}/${String(matchNumber)}`;
+
+/** The league's teams, its roster and the events of the window, as the head-to-head writer takes them. */
+export function headToHeadSeasonOf(league: SportDataLeague, inWindow: (day: string) => boolean): {
+  teams: HeadToHeadTeam[]; events: HeadToHeadEvent[]; roster: HeadToHeadRosterPlayer[]; boxScores: HeadToHeadBoxScoreLine[];
+} {
+  const events = league.events.filter((event) => inWindow(event.startDate));
+  const roster = (league.rosterPlayers ?? []).map((player) => ({ externalId: player.key, name: player.name, teamExternalId: player.team, positionCode: player.position ?? null }));
+  const playerName = new Map(roster.map((player) => [player.externalId, player]));
+  return {
+    teams: league.players.map((team) => ({ externalId: team.key, name: team.name, nationality: team.countryCode, ...(team.conference !== undefined && { conferenceCode: team.conference }) })),
+    events: events.map((event) => eventOf(league, event)),
+    roster,
+    boxScores: events.flatMap((event) => (event.boxScores ?? []).flatMap((box) => box.lines.map((line) => ({
+      gameExternalId: gameId(event, box.roundNumber, box.matchNumber, box.gameNumber),
+      playerExternalId: line.player,
+      playerName: playerName.get(line.player)?.name ?? null,
+      teamExternalId: playerName.get(line.player)?.teamExternalId ?? null,
+      stats: Object.entries(line.stats).map(([stat, value]) => ({ stat: stat as SportStat, value })),
+    })))),
+  };
+}
+
+/** The provider's id the documents give a game: made once here, opaque to the API. */
+function gameId(event: SportDataEvent, roundNumber: number, matchNumber: number, gameNumber: number): string {
+  return `${event.key}-r${String(roundNumber)}-m${String(matchNumber)}-g${String(gameNumber)}`;
+}
+
+function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEvent {
+  const slotKeys = event.roundSlotKeys ?? (event.slotKey === undefined ? [] : [event.slotKey]);
+  if (slotKeys.length === 0) throw new Error(`${event.name} names no slot`);
+  const field: HeadToHeadFieldTeam[] = event.field.map((entry, index) => ({
+    externalId: entry.player,
+    ...(entry.ranking !== undefined && { ranking: entry.ranking }),
+    ...(entry.seed !== null && { seed: entry.seed ?? index + 1 }),
+    ...(entry.oddsToWin !== undefined && { oddsToWin: entry.oddsToWin }),
+  }));
+  const series = (event.matches ?? []).some((match) => (match.games ?? []).length > 0);
+  const withoutGames = (event.matches ?? []).filter((match) => series && (match.games ?? []).length === 0 && match.result !== undefined);
+  if (withoutGames.length > 0) {
+    // A series' result is the count of its games' winners: a game feed states every game, so a series the file gives only a result for cannot be written.
+    throw new Error(`${event.name}: ${String(withoutGames.length)} series give a result and no games (${withoutGames.map((match) => matchKey(match.roundNumber, match.matchNumber)).join(', ')}): add their games to the file first`);
+  }
+  const sides = placedSides(league, event, field);
+  const matches = (event.matches ?? []).filter((match) => match.cancelled !== true).map((match): HeadToHeadMatch => {
+    const slotKey = slotKeys.at(match.roundNumber - 1);
+    if (slotKey === undefined) throw new Error(`${event.name}: round ${String(match.roundNumber)} has no slot key`);
+    const [one, two] = sides.get(matchKey(match.roundNumber, match.matchNumber)) ?? [null, null];
+    return { slotKey, games: gamesOf(event, match, one, two) };
+  });
+  return {
+    externalId: event.key,
+    name: event.name,
+    slotKeys,
+    startDay: event.startDate,
+    endDay: event.endDate,
+    ...(event.venue !== null && { venue: event.venue }),
+    ...(event.location !== null && { location: event.location }),
+    field,
+    matches,
+  };
+}
+
+/** Each game of the match with its teams: home is the side the file puts at home, side 2 at a neutral site. */
+function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | null, two: string | null): HeadToHeadGame[] {
+  const teamOn = (side: number) => (side === 1 ? one : two);
+  const homeSideOf = (sides: readonly { sideNumber: number; homeAway: string }[]) => sides.find((side) => side.homeAway === 'HOME')?.sideNumber ?? 2;
+  if (match.games !== undefined && match.games.length > 0) {
+    return match.games.map((game) => {
+      const home = homeSideOf(game.sides);
+      const score = (side: number) => game.sides.find((each) => each.sideNumber === side)?.score ?? 0;
+      return {
+        externalId: gameId(event, match.roundNumber, match.matchNumber, game.gameNumber),
+        gameNumber: game.gameNumber,
+        startsAt: new Date(game.scheduledAt).toISOString(),
+        homeTeam: teamOn(home),
+        awayTeam: teamOn(3 - home),
+        final: { homeScore: score(home), awayScore: score(3 - home) },
+      };
+    });
+  }
+  if (match.scheduledAt === undefined) throw new Error(`${event.name}: match ${matchKey(match.roundNumber, match.matchNumber)} has no start`);
+  const home = homeSideOf(match.sides);
+  const result = match.result;
+  const score = (side: number) => result?.sides.find((each) => each.sideNumber === side)?.score ?? null;
+  const homeScore = score(home);
+  const awayScore = score(3 - home);
+  return [{
+    externalId: gameId(event, match.roundNumber, match.matchNumber, 1),
+    gameNumber: 1,
+    startsAt: new Date(match.scheduledAt).toISOString(),
+    homeTeam: teamOn(home),
+    awayTeam: teamOn(3 - home),
+    ...(homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore) } }),
+  }];
+}
+
+/** The file gives each side's score at the end of each period but the last; a feed states each period's own points. */
+function periodsOf(match: SportDataMatch, home: number, homeScore: number, awayScore: number) {
+  if (match.periodScores === undefined || match.periodScores.length === 0) return {};
+  const at = (period: SportDataMatch['periodScores'] & object, index: number, side: number) => period.at(index)?.sides.find((each) => each.sideNumber === side)?.score ?? 0;
+  const ends = match.periodScores;
+  const totals = [...ends.map((_end, index) => ({ home: at(ends, index, home), away: at(ends, index, 3 - home) })), { home: homeScore, away: awayScore }];
+  return { periods: totals.map((total, index) => ({ home: total.home - (totals[index - 1]?.home ?? 0), away: total.away - (totals[index - 1]?.away ?? 0) })) };
+}
+
+/**
+ * Every match's two teams by side. A first-round side is the file's; a later one is the winner the
+ * file moves on to it, or, in a round whose winners are placed by seed (no match of it says where
+ * its winner goes), the seeds still in of the match's seed group, best against worst.
+ */
+function placedSides(league: SportDataLeague, event: SportDataEvent, field: readonly HeadToHeadFieldTeam[]): Sides {
+  const matches = [...(event.matches ?? [])].sort((a, b) => a.roundNumber - b.roundNumber || a.matchNumber - b.matchNumber);
+  const sides: Sides = new Map(matches.map((match) => [matchKey(match.roundNumber, match.matchNumber), [match.sides[0].player, match.sides[1].player]]));
+  const seedOf = new Map(field.map((team) => [team.externalId, team.seed ?? Number.MAX_SAFE_INTEGER]));
+  const conferenceOf = new Map(league.players.map((team) => [team.key, team.conference]));
+  const lastRound = Math.max(0, ...matches.map((match) => match.roundNumber));
+  const winnerOf = (match: SportDataMatch) => {
+    const side = match.result?.winnerSideNumber;
+    if (side === null || side === undefined) return null;
+    return sides.get(matchKey(match.roundNumber, match.matchNumber))?.[side - 1] ?? null;
+  };
+  for (let round = 1; round < lastRound; round += 1) {
+    const ofRound = matches.filter((match) => match.roundNumber === round);
+    const reseeded = ofRound.every((match) => match.advancesTo === null);
+    for (const match of ofRound) {
+      if (match.advancesTo === null) continue;
+      const winner = winnerOf(match);
+      const next = sides.get(matchKey(match.advancesTo.roundNumber, match.advancesTo.matchNumber));
+      if (winner !== null && next !== undefined) next[(match.advancesTo.sideNumber as Side) - 1] = winner;
+    }
+    if (!reseeded) continue;
+    const winners = ofRound.map(winnerOf).filter((team): team is string => team !== null);
+    for (const group of new Set(matches.filter((match) => match.roundNumber === round + 1).map((match) => match.seedGroup))) {
+      const nextMatches = matches.filter((match) => match.roundNumber === round + 1 && match.seedGroup === group);
+      const placed = new Set(nextMatches.flatMap((match) => sides.get(matchKey(match.roundNumber, match.matchNumber)) ?? []).filter((team) => team !== null));
+      const left = winners.filter((team) => (group === undefined || conferenceOf.get(team) === group) && !placed.has(team))
+        .sort((a, b) => (seedOf.get(a) ?? 0) - (seedOf.get(b) ?? 0));
+      for (const match of nextMatches) {
+        const pair = sides.get(matchKey(match.roundNumber, match.matchNumber));
+        if (pair === undefined) continue;
+        const homeIndex = match.sides.findIndex((side) => side.homeAway === 'HOME');
+        const better = homeIndex === -1 ? 1 : homeIndex;
+        if (pair[better] === null) pair[better] = left.shift() ?? null;
+        if (pair[1 - better] === null) pair[1 - better] = left.pop() ?? null;
+      }
+    }
+  }
+  return sides;
+}
