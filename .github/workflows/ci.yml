@@ -259,15 +259,16 @@ jobs:
         run: npm run typecheck:e2e
 
   # The required check (protect-main) and what the gated jobs need: green only when every lint
-  # pass and the typecheck job succeeded (#3674). It runs whenever they could have, so a failed,
-  # cancelled or wrongly skipped pass fails it instead of leaving the check missing; where a
-  # documentation-only change skips them, it is skipped as the single job was.
+  # pass and the typecheck job succeeded (#3674). `always()`, so it runs even when a pass failed
+  # or the run was cancelled, and fails then: a required check that is skipped counts as passing,
+  # which would let a red lint through. Where a documentation-only change skips the passes it is
+  # skipped as the single job was, and a failed all-contract-gates is its own required check.
   service-lint-typecheck:
     name: service-lint-typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [all-contract-gates, changes, service-lint, service-typecheck]
-    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+    if: ${{ always() && needs.all-contract-gates.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     steps:
       - name: service - every lint pass and the typecheck succeeded

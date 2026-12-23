@@ -30,10 +30,11 @@ describe('service lint and typecheck jobs (#3674)', () => {
     assert.deepEqual(runs(jobs['service-typecheck']), ['npm ci', 'npx prisma generate --schema=packages/core-api/prisma/schema.prisma', 'npm run build --workspace @poolmaster/shared', 'npm run typecheck:service', 'npm run typecheck:tests', 'npm run typecheck:e2e']);
   });
 
-  it('fails the required check unless every lint pass and the typecheck job succeeded, and runs it when one failed', () => {
+  it('fails the required check unless every lint pass and the typecheck job succeeded, and runs it when one failed or the run was cancelled', () => {
     const aggregate = jobs['service-lint-typecheck'];
     assert.ok(aggregate.needs.includes('service-lint') && aggregate.needs.includes('service-typecheck'));
-    assert.match(String(aggregate.if), /!cancelled\(\)/);
+    // always(), not !cancelled(): a required check skipped on a cancelled run would count as passing.
+    assert.match(String(aggregate.if), /^\$\{\{ always\(\) && /);
     assert.equal(aggregateWith('success', 'success'), 0);
     for (const [lint, typecheck] of [['failure', 'success'], ['success', 'failure'], ['cancelled', 'success'], ['success', 'skipped'], ['skipped', 'skipped']]) {
       assert.notEqual(aggregateWith(lint, typecheck), 0, `lint ${lint} and typecheck ${typecheck} passed the check`);
