@@ -74,6 +74,12 @@ describe('field row mappers', () => {
     });
   });
 
+  it('says a field row is in the field while it is ACTIVE and out once withdrawn, eliminated or disqualified, with the answer the pick room gives (#3708)', () => {
+    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true }).inField;
+
+    expect((['ACTIVE', 'WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED'] as const).map(inField)).toEqual([true, false, false, false]);
+  });
+
   it('nests a scored row\'s valuation with the overrides holding its tier and price by hand, its standing with golf detail and its current round read off its rounds, each round from its FIELD Game side', () => {
     const view: SportEventParticipantView = {
       entry: { ...entry, status: 'WITHDRAWN', ranking: 1, oddsToWin: 450, seedNumber: 3 },

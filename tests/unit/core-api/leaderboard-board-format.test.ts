@@ -92,6 +92,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   41: 'bd656d1395afaf65270de2aa8871b4bd36f916eba41adf24ba3a514aca44c972',
   42: '2e0468babbfb962cc1dcbe5261509e8abfeb57013656106f1424d9a01edf345a',
   43: 'ccef20d9cfa34661c699aa08f02ba2107bec5e662252c93a5fbdec5bd684db1c',
+  // #3708: a field row says whether it is still in the field (inField).
+  44: 'f4d18c9d429cde7df6417be1ed861b13e61a695c70caa0d29769f62b22159227',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];
