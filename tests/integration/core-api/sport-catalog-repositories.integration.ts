@@ -5,11 +5,14 @@ import {
   createTestUser,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdminSlotStatuses, integrationTiers, asJobUnit } from '../helpers';
+  teardownIntegrationTests, integrationAdminSlotStatuses, integrationTiers, asJobUnit, integrationAdapters } from '../helpers';
+import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -1484,5 +1487,66 @@ describe('SportEvent core repositories', () => {
       [pgaEvent.id, 'PGA Member', true],
     ]);
     await expect(new PrismaSportEventParticipantRepository(getPrisma()).findFieldsForEvents([])).resolves.toEqual([]);
+  });
+});
+
+describe('A sport league\'s lock profile: its unfinished events\' locks and the save that queues their refresh (#3080)', () => {
+  const madeProfileIds: string[] = [];
+  afterAll(async () => {
+    await cleanupTestData();
+    await getPrisma().platformLockProfile.deleteMany({ where: { id: { in: madeProfileIds } } });
+  });
+
+  it('[leaves-others] PrismaSportLeagueSeasonRepository.findUnfinishedEventLocks answers the league\'s draft, scheduled and under-way events, leaving out a completed and a cancelled one and every event of another league', async () => {
+    const sport = await golfSport();
+    const tag = randomUUID().slice(0, 8);
+    const league = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Unfinished ${tag}`, championshipYear: 2026 });
+    const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Other ${tag}`, championshipYear: 2026 });
+    const season = await inSeason(league.id, 2026);
+    const eventOf = async (name: string, status: SportEventStatus, edition = season) => {
+      const event = await createEvent(`${name} ${tag}`, edition);
+      await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status } });
+      return event;
+    };
+    const draft = await eventOf('draft', SportEventStatus.DRAFT);
+    const scheduled = await eventOf('scheduled', SportEventStatus.SCHEDULED);
+    const underWay = await eventOf('under way', SportEventStatus.IN_PROGRESS);
+    await eventOf('completed', SportEventStatus.COMPLETED);
+    await eventOf('cancelled', SportEventStatus.CANCELLED);
+    await eventOf('other league', SportEventStatus.SCHEDULED, await inSeason(other.id, 2026));
+
+    const found = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findUnfinishedEventLocks(league.id);
+
+    expect(found.map((event) => event.sportEventId).sort()).toEqual([draft.id, scheduled.id, underWay.id].sort());
+    expect(found[0]?.slots).toHaveLength(1);
+  });
+
+  it('[leaves-others] PrismaSportLeagueRepository.edit writes the new lock profile and the jobs given in one commit, and a save with no jobs inserts none, leaving another league\'s profile as it was', async () => {
+    const sport = await golfSport();
+    const tag = randomUUID().slice(0, 8);
+    const league = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Profile ${tag}`, championshipYear: 2026 });
+    const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Neighbour ${tag}`, championshipYear: 2026 });
+    const profileOf = async (id: string) => (await getPrisma().sportLeague.findUniqueOrThrow({ where: { id }, select: { platformLockProfileId: true } })).platformLockProfileId;
+    const otherBefore = await profileOf(other.id);
+    const profile = await getPrisma().platformLockProfile.create({
+      data: { code: `TEST_EDIT_${tag.toUpperCase()}`, description: 'A profile for this test.', leadMinutes: 30, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 },
+    });
+    madeProfileIds.push(profile.id);
+    const sportEventId = randomUUID();
+    const refreshes = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { path: ['sportEventId'], equals: sportEventId } } });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationAdapters(getAppPrisma()).backgroundJobs, currentStart: testCurrentJobStart });
+    const job = asTestLaidJob(() => queue.request(BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId }, { dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}` }));
+    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+
+    await sportLeagues.edit(league.id, { platformLockProfileId: profile.id }, { jobs: [job] });
+
+    expect(await profileOf(league.id)).toBe(profile.id);
+    await expect(refreshes()).resolves.toBe(1);
+
+    await sportLeagues.edit(league.id, { platformLockProfileId: otherBefore });
+
+    expect(await profileOf(league.id)).toBe(otherBefore);
+    await expect(refreshes()).resolves.toBe(1);
+    expect(await profileOf(other.id)).toBe(otherBefore);
   });
 });

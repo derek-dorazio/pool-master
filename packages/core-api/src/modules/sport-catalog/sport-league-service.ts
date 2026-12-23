@@ -429,6 +429,11 @@ export class SportLeagueService {
   /**
    * A new lock profile's change (#3080): null when the save names none, or the one the league
    * already names. 404 PLATFORM_LOCK_PROFILE_NOT_FOUND for one that does not exist.
+   *
+   * The league's current profile is read without a lock. Accepted: two root admins saving one
+   * league's profile at the same moment, the second setting it back, can read the first's "from"
+   * before it commits and queue nothing, leaving locks on the replaced profile until the next
+   * refresh of each event. Taking the league row first, only when the profile changes, would close it.
    */
   private async lockProfileChangeOf(sportLeague: SportLeague, platformLockProfileId: string | undefined): Promise<{ consequence: LockProfileChangeConsequence; followUps: JobsForWrite } | null> {
     if (platformLockProfileId === undefined || platformLockProfileId === sportLeague.platformLockProfileId) return null;
