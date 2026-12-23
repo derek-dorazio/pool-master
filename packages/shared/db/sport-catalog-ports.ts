@@ -12,6 +12,7 @@ import type {
   SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
+  PlatformLockProfile,
   LockTime,
   StartPrecision,
   StartWithPrecision,
@@ -95,12 +96,24 @@ export interface SportRepository {
   findAll(): Promise<SportConfig[]>;
 }
 
+/** A lock profile as the root admin's list shows it, with how many sport leagues name it (#3080). */
+export interface PlatformLockProfileSummary extends PlatformLockProfile {
+  sportLeagueCount: number;
+}
+
+export interface PlatformLockProfileRepository {
+  /** Every lock profile, by code, each with its sport league count. Two reads, however many. */
+  findAll(): Promise<PlatformLockProfileSummary[]>;
+  /** The lock profile with this id, or null when none has it. */
+  findById(id: string): Promise<PlatformLockProfile | null>;
+}
+
 export interface SportLeagueFilters {
   sportId?: string;
 }
 
 /** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
-export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'platformLockProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -162,8 +175,12 @@ export interface SportLeagueRepository {
    * provider league another task added paces its league like one a migration added.
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
-  /** Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023). */
-  edit(id: string, details: SportLeagueEdit): Promise<SportLeague>;
+  /**
+   * Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023).
+   * `jobs`, when given, are written in the same transaction, such as a new lock profile's lock
+   * refreshes (#3080): an edit that fails queues nothing.
+   */
+  edit(id: string, details: SportLeagueEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportLeague>;
   /**
    * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
    * switch, not a lifecycle: nothing else moves it and nothing follows a move
@@ -1646,6 +1663,11 @@ export interface SportLeagueSeasonRepository {
    * fixed number of reads however many events (#3117).
    */
   findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
+  /**
+   * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
+   * change of its lock profile can move a lock of. One read.
+   */
+  findUnfinishedEventLocks(sportLeagueId: string): Promise<EventLocks[]>;
   /**
    * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
    * that has passed is never rewritten, whoever asks, with the follow-up jobs of the move

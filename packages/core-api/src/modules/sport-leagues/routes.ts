@@ -180,11 +180,12 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
         + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). '
-        + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). Root admin only.',
+        + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). '
+        + '404 PLATFORM_LOCK_PROFILE_NOT_FOUND when platformLockProfileId names no lock profile. Another lock profile works out again, by job, the locks still ahead of the league\'s unfinished events, by the one lock rule; lockProfileChange answers how many events and hand-set locks that moves (#3080). Root admin only.',
       operationId: 'updateSportLeague',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('UpdateSportLeagueRequest'),
-      response: { 200: schemaRef('SportLeagueResponse'), ...errors(403, 404, 409, 422) },
+      response: { 200: schemaRef('UpdateSportLeagueResponse'), ...errors(403, 404, 409, 422) },
     },
     handler: handler.updateSportLeague,
   });

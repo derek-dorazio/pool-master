@@ -157,6 +157,8 @@ export interface SportLeague extends DomainEntity {
    * Null for a league whose players are never rated.
    */
   platformRatingProfileId: string | null;
+  /** The lock profile its lock times follow (#3077, #3080): every league names one. */
+  platformLockProfileId: string;
   /**
    * The tier profile its events' player tier sets are laid out by (#2030): a Clutch Card's stars,
    * in rating order. Null for a league that offers no contest picking players from a tier set.
