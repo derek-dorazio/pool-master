@@ -383,6 +383,34 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(await findingsOf(fromVendor.sportLeagueId)).toEqual({ [`SLOT_VALUE_UNMAPPED ${vendorTest}`]: ProviderSyncFindingStatus.OPEN });
   });
 
+  it('raise no SLOT_OUTSIDE_SEASON finding for a test slot dated past the end of the Season, whose dates are its test event\'s and not bound to the Season, while the same dates on a synced slot raise one (#3290)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const [synced] = await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('late-open'), seasonIds: [league.sportLeagueSeasonId] });
+    const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: expectDefined(synced, 'the synced slot') }, select: { sportLeagueCompetitionSlotId: true } });
+    // Past the Season: its span holds a month from today (`seasonHolds`).
+    const [startsAt, endsAt] = [new Date(Date.now() + 40 * DAY), new Date(Date.now() + 43 * DAY)];
+    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Late test open', startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }, admin.headers);
+    expect(made.statusCode).toBe(201);
+    const testSlot = made.json<{ slot: { id: string } }>().slot.id;
+    const late = (externalId: string, code: string) => {
+      const documents = tournamentDocuments(providerLeague.code, externalId, code);
+      const [event] = documents.events.events;
+      const play = { ...expectDefined(event.providerSlots[0], 'the play'), startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
+      return { ...documents.events, events: [{ ...event, startDate: startsAt.toISOString(), end: { at: endsAt.toISOString(), precision: StartPrecision.DATE_TIME }, providerSlots: [play] }] };
+    };
+
+    await load(late(`late-${randomUUID().slice(0, 8)}`, testSlot), admin.headers);
+    const afterTest = await findingsOf(league.sportLeagueId);
+    await load(late(`late-open-${randomUUID().slice(0, 8)}`, 'late-open'), admin.headers);
+    const afterSynced = await findingsOf(league.sportLeagueId);
+
+    expect(Object.keys(afterTest).filter((key) => key.startsWith('SLOT_OUTSIDE_SEASON'))).toEqual([]);
+    expect(afterSynced['SLOT_OUTSIDE_SEASON late-open']).toBe(ProviderSyncFindingStatus.OPEN);
+  });
+
   it('make a root admin\'s round entry and venue edit on a test event loaded as documents overrides, as on any fed event, and refuse its whole-round write as fed by documents: each entry needs a note, the next load of the same document is held and warns, and Remove puts the document\'s value back (#3290)', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
@@ -829,7 +857,7 @@ describe('a provider and a provider league written after the app started (#3383)
     const admin = await createTestUser({ isRootAdmin: true });
     const rows = new PrismaProviderSettingsRepository(prisma);
     // Written by the repository alone, as another task's save reaches this one: only the database has the rows.
-    const provider = await rows.createIfMissing({ code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true });
+    const provider = await rows.createIfMissing({ code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, hasPlayerStats: true });
     providerIds.push(provider.id);
     const code = `late-${randomUUID().slice(0, 12)}`;
     const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });

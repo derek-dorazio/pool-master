@@ -1,0 +1,155 @@
+{
+  "provenance": "NCAA Men's Football, 2025: the whole season of american-football-2025-ncaa-bowls-test.json, converted to documents by to-documents.ts. The file states no odds, as no feed of ours sends them: a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-23\",\"gatheredBy\":\"The 2025-26 FBS bowl games as played, every one outside the College Football Playoff (35 games, December 13, 2025 to January 2, 2026), on the league's BOWLS slot as one event. Pairings, kickoffs, home and away sides, neutral sites, each quarter's score and final scores are from the ESPN college football scoreboard (postseason, FBS); each team's conference is the one ESPN names for it, and each ranking is the CFP ranking ESPN shows beside the team. Cross-checked against Wikipedia's 2025-26 NCAA football bowl games page: every final score agrees, and every kickoff agrees except three where Wikipedia gives the listed slot and ESPN the start it reports (68 Ventures Bowl 01:40Z, not 01:30Z; Pop-Tarts Bowl 20:40Z, not 20:30Z; Texas Bowl 02:20Z, not 02:15Z), and ESPN's is kept, as the feed would send it. Two games went to overtime (Rate Bowl, Alamo Bowl): the quarter scores are the first three quarters' as ESPN gives them, and the overtime points fall in the last period. No odds, no rosters and no box scores. Each team's league `ranking`, which this file's format requires and no document carries, is its CFP ranking for the 12 ranked teams and 26 onward in bowl order for the rest; only the field's rankings, the CFP's own, reach the documents. The bowls: Bucked Up LA Bowl; IS4S Salute to Veterans Bowl; StaffDNA Cure Bowl; 68 Ventures Bowl; Xbox Bowl; Myrtle Beach Bowl; Union Home Mortgage Gasparilla Bowl; Famous Idaho Potato Bowl; Bush's Boca Raton Bowl; New Orleans Bowl; Scooter's Coffee Frisco Bowl; Sheraton Hawaiʻi Bowl; GameAbove Sports Bowl; Rate Bowl; SERVPRO First Responder Bowl; Go Bowling Military Bowl; Bad Boy Mowers Pinstripe Bowl; Wasabi Fenway Bowl; Pop-Tarts Bowl; Snoop Dogg Arizona Bowl; Isleta New Mexico Bowl; TaxSlayer Gator Bowl; Kinder's Texas Bowl; JLab Birmingham Bowl; Radiance Technologies Independence Bowl; Liberty Mutual Music City Bowl; Valero Alamo Bowl; ReliaQuest Bowl; Tony the Tiger Sun Bowl; Cheez-It Citrus Bowl; SRS Distribution Las Vegas Bowl; Lockheed Martin Armed Forces Bowl; AutoZone Liberty Bowl; Duke's Mayo Bowl; Trust & Will Holiday Bowl.\",\"sources\":[{\"name\":\"ESPN college football scoreboard, 2025 postseason (FBS)\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=2025&seasontype=3&week=1&groups=80&limit=300\"},{\"name\":\"2025-26 NCAA football bowl games (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_NCAA_football_bowl_games\"}]}",
+  "sportLeagueUrlSegment": "ncaamf",
+  "providerLeague": {
+    "code": "test-ncaamf",
+    "name": "NCAA Men's Football test data",
+    "quietAfterMinutes": 110,
+    "typicalGameMinutes": 210,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2025-12-14T04:30:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2025-12-17T05:30:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2025-12-18T01:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2025-12-18T05:10:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2025-12-19T05:30:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2025-12-19T19:30:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-12-19T23:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2025-12-22T22:30:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2025-12-23T22:30:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2025-12-24T02:00:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2025-12-24T05:30:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2025-12-25T04:30:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2025-12-26T21:30:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2025-12-27T01:00:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2025-12-27T04:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2025-12-27T19:30:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2025-12-27T20:30:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2025-12-27T22:45:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2025-12-28T00:10:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2025-12-28T01:00:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2025-12-28T02:15:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2025-12-28T04:00:00.000Z"
+    },
+    {
+      "file": "25-scores.json",
+      "dueAt": "2025-12-28T05:50:00.000Z"
+    },
+    {
+      "file": "26-scores.json",
+      "dueAt": "2025-12-29T22:30:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2025-12-30T22:30:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2025-12-31T02:00:00.000Z"
+    },
+    {
+      "file": "29-scores.json",
+      "dueAt": "2025-12-31T05:30:00.000Z"
+    },
+    {
+      "file": "30-scores.json",
+      "dueAt": "2025-12-31T20:30:00.000Z"
+    },
+    {
+      "file": "31-scores.json",
+      "dueAt": "2025-12-31T22:30:00.000Z"
+    },
+    {
+      "file": "32-scores.json",
+      "dueAt": "2025-12-31T23:30:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "file": "34-scores.json",
+      "dueAt": "2026-01-02T21:30:00.000Z"
+    },
+    {
+      "file": "35-scores.json",
+      "dueAt": "2026-01-03T01:00:00.000Z"
+    },
+    {
+      "file": "36-scores.json",
+      "dueAt": "2026-01-03T04:30:00.000Z"
+    }
+  ]
+}
