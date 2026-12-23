@@ -173,7 +173,7 @@ export type { UnfinishedRankedContest, PollRankReader } from './poll-rank-ports'
 export type { ScopeLocks } from './scope-lock-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
 export type { BracketMatchHolder, BracketSeatRepository, ConferenceCode, ConferenceCodes, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
-export type { SeasonSlotStatusMoveWrite, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
+export type { SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from './slot-status-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
   ParticipantMatchQuery,
@@ -356,7 +356,7 @@ export type {
   ProviderSyncFindingMovedSubject,
   ProviderSyncFindingRepository,
 } from './provider-sync-finding-ports';
-export type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, UndatedGameView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
+export type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, UndatedGameView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { StartFindingGameView, StartFindingSubject, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from './upcoming-starts-ports';
 export type { RosteredPlayer, RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
 export type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';

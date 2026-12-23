@@ -1152,6 +1152,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
+- `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
+  `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
+  not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none
+  left to start (it has at least one, and none is SCHEDULED; `findSeasonsWithNoSlotToStart`). Its
+  all-slots cups wait on the statement. Slots no event plays are not counted, so one cannot hide it.
+  Stating the schedule complete resolves it in the same write (`writeScheduleState`, from the admin
+  or the feed); a later run resolves any whose Season no longer holds one. No action yet (#3504).
+- `SLOT_NOT_PLAYED` (#2644, WARNING): a real Season slot no event plays and no open or live contest
+  covers (those are `SLOT_HAS_NO_GAMES`), still SCHEDULED past its fed `endsAt`
+  (`findSlotsNoEventPlays`); an undated one is not raised (#3505). Nothing moves such a slot, since
+  its status follows an event's Matches, so every cup covering it would wait for good. A root admin
+  completes or cancels it from its Season (`setSeasonSlotStatus`); the move resolves it in its
+  transaction with `SLOT_NOT_SETTLED` (`resolveSlotFinishFindingsIn`), and a later run resolves it
+  once an event takes the slot. No action yet (#3504).
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from

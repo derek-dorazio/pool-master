@@ -15,14 +15,21 @@ import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { ContestSettlementService } from './contest-settlement-service';
 
-export const SettleSlotContestsJobPayloadSchema = z.object({
+const SettleSlotContestsFields = {
   /** The Season slot that finished (`SportLeagueSeasonCompetitionSlot`). */
   seasonSlotId: z.string().min(1),
-  /** The event the slot is played in, which the job's record is scoped to. */
-  sportEventId: z.string().min(1),
   /** When its contests settle: the moment the slot finished. */
   settleAt: z.iso.datetime(),
-});
+};
+
+/**
+ * A slot an event plays names the event, which the job's record is scoped to; a slot no event
+ * plays, finished by a root admin (#2644), names none. The one naming its event is tried first.
+ */
+export const SettleSlotContestsJobPayloadSchema = z.union([
+  z.object({ ...SettleSlotContestsFields, sportEventId: z.string().min(1) }),
+  z.object(SettleSlotContestsFields),
+]);
 export type SettleSlotContestsJobPayload = z.infer<typeof SettleSlotContestsJobPayloadSchema>;
 
 export const SettleContestJobPayloadSchema = z.object({
@@ -36,8 +43,9 @@ export type SettleContestJobPayload = z.infer<typeof SettleContestJobPayloadSche
  * The job for one slot that just finished. A finished slot never moves again, so one such job per
  * slot is all there is; its dedupe key keeps it one however often it is asked for.
  */
-function settleSlotContestsJob(jobs: JobRequests, payload: { seasonSlotId: string; sportEventId: string; settleAt: Date }): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { ...payload, settleAt: payload.settleAt.toISOString() }, {
+function settleSlotContestsJob(jobs: JobRequests, { sportEventId, ...payload }: { seasonSlotId: string; sportEventId: string | null; settleAt: Date }): BackgroundJobRequest {
+  const settleAt = payload.settleAt.toISOString();
+  return jobs.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, sportEventId === null ? { ...payload, settleAt } : { ...payload, sportEventId, settleAt }, {
     dedupeKey: `${BackgroundJobType.SETTLE_SLOT_CONTESTS}:${payload.seasonSlotId}`,
   });
 }

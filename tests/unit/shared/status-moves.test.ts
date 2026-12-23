@@ -154,7 +154,7 @@ describe('the event, slot, competition and Match status tables (#3160, E3)', () 
     expect(SEASON_SLOT_STATUS_MOVES[SeasonSlotStatus.COMPLETED]).toEqual([]);
     expect(SEASON_SLOT_STATUS_MOVES[SeasonSlotStatus.CANCELLED]).toEqual([]);
     for (const from of Object.values(SeasonSlotStatus)) {
-      for (const to of adminSlotStatusMoves(from)) expect(isDeclaredStatusMove(SEASON_SLOT_STATUS_MOVES, from, to)).toBe(true);
+      for (const to of adminSlotStatusMoves(from, { playedByEvent: true })) expect(isDeclaredStatusMove(SEASON_SLOT_STATUS_MOVES, from, to)).toBe(true);
     }
   });
 

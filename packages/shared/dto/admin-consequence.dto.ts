@@ -57,13 +57,13 @@ const SlotStatusMoveConsequenceDtoSchema = z.discriminatedUnion('toStatus', [
   SlotStartConsequenceDtoSchema,
   SlotCompleteConsequenceDtoSchema,
   SlotCancelConsequenceDtoSchema,
-]).describe('What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.');
+]).describe('What setting a slot to `toStatus` by hand does (setEventSlotStatus, or setSeasonSlotStatus for a slot no event plays), one shape per status a root admin may set.');
 export type SlotStatusMoveConsequenceDto = z.infer<typeof SlotStatusMoveConsequenceDtoSchema>;
 
 const SlotStatusMovesResponseSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
-  moves: z.array(SlotStatusMoveConsequenceDtoSchema).describe('One per status a root admin may set the slot to now, in the order of the slot\'s allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED.'),
-}).describe('The moves a root admin may make of one of an event\'s slots, each with what it will do.');
+  moves: z.array(SlotStatusMoveConsequenceDtoSchema).describe('One per status a root admin may set the slot to now; for an event\'s slot in the order of its allowedStatusMoves and naming the same statuses, for a slot no event plays COMPLETED and CANCELLED only. Empty once the slot is COMPLETED or CANCELLED.'),
+}).describe('The moves a root admin may make of a Season slot, each with what it will do.');
 export type SlotStatusMovesResponse = z.infer<typeof SlotStatusMovesResponseSchema>;
 
 const SetSlotStatusResponseSchema = z.object({

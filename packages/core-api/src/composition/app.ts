@@ -438,6 +438,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now,
     domainEvents,
     derivations: eventDerivations,
+    competitions: seasonCompetitionStatuses,
     logger: app.log,
   });
   // The one writer of players' composite Game scores (#2027): a box score write calls it in its
@@ -1151,6 +1152,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeaguePages, findings: adapters.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
     seasonScheduleStateService: seasonScheduleStates,
+    adminSlotStatusService: adminSlotStatuses,
     providerIdentityMappingService: providerIdentityMappings,
   });
   const profiles = createProfileServices(adapters, app.log);

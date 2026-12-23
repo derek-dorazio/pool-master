@@ -1,11 +1,13 @@
 import { AdminEntryReach } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, SeasonScheduleState, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, SeasonScheduleState, SeasonSlotStatus, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
   getAdminOverride,
   getSportLeagueSeasonScheduleState,
+  listSeasonSlotStatusMoves,
+  setSeasonSlotStatus,
   keepAdminOverride,
   listStandingAdminOverrides,
   listUpcomingStarts,
@@ -21,7 +23,7 @@ import { createMatchRow } from '../support/match-rows';
 import { syncLeagueTo } from '../support/league-sync';
 import { sportPlay } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
-import { dateSyncedSlot, deleteTestSportLeagues } from '../support/test-slots';
+import { dateSyncedSlot, deleteTestSportLeagues, testSlotIdIn } from '../support/test-slots';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../support/override-held-deletes';
@@ -218,5 +220,28 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     expect(stated).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: standing?.id, entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...offered.completeConsequence } });
     expect(standing).toMatchObject({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, where: { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: event.sportLeagueSeasonId } }, value: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, scheduleState: SeasonScheduleState.COMPLETE } });
     expect(after).toEqual({ scheduleState: null, adminOverrideId: null, completeConsequence: offered.completeConsequence });
+  });
+
+  it('completes a real Season slot no event plays from its Season, answering the consequence its moves offered, and refuses a member with 403 (#2644)', async () => {
+    const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
+    await promoteToRootAdmin(admin);
+    const member = await buildRegisteredUser({ displayName: 'Override Member' });
+    const { eventId } = await gameWithNoKickoff();
+    const prisma = getFunctionalPrisma();
+    const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
+    // A real slot of the Season the import made no event for.
+    const seasonSlotId = await testSlotIdIn(prisma, event.sportLeagueId, event.sportLeagueSeasonId, new Date('2027-01-02T18:00:00Z'), new Date('2027-01-02T22:00:00Z'), false);
+    const path = { sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, seasonSlotId };
+
+    const offered = (await listSeasonSlotStatusMoves({ client: admin.client, path })).data;
+    const forbidden = await setSeasonSlotStatus({ throwOnError: false, client: member.client, path, body: { toStatus: SeasonSlotStatus.COMPLETED } });
+    const set = (await setSeasonSlotStatus({ client: admin.client, path, body: { toStatus: SeasonSlotStatus.COMPLETED } })).data;
+    const after = (await listSeasonSlotStatusMoves({ client: admin.client, path })).data;
+
+    expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expect(offered.moves.map((move) => move.toStatus)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+    expect(set).toEqual({ seasonSlotId, consequence: offered.moves[0] });
+    expect(after.moves).toEqual([]);
+    await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { status: true } })).resolves.toEqual({ status: SeasonSlotStatus.COMPLETED });
   });
 });
