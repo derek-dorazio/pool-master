@@ -154,6 +154,7 @@ function overridePlaceLabel(where: SyncProviderChangeDto['overrides'][number]['w
       return `${where.sportLeagueSeason.name}, ${where.seasonSlot.name ?? enumLabel('SlotKind', where.seasonSlot.slotKind)}${where.seasonSlot.weekNumber === null ? '' : ` ${String(where.seasonSlot.weekNumber)}`}`;
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
     case AdminOverrideSubject.EVENT:

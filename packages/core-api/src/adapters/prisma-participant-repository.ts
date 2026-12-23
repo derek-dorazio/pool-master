@@ -206,6 +206,8 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       // The overrides of the participant's own facts removed first as a named step (#3285): their
       // key refuses the delete otherwise. Their findings go with them.
       await tx.adminOverride.deleteMany({ where: { participantId: id } });
+      // So are its box score stats' overrides (#3284): their key refuses the cascade to its stat rows.
+      await tx.adminOverride.deleteMany({ where: { playerStat: { player: { id } } } });
       await tx.participantProviderMapping.deleteMany({ where: { participantId: id } });
       await tx.participant.delete({ where: { id } });
       return 0;

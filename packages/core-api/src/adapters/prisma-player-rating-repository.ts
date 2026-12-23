@@ -13,6 +13,7 @@ import { backgroundJobsInsert } from './prisma-background-job-repository';
 import type { RowLocks } from './row-locks';
 import { calendarWeekOf } from './prisma-slot-provider-place';
 import type { RepositoryClient } from '../core/repository-client';
+import { STATED_STAT } from './prisma-stated-stats';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
@@ -106,9 +107,10 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         ],
       }),
       // One row per player and Game, whatever the number of stats: a player's rows share one side.
+      // Only stated stats: a player whose only row is emptied has no stat in the Game.
       this.prisma.sportEventRoundMatchGamePlayerStat.groupBy({
         by: ['sportEventRoundMatchGameId', 'participantId', 'sportEventRoundMatchSideId'],
-        where: { sportLeagueId, game: windowGame },
+        where: { sportLeagueId, game: windowGame, ...STATED_STAT },
         orderBy: [{ sportEventRoundMatchGameId: 'asc' }, { participantId: 'asc' }],
       }),
     ]);

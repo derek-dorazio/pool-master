@@ -38,6 +38,7 @@ function fieldRowOfOverride({ id, where }: StandingAdminOverride): string {
       return where.sportEventParticipantId;
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
       throw new Error(`Admin override ${id} is of a Game, read as a field row's.`);
     case AdminOverrideSubject.SEASON:
       throw new Error(`Admin override ${id} is of a Season, read as a field row's.`);
@@ -75,6 +76,7 @@ function gameOfOverride({ id, where }: AdminOverrideRecord): string {
   switch (where.subject) {
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.GAME_PLAYER_STAT:
       return where.gameId;
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
