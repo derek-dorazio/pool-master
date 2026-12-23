@@ -9,7 +9,7 @@ import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, ProviderCode, PeriodKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -100,6 +100,12 @@ const round: SportEventRoundView = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),
   progress: { status: RoundStatus.COMPLETED, resultCount: 4, completedAt: AT },
 };
+/** A sport's event coming up, its set-up opening a week before its first slot (#3458). */
+const UPCOMING: UpcomingSportEvent = {
+  id: 'upcoming-masters', name: 'The Masters', weekName: null, sportLeagueId: 'pga',
+  startsAt: new Date('2027-04-09T12:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, setupOpensAt: new Date('2027-04-02T12:00:00.000Z'),
+};
+
 const PLAYER_ROW: SportEventPlayerFieldRow = {
   sportEventParticipantId: 'sep-player', participantId: 'p-player', name: 'Pat Passer', status: SportEventParticipantStatus.ACTIVE,
   teamSportEventParticipantId: 'sep-team', teamName: 'Chiefs', positionCode: 'QB', tierNumber: 2,
@@ -200,7 +206,7 @@ function fakes() {
       setSeasonTeams: fn([{ participantId: 'p1', name: 'Aces', conferenceId: 'conf-1', divisionId: null }]),
     },
   };
-  const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
+  const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]), listUpcomingEvents: fn<UpcomingSportEvent[]>([UPCOMING]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
   const resettleJob: BackgroundJobRequest = { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload: {}, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' } };
@@ -265,6 +271,17 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
       [{ sportLeagueSeasonId: 'season-2026' }],
     ]);
     expect(services.sportEvents.listEventsForAdmin).not.toHaveBeenCalled();
+  });
+
+  it('adds a sport\'s events coming up but not yet open to its list (#3458), and none to a Season\'s', async () => {
+    const { eventOverviews, handlers } = fakes();
+
+    const sport = await callHandler(handlers.listEvents, stubRequest({ query: { sport: 'GOLF' }, authUser: member }));
+    const season = await callHandler(handlers.listEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026' } }));
+
+    expect(eventOverviews.listUpcomingEvents.mock.calls).toEqual([['GOLF']]);
+    expect(sport.body).toMatchObject({ upcoming: [{ id: UPCOMING.id, startsAt: '2027-04-09T12:00:00.000Z', startsAtPrecision: 'DATE_TIME', setupOpensAt: '2027-04-02T12:00:00.000Z' }] });
+    expect(season.body).toMatchObject({ upcoming: [] });
   });
 
   it.each([
