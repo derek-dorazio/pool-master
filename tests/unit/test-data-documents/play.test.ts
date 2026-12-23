@@ -5,12 +5,19 @@ import { readDocumentSet } from '@poolmaster/test-data-documents/read-set';
 const SETS = join(__dirname, '../../../packages/test-data-documents/sets');
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
+type DocumentSetRead = ReturnType<typeof readDocumentSet>;
 const nflPlayoffs = () => readDocumentSet(join(SETS, 'american-football-2026-nfl-playoffs', 'nfl'));
 
 /** Every start the set states for the game, in FIELD and SCORES documents alike. */
-function startsOf(set: ReturnType<typeof nflPlayoffs>, gameId: string): string[] {
+function startsOf(set: DocumentSetRead, gameId: string): string[] {
   return set.documents.flatMap(({ document }) => {
-    if (document.kind === 'FIELD') return (document.event.games ?? []).filter((match) => match.games.some((game) => game.providerGameId === gameId)).flatMap((match) => (match.scheduledAt ? [match.scheduledAt.at] : []));
+    // A match's first game starts at the match's start; a series states each later game's own.
+    if (document.kind === 'FIELD') {
+      return (document.event.games ?? []).flatMap((match) => match.games.filter((game) => game.providerGameId === gameId).flatMap((game) => {
+        const start = game.startsAt ?? (game.gameNumber === 1 ? match.scheduledAt : undefined);
+        return start ? [start.at] : [];
+      }));
+    }
     if (document.kind === 'SCORES' && document.scores.category === 'GAME') return document.scores.games.filter((game) => game.providerGameId === gameId).flatMap((game) => (game.scheduledAt ? [game.scheduledAt] : []));
     return [];
   });
@@ -33,6 +40,22 @@ describe('playedThrough restates a game\'s start as just past', () => {
     const committed = startsOf(nflPlayoffs(), laterGame);
     const played = playedThrough(nflPlayoffs(), { through: '2026-01-10T21:30:00.000Z', offset, startedAt });
     expect(startsOf(played, laterGame)).toEqual(committed);
+  });
+
+  it('moves the starts of a series\' games that start by the moment, Game 1 and the later games alike, in FIELD and SCORES documents, and leaves a later game of the series where the feed stated it', () => {
+    const nbaPlayoffs = readDocumentSet(join(SETS, 'basketball-2026-nba-playoffs', 'nba'));
+    const through = '2026-04-25T19:30:00.000Z'; // the first series' Game 3; its Game 4 is 2026-04-28
+    const played = playedThrough(nbaPlayoffs, { through, offset, startedAt });
+    const restated = new Date(startedAt.getTime() - offset.weeks * WEEK_MS).toISOString();
+    const fieldStartsOf = (set: DocumentSetRead, gameId: string) => startsOf({ ...set, documents: set.documents.filter(({ document }) => document.kind === 'FIELD') }, gameId);
+    for (const gameId of ['nba-playoffs-2026-r1-m1-g1', 'nba-playoffs-2026-r1-m1-g3']) {
+      expect(fieldStartsOf(played, gameId).length).toBeGreaterThan(0);
+      expect(startsOf(played, gameId).length).toBeGreaterThan(fieldStartsOf(played, gameId).length);
+      expect(new Set(startsOf(played, gameId))).toEqual(new Set([restated]));
+    }
+    const later = 'nba-playoffs-2026-r1-m1-g4';
+    expect(fieldStartsOf(nbaPlayoffs, later).length).toBeGreaterThan(0);
+    expect(startsOf(played, later)).toEqual(startsOf(nbaPlayoffs, later));
   });
 
   it('moves the start of a tournament that starts by the moment, its contests\' lock, in the EVENTS and FIELD documents, and leaves the next tournament\'s start alone', () => {

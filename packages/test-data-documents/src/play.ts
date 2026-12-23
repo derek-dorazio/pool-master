@@ -12,7 +12,7 @@ import { WEEK_MS, type WeekOffset } from './shift';
 /**
  * The set with every game and every slot that starts by `through` (one of the set's own instants)
  * restated to start at `startedAt` (a real instant, a moment ago): a game in each FIELD document that
- * places it and each SCORES document that scores it, a race's session in each SCORES document that
+ * places it (a series' later games by their own starts) and each SCORES document that scores it, a race's session in each SCORES document that
  * reports it, and a slot (a tournament's or a race's start,
  * which its contests lock by) in each EVENTS and FIELD document that states it. `offset` is the move
  * the set's first load chose (`loadedOffsetOf`), so the restated start lands at `startedAt` once the
@@ -51,7 +51,12 @@ function restatedDocument(document: TestDataDocument, started: (at: string) => b
         ...document.event,
         providerSlots: restatedSlots(document.event.providerSlots, started, restated),
         ...(games !== undefined && {
-          games: games.map((match) => (match.scheduledAt !== null && started(match.scheduledAt.at) ? { ...match, scheduledAt: { ...match.scheduledAt, at: restated } } : match)),
+          games: games.map((match) => ({
+            ...match,
+            ...(match.scheduledAt !== null && started(match.scheduledAt.at) && { scheduledAt: { ...match.scheduledAt, at: restated } }),
+            // A series states each game after its first with its own start.
+            games: match.games.map((game) => (game.startsAt !== undefined && started(game.startsAt.at) ? { ...game, startsAt: { ...game.startsAt, at: restated } } : game)),
+          })),
         }),
       },
     };
