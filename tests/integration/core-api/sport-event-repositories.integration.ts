@@ -35,6 +35,7 @@ import {
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { recordStatements, statementShape } from '../statement-log';
+import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
@@ -416,6 +417,33 @@ describe('SportEventRoundRepository — writes', () => {
 
     const [round] = await rounds.findBySportEvent(event.id);
     expect(round.scheduledDate).toEqual(new Date('2026-06-04T12:00:00.000Z'));
+  });
+});
+
+describe('SportEventRoundRepository.countCalledOffRounds (#3679)', () => {
+  it('counts, per event in one statement, the rounds whose every Game is called off: a round played, one with a Game still to play or none at all is not', async () => {
+    const { rounds, fieldGames } = repos();
+    const [golf, draw, untouched] = [await createEvent('Called Off Open'), await createEvent('Called Off Draw'), await createEvent('Called Off None')];
+    await createRoundRows(getPrisma(), rounds, golf, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: new Date(golf.startDate.getTime() + (roundNumber - 1) * 86_400_000) })));
+    await fieldGames.applyResults(golf.id, { standingsBefore: [], writtenAt: new Date(), standings: [], games: [
+      { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [] },
+      { roundNumber: 2, status: MatchStatus.CANCELLED, completedAt: null, sides: [] },
+    ] });
+    await createRoundRows(getPrisma(), rounds, draw, [{ roundNumber: 1, scheduledDate: draw.startDate }]);
+    const { id: drawRoundId } = await getPrisma().sportEventRound.findFirstOrThrow({ where: { sportEventId: draw.id }, select: { id: true } });
+    const { id: drawSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: draw.id }, select: { id: true } });
+    const first = await createMatchRow(getPrisma(), { sportEventId: draw.id, sportEventRoundId: drawRoundId, sportEventSlotId: drawSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
+    await createMatchRow(getPrisma(), { sportEventId: draw.id, sportEventRoundId: drawRoundId, sportEventSlotId: drawSlotId, matchNumber: 2, teams: [null, null], isNeutralSite: true });
+    // Set-up below the repositories: the status the score sync or the Game status entry writes.
+    await getPrisma().sportEventRoundMatch.update({ where: { id: first.id }, data: { status: MatchStatus.CANCELLED } });
+
+    const oneCancelled = await recordStatements(() => rounds.countCalledOffRounds([golf.id, draw.id, untouched.id]));
+    await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: draw.id }, data: { status: MatchStatus.CANCELLED } });
+    const bothCancelled = await rounds.countCalledOffRounds([golf.id, draw.id, untouched.id]);
+
+    expect(oneCancelled.result).toEqual(new Map([[golf.id, 1]]));
+    expect(oneCancelled.statements).toHaveLength(1);
+    expect(bothCancelled).toEqual(new Map([[golf.id, 1], [draw.id, 1]]));
   });
 });
 

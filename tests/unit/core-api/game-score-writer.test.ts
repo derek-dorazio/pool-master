@@ -769,6 +769,17 @@ describe('writeGameScores', () => {
       expect(recordResult).not.toHaveBeenCalled();
     });
 
+    it('puts no live status on a cancelled series, though the feed sends one of its games', async () => {
+      const matches = series();
+      matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
+      const { deps, applyStatuses, recordResult } = writer(matches);
+
+      await writeGameScores(deps, EVENT, [nth(1, game('t1', 'PHI', 'DAL', 101, 99, ProviderGameState.IN_PROGRESS))]);
+
+      expect(applyStatuses).toHaveBeenCalledWith([]);
+      expect(recordResult).not.toHaveBeenCalled();
+    });
+
     it('counts a level game settled by a shoot-out as the shoot-out winner\'s, so a best-of-three takes its result at two wins', async () => {
       const { deps, recordResult } = writer(series([3, 1]));
       const shootout = { ...nth(2, game('s2', 'BUF', 'KC', 1, 1)), homeShootoutScore: 3, awayShootoutScore: 5 };
@@ -778,12 +789,12 @@ describe('writeGameScores', () => {
       expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 2, awayScore: 0 }), FED);
     });
 
-    it('leaves alone a series whose feed has more decided games than the series is long, or whose two teams two matches share', async () => {
+    it('leaves alone a series whose feed has more decided games than the series is long, raising SERIES_GAMES_DO_NOT_FIT on its match, and one whose two teams two matches share', async () => {
       const matches = series([3, 3]);
       matches[2] = withHomeAway(matches[2], { homeSportEventParticipantId: 'sep-DAL', awaySportEventParticipantId: 'sep-PHI' });
       const { deps, recordResult, applyStatuses, logger } = writer(matches);
 
-      await writeGameScores(deps, EVENT, [
+      const result = await writeGameScores(deps, EVENT, [
         nth(1, game('s1', 'KC', 'BUF', 2, 0)),
         nth(2, game('s2', 'BUF', 'KC', 2, 0)),
         nth(3, game('s3', 'KC', 'BUF', 1, 0)),
@@ -793,24 +804,29 @@ describe('writeGameScores', () => {
 
       expect(recordResult).not.toHaveBeenCalled();
       expect(applyStatuses).toHaveBeenCalledWith([]);
-      expect(logger.warn).toHaveBeenCalledWith(
-        { action: 'liveScore.series.tooManyGames', data: { sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1, providerGameIds: 's1,s2,s3,s4', length: 3 } },
-        expect.any(String),
-      );
+      // Three decided Games and a fourth past the series' length.
+      expect(result.seriesFindings).toEqual([{ sportEventRoundMatchId: matches[0].id, decidedGames: 4 }]);
       expect(logger.warn).toHaveBeenCalledWith({ action: 'liveScore.game.ambiguous', data: { sportEventId: EVENT_ID, providerGameId: 't1' } }, expect.any(String));
     });
 
-    it('leaves alone a series in which a side has won more games than it takes, a game counted after the series was over', async () => {
-      const { deps, recordResult, logger } = writer(series());
-      const fiveNil = ['s1', 's2', 's3', 's4', 's5'].map((id, index) => nth(index + 1, game(id, 'KC', 'BUF', 3, 1)));
+    it('raises SERIES_GAMES_DO_NOT_FIT on the match of a decided series its games leave with no winner, or of a series they give a side more wins than it takes, and resolves it on a series its games fit (#3656)', async () => {
+      const decided = series();
+      decided[0] = withHomeAway(decided[0], { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+      const undone = writer(decided);
+      const tooMany = writer(series());
+      const fitting = writer(series());
 
-      await writeGameScores(deps, EVENT, fiveNil);
+      const undoneResult = await writeGameScores(undone.deps, EVENT, [nth(2, game('s2', 'BUF', 'KC', 3, 1)), nth(1, game('s1', 'KC', 'BUF', 1, 3))]);
+      const tooManyResult = await writeGameScores(tooMany.deps, EVENT, ['s1', 's2', 's3', 's4', 's5'].map((id, index) => nth(index + 1, game(id, 'KC', 'BUF', 3, 1))));
+      const fittingResult = await writeGameScores(fitting.deps, EVENT, [nth(1, game('s1', 'KC', 'BUF', 3, 1))]);
 
-      expect(recordResult).not.toHaveBeenCalled();
-      expect(logger.warn).toHaveBeenCalledWith(
-        { action: 'liveScore.series.tooManyGames', data: { sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1, providerGameIds: 's1,s2,s3,s4,s5', length: 7 } },
-        expect.any(String),
-      );
+      const matchId = decided[0].id;
+      // Its four Games, the first now the other side's: 3-1, no winner.
+      expect([undoneResult.seriesFindings, undoneResult.fitSeriesMatchIds]).toEqual([[{ sportEventRoundMatchId: matchId, decidedGames: 4 }], []]);
+      expect(undone.recordResult).not.toHaveBeenCalled();
+      expect([tooManyResult.seriesFindings, tooManyResult.fitSeriesMatchIds]).toEqual([[{ sportEventRoundMatchId: matchId, decidedGames: 5 }], []]);
+      expect(tooMany.recordResult).not.toHaveBeenCalled();
+      expect([fittingResult.seriesFindings, fittingResult.fitSeriesMatchIds]).toEqual([[], [matchId]]);
     });
 
     it('plays single games in a round whose slot is played in single games, and a series in the final\'s best-of-seven slot', async () => {

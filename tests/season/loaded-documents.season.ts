@@ -1,4 +1,3 @@
-import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * A league fed by loaded documents, with no vendor (test code, #3282): the LPGA Tour, which no
  * licensed feed serves, switched on and synced from a league of the provider that takes documents.
@@ -8,39 +7,22 @@ import { StartPrecision } from '@poolmaster/shared/domain';
  * every row, and must never be asked for anything. See `season.season.ts` for what the suite
  * proves and `README.md` for how a run is built.
  */
-import { PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import {
-  createProviderLeague,
   getContestLeaderboard,
   getSportLeagueSeasonScheduleState,
   listEvents,
-  listProviders,
-  listSportLeagues,
   listSportLeagueSyncs,
-  loadProviderDocument,
-  selectSyncProviders,
-  type LoadProviderDocumentData,
-  updateSportLeague,
-  writeSportLeagueProviderIdentityMappings,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSeasonSyncedFrom, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, type Member } from './journey';
+import { contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, type Member } from './journey';
+import { loadedGolfLeague, PAR, strokesOf } from './loaded-golf';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 
-type DocumentBody = LoadProviderDocumentData['body'];
-
-const HOUR_MS = 60 * 60 * 1000;
 const TIERED = 'golf-tiered-pick-6-all-count';
 const PROVIDER_LEAGUE_CODE = 'season-suite-tour';
 const TOURNAMENT_ID = 'season-suite-open';
-const GOLFER_COUNT = 30;
-const PAR = 72;
 const ROUNDS = [1, 2, 3, 4] as const;
-/** The field in finishing order: the first is ranked first and scores best in every round. */
-const GOLFERS = Array.from({ length: GOLFER_COUNT }, (_unused, index) => ({ externalId: `golfer-${String(index + 1)}`, firstName: 'Golfer', lastName: `Number ${String(index + 1)}`, ranking: index + 1 }));
-/** Each golfer's score in every round: four under par for the first, a stroke more for each after. */
-const strokesOf = (index: number) => PAR - 4 + index;
 
 let run: SeasonRun | undefined;
 
@@ -51,30 +33,7 @@ afterAll(async () => {
 test('a league with no licensed feed is set up, entered, played and settled from loaded documents through the API, and a document loaded twice changes nothing', async () => {
   run = await SeasonRun.start([], () => ({}));
   const admin = run.admin;
-  const load = async (document: DocumentBody, what: string) => {
-    const since = new Date();
-    await must(loadProviderDocument({ client: admin, body: document }), what);
-    await awaitJobsIdle(admin, since);
-  };
-
-  // The provider that takes documents is the one the API never calls and that names our own keys.
-  const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings.connection === null && settings.namesOurKeys);
-  if (!provider) throw new Error('The reference data has no provider that takes documents');
-  const { league: providerLeague } = await must(createProviderLeague({
-    client: admin, path: { providerId: provider.id },
-    body: { code: PROVIDER_LEAGUE_CODE, name: 'Season suite tour', sport: 'GOLF', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 1 },
-  }), 'Make the provider league');
-
-  // The league is off for want of a feed: the root admin switches it on and syncs it from the provider league.
-  const { sportLeagues } = await must(listSportLeagues({ client: admin }), 'List the sport leagues');
-  const lpga = sportLeagues.find((each) => each.urlSegment === 'lpga');
-  if (!lpga) throw new Error('No sport league at lpga');
-  await must(selectSyncProviders({ client: admin, path: { sportLeagueId: lpga.id }, body: { providerLeagueId: providerLeague.id } }), 'Sync the league from the provider league');
-  await must(updateSportLeague({ client: admin, path: { sportLeagueId: lpga.id }, body: { isActive: true } }), 'Switch the league on');
-  const { added } = await must(writeSportLeagueProviderIdentityMappings({ client: admin, path: { sportLeagueId: lpga.id } }), 'Write the identity mappings');
-  expect(added.slots).toBeGreaterThan(0);
-  const year = await championshipYearOfItsOwn(admin);
-  const league = await addSeasonSyncedFrom(run, 'lpga', { id: providerLeague.id, code: PROVIDER_LEAGUE_CODE }, year);
+  const { league, year, load, eventsDocument, fieldDocument, scoresDocument } = await loadedGolfLeague(run, PROVIDER_LEAGUE_CODE);
   const [slot] = league.slots;
   // The identity mapping names each slot by its own key.
   expect([slot.matchType, slot.providerValue]).toEqual(['PROVIDER_CODE', slot.key]);
@@ -82,22 +41,15 @@ test('a league with no licensed feed is set up, entered, played and settled from
   const { syncs } = await must(listSportLeagueSyncs({ client: run.admin, path: { sportLeagueId: league.id } }), 'Read the league\'s Syncs rows');
   expect(syncs.map((sync) => [sync.mode, sync.action])).toEqual(syncs.map(() => ['ON_LOAD', 'LOAD_DOCUMENT']));
 
-  const source = { providerCode: provider.code, providerLeagueCode: PROVIDER_LEAGUE_CODE } as const;
-  const tournamentAt = (start: Date) => {
-    const startDate = start.toISOString();
-    const endDate = new Date(start.getTime() + 2 * HOUR_MS).toISOString();
-    return { idKind: 'EVENT' as const, externalId: TOURNAMENT_ID, name: 'Season Suite Open', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: ROUNDS.length, providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: slot.key }, startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
-  };
+  const tournament = { externalId: TOURNAMENT_ID, name: 'Season Suite Open', slotKey: slot.key };
   const loadTournament = async (start: Date) => {
-    const tournament = tournamentAt(start);
-    // The league publishes its one tournament as the Season's whole schedule (#2644): the document
-    // states it, so the Season's cup needs no root admin to state it.
-    await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: String(year), events: [tournament], scheduleState: 'COMPLETE' }, 'Load the Season\'s events');
+    const at = { ...tournament, start, rounds: ROUNDS.length };
+    await load(eventsDocument([at]), 'Load the Season\'s events');
     const schedule = await must(getSportLeagueSeasonScheduleState({ client: admin, path: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId } }), 'Read the Season\'s stated schedule');
     expect([schedule.scheduleState, schedule.adminOverrideId]).toEqual(['COMPLETE', null]);
     // An event the sync could not place would show here, before the field is refused for want of it.
     expect((await openFindings(admin)).map((finding) => finding.kind)).toEqual([]);
-    await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: TOURNAMENT_ID, event: { ...tournament, participants: GOLFERS.map((golfer) => ({ ...golfer, name: `${golfer.firstName} ${golfer.lastName}` })) } }, 'Load the tournament\'s field');
+    await load(fieldDocument(at), 'Load the tournament\'s field');
   };
 
   // A Season made on a provider whose syncs start on load queues no events sync and raises no
@@ -130,13 +82,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
 
   // The next documents bring the tournament forward to now, as a tournament moved earlier would be, then state it played and final.
   await loadTournament(new Date(Date.now() - 60_000));
-  const scores: DocumentBody = {
-    ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: TOURNAMENT_ID,
-    scores: {
-      category: 'GOLF', externalEventId: TOURNAMENT_ID, final: true,
-      rounds: GOLFERS.flatMap((golfer, index) => ROUNDS.map((round) => ({ participantExternalId: golfer.externalId, round, strokes: strokesOf(index), scoreToPar: strokesOf(index) - PAR, thru: 18, status: 'FINISHED' as const }))),
-    },
-  };
+  const scores = scoresDocument(tournament, ROUNDS, { final: true });
   await load(scores, 'Load the tournament\'s scores');
   expect(await openFindings(run.admin)).toEqual([]);
 

@@ -1,8 +1,10 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
+import { join } from 'node:path';
+import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -853,6 +855,213 @@ describe('a race whose sessions come from a provider that names our keys (#3290)
     expect(await getPrisma().sportEvent.count({ where: { sportLeagueId } })).toBe(0);
     const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId, kind: ProviderSyncKind.EVENTS }, select: { status: true, stats: true } });
     expect(run).toEqual({ status: 'COMPLETED', stats: expect.objectContaining({ skipped: 1 }) });
+  });
+});
+
+describe('an event whose one Season slot plays two of its rounds, loaded as documents (#3653)', () => {
+  // A made-up league whose one slot plays a draw's two rounds; the rule is the same for every league.
+  const PLAYERS = ['Ida Moss', 'Jo Vale', 'Kit Rowe', 'Lu Park'] as const;
+
+  /** The draw's EVENTS and FIELD documents: two first-round matches and a final, each stating its round within the slot as `roundOf` gives it. */
+  function drawDocuments(providerLeagueCode: string, externalId: string, roundOf: (roundNumber: number, matchNumber: number) => number | undefined) {
+    const startDate = new Date(Date.now() + 10 * DAY).toISOString();
+    const endDate = new Date(Date.now() + 12 * DAY).toISOString();
+    const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
+    const draw = {
+      idKind: 'EVENT' as const, externalId, name: 'Harbour Open', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 2,
+      providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }],
+      teams: PLAYERS.map((_name, index) => `p-${String(index + 1)}`),
+    };
+    const match = (roundNumber: number, matchNumber: number, home: number, away: number, hoursIn: number) => {
+      const roundInPlace = roundOf(roundNumber, matchNumber);
+      return {
+        games: [{ providerGameId: `${externalId}-r${String(roundNumber)}-m${String(matchNumber)}`, gameNumber: 1 }],
+        slotPlace: vendor(externalId),
+        ...(roundInPlace !== undefined && { roundInPlace }),
+        teams: { homeExternalId: `p-${String(home)}`, awayExternalId: `p-${String(away)}` },
+        scheduledAt: { at: new Date(Date.parse(startDate) + hoursIn * HOUR).toISOString(), precision: StartPrecision.DATE_TIME },
+      };
+    };
+    return {
+      events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [draw] },
+      field: {
+        ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId,
+        event: { ...draw, participants: PLAYERS.map((name, index) => ({ externalId: `p-${String(index + 1)}`, name, ranking: index + 1 })), games: [match(1, 1, 1, 4, 1), match(1, 2, 2, 3, 2), match(2, 1, 1, 2, 30)] },
+      },
+    } satisfies Record<string, ProviderDocumentWire>;
+  }
+
+  async function drawLeague(headers: Record<string, string>, externalId: string) {
+    const providerLeague = await documentLeague(headers, Sport.TENNIS);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER, Sport.TENNIS);
+    await syncSlotsFor(getPrisma(), { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    return { ...league, providerLeagueCode: providerLeague.code };
+  }
+
+  /** The draw's matches, each as its round, its match number and its home player. */
+  async function matchesLeftIn(sportLeagueId: string) {
+    const matches = await getPrisma().sportEventRoundMatch.findMany({
+      where: { sportEvent: { sportLeagueId } },
+      select: { matchNumber: true, sportEventRound: { select: { roundNumber: true } }, sides: { select: { sideNumber: true, sportEventParticipant: { select: { participant: { select: { name: true } } } } }, orderBy: { sideNumber: 'asc' } } },
+    });
+    return matches.map((match) => [match.sportEventRound.roundNumber, match.matchNumber, match.sides.map((side) => side.sportEventParticipant?.participant.name ?? null)] as const)
+      .sort((left, right) => left[0] - right[0] || left[1] - right[1]);
+  }
+
+  const gamesFindings = async (sportLeagueId: string) => Object.fromEntries(Object.entries(await findingsOf(sportLeagueId)).filter(([key]) => key.startsWith('GAMES_')));
+
+  it('loads the committed US Open draw with its seven rounds in one slot, every match in the round it states and no games finding open', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const set = readDocumentSet(join(__dirname, '../../../packages/test-data-documents/sets/tennis-2026-us-open/atp'));
+    const providerLeague = await documentLeague(admin.headers, Sport.TENNIS);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER, Sport.TENNIS);
+    await syncSlotsFor(getPrisma(), { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('US_OPEN'), seasonIds: [league.sportLeagueSeasonId] });
+    // Moved by whole weeks to start within the test Season, as the sender moves a set, and sent as this league's provider.
+    const events = expectDefined(set.documents.find(({ document }) => document.kind === 'EVENTS'), 'the EVENTS document').document;
+    const offset = weeksFrom(new Date(events.kind === 'EVENTS' ? expectDefined(events.events.at(0), 'the draw').startDate : ''), new Date(Date.now() + 2 * DAY));
+    const sent = (document: TestDataDocument) => ({ ...shiftedDocument(document, offset), providerCode: ProviderCode.POOLMASTER, providerLeagueCode: providerLeague.code }) as ProviderDocumentWire;
+
+    for (const { document } of set.documents.filter((each) => each.document.kind === 'EVENTS' || each.document.kind === 'FIELD')) await load(sent(document), admin.headers);
+
+    const perRound = new Map<number, number>();
+    for (const [roundNumber] of await matchesLeftIn(league.sportLeagueId)) perRound.set(roundNumber, (perRound.get(roundNumber) ?? 0) + 1);
+    expect([...perRound]).toEqual([[1, 64], [2, 32], [3, 16], [4, 8], [5, 4], [6, 2], [7, 1]]);
+    expect(await getPrisma().sportEventRound.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } })).toBe(7);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({});
+  });
+
+  it('places each loaded game in the round it states within the slot', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const documents = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber, matchNumber]) => [roundNumber, matchNumber])).toEqual([[1, 1], [1, 2], [2, 1]]);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({});
+  });
+
+  it('leaves out a game that states no round while the rest load, raising GAMES_UNPLACED, which a later load stating the round resolves', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const noFinalRound = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => (roundNumber === 2 ? undefined : roundNumber));
+
+    await load(noFinalRound.events, admin.headers);
+    await load(noFinalRound.field, admin.headers);
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber]) => roundNumber)).toEqual([1, 1]);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_UNPLACED: ProviderSyncFindingStatus.OPEN });
+
+    await load(drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber).field, admin.headers);
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber]) => roundNumber)).toEqual([1, 1, 2]);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_UNPLACED: ProviderSyncFindingStatus.RESOLVED });
+  });
+
+  it('adds the rounds a later EVENTS document states before the draw starts, and raises EVENT_ROUNDS_MISMATCH for one stating fewer, keeping every round, until a document agrees again', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const documents = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+    const withRounds = (rounds: number) => ({ ...documents.events, events: documents.events.events.map((event) => ({ ...event, rounds })) });
+    const roundsHeld = async () => getPrisma().sportEventRound.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } });
+    const mismatch = async () => (await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true, reasonCount: true, providerValue: true, sportEventId: true } }));
+
+    await load(documents.events, admin.headers);
+    expect(await roundsHeld()).toBe(2);
+
+    await load(withRounds(3), admin.headers);
+    expect(await roundsHeld()).toBe(3);
+    expect(await mismatch()).toEqual([]);
+
+    await load(withRounds(2), admin.headers);
+    expect(await roundsHeld()).toBe(3);
+    const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    expect(await mismatch()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, reasonCount: 2, providerValue: externalId, sportEventId: event.id }]);
+
+    await load(withRounds(3), admin.headers);
+    expect(await mismatch()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+
+  it('takes a game\'s spread on a loaded event as a plain entry through its own route: answered 200, stored on the game, its results version moved, and no override written', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const documents = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true, resultsVersion: true } });
+    const overridesBefore = await getPrisma().adminOverride.count();
+
+    const set = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/spread`, headers: admin.headers, payload: { spread: -2.5 } });
+
+    expect([set.statusCode, set.body]).toEqual([200, expect.any(String)]);
+    const sides = await getPrisma().sportEventRoundMatchSide.findMany({ where: { match: { sportEventId: event.id, matchNumber: 1, sportEventRound: { roundNumber: 1 } } }, select: { sideNumber: true, spread: true }, orderBy: { sideNumber: 'asc' } });
+    expect(sides.map(({ sideNumber, spread }) => [sideNumber, spread?.toNumber() ?? null])).toEqual([[1, -2.5], [2, null]]);
+    const after = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true } });
+    expect(after.resultsVersion).toBe(event.resultsVersion + 1);
+    // The run is in band: any override written in this test is this route's.
+    expect(await getPrisma().adminOverride.count()).toBe(overridesBefore);
+  });
+
+  it('refuses the slate for a round the slot does not have, loading no game and keeping the field, with GAMES_NOT_SYNCED', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const thirdRound = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => (roundNumber === 2 ? 3 : roundNumber));
+
+    await load(thirdRound.events, admin.headers);
+    await load(thirdRound.field, admin.headers);
+
+    expect(await matchesLeftIn(league.sportLeagueId)).toEqual([]);
+    expect(await getPrisma().sportEventParticipant.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } })).toBe(PLAYERS.length);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_NOT_SYNCED: ProviderSyncFindingStatus.OPEN });
+    const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-runs/${run.id}`, headers: admin.headers });
+    expect(read.statusCode).toBe(200);
+    const warnings = ProviderSyncRunDetailDtoSchema.parse(read.json()).details?.jobPayload?.warnings ?? [];
+    expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'GAME_ROUND_NOT_IN_SLOT' }]);
+  });
+});
+
+describe('a shortened event, its round count set against the rounds not called off (#3679)', () => {
+  it('raises EVENT_ROUNDS_MISMATCH for a feed stating three rounds of a four-round tournament, keeping every round, until the feed calls the fourth off and the next EVENTS document resolves it', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const documents = tournamentDocuments(providerLeague.code, externalId, externalId);
+    const withRounds = (rounds: number) => ({ ...documents.events, events: documents.events.events.map((event) => ({ ...event, rounds })) });
+    const roundsHeld = () => prisma.sportEventRound.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } });
+    const mismatch = async () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true, reasonCount: true } });
+    // Three rounds played by each golfer, and the feed calling the tournament off before the fourth.
+    const threeRoundsThenCalledOff = {
+      ...documents.scores,
+      scores: {
+        ...documents.scores.scores,
+        rounds: [1, 2, 3].flatMap((round) => ['g-1', 'g-2'].map((participantExternalId, index) => ({ participantExternalId, round, strokes: 70 + index, scoreToPar: index - 2, thru: 18, status: 'FINISHED' as const }))),
+        cancelled: true,
+      },
+    } satisfies ProviderDocumentWire;
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    // Scores are taken for a released event.
+    await prisma.sportEvent.updateMany({ where: { sportLeagueId: league.sportLeagueId }, data: { status: SportEventStatus.SCHEDULED } });
+
+    await load(withRounds(3), admin.headers);
+    expect(await roundsHeld()).toBe(4);
+    expect(await mismatch()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, reasonCount: 3 }]);
+
+    await load(threeRoundsThenCalledOff, admin.headers);
+    await load(withRounds(3), admin.headers);
+
+    expect(await roundsHeld()).toBe(4);
+    const fourth = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEvent: { sportLeagueId: league.sportLeagueId }, sportEventRound: { roundNumber: 4 } }, select: { status: true } });
+    expect(fourth.status).toBe(MatchStatus.CANCELLED);
+    expect(await mismatch()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
 });
 

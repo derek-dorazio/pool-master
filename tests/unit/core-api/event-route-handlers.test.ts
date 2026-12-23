@@ -218,6 +218,7 @@ function fakes() {
       loadBracket: fn({ matches: [], kept: [] }),
       loadTestBracket: fn({ matches: [], kept: [] }),
       updateMatch: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
+      setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn([]),
     },
@@ -676,6 +677,18 @@ describe('bracket', () => {
       [EVENT_ID, place, { isNeutralSite: true }],
     ]);
     expect(edited.body).toMatchObject({ match: { id: 'm1', scheduledDate: null } });
+  });
+
+  it('sets a game\'s spread through its own writer on any event, asking no test-event check and no note, and answers the match', async () => {
+    const { services, handlers } = fakes();
+
+    const set = await callHandler(handlers.setMatchSpread, stubRequest({ params: matchParams, body: { spread: -3.5 }, authUser: admin }));
+    await callHandler(handlers.setMatchSpread, stubRequest({ params: matchParams, body: { spread: null }, authUser: admin }));
+
+    expect(services.bracket.setSpread.mock.calls).toEqual([[EVENT_ID, place, -3.5], [EVENT_ID, place, null]]);
+    expect(services.sportEvents.requireTestDataSource).not.toHaveBeenCalled();
+    expect(services.sportEvents.requireTestEvent).not.toHaveBeenCalled();
+    expect(set.body).toMatchObject({ match: { id: 'm1' } });
   });
 
   it('records a result, saves a side\'s line and enters a game\'s status, each answering with the bracket and the line and status with what the entry reached', async () => {
