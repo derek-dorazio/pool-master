@@ -1,0 +1,91 @@
+# Load test data (#3290): sends committed document sets (packages/test-data-documents/sets) to QA
+# through its API as the E2E root admin, the same load route a root admin's upload uses. Nothing
+# touches the database directly, and no migration, deploy or reset loads test data.
+#
+# Each set names its sport league and its test data provider league in its manifest; the sender
+# sets the league up the way docs/PROVIDER-DOCUMENT-LOADING.md's set-up table does, moves the set's
+# dates by whole weeks so its first event starts `first_start_in_days` ahead (chosen at the first
+# load and kept on every later run), and loads each document whose moment has passed. A run is safe
+# to repeat: run it again to send the scores that have come due since. QA refuses test data where it
+# is not allowed (the test data provider's set-up route), before anything is written.
+#
+# `check` (the default) reads the chosen sets and checks every document against the contract,
+# sending nothing. `send` loads them.
+# See docs/PROVIDER-DOCUMENT-LOADING.md, "Loading the committed sets".
+name: Load test data
+
+on:
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: Folders under packages/test-data-documents/sets, space separated (a set, a folder of sets, or . for every set)
+        type: string
+        default: golf-2026
+      mode:
+        description: check reads the sets and sends nothing; send loads them
+        type: choice
+        options:
+          - check
+          - send
+        default: check
+      first_start_in_days:
+        description: On a set's first load, how many days ahead its first event starts
+        type: string
+        default: '3'
+
+# It only reads the checkout; QA is written through the API with the admin secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-data
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: load
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      POOLMASTER_SEED_BASE_URL: https://qa.ultimateofficepoolmanager.com
+      POOLMASTER_SEED_ADMIN_IDENTIFIER: ${{ secrets.POOLMASTER_E2E_ADMIN_IDENTIFIER }}
+      POOLMASTER_SEED_ADMIN_PASSWORD: ${{ secrets.POOLMASTER_E2E_ADMIN_PASSWORD }}
+      # Inputs go through the environment, never into the script text.
+      LOAD_SETS: ${{ inputs.sets }}
+      LOAD_MODE: ${{ inputs.mode }}
+      LOAD_FIRST_START_IN_DAYS: ${{ inputs.first_start_in_days }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - uses: ./.github/actions/contract-output
+      - name: Build the shared package the generated SDK resolves through
+        run: npm run build --workspace @poolmaster/shared
+      # bash -o pipefail, so a failed load fails the step rather than reporting tee's exit
+      # code, and stderr goes to the log the summary falls back to.
+      - name: Load into QA
+        shell: bash
+        run: |
+          args=(--report load-report.md --first-start-in-days "$LOAD_FIRST_START_IN_DAYS")
+          read -r -a sets <<< "$LOAD_SETS"
+          for set in "${sets[@]}"; do args+=(--set "$set"); done
+          if [ "$LOAD_MODE" = "check" ]; then args+=(--check); fi
+          npm run test-data:send -- "${args[@]}" 2>&1 | tee load.log
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f load-report.md ]; then
+            cat load-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "### Load test data failed"
+              echo ""
+              echo '```'
+              tail -n 40 load.log 2>/dev/null || echo "(no output)"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

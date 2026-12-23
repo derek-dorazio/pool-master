@@ -1287,12 +1287,15 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
   is a document loaded through the push provider (§2 *Provider and Adapter Registry
   Discipline*), never a file this loader writes.
 - **Every sport league goes through the same pipeline**: the *Fetch sport sources* workflow
-  gathers last season's source pages, a test data file is written from them, and the one *Load
-  test data* workflow applies it. A league never gets its own loader or its own workflow.
-- It runs only when someone asks, and only on QA or a local or test site, which every run checks
-  first: `npm run seed:golf` locally, the *Load test data* workflow on QA. Never from a
-  migration, a deploy, a reset, or a Prisma seed. Rebuilding QA is reset, the league syncs, then
-  *Load test data* (`docs/SPORT-DATA-LOADING.md` *Loading test data*).
+  gathers last season's source pages, a committed document set is written from them, and the one
+  *Load test data* workflow sends it through the `TEST_DATA` provider's load route. A league never
+  gets its own loader or its own workflow. (The old file loader, `npm run seed:golf`, still runs
+  locally until every file is a set.)
+- It runs only when someone asks, and only where the site takes test data, which the API decides:
+  the test data provider's set-up route refuses elsewhere. `npm run test-data:send` locally, the
+  *Load test data* workflow on QA. Never from a migration, a deploy, a reset, or a Prisma seed.
+  Rebuilding QA is reset, the league syncs, then *Load test data*
+  (`docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*).
 - A data file carries its scope in an envelope (schema version, sport, season, sport
   leagues, contents, `testData: true`), checked before any write; the filename is never parsed.
 - **A test participant carries the provider's feed id wherever the provider serves it**, so the

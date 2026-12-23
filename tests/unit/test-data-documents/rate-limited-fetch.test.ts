@@ -1,4 +1,4 @@
-import { RATE_LIMITED_RETRIES, fetchWaitingOutRateLimit } from '../../../packages/core-api/scripts/seed-golf/rate-limited-fetch';
+import { RATE_LIMITED_RETRIES, fetchWaitingOutRateLimit } from '../../../packages/test-data-documents/src/rate-limited-fetch';
 
 // The Load test data CLI waits out the root admin rate limit's 429 rather than failing part way.
 

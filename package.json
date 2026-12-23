@@ -24,6 +24,7 @@
     "db:reset:qa": "cd packages/core-api && node scripts/reset-qa-database.mjs",
     "db:reset:qa:apply": "cd packages/core-api && node scripts/reset-qa-database.mjs --apply --confirm-qa-reset",
     "seed:golf": "node --import tsx packages/core-api/scripts/seed-golf/cli.ts",
+    "test-data:send": "node --import tsx packages/test-data-documents/src/cli.ts",
     "seed:golf:build": "node --import tsx packages/core-api/scripts/seed-golf/build-golf-2026.ts",
     "balldontlie:contract-check": "node --import tsx packages/core-api/scripts/balldontlie-contract-check.ts",
     "balldontlie:record": "node --import tsx packages/core-api/scripts/balldontlie-record.ts",

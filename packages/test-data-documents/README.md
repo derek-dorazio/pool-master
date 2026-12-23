@@ -14,6 +14,8 @@ sender share it and neither can reach the database through it.
 | `src/document-set.ts`, `src/read-set.ts` | A document set: a folder with a `manifest.json` (provenance, the sport league by URL segment, the provider league, the documents in load order, each SCORES document's due moment) and its documents. Any document the contract would refuse fails when the set is read. |
 | `src/set-seats.ts`, `src/seats.ts` | A set's optional `seats.json`: each seated postseason's teams by seed group and seed, or by play-in match and side, its seed groups' names and its play-in links. A game feed sends no seeds, so the sender keys them in through the root admin's seat routes, as the set-bracket-seeds skill does. |
 | `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |
+| `src/send-sets.ts`, `src/cli.ts` | The *Load test data* run: chooses sets by folder (a folder of sets stands for each beneath it), refuses two sets of one sport league, reads and checks every chosen set before anything is sent, signs in as a root admin, sends each set and writes a Markdown report. `npm run test-data:send`; how to run it is in `docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*. |
+| `src/rate-limited-fetch.ts` | The run's fetch: a 429 from the request limit waits out its Retry-After and sends again. |
 | `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates. |
 
 ## How the sender runs

@@ -331,6 +331,38 @@ league's provider screen, and switches them back afterwards. The sets, the write
 how the sender runs are in
 [packages/test-data-documents/README.md](../packages/test-data-documents/README.md).
 
+## Loading the committed sets
+
+The committed sets are loaded by one run, the same everywhere: it reads each chosen set, checks
+every document against the contract before anything is sent, signs in as a root admin and sends
+each set through the sender. It takes any set: each names its own sport league and provider
+league, so the run names none.
+
+- **QA:** *Actions → Load test data → Run workflow*, with `sets` (folders under
+  `packages/test-data-documents/sets`, space separated: a set such as `golf-2026/pga`, a folder of
+  sets such as `golf-2026`, or `.` for every set) and `mode`. `check` (the default) reads the sets
+  and lists each one's documents, sending nothing; `send` loads them. It signs in as the E2E root
+  admin.
+- **Locally:** with the API running, `POOLMASTER_SEED_BASE_URL=http://localhost:3000
+  POOLMASTER_SEED_ADMIN_IDENTIFIER=<root admin> POOLMASTER_SEED_ADMIN_PASSWORD=<password>
+  npm run test-data:send -- --set golf-2026`, adding `--check` to send nothing and `--report
+  <file>` for the Markdown report.
+
+`first_start_in_days` (`--first-start-in-days`, default 3) is how far ahead a set's first event
+starts on its first load; every later run keeps the move that load chose. Each run loads what has
+come due since the last, so a set's scores go in by running it again as its events are played.
+The report lists every document with its outcome (`LOADED`, `UNCHANGED`, `NOT_DUE`, `SUPERSEDED`,
+`NOT_TAKEN_NOW`, `OTHER_PROVIDER`); a set that stops leaves the others to run, and the run fails.
+
+The site decides whether it takes test data: where it does not, the test data provider's set-up
+route refuses, and the run stops on that answer before it writes anything. A run refuses two sets
+of one sport league (two NFL sets, say): a league holds one set's events at a time, so choose one.
+
+**Rebuilding QA after a reset.** Reset QA (only on the owner's word), deploy, turn on each fed
+league's syncs, then run *Load test data* with `send` for the leagues that take test data. The run
+makes the same calls the set-up table above lists, so a reset league needs nothing done by hand
+first. The `load-test-data` skill is the same routine for an agent.
+
 ## Checking a league end to end on QA
 
 The routine a new league with no licensed feed is proven with on QA, by routes only. On QA it is

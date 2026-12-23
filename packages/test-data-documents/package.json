@@ -21,6 +21,10 @@
     "./read-set": {
       "types": "./src/read-set.ts",
       "default": "./src/read-set.ts"
+    },
+    "./send-sets": {
+      "types": "./src/send-sets.ts",
+      "default": "./src/send-sets.ts"
     }
   },
   "scripts": {
