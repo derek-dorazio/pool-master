@@ -114,6 +114,7 @@ export type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
   UserDeleteDependencyCounts,
+  UserDeleteHold,
   UserRepository,
   ActorHold,
   UserProfileEdit,
