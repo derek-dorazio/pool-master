@@ -156,6 +156,10 @@ jobs:
       - run: npm run build --workspace @poolmaster/shared
       - name: all - rule enforcement checks
         run: npm run rules:check
+        env:
+          # check-query-callers builds a TypeScript program over the whole service: past the
+          # default heap since the #3284 union (main itself ran out at 4 GB locally), as lint does.
+          NODE_OPTIONS: --max-old-space-size=6144
       - name: all - generated API spec quality
         run: npm run api:validate
       - name: all - deploy and migration script tests
