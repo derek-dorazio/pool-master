@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../core/clock';
-import { MatchStatus, StartPrecision, type FactSource } from '@poolmaster/shared/domain';
+import { MatchStatus, StartPrecision, type HandFactSource } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
@@ -40,7 +40,7 @@ export class TestSeriesGameService {
    * it is not there yet, a completion time sent with any status but COMPLETED or missing with it,
    * a side that is not the match's, or a new time for a Game already made.
    */
-  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<TestSeriesGameResponse> {
+  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: HandFactSource): Promise<TestSeriesGameResponse> {
     const { sportEventId, roundNumber, matchNumber, gameNumber, body } = input;
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
     if (match === undefined) throw new SportEventError(`Event ${sportEventId} has no match ${String(matchNumber)} in round ${String(roundNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);

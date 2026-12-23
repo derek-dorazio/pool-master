@@ -94,29 +94,15 @@ describe('a root admin\'s field saves refused (#2683)', () => {
 });
 
 describe('a root admin\'s tier saves refused (#2683)', () => {
-  it('refuses new tiers whose reassignOrphansTo names none of them with 422 REASSIGN_TARGET_TIER_NOT_FOUND', async () => {
-    const admin = await createTestUser({ isRootAdmin: true });
-    const { event, slotRoute } = await draftGolfEvent(admin);
-    const before = await fieldAndTiers(event.id);
-
-    const refused = await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }], reassignOrphansTo: 'Z' } });
-
-    expect(errorOf(refused)).toEqual([422, 'REASSIGN_TARGET_TIER_NOT_FOUND']);
-    await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
-  });
-
-  it('refuses new tiers that drop a tier a golfer was placed in by hand with 409 TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS, and saves them once reassignOrphansTo names where the golfer goes', async () => {
+  it('saves new tiers that drop the tier a golfer was placed in by hand, refusing nothing: the golfer is placed with the field in the tiers kept (#3287)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId, slotRoute } = await draftGolfEvent(admin);
-    const placed = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
+    const placed = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: null, assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
     expect([placed.statusCode, placed.statusCode === 200 ? '' : placed.body]).toEqual([200, '']);
-    const before = await fieldAndTiers(event.id);
-    const save = (body: Record<string, unknown>) => getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }], ...body } });
 
-    expect(errorOf(await save({}))).toEqual([409, 'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS']);
-    await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
+    const saved = await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
 
-    expect((await save({ reassignOrphansTo: 'A' })).statusCode).toBe(200);
+    expect([saved.statusCode, saved.statusCode === 200 ? '' : saved.body]).toEqual([200, '']);
     await expect(fieldAndTiers(event.id)).resolves.toMatchObject({ tiers: [{ tierKey: 'A' }], valuations: [{ sportEventParticipantId: entryId, tier: { tierKey: 'A' } }] });
   });
 
@@ -124,7 +110,7 @@ describe('a root admin\'s tier saves refused (#2683)', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId, slotRoute } = await draftGolfEvent(admin);
     const before = await fieldAndTiers(event.id);
-    const assign = (assignments: unknown[]) => getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { assignments } });
+    const assign = (assignments: unknown[]) => getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: null, assignments } });
 
     expect(errorOf(await assign([{ sportEventParticipantId: entryId, tierKey: 'Z', tierOrderIndex: 0 }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
     expect(errorOf(await assign([{ sportEventParticipantId: randomUUID(), tierKey: 'A', tierOrderIndex: 0 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);

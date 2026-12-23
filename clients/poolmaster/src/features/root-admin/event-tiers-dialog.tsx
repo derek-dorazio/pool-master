@@ -1,18 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TierRowButtons } from './tier-row-buttons';
+import { useQuery } from '@tanstack/react-query';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { replaceEventSlotTiers, type SportEventDto, type SportEventTierDto } from '@/lib/api';
+import { previewEventSlotTiersReplaceOptions, replaceEventSlotTiers, type SportEventDto, type SportEventTierDto } from '@/lib/api';
 import { eventNameLabel, tierLabel } from '@poolmaster/contract/display-strings';
-import { Button, FormField, FormModal, FormSection, Select, showToast, Text } from '@/features/shared/ui';
+import { Button, FormModal, FormSection, showToast, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import type { EventFieldEntry } from './event-field-patch';
 import {
   eventTiersRequestBody,
   eventTiersSchema,
   eventTiersValuesOf,
   nextTierKey,
-  strandedCount,
   type EventTiersValues,
 } from './event-tiers-form';
 import { fieldWriteKeys } from './use-sport-event';
@@ -26,18 +25,16 @@ const logger = getLogger().child({ feature: 'root-admin-event-tiers' });
 /**
  * The event's own tiers, from ⚙ (#1890): an optional override of the tiers it copied from its
  * sport league's tier profile. Rename, reorder, add or remove them; Save places the field in the
- * new tiers at once while no tier was set by hand, and otherwise keeps every place, asking where
- * a removed tier's participants go.
+ * new tiers. A participant placed by hand keeps its place unless its tier is removed: the API's
+ * preview says how many lose a hand placement that way, and Save ends those placements.
  */
 export function EventTiersDialog({
   event,
-  field,
   onClose,
   seasonSlotId,
   tiers,
 }: {
   event: SportEventDto;
-  field: readonly EventFieldEntry[];
   onClose: () => void;
   /** The Season slot whose set's tiers these are (#2044). */
   seasonSlotId: string;
@@ -47,11 +44,17 @@ export function EventTiersDialog({
   const form = useForm<EventTiersValues>({ resolver: zodResolver(eventTiersSchema), defaultValues: eventTiersValuesOf(tiers), mode: 'onChange' });
   const rows = useFieldArray({ control: form.control, name: 'tiers' });
   const values = useWatch({ control: form.control }) as EventTiersValues;
-  const stranded = strandedCount(values, tiers, field);
+  const keptKeys = values.tiers.map((tier) => tier.tierKey);
+  const removesATier = tiers.some((tier) => !keptKeys.includes(tier.tierKey));
+  const preview = useQuery({
+    ...previewEventSlotTiersReplaceOptions({ path: { eventId: event.id, seasonSlotId }, query: { tierKeys: keptKeys } }),
+    enabled: removesATier,
+  });
+  const dropped = removesATier ? preview.data?.droppedHandPlacements.length ?? 0 : 0;
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (submitted: EventTiersValues) => {
-      await replaceEventSlotTiers({ path: { eventId: event.id, seasonSlotId }, body: eventTiersRequestBody(submitted, stranded) });
+      await replaceEventSlotTiers({ path: { eventId: event.id, seasonSlotId }, body: eventTiersRequestBody(submitted) });
     },
     invalidates: fieldWriteKeys(event.id),
     onSuccess: () => {
@@ -61,11 +64,9 @@ export function EventTiersDialog({
     onError: (error) => logger.warn({ action: 'event.tiers.save.failed', data: { sportEventId: event.id }, err: error }, 'Tier change was rejected'),
   });
 
-  const reassignChosen = stranded === 0 || values.tiers.some((tier) => tier.tierKey === values.reassignTo);
-
   return (
     <FormModal
-      canSave={form.formState.isValid && form.formState.isDirty && reassignChosen}
+      canSave={form.formState.isValid && form.formState.isDirty && (!removesATier || preview.isSuccess)}
       error={saveMutation.error}
       errorContext="eventTiers"
       errorFallback="We could not save these tiers."
@@ -81,7 +82,7 @@ export function EventTiersDialog({
     >
       <div className="grid gap-4">
         <FormSection
-          help="These tiers replace the ones copied from the sport league's tier profile. Saving places the field in them again, unless a tier was set by hand."
+          help="These tiers replace the ones copied from the sport league's tier profile. Saving places the field in them again; a participant placed by hand keeps its tier."
           testId={`${testId}-tiers`}
           title="Tiers, first to last"
         >
@@ -105,16 +106,10 @@ export function EventTiersDialog({
             </div>
           </div>
         </FormSection>
-        {stranded > 0 ? (
-          <FormField
-            help="A tier was set by hand on this event, so automatic tiering is off and everyone keeps their place."
-            label={`Move the ${String(stranded)} in removed tiers to`}
-          >
-            <Select data-testid={`${testId}-reassign`} {...form.register('reassignTo')}>
-              <option value="">Choose a tier</option>
-              {values.tiers.map((tier, index) => <option key={tier.tierKey} value={tier.tierKey}>{tierLabel(index + 1)}</option>)}
-            </Select>
-          </FormField>
+        {dropped > 0 ? (
+          <Text data-testid={`${testId}-dropped`}>
+            {`${String(dropped)} placed by hand ${dropped === 1 ? 'is' : 'are'} in a removed tier. Saving ends ${dropped === 1 ? 'that hand placement' : 'those hand placements'} and places them with the field.`}
+          </Text>
         ) : null}
       </div>
     </FormModal>

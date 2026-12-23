@@ -10,7 +10,6 @@ import type {
   ContestFinishedYearsResponse,
   ContestListResponse,
   ContestEntryDto,
-  ContestEntryPlaceDto,
   ContestEntryParticipantDetailDto,
   ContestEntryListResponse,
   ContestEntryDetailResponse,
@@ -49,7 +48,7 @@ import {
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
-import type { ContestTimes } from '../modules/contests/service';
+import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
 interface ContestRow {
@@ -417,8 +416,8 @@ export function toContestEntryListResponse(input: {
 }
 
 /** The viewer's own squad's entries across a league's current contests (#1197). */
-export function toMyContestEntriesResponse(mine: { entries: ContestEntryDto[]; places: ContestEntryPlaceDto[] }): MyContestEntriesResponse {
-  return { entries: mine.entries, places: mine.places };
+export function toMyContestEntriesResponse(mine: MyLeagueEntries): MyContestEntriesResponse {
+  return { contests: mine.contests.map((contest) => ({ contestId: contest.contestId, entries: contest.entries.map(({ entry, place }) => ({ entry, place })), bestPlace: contest.bestPlace })) };
 }
 
 type LeaderboardEntryDto = ContestLeaderboardResponse['entries'][number];

@@ -1,14 +1,16 @@
-import { FieldOrderBasis, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
+import { CALCULATED_PRICES } from '../../support/calculated-writes';
+import { AdminOverrideFact, AdminOverrideKind, FieldOrderBasis, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
+import { overrideDepsOf } from '../../support/tier-overrides';
 
 // Tier and valuation rules against an in-memory store: defaults, the fill order of
-// auto-assignment, the orphan guard on replacement, the drag-and-drop save's checks,
-// and pricing. The replacement's transactional mechanics are the adapter's, tested in
+// auto-assignment, hand placements held as admin overrides (#3287), the drag-and-drop save's
+// checks, and pricing. The replacement's transactional mechanics are the adapter's, tested in
 // sport-event-repositories.integration.
 
 const TWO_TIERS = [
@@ -27,11 +29,15 @@ function addFieldByOdds(store: InMemorySportEvents, sportEventId: string, count:
   }
 }
 
+/** The admin whose hand placements a test records, with the note a non-test event asks for (#3287). */
+const ADMIN = { userId: 'admin-1', note: 'The league published its seeding.' };
+
 function setup(status: SportEventStatus = SportEventStatus.DRAFT) {
   const store = new InMemorySportEvents();
   // Tiers and prices are set while the event is a draft; release locks them (#431).
   const event = store.addSlottedEvent({ status });
-  const service = new SportEventTierService({
+  const deps = overrideDepsOf(store);
+  const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
     now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(),
@@ -41,8 +47,9 @@ function setup(status: SportEventStatus = SportEventStatus.DRAFT) {
     platformTierProfiles: store.platformTierProfileRepo(),
     platformPricingProfiles: store.platformPricingProfileRepo(),
     ratings: store.ratingRepo(),
+    ...deps.wiring,
   });
-  return { store, event, service };
+  return { store, event, service, overrides: deps.wiring.overrides, resolvedOfClosed: deps.resolvedOfClosed, raisedFlags: deps.raisedFlags };
 }
 
 describe('SportEventTierService — tiers', () => {
@@ -135,7 +142,7 @@ describe('SportEventTierService — tiers', () => {
     addFieldByOdds(store, event.id, 6);
     await service.autoAssignTiers({ sportEventId: event.id });
 
-    const groups = await service.replaceTiers({ sportEventId: event.id, tiers: [
+    const groups = await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [
       { tierKey: 'tier-1', tierNumber: 1 },
       { tierKey: 'tier-3', tierNumber: 2 },
       { tierKey: 'tier-4', tierNumber: 3 },
@@ -149,43 +156,139 @@ describe('SportEventTierService — tiers', () => {
     expect(store.valuationRows.every((valuation) => valuation.tierAssignedSource === 'AUTO_ODDS')).toBe(true);
   });
 
-  it('keeps every place once a tier was placed by hand, re-saving the tiers without re-placing anyone', async () => {
-    const { store, event, service } = setup();
+  it('keeps a hand placement in a tier the new list keeps, placing the rest of the field around it (#3287)', async () => {
+    const { store, event, service, overrides } = setup();
     await store.addTiers(event.id, TWO_TIERS);
-    addFieldByOdds(store, event.id, 2);
-    const [tier1, tier2] = store.tierRows;
-    const [first, second] = store.field;
-    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-      { sportEventParticipantId: first.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 0, source: 'MANUAL' },
-      { sportEventParticipantId: second.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 0, source: 'AUTO_ODDS' },
-    ]);
+    addFieldByOdds(store, event.id, 4);
+    await service.autoAssignTiers({ sportEventId: event.id });
+    const shortest = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
+    await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: shortest.id, tierKey: 'tier-2', tierOrderIndex: 9 }] });
 
-    const groups = await service.replaceTiers({ sportEventId: event.id, tiers: [
+    const groups = await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [
       { tierKey: 'tier-1', tierNumber: 1 },
       { tierKey: 'tier-2', tierNumber: 2 },
     ] });
 
-    expect(groups.map((group) => [group.tierNumber, group.participants.map((placement) => placement.participantId)])).toEqual([
-      [1, ['p-02']],
-      [2, ['p-01']],
-    ]);
+    expect(groups.find((group) => group.tierKey === 'tier-2')?.participants.map((placement) => placement.participantId)).toContain('p-01');
+    expect(groups.find((group) => group.tierKey === 'tier-1')?.participants.map((placement) => placement.participantId)).not.toContain('p-01');
+    expect(overrides.rows.map((row) => row.fact)).toEqual(['SLOT_VALUATION_TIER']);
   });
 
-  it('refuses, once a tier was placed by hand, a replacement that would strand placed participants unless they are sent somewhere', async () => {
+  it('keeps a hand-placed tier and a hand-set price through Tier the field and Price the field, which re-value every other row (#3287)', async () => {
+    const { store, event, service, overrides } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    addFieldByOdds(store, event.id, 4);
+    await service.autoAssignTiers({ sportEventId: event.id });
+    await service.autoAssignPrices({ sportEventId: event.id, pricing: inMemoryStandardPricing() });
+    const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
+    const longest = expectDefined(store.field.find((row) => row.participantId === 'p-04'), 'p-04');
+    await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: favourite.id, tierKey: 'tier-2', tierOrderIndex: 9 }] });
+    // The grid's hand price: the row's value and the override that holds it.
+    const longestRow = expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === longest.id));
+    longestRow.price = 4_321;
+    await overrides.open({ subject: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: longestRow.id }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: ADMIN.userId, enteredAt: new Date(), note: ADMIN.note });
+    for (const row of store.field) Object.assign(row, { oddsToWin: 10 - Number(row.participantId.slice(2)) });
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+    await service.autoAssignPrices({ sportEventId: event.id, pricing: inMemoryStandardPricing() });
+
+    const valuationOf = (participantId: string) => expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === expectDefined(store.field.find((each) => each.participantId === participantId)).id));
+    const tierKeyOf = (participantId: string) => store.tierRows.find((tier) => tier.id === valuationOf(participantId).sportEventSlotTierId)?.tierKey;
+    expect([tierKeyOf('p-01'), valuationOf('p-04').price]).toEqual(['tier-2', 4_321]);
+    // The odds turned round: every other row is valued again by them.
+    expect(tierKeyOf('p-03')).toBe('tier-1');
+    expect(valuationOf('p-03').price).toBeGreaterThan(valuationOf('p-02').price ?? Infinity);
+    expect(overrides.rows.map((row) => row.fact).sort()).toEqual([AdminOverrideFact.SLOT_VALUATION_PRICE, AdminOverrideFact.SLOT_VALUATION_TIER]);
+  });
+
+  it('calculates one row\'s tier or price again when its hand value\'s override is removed, leaving every other row as it is (#3287)', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, TWO_TIERS);
-    const entry = store.addToField(event.id, 'p-1');
-    const [, tier2] = store.tierRows;
-    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 1, source: 'MANUAL' }]);
+    addFieldByOdds(store, event.id, 4);
+    await service.autoAssignTiers({ sportEventId: event.id });
+    await service.autoAssignPrices({ sportEventId: event.id, pricing: inMemoryStandardPricing() });
+    const calculated = store.valuationRows.map((row) => ({ ...row }));
+    const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
+    const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
+    const tier2 = expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2'));
+    Object.assign(row, { sportEventSlotTierId: tier2.id, tierOrderIndex: 9, price: 1 });
+    const where = { sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id };
 
-    await expect(service.replaceTiers({ sportEventId: event.id, tiers: [TWO_TIERS[0]] }))
-      .rejects.toMatchObject({ code: 'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS', statusCode: 409 });
-    await expect(service.replaceTiers({ sportEventId: event.id, tiers: [TWO_TIERS[0]], reassignOrphansTo: 'tier-9' }))
-      .rejects.toMatchObject({ code: 'REASSIGN_TARGET_TIER_NOT_FOUND', statusCode: 422 });
+    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_TIER, new Date());
+    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
 
-    const groups = await service.replaceTiers({ sportEventId: event.id, tiers: [TWO_TIERS[0]], reassignOrphansTo: 'tier-1' });
+    expect(store.valuationRows.map(({ sportEventParticipantId, sportEventSlotTierId, price }) => ({ sportEventParticipantId, sportEventSlotTierId, price })))
+      .toEqual(calculated.map(({ sportEventParticipantId, sportEventSlotTierId, price }) => ({ sportEventParticipantId, sportEventSlotTierId, price })));
+  });
 
-    expect(groups).toEqual([expect.objectContaining({ tierKey: 'tier-1', participants: [expect.objectContaining({ participantId: 'p-1', tierOrderIndex: null })] })]);
+  it('writes a held value back by hand: a price as it is, a tier with the row last in it, refusing a tier key the slot lacks with 422 UNKNOWN_TIER_KEY (#3287)', async () => {
+    const { store, event, service } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    addFieldByOdds(store, event.id, 3);
+    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
+    const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
+    const where = { sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id };
+    const tier2 = expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2'));
+    const lastInTier2 = Math.max(...store.valuationRows.filter((each) => each.sportEventSlotTierId === tier2.id).map((each) => each.tierOrderIndex ?? 0));
+
+    await service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_PRICE, 6_100);
+    await service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_TIER, 'tier-2');
+
+    expect(expectDefined(store.valuationRows.find((each) => each.id === row.id))).toMatchObject({ price: 6_100, sportEventSlotTierId: tier2.id, tierOrderIndex: lastInTier2 + 1 });
+    await expect(service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_TIER, 'tier-9')).rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
+    await expect(service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_PRICE, 'tier-2')).rejects.toThrow('not a number');
+  });
+
+  it('opens no override and asks no note for a drag-and-drop save that leaves every row in its tier, only reordering it (#3287)', async () => {
+    const { store, event, service, overrides } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    addFieldByOdds(store, event.id, 2);
+    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    const [first, second] = store.field;
+    const keyOf = (rowId: string) => store.tierRows.find((tier) => tier.id === store.valuationRows.find((each) => each.sportEventParticipantId === rowId)?.sportEventSlotTierId)?.tierKey ?? '';
+
+    await service.replaceTierAssignments({ sportEventId: event.id, admin: { userId: ADMIN.userId, note: null }, assignments: [
+      { sportEventParticipantId: first.id, tierKey: keyOf(first.id), tierOrderIndex: 5 },
+      { sportEventParticipantId: second.id, tierKey: keyOf(second.id), tierOrderIndex: 6 },
+    ] });
+
+    expect(overrides.rows).toEqual([]);
+    expect(store.valuationRows.map((row) => row.tierOrderIndex).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([5, 6]);
+  });
+
+  it('calculates nothing again for a removed override on a field with none of its profile\'s order values, leaving the row as it is (#3287)', async () => {
+    const { store, event, service } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    const entry = store.addToField(event.id, 'p-named');
+    const tier2 = expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2'));
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 1 }]);
+    const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === entry.id));
+    const where = { sportEventId: event.id, sportEventParticipantId: entry.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id };
+
+    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_TIER, new Date());
+    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
+
+    expect(expectDefined(store.valuationRows.find((each) => each.id === row.id))).toMatchObject({ sportEventSlotTierId: tier2.id, price: null });
+  });
+
+  it('saves a list that drops a hand-placed tier without asking where it goes: the override closes as released by the admin, with the tier it held, and the row is placed with the field (#3287)', async () => {
+    const { store, event, service, overrides, resolvedOfClosed } = setup();
+    await store.addTiers(event.id, TWO_TIERS);
+    addFieldByOdds(store, event.id, 2);
+    await service.autoAssignTiers({ sportEventId: event.id });
+    const shortest = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
+    await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: shortest.id, tierKey: 'tier-2', tierOrderIndex: 0 }] });
+    const [placed] = overrides.rows;
+
+    expect(await service.replaceTiersConsequence({ sportEventId: event.id, tierKeys: ['tier-1'] })).toEqual([{ sportEventParticipantId: shortest.id, tierKey: 'tier-2' }]);
+
+    const groups = await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [TWO_TIERS[0]] });
+
+    expect(groups).toEqual([expect.objectContaining({ tierKey: 'tier-1', participants: [expect.objectContaining({ participantId: 'p-01' }), expect.objectContaining({ participantId: 'p-02' })] })]);
+    expect(overrides.rows).toEqual([]);
+    expect(overrides.closed).toEqual([{ id: placed.id, reason: 'RELEASED_BY_ADMIN', closedValue: 'tier-2' }]);
+    expect(resolvedOfClosed).toEqual([[placed.id]]);
   });
 });
 
@@ -355,7 +458,7 @@ describe('SportEventTierService — assignment', () => {
     const [raceSlot, unplacedSlot] = [store.tierSetSlotOf(race.id), store.tierSetSlotOf(unplaced.id)];
     const tiers = store.tierRepo();
     const findBySlots = jest.spyOn(tiers, 'findBySlots');
-    const counted = new SportEventTierService({
+    const counted = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const sizes = await counted.tierSizesOfSlots([raceSlot, unplacedSlot], TierSetKind.FIELD, new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]]));
@@ -471,7 +574,7 @@ describe('SportEventTierService — assignment', () => {
   it('reads no ratings for a field whose profile does not list rating', async () => {
     const { store, event } = setup();
     const asked: string[] = [];
-    const service = new SportEventTierService({
+    const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(),
       sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(),
       participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(),
@@ -518,15 +621,15 @@ describe('SportEventTierService — assignment', () => {
     await store.addTiers(event.id, TWO_TIERS);
     const entry = store.addToField(event.id, 'p-1');
 
-    await expect(service.replaceTierAssignments({ sportEventId: event.id, assignments: [{ sportEventParticipantId: entry.id, tierKey: 'nope', tierOrderIndex: 1 }] }))
+    await expect(service.replaceTierAssignments({ admin: ADMIN, sportEventId: event.id, assignments: [{ sportEventParticipantId: entry.id, tierKey: 'nope', tierOrderIndex: 1 }] }))
       .rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
-    await expect(service.replaceTierAssignments({ sportEventId: event.id, assignments: [{ sportEventParticipantId: 'elsewhere', tierKey: 'tier-1', tierOrderIndex: 1 }] }))
+    await expect(service.replaceTierAssignments({ admin: ADMIN, sportEventId: event.id, assignments: [{ sportEventParticipantId: 'elsewhere', tierKey: 'tier-1', tierOrderIndex: 1 }] }))
       .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(store.valuationRows).toEqual([]);
 
-    await service.replaceTierAssignments({ sportEventId: event.id, assignments: [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', tierOrderIndex: 7 }] });
+    await service.replaceTierAssignments({ admin: ADMIN, sportEventId: event.id, assignments: [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', tierOrderIndex: 7 }] });
 
-    expect(store.valuationRows).toEqual([expect.objectContaining({ tierOrderIndex: 7, tierAssignedSource: 'MANUAL' })]);
+    expect(store.valuationRows).toEqual([expect.objectContaining({ tierOrderIndex: 7, sportEventSlotTierId: expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2')).id })]);
   });
 });
 
@@ -668,10 +771,10 @@ describe('SportEventTierService — prices and the contest-side read', () => {
   it('reads a price-only valuation with no tier, which a read starting from the tiers would miss', async () => {
     const { store, event, service } = setup();
     const entry = store.addToField(event.id, 'p-budget');
-    await store.valuationRepo().assignSlotPrices({
+    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
       slot: store.tierSetSlotOf(event.id),
       pricing: inMemoryStandardPricing(),
-      assignments: [{ sportEventParticipantId: entry.id, price: 12, source: 'MANUAL' }],
+      assignments: [{ sportEventParticipantId: entry.id, price: 12, source: 'AUTO_ODDS' }],
     });
 
     await expect(service.getEffectiveValuationsForSportEvent(event.id)).resolves.toEqual([
@@ -685,12 +788,12 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     await store.addTiers(event.id, [TWO_TIERS[0]]);
     const [tier] = store.tierRows;
     const entry = store.addToField(event.id, 'p-1');
-    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' }]);
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1 }]);
     const field = store.fieldRepo();
     const findBySportEvent = jest.spyOn(field, 'findBySportEvent');
     const tiers = store.tierRepo();
     const findTiers = jest.spyOn(tiers, 'findBySlot');
-    const service = new SportEventTierService({
+    const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const heldField = await store.fieldRepo().findBySportEvent(event.id);
 
@@ -713,11 +816,11 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const secondEntry = store.addToField(event.id, 'p-2');
     const otherEntry = store.addToField(second.id, 'p-3');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-      { sportEventParticipantId: firstEntry.id, sportEventSlotTierId: first2.id, tierOrderIndex: 1, source: 'MANUAL' },
-      { sportEventParticipantId: secondEntry.id, sportEventSlotTierId: first1.id, tierOrderIndex: 1, source: 'MANUAL' },
+      { sportEventParticipantId: firstEntry.id, sportEventSlotTierId: first2.id, tierOrderIndex: 1 },
+      { sportEventParticipantId: secondEntry.id, sportEventSlotTierId: first1.id, tierOrderIndex: 1 },
     ]);
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(second.id), [
-      { sportEventParticipantId: otherEntry.id, sportEventSlotTierId: second1.id, tierOrderIndex: 1, source: 'MANUAL' },
+      { sportEventParticipantId: otherEntry.id, sportEventSlotTierId: second1.id, tierOrderIndex: 1 },
     ]);
     const tiers = store.tierRepo();
     const valuations = store.valuationRepo();
@@ -727,7 +830,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
       jest.spyOn(valuations, 'findBySlots'),
       jest.spyOn(field, 'findBySportEvents'),
     ];
-    const service = new SportEventTierService({
+    const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations, ...UNCONTENDED_SCOPE_LOCKS, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const byEvent = await service.getEffectiveTiersForSportEvents([event.id, second.id, untiered.id]);
@@ -749,24 +852,25 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const placed = store.addToField(event.id, 'p-1');
     const unplaced = store.addToField(event.id, 'p-2');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-      { sportEventParticipantId: placed.id, sportEventSlotTierId: expectDefined(tier2).id, tierOrderIndex: 1, source: 'MANUAL' },
-      { sportEventParticipantId: unplaced.id, sportEventSlotTierId: null, tierOrderIndex: 2, source: 'MANUAL' },
+      { sportEventParticipantId: placed.id, sportEventSlotTierId: expectDefined(tier2).id, tierOrderIndex: 1 },
     ]);
+    // A row priced but in no tier.
+    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot: store.tierSetSlotOf(event.id), pricing: inMemoryStandardPricing(), assignments: [{ sportEventParticipantId: unplaced.id, price: 5, source: 'AUTO_SEED' }] });
     const tiers = store.tierRepo();
     const valuations = store.valuationRepo();
     const field = store.fieldRepo();
     const reads = [jest.spyOn(tiers, 'findBySlots'), jest.spyOn(valuations, 'findBySlots')];
     const fieldReads = [jest.spyOn(field, 'findBySportEvents'), jest.spyOn(field, 'findBySportEvent')];
-    const service = new SportEventTierService({
+    const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations, ...UNCONTENDED_SCOPE_LOCKS, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const byEvent = await service.pickValuesForSportEvents([event.id, second.id, 'no-such-event']);
 
     expect([...expectDefined(byEvent.get(event.id)).byRowId]).toEqual([
       [placed.id, { tierNumber: expectDefined(tier2).tierNumber, price: null }],
-      [unplaced.id, { tierNumber: null, price: null }],
+      [unplaced.id, { tierNumber: null, price: 5 }],
     ]);
-    expect(byEvent.get(event.id)?.salaryCap).toBeNull();
+    expect(byEvent.get(event.id)?.salaryCap).toBe(inMemoryStandardPricing().salaryCap);
     expect(byEvent.get(second.id)?.byRowId.size).toBe(0);
     expect(byEvent.has('no-such-event')).toBe(false);
     for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
@@ -779,7 +883,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const [tier] = store.tierRows;
     const row = store.addToField(event.id, 'team-1');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-      { sportEventParticipantId: row.id, sportEventSlotTierId: expectDefined(tier).id, tierOrderIndex: 1, source: 'MANUAL' },
+      { sportEventParticipantId: row.id, sportEventSlotTierId: expectDefined(tier).id, tierOrderIndex: 1 },
     ]);
     const tiers = store.tierRepo();
     const valuations = store.valuationRepo();
@@ -792,7 +896,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const teams = jest.spyOn(field, 'findBySportEvents');
     const onePlayers = jest.spyOn(field, 'findPlayersBySportEvent').mockResolvedValue([{ ...row, participantId: 'player-1' }]);
     const oneTeams = jest.spyOn(field, 'findBySportEvent');
-    const service = new SportEventTierService({
+    const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, valuations, ...UNCONTENDED_SCOPE_LOCKS, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const slot = expectDefined(await service.tierSetSlot(event.id));
 
@@ -819,9 +923,10 @@ describe('SportEventTierService — locked once the event is released (#431)', (
     const entry = store.addToField(event.id, 'participant-a', { ranking: 1, seedNumber: 1 });
     const locked = { code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 };
 
-    await expect(service.replaceTiers({ sportEventId: event.id, tiers: TWO_TIERS.slice(0, 1) })).rejects.toMatchObject(locked);
+    await expect(service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: TWO_TIERS.slice(0, 1) })).rejects.toMatchObject(locked);
     await expect(service.replaceTierAssignments({
       sportEventId: event.id,
+      admin: ADMIN,
       assignments: [{ sportEventParticipantId: entry.id, tierKey: 'tier-1', tierOrderIndex: 1 }],
     })).rejects.toMatchObject(locked);
     await expect(service.autoAssignTiers({ sportEventId: event.id })).rejects.toMatchObject(locked);
@@ -875,9 +980,9 @@ describe('SportEventTierService — the field changing between assignments', () 
     const second = store.addToField(event.id, 'p-second');
     const first = store.addToField(event.id, 'p-first');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-      { sportEventParticipantId: unordered.id, sportEventSlotTierId: tier.id, tierOrderIndex: 3, source: 'MANUAL' },
-      { sportEventParticipantId: second.id, sportEventSlotTierId: tier.id, tierOrderIndex: 2, source: 'MANUAL' },
-      { sportEventParticipantId: first.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' },
+      { sportEventParticipantId: unordered.id, sportEventSlotTierId: tier.id, tierOrderIndex: 3 },
+      { sportEventParticipantId: second.id, sportEventSlotTierId: tier.id, tierOrderIndex: 2 },
+      { sportEventParticipantId: first.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1 },
     ]);
     // A stored row may hold no order index (the column is nullable); no assignment writes one so.
     expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === unordered.id)).tierOrderIndex = null;
@@ -887,14 +992,14 @@ describe('SportEventTierService — the field changing between assignments', () 
     expect(group.participants.map((placement) => placement.participantId)).toEqual(['p-first', 'p-second', 'p-unordered']);
   });
 
-  it('removes an empty tier without asking where its golfers should go', async () => {
+  it('saves a tier list on a field with none of its profile\'s order values, leaving the field where it was rather than refusing (#3287)', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, TWO_TIERS);
     const entry = store.addToField(event.id, 'p-1');
     const [tier1] = store.tierRows;
-    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1, source: 'MANUAL' }]);
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1 }]);
 
-    const groups = await service.replaceTiers({ sportEventId: event.id, tiers: [TWO_TIERS[0]] });
+    const groups = await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [TWO_TIERS[0]] });
 
     expect(groups.map((group) => [group.tierKey, group.participants.map((p) => p.participantId)])).toEqual([['tier-1', ['p-1']]]);
   });
@@ -926,7 +1031,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     ]);
     // A tiered template a contest may start at either round with (one slot), so each holds a set.
     store.tierSetTemplates = [{ templateId: 'tiered', coverageMode: TemplateCoverageMode.ONE_SLOT, slotDefinitionIds: ['def-r64', 'def-r32'] }];
-    const service = new SportEventTierService({
+    const service = new SportEventTierService({ ...overrideDepsOf(store).wiring,
       now: () => new Date(),
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(),
@@ -1035,7 +1140,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
   it('refuses a write on the play-in with 409 SLOT_HOLDS_NO_TIER_SET, and on a Season slot the event is not played in with 404 SPORT_EVENT_SLOT_NOT_FOUND', async () => {
     const { event, service, playIn } = await knockout();
 
-    await expect(service.replaceTiers({ sportEventId: event.id, seasonSlotId: playIn, tiers: TWO_TIERS })).rejects.toMatchObject({ code: 'SLOT_HOLDS_NO_TIER_SET', statusCode: 409 });
+    await expect(service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: playIn, tiers: TWO_TIERS })).rejects.toMatchObject({ code: 'SLOT_HOLDS_NO_TIER_SET', statusCode: 409 });
     await expect(service.autoAssignTiers({ sportEventId: event.id, seasonSlotId: 'season-slot-elsewhere' })).rejects.toMatchObject({ code: 'SPORT_EVENT_SLOT_NOT_FOUND', statusCode: 404 });
   });
 

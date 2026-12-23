@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { buildContestEntry } from './test/contest-admin-fixtures';
-import { useContestEntriesQuery, useMyContestEntries } from './use-contest-entries';
+import { myContestEntriesOf, useContestEntriesQuery, useMyContestEntries } from './use-contest-entries';
 import { listContestEntriesQueryKey } from '@/lib/api';
 
 const listContestEntriesMock = vi.fn();
@@ -71,42 +71,33 @@ describe('useMyContestEntries', () => {
     return renderHook(() => useMyContestEntries('league-1', true), { wrapper });
   }
 
-  it('groups the viewer\'s entries by contest and keeps each contest\'s best place, the lowest position', async () => {
-    listMyContestEntriesMock.mockResolvedValue({
-      data: {
-        entries: [
-          buildContestEntry({ id: 'a-1', contestId: 'contest-a' }),
-          buildContestEntry({ id: 'a-2', contestId: 'contest-a' }),
-          buildContestEntry({ id: 'b-1', contestId: 'contest-b' }),
-        ],
-        places: [
-          { entryId: 'a-1', position: 7, displayPosition: '7' },
-          { entryId: 'a-2', position: 3, displayPosition: 'T3' },
-          { entryId: 'b-1', position: 1, displayPosition: '1' },
-          // A place for an entry the response does not list belongs to no contest here.
-          { entryId: 'elsewhere', position: 1, displayPosition: '1' },
-        ],
-      },
-    });
+  it('hands the screens each contest\'s entries, places and best place as the API answers them, ranking nothing itself', async () => {
+    const a1 = buildContestEntry({ id: 'a-1', contestId: 'contest-a' });
+    const a2 = buildContestEntry({ id: 'a-2', contestId: 'contest-a' });
+    const b1 = buildContestEntry({ id: 'b-1', contestId: 'contest-b' });
+    const a1Place = { entryId: 'a-1', position: 7, tied: false, displayPosition: '7', isOut: false };
+    const a2Place = { entryId: 'a-2', position: 3, tied: true, displayPosition: 'T3', isOut: false };
+    const contests = [
+      // The API's best place is handed on as given, even where it is not the lowest position here.
+      { contestId: 'contest-a', entries: [{ entry: a1, place: a1Place }, { entry: a2, place: a2Place }], bestPlace: a1Place },
+      { contestId: 'contest-b', entries: [{ entry: b1, place: null }], bestPlace: null },
+    ];
+    listMyContestEntriesMock.mockResolvedValue({ data: { contests } });
 
     const { result } = renderMine();
 
     await waitFor(() => expect(result.current.state).toBe('ready'));
-    expect(result.current.entriesByContestId.get('contest-a')?.map((entry) => entry.id)).toEqual(['a-1', 'a-2']);
-    expect(Object.fromEntries(result.current.bestPlaceByContestId)).toEqual({
-      'contest-a': { entryId: 'a-2', position: 3, displayPosition: 'T3' },
-      'contest-b': { entryId: 'b-1', position: 1, displayPosition: '1' },
-    });
-    expect(result.current.placeByEntryId.get('a-1')).toEqual({ entryId: 'a-1', position: 7, displayPosition: '7' });
-    expect(result.current.placeByEntryId.get('a-2')?.displayPosition).toBe('T3');
+    expect(result.current.contests).toEqual(contests);
+    expect(myContestEntriesOf(result.current.contests, 'contest-a')?.bestPlace).toEqual(a1Place);
+    expect(myContestEntriesOf(result.current.contests, 'contest-c')).toBeUndefined();
   });
 
-  it('has no places before the entries are read', () => {
+  it('has no entries before they are read', () => {
     listMyContestEntriesMock.mockImplementation(() => new Promise(() => undefined));
 
     const { result } = renderMine();
 
     expect(result.current.state).toBe('loading');
-    expect(result.current.bestPlaceByContestId.size).toBe(0);
+    expect(result.current.contests).toEqual([]);
   });
 });

@@ -1,3 +1,5 @@
+import { CALCULATED_PRICES } from '../../support/calculated-writes';
+import { overrideDepsOf } from '../../support/tier-overrides';
 import { recordingDerivations } from '../../support/event-derivations';
 import { expect, jest } from '@jest/globals';
 import { fakeLogger } from '../../support/fake-logger';
@@ -61,7 +63,7 @@ function setup() {
     sportLeagues: store.sportLeagueRepo(),
     seasons: store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    tiers: new SportEventTierService({ ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
@@ -109,7 +111,7 @@ async function readySyncedDraft(store: InMemorySportEvents, sportLeagueId: strin
     return store.addToField(event.id, participantId);
   });
   await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), entries.map((entry, index) => ({ sportEventParticipantId: entry.id, sportEventSlotTierId: tierId, tierOrderIndex: index + 1, source: 'MANUAL' })));
-  await store.valuationRepo().assignSlotPrices({
+  await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
     slot: store.tierSetSlotOf(event.id),
     pricing: inMemoryStandardPricing(),
     assignments: entries.map((entry) => ({ sportEventParticipantId: entry.id, price: 6000, source: 'AUTO_RANKING' })),

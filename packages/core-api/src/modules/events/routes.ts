@@ -453,13 +453,27 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tiers',
-      description: `The slot's optional override of the tiers it copied from its sport league's tier profile. While no tier was placed by hand, the field is placed in the new tiers at once, as auto-assign does. Once one was (MANUAL), places are kept and 409 TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS answers a removal that would strand participants with no reassignOrphansTo. ${SLOT_SET} ${SLOT_LOCK} Root admin only.`,
+      description: `The slot's optional override of the tiers it copied from its sport league's tier profile. The field is placed in the new tiers at once, as auto-assign does (#3287): a participant placed by hand in a tier the new list keeps stays there; one placed by hand in a tier it drops has its override closed in the admin's name and is placed with the rest. previewEventSlotTiersReplace says which first. ${SLOT_SET} ${SLOT_LOCK} Root admin only.`,
       operationId: 'replaceEventSlotTiers',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTiersRequest'),
       response: { 200: schemaRef('SportEventTierListResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.replaceEventSlotTiers,
+  });
+
+  fastify.get('/:eventId/slots/:seasonSlotId/tiers/replace-preview', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Preview what replacing a sport event slot\'s tiers does to its hand placements',
+      description: `Each participant a root admin placed by hand in a tier the new list drops (#3287): replaceEventSlotTiers closes those overrides and places the participants with the rest. A read: nothing is written, so a locked set may be read. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. ${SLOT_SET} 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.`,
+      operationId: 'previewEventSlotTiersReplace',
+      params: SLOT_PARAMS,
+      querystring: schemaRef('SportEventTiersReplacePreviewQuery'),
+      response: { 200: schemaRef('SportEventTiersReplacePreviewResponse'), ...errors(401, 403, 404, 409) },
+    },
+    handler: handler.previewEventSlotTiersReplace,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/tiers/auto-assign', {
@@ -482,7 +496,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `Saves the slot's whole set of tier assignments, all or none. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
+      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a save that moves a participant on an event that is not a test event with no note. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.`,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),
