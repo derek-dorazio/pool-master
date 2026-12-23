@@ -1131,6 +1131,12 @@ Rules:
   - backend services that shape client-facing payloads
   Those slices are backend-impacting and must satisfy the full backend gate
   before push even if the user-facing feature is primarily in the webapp.
+- **The season rows between the PR's two season runs.** CI runs the full-season suite
+  (`tests/season`) only when a PR opens and again before merge (§6 *The season suite before
+  merge*), so it no longer runs on a review-fix push. On every push in between, run locally the
+  season rows the change can reach, `npm run test:season -- tests/season/<row>.season.ts`: each
+  row whose league shape, contest type or path the change touches (the rows table in
+  `tests/season/README.md`), and when unsure, each row of a league the change touches.
 - **The thread that pushed owns its PR's CI.** Because the full integration suite runs only
   in CI, a red integration shard is expected now and then, and nobody else will notice it.
   After every push the thread watches CI, by subscribing to the PR's activity or with a
@@ -1231,8 +1237,9 @@ What a small change skips is the *review*, not the PR.
   rule meaning.
 
 A doc-only PR runs only the `changes` and `all-contract-gates` jobs and CodeQL; every other
-required check is skipped, which GitHub counts as passing, so it is mergeable in about two
-minutes. The author squash-merges it as soon as it is green, with no review thread and no
+required check is skipped, which GitHub counts as passing. Its `season-suite` check comes from the
+season suite gate like any PR's (*The season suite before merge* below): when no season row has
+to run it passes in about a minute, so the PR is mergeable in a few minutes. The author squash-merges it as soon as it is green, with no review thread and no
 merge go. Each merge leaves other open PRs behind `main`, and they must update and re-run CI
 before they can merge, so batch fast-lane changes rather than landing them one at a time
 while code PRs are waiting.
@@ -1422,6 +1429,26 @@ possible:
 A reviewer scanning a file list will not infer `DROP COLUMN` from a migration filename. For
 these specifically, state what the operation does, what data it touches, the rollback plan
 (or "none — this is one-way"), and whether a dry-run was performed.
+
+### The season suite before merge
+
+Derek 2026-12-23 (#3260): the full-season suite runs on a pull request twice, when it is opened
+and again before merge, but not on each review-fix push. Everything else in CI runs on every push.
+It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is a required check.
+
+- **Opening run.** Opening (or reopening) a PR into `main` starts it. A draft opened early gets
+  this run when it opens; marking it ready starts nothing.
+- **In between.** A push starts no season run, so the new head has no `season-suite` check and
+  `protect-main` holds the merge as waiting for it. A missing run never counts as a pass. The
+  implementer runs the rows the change can reach locally on each push (§3).
+- **Before merge.** After the approval, merge `main` into the branch and push (the `land-a-pr`
+  skill), then start the gate on the branch:
+  `gh api -X POST repos/derek-dorazio/pool-master/actions/workflows/season-gate.yml/dispatches -f ref=<branch>`.
+  Wait for `season-suite` and every season row on that head to pass, then squash. A dispatch
+  before the main merge proves nothing about what merges. The same call re-runs a failed opening
+  run, and a newer dispatch on the branch cancels an older one.
+- **After merge.** Each push to `main` runs the gate too, and a red one is read like any red main
+  (the `fix-broken-ci` skill).
 
 ### Slice closeout protocol
 

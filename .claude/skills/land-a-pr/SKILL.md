@@ -53,6 +53,19 @@ changed code the branch touches, the whole gate set (`rules/workflow-rules.md` �
 Local Validation Before Push*). Lint reads the whole program, so a rule can fail on the merge
 while passing on both sides. If the merge changed anything, push it and wait for CI.
 
+## Step 2b — the season suite on the merged head
+
+A push to a PR starts no season run, so the head you just pushed has no `season-suite` check and
+the merge waits for it (`rules/workflow-rules.md` §6 *The season suite before merge*). Start the
+gate on the branch, after the merge of main is pushed and never before it:
+
+```sh
+gh api -X POST repos/derek-dorazio/pool-master/actions/workflows/season-gate.yml/dispatches -f ref=<branch>
+```
+
+Wait for it and check that every `season / season-rows (i/N)` job ran and passed, as well as
+`season-suite`. A run whose plan listed no shard would prove nothing.
+
 ## Step 3 — squash-merge
 
 - **The title** is the PR's title with its number in parentheses, as `git log` on main reads.
