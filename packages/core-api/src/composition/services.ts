@@ -146,9 +146,10 @@ export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatus
   });
 }
 
-export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests'>): AdminSlotStatusService {
+export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
   return new AdminSlotStatusService({
     ...deps,
+    scopeLocks: adapters.scopeLocks,
     slots: adapters.slotStatuses,
     sportEvents: adapters.sportEvents,
     contests: adapters.contests,

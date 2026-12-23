@@ -176,11 +176,12 @@ describe('EventDerivations.afterAdminSlotSet', () => {
     expect(steps).toEqual(['slots(["event-1"], held ["event-1"], set ["slot-1"])', 'event(["event-1"])', 'competitions(["event-1"], ["playoffs"])']);
   });
 
-  it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does', async () => {
+  it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does, under the event\'s row lock its caller already holds, taken no second time (#3080)', async () => {
     const { service, steps } = derivations();
 
     await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: true });
 
-    expect(steps.slice(0, 4)).toEqual(['rowLocks(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
+    expect(steps.slice(0, 3)).toEqual(['locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
+    expect(steps.some((step) => step.startsWith('rowLocks'))).toBe(false);
   });
 });

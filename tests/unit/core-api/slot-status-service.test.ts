@@ -2,6 +2,7 @@ import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-back
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { SeasonSlotOfSeason, SlotStatusRepository, SeasonSlotStatusState, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
+  AdminOverrideLockScope,
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
   CONTEST_SETTLES_FROM,
@@ -112,6 +113,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     scopeLocks: { lockEach: async () => undefined },
     unitOfWork: passThroughUnitOfWork,
   });
+  const scopeLocks = { lock: jest.fn(async () => undefined) };
   const admin = calledVia(new AdminSlotStatusService({
     now,
     slots: store.repo,
@@ -120,8 +122,9 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     domainEvents: testDomainEvents(),
     derivations,
     competitions,
+    scopeLocks,
   }), viaAdmin());
-  return { slotStatuses, admin, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions };
+  return { slotStatuses, admin, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions, scopeLocks };
 }
 
 describe('SlotStatusService.refreshSlots', () => {
@@ -342,6 +345,18 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     }]);
     expect(transitions).toEqual([{ fromStatus: SportEventStatus.IN_PROGRESS, toStatus: SportEventStatus.COMPLETED }]);
     expect(competitions.refreshOfEvents).toHaveBeenCalledWith([expect.objectContaining({ id: EVENT_ID })], ['competition-1']);
+  });
+
+  it('takes the event\'s row lock before it reads or writes the slot, so it never holds the slot while waiting on a lock refresh that holds the event (#3080)', async () => {
+    const { admin, store, scopeLocks } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.COMPLETED])], eventOf({ status: SportEventStatus.IN_PROGRESS }), () => SET_AT);
+    let writtenWhenLocked: number | null = null;
+    scopeLocks.lock.mockImplementation(async () => { writtenWhenLocked = store.written.length; });
+
+    await set(admin, 'slot-1', SeasonSlotStatus.COMPLETED);
+
+    expect(scopeLocks.lock).toHaveBeenCalledWith({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID });
+    expect(writtenWhenLocked).toBe(0);
+    expect(store.written).toHaveLength(1);
   });
 
   it('cancels one slot of two and leaves the event scheduled with the other still to play, and cancels the event once both are', async () => {
