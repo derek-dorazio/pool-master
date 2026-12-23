@@ -6,7 +6,7 @@ const written = strokePlayDocuments({
   events: [{
     externalId: 'open', name: 'The Open', slotKey: 'THE_OPEN', startDay: '2025-07-17', endDay: '2025-07-20', rounds: 4, par: 71, holesPerRound: 18,
     field: [
-      { externalId: 'g-1', name: 'Ada Stone', ranking: 1, oddsToWin: 6.5, rounds: [68, 69, 70, 71] },
+      { externalId: 'g-1', name: 'Ada Stone', ranking: 1, rounds: [68, 69, 70, 71] },
       { externalId: 'g-2', name: 'Bea Lake', rounds: [75, 76], finish: { kind: 'MISSED_CUT' } },
       { externalId: 'g-3', name: 'Cy Reed', rounds: [72, 40], finish: { kind: 'WITHDREW', thru: 9 } },
       { externalId: 'g-4', name: 'Di Moss', rounds: [72, 70, 70, 70] },
@@ -22,10 +22,10 @@ describe('a stroke-play Season as documents', () => {
     ]);
   });
 
-  it('states each golfer\'s ranking and odds to win in the field, the odds for that event', () => {
+  it('states each golfer\'s ranking in the field and no odds, as no feed sends them', () => {
     const field = (written[1] as (typeof written)[number] | undefined)?.document;
     if (field?.kind !== 'FIELD') throw new Error('The second document is the FIELD one');
-    expect(field.event.participants[0]).toEqual({ externalId: 'g-1', name: 'Ada Stone', ranking: 1, odds: { toWin: 6.5, eventExternalId: 'open' } });
+    expect(field.event.participants[0]).toEqual({ externalId: 'g-1', name: 'Ada Stone', ranking: 1 });
   });
 
   it('states every round so far in each SCORES document, a missed cut on the golfer\'s last round and a withdrawal by the holes played, and calls the last one final', () => {

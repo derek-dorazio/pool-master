@@ -100,19 +100,19 @@ describe('finish position', () => {
     expect(getScoringFamilyModule(ScoringFamily.FINISH_POSITION).liveScores?.category).toBe('RACE');
   });
 
-  it('writes a RACE batch through the race result service, reading the session types the event\'s league plays once, and writes nothing when it plays none of them', async () => {
+  it('writes a RACE batch through the race result service, reading which sessions the event\'s league plays once, and writes nothing when its scores sync reads no provider', async () => {
     const writer = getScoringFamilyModule(ScoringFamily.FINISH_POSITION).liveScores;
     if (writer?.category !== 'RACE') throw new Error('finish position takes RACE live scores');
-    const findSessionTypes = jest.fn().mockResolvedValue([]);
+    const findScoresMapping = jest.fn().mockResolvedValue(null);
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+      { ports: portsOver(asPrismaClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );
 
-    expect(findSessionTypes).toHaveBeenCalledTimes(1);
+    expect(findScoresMapping).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ updatesReturned: 1, updatesPersisted: 0, updatesSkipped: 1 });
   });
 });

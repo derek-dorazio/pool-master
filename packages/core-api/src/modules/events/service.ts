@@ -57,6 +57,7 @@ import {
   type ProviderSession,
   type SessionRound,
   sessionRounds,
+  NO_PLAYED_SESSIONS,
   slotNeedsDates,
   SlotWindowStatus,
   ReleaseAttemptOutcome,
@@ -470,7 +471,7 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
@@ -677,7 +678,7 @@ export class SportEventService {
     const now = this.now();
     const listsSessions = input.providerEvents.some((providerEvent) => providerEvent.sessions !== undefined);
     const namesFormats = input.providerEvents.some((providerEvent) => providerEvent.format !== undefined);
-    const [linkedEvents, seasonSlots, testSlots, namePatterns, sessionTypes, scoredFormats] = await Promise.all([
+    const [linkedEvents, seasonSlots, testSlots, namePatterns, playedSessions, scoredFormats] = await Promise.all([
       // Only an id that names one of our events is looked up: a slate's events are found by their slots (#2338).
       this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
       this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
@@ -685,11 +686,10 @@ export class SportEventService {
       this.deps.seasons.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       this.deps.seasons.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
-      listsSessions ? this.deps.seasons.findSessionTypes(input.sportLeagueProviderMappingId) : [],
+      listsSessions ? this.deps.seasons.findPlayedSessions(input.sportLeagueProviderMappingId) : NO_PLAYED_SESSIONS,
       // Only a slate that names formats reads which of them its league's provider scores (#2430).
       namesFormats ? this.deps.seasons.findScoredFormats(input.sportLeagueProviderMappingId) : [],
     ]);
-    const playedSessionTypes = new Set(sessionTypes);
     const ratingSlotIds = input.ratingSlotIds ?? new Set<string>();
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
@@ -834,7 +834,7 @@ export class SportEventService {
         return [{ plays: freeInGroup, reason: reason !== null && reasonIfFree === null ? 'SLOT_FINISHED' as const : reason }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
-      const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);
+      const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessions);
       const playable = judged.flatMap(({ plays, reason }) => (reason === null ? [plays] : []));
       if (playable.length > 0 && rounds?.length === 0) {
         skipped.push({ externalId, name, reason: 'NO_PLAYED_SESSION' });

@@ -1,13 +1,14 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
+import { type BackgroundJobOutcome, JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildParticipant, buildProviderMapping, buildSportLeague } from '../../factories';
+import { fetchThenWrite } from '../../support/fetch-then-write';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { mockFn } from '../../support/mock-fn';
@@ -96,6 +97,7 @@ function build(options: {
   };
   const syncRuns = inMemorySyncRuns();
   const collect = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
+  const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
     sportLeagues: { findById: jest.fn(async () => league) },
     seasons: { findForSync: jest.fn(async () => seasons) },
@@ -106,13 +108,13 @@ function build(options: {
       .filter((known) => participantIds.includes(known.participantId))
       .map((known) => buildParticipant({ id: known.participantId, name: known.name }))) },
     adminOverrides: { standingOverridesToWrite: jest.fn(async () => []) },
-    unitOfWork: passThroughUnitOfWork,
     findings,
-    runLedger: new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
+    runMarks: new FetchingJobRunMarks(runLedger, passThroughUnitOfWork),
+    runLedger,
     domainEvents: { collect },
     now: () => NOW,
   });
-  const run = (context: { jobId?: string; attempt?: number } = {}) => sync.run({ sportLeagueId: league.id }, { jobId: context.jobId ?? randomUUID(), attempt: context.attempt ?? 1, trigger: JobTrigger.SCHEDULE });
+  const run = (context: { jobId?: string; attempt?: number } = {}) => fetchThenWrite(sync.fetch({ sportLeagueId: league.id }, { jobId: context.jobId ?? randomUUID(), attempt: context.attempt ?? 1, trigger: JobTrigger.SCHEDULE })) as Promise<BackgroundJobOutcome>;
   return { run, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collect };
 }
 
