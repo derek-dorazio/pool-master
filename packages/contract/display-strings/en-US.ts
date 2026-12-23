@@ -1793,6 +1793,7 @@ export const enUS = {
     SEED_GROUP_NOT_IN_COMPETITION: 'That region or conference is not one of this competition\'s.',
     SEED_GROUP_NOT_NAMED_PER_SEASON: 'That region or conference keeps its name every season.',
     SELECTION_DEALT_BY_DRAW: 'Picks in this contest are dealt by the commissioner’s draw, so they can’t be chosen.',
+    SERIES_RESULT_REOPENS: 'This series is already decided, and that score would undo it: neither side would have the wins it takes. A decided series cannot be reopened.',
     SETTINGS_CONFLICT: 'Someone else changed these settings. Reload and try again.',
     SETTINGS_GROUP_NOT_FOUND: 'Settings not found.',
     SETTINGS_INVALID: 'These settings are not valid.',

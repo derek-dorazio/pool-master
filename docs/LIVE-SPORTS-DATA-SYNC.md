@@ -1460,7 +1460,10 @@ correction. A root admin enters a side's periods and final together as the side'
 note, one override per value sent; a value the side already holds refuses the whole line (409
 `ADMIN_OVERRIDE_SAME_AS_FEED`). The score sync decides each side's final of every Game under way or
 final against its standing override, in the same one read of the batch's overrides as the periods; a
-decided single game's result is then the winner the side scores that stand name.
+decided single game's result is then the winner the side scores that stand name. A series is
+counted from its Games by one function (`seriesStandingOf`): the score sync counts it from the Games
+its batch leaves, and a root admin's corrected final on a series Game counts it again in the same
+write, so a correction that decides a series, or turns its winner, writes that result at once.
 
 Every automatic write of such a fact asks one function, `decideAutoWrite`
 (`modules/admin-overrides/decide-auto-write.ts`), with the standing override, the stored value and
