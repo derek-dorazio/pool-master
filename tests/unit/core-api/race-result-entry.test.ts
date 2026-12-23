@@ -28,7 +28,7 @@ function fedSide(status: GameSideStatus | null = GameSideStatus.FINISHED, positi
 }
 
 /** The entry over an event that is a test event or not, with Drift's side holding the feed's result, or none. */
-function entry({ isTest = false, stored = true, standing = null, consequence = NOTHING_SETTLED, keepsRaces = true }: { isTest?: boolean; stored?: boolean; standing?: StandingAdminOverride | null; consequence?: SettledResultEntryConsequence; keepsRaces?: boolean } = {}) {
+function entry({ isTest = false, stored = true, standing = null, consequence = NOTHING_SETTLED, keepsRaces = true, writtenAway = false }: { isTest?: boolean; stored?: boolean; standing?: StandingAdminOverride | null; consequence?: SettledResultEntryConsequence; keepsRaces?: boolean; writtenAway?: boolean } = {}) {
   const settled = recordingEntryConsequences(consequence);
   const sides: FieldSideResult[] = [stored ? fedSide() : fedSide(null, null)];
   const correctResult = jest.fn(async (_eventId: string, _at: { gameId: string; sideNumber: number }, _result: RaceResult | null, _source: FactSource, _when: Date) => undefined);
@@ -52,7 +52,10 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
         return null;
       },
     },
-    fieldGames: { findResults: async () => { steps.push('read sides'); return sides; } },
+    fieldGames: {
+      findResults: async () => { steps.push('read sides'); return sides; },
+      findResultsOfGames: async (gameIds: readonly string[]) => { steps.push(`read sides of ${gameIds.join(' ')}`); return writtenAway ? [] : sides; },
+    },
     overrides,
     entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
     consequences: settled.consequences,
@@ -79,7 +82,7 @@ describe('RaceResultEntry', () => {
 
     await raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
 
-    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides', 'read sides']);
+    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides', 'read sides of game-1']);
   });
 
   it('opens a FILL override for a runner whose side the feed has given no result yet', async () => {
@@ -146,6 +149,14 @@ describe('RaceResultEntry', () => {
 
     await expect(raceResultEntry.enter(EVENT_ID, 2, RUNNER, THIRD, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(correctResult).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+  });
+
+  it('reads only the runner\'s own Game again after the write, and opens no override when the written side cannot be found there', async () => {
+    const { raceResultEntry, opened, steps } = entry({ writtenAway: true });
+
+    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN)).rejects.toThrow(`Runner ${RUNNER}'s result in Game game-1 was not found after it was written.`);
+    expect(steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, 'read sides', 'read sides of game-1']);
     expect(opened).toEqual([]);
   });
 });
