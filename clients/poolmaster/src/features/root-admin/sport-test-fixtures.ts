@@ -389,6 +389,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     autoReleaseDaysRange: { min: 1, max: 30 },
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
     platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID,
+    platformLockProfileId: 'lock-profile-standard',
     platformScoringProfileId: null,
     platformRatingProfileId: null,
     playerPlatformTierProfileId: null,

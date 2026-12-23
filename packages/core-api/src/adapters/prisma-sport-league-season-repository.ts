@@ -38,7 +38,7 @@ import type {
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { EventGrouping, vendorPlace, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
+import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -874,8 +874,16 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]> {
     if (sportEventIds.length === 0) return [];
+    return this.eventLocksWhere({ id: { in: [...sportEventIds] } });
+  }
+
+  async findUnfinishedEventLocks(sportLeagueId: string): Promise<EventLocks[]> {
+    return this.eventLocksWhere({ sportLeagueId, status: { in: [...NOT_OVER_SPORT_EVENT_STATUSES] } });
+  }
+
+  private async eventLocksWhere(where: Prisma.SportEventWhereInput): Promise<EventLocks[]> {
     const events = await this.prisma.sportEvent.findMany({
-      where: { id: { in: [...sportEventIds] } },
+      where,
       select: {
         id: true,
         sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } },

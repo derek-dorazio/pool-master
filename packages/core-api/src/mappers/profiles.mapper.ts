@@ -2,8 +2,8 @@
  * Tier, pricing (#1844), scoring (#2027) and rating (#2028) profile mapper: a profile, with how many sport leagues name it.
  * Also the platform points and championship profiles (#2483).
  */
-import type { PlatformRatingProfileSummary, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
-import type { PlatformChampionshipProfileDto, PlatformPointsProfileDto, PlatformPricingProfileDto, PlatformRatingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
+import type { PlatformLockProfileSummary, PlatformRatingProfileSummary, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
+import type { PlatformChampionshipProfileDto, PlatformLockProfileDto, PlatformPointsProfileDto, PlatformPricingProfileDto, PlatformRatingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
 import {
   TierProfileType,
   type ChampionshipProfile,
@@ -87,4 +87,17 @@ export function toPlatformPointsProfileDto(profile: PlatformPointsProfile): Plat
 
 export function toPlatformChampionshipProfileDto(profile: ChampionshipProfile): PlatformChampionshipProfileDto {
   return { id: profile.id, code: profile.code, counting: profile.counting };
+}
+
+/** A lock profile (#3080) for the root admin's list. */
+export function toPlatformLockProfileDto(profile: PlatformLockProfileSummary): PlatformLockProfileDto {
+  return {
+    id: profile.id,
+    code: profile.code,
+    description: profile.description,
+    leadMinutes: profile.leadMinutes,
+    fallbackDaysBefore: profile.fallbackDaysBefore,
+    fallbackMinuteOfDay: profile.fallbackMinuteOfDay,
+    sportLeagueCount: profile.sportLeagueCount,
+  };
 }

@@ -201,6 +201,12 @@ const AdminLockConsequenceDtoSchema = z.object({
 }).describe('What a root admin\'s lock move does (#3080): every lock the rule moves with it (a Game\'s lock moves its slot\'s) closes contests at another time. A lock moved by hand can be moved again, or cleared, until it passes.');
 export type AdminLockConsequenceDto = z.infer<typeof AdminLockConsequenceDtoSchema>;
 
+export const LockProfileChangeConsequenceDtoSchema = z.object({
+  events: z.number().int().describe('The sport league\'s events, not yet completed or cancelled, with a slot or Game lock the new profile moves: each is worked out again by job, and members are told of each close that moves (the lock-moved notice).'),
+  adminLocksMovedEarlier: z.number().int().describe('Of those locks, the ones a root admin set by hand that the new profile\'s earlier lock from a fed start takes over (the one lock rule: a hand-set lock stands unless a fed start gives an earlier one). A hand-set lock it leaves earlier stays.'),
+}).describe('What naming another lock profile for a sport league does (#3080). A lock already passed never moves.');
+export type LockProfileChangeConsequenceDto = z.infer<typeof LockProfileChangeConsequenceDtoSchema>;
+
 const LockDtoSchema = z.object({
   locksAt: z.iso.datetime().nullable().describe('When entries and picks on it close (Poolmaster\'s own time, apart from the feed\'s start); null while it has none yet.'),
   lockSource: z.enum(LockSource).nullable().describe('Where `locksAt` came from: its window, its fed start (a day only, or with its time), or a root admin (ADMIN). Null exactly when `locksAt` is.'),
@@ -241,6 +247,7 @@ registerSchema('FieldRowStatusConsequenceDto', FieldRowStatusConsequenceDtoSchem
 registerSchema('FieldRowStatusMovesResponse', FieldRowStatusMovesResponseSchema);
 registerSchema('SetFieldRowStatusResponse', SetFieldRowStatusResponseSchema);
 registerSchema('AdminLockConsequenceDto', AdminLockConsequenceDtoSchema);
+registerSchema('LockProfileChangeConsequenceDto', LockProfileChangeConsequenceDtoSchema);
 registerSchema('LockDto', LockDtoSchema);
 registerSchema('SetLockRequest', SetLockRequestSchema);
 registerSchema('AdminLockOptionsResponse', AdminLockOptionsResponseSchema);

@@ -1,6 +1,6 @@
 /** Root admin consequence mapper (#3300): what an action will do, or did, to its DTO, one function per action family. */
-import { SeasonSlotStatus, type AdminLockConsequence, type ContestReach, type LockTime, type EventReleaseConsequence, type FieldRowStatusConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
-import type { AdminLockConsequenceDto, AdminLockOptionsResponse, ConsequenceContestReachDto, LockMoveResponse, EventReleaseConsequenceDto, FieldRowStatusConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SeasonSlotStatus, type AdminLockConsequence, type LockProfileChangeConsequence, type ContestReach, type LockTime, type EventReleaseConsequence, type FieldRowStatusConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
+import type { AdminLockConsequenceDto, LockProfileChangeConsequenceDto, AdminLockOptionsResponse, ConsequenceContestReachDto, LockMoveResponse, EventReleaseConsequenceDto, FieldRowStatusConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 export function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
@@ -21,6 +21,11 @@ export function toAdminLockOptionsResponse(options: AdminLockOptions): AdminLock
     latestLocksAt: options.latestLocksAt?.toISOString() ?? null,
     clear: { refusal: options.clear.refusal, consequence: options.clear.consequence === null ? null : toAdminLockConsequenceDto(options.clear.consequence) },
   };
+}
+
+/** What a sport league's new lock profile moves (#3080). */
+export function toLockProfileChangeConsequenceDto(consequence: LockProfileChangeConsequence): LockProfileChangeConsequenceDto {
+  return { events: consequence.events, adminLocksMovedEarlier: consequence.adminLocksMovedEarlier };
 }
 
 /** What a root admin's lock move did (#3080). */
