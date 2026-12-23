@@ -4,6 +4,7 @@ import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideStatus, assertNev
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
+import { ResettleQueuedAt } from './resettle-queued-at';
 import { errorCodeMessage, extractErrorMessage } from '@/lib/errors';
 import { formText } from '@/features/shared/ui/form-text';
 import { useAdminOverrideAction, useAdminOverrideQuery, type AdminOverrideAction } from './use-admin-overrides';
@@ -134,7 +135,7 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, sport,
       showToast({
         title: `${label}: done`,
         tone: 'success',
-        description: answer.resettleQueued === null ? undefined : <>{ADMIN_OVERRIDE_WORDS.resettleQueued} <DateDisplay value={answer.resettleQueued.dueAt} /></>,
+        description: answer.resettleQueued === null ? undefined : <ResettleQueuedAt at={answer.resettleQueued.dueAt} testId={`${testId}-resettle-queued`} />,
       });
     },
   });

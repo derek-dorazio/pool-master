@@ -11,6 +11,7 @@ import { providerSeasonPlaceLabel } from './provider-season-place-label';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingTitle } from './sync-finding-labels';
 import { useSyncFindingActions } from './use-sync-finding-actions';
 import { ResettleQueuedAt } from './resettle-queued-at';
+import { SLOT_RESETTLE_WORDS } from './slot-resettle-text';
 
 const NONE = '—';
 
@@ -69,7 +70,7 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
             detail: finding.statusChangedBy === null ? 'By the sync' : `By ${finding.statusChangedBy.displayName}`,
             testId: `${testId}-changed`,
           },
-          ...(finding.resettleQueuedAt === null ? [] : [{ id: 'resettle-queued', label: 'Re-settle', value: <ResettleQueuedAt at={finding.resettleQueuedAt} testId={`${testId}-resettle-queued`} />, testId: `${testId}-resettle-queued-fact` }]),
+          ...(finding.resettleQueuedAt === null ? [] : [{ id: 'resettle-queued', label: SLOT_RESETTLE_WORDS.queuedFact, value: <ResettleQueuedAt at={finding.resettleQueuedAt} testId={`${testId}-resettle-queued`} />, testId: `${testId}-resettle-queued-fact` }]),
           ...(finding.waiveNote === null ? [] : [{ id: 'note', label: 'Why waived', value: finding.waiveNote, testId: `${testId}-note` }]),
         ]}
         mode="view"

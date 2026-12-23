@@ -18,6 +18,8 @@ export const SLOT_RESETTLE_WORDS = {
   pending: 'Re-settling...',
   /** Before the time the slot's waiting Re-settle is due (#3088). */
   queuedAt: 'Re-settle queued at',
+  /** The finding's fact naming its slot's waiting Re-settle. */
+  queuedFact: 'Re-settle',
   /** Why the confirm cannot be taken: the answer says the slot cannot be re-settled. */
   cannot: 'This slot has nothing to re-settle: it is still in play with nothing settled on it, or every contest on it is in a year its league has closed.',
 } as const;

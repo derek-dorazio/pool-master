@@ -105,7 +105,7 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence).toHaveTextContent('The root admins are emailed how it ended');
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
 
-    expect(await screen.findByText(/Re-settle queued for/)).toHaveTextContent(/2026/);
+    expect(await screen.findByText(/Re-settle queued at/)).toHaveTextContent(/2026/);
   });
 
   it('offers no Yes on a value whose championship year closed, saying why from the API\'s answer', async () => {
