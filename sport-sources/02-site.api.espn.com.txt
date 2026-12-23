@@ -1,0 +1,6 @@
+Source: https://site.api.espn.com/apis/site/v2/sports/hockey/womens-college-hockey/scoreboard?dates=20260310-20260313
+Final URL: https://site.api.espn.com/apis/site/v2/sports/hockey/womens-college-hockey/scoreboard?dates=20260310-20260313
+HTTP 400
+Fetched: 2026-12-23T23:47:20.019Z
+
+{"code":400,"message":"Failed to get events endpoint."}
