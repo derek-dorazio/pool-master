@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import type { TestDataDocument } from './documents';
-import { EventSeatsSchema, type EventSeats } from './seats';
+import { EventSeatsSchema, type EventSeats } from './set-seats';
 
 const IsoInstant = z.iso.datetime();
 
