@@ -20,6 +20,7 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
+  StartPrecision,
   TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
@@ -190,8 +191,19 @@ export const SportEventListQuerySchema = z.object({
 }).describe('Which events to list: exactly one of a Season, a sport league, or a sport; 400 SPORT_EVENT_FILTER_REQUIRED otherwise.');
 export type SportEventListQuery = z.infer<typeof SportEventListQuerySchema>;
 
+const UpcomingSportEventDtoSchema = z.object({
+  id: z.uuid().describe('The event (SportEventDto), not yet open for contest set-up.'),
+  ...EVENT_NAME_FIELDS,
+  sportLeagueId: z.uuid().describe('Its sport league (SportLeagueDto).'),
+  startsAt: DateTimeSchema.describe('When its next slot to start starts, as its Season slot states it: a contest goes by its slots, never the event\'s own dates.'),
+  startsAtPrecision: z.enum(StartPrecision).describe('DATE_TIME for a time of day; DATE for a day only, read in the sport league\'s time zone, whose time a screen does not show.'),
+  setupOpensAt: DateTimeSchema.nullable().describe('When contest set-up opens: its league\'s automatic release, its next slot\'s start less the league\'s release window. Null where a root admin releases it by hand, so the day is not known.'),
+}).describe('An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on sport league of the sport with a dated slot still to start.');
+export type UpcomingSportEventDto = z.infer<typeof UpcomingSportEventDtoSchema>;
+
 export const SportEventListResponseSchema = z.object({
   events: z.array(SportEventDtoSchema).describe('Matching events, earliest start first.'),
+  upcoming: z.array(UpcomingSportEventDtoSchema).describe('For a sport\'s list (`sport`) only: its events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for every other list, and for a sport with none.'),
 }).describe('Sport events matching the filters.');
 export type SportEventListResponse = z.infer<typeof SportEventListResponseSchema>;
 
@@ -468,6 +480,7 @@ registerSchema('SportEventProviderMappingDto', SportEventProviderMappingDtoSchem
 registerSchema('SportEventTierSetDto', SportEventTierSetDtoSchema);
 registerSchema('SportEventDto', SportEventDtoSchema);
 registerSchema('SportEventListQuery', SportEventListQuerySchema);
+registerSchema('UpcomingSportEventDto', UpcomingSportEventDtoSchema);
 registerSchema('SportEventListResponse', SportEventListResponseSchema);
 registerSchema('SportEventResponse', SportEventResponseSchema);
 registerSchema('CreateSportEventRequest', CreateSportEventRequestSchema);

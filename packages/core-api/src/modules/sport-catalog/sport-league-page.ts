@@ -20,6 +20,7 @@ import {
   AutoReleaseCheckOutcome,
   autoReleaseWindowOpensAt,
   nextSlotToStart,
+  nextSlotStart,
   fieldOrderDecision,
   orderSportLeagueSeasons,
   orderSportLeagueStructure,
@@ -43,6 +44,8 @@ import {
   type SportLeagueSync,
   type SportLeagueSyncProvider,
   type SportLeagueSyncs,
+  type Sport,
+  type UpcomingSportEvent,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf } from './sport-league-overview';
@@ -93,6 +96,29 @@ export class SportLeaguePageService {
       offersIdentityMappings: syncMappingsOf(facts.league).some((mapping) => mapping.syncProvider.namesOurKeys),
       syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, documentDownloads, rowsOf: SyncRowsOf.LEAGUE }),
     };
+  }
+
+  /**
+   * The sport's events coming up but not yet open for contest set-up (#3458), soonest first: each
+   * draft of a switched-on league with a dated slot still to start, at that slot's start, with
+   * when set-up opens where its league releases it on its own. Empty when there is none.
+   */
+  async listUpcomingEvents(sport: Sport): Promise<UpcomingSportEvent[]> {
+    const now = this.now();
+    const upcoming = (await this.deps.reader.readUpcomingDrafts(sport)).flatMap(({ league, events }) => events.flatMap((event): UpcomingSportEvent[] => {
+      const start = nextSlotStart(event.slots, event, league.timeZone, now);
+      if (start === null) return [];
+      const release = sportEventReleaseOf(event, league, now);
+      return [{
+        id: event.id,
+        name: event.name,
+        weekName: event.weekName,
+        sportLeagueId: league.id,
+        ...start,
+        setupOpensAt: release.releaseAtKind === SportEventReleaseAtKind.PLANNED ? release.releaseAt : null,
+      }];
+    }));
+    return upcoming.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
   }
 
   /** Null when the league does not exist. */
