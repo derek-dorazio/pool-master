@@ -129,6 +129,15 @@ export const SeasonScheduleEntryConsequenceDtoSchema = SeasonScheduleCompleteCon
 }).describe('What a root admin\'s statement that a Season\'s schedule is complete did (#2644): the same counts the Season\'s read offered.');
 export type SeasonScheduleEntryConsequenceDto = z.infer<typeof SeasonScheduleEntryConsequenceDtoSchema>;
 
+/** A cancelled game (#3284): what calling it off reaches, counted before the write. */
+export const GameCancelledEntryConsequenceDtoSchema = z.object({
+  reach: z.literal(AdminEntryReach.GAME_CANCELLED).describe('A cancelled game: the picks and squares contests it reaches.'),
+  pickContestCount: z.number().int().min(0).describe('How many contests have a standing pick on the game.'),
+  pickCount: z.number().int().min(0).describe('How many standing picks the game has, in every contest: each counts for nothing while the game stays cancelled, and stands again if it is put back.'),
+  squaresContestCount: z.number().int().min(0).describe('How many squares contests are played on the game and not yet ended: each ends Final with no scores, and stays ended if the game is put back.'),
+}).describe('What a root admin\'s cancellation of a game reached, counted before it was written.');
+export type GameCancelledEntryConsequenceDto = z.infer<typeof GameCancelledEntryConsequenceDtoSchema>;
+
 /**
  * What a root admin's entry did (#3284 F4): the one answer of every entry route, a union on what
  * the entry reaches, so a route answers only what its fact can do; each route's response names its
@@ -136,9 +145,10 @@ export type SeasonScheduleEntryConsequenceDto = z.infer<typeof SeasonScheduleEnt
  * (`rules/service-rules.md` §4).
  */
 const AdminEntryConsequenceDtoSchema = z.discriminatedUnion('reach', [
+  GameCancelledEntryConsequenceDtoSchema,
   SettledResultEntryConsequenceDtoSchema,
   SeasonScheduleEntryConsequenceDtoSchema,
-]).describe('What a root admin\'s entry did, by what it reaches: a result\'s automatic Re-settle, or the cups a Season\'s stated schedule lets go.');
+]).describe('What a root admin\'s entry did, by what it reaches: a result\'s automatic Re-settle, the cups a Season\'s stated schedule lets go, or the picks and squares contests a cancelled game reaches.');
 
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
 export const EventReleaseConsequenceDtoSchema = z.object({

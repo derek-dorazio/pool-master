@@ -4,7 +4,9 @@
  */
 import { expect } from '@jest/globals';
 import type { EventSlotKickoffs, SyncedSlotsRecord } from '@poolmaster/shared/db';
-import { SeasonSlotStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, SeasonSlotStatus, StartPrecision, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { SeasonSlotDatesService } from '../../../packages/core-api/src/modules/events/season-slot-dates-service';
 
 const at = (hour: number) => new Date(Date.UTC(2026, 11, 13, hour));
@@ -17,15 +19,28 @@ function slot(overrides: Partial<EventSlotKickoffs> = {}): EventSlotKickoffs {
   return { sportEventId: 'event-week-14', seasonSlotId: 'slot-week-14', startsAt: at(18), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(21), endsAtPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, kickoffs: [timed(18), timed(21)], ...overrides };
 }
 
-function serviceOver(slots: EventSlotKickoffs[]) {
+/** A root admin's standing start fill on the slot (#3498). */
+function startFill(seasonSlotId = 'slot-week-14'): StandingAdminOverride {
+  return standingOverrideOn(seasonSlotId, { id: `fill-${seasonSlotId}`, kind: AdminOverrideKind.FILL, subjectId: seasonSlotId, ...factAt(AdminOverrideFact.SEASON_SLOT_START, { seasonSlotId }) });
+}
+
+function serviceOver(slots: EventSlotKickoffs[], fills: StandingAdminOverride[] = []) {
   const written: SyncedSlotsRecord[] = [];
+  const raised: unknown[] = [];
+  const resolved: string[][] = [];
   const service = new SeasonSlotDatesService({
     seasons: {
       findEventSlotKickoffs: async () => slots,
       recordSyncedSlots: async (record) => { written.push(record); },
     },
+    overrides: { standingOverridesOn: async (_subject, ids) => fills.filter((fill) => fill.fact === AdminOverrideFact.SEASON_SLOT_START && ids.includes(fill.where.seasonSlotId)) },
+    findings: {
+      raiseOverrideFlags: async (input) => { raised.push(input); },
+      resolveOfClosedOverrides: async (ids) => { resolved.push([...ids]); return ids.length; },
+    },
+    now: () => at(12),
   });
-  return { service, written };
+  return { service, written, raised, resolved };
 }
 
 
@@ -88,5 +103,45 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
 
     await service.refreshFromGames(['event-week-14']);
     expect(written[0]?.slotDates).toEqual([{ seasonSlotId: 'slot-week-14', startsAt: at(0), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(0), endsAtPrecision: StartPrecision.DATE_TIME }]);
+  });
+
+  describe('a root admin\'s start fill on the slot (#3498)', () => {
+    /** The slot as a root admin filled it: their start at 13:00, its end kept no earlier than it. */
+    const filled = (kickoffs: EventSlotKickoffs['kickoffs']) => slot({ startsAt: at(13), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(13), endsAtPrecision: StartPrecision.DATE_TIME, kickoffs });
+
+    it('leaves the fill standing and the slot\'s start as entered when its first Game is placed with no kickoff', async () => {
+      const { service, written, raised } = serviceOver([filled([null])], [startFill()]);
+
+      await expect(service.refreshFromGames(['event-week-14'])).resolves.toEqual({ changedCount: 0 });
+      expect([written, raised]).toEqual([[], []]);
+    });
+
+    it('keeps the entered start, and the end no earlier than it, when its Games come as a day only, writing and closing nothing', async () => {
+      const { service, written, resolved } = serviceOver([filled([dayOnly()])], [startFill()]);
+
+      await service.refreshFromGames(['event-week-14']);
+
+      expect([written, resolved]).toEqual([[], []]);
+    });
+
+    it('replaces the entered start with a Game\'s different timed kickoff, closing the fill with what it held and raising its warning with the slot\'s event', async () => {
+      const { service, written, raised, resolved } = serviceOver([filled([timed(14), timed(18)])], [startFill()]);
+
+      await expect(service.refreshFromGames(['event-week-14'])).resolves.toEqual({ changedCount: 1 });
+
+      expect(written[0]?.slotDates).toEqual([{ seasonSlotId: 'slot-week-14', startsAt: at(14), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(18), endsAtPrecision: StartPrecision.DATE_TIME }]);
+      expect(written[0]?.startFills.effects).toEqual([expect.objectContaining({ overrideId: 'fill-slot-week-14', effect: 'CLOSE' })]);
+      expect(raised).toEqual([{ sportLeagueId: 'league-1', sportEventId: 'event-week-14', flags: [{ overrideId: 'fill-slot-week-14', flag: AutoWriteFlag.FILL_REPLACED }] }]);
+      expect(resolved).toEqual([['fill-slot-week-14']]);
+    });
+
+    it('closes the fill with no warning when a Game\'s timed kickoff agrees with the entered start', async () => {
+      const { service, written, raised, resolved } = serviceOver([filled([timed(13)])], [startFill()]);
+
+      await service.refreshFromGames(['event-week-14']);
+
+      expect(written[0]?.startFills.effects).toEqual([expect.objectContaining({ overrideId: 'fill-slot-week-14', effect: 'CLOSE', closedValue: null })]);
+      expect([raised, resolved]).toEqual([[], [['fill-slot-week-14']]]);
+    });
   });
 });

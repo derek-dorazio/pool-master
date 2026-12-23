@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, MatchStatus, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -70,6 +70,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
   /** Whether a Season's schedule is complete (#2644). */
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: SeasonScheduleState;
+  /** A Season slot's start where no Game carries it (#3498), with how precise it is. */
+  [AdminOverrideFact.SEASON_SLOT_START]: StartWithPrecision;
   /** A participant's name with its first and last names (#3285), as one value: the feed writes the three together. */
   [AdminOverrideFact.PARTICIPANT_NAME]: ParticipantName;
   /** A participant's nationality (#3285). */
@@ -80,6 +82,12 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.SLOT_VALUATION_TIER]: string;
   /** A field row's price in one slot's tier set (#3287). */
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: number;
+  /** A sport event's own name, where the feed sets it (#3285). */
+  [AdminOverrideFact.EVENT_NAME]: string;
+  /** A sport event's venue (#3285). */
+  [AdminOverrideFact.EVENT_VENUE]: string;
+  /** A Game's status, as far as an admin may enter one (#3284). */
+  [AdminOverrideFact.GAME_STATUS]: MatchStatus;
 }
 
 /** The parts of a participant's name, each compared on its own (#3285). */
@@ -244,6 +252,23 @@ const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
 };
 
 /**
+ * A Season slot's start where no Game can carry it (#3498): written by the events sync from the
+ * provider's start for the slot, a fill when a root admin enters it, which the feed's first timed
+ * start (or a placed Game's timed kickoff, the slot's one source once it has one) replaces. A day
+ * only is less than a full value, as for a kickoff. The sync writes a Season's slots together, at
+ * Season level, so its lock is the Season's row (the 12-22 lock-scope ruling, #3501).
+ */
+const seasonSlotStart: AdminOverrideFactPolicy<StartWithPrecision> = {
+  policy: AdminOverridePolicy.FILL,
+  syncKinds: [ProviderSyncKind.EVENTS],
+  lockScope: AdminOverrideLockScope.SEASON,
+  isFull: (value) => kickoff.isFull(value),
+  equal: (a, b) => kickoff.equal(a, b),
+  toStored: (value) => kickoff.toStored(value),
+  fromStored: (stored, overrideId) => readStored(storedKickoff, AdminOverrideFact.SEASON_SLOT_START, stored, overrideId),
+};
+
+/**
  * A field row's tier or price in a slot's tier set (#3287): written by the tiering or pricing
  * calculation, which re-runs with each field sync, and a correction when a root admin places the
  * row by hand, so the calculation's differing value is held out until it agrees or the admin
@@ -281,7 +306,40 @@ function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equ
   };
 }
 
+/**
+ * A sport event's own fact (#3285): written by its league's events sync in the event's own unit of
+ * work, under the event's row lock. A correction where the feed states one, a fill where it states
+ * none, by the one entry rule.
+ */
+function eventText(fact: typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE): AdminOverrideFactPolicy<string> {
+  return {
+    policy: AdminOverridePolicy.CORRECT,
+    syncKinds: [ProviderSyncKind.EVENTS],
+    lockScope: AdminOverrideLockScope.SPORT_EVENT,
+    isFull: () => true,
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(z.string().min(1), fact, stored, overrideId),
+  };
+}
+
 const participantNameSchema = z.object({ name: z.string().min(1), firstName: z.string().nullable(), lastName: z.string().nullable() });
+
+/**
+ * A Game's status (#3284): the score sync writes it from the feed's game state, and a root admin
+ * corrects it, entering only a status of `ADMIN_ENTERED_GAME_STATUSES` (the one meaning the game
+ * will not be played); in progress and completed follow from scores. Any stated status is a full one.
+ */
+const gameStatus: AdminOverrideFactPolicy<MatchStatus> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKinds: [ProviderSyncKind.SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  // A cancelled game its settled slot counted for nothing stays cancelled: putting it back on the schedule would reopen nothing.
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.enum(MatchStatus), AdminOverrideFact.GAME_STATUS, stored, overrideId),
+};
 
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
@@ -295,6 +353,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: seasonScheduleState,
+  [AdminOverrideFact.SEASON_SLOT_START]: seasonSlotStart,
   // The three names compare as one triple, part by part: a name the feed agrees with but whose first or last name differs is still held out.
   [AdminOverrideFact.PARTICIPANT_NAME]: participantFact<ParticipantName>({
     equal: (a, b) => PARTICIPANT_NAME_PARTS.every((part) => a[part] === b[part]),
@@ -314,6 +373,9 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.SLOT_VALUATION_TIER]: slotValuation(AdminOverrideFact.SLOT_VALUATION_TIER, z.string().min(1)),
   // A price is a decimal (two places): the number, never its spelling.
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),
+  [AdminOverrideFact.EVENT_NAME]: eventText(AdminOverrideFact.EVENT_NAME),
+  [AdminOverrideFact.EVENT_VENUE]: eventText(AdminOverrideFact.EVENT_VENUE),
+  [AdminOverrideFact.GAME_STATUS]: gameStatus,
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

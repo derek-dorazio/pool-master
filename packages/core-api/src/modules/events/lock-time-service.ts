@@ -10,7 +10,7 @@
  * the same way, from their own starts.
  */
 import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
+import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
@@ -94,6 +94,23 @@ export function gameLockOf(game: Pick<EventLockGame, 'status' | 'moved' | 'kicko
   if (!takesLock(game)) return null;
   const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), rule.profile, rule.timeZone);
   return nextLock(game.lock, candidate, now);
+}
+
+/**
+ * The lock a slot of the event would have with this start (#3498), by the one rule `refreshEventLocks`
+ * writes it by: what a root admin's start entry answers it will do before it is written. Its lock as
+ * it stands where that has passed (`nextLock` keeps it) or no start moves it; null where the slot
+ * is not the event's, or has no lock and gets none.
+ */
+export function slotLockWithStart(event: EventLocks, seasonSlotId: string, start: StartWithPrecision, now: Date): LockTime | null {
+  const slot = event.slots.find((each) => each.seasonSlotId === seasonSlotId);
+  if (slot === undefined) return null;
+  const gameLocks = slot.games.flatMap((game) => {
+    const lock = takesLock(game) ? gameLockOf(game, event, now) ?? game.lock : null;
+    return lock === null ? [] : [lock];
+  });
+  const next = nextLock(slot.lock, slotCandidate({ ...slot, startsAt: start.at, startsAtPrecision: start.precision }, gameLocks, event), now);
+  return next ?? slot.lock;
 }
 
 /** A Game takes a lock unless it was cancelled or moved to another. */

@@ -2,15 +2,16 @@ import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/mod
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
+import { zErrorEnvelope, zSportEventResponse } from '@poolmaster/contract/sdk/schemas';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles } from '../helpers';
+import { createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -34,6 +35,8 @@ import { fakeLogger } from '../../support/fake-logger';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { linkedProviderEvent } from '../../support/event-edition';
+import { recordStatements } from '../statement-log';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -83,11 +86,11 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
 }
 
-function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: boolean; format?: CompetitionFormat } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {
+function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string | null; dropped?: boolean; format?: CompetitionFormat } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {
   const prisma = getAppPrisma();
   const listSeasonEvents = jest.fn(async (sportLeagueId: string, providerSeasonId: string) => {
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
-    const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.format !== undefined && { format: feed.format }) };
+    const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.venue !== undefined && { venue: feed.venue }), ...(feed.format !== undefined && { format: feed.format }) };
     // A feed that dropped the tournament lists another in its place, which no slot places.
     return feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed];
   });
@@ -443,5 +446,160 @@ describe('Synced event creation', () => {
       [`${synced.name} Open`, true],
     ] as const).slice().sort(byName));
     expect(manual.event.providerMappings).toEqual([]);
+  });
+});
+
+describe('a root admin\'s correction of a synced event\'s own name and venue meets the events sync (#3285)', () => {
+  const NOTE = 'The tour renamed it after the feed was cut.';
+
+  /** A synced league's first event, released, with the scheduler that syncs it and a root admin. */
+  async function releasedSyncedEvent(feed: { shiftDays: number; name?: string; venue?: string | null }) {
+    const synced = await golfLeague();
+    const { scheduler } = buildScheduler(feed);
+    await scheduler.runSweep();
+    const prisma = getPrisma();
+    const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
+    const admin = await createTestUser({ isRootAdmin: true });
+    const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload });
+    const remove = (overrideId: string) => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/removal`, headers: withoutJsonBodyHeaders(admin.headers) });
+    const overrides = () => prisma.adminOverride.findMany({ where: { sportEventId: event.id }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, heldFeedValueAt: true }, orderBy: { enteredAt: 'asc' } });
+    const stored = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { name: true, venue: true } });
+    return { synced, scheduler, event, admin, patch, remove, overrides, stored };
+  }
+
+  it('holds a corrected name over the feed\'s renames, keeping the feed\'s name on the open correction, and closes it as agreed once the feed sends the admin\'s name', async () => {
+    const feed = { shiftDays: 0, name: undefined as string | undefined };
+    const { scheduler, patch, overrides, stored, event, admin } = await releasedSyncedEvent(feed);
+
+    const corrected = await patch({ name: 'The Admin Open', note: NOTE });
+    feed.name = 'Feed Renamed Open';
+    await scheduler.runSweep();
+
+    expect(corrected.statusCode).toBe(200);
+    expect(zSportEventResponse.parse(corrected.json()).event.name).toBe('The Admin Open');
+    expect((await stored()).name).toBe('The Admin Open');
+    expect(await overrides()).toEqual([expect.objectContaining({ fact: AdminOverrideFact.EVENT_NAME, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, heldFeedValueAt: expect.any(Date) })]);
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
+    expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.FEED);
+
+    feed.name = 'The Admin Open';
+    await scheduler.runSweep();
+
+    expect(await overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED })]);
+    expect((await stored()).name).toBe('The Admin Open');
+  });
+
+  it('enters a venue the feed sends none for as a fill, which closes as stated once the feed sends a venue, and writes the feed\'s venue', async () => {
+    const feed = { shiftDays: 0, venue: null as string | null };
+    const { scheduler, patch, overrides, stored } = await releasedSyncedEvent(feed);
+
+    const filled = await patch({ venue: 'Pebble Beach', note: NOTE });
+    feed.venue = 'Spyglass Hill';
+    await scheduler.runSweep();
+
+    expect(filled.statusCode).toBe(200);
+    expect(await overrides()).toEqual([expect.objectContaining({ fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED })]);
+    expect((await stored()).venue).toBe('Spyglass Hill');
+  });
+
+  it('writes the feed\'s held venue back at once on a correction\'s removal, and with none held queues the league\'s events sync, leaving the admin\'s venue until it runs', async () => {
+    const feed = { shiftDays: 0, venue: 'Course' as string | null };
+    const held = await releasedSyncedEvent(feed);
+    await held.patch({ venue: 'Admin Course', note: NOTE });
+    feed.venue = 'New Course';
+    await held.scheduler.runSweep();
+    const [heldOverride] = await held.overrides();
+
+    const writtenBack = await held.remove(heldOverride.id);
+
+    expect(writtenBack.statusCode).toBe(200);
+    expect((await held.stored()).venue).toBe('New Course');
+    expect(await held.overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+
+    const unheld = await releasedSyncedEvent({ shiftDays: 0 });
+    await unheld.patch({ venue: 'Admin Course', note: NOTE });
+    const [unheldOverride] = await unheld.overrides();
+    const queuedBefore = await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { path: ['sportLeagueId'], equals: unheld.synced.id } } });
+
+    const synced = await unheld.remove(unheldOverride.id);
+
+    expect(synced.statusCode).toBe(200);
+    expect((await unheld.stored()).venue).toBe('Admin Course');
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { path: ['sportLeagueId'], equals: unheld.synced.id } } })).resolves.toBe(queuedBefore + 1);
+  });
+
+  it('refuses a name its competition gives with 409 EVENT_NAME_SET_BY_COMPETITION and reads it so, a change without a note with 422 and a venue sent as held with 409 ADMIN_OVERRIDE_SAME_AS_FEED, and opens no override', async () => {
+    const { synced, patch, overrides, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
+    const prisma = getPrisma();
+    const noNote = await patch({ venue: 'Admin Course' });
+    const asHeld = await patch({ venue: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { venue: true } })).venue, note: NOTE });
+    const competition = await prisma.sportLeagueCompetition.findFirstOrThrow({ where: { sportLeagueId: synced.id, leaguePhase: 'REGULAR' }, select: { id: true } });
+    await prisma.sportLeagueCompetition.update({ where: { id: competition.id }, data: { name: 'The Tour Championship' } });
+
+    const refused = await patch({ name: 'The Admin Open', note: NOTE });
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
+
+    expect([noNote.statusCode, zErrorEnvelope.parse(noNote.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect([asHeld.statusCode, zErrorEnvelope.parse(asHeld.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_COMPETITION']);
+    expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.COMPETITION);
+    expect(await overrides()).toEqual([]);
+  });
+
+  it('refuses a name its slot definition gives, a bowl\'s in a competition that makes an event per slot, with 409 EVENT_NAME_SET_BY_SLOT_DEFINITION and reads it so, opening no override', async () => {
+    const { synced, patch, overrides, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
+    const prisma = getPrisma();
+    await prisma.sportLeagueCompetition.updateMany({ where: { sportLeagueId: synced.id, leaguePhase: 'REGULAR' }, data: { eventGrouping: 'EVENT_PER_SLOT' } });
+    await prisma.sportLeagueCompetitionSlot.updateMany({ where: { sportLeagueId: synced.id }, data: { name: 'The Granddaddy Bowl' } });
+
+    const refused = await patch({ name: 'The Admin Bowl', note: NOTE });
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
+
+    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_SLOT_DEFINITION']);
+    expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.SLOT_DEFINITION);
+    expect(await overrides()).toEqual([]);
+  });
+});
+
+describe('the events sync\'s write of a listed league\'s events, in statements (#3285)', () => {
+  /** A synced league with `count` events linked to the provider, and the sync's list of them as stored. */
+  async function listedEvents(count: number) {
+    const league = await golfLeague();
+    const startDate = new Date(Date.UTC(2027, 5, 10, 12));
+    const events = [];
+    for (let index = 0; index < count; index += 1) {
+      events.push(await linkedProviderEvent(getPrisma(), { providerCode: ProviderCode.BALLDONTLIE, externalId: `pinned-${randomUUID()}`, name: `Pinned Open ${String(index)}`, startDate, sportLeagueId: league.id }));
+    }
+    const listed = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true, name: true, startDate: true, providerMappings: { select: { externalId: true } } }, orderBy: { name: 'asc' } });
+    const providerEvents = (venues: ReadonlyMap<number, string> = new Map()) => listed.map((event, index) => ({
+      externalId: expectExternalId(event.providerMappings), idKind: ProviderEventIdKind.EVENT, name: event.name, venue: venues.get(index) ?? null, startDate: event.startDate, end: null, rounds: 4, providerSlots: [],
+    }));
+    const write = async (venues?: ReadonlyMap<number, string>) => (await recordStatements(() => integrationSportEventServices().sportEvents.keepProviderEventsCurrent({ sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: providerEvents(venues) }))).statements.length;
+    expect(events).toHaveLength(count);
+    return { write };
+  }
+
+  function expectExternalId(mappings: ReadonlyArray<{ externalId: string }>): string {
+    const mapping = mappings.at(0);
+    if (mapping === undefined) throw new Error('A linked event has its provider mapping.');
+    return mapping.externalId;
+  }
+
+  it('costs the same statements for an unchanged list of 2 events as of 20, and a fixed number more for each event the feed changes', async () => {
+    const two = await listedEvents(2);
+    const twenty = await listedEvents(20);
+    // The first write settles what the list states; each one after it is measured.
+    await two.write();
+    await twenty.write();
+
+    const unchangedTwo = await two.write();
+    const unchangedTwenty = await twenty.write();
+    const oneChanged = await twenty.write(new Map([[0, 'First Course']]));
+    const twoChanged = await twenty.write(new Map([[0, 'Second Course'], [1, 'First Course']]));
+
+    expect(unchangedTwenty).toBe(unchangedTwo);
+    expect(oneChanged - unchangedTwenty).toBeGreaterThan(0);
+    expect(twoChanged - oneChanged).toBe(oneChanged - unchangedTwenty);
   });
 });

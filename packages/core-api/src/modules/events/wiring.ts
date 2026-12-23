@@ -10,6 +10,8 @@ import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
+import { SeasonSlotStartService } from './season-slot-start-service';
+import { GameStatusEntry } from './game-status-entry';
 import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
@@ -32,6 +34,7 @@ import { SportLeagueService, type SportDataProviderLookup } from '../sport-catal
 import { NO_PROVIDERS } from '../ingestion/provider-lookup';
 import { EventLifecycleService, type EventLifecycleContestDeps, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
 import type { DomainEvents } from '../domain-events';
+import { EventFactEntries } from './event-fact-entries';
 import { SportEventService } from './service';
 import { SportEventBracketService } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
@@ -255,6 +258,10 @@ export interface SportEventServices {
   golfRoundEntries: GolfRoundEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
+  /** A Season slot's start, entered where its feed sends none and no Game can carry one (#3498). */
+  seasonSlotStarts: SeasonSlotStartService;
+  /** A root admin's status for one single game: calling it off, on a test event or as a correction over the feed on a synced one (#3284). */
+  gameStatusEntries: GameStatusEntry;
   sportLeagues: SportLeagueService;
   /** A synced league's event's games from its provider (#1728). */
   providerGames: ProviderGameSlateService;
@@ -266,6 +273,8 @@ export interface SportEventServices {
   testBoxScores: TestBoxScoreService;
   /** A test event's series Games (#2031), through the feed's own Game write. */
   testSeriesGames: TestSeriesGameService;
+  /** A root admin's entry of an event's own name and venue, and their one writer (#3285). */
+  eventFacts: EventFactEntries;
 }
 
 export function createMatchResultService(
@@ -427,8 +436,13 @@ export function createSportEventServices(
     domainEvents,
     logger,
   });
+  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
+  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, now: systemClock });
   const sportEventService = new SportEventService({
     now: systemClock,
+    eventFacts,
+    overrides: ports.adminOverrides,
+    findings,
     sportEvents: events,
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
@@ -447,11 +461,11 @@ export function createSportEventServices(
     logger,
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
-  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
   // The one step every result entry route takes for a settled slot (#3284): refused in a closed year, else answered with its Re-settle.
   const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles });
   const strokePlayResults = createStrokePlayResultService(ports, domainEvents, findings, derivations, logger);
   return {
+    eventFacts,
     rounds,
     tiers,
     bracket,
@@ -501,6 +515,17 @@ export function createSportEventServices(
       now: systemClock,
       logger,
     }),
+    gameStatusEntries: new GameStatusEntry({
+      sportEvents: events,
+      results: matchResults,
+      matches: ports.sportEventRoundMatches,
+      predictions: ports.contestEntryRoundMatchPredictions,
+      contests: ports.contests,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      now: systemClock,
+      logger,
+    }),
     kickoffEntries: new RootAdminKickoffEntry({
       sportEvents: events,
       matches: ports.sportEventRoundMatches,
@@ -510,6 +535,16 @@ export function createSportEventServices(
       overrides: ports.adminOverrides,
       entries: overrideEntries,
       domainEvents,
+      now: systemClock,
+      logger,
+    }),
+    seasonSlotStarts: new SeasonSlotStartService({
+      seasons: ports.sportLeagueSeasons,
+      sportEvents: events,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      scopeLocks: ports.scopeLocks,
+      derivations,
       now: systemClock,
       logger,
     }),

@@ -591,7 +591,7 @@ export function integrationEventDerivations(
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   // A write's derivation runs in the writer's entry point; one a test runs directly stands for the feed's sync job (#3414).
   return calledVia(new EventDerivations({
-    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons }),
+    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons, overrides: integrationAdapters(prisma).adminOverrides, findings: integrationSyncFindings(prisma), now: () => new Date() }),
     locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),

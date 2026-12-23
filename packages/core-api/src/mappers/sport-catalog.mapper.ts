@@ -58,12 +58,15 @@ import type {
   SportLeagueSyncDto,
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
+  SeasonSlotStartConsequenceDto,
+  SeasonSlotStartResponse,
   SyncProviderChangeDto,
   SeasonSlotEventDto,
   SeasonScheduleStateResponse,
   SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { toAdminOverrideNamedWhereDto, toSeasonScheduleEntryDto } from './admin-overrides.mapper';
+import type { SeasonSlotStartConsequence, SeasonSlotStartEntry } from '../modules/events/season-slot-start-service';
 import type { SeasonScheduleCompleteEntry, SeasonScheduleStateView } from '../modules/sport-catalog/season-schedule-state-service';
 import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
@@ -486,6 +489,16 @@ function toSlotWindowDto(window: SlotWindow): SeasonSlotWindowResponse['window']
 }
 
 /** A Season slot's window after a root admin set it (#2149). */
+/** What entering a Season slot's start does (#3498), for its confirm and its answer. */
+export function toSeasonSlotStartConsequenceDto(consequence: SeasonSlotStartConsequence): SeasonSlotStartConsequenceDto {
+  return { contestCount: consequence.contestCount, locksAt: consequence.locksAt?.toISOString() ?? null, locksAtOnce: consequence.locksAtOnce };
+}
+
+/** A Season slot's start as a root admin entered it (#3498). */
+export function toSeasonSlotStartResponse(entry: SeasonSlotStartEntry): SeasonSlotStartResponse {
+  return { seasonSlotId: entry.seasonSlotId, startsAt: entry.start.at.toISOString(), adminOverrideId: entry.adminOverrideId, consequence: toSeasonSlotStartConsequenceDto(entry.consequence) };
+}
+
 export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWindow): SeasonSlotWindowResponse {
   return { seasonSlotId, window: toSlotWindowDto(window) };
 }

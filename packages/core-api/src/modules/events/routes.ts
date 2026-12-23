@@ -159,11 +159,13 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Update a sport event',
-      description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. Root admin only.',
+      description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. '
+        + 'On an event its league\'s sync keeps, a changed name or venue is a root admin\'s correction of the feed\'s (#3285): an AdminOverride on the event records it with the note, and the events sync holds the feed\'s differing value out until it agrees or the override is removed. A venue the feed sends none of is a fill, which the feed\'s first venue replaces. The name is offered only where the feed sets it (nameSetBy FEED). A name or venue sent as the event holds it is left alone and needs no note. A test event\'s name and venue are written as sent. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a change of a synced event\'s name or venue without a note; 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue of a synced event. Root admin only.',
       operationId: 'updateEvent',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventRequest'),
-      response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 422) },
+      response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.updateEvent,
   });
@@ -914,6 +916,41 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.setSeasonSlotWindow,
   });
 
+  const SLOT_START_REFUSALS = '404 SEASON_SLOT_NOT_FOUND. 409 SEASON_SLOT_START_TEST_SLOT for a test slot, whose dates are set with it; 409 SEASON_SLOT_START_GAMES_PLACED once a Game is placed in it, whose kickoff is entered instead (enterGameKickoff); '
+    + '409 SEASON_SLOT_START_NOT_SCHEDULED once it is under way, finished or cancelled; 409 SEASON_SLOT_START_FED when its feed sent its start with a time; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the start it already has.';
+
+  fastify.get('/season-slots/:seasonSlotId/start', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Preview entering a Season slot\'s start',
+      description: 'What entering `startsAt` as the slot\'s start would do (#3498), for the confirm, by the same function the entry answers with: how many contests run on the slot\'s event and when the slot then locks, and whether that is at once. '
+        + `Saves nothing. ${SLOT_START_REFUSALS} Root admin only.`,
+      operationId: 'previewSeasonSlotStart',
+      params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
+      querystring: { type: 'object', required: ['startsAt'], properties: { startsAt: { type: 'string', format: 'date-time', description: 'The start to preview, a time of day.' } } },
+      response: { 200: schemaRef('SeasonSlotStartConsequenceDto'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.previewSeasonSlotStart,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/start', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a Season slot\'s missing start',
+      description: 'An admin\'s fill (#3498, #3281) for a synced Season slot whose feed has sent no start, or its day only, and which has no Game to carry a kickoff, such as a golf tournament before its first results: '
+        + 'the START_TIME_MISSING finding\'s ENTER_SLOT_START action, with a `note` saying why. The start is written through the slot\'s one start writer, its locks follow in the same write, and an override on the slot records who entered it, when and why. '
+        + 'The sync keeps the entered start where the feed sends none or a day only; the feed\'s first timed start, or a placed Game\'s timed kickoff, replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. '
+        + `${SLOT_START_REFUSALS} Returns the start and what it did. Root admin only.`,
+      operationId: 'enterSeasonSlotStart',
+      params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
+      body: schemaRef('EnterSeasonSlotStartRequest'),
+      response: { 200: schemaRef('SeasonSlotStartResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.enterSeasonSlotStart,
+  });
+
   fastify.get('/:eventId/slots/:seasonSlotId/status-moves', {
     ...write,
     schema: {
@@ -1077,7 +1114,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side\'s set of periods and its final each take their own override on the side, '
         + 'opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
         + 'A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed\'s does. '
-        + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
+        + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket (a draft of rounds of games takes it, as it takes the feed\'s). 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
         + '422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, '
         + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
@@ -1114,19 +1151,26 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.enterGameKickoff,
   });
 
-  fastify.post('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/cancel', {
+  fastify.put('/:eventId/games/:gameId/status', {
     ...write,
     schema: {
       tags: TAGS,
-      summary: 'Cancel a game',
-      description: `${TEST_EVENT_ONLY} ` + 'Calls off an unplayed game of a released week whose games form no bracket, such as a postponed NFL game: it counts for nothing in any contest, and is added to the week it moves to while that week is a draft. '
-        + 'Cancelling a cancelled game changes nothing. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 404 BRACKET_MATCH_NOT_FOUND. '
-        + '409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. Returns the games. Root admin only.',
-      operationId: 'cancelEventMatch',
-      params: MATCH_PARAMS,
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(401, 403, 404, 409, 422) },
+      summary: 'Enter a game\'s status: call it off',
+      description: 'A root admin\'s status for one single game (#3284): CANCELLED, the one status a root admin enters, for a game that will not be played, such as a postponed regular-season game. '
+        + 'A cancelled game counts for no pick and no standing: a pick on it counts for nothing while it stays cancelled, and a squares contest on it ends Final with no scores. It is added to the week it moves to while that week is a draft. '
+        + 'On a test event it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with an override on the Game opened in the same unit of work: '
+        + 'the scores sync leaves the game cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also cancels it (closing the override) or the admin removes the override, which puts the game back on the schedule. '
+        + 'Remove is no longer offered once the game\'s slot settled. Entering the status the game holds writes nothing on a test event. '
+        + '404 EVENT_NOT_FOUND. 422 SPORT_EVENT_NOT_BRACKET. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event. '
+        + '422 GAME_STATUS_INVALID for any other status, or a Game of a series. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds on a synced event. '
+        + 'Returns the bracket, and in `entry` the standing picks and contests the cancellation reached, counted before it was written (null when nothing was written). Root admin only.',
+      operationId: 'enterGameStatus',
+      params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
+      body: schemaRef('EnterGameStatusRequest'),
+      response: { 200: schemaRef('EnterGameStatusResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
-    handler: handler.cancelEventMatch,
+    handler: handler.enterGameStatus,
   });
 
   const ROUND_REFUSALS = '422 BRACKET_NOT_RESEEDED when the event\'s league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. '
