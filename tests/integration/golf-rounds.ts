@@ -6,6 +6,7 @@ import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
 import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { integrationAdapters, integrationSyncFindings, viaRootAdminWriteRoute, viaScoreSyncUnit } from './helpers';
+import { TEST_DATA_SOURCE } from '../support/fed-facts';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -70,12 +71,25 @@ export interface EnteredGolfRound {
 }
 
 /**
- * Enters one round's scores as a root admin's upload does (`StrokePlayResultService.applyRoundScores`),
- * which writes each golfer's side result and works out their standing: its total and score to par
- * are the sums of their rounds, and its status is their latest round's. The event keeps the status
- * the test gives it: the upload's derivation is recorded, not run. The event must have the round.
+ * Enters one round's scores as a root admin's score entry on a test event does
+ * (`StrokePlayResultService.updateRoundScore`, one golfer at a time), which writes each golfer's
+ * side result and works out their standing: its total and score to par are the sums of their
+ * rounds, and its status is their latest round's. The event keeps the status the test gives it:
+ * the entry's derivation is recorded, not run. The event must have the round, and every golfer
+ * must be in its field.
  */
 export async function enterGolfRound(sportEventId: string, roundNumber: number, rounds: readonly EnteredGolfRound[]): Promise<void> {
   const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
-  await scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status })));
+  const field = new Map((await integrationAdapters().sportEventParticipants.findBySportEvent(sportEventId)).map((row) => [row.participantId, row.id]));
+  for (const round of rounds) {
+    const sportEventParticipantId = field.get(round.participantId);
+    if (sportEventParticipantId === undefined) throw new Error(`Golfer ${round.participantId} is not in the field of sport event ${sportEventId}.`);
+    await scores.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, {
+      strokes: round.strokes,
+      scoreToPar: round.scoreToPar,
+      status: round.status === undefined ? GameSideStatus.FINISHED : round.status,
+      ...(round.thru === undefined ? {} : { thru: round.thru }),
+      ...(round.missedCut === undefined ? {} : { missedCut: round.missedCut }),
+    }, TEST_DATA_SOURCE);
+  }
 }

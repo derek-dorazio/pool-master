@@ -34,7 +34,6 @@ import { SportEventBracketService } from '../../../packages/core-api/src/modules
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
-import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
@@ -44,7 +43,6 @@ import { SportLeagueService } from '../../../packages/core-api/src/modules/sport
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
-import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { stubInstance } from '../../support/stub-instance';
@@ -192,8 +190,7 @@ function fakes() {
       previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
       replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
-    strokePlayResults: { previewRoundScores: fn([]), applyRoundScores: fn(undefined), updateRoundScore: fn(undefined) },
-    raceResults: { previewResults: fn({ rows: [], orderErrors: [] }), applyResults: fn(undefined) },
+    strokePlayResults: { updateRoundScore: fn(undefined) },
     matchResults: {
       enterResult: fn([]), cancelMatch: fn([]),
     },
@@ -202,7 +199,6 @@ function fakes() {
     seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
     gameStatusEntries: { enter: fn({ matches: [], entry: null }) },
     golfRoundEntries: { enter: fn(null) },
-    testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
       listBracket: fn([]),
@@ -236,7 +232,6 @@ function fakes() {
     tiers: stubInstance(SportEventTierService, services.tiers),
     field: stubInstance(SportEventParticipantService, services.field),
     strokePlayResults: stubInstance(StrokePlayResultService, services.strokePlayResults),
-    raceResults: stubInstance(RaceResultService, services.raceResults),
     matchResults: stubInstance(MatchResultService, services.matchResults),
     sideLineEntries: stubInstance(GameSideLineEntry, services.sideLineEntries),
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
@@ -247,7 +242,6 @@ function fakes() {
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),
     seats: stubInstance(BracketSeatService, services.seats),
-    testBoxScores: stubInstance(TestBoxScoreService, services.testBoxScores),
     testSeriesGames: stubInstance(TestSeriesGameService, services.testSeriesGames),
   };
   const handlers = createEventHandlers({
@@ -461,28 +455,6 @@ describe('the event overview', () => {
   });
 });
 
-describe('a test event\'s box score', () => {
-  it('writes the lines onto the Game of a test event in its league, and checks the event is a test event first', async () => {
-    const { services, handlers } = fakes();
-    const body = { lines: [{ participantId: 'qb-1', teamId: 'team-1', stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 2 }] }] };
-
-    const written = await callHandler(handlers.writeGameBoxScore, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body, authUser: admin }));
-
-    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID, [ProviderSyncKind.BOX_SCORES]);
-    expect(services.testBoxScores.write).toHaveBeenCalledWith({ sportLeagueId: sportEvent().sportLeagueId, sportEventId: EVENT_ID, sportEventRoundMatchGameId: 'game-1', body });
-    expect(written.body).toEqual({ changed: true, rowsWritten: 3 });
-  });
-
-  it('writes nothing when the event is no test event', async () => {
-    const { services, handlers } = fakes();
-    services.sportEvents.requireTestEvent.mockRejectedValueOnce(new SportEventError('Not a test event.', 'SPORT_EVENT_NOT_TEST_DATA', 409));
-
-    await expect(callHandler(handlers.writeGameBoxScore, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { lines: [] }, authUser: admin })))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_TEST_DATA', statusCode: 409 });
-    expect(services.testBoxScores.write).not.toHaveBeenCalled();
-  });
-});
-
 describe('a test event\'s series game', () => {
   it('writes the game onto its match of a test event, checking the event is a test event first', async () => {
     const { services, handlers } = fakes();
@@ -582,22 +554,6 @@ describe('rounds, field and tiers', () => {
 
 describe('results', () => {
   const roundParams = { eventId: EVENT_ID, roundNumber: 2 };
-
-  it('previews and applies golf round scores, race results, answering an apply with the field', async () => {
-    const { services, handlers } = fakes();
-
-    const golfPreview = await callHandler(handlers.previewGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } }));
-    const golfApplied = await callHandler(handlers.applyGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } }));
-    const racePreview = await callHandler(handlers.previewRaceResults, stubRequest({ params, body: { rows: [] } }));
-    const raceApplied = await callHandler(handlers.applyRaceResults, stubRequest({ params, body: { rows: [] } }));
-
-    expect(golfPreview.body).toMatchObject({ rows: [], rollup: { total: 0 } });
-    expect(services.strokePlayResults.applyRoundScores).toHaveBeenCalledWith(EVENT_ID, 2, []);
-    expect(racePreview.body).toMatchObject({ rows: [], orderErrors: [] });
-    for (const reply of [golfApplied, raceApplied]) {
-      expect(reply.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
-    }
-  });
 
   it('enters one golfer\'s round as the root admin\'s own entry with its note, and answers that field row only', async () => {
     const { services, handlers } = fakes();
@@ -708,8 +664,6 @@ describe('admin result writes on a test event only (#2074)', () => {
       [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin })],
       [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }), authUser: admin })],
       [handlers.setEventRoundMatchups, stubRequest({ params: roundParams, body: { matches: [] } })],
-      [handlers.applyGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } })],
-      [handlers.applyRaceResults, stubRequest({ params, body: { rows: [] } })],
     ] as const;
     for (const [handler, request] of writes) {
       await expect(callHandler(handler, request)).rejects.toBe(notTest);
@@ -721,18 +675,15 @@ describe('admin result writes on a test event only (#2074)', () => {
     for (const write of [
       services.bracket.loadBracket, services.bracket.updateMatch, services.bracket.setRoundMatchups,
       services.matchResults.enterResult, services.sideLineEntries.enter,
-      services.strokePlayResults.applyRoundScores, services.raceResults.applyResults,
     ]) {
       expect(write).not.toHaveBeenCalled();
     }
   });
 
-  it('leaves the previews and the reseed proposal, which write nothing, open on any event', async () => {
+  it('leaves the reseed proposal, which writes nothing, open on any event', async () => {
     const { services, handlers } = fakes();
     services.sportEvents.requireTestEvent.mockRejectedValue(new SportEventError('covers no test slot', 'SPORT_EVENT_NOT_TEST_DATA', 409));
 
-    await callHandler(handlers.previewGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } }));
-    await callHandler(handlers.previewRaceResults, stubRequest({ params, body: { rows: [] } }));
     await callHandler(handlers.proposeEventRoundMatchups, stubRequest({ params: roundParams }));
 
     expect(services.sportEvents.requireTestEvent).not.toHaveBeenCalled();

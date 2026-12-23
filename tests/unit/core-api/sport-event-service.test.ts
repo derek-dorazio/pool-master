@@ -21,7 +21,6 @@ import { EventFactEntries } from '../../../packages/core-api/src/modules/events/
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
-import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -35,7 +34,6 @@ import { createEventHandlers } from '../../../packages/core-api/src/modules/even
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
@@ -1908,14 +1906,12 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         tiers: stubInstance(SportEventTierService, {}),
         field: stubInstance(SportEventParticipantService, {}),
         strokePlayResults: stubInstance(StrokePlayResultService, {}),
-        raceResults: stubInstance(RaceResultService, {}),
         matchResults: stubInstance(MatchResultService, {}),
         sideLineEntries: stubInstance(GameSideLineEntry, {}),
         kickoffEntries: stubInstance(RootAdminKickoffEntry, {}),
         seasonSlotStarts: stubInstance(SeasonSlotStartService, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
-        testBoxScores: stubInstance(TestBoxScoreService, {}),
         testSeriesGames: stubInstance(TestSeriesGameService, {}),
         golfRoundEntries: stubInstance(GolfRoundEntry, {}),
         gameStatusEntries: stubInstance(GameStatusEntry, {}),

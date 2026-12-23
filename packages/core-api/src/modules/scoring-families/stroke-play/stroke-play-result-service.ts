@@ -53,7 +53,6 @@ import type {
   FieldStanding,
   FieldStandingWrite,
   ParticipantProviderMappingRepository,
-  ParticipantRepository,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
@@ -61,7 +60,6 @@ import type {
 } from '@poolmaster/shared/db';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
-import { feedIdsOfCandidates, matchAmong, resolveParticipantRow, type ParticipantRowResolution } from '../../sport-catalog/participant-row-resolver';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../../admin-overrides/fact-policies';
@@ -97,36 +95,11 @@ export interface GolfRoundPersistenceResult {
 
 export type GolfRoundStatus = GolfRoundUpdate['status'];
 
-export interface GolfScoreRowInput {
-  participantId?: string;
-  externalId?: string;
-  strokes: number | null;
-  scoreToPar: number;
-  thru?: number;
-  status: GolfRoundStatus;
-  /** True on the round the cut ended the golfer's event in: the standing turns ELIMINATED. */
-  missedCut?: boolean;
-  completedAt?: string;
-}
-
-export type GolfScoreResolution = ParticipantRowResolution;
-export type GolfScoreChange = 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'SKIPPED';
-
 export interface GolfRoundValues {
   strokes: number | null;
   scoreToPar: number;
   thru: number | null;
   status: GolfRoundStatus;
-}
-
-export interface GolfScorePreviewRow {
-  row: GolfScoreRowInput;
-  resolution: GolfScoreResolution;
-  sportEventParticipantId: string | null;
-  participantName: string | null;
-  change: GolfScoreChange;
-  before: GolfRoundValues | null;
-  after: GolfRoundValues;
 }
 
 export interface GolfRoundScorePatch {
@@ -142,7 +115,6 @@ export interface StrokePlayResultServiceDeps {
   events: Pick<SportEventRepository, 'findById'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
-  participants: ParticipantRepository;
   mappings: ParticipantProviderMappingRepository;
   fieldGames: FieldGameRepository;
   /** The standing overrides of the rounds a feed write meets (#3284): read once per write. */
@@ -491,72 +463,6 @@ export class StrokePlayResultService {
     return met;
   }
 
-  // ===========================================================================
-  // Admin score-correction surface, test events only (#2074).
-  // ===========================================================================
-
-  /** Dry run — resolves every row against the event's field and reports the change it would make. Writes nothing. */
-  async previewRoundScores(sportEventId: string, roundNumber: number, rows: GolfScoreRowInput[]): Promise<GolfScorePreviewRow[]> {
-    return (await this.previewOnRound(sportEventId, roundNumber, rows)).preview;
-  }
-
-  /** The preview, with the round it is for: apply writes onto that round without reading it again. */
-  private async previewOnRound(sportEventId: string, roundNumber: number, rows: GolfScoreRowInput[]): Promise<{ round: SportEventRound; preview: GolfScorePreviewRow[] }> {
-    await this.requireGolfScoredEvent(sportEventId);
-    const round = await this.requireRound(sportEventId, roundNumber);
-    const [field, stored] = await Promise.all([
-      this.deps.field.findBySportEvent(sportEventId),
-      this.deps.fieldGames.findResults(sportEventId),
-    ]);
-    const participants = await this.deps.participants.findByIds(field.map((entry) => entry.participantId));
-    const feedIds = await feedIdsOfCandidates(rows, participants, this.deps.mappings);
-    const entryIdByParticipantId = new Map(field.map((entry) => [entry.participantId, entry.id]));
-    const existingByEntry = new Map(stored.filter((result) => result.roundNumber === roundNumber).map((result) => [result.sportEventParticipantId, result]));
-
-    const preview = await Promise.all(rows.map(async (row): Promise<GolfScorePreviewRow> => {
-      const resolved = await resolveParticipantRow(row, matchAmong(participants, feedIds));
-      const after: GolfRoundValues = { strokes: row.strokes, scoreToPar: row.scoreToPar, thru: row.thru ?? null, status: row.status };
-      const sportEventParticipantId = resolved.participant ? entryIdByParticipantId.get(resolved.participant.id) ?? null : null;
-      if (resolved.resolution !== 'MATCHED' || !sportEventParticipantId) {
-        return { row, resolution: resolved.resolution, sportEventParticipantId: null, participantName: null, change: 'CREATE' as const, before: null, after };
-      }
-      const existing = existingByEntry.get(sportEventParticipantId);
-      const before = existing ? roundValuesOf(existing) : null;
-      // Apply stores nothing for a row with no strokes, as the sync path skips it.
-      const change: GolfScoreChange = row.strokes === null
-        ? 'SKIPPED'
-        : !before ? 'CREATE' : golfRoundValuesEqual(before, after) ? 'UNCHANGED' : 'UPDATE';
-      return { row, resolution: 'MATCHED' as const, sportEventParticipantId, participantName: resolved.participant?.name ?? null, change, before, after };
-    }));
-    return { round, preview };
-  }
-
-  /** Applies a previewed upload — all or none, 422 when any row is unresolved — with the standings, as the sync path does. */
-  async applyRoundScores(sportEventId: string, roundNumber: number, rows: GolfScoreRowInput[]): Promise<void> {
-    const { round, preview } = await this.previewOnRound(sportEventId, roundNumber, rows);
-    const unresolved = preview.filter((row) => row.resolution !== 'MATCHED' || !row.sportEventParticipantId);
-    if (unresolved.length > 0) {
-      throw new StrokePlayResultError(
-        `${unresolved.length} round score row(s) could not be resolved to a golfer.`,
-        'ROUND_SCORE_ROWS_UNRESOLVED',
-        422,
-      );
-    }
-    for (const row of preview) requireThruWithinRound(round, row.row.thru ?? null);
-    const writes = preview.flatMap((row): RoundWrite[] => (row.row.strokes === null || row.sportEventParticipantId === null ? [] : [{
-      sportEventParticipantId: row.sportEventParticipantId,
-      round,
-      strokes: row.row.strokes,
-      scoreToPar: row.row.scoreToPar,
-      thru: row.row.thru ?? null,
-      status: row.row.status,
-      missedCut: row.row.missedCut ?? false,
-      completedAt: row.row.completedAt ? new Date(row.row.completedAt) : null,
-    }]));
-    const { wrote, results } = await this.writeRounds(sportEventId, writes);
-    await this.deps.derivations.afterWrite([sportEventId], wrote, [], results);
-  }
-
   /**
    * Single-cell correction of one golfer's round. Unpatched values keep what was recorded. A
    * correction that would create the round must carry strokes and to par, because the server
@@ -687,7 +593,7 @@ function sideWriteOf(write: RoundWrite): FieldSideWrite {
   };
 }
 
-/** A stored round as the admin preview shows it. */
+/** A stored round's strokes, to par, holes thru and status: what a correction keeps where it patches nothing. */
 function roundValuesOf(result: FieldSideResult): GolfRoundValues {
   return { strokes: result.score, scoreToPar: result.scoreToPar ?? 0, thru: result.periodsCompleted, status: result.status };
 }
@@ -834,13 +740,6 @@ function requireThruWithinRound(round: SportEventRound, thru: number | null): vo
   if (thru !== null && holes !== undefined && thru > holes) {
     throw new StrokePlayResultError(`Round ${round.roundNumber} has ${holes} holes, so ${thru} holes cannot be completed.`, 'ROUND_THRU_BEYOND_HOLES', 422);
   }
-}
-
-function golfRoundValuesEqual(before: GolfRoundValues, after: GolfRoundValues): boolean {
-  return before.strokes === after.strokes
-    && before.scoreToPar === after.scoreToPar
-    && before.thru === after.thru
-    && before.status === after.status;
 }
 
 const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND];

@@ -19,7 +19,6 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/ingestion.dto';
 import '@poolmaster/shared/dto/events.dto';
 import '@poolmaster/shared/dto/golf-scores.dto';
-import '@poolmaster/shared/dto/race-results.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
@@ -537,35 +536,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   // --- Golf score corrections: the operations that write golf extension rows ---------------
 
-  fastify.post('/:eventId/rounds/:roundNumber/golf-scores/preview', {
-    ...write,
-    changesNothing: true,
-    schema: {
-      tags: TAGS,
-      summary: 'Preview a round of golf scores',
-      description: 'Resolves each row against the event\'s field and reports what it would change. Writes nothing. 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event\'s scheduled rounds. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by golf rounds (its scoring family is not stroke play). Root admin only.',
-      operationId: 'previewEventGolfRoundScores',
-      params: ROUND_PARAMS,
-      body: schemaRef('GolfRoundScoreUploadRequest'),
-      response: { 200: schemaRef('GolfRoundScorePreviewResponse'), ...errors(400, 401, 403, 404, 422) },
-    },
-    handler: handler.previewGolfRoundScores,
-  });
-
-  fastify.post('/:eventId/rounds/:roundNumber/golf-scores', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Apply a round of golf scores',
-      description: `${TEST_EVENT_ONLY} ` + 'All or none; 422 ROUND_SCORE_ROWS_UNRESOLVED when any row does not resolve. 422 ROUND_THRU_BEYOND_HOLES when a row\'s holes completed are more than the round has (its slot\'s period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event\'s scheduled rounds. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Returns the field. Root admin only.',
-      operationId: 'applyEventGolfRoundScores',
-      params: ROUND_PARAMS,
-      body: schemaRef('GolfRoundScoreUploadRequest'),
-      response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.applyGolfRoundScores,
-  });
-
   fastify.patch('/:eventId/rounds/:roundNumber/golf-scores/:sportEventParticipantId', {
     ...write,
     schema: {
@@ -585,58 +555,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: { 200: schemaRef('GolfRoundEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.updateGolfRoundScore,
-  });
-
-  // --- Race results: the finishing order, which writes finish-position extension rows (#622) ---
-
-  fastify.post('/:eventId/race-results/preview', {
-    ...write,
-    changesNothing: true,
-    schema: {
-      tags: TAGS,
-      summary: 'Preview a race result',
-      description: 'Resolves each row against the event\'s field and reports what applying it would change, with each row\'s error and the order\'s as a whole. Writes nothing. '
-        + '422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by finishing place (its scoring family is not finish position). Root admin only.',
-      operationId: 'previewEventRaceResults',
-      params: EVENT_PARAMS,
-      body: schemaRef('RaceResultUploadRequest'),
-      response: { 200: schemaRef('RaceResultPreviewResponse'), ...errors(400, 401, 403, 404, 422) },
-    },
-    handler: handler.previewRaceResults,
-  });
-
-  fastify.put('/:eventId/race-results', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Apply a race result',
-      description: `${TEST_EVENT_ONLY} ` + 'Stores each runner\'s result exactly as sent, all or none; runners not named keep theirs. The official flag is set on every result of the race. '
-        + 'Writes each runner\'s standing: its place (a dead heat sharing one, shown "T2"), COMPLETE once it started, WITHDRAWN when it did not start. '
-        + '422 RACE_RESULT_ROWS_INVALID when a row does not resolve to one runner or carries a row error; 422 RACE_RESULT_POSITIONS_INVALID when the places do not run 1, 2, 3 ... (a dead heat repeats a place and skips the next); '
-        + '422 RACE_RESULT_FIELD_INCOMPLETE when an official result leaves an active runner without a result or a finisher without a place; 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by finishing place. '
-        + 'Returns the field. Root admin only.',
-      operationId: 'applyEventRaceResults',
-      params: EVENT_PARAMS,
-      body: schemaRef('RaceResultUploadRequest'),
-      response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.applyRaceResults,
-  });
-
-  fastify.put('/:eventId/games/:gameId/box-score', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Write a test Game\'s box score',
-      description: `${TEST_EVENT_ONLY} ` + 'Writes each player\'s stat line for one Game of a test event (#2031), through the one box score writer the feed\'s lines go through: each player\'s stored stats in the Game become exactly the line sent, players not named keep theirs, and the Game\'s players are scored again. '
-        + 'A line goes on the side its player plays, else the side the player\'s rows in the Game are already on, else its team\'s side. A change to a Game a settled contest picking players covers raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin. '
-        + 'All or none: 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event; 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player or team not in the event\'s league; 422 BOX_SCORE_TEAM_NOT_IN_GAME for a line whose team is not a side of the Game. Root admin only.',
-      operationId: 'writeEventGameBoxScore',
-      params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
-      body: schemaRef('GameBoxScoreRequest'),
-      response: { 200: schemaRef('GameBoxScoreResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    handler: handler.writeGameBoxScore,
   });
 
   // --- Bracket: an event's matches, for a sport that plays a bracket (#698) ---------------

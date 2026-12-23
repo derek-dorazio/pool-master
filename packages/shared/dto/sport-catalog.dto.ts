@@ -258,10 +258,6 @@ export const SportLeagueParticipantRankingsRequestSchema = z.object({
 }).describe('Re-ranks participants of the sport league.');
 export type SportLeagueParticipantRankingsRequest = z.infer<typeof SportLeagueParticipantRankingsRequestSchema>;
 
-export const UploadRowResolutionDtoSchema = z.enum(['MATCHED', 'UNRESOLVED', 'AMBIGUOUS'])
-  .describe('How an uploaded row resolved to a participant: one match, none, or several.');
-export type UploadRowResolutionDto = z.infer<typeof UploadRowResolutionDtoSchema>;
-
 // --- Sport league overview: the root admin's Sports page (#1847) -----------------
 
 const SportLeagueIssueTargetDtoSchema = z.object({
@@ -925,4 +921,3 @@ registerSchema('SportLeagueSeasonPhaseDto', SportLeagueSeasonPhaseDtoSchema);
 registerSchema('SportLeagueSeasonDto', SportLeagueSeasonDtoSchema);
 registerSchema('SportLeagueSeasonListResponse', SportLeagueSeasonListResponseSchema);
 registerSchema('SportLeagueParticipantRankingsRequest', SportLeagueParticipantRankingsRequestSchema);
-registerSchema('UploadRowResolutionDto', UploadRowResolutionDtoSchema);

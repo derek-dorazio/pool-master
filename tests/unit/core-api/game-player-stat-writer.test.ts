@@ -154,7 +154,6 @@ function harness() {
       runOrUndo: () => Promise.reject(new Error('The writer undoes no step on its own')),
     },
     findings: {
-      raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseOfProvider: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
       resolveMovedSubjectsOfProvider: (_source, input) => { moved.push(input); return Promise.resolve(0); },

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -29,9 +29,7 @@ const {
   replaceEventSlotTierAssignmentsMock,
   updateEventParticipantsMock,
   refreshEventParticipantsMock,
-  addEventParticipantsMock,
   listSportLeaguesMock,
-  listEventFieldCandidatesMock,
   listEventParticipantStatusMovesMock,
   setEventParticipantStatusMock,
   mockLogger,
@@ -54,9 +52,7 @@ const {
     replaceEventSlotTierAssignmentsMock: vi.fn(),
     updateEventParticipantsMock: vi.fn(),
     refreshEventParticipantsMock: vi.fn(),
-    addEventParticipantsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
-    listEventFieldCandidatesMock: vi.fn(),
     listEventParticipantStatusMovesMock: vi.fn(),
     setEventParticipantStatusMock: vi.fn(),
     mockLogger: logger,
@@ -72,9 +68,7 @@ bindApiMocks({
   replaceEventSlotTierAssignments: replaceEventSlotTierAssignmentsMock,
   updateEventParticipants: updateEventParticipantsMock,
   refreshEventParticipants: refreshEventParticipantsMock,
-  addEventParticipants: addEventParticipantsMock,
   listSportLeagues: listSportLeaguesMock,
-  listEventFieldCandidates: listEventFieldCandidatesMock,
   listEventParticipantStatusMoves: listEventParticipantStatusMovesMock,
   setEventParticipantStatus: setEventParticipantStatusMock,
 });
@@ -197,7 +191,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('pool-master-za4 renders the field grid, flags a guest, and shows seed + add actions', async () => {
+  it('pool-master-za4 renders the field grid and flags a guest, with no seed or add action: a field comes from its feed or its loaded documents', async () => {
     seed();
     renderPage();
 
@@ -206,10 +200,10 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(within(guestRow).getByText('Guest')).toBeInTheDocument();
     // Seeding a field from the league roster is gone: seeds come from the feed or the upload.
     expect(screen.queryByTestId('root-admin-event-field-seed')).not.toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-event-field-add')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-field-add')).not.toBeInTheDocument();
   });
 
-  it('offers no hand correction tools on a synced event (no add or load), only automatic tiers and prices', async () => {
+  it('offers no hand correction tools on a synced event (no load), only automatic tiers and prices', async () => {
     seed({ tournament: { status: 'DRAFT', tiersLocked: false } });
     renderPage({ isSynced: true });
 
@@ -659,183 +653,5 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(listEventSlotParticipantsMock).not.toHaveBeenCalled();
     expect(listEventSlotTiersMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('root-admin-tier-auto-tiers')).not.toBeInTheDocument();
-  });
-
-  it('pool-master-za4 adds participants the API offers for the event\'s field', async () => {
-    seed();
-    listEventFieldCandidatesMock.mockResolvedValue({
-      data: {
-        participants: [
-          participantFixture({ id: 'p-jon', name: 'Jon Rahm', ranking: 3 }),
-        ],
-      },
-    });
-    addEventParticipantsMock.mockResolvedValue({
-      data: { added: 1, skipped: 0, total: 1 },
-    });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-event-field-add'));
-
-    expect(await screen.findByTestId('root-admin-event-field-add-candidate-p-jon')).toHaveTextContent('Ranking 3');
-    expect(listEventFieldCandidatesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1' } }));
-
-    await userEvent.click(screen.getByTestId('root-admin-event-field-add-candidate-p-jon'));
-    await userEvent.click(screen.getByTestId('root-admin-event-field-add-modal-apply'));
-
-    await waitFor(() =>
-      expect(addEventParticipantsMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: { eventId: 'evt-1' },
-          body: { participantIds: ['p-jon'] },
-        }),
-      ),
-    );
-    // A save closes the picker and says what was added.
-    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Added 1 golfer to the field');
-    expect(screen.queryByTestId('root-admin-event-field-add-modal')).not.toBeInTheDocument();
-  });
-});
-
-describe('Field editor header actions: refusals, singular counts and closing dialogs', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-    mockLogger.child.mockReturnValue(mockLogger);
-  });
-
-  function refusal(code: string, message: string, status = 422) {
-    return { error: { error: { code, message } }, response: { status } };
-  }
-
-  describe('add more participants', () => {
-    function rosterOf(...golfers: Array<{ id: string; name: string }>) {
-      return {
-        data: {
-          participants: golfers.map((golfer, index) =>
-            participantFixture({ id: golfer.id, name: golfer.name, ranking: index + 1 }),
-          ),
-        },
-      };
-    }
-
-    async function openAddModal() {
-      await userEvent.click(await screen.findByTestId('root-admin-event-field-add'));
-      return screen.findByTestId('root-admin-event-field-add-modal');
-    }
-
-    it('selects every offered golfer with select-all, clears them again, and reports a plural add with skips', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(
-        rosterOf({ id: 'p-jon', name: 'Jon Rahm' }, { id: 'p-cam', name: 'Cameron Smith' }),
-      );
-      addEventParticipantsMock.mockResolvedValue({ data: { added: 2, skipped: 1, total: 3 } });
-      renderPage();
-
-      await openAddModal();
-      await screen.findByTestId('root-admin-event-field-add-candidate-p-jon');
-
-      await userEvent.click(screen.getByTestId('root-admin-event-field-add-roster-select-all'));
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toHaveTextContent('Add selected (2)');
-      await userEvent.click(screen.getByTestId('root-admin-event-field-add-roster-select-all'));
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toHaveTextContent('Add selected (0)');
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toBeDisabled();
-
-      await userEvent.click(screen.getByTestId('root-admin-event-field-add-roster-select-all'));
-      await userEvent.click(screen.getByTestId('root-admin-event-field-add-modal-apply'));
-
-      await waitFor(() => expect(addEventParticipantsMock).toHaveBeenCalledTimes(1));
-      expect(addEventParticipantsMock.mock.calls[0][0]).toHaveProperty('body.participantIds', ['p-jon', 'p-cam']);
-      const toast = await screen.findByTestId('app-toast');
-      expect(toast).toHaveTextContent('Added 2 golfers to the field');
-      expect(toast).toHaveTextContent('1 were already in it.');
-      expect(screen.queryByTestId('root-admin-event-field-add-modal')).not.toBeInTheDocument();
-    });
-
-    it('unticks a golfer that was ticked, so it is not added', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(rosterOf({ id: 'p-jon', name: 'Jon Rahm' }));
-      renderPage();
-
-      await openAddModal();
-      const select = await screen.findByTestId('root-admin-event-field-add-candidate-p-jon');
-      await userEvent.click(select);
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toHaveTextContent('Add selected (1)');
-      await userEvent.click(select);
-
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toHaveTextContent('Add selected (0)');
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toBeDisabled();
-    });
-
-    it('says every active golfer is already in the field when the API offers no one', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(rosterOf());
-      renderPage();
-
-      await openAddModal();
-
-      expect(await screen.findByText('Every active golfer in this tour is already in the field.')).toBeInTheDocument();
-    });
-
-    it('shows the server\'s reason when who can join the field cannot be loaded', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(
-        refusal('EVENT_NOT_FOUND', 'Sport event evt-1 was not found.', 404),
-      );
-      renderPage();
-
-      await openAddModal();
-
-      expect(await screen.findByText(/not found/i)).toBeInTheDocument();
-    });
-
-    it('narrows the roster to the typed name, and says no new golfers matched when none does', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(
-        rosterOf({ id: 'p-jon', name: 'Jon Rahm' }, { id: 'p-cam', name: 'Cameron Smith' }),
-      );
-      renderPage();
-
-      await openAddModal();
-      await screen.findByTestId('root-admin-event-field-add-candidate-p-jon');
-      fireEvent.change(screen.getByTestId('root-admin-event-field-add-search'), { target: { value: 'cam' } });
-
-      expect(await screen.findByTestId('root-admin-event-field-add-candidate-p-cam')).toBeInTheDocument();
-      expect(screen.queryByTestId('root-admin-event-field-add-candidate-p-jon')).not.toBeInTheDocument();
-      expect(screen.getByTestId('root-admin-event-field-add-roster-select-all')).toHaveTextContent('Select all 1');
-
-      fireEvent.change(screen.getByTestId('root-admin-event-field-add-search'), { target: { value: 'Nobody' } });
-      expect(await screen.findByText('No new golfers matched that search.')).toBeInTheDocument();
-    });
-
-    it('shows the server\'s reason and keeps the selection when adding golfers is refused', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(rosterOf({ id: 'p-jon', name: 'Jon Rahm' }));
-      addEventParticipantsMock.mockResolvedValue(
-        refusal('SPORT_EVENT_NOT_DRAFT', 'The field is locked for this tournament.', 409),
-      );
-      renderPage();
-
-      await openAddModal();
-      await userEvent.click(await screen.findByTestId('root-admin-event-field-add-candidate-p-jon'));
-      await userEvent.click(screen.getByTestId('root-admin-event-field-add-modal-apply'));
-
-      expect(await screen.findByText('This event has already been released.')).toBeInTheDocument();
-      expect(screen.getByTestId('root-admin-event-field-add-modal-apply')).toHaveTextContent('Add selected (1)');
-      expect(screen.queryByTestId('app-toast')).not.toBeInTheDocument();
-    });
-
-    it('closes the add dialog from its close button without adding anyone', async () => {
-      seed();
-      listEventFieldCandidatesMock.mockResolvedValue(rosterOf());
-      renderPage();
-
-      const modal = await openAddModal();
-      await userEvent.click(within(modal).getByRole('button', { name: /^Close / }));
-
-      await waitFor(() =>
-        expect(screen.queryByTestId('root-admin-event-field-add-modal')).not.toBeInTheDocument(),
-      );
-      expect(addEventParticipantsMock).not.toHaveBeenCalled();
-    });
   });
 });

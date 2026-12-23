@@ -46,7 +46,7 @@ export interface GamePlayerStatWriterOptions {
   scores: Pick<GamePlayerScoreService, 'scoreGames'>;
   /** Holds the stat rows and their scores in one unit of work (#3118). */
   unitOfWork: UnitOfWork;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
 }
 
 /** What one write read and left out; what it wrote is its rows (`GamePlayerStatWrite`). */
@@ -74,7 +74,7 @@ export type GamePlayerStatWrite = GamePlayerStatWriteCounts & { writeDiagnostics
 
 /**
  * A line whose player is known as one of our participants: the feed's line once its feed id is
- * mapped, or a root admin's line on a test Game (#2031). `teamId` is the team the line
+ * mapped. `teamId` is the team the line
  * names, when it names one the league has; `source` is what the caller reports a refusal by.
  */
 export interface ResolvedStatLine<Source> {
@@ -243,20 +243,6 @@ export class GamePlayerStatWriter {
       playersUnmapped: unmapped.size,
       gamesChangedAfterSettlement: changedAfterSettlement.length,
     };
-  }
-
-  /**
-   * Writes a root admin's lines onto one Game of a test event (#2031): the same placement, the
-   * same rewrite and the same follow-ups as the feed's lines. A change to a Game a settled contest
-   * picking players covers raises the same STATS_CHANGED_AFTER_SETTLEMENT warning, naming no
-   * provider. The caller checks first that every line's team is a side of the Game.
-   */
-  async writeTestGame<Source>(input: { sportLeagueId: string; game: StatGame; lines: ReadonlyArray<ResolvedStatLine<Source>> }): Promise<ResolvedStatWrite<Source>> {
-    const written = await this.writeResolved(input.sportLeagueId, [input.game], input.lines, []);
-    if (written.changedAfterSettlement.length > 0) {
-      await this.options.findings.raise(written.changedAfterSettlement.map((game) => ({ ...statsChangedAfterSettlementFinding(input.sportLeagueId, game), providerId: null })));
-    }
-    return written;
   }
 
   /**

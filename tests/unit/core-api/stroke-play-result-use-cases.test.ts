@@ -43,7 +43,6 @@ async function setup() {
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
-    participants: store.participantRepo(),
     mappings: store.mappingRepo(),
     fieldGames: store.fieldGameRepo(),
     storesGolfRoundScores: eventStoresGolfRoundScores,
@@ -283,28 +282,5 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
 
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'IN_PROGRESS', scoreToPar: -1 });
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([18, 18, 6]);
-  });
-
-  it('a bulk apply in which every row lacks strokes writes no round and no standing', async () => {
-    const { store, service, event } = await setup();
-
-    await service.applyRoundScores(event.id, 1, [
-      { participantId: idOf('Ana Park'), strokes: null, scoreToPar: -2, status: 'FINISHED' },
-      { participantId: idOf('Ben Cole'), strokes: null, scoreToPar: 1, status: 'FINISHED' },
-    ]);
-
-    expect(store.fieldSideRows).toEqual([]);
-    expect(store.standingRows).toEqual([]);
-  });
-
-  it('previews a named golfer who is not on this event\'s field as unresolved, so apply refuses it', async () => {
-    const { store, service, event, sport } = await setup();
-    store.addParticipant(sport.id, 'Dan Outsider', { id: idOf('Dan Outsider') });
-
-    const [preview] = await service.previewRoundScores(event.id, 1, [{ participantId: idOf('Dan Outsider'), strokes: 70, scoreToPar: -2, status: 'FINISHED' }]);
-
-    expect(preview).toMatchObject({ resolution: 'UNRESOLVED', sportEventParticipantId: null, participantName: null });
-    await expect(service.applyRoundScores(event.id, 1, [{ participantId: idOf('Dan Outsider'), strokes: 70, scoreToPar: -2, status: 'FINISHED' }]))
-      .rejects.toMatchObject({ code: 'ROUND_SCORE_ROWS_UNRESOLVED' });
   });
 });
