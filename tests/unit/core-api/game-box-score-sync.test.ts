@@ -1,5 +1,5 @@
 import { readingThenWriting } from '../../support/fetch-then-write';
-import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';

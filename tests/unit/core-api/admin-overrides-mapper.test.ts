@@ -21,6 +21,7 @@ import {
   type AdminOverrideRemovalConsequence,
   type AdminOverrideFactAt,
   type AdminOverrideLocation,
+  type AdminOverrideStoredValue,
 } from '@poolmaster/shared/domain';
 import { toAdminOverrideActionResponse, toAdminOverrideResponse, toAdminOverrideSubjectRowResponse, toAdminOverrideTogetherResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
 import { namedAt, type OverrideFixture } from '../../support/standing-overrides';
@@ -188,7 +189,7 @@ describe('toAdminOverrideResponse', () => {
   it('answers a golfer\'s round, a runner\'s race result, a field row\'s place and a Season\'s schedule each in its own shape, the stored value read back whole (#3284, #2644)', () => {
     const fieldRow = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: '66666666-6666-4666-8666-666666666666' } as const;
     const season = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
-    const answered = (override: AdminOverrideRecord, value: unknown) => toAdminOverrideResponse({ override, value, consequences: [], yearClosed: false }).adminOverride.value;
+    const answered = (override: AdminOverrideRecord, value: AdminOverrideStoredValue) => toAdminOverrideResponse({ override, value, consequences: [], yearClosed: false }).adminOverride.value;
 
     expect([
       answered(record({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, where: SIDE_ONE }), { strokes: 70, scoreToPar: -2, thru: 18, status: GameSideStatus.FINISHED }),
@@ -426,7 +427,7 @@ describe('toStandingAdminOverridesResponse', () => {
     ]);
     const sportEvent = { id: EVENT_ID, ...sportEventName };
     expect(response.rows.map((row) => [row.subject, row.standingOverrides.length])).toEqual([
-      [AdminOverrideSubject.GAME, 1], [AdminOverrideSubject.GAME_SIDE, 1], [AdminOverrideSubject.FIELD_ROW, 1], [AdminOverrideSubject.SEASON, 1], [AdminOverrideSubject.SEASON_SLOT, 1], [AdminOverrideSubject.PARTICIPANT, 1], [AdminOverrideSubject.SLOT_VALUATION, 1], [AdminOverrideSubject.EVENT, 1],
+      [AdminOverrideSubject.GAME, 1], [AdminOverrideSubject.GAME_SIDE, 1], [AdminOverrideSubject.GAME_PLAYER_STAT, 1], [AdminOverrideSubject.FIELD_ROW, 1], [AdminOverrideSubject.SEASON, 1], [AdminOverrideSubject.SEASON_SLOT, 1], [AdminOverrideSubject.PARTICIPANT, 1], [AdminOverrideSubject.SLOT_VALUATION, 1], [AdminOverrideSubject.EVENT, 1],
     ]);
     expect(response.rows.flatMap((row) => row.standingOverrides).map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
       ['kickoff', { subject: AdminOverrideSubject.GAME, sportEvent, gameId: GAME_ID }, null, null],
