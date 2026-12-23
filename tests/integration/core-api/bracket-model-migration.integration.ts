@@ -167,8 +167,9 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
     });
     // The six of 034500, the NCAA men's and women's tournaments (042600), the World Cup (043800) and
     // the five men's conference tournaments (#2155), whose opening rounds feed seats by play-in links,
-    // and the MLS Cup playoffs (#3693), whose Wild Cards feed Round One by play-in links.
-    expect(competitions).toHaveLength(15);
+    // the MLS Cup playoffs (#3693), whose Wild Cards feed Round One by play-in links, and the NCAA
+    // men's and women's soccer tournaments (#3695), whose first rounds hold unseeded seats.
+    expect(competitions).toHaveLength(17);
     for (const competition of competitions) {
       const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
       const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null, teamSetAt: null })));

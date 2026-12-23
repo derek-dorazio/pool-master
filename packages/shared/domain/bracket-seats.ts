@@ -354,7 +354,7 @@ export function reseededByes(slots: readonly BracketSlot[], seats: readonly Brac
  * each Season's bracket names (a committee's first-round places). Its team has no seed. The one
  * reading of that shape, for the shape rule and for the play-in seat it looks like (10h.2f.2).
  */
-export function isUnseededSeat(seat: Pick<BracketSeat, 'seedGroupId' | 'seed'>): boolean {
+function isUnseededSeat(seat: Pick<BracketSeat, 'seedGroupId' | 'seed'>): boolean {
   return seat.seed === null && seat.seedGroupId === null;
 }
 
