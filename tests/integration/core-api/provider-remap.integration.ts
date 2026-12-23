@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AdminOverrideFact,
   AdminOverrideKind,
+  BackgroundJobStatus,
   BackgroundJobType,
   StartPrecision,
   SyncSwitchNewProviderValue,
@@ -34,7 +35,8 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
-import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { ProviderRemapService, type ProviderRemapResult } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { inParts } from '../../support/fetch-then-write';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -47,7 +49,7 @@ import { replaceContestRules } from '../../support/rules-configuration';
 import { syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
+import { deleteTestSportLeagues, testSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -134,11 +136,11 @@ function identityMappings() {
   return new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getAppPrisma()), findings: findingsService() });
 }
 
-/** The re-map job as the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work. */
+/** The re-map job as the runner runs it: its plan with no unit of work open, then each part's fetch, and its write in a unit of its own, then its close. */
 function remapService(now: () => Date = () => NOW) {
   const service = remapServiceBuilt(now);
   const jobUnit = new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK);
-  return { run: async (payload: Parameters<ProviderRemapService['fetch']>[0]) => jobUnit.run(await service.fetch(payload)) };
+  return { run: async (payload: Parameters<ProviderRemapService['parts']>[0]) => await inParts(service.parts(payload), jobUnit) as ProviderRemapResult };
 }
 
 function remapServiceBuilt(now: () => Date = () => NOW) {
@@ -178,7 +180,7 @@ async function runRemapJob(
     jobs: jobs.queue,
     now,
   });
-  const runner = jobs.runWith({ REMAP_PROVIDER: { fetch: (payload) => service.fetch(payload) } });
+  const runner = jobs.runWith({ REMAP_PROVIDER: { parts: (payload) => service.parts(payload) } });
   const admin = await createTestUser({ isRootAdmin: true });
   // As the admin route does: the service answers the job, the route queues it under the admin's start.
   await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: admin.user.id }, async () => jobs.queue.enqueueRequestReturning(await service.remapJob({ sportLeagueId: league.id, syncProviderLeagueId: league.nextProviderLeagueId })));
@@ -413,7 +415,7 @@ describe('The re-map\'s reads (#2032)', () => {
     await prisma.sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId } });
 
     await expect(repository.findLatestRemap(league.id, unmapped.id)).resolves.toBeNull();
-    await expect(repository.findKickoffOverridesAt(to)).resolves.toEqual([{ adminOverrideId: override.id, sportEventId, kickoff: null, externalIdAtTarget: null, providerSeasonIdAtTarget: null }]);
+    await expect(repository.findKickoffOverridesAt(to, [league.seasonId])).resolves.toEqual([{ adminOverrideId: override.id, sportEventId, sportLeagueSeasonId: league.seasonId, kickoff: null, externalIdAtTarget: null, providerSeasonIdAtTarget: null }]);
   });
 
   it('reads a league\'s data, Games, players and confirmed slot games in the same number of queries whatever their count', async () => {
@@ -436,9 +438,11 @@ describe('The re-map\'s reads (#2032)', () => {
       if (from === null || to === null) throw new Error('The test league\'s mappings are missing');
       const { result, statements } = await recordStatements(async () => {
         const missing = await repository.findMissingDataMappings(from, to);
-        await repository.findGamesToRemap(from, to);
-        await repository.findEventsUnmappedAt(from, to);
-        await repository.findConfirmedSlotGamesToRemap(from, to);
+        const seasonIds = await repository.findSeasonIds(league.id);
+        await repository.findGamesToRemap(from, to, seasonIds);
+        await repository.findEventsUnmappedAt(from, to, seasonIds);
+        await repository.findKickoffOverridesAt(to, seasonIds);
+        await repository.findConfirmedSlotGamesToRemap(from, to, seasonIds);
         await repository.findPlayersToRemap(from, to);
         return missing.length;
       });
@@ -448,6 +452,33 @@ describe('The re-map\'s reads (#2032)', () => {
     const [few, many] = [await reads(small), await reads(large)];
     expect([few.missing, many.missing]).toEqual([2, 20]);
     expect(many.statements).toBe(few.statements);
+  });
+
+  it('reads only the Seasons it is asked about: another Season\'s Games, unmapped events, kickoff overrides and confirmed slot games are left out (#3005)', async () => {
+    const league = await footballLeague();
+    const prisma = getPrisma();
+    const [otherSeasonId] = await syncSeasonsTo(prisma, league.id, league.currentMappingId, [2027]);
+    const other = { ...league, seasonId: expectDefined(otherSeasonId, 'the 2027 Season') };
+    const admin = await createTestUser({ isRootAdmin: true });
+    const provider = await balldontlie();
+    for (const [index, each] of [league, other].entries()) {
+      const { gameId, sportEventId } = await mappedGame(each, `g-season-${String(index)}`);
+      await prisma.sportEventProviderMapping.create({ data: { sportEventId, providerId: provider.id, sportLeagueProviderMappingId: league.currentMappingId, externalId: `e-season-${String(index)}` } });
+      await integrationAdapters().adminOverrides.open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.user.id, enteredAt: NOW, note: 'Kickoff from the league\'s site' });
+      const slot = await testSlotIdIn(prisma, league.id, each.seasonId, new Date(`${String(2026 + index)}-12-31T20:00:00.000Z`));
+      await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: slot, sportLeagueProviderMappingId: league.currentMappingId, externalId: `g-season-${String(index)}` } });
+    }
+    const { repository, from, to } = await remapMappings(league);
+    // The schema holds one provider today, so the next mapping stands for another provider's.
+    const elsewhere = { ...to, providerRowId: randomUUID() };
+
+    await expect(repository.findSeasonIds(league.id)).resolves.toEqual([league.seasonId, other.seasonId].sort());
+    const seasonsOf = (rows: ReadonlyArray<{ sportLeagueSeasonId: string }>) => rows.map((row) => row.sportLeagueSeasonId);
+    expect(seasonsOf(await repository.findGamesToRemap(from, to, [league.seasonId]))).toEqual([league.seasonId]);
+    expect(seasonsOf(await repository.findEventsUnmappedAt(from, elsewhere, [league.seasonId]))).toEqual([league.seasonId]);
+    expect(seasonsOf(await repository.findKickoffOverridesAt(to, [league.seasonId]))).toEqual([league.seasonId]);
+    expect(seasonsOf(await repository.findConfirmedSlotGamesToRemap(from, to, [league.seasonId]))).toEqual([league.seasonId]);
+    expect(seasonsOf(await repository.findGamesToRemap(from, to, [league.seasonId, other.seasonId])).sort()).toEqual([league.seasonId, other.seasonId].sort());
   });
 });
 
@@ -534,44 +565,72 @@ describe('The re-map\'s writes (#2032)', () => {
     // The schema holds one provider today, so the next mapping stands for another provider's.
     const elsewhere = { ...to, providerRowId: randomUUID() };
 
-    const games = await repository.findConfirmedSlotGamesToRemap(from, elsewhere);
+    const games = await repository.findConfirmedSlotGamesToRemap(from, elsewhere, await repository.findSeasonIds(league.id));
 
     expect(games).toEqual(expect.arrayContaining([
-      { seasonSlotId: slot1, currentExternalId: 'g-1', externalIdAtTarget: 'n-1' },
-      { seasonSlotId: slot2, currentExternalId: 'g-2', externalIdAtTarget: null },
+      { seasonSlotId: slot1, sportLeagueSeasonId: league.seasonId, currentExternalId: 'g-1', externalIdAtTarget: 'n-1' },
+      { seasonSlotId: slot2, sportLeagueSeasonId: league.seasonId, currentExternalId: 'g-2', externalIdAtTarget: null },
     ]));
     expect(games).toHaveLength(2);
   });
 });
 
 describe('REMAP_PROVIDER job', () => {
-  it('keeps none of a re-map\'s rows when its write\'s last statement, raising its findings, is refused: the slot game it confirmed for the new mapping goes with it (#3005)', async () => {
+  it('commits each part in a unit of its own: when its second part, the Season\'s, is refused, the first part\'s finding stays, nothing of the Season\'s is kept, and the retry confirms the slot game once and raises nothing twice (#3005)', async () => {
     const league = await footballLeague();
     const prisma = getPrisma();
     await positionMappedAt(league.id, 'QB', [league.currentMappingId]);
     const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
     await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-501' } });
     const payload = { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId };
+    const confirmedThere = () => prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId }, select: { externalId: true } });
+    expect((await remapServiceBuilt().parts(payload)).parts.map((part) => part.name)).toEqual(['mappings', `season:${league.seasonId}`]);
 
-    await expect(whileTableRefuses(prisma, 'provider_sync_findings', 'INSERT', () => remapService().run(payload))).rejects.toThrow('test refuses INSERT on provider_sync_findings');
+    await expect(whileTableRefuses(prisma, 'sport_league_season_competition_slot_game_provider_mappings', 'INSERT', () => remapService().run(payload))).rejects.toThrow('test refuses INSERT on sport_league_season_competition_slot_game_provider_mappings');
 
-    expect(await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.count({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId } })).toBe(0);
-    expect(await openFindings(league.id)).toEqual([]);
+    expect(await confirmedThere()).toEqual([]);
+    expect((await openFindings(league.id)).map((finding) => finding.providerValue)).toEqual(['QB']);
+
+    const retry = await remapService(() => new Date(NOW.getTime() + 60_000)).run(payload);
+    expect(retry.result).toEqual(expect.objectContaining({ missingMappings: 1, slotGamesConfirmed: 1 }));
+    expect(await confirmedThere()).toEqual([{ externalId: 'g-501' }]);
+    expect(await prisma.providerSyncFinding.count({ where: { sportLeagueId: league.id } })).toBe(1);
   });
 
-  it('confirms a slot game a root admin confirmed between the re-map\'s fetch and its write, since the write reads the confirmed games again (#3005)', async () => {
+  it('holds the switch, and leaves the league\'s syncs on the current provider league, while a re-map with a failed part is not finished, and lets it through once a re-map finishes every part (#3005)', async () => {
+    const league = await footballLeague();
+    const prisma = getPrisma();
+    const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
+    await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-601' } });
+    const settings = integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues;
+    const switchToNext = () => asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
+
+    await whileTableRefuses(prisma, 'sport_league_season_competition_slot_game_provider_mappings', 'INSERT', () => runRemapJob(league));
+
+    const latest = await new PrismaProviderRemapRepository(prisma).findLatestRemap(league.id, league.nextProviderLeagueId);
+    expect(latest?.status).not.toBe(BackgroundJobStatus.SUCCEEDED);
+    await expect(switchToNext()).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    expect(await syncMappingIdOf(prisma, league.id)).toBe(league.currentMappingId);
+
+    await runRemapJob(league, () => new Date(NOW.getTime() + 60_000));
+    await switchToNext();
+    expect(await syncMappingIdOf(prisma, league.id)).toBe(league.nextMappingId);
+  });
+
+  it('confirms a slot game a root admin confirmed between a Season part\'s fetch and its write, since the write reads the Season\'s confirmed games again (#3005)', async () => {
     const league = await footballLeague();
     const prisma = getPrisma();
     const payload = { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId };
-    const service = remapServiceBuilt();
+    const confirm = async (externalId: string, startsAt: string) => prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: await testSlotId(prisma, league.id, new Date(startsAt)), sportLeagueProviderMappingId: league.currentMappingId, externalId } });
+    await confirm('g-501', '2026-12-31T20:00:00.000Z');
 
-    const write = await service.fetch(payload);
-    const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
-    await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-502' } });
-    const outcome = await new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK).run(write);
+    const plan = await remapServiceBuilt().parts(payload);
+    const season = expectDefined(plan.parts.find((part) => part.name === `season:${league.seasonId}`), 'the Season\'s part');
+    const write = season.fetch === undefined ? season.write : await season.fetch();
+    await confirm('g-502', '2027-01-01T20:00:00.000Z');
+    await new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK).run(write);
 
-    expect(outcome.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1 }));
-    expect(await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId }, select: { externalId: true } })).toEqual([{ externalId: 'g-502' }]);
+    expect(await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId }, select: { externalId: true }, orderBy: { externalId: 'asc' } })).toEqual([{ externalId: 'g-501' }, { externalId: 'g-502' }]);
   });
 
   it('[run-twice] a second re-map onto the same provider league confirms no slot game again and raises nothing new, only seeing its open finding once more', async () => {

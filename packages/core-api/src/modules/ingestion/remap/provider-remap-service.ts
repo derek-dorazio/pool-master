@@ -14,6 +14,7 @@ import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 import { isRemapTarget } from './remap-target';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 import { ServerBusyError } from '../../../core/unit-of-work';
+import type { FailedJobPart, JobPart, JobParts } from '../../background-jobs/background-job-runner';
 
 export interface ProviderRemapServiceDeps {
   /** The switch, not the re-map, reads the newest re-map's status. */
@@ -47,7 +48,7 @@ class ProviderRemapError extends Error {
  * What one re-map run found. `kickoffOverrides` is read back by a provider change's preview through
  * `RemapProviderJobKickoffsSchema` (#3288); the counts are its report on Activity.
  */
-interface ProviderRemapResult {
+export interface ProviderRemapResult {
   changedCount: number;
   result: {
     missingMappings: number;
@@ -66,24 +67,63 @@ interface ProviderRemapResult {
 
 const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: null } };
 
-/**
- * What a re-map's fetch read at the new provider (#3005): each Season's games there by its id
- * there, and its roster for the current Season, with the ids of the events and players it saw,
- * whose locks the write takes before it reads them again.
- */
-interface RemapFetched {
-  seasonGames: ReadonlyMap<string, ProviderSeasonGame[]>;
-  roster: { providerSeasonId: string; players: ProviderRosterPlayer[] } | null;
-  sportEventIds: readonly string[];
-  participantIds: readonly string[];
+/** What one part of a re-map found: the close adds up the parts that committed (#3005). */
+type RemapTally = ProviderRemapResult['result'];
+
+/** The parts' tallies added up; a count no part gave is 0. */
+function talliedOf(parts: readonly Partial<RemapTally>[]): RemapTally {
+  return parts.reduce<RemapTally>((sum, part) => ({
+    missingMappings: sum.missingMappings + (part.missingMappings ?? 0),
+    gamesMapped: sum.gamesMapped + (part.gamesMapped ?? 0),
+    gamesUnmatched: sum.gamesUnmatched + (part.gamesUnmatched ?? 0),
+    eventsUnmapped: sum.eventsUnmapped + (part.eventsUnmapped ?? 0),
+    slotGamesConfirmed: sum.slotGamesConfirmed + (part.slotGamesConfirmed ?? 0),
+    slotGamesUnmatched: sum.slotGamesUnmatched + (part.slotGamesUnmatched ?? 0),
+    playersMapped: sum.playersMapped + (part.playersMapped ?? 0),
+    playersUnmatched: sum.playersUnmatched + (part.playersUnmatched ?? 0),
+    kickoffOverrides: [...sum.kickoffOverrides, ...(part.kickoffOverrides ?? [])],
+    identityMappingsAdded: part.identityMappingsAdded ?? sum.identityMappingsAdded,
+  }), NOTHING.result);
 }
 
-/** A fetch that read nothing: there was no other mapping, or the new provider names our keys. */
-const NOTHING_FETCHED: RemapFetched = { seasonGames: new Map(), roster: null, sportEventIds: [], participantIds: [] };
+/**
+ * What a re-map's plan saw of one Season (#3005): the events its part locks, and the new
+ * provider's id for the Season, whose games its fetch reads when it matches or compares any.
+ */
+interface RemapSeasonPlan {
+  sportLeagueSeasonId: string;
+  providerSeasonIdAtTarget: string | null;
+  readsFeed: boolean;
+  sportEventIds: Set<string>;
+}
 
-/** The league changed between the fetch and the write: the write writes nothing, and the retry fetches again. */
+/**
+ * The findings one part raises, each an ERROR of the current provider's (#2677): the values are
+ * the current feed's and the rows ours, since no feed sent a name for them, and why each was
+ * raised is its typed reason, never a sentence.
+ */
+function remapRaisesOf(payload: RemapProviderJobPayload, from: RemapProviderMapping) {
+  const raises: ProviderSyncFindingRaise[] = [];
+  const raise = (
+    kind: ProviderSyncFindingKind,
+    subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId' | 'seasonSlotId'>,
+    why: { reason: ProviderSyncFindingReason; reasonCount?: number | null },
+  ) => raises.push({
+    kind,
+    severity: ProviderSyncFindingSeverity.ERROR,
+    sportLeagueId: payload.sportLeagueId,
+    providerId: from.providerRowId,
+    providerValueName: null,
+    reason: why.reason,
+    reasonCount: why.reasonCount ?? null,
+    ...subject,
+  });
+  return { raises, raise };
+}
+
+/** The league changed between the plan and a part's write: the part writes nothing, and the job's retry plans again. */
 function changedSinceFetch(payload: RemapProviderJobPayload, what: string): ServerBusyError {
-  return new ServerBusyError(new Error(`Sport league ${payload.sportLeagueId}'s ${what} changed between the re-map's fetch and its write.`));
+  return new ServerBusyError(new Error(`Sport league ${payload.sportLeagueId}'s ${what} changed between the re-map's plan and its write.`));
 }
 
 /** Why a Game found no single game at the new provider (#2677), as a typed reason and its count. */
@@ -149,43 +189,93 @@ export class ProviderRemapService {
   /**
    * @jobRunner REMAP_PROVIDER
    *
-   * The re-map's fetch (#3005): reads, with no unit of work open, the new provider's games of each
-   * Season the re-map matches against or compares a kickoff in, and its roster for the current
-   * Season, and answers the write. It reads our rows only to know what to ask, and hands the write
-   * the provider's answers and the ids of the rows it saw, whose locks the write takes.
+   * The re-map in parts (#3005), each part's write in a unit of its own, so no unit holds more
+   * than one Season's events or the roster's players. The plan reads, with no unit of work open,
+   * what there is to re-map in each Season and of the roster, and answers:
+   *
+   * - `mappings`: the data mappings the new provider league lacks, raised. It takes no lock.
+   * - `season:<id>`, one per Season with anything to re-map: its fetch reads the new provider's
+   *   games of the Season; its write locks the Season's events the plan saw, in id order, then
+   *   matches its Games, confirms its slot games, raises its unmapped events and compares its
+   *   kickoff overrides.
+   * - `roster`, when the new provider is another one: its fetch reads the new provider's roster;
+   *   its write locks the players the plan saw, in id order, then maps them.
+   *
+   * Every part maps only what the new mapping still lacks and writes each row skipping one there
+   * already, so a retry after a failed part finishes the re-map and writes nothing twice. The close
+   * adds up the parts that committed and, only when none failed, resolves what an earlier run
+   * raised and this one did not: a re-map with a failed part fails the job, which the switch reads
+   * as not finished (`findLatestRemap`'s status is SUCCEEDED only once the close has committed).
+   * A row a part meets that the plan did not see (an event or a player new since, or a Season
+   * whose games its fetch did not read) means the league changed under it: the part writes
+   * nothing and fails with ServerBusyError, and the job's retry plans again.
    */
-  async fetch(payload: RemapProviderJobPayload): Promise<() => Promise<ProviderRemapResult>> {
+  async parts(payload: RemapProviderJobPayload): Promise<JobParts> {
+    const runStartedAt = this.deps.now();
     const pair = await this.mappingsOf(payload);
-    if (pair === null || pair.to.providerLeague.provider.namesOurKeys) return () => this.write(payload, NOTHING_FETCHED);
+    if (pair === null) return { parts: [], close: () => this.closeWithNothing(payload) };
     const { from, to } = pair;
+    const committed = new Map<string, Partial<RemapTally>>();
+    const close = (failed: readonly FailedJobPart[]) => this.close(payload, pair, runStartedAt, committed, failed);
+    if (to.providerLeague.provider.namesOurKeys) {
+      return { parts: [{ name: 'identity', write: () => this.writeIdentity(to, (tally) => committed.set('identity', tally)) }], close };
+    }
     const sameProvider = from.providerRowId === to.providerRowId;
-    const [seasons, overrides, unmapped, players] = await Promise.all([
-      this.deps.remap.findGamesToRemap(from, to),
-      this.deps.remap.findKickoffOverridesAt(to),
-      sameProvider ? Promise.resolve([]) : this.deps.remap.findEventsUnmappedAt(from, to),
+    const seasonIds = await this.deps.remap.findSeasonIds(payload.sportLeagueId);
+    const [games, overrides, unmapped, confirmed, players] = await Promise.all([
+      this.deps.remap.findGamesToRemap(from, to, seasonIds),
+      this.deps.remap.findKickoffOverridesAt(to, seasonIds),
+      sameProvider ? Promise.resolve([]) : this.deps.remap.findEventsUnmappedAt(from, to, seasonIds),
+      this.deps.remap.findConfirmedSlotGamesToRemap(from, to, seasonIds),
       sameProvider ? Promise.resolve(null) : this.deps.remap.findPlayersToRemap(from, to),
     ]);
-    const providerSeasonIds = new Set([
-      // Within one provider the Games' ids are copied, not matched (#2678), so no Season of theirs is read for them.
-      ...(sameProvider ? [] : seasons.flatMap((season) => (season.providerSeasonIdAtTarget === null ? [] : [season.providerSeasonIdAtTarget]))),
-      // Every override's Season, matched or not: the write may match its Game before it compares it.
-      ...overrides.flatMap((override) => (override.providerSeasonIdAtTarget === null ? [] : [override.providerSeasonIdAtTarget])),
-    ]);
-    const seasonGames = new Map<string, ProviderSeasonGame[]>();
-    for (const providerSeasonId of providerSeasonIds) seasonGames.set(providerSeasonId, await this.deps.schedule.listSeasonGamesAt(to.sportLeague, to, providerSeasonId));
-    const rosterSeasonId = players?.providerSeasonIdAtTarget ?? null;
-    const roster = rosterSeasonId === null ? null : { providerSeasonId: rosterSeasonId, players: await this.deps.schedule.listSeasonRosterAt(to.sportLeague, to, rosterSeasonId) };
-    const fetched: RemapFetched = {
-      seasonGames,
-      roster,
-      sportEventIds: [...new Set([
-        ...seasons.flatMap((season) => season.games.map((game) => game.sportEventId)),
-        ...overrides.map((override) => override.sportEventId),
-        ...unmapped.map((event) => event.sportEventId),
-      ])],
-      participantIds: players?.players.map((player) => player.participantId) ?? [],
+    const plans = new Map<string, RemapSeasonPlan>();
+    const planOf = (sportLeagueSeasonId: string): RemapSeasonPlan => {
+      const plan = plans.get(sportLeagueSeasonId) ?? { sportLeagueSeasonId, providerSeasonIdAtTarget: null, readsFeed: false, sportEventIds: new Set<string>() };
+      plans.set(sportLeagueSeasonId, plan);
+      return plan;
     };
-    return () => this.write(payload, fetched);
+    for (const season of games) {
+      const plan = planOf(season.sportLeagueSeasonId);
+      plan.providerSeasonIdAtTarget = season.providerSeasonIdAtTarget;
+      // Within one provider the Games' ids are copied, not matched (#2678), so no Season of theirs is read for them.
+      if (!sameProvider && season.providerSeasonIdAtTarget !== null) plan.readsFeed = true;
+      for (const game of season.games) plan.sportEventIds.add(game.sportEventId);
+    }
+    for (const override of overrides) {
+      const plan = planOf(override.sportLeagueSeasonId);
+      plan.sportEventIds.add(override.sportEventId);
+      // Every override's Season, matched or not: the write may match its Game before it compares it.
+      if (override.providerSeasonIdAtTarget === null) continue;
+      plan.providerSeasonIdAtTarget = override.providerSeasonIdAtTarget;
+      plan.readsFeed = true;
+    }
+    for (const event of unmapped) planOf(event.sportLeagueSeasonId).sportEventIds.add(event.sportEventId);
+    for (const game of confirmed) planOf(game.sportLeagueSeasonId);
+    const seasonParts = seasonIds.flatMap((sportLeagueSeasonId): JobPart[] => {
+      const plan = plans.get(sportLeagueSeasonId);
+      if (plan === undefined) return [];
+      const name = `season:${sportLeagueSeasonId}`;
+      return [{
+        name,
+        fetch: async () => {
+          const feed = plan.readsFeed && plan.providerSeasonIdAtTarget !== null ? await this.deps.schedule.listSeasonGamesAt(to.sportLeague, to, plan.providerSeasonIdAtTarget) : null;
+          return () => this.writeSeason(payload, pair, plan, feed, (tally) => committed.set(name, tally));
+        },
+      }];
+    });
+    // The players the plan saw: the roster's part locks these, and fails on any other.
+    const lockedPlayers = new Set(players?.players.map((player) => player.participantId) ?? []);
+    const rosterPart: JobPart[] = players === null ? [] : [{
+      name: 'roster',
+      fetch: async () => {
+        const rosterSeasonId = players.providerSeasonIdAtTarget;
+        const roster = rosterSeasonId === null ? null : { providerSeasonId: rosterSeasonId, players: await this.deps.schedule.listSeasonRosterAt(to.sportLeague, to, rosterSeasonId) };
+        return () => this.writeRoster(payload, pair, lockedPlayers, roster, (tally) => committed.set('roster', tally));
+      },
+    }];
+    const mappingsPart: JobPart = { name: 'mappings', write: () => this.writeMissingMappings(payload, pair, (tally) => committed.set('mappings', tally)) };
+    return { parts: [mappingsPart, ...seasonParts, ...rosterPart], close };
   }
 
   /** The mapping re-mapped from and the one onto, or null when there is no other mapping to re-map onto. */
@@ -200,84 +290,122 @@ export class ProviderRemapService {
   }
 
   /**
-   * The re-map's write, in the job's unit of work (#3005): takes the locks of the events and the
-   * players the fetch saw, in the one lock order (sport event, then participant), then reads again
-   * every row it decides on and writes the mappings and findings. A row the fetch did not see (an
-   * event or a player new since), or a Season whose games it did not read, means the league changed
-   * between the two steps: the write throws, writes nothing, and the retry fetches again.
+   * The close of a re-map that found no other mapping: it reads the mappings again, and one there
+   * now means the league changed since the plan, so the retry plans again.
    */
-  private async write(payload: RemapProviderJobPayload, fetched: RemapFetched): Promise<ProviderRemapResult> {
-    const runStartedAt = this.deps.now();
-    if (fetched.sportEventIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, fetched.sportEventIds);
-    if (fetched.participantIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.PARTICIPANT, fetched.participantIds);
-    const pair = await this.mappingsOf(payload);
-    if (pair === null) {
-      this.deps.logger?.info({ action: 'ingestion.remap.nothingToRemap', ...payload }, 'A provider re-map found no other mapping to re-map onto');
-      return NOTHING;
-    }
-    const { from, to } = pair;
-    if (to.providerLeague.provider.namesOurKeys) return this.writeIdentity(from, to, runStartedAt);
-    if (fetched === NOTHING_FETCHED) throw changedSinceFetch(payload, 'its mappings');
-    const lockedEvents = new Set(fetched.sportEventIds);
-    const lockedPlayers = new Set(fetched.participantIds);
-    const seenEvent = (sportEventId: string) => {
-      if (!lockedEvents.has(sportEventId)) throw changedSinceFetch(payload, `event ${sportEventId}`);
-    };
-    const seasonGamesAt = (providerSeasonId: string) => {
-      const games = fetched.seasonGames.get(providerSeasonId);
-      if (games === undefined) throw changedSinceFetch(payload, `provider Season ${providerSeasonId}`);
-      return Promise.resolve(games);
-    };
-    const rosterAt = (providerSeasonId: string) => {
-      if (fetched.roster?.providerSeasonId !== providerSeasonId) throw changedSinceFetch(payload, `the roster of provider Season ${providerSeasonId}`);
-      return fetched.roster.players;
-    };
-    const raises: ProviderSyncFindingRaise[] = [];
-    // The values are the current feed's and the rows ours: no feed sent a name for them, and why
-    // each was raised is its typed reason (#2677), never a sentence.
-    const raise = (
-      kind: ProviderSyncFindingKind,
-      subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId' | 'seasonSlotId'>,
-      why: { reason: ProviderSyncFindingReason; reasonCount?: number | null },
-    ) => raises.push({
-      kind,
-      severity: ProviderSyncFindingSeverity.ERROR,
-      sportLeagueId: payload.sportLeagueId,
-      providerId: from.providerRowId,
-      providerValueName: null,
-      reason: why.reason,
-      reasonCount: why.reasonCount ?? null,
-      ...subject,
-    });
+  private async closeWithNothing(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {
+    if (await this.mappingsOf(payload) !== null) throw changedSinceFetch(payload, 'its mappings');
+    this.deps.logger?.info({ action: 'ingestion.remap.nothingToRemap', ...payload }, 'A provider re-map found no other mapping to re-map onto');
+    return NOTHING;
+  }
 
+  /**
+   * The re-map's close: the outcome of the parts that committed, and with none failed, each
+   * finding an earlier run raised that this one did not see resolved. With a part failed the
+   * job fails after it, and the findings of the part that failed stand until a run sees them.
+   */
+  private async close(
+    payload: RemapProviderJobPayload,
+    { from, to }: { from: RemapProviderMapping; to: RemapProviderMapping },
+    runStartedAt: Date,
+    committed: ReadonlyMap<string, Partial<RemapTally>>,
+    failed: readonly FailedJobPart[],
+  ): Promise<ProviderRemapResult> {
+    const failedNames = new Set(failed.map((part) => part.name));
+    const tally = talliedOf([...committed].flatMap(([name, part]) => (failedNames.has(name) ? [] : [part])));
+    if (failed.length === 0) await this.resolveNotSeen(from, to, runStartedAt);
+    const result = tally;
+    const changedCount = result.identityMappingsAdded === null
+      ? result.gamesMapped + result.slotGamesConfirmed + result.playersMapped
+      : Object.values(result.identityMappingsAdded).reduce((sum, count) => sum + count, 0);
+    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: result.kickoffOverrides.length, failedParts: [...failedNames] }, 'Re-mapped a sport league onto another provider league');
+    return { changedCount, result };
+  }
+
+  /** The `mappings` part: each data mapping the new provider league lacks, an ERROR naming the current provider's value. */
+  private async writeMissingMappings(payload: RemapProviderJobPayload, { from, to }: { from: RemapProviderMapping; to: RemapProviderMapping }, done: (tally: Partial<RemapTally>) => void): Promise<void> {
+    const { raises, raise } = remapRaisesOf(payload, from);
     const missing = await this.deps.remap.findMissingDataMappings(from, to);
     for (const value of missing) {
       raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: value.providerValue, providerSeasonPlace: value.providerSeasonPlace, participantId: value.participantId }, { reason: value.reason });
     }
+    await this.deps.findings.raise(raises);
+    done({ missingMappings: missing.length });
+  }
+
+  /**
+   * A Season's part: locks the Season's events the plan saw, in id order, then reads again every
+   * row it decides on and writes the Season's Game, event and slot game mappings and findings.
+   */
+  private async writeSeason(
+    payload: RemapProviderJobPayload,
+    { from, to }: { from: RemapProviderMapping; to: RemapProviderMapping },
+    plan: RemapSeasonPlan,
+    feed: ProviderSeasonGame[] | null,
+    done: (tally: Partial<RemapTally>) => void,
+  ): Promise<void> {
+    if (plan.sportEventIds.size > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [...plan.sportEventIds]);
+    const seasonIds = [plan.sportLeagueSeasonId];
+    const seenEvent = (sportEventId: string) => {
+      if (!plan.sportEventIds.has(sportEventId)) throw changedSinceFetch(payload, `event ${sportEventId}`);
+    };
+    const seasonGamesAt = (providerSeasonId: string) => {
+      if (feed === null || providerSeasonId !== plan.providerSeasonIdAtTarget) throw changedSinceFetch(payload, `provider Season ${providerSeasonId}`);
+      return Promise.resolve(feed);
+    };
+    const { raises, raise } = remapRaisesOf(payload, from);
 
     // Two provider leagues of one provider send the same ids, but a game id is one league mapping's
     // (#2678): a switch within one provider copies each Game's id to the new mapping as it is.
     const sameProvider = from.providerRowId === to.providerRowId;
-    const games = sameProvider ? await this.copyGames(from, to, seenEvent) : await this.remapGames(from, to, seasonGamesAt, seenEvent);
+    const games = sameProvider ? await this.copyGames(from, to, seasonIds, seenEvent) : await this.remapGames(from, to, seasonIds, seasonGamesAt, seenEvent);
     for (const unmatched of games.unmatched) {
       raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, unmatchedReason(unmatched));
     }
     // M3: a game a root admin confirmed on a slot is confirmed for the new mapping as the same game.
-    const confirmed = await this.deps.remap.findConfirmedSlotGamesToRemap(from, to);
+    const confirmed = await this.deps.remap.findConfirmedSlotGamesToRemap(from, to, seasonIds);
     const reconfirmed = confirmed.flatMap((game) => (game.externalIdAtTarget === null ? [] : [{ seasonSlotId: game.seasonSlotId, externalId: game.externalIdAtTarget }]));
     if (reconfirmed.length > 0) await this.deps.remap.writeConfirmedSlotGames(to, reconfirmed);
     for (const game of confirmed.filter((each) => each.externalIdAtTarget === null)) {
       raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: null, providerValue: game.currentExternalId, providerSeasonPlace: null, participantId: null, seasonSlotId: game.seasonSlotId }, { reason: ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED });
     }
-    const unmappedEvents = sameProvider ? [] : await this.deps.remap.findEventsUnmappedAt(from, to);
+    const unmappedEvents = sameProvider ? [] : await this.deps.remap.findEventsUnmappedAt(from, to, seasonIds);
     for (const event of unmappedEvents) seenEvent(event.sportEventId);
     for (const event of unmappedEvents) {
       raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: event.sportEventId, providerValue: event.currentExternalId, providerSeasonPlace: null, participantId: null }, { reason: ProviderSyncFindingReason.EVENT_NOT_AT_TARGET });
     }
-    // Player mappings are keyed by provider too, so a switch within one provider keeps them all.
-    const players = sameProvider ? { mapped: 0, oursUnmatched: [], theirsUnmatched: [] } : await this.remapPlayers(from, to, rosterAt, (participantId) => {
+    const kickoffOverrides = await this.compareKickoffs(to, seasonIds, seasonGamesAt, seenEvent);
+    await this.deps.findings.raise(raises);
+    done({
+      gamesMapped: games.mapped,
+      gamesUnmatched: games.unmatched.length,
+      eventsUnmapped: unmappedEvents.length,
+      slotGamesConfirmed: reconfirmed.length,
+      slotGamesUnmatched: confirmed.length - reconfirmed.length,
+      kickoffOverrides,
+    });
+  }
+
+  /**
+   * The roster's part: locks the players the plan saw, in id order, then reads them again, maps
+   * each the new roster states, and raises the rest.
+   */
+  private async writeRoster(
+    payload: RemapProviderJobPayload,
+    { from, to }: { from: RemapProviderMapping; to: RemapProviderMapping },
+    lockedPlayers: ReadonlySet<string>,
+    roster: { providerSeasonId: string; players: ProviderRosterPlayer[] } | null,
+    done: (tally: Partial<RemapTally>) => void,
+  ): Promise<void> {
+    if (lockedPlayers.size > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.PARTICIPANT, [...lockedPlayers]);
+    const rosterAt = (providerSeasonId: string) => {
+      if (roster?.providerSeasonId !== providerSeasonId) throw changedSinceFetch(payload, `the roster of provider Season ${providerSeasonId}`);
+      return roster.players;
+    };
+    const players = await this.remapPlayers(from, to, rosterAt, (participantId) => {
       if (!lockedPlayers.has(participantId)) throw changedSinceFetch(payload, `player ${participantId}`);
     });
+    const { raises, raise } = remapRaisesOf(payload, from);
     // Only a player an open or live contest counts holds the switch up (B): without a cross-reference
     // id every player is unmatched, and an ERROR each would make the switch impossible.
     for (const player of players.oursUnmatched.filter((each) => each.inOpenContest)) {
@@ -295,39 +423,21 @@ export class ProviderRemapService {
         providerValueName: player.name,
       });
     }
-
-    const kickoffOverrides = await this.compareKickoffs(to, seasonGamesAt, seenEvent);
-
     await this.deps.findings.raise(raises);
-    await this.resolveNotSeen(from, to, runStartedAt);
-    const result = {
-      missingMappings: missing.length,
-      gamesMapped: games.mapped,
-      gamesUnmatched: games.unmatched.length,
-      eventsUnmapped: unmappedEvents.length,
-      slotGamesConfirmed: reconfirmed.length,
-      slotGamesUnmatched: confirmed.length - reconfirmed.length,
-      playersMapped: players.mapped,
-      playersUnmatched: players.theirsUnmatched.length,
-      kickoffOverrides,
-      identityMappingsAdded: null,
-    };
-    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: kickoffOverrides.length }, 'Re-mapped a sport league onto another provider league');
-    return { changedCount: games.mapped + reconfirmed.length + players.mapped, result };
+    done({ playersMapped: players.mapped, playersUnmatched: players.theirsUnmatched.length });
   }
 
   /**
    * A re-map onto a provider naming our keys (#3288 slice c3): there is nothing to translate, since
    * the new provider's id for each Season, event, participant and Game is its own, so it matches
-   * nothing and reads no feed or document. It writes those ids, and the definitions' keys, through
-   * the identity action's own function, raises nothing, and resolves what an earlier run raised.
+   * nothing and reads no feed or document. Its one part writes those ids, and the definitions' keys,
+   * through the identity action's own function, and raises nothing; the close resolves what an
+   * earlier run raised.
    */
-  private async writeIdentity(from: RemapProviderMapping, to: RemapProviderMapping, runStartedAt: Date): Promise<ProviderRemapResult> {
+  private async writeIdentity(to: RemapProviderMapping, done: (tally: Partial<RemapTally>) => void): Promise<void> {
     const added = await this.deps.identity.applyAt(to.sportLeagueId, { sportLeagueProviderMappingId: to.id, providerRowId: to.providerRowId, providerCode: to.providerCode });
-    await this.resolveNotSeen(from, to, runStartedAt);
-    const result = { ...NOTHING.result, identityMappingsAdded: added };
-    this.deps.logger?.info({ action: 'ingestion.remap.identityWritten', sportLeagueId: to.sportLeagueId, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: from.id, added }, 'Re-mapped a sport league onto a provider naming our keys');
-    return { changedCount: Object.values(added).reduce((sum, count) => sum + count, 0), result };
+    this.deps.logger?.info({ action: 'ingestion.remap.identityWritten', sportLeagueId: to.sportLeagueId, sportLeagueProviderMappingId: to.id, added }, 'Re-mapped a sport league onto a provider naming our keys');
+    done({ identityMappingsAdded: added });
   }
 
   /** Each re-map finding of the league an earlier run raised and this one did not. */
@@ -350,8 +460,8 @@ export class ProviderRemapService {
    * root admin enters the id (#2596).
    */
   /** Each Game's id at `from`, written for `to` unchanged: the same provider's id for the same game (#2678). */
-  private async copyGames(from: RemapProviderMapping, to: RemapProviderMapping, seenEvent: (sportEventId: string) => void): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
-    const games = (await this.deps.remap.findGamesToRemap(from, to)).flatMap((season) => season.games)
+  private async copyGames(from: RemapProviderMapping, to: RemapProviderMapping, seasonIds: readonly string[], seenEvent: (sportEventId: string) => void): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
+    const games = (await this.deps.remap.findGamesToRemap(from, to, seasonIds)).flatMap((season) => season.games)
       .map((game) => {
         seenEvent(game.sportEventId);
         return game;
@@ -364,10 +474,11 @@ export class ProviderRemapService {
   private async remapGames(
     from: RemapProviderMapping,
     to: RemapProviderMapping,
+    seasonIds: readonly string[],
     seasonGamesAt: (providerSeasonId: string) => Promise<ProviderSeasonGame[]>,
     seenEvent: (sportEventId: string) => void,
   ): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
-    const seasons = await this.deps.remap.findGamesToRemap(from, to);
+    const seasons = await this.deps.remap.findGamesToRemap(from, to, seasonIds);
     for (const game of seasons.flatMap((season) => season.games)) seenEvent(game.sportEventId);
     const unmatched: RemapGameUnmatched[] = [];
     const games: RemapGameMappingWrite['games'][number][] = [];
@@ -400,8 +511,13 @@ export class ProviderRemapService {
    * (#3288): what a provider change's preview shows
    * against each. One whose game the feed does not list is left out, so it reads as not read.
    */
-  private async compareKickoffs(to: RemapProviderMapping, seasonGamesAt: (providerSeasonId: string) => Promise<ProviderSeasonGame[]>, seenEvent: (sportEventId: string) => void): Promise<RemapKickoffAgreement[]> {
-    const overrides = await this.deps.remap.findKickoffOverridesAt(to);
+  private async compareKickoffs(
+    to: RemapProviderMapping,
+    seasonIds: readonly string[],
+    seasonGamesAt: (providerSeasonId: string) => Promise<ProviderSeasonGame[]>,
+    seenEvent: (sportEventId: string) => void,
+  ): Promise<RemapKickoffAgreement[]> {
+    const overrides = await this.deps.remap.findKickoffOverridesAt(to, seasonIds);
     const agreements: RemapKickoffAgreement[] = [];
     for (const override of overrides) {
       seenEvent(override.sportEventId);

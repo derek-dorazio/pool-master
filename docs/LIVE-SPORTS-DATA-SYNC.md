@@ -1784,6 +1784,10 @@ the switch waits on it.
    reason's code and words beside it.
    Within one vendor the game, event and player ids are the same, so only the data rows and the
    confirmed slot games are re-mapped. The same Participants are kept; the old provider's rows stay.
+   The job runs in parts (#3005): the data rows, then each Season (its events locked), then the
+   roster (its players locked), each committed on its own. A part that fails leaves the rest to
+   run and the job failed, so the re-map is not finished and the switch below stays refused; the
+   next run maps only what is still missing.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
 4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every

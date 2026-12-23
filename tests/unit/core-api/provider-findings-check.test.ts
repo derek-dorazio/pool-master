@@ -215,6 +215,20 @@ describe('ProviderFindingsCheck', () => {
       expect(plan.parts.map((part) => part.name)).toContain(`ingestion.syncFinding.quietLiveScoresFailed:${providerRowOf(nfl.eventsMapping).id}`);
     });
 
+    it('leaves out of its counts a check whose write ran but whose unit did not commit, since nothing it counted was kept', async () => {
+      const nfl = league();
+      const live = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(45))), playStartedAt: null, playedAsField: false }], lastScoresChangedAt: at(-minutes(20)) });
+      const { check, findings } = checkOf({ leagues: [nfl], live: [live], schedule: scoresOnly });
+      const quiet = `ingestion.syncFinding.quietLiveScoresFailed:${providerRowOf(nfl.eventsMapping).id}`;
+      const plan = await check.parts({ providerCode: ProviderCode.BALLDONTLIE });
+      // Every check's write runs, the quiet scores one raising one finding; then its commit fails.
+      for (const part of plan.parts) if (part.write !== undefined) await part.write();
+
+      expect(findings.raiseOfProviderCounted).toHaveBeenCalledTimes(1);
+      await expect(plan.close([])).resolves.toMatchObject({ result: { opened: 1 } });
+      await expect(plan.close([{ name: quiet, error: new Error('commit failed') }])).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    });
+
     it('counts quiet from when play got under way when the scores never changed, and from a later notification when there was one', async () => {
       const nfl = league();
       const neverChanged = liveEvent(nfl.id, { games: [{ status: MatchStatus.SCHEDULED, kickoff: timedKickoff(at(-minutes(20))), playStartedAt: null, playedAsField: false }] });

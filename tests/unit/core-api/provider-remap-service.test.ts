@@ -7,7 +7,8 @@ import { AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, Pr
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
-import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { ProviderRemapService, type ProviderRemapResult } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { inParts } from '../../support/fetch-then-write';
 import { ServerBusyError } from '../../../packages/core-api/src/core/unit-of-work';
 
 /** A mapping to a provider league of this code and id, under the Provider row and feed id named. */
@@ -47,9 +48,11 @@ interface HarnessData {
   selected?: string | null;
   /** The league's sync rows, when its syncs read different provider leagues; else every kind reads `selected`. */
   syncProviders?: SportLeagueSyncKindProvider[];
+  /** A provider Season whose games the new provider fails to send, as a feed that is down. */
+  failingSeason?: string;
 }
 
-function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents = [], players = { providerSeasonIdAtTarget: null, players: [], externalIdsMappedAtTarget: [] }, rosterBySeason = {}, confirmed = [], kickoffOverrides = [], selected = CURRENT.id, syncProviders }: HarnessData) {
+function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents = [], players = { providerSeasonIdAtTarget: null, players: [], externalIdsMappedAtTarget: [] }, rosterBySeason = {}, confirmed = [], kickoffOverrides = [], selected = CURRENT.id, syncProviders, failingSeason }: HarnessData) {
   const raised: unknown[] = [];
   const resolved: unknown[] = [];
   const written: RemapGameMappingWrite[] = [];
@@ -65,18 +68,24 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       findMapping: (_league, id) => Promise.resolve(mappings.get(id) ?? null),
       findMappingOfProviderLeague: (_league, providerLeagueId) => Promise.resolve([...mappings.values()].find((mapping) => mapping.providerLeagueId === providerLeagueId) ?? null),
       findMissingDataMappings: () => Promise.resolve(missing),
-      findGamesToRemap: () => Promise.resolve(seasons),
-      findEventsUnmappedAt: () => Promise.resolve(unmappedEvents),
+      // The league's Seasons: each one a row of the test names, in id order.
+      findSeasonIds: () => Promise.resolve([...new Set([...seasons, ...unmappedEvents, ...confirmed, ...kickoffOverrides].map((row) => row.sportLeagueSeasonId))].sort()),
+      findGamesToRemap: (_from, _to, seasonIds) => Promise.resolve(seasons.filter((season) => seasonIds.includes(season.sportLeagueSeasonId))),
+      findEventsUnmappedAt: (_from, _to, seasonIds) => Promise.resolve(unmappedEvents.filter((event) => seasonIds.includes(event.sportLeagueSeasonId))),
       writeGameMappings: (_to, write) => { written.push(write); return Promise.resolve(); },
       findPlayersToRemap: () => Promise.resolve(players),
-      findConfirmedSlotGamesToRemap: () => Promise.resolve(confirmed),
+      findConfirmedSlotGamesToRemap: (_from, _to, seasonIds) => Promise.resolve(confirmed.filter((game) => seasonIds.includes(game.sportLeagueSeasonId))),
       writeConfirmedSlotGames: (_to, rows) => { confirmedWritten.push(...rows); return Promise.resolve(); },
       writePlayerMappings: (_to, rows) => { playersWritten.push(...rows); return Promise.resolve(); },
-      findKickoffOverridesAt: () => Promise.resolve(kickoffOverrides),
+      findKickoffOverridesAt: (_to, seasonIds) => Promise.resolve(kickoffOverrides.filter((override) => seasonIds.includes(override.sportLeagueSeasonId))),
     },
     sportLeagues: { findById: () => Promise.resolve({ id: 'nfl', syncProviders: syncProviders ?? syncedBy(selected === null ? null : mappings.get(selected) ?? { id: selected }) } as SportLeague) },
     schedule: {
-      listSeasonGamesAt: (_league, _mapping, providerSeasonId) => { feedReads.push(providerSeasonId); return Promise.resolve(feedBySeason[providerSeasonId] ?? []); },
+      listSeasonGamesAt: (_league, _mapping, providerSeasonId) => {
+        feedReads.push(providerSeasonId);
+        if (providerSeasonId === failingSeason) return Promise.reject(new Error(`The new provider did not answer for Season ${providerSeasonId}`));
+        return Promise.resolve(feedBySeason[providerSeasonId] ?? []);
+      },
       listSeasonRosterAt: (_league, _mapping, providerSeasonId) => Promise.resolve(rosterBySeason[providerSeasonId] ?? []),
     },
     findings: {
@@ -104,11 +113,20 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
   return { service, raised, resolved, written, feedReads, playersWritten, confirmedWritten, identityWrites, mapsMade, locks };
 }
 
-/** A re-map job as the runner runs it: the fetch, then the write it answers. */
-async function runRemap(service: ProviderRemapService, payload: Parameters<ProviderRemapService['fetch']>[0]) {
-  const write = await service.fetch(payload);
-  return write();
+/** A re-map job as the runner runs it: its plan, each part's fetch then write, then its close. */
+async function runRemap(service: ProviderRemapService, payload: Parameters<ProviderRemapService['parts']>[0]): Promise<ProviderRemapResult> {
+  return await inParts(service.parts(payload)) as ProviderRemapResult;
 }
+
+/** The plan's part of that name, run as the runner runs it: its fetch, then the write it answers. */
+async function partOf(service: ProviderRemapService, payload: Parameters<ProviderRemapService['parts']>[0], name: string) {
+  const plan = await service.parts(payload);
+  const part = plan.parts.find((each) => each.name === name);
+  if (part === undefined) throw new Error(`No part ${name} in ${plan.parts.map((each) => each.name).join(', ')}`);
+  return { plan, write: part.fetch === undefined ? part.write : await part.fetch() };
+}
+
+const TO_NEXT = { sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id };
 
 function game(id: string, eventId: string, scheduledDate: string, teams: readonly [string, string] | null, eventExternalIdAtTarget: string | null = null) {
   return { sportEventRoundMatchGameId: id, sportEventId: eventId, currentExternalId: `old-${id}`, scheduledDate: new Date(scheduledDate), teamExternalIds: teams, eventExternalIdAtTarget };
@@ -154,7 +172,7 @@ describe('ProviderRemapService.remapJob', () => {
   });
 });
 
-describe('ProviderRemapService.run', () => {
+describe('ProviderRemapService.parts', () => {
   it('onto a provider naming our keys matches nothing and reads no feed: it writes the identity rows at the new mapping through the identity action, raises nothing, resolves what an earlier run raised and answers the rows added (#3288)', async () => {
     const { service, raised, resolved, written, feedReads, identityWrites } = harness({
       // What a feed match would have raised, were it run.
@@ -186,26 +204,33 @@ describe('ProviderRemapService.run', () => {
     expect(feedReads).toEqual(['S2026']);
   });
 
-  it('reads the new provider in the fetch alone, and its write locks the events, then the players, the fetch saw before it reads them again', async () => {
-    const seasons = [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: 'S2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }];
-    const players = { providerSeasonIdAtTarget: 'S2026', players: [{ participantId: 'p1', name: 'P', currentExternalId: '1', teamExternalIdAtTarget: 'n-kc', inOpenContest: false }], externalIdsMappedAtTarget: [] };
+  it('plans without reading the new provider, then a part per Season reads that Season\'s games in its fetch and locks only its own events in its write, and the roster\'s part locks the players, each in its own write (#3005)', async () => {
+    const seasons = [
+      { sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: 'S2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] },
+      { sportLeagueSeasonId: 'season-2027', providerSeasonIdAtTarget: 'S2027', games: [game('g2', 'week-27', '2027-09-12T17:00:00Z', ['n-kc', 'n-buf'])] },
+    ];
+    const players = { providerSeasonIdAtTarget: 'S2027', players: [{ participantId: 'p1', name: 'P', currentExternalId: '1', teamExternalIdAtTarget: 'n-kc', inOpenContest: false }], externalIdsMappedAtTarget: [] };
     const { service, feedReads, locks } = harness({ seasons, players, feedBySeason: { S2026: [theirs('n1', 'nw1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] } });
 
-    const write = await service.fetch({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
+    const plan = await service.parts(TO_NEXT);
+    expect(plan.parts.map((part) => part.name)).toEqual(['mappings', 'season:season-2026', 'season:season-2027', 'roster']);
+    expect([feedReads, locks]).toEqual([[], []]);
+
+    const { write } = await partOf(service, TO_NEXT, 'season:season-2026');
     expect(feedReads).toEqual(['S2026']);
     expect(locks).toEqual([]);
-    const result = await write();
+    await write();
+    expect(locks).toEqual([{ kind: AdminOverrideLockScope.SPORT_EVENT, ids: ['week-1'] }]);
 
-    expect(feedReads).toEqual(['S2026']);
+    await (await partOf(service, TO_NEXT, 'roster')).write();
     expect(locks).toEqual([{ kind: AdminOverrideLockScope.SPORT_EVENT, ids: ['week-1'] }, { kind: AdminOverrideLockScope.PARTICIPANT, ids: ['p1'] }]);
-    expect(result.result.gamesMapped).toBe(1);
   });
 
-  it('writes nothing and asks for a retry when a Game of an event the fetch did not see is there by the write, since its lock was not taken', async () => {
+  it('fails a Season\'s part with a retry, writing nothing, when a Game of an event the plan did not see is there by its write, since its lock was not taken', async () => {
     const seasons = [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: 'S2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }];
     const { service, written, raised } = harness({ seasons, feedBySeason: { S2026: [theirs('n1', 'nw1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] } });
 
-    const write = await service.fetch({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
+    const { write } = await partOf(service, TO_NEXT, 'season:season-2026');
     seasons[0]?.games.push(game('g2', 'week-2', '2026-09-20T17:00:00Z', ['n-kc', 'n-buf']));
 
     await expect(write()).rejects.toBeInstanceOf(ServerBusyError);
@@ -213,15 +238,40 @@ describe('ProviderRemapService.run', () => {
     expect(raised).toEqual([]);
   });
 
-  it('writes nothing and asks for a retry when the write meets a player the fetch did not see', async () => {
+  it('fails the roster\'s part with a retry, writing nothing, when its write meets a player the plan did not see', async () => {
     const players = { providerSeasonIdAtTarget: 'S2026', players: [{ participantId: 'p1', name: 'P', currentExternalId: '1', teamExternalIdAtTarget: 'n-kc', inOpenContest: false }], externalIdsMappedAtTarget: [] };
     const { service, playersWritten } = harness({ players });
 
-    const write = await service.fetch({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
+    const { write } = await partOf(service, TO_NEXT, 'roster');
     players.players.push({ participantId: 'p2', name: 'Q', currentExternalId: '2', teamExternalIdAtTarget: 'n-kc', inOpenContest: false });
 
     await expect(write()).rejects.toBeInstanceOf(ServerBusyError);
     expect(playersWritten).toEqual([]);
+  });
+
+  it('still runs the other parts when a Season\'s part fails, and its close resolves nothing and counts only the parts that ran; a retry maps the rest and then resolves (#3005)', async () => {
+    const seasons = [
+      { sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: 'S2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] },
+      { sportLeagueSeasonId: 'season-2027', providerSeasonIdAtTarget: 'S2027', games: [game('g2', 'week-27', '2027-09-12T17:00:00Z', ['n-kc', 'n-buf'])] },
+    ];
+    const feedBySeason = { S2026: [theirs('n1', 'nw1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])], S2027: [theirs('n2', 'nw27', '2027-09-12T17:00:00Z', ['n-kc', 'n-buf'])] };
+    const down = harness({ seasons, feedBySeason, failingSeason: 'S2026' });
+
+    const plan = await down.service.parts(TO_NEXT);
+    for (const part of plan.parts) await (part.fetch === undefined ? part.write() : (await part.fetch().catch(() => null))?.());
+    const closed = await plan.close([{ name: 'season:season-2026', error: new Error('The new provider did not answer') }]) as ProviderRemapResult;
+
+    expect(down.written).toEqual([{ games: [{ sportEventRoundMatchGameId: 'g2', externalId: 'n2' }], events: [{ sportEventId: 'week-27', externalId: 'nw27' }] }]);
+    expect(down.resolved).toEqual([]);
+    expect([closed.changedCount, closed.result.gamesMapped]).toEqual([1, 1]);
+    await expect(runRemap(down.service, TO_NEXT)).rejects.toThrow('The new provider did not answer for Season S2026');
+
+    // The retry: Season 2027's Game is mapped now, so only Season 2026's is left to map.
+    const retry = harness({ seasons: seasons.slice(0, 1), feedBySeason });
+    const done = await runRemap(retry.service, TO_NEXT);
+    expect(retry.written).toEqual([{ games: [{ sportEventRoundMatchGameId: 'g1', externalId: 'n1' }], events: [{ sportEventId: 'week-1', externalId: 'nw1' }] }]);
+    expect(done.changedCount).toBe(1);
+    expect(retry.resolved).toHaveLength(3);
   });
 
   it('raises an ERROR naming the current provider\'s value for each data mapping the new provider league lacks, and resolves the rest', async () => {
@@ -273,7 +323,7 @@ describe('ProviderRemapService.run', () => {
   });
 
   it('compares each standing kickoff override on a Game the new provider has an id for with its kickoff there, reading each Season once, and leaves out one with no game or Season there (#3288)', async () => {
-    const kickoff = (adminOverrideId: string, at: string, externalIdAtTarget: string | null, providerSeasonIdAtTarget: string | null = '2026') => ({ adminOverrideId, sportEventId: 'week-1', kickoff: { at: new Date(at), precision: StartPrecision.DATE_TIME }, externalIdAtTarget, providerSeasonIdAtTarget });
+    const kickoff = (adminOverrideId: string, at: string, externalIdAtTarget: string | null, providerSeasonIdAtTarget: string | null = '2026') => ({ adminOverrideId, sportEventId: 'week-1', sportLeagueSeasonId: 'season-2026', kickoff: { at: new Date(at), precision: StartPrecision.DATE_TIME }, externalIdAtTarget, providerSeasonIdAtTarget });
     const { service, feedReads } = harness({
       seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: '2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }],
       feedBySeason: { 2026: [theirs('n100', 'slate-2026', '2026-09-13T17:00:00Z', ['n-buf', 'n-kc']), theirs('n300', 'slate-2026', '2026-09-27T20:00:00Z', ['n-lv', 'n-kc'])] },
@@ -296,8 +346,8 @@ describe('ProviderRemapService.run', () => {
     const { service } = harness({
       feedBySeason: { 2026: [theirs('n100', 'slate-2026', '2026-09-13T00:00:00Z', ['n-buf', 'n-kc'])] },
       kickoffOverrides: [
-        { adminOverrideId: 'day-only', sportEventId: 'week-1', kickoff: { at: new Date('2026-09-13T00:00:00Z'), precision: StartPrecision.DATE }, externalIdAtTarget: 'n100', providerSeasonIdAtTarget: '2026' },
-        { adminOverrideId: 'no-kickoff', sportEventId: 'week-1', kickoff: null, externalIdAtTarget: 'n100', providerSeasonIdAtTarget: '2026' },
+        { adminOverrideId: 'day-only', sportEventId: 'week-1', sportLeagueSeasonId: 'season-2026', kickoff: { at: new Date('2026-09-13T00:00:00Z'), precision: StartPrecision.DATE }, externalIdAtTarget: 'n100', providerSeasonIdAtTarget: '2026' },
+        { adminOverrideId: 'no-kickoff', sportEventId: 'week-1', sportLeagueSeasonId: 'season-2026', kickoff: null, externalIdAtTarget: 'n100', providerSeasonIdAtTarget: '2026' },
       ],
     });
 
@@ -321,7 +371,7 @@ describe('ProviderRemapService.run', () => {
         theirs('n100', 'slate-2026', '2026-09-13T17:00:00Z', ['n-buf', 'n-kc']),
         theirs('n200', 'slate-2026', '2026-09-20T17:00:00Z', ['n-den', 'n-kc']),
       ] },
-      unmappedEvents: [{ sportEventId: 'golf-open', name: 'The Open', weekName: null, currentExternalId: 'old-open' }],
+      unmappedEvents: [{ sportEventId: 'golf-open', sportLeagueSeasonId: 'season-2026', name: 'The Open', weekName: null, currentExternalId: 'old-open' }],
     });
 
     const result = await runRemap(service, { sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
@@ -405,7 +455,7 @@ describe('ProviderRemapService.run', () => {
   it('copies each Game\'s id unchanged onto another provider league of the same provider, whose ids are the same, and re-maps no event or player and reads no feed', async () => {
     const { service, raised, written, playersWritten, feedReads } = harness({
       seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: '2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }],
-      unmappedEvents: [{ sportEventId: 'week-1', name: 'Week 1', weekName: null, currentExternalId: 'slate' }],
+      unmappedEvents: [{ sportEventId: 'week-1', sportLeagueSeasonId: 'season-2026', name: 'Week 1', weekName: null, currentExternalId: 'slate' }],
       players: { providerSeasonIdAtTarget: '2026', players: [{ participantId: 'p', name: 'P', currentExternalId: '1', teamExternalIdAtTarget: 'n-kc', inOpenContest: true }], externalIdsMappedAtTarget: [] },
     });
 
@@ -419,8 +469,8 @@ describe('ProviderRemapService.run', () => {
   it('confirms each slot game a root admin confirmed for the new provider league as the same game there, and raises an ERROR naming the slot for one whose Game is not matched', async () => {
     const { service, raised, confirmedWritten } = harness({
       confirmed: [
-        { seasonSlotId: 'rose-bowl', currentExternalId: 'old-501', externalIdAtTarget: 'n-501' },
-        { seasonSlotId: 'sugar-bowl', currentExternalId: 'old-502', externalIdAtTarget: null },
+        { seasonSlotId: 'rose-bowl', sportLeagueSeasonId: 'season-2026', currentExternalId: 'old-501', externalIdAtTarget: 'n-501' },
+        { seasonSlotId: 'sugar-bowl', sportLeagueSeasonId: 'season-2026', currentExternalId: 'old-502', externalIdAtTarget: null },
       ],
     });
 

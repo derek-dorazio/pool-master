@@ -172,23 +172,28 @@ export class ProviderFindingsCheck {
     if (leagues.length === 0) return { parts: [], close: () => Promise.resolve(DISCARD_BACKGROUND_JOB) };
     // A group holds at least one league, and every league in it names the same provider row.
     const checks = [...groupBy(leagues, (league) => league.providerRowId)].flatMap(([, providerLeagues]) => this.checksOf(providerRowOf(itemAt(providerLeagues, 0, 'league of the provider')), providerLeagues, config, now));
-    const counts: CheckCounts = { opened: 0, resolved: 0 };
+    // Each part's counts, kept by its name: the close adds up only the parts that committed.
+    const committed = new Map<string, CheckCounts>();
     return {
-      parts: checks.map(({ action, provider, message, check }) => ({
-        name: `${action}:${provider.id}`,
-        write: async () => {
-          let done: CheckCounts;
-          try {
-            done = await check();
-          } catch (error) {
-            // No retry: the next tick's check runs it again.
-            throw new PermanentBackgroundJobError(message, { cause: error });
-          }
-          counts.opened += done.opened;
-          counts.resolved += done.resolved;
-        },
-      })),
-      close: () => {
+      parts: checks.map(({ action, provider, message, check }) => {
+        const name = `${action}:${provider.id}`;
+        return {
+          name,
+          write: async () => {
+            let done: CheckCounts;
+            try {
+              done = await check();
+            } catch (error) {
+              // No retry: the next tick's check runs it again.
+              throw new PermanentBackgroundJobError(message, { cause: error });
+            }
+            committed.set(name, done);
+          },
+        };
+      }),
+      close: (failed) => {
+        const failedNames = new Set(failed.map((part) => part.name));
+        const counts = [...committed].reduce<CheckCounts>((sum, [name, done]) => (failedNames.has(name) ? sum : { opened: sum.opened + done.opened, resolved: sum.resolved + done.resolved }), { opened: 0, resolved: 0 });
         const changedCount = counts.opened + counts.resolved;
         if (changedCount === 0) return Promise.resolve(DISCARD_BACKGROUND_JOB);
         return Promise.resolve({ changedCount, result: { providerCode: payload.providerCode, opened: counts.opened, resolved: counts.resolved } });
