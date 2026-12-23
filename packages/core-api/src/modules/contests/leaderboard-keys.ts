@@ -3,12 +3,15 @@
  * versions, in one statement however many boards (`ContestRepository.findLeaderboardInputVersions`).
  *
  * - **Structural** (a prior board is wrong): the contest's own row, its entries (how many, and the
- *   latest change to one or to a week it submitted), and the set of events its slots are played in.
- *   A change to the set is structural, so a sum of versions over another set is never compared.
+ *   latest change to one or to a week it submitted), the set of events its slots are played in, and
+ *   the sum of their schedule versions: a kickoff, start or lock that moved can move when the board
+ *   reveals picks, which its `validUntil` was worked out from. A change to the set is structural,
+ *   so a sum of versions over another set is never compared.
  * - **Results** (a prior board is only late): the sum of those events' results versions, and the
  *   latest standing settlement froze for the contest.
  *
- * What time alone reveals is not here: each board says when it changes (`validUntil`).
+ * What time alone reveals is not here: each board says when it changes (`validUntil`), and a
+ * write that moves that moment moves the schedule versions.
  */
 import type { ContestLeaderboardInputVersions, ContestRepository } from '@poolmaster/shared/db';
 import { createHash } from 'node:crypto';
@@ -35,6 +38,7 @@ export function keyOf(row: ContestLeaderboardInputVersions): LeaderboardKey {
     timeOf(row.latestEntryUpdatedAt),
     timeOf(row.latestEntrySlotUpdatedAt),
     createHash('sha256').update(eventIds.join(',')).digest('base64url'),
+    row.events.reduce((total, event) => total + event.scheduleVersion, 0),
   ]);
   const results = JSON.stringify([
     row.events.reduce((total, event) => total + event.resultsVersion, 0),

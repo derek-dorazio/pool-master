@@ -254,6 +254,24 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.markScheduleChanged', () => {
+      it('[leaves-others] moves each named event\'s schedule version up by one, once for an id named twice, leaving its results version, an event not named and an unknown id alone', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const first = await w.event(league, { startsAt: at(5) });
+        const second = await w.event(league, { startsAt: at(12) });
+        const untouched = await w.event(league, { startsAt: at(19) });
+        const before = await Promise.all([first, second, untouched].map((id) => w.scheduleVersionOf(id)));
+        const results = await w.resultsVersionOf(first);
+
+        await w.events.markScheduleChanged([first, second, first, randomUUID()]);
+        await w.events.markScheduleChanged([]);
+
+        expect(await Promise.all([first, second, untouched].map((id) => w.scheduleVersionOf(id)))).toEqual([before[0] + 1, before[1] + 1, before[2]]);
+        expect(await w.resultsVersionOf(first)).toBe(results);
+      });
+    });
+
     describe('SportEventRepository.findByProviderRefs', () => {
       it('answers the league\'s events the provider knows by the ids named, not another league\'s event with the same id', async () => {
         const w = world();

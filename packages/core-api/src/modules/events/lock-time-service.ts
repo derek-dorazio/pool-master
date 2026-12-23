@@ -13,7 +13,7 @@
  * Every writer of an event's locks takes the event's row lock before it reads them (#3080): the
  * refresh and a root admin's lock write take turns, so neither writes over what the other set.
  */
-import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, ScopeLocks, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, ScopeLocks, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   adminLockLatest,
   adminLockOptions,
@@ -70,6 +70,8 @@ export interface AdminLockActor {
 
 export interface LockTimeServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
+  /** A moved lock can move when a board reveals picks (#3114): a new schedule version of its event. */
+  schedule: Pick<SportEventRepository, 'markScheduleChanged'>;
   /** The events' row locks every lock writer takes before its read (#3080). */
   locks: Pick<ScopeLocks, 'lock' | 'lockEach'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
@@ -209,6 +211,7 @@ export class LockTimeService {
     const games = moved.flatMap(({ writes }) => writes.games);
     await this.deps.seasons.writeLocks({ slots, games, now, jobs: followUps.jobs });
     followUps.queued();
+    await this.deps.schedule.markScheduleChanged(moved.map(({ event }) => event.sportEventId));
     for (const { event: { sportEventId }, writes } of moved) {
       this.deps.logger?.info({ sportEventId, slots: writes.slots.length, games: writes.games.length }, 'Worked out an event\'s lock times');
     }

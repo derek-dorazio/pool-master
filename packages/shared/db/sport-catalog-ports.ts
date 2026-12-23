@@ -602,6 +602,12 @@ export interface SportEventRepository {
    */
   findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]>;
   /**
+   * A new version of each event's schedule (#3114, `SportEvent.scheduleVersion`, one more each):
+   * a write moved, or may have moved, when one of its picks is revealed. In the writer's unit of
+   * work. An id with no event moves nothing.
+   */
+  markScheduleChanged(ids: readonly string[]): Promise<void>;
+  /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
    * that covers no slot. One read.

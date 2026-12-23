@@ -612,6 +612,7 @@ export function integrationEventDerivations(
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
+    schedule: integrationAdapters(prisma).sportEvents,
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });

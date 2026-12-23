@@ -252,6 +252,7 @@ export class InMemorySportEvents {
   autoReleaseChecks = new Map<string, AutoReleaseCheck>();
   /** Each event's `resultsVersion` (#3113), where a results step moved it. */
   resultsVersions = new Map<string, number>();
+  scheduleVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -936,6 +937,9 @@ export class InMemorySportEvents {
       markResultsChanged: async (ids, jobs) => {
         for (const id of ids) if (this.events.some((event) => event.id === id)) this.resultsVersions.set(id, (this.resultsVersions.get(id) ?? 0) + 1);
         this.backgroundJobs.push(...jobs);
+      },
+      markScheduleChanged: async (ids) => {
+        for (const id of new Set(ids)) if (this.events.some((event) => event.id === id)) this.scheduleVersions.set(id, (this.scheduleVersions.get(id) ?? 0) + 1);
       },
       findResultsVersions: async (ids) => this.events.filter((event) => ids.includes(event.id))
         .map((event) => ({ sportEventId: event.id, resultsVersion: this.resultsVersions.get(event.id) ?? 0 })),

@@ -820,6 +820,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map((row) => ({ sportEventId: row.id, resultsVersion: row.resultsVersion }));
   }
 
+  async markScheduleChanged(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    // In the writer's unit of work, as the results version is (#3113, #3114).
+    await this.prisma.sportEvent.updateMany({ where: { id: { in: [...new Set(ids)] } }, data: { scheduleVersion: { increment: 1 } } });
+  }
+
   async markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (ids.length === 0 && jobs.length === 0) return;
     // Always called in the writer's unit of work (the derivations' results step), so both writes are its.

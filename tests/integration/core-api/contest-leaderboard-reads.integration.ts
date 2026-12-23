@@ -35,6 +35,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
 import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
@@ -576,6 +577,86 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    /** A live major and the next, starting `startsInMinutes` from now, with one entry picking in both. */
+    async function liveAndNext(startsInMinutes: number) {
+      const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+      const next = await createEvent('Next', -startsInMinutes / (24 * 60), SportEventStatus.SCHEDULED);
+      const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
+      const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
+      await addEntry('Entry 1', [
+        { eventId: live.event.id, fieldRowIds: [pickOf(live, 0), pickOf(live, 1)] },
+        { eventId: next.event.id, fieldRowIds: [pickOf(next, 0), pickOf(next, 1)] },
+      ]);
+      return { live, next, contest, viewerHeaders };
+    }
+
+    /** The next major's start moved to `startsInMinutes` from now, as the events sync writes a moved start: the slot's dates, then their derivation. */
+    async function moveStart(sportEventId: string, startsInMinutes: number) {
+      const startsAt = new Date(Date.now() + startsInMinutes * 60 * 1000);
+      const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { startsAt, endsAt: new Date(startsAt.getTime() + 3 * DAY) } });
+      await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { startDate: startsAt } });
+      await integrationEventDerivations().afterWrite([sportEventId], [EventWrite.SLOTS_RESCHEDULED]);
+    }
+
+    /** The poll after only the clock moved two minutes on. */
+    async function pollTwoMinutesOn(contestId: string, headers: Record<string, string>) {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+      try {
+        jest.setSystemTime(Date.now() + 2 * 60 * 1000);
+        return await poll(contestId, headers);
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+
+    it('waits for a new board once the next major\'s start moves earlier than the kept board\'s reveal moment, and shows its picks when that start passes, never a 304 for the board kept before the move', async () => {
+      const { next, contest, viewerHeaders } = await liveAndNext(2 * 24 * 60);
+      const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
+
+      await moveStart(next.event.id, 1);
+      const after = await pollTwoMinutesOn(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+
+      expect(after.statusCode).toBe(200);
+      expect(after.headers.etag).not.toBe(etag);
+      expect(after.json<{ sportEventId: string }>().sportEventId).toBe(next.event.id);
+    });
+
+    it('keeps hiding the next major\'s picks once its start moves later, the new board good until the new start, answering 304 for it past the old one', async () => {
+      const { live, next, contest, viewerHeaders } = await liveAndNext(1);
+      const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
+
+      await moveStart(next.event.id, 2 * 24 * 60);
+      const moved = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      const movedEtag = String(moved.headers.etag);
+      const later = await pollTwoMinutesOn(contest.id, { ...viewerHeaders, 'if-none-match': movedEtag });
+
+      expect(moved.statusCode).toBe(200);
+      expect(movedEtag).not.toBe(etag);
+      expect(moved.json<{ sportEventId: string }>().sportEventId).toBe(live.event.id);
+      expect([later.statusCode, later.headers.etag]).toEqual([304, movedEtag]);
+    });
+
+    it('waits for a new board once a root admin sets a covered slot\'s lock, reading the entries again rather than answering the board kept before it', async () => {
+      const { next, contest, viewerHeaders } = await liveAndNext(2 * 24 * 60);
+      const admin = await createTestUser({ displayName: 'Lock Admin', isRootAdmin: true });
+      const etag = String((await poll(contest.id, viewerHeaders)).headers.etag);
+      const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: next.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+
+      const set = await getApp().inject({
+        method: 'PUT',
+        url: `/api/v1/events/${next.event.id}/slots/${sportLeagueSeasonCompetitionSlotId}/lock`,
+        headers: admin.headers,
+        payload: { locksAt: new Date(Date.now() + DAY).toISOString() },
+      });
+      const { result: after, statements } = await recordStatements(() => poll(contest.id, { ...viewerHeaders, 'if-none-match': etag }));
+
+      expect(set.statusCode).toBe(200);
+      expect(after.statusCode).toBe(200);
+      expect(after.headers.etag).not.toBe(etag);
+      expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).not.toEqual([]);
     });
 
     it('refuses a reader outside the league even with the board\'s tag, never answering 304', async () => {

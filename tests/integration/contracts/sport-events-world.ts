@@ -113,6 +113,7 @@ export interface SportEventsWorld {
   pick(sportEventParticipantId: string): Promise<void>;
   /** The event's results version as stored (#3113). */
   resultsVersionOf(sportEventId: string): Promise<number>;
+  scheduleVersionOf(sportEventId: string): Promise<number>;
 }
 
 const sportLeagueIds: string[] = [];
@@ -195,6 +196,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     },
     mapEvent: (sportEventId, externalId) => mapEventToProvider(prisma, sportEventId, { providerCode: SOURCE, externalId }),
     resultsVersionOf: async (sportEventId) => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { resultsVersion: true } })).resultsVersion,
+    scheduleVersionOf: async (sportEventId) => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { scheduleVersion: true } })).scheduleVersion,
     pick: async (sportEventParticipantId) => {
       const { sportEventId } = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: sportEventParticipantId }, select: { sportEventId: true } });
       const { leagueId, commissionerId } = await seedLeague('Events Contract');
@@ -279,6 +281,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       event?.providerMappings.push(providerMappingOf({ providerCode: SOURCE, externalId }));
     },
     resultsVersionOf: (sportEventId) => Promise.resolve(store.resultsVersions.get(sportEventId) ?? 0),
+    scheduleVersionOf: (sportEventId) => Promise.resolve(store.scheduleVersions.get(sportEventId) ?? 0),
     pick: async (sportEventParticipantId) => {
       store.picksByEntry.set(sportEventParticipantId, (store.picksByEntry.get(sportEventParticipantId) ?? 0) + 1);
     },

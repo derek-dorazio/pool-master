@@ -18,7 +18,9 @@
  * 4. the Season competitions the moved slots are in, and, after a result, those whose FINAL an
  *    event plays (the champion follows a corrected final), each once, with its phase
  *    (`SeasonCompetitionStatusService`);
- * 5. the results step (#3113): a new version of the results of every event a result write
+ * 5. the schedule versions of the events a schedule write reached (#3114, `SportEvent.scheduleVersion`),
+ *    which a board's key reads as structural; then
+ * 6. the results step (#3113): a new version of the results of every event a result write
  *    reached (`SportEvent.resultsVersion`), written with the jobs of the result changes the
  *    writers report (`ResultChange`), which only this step raises. An event a writer reports
  *    only a result change for (a field row's ranking, a pick voided) runs this step alone.
@@ -114,6 +116,20 @@ function movesChampion(wrote: readonly DerivedWrite[]): boolean {
 /** The writes that change a result a board reads (#3113): an event reporting one gets a new results version. */
 const RESULT_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([EventWrite.GAME_DECIDED, EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CANCELLED]);
 
+/**
+ * The writes that can move when a board reveals picks (#3114): a kickoff, a slot's dates or window,
+ * a Game postponed, moved or cancelled, a new event. An event reporting one gets a new schedule
+ * version, which a board's key reads as structural, so a board worked out before is never served.
+ */
+const SCHEDULE_WRITES: ReadonlySet<DerivedWrite> = new Set<DerivedWrite>([
+  EventWrite.GAMES_CHANGED,
+  EventWrite.SLOTS_RESCHEDULED,
+  EventWrite.GAMES_POSTPONED_OR_MOVED,
+  EventWrite.SLOT_WINDOW_SET,
+  EventWrite.EVENT_CREATED,
+  EventWrite.GAMES_CANCELLED,
+]);
+
 /** The events a result change reaches. */
 function eventsOfResult(change: ResultChange): readonly string[] {
   return 'sportEventId' in change ? [change.sportEventId] : change.contestScoredSportEventIds;
@@ -139,6 +155,8 @@ export interface EventDerivationsDeps {
   competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvents'>;
   /** The results step (#3113). */
   results: Pick<EventResults, 'record'>;
+  /** The schedule versions of the events a schedule write reached (#3114). */
+  schedule: Pick<SportEventRepository, 'markScheduleChanged'>;
   /**
    * The writer's unit of work, joined. Built with the job limits: a route always has its unit open
    * when it derives, so this unit only opens for a job, and the feed's batch it holds with its
@@ -256,6 +274,8 @@ export class EventDerivations {
       // the lock and tiebreaker steps take none again for the events its results reach.
       const callerHolds = [...lockedByCaller, ...resultEventIds];
       const { tiebreakerEventIds, ...derived } = sportEventIds.length === 0 ? { ...NOTHING_DERIVED, tiebreakerEventIds: [] } : await this.deriveStatuses(sportEventIds, wroteBy, held, setByAdmin, callerHolds);
+      // A kickoff, start, postponement or cancellation can move a pick reveal: a new schedule version (#3114).
+      await this.deps.schedule.markScheduleChanged(sportEventIds.filter((sportEventId) => (wroteBy.get(sportEventId) ?? []).some((kind) => SCHEDULE_WRITES.has(kind))));
       // A tiebreaker the step changed is a new version of its event's results, recorded with the write's own, once (#3113).
       const tiebreakerResults = tiebreakerEventIds.filter((sportEventId) => !resultEventIds.includes(sportEventId));
       const recorded = [...resultEventIds, ...tiebreakerResults];

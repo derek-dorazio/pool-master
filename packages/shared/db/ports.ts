@@ -915,8 +915,11 @@ export interface ContestLeaderboardInputVersions {
   latestEntrySlotUpdatedAt: Date | null;
   /** The latest `updatedAt` of the standings settlement froze, by slot or for the contest; null while none. */
   latestStandingUpdatedAt: Date | null;
-  /** The events its covered slots are played in, each with its results version. */
-  events: { sportEventId: string; resultsVersion: number }[];
+  /**
+   * The events its covered slots are played in, each with its results version and its schedule
+   * version (#3114: a kickoff, start or lock that moved, which can move when picks are revealed).
+   */
+  events: { sportEventId: string; resultsVersion: number; scheduleVersion: number }[];
 }
 
 export interface ContestRepository {

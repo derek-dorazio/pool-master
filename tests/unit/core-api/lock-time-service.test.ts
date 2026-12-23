@@ -54,6 +54,9 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
       findEventLocks: async (sportEventIds) => { steps.push('read'); return event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId })); },
       writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
     },
+    schedule: {
+      markScheduleChanged: async (sportEventIds) => { if (sportEventIds.length > 0) steps.push(`schedule ${sportEventIds.join(',')}`); },
+    },
     domainEvents: { collectAll: async (domainEvents) => { said.push(...domainEvents); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
     toldOfLockMove: { lockMovedReach: async (moved) => { told.push(moved); return TOLD; } },
     logger: { info: (fields: object) => { logged.push(fields); } },
@@ -267,7 +270,7 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
 
     await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'), ACTOR)).resolves.toEqual({ toldOfMove: TOLD });
 
-    expect(steps).toEqual(['lock SPORT_EVENT', 'read', 'write']);
+    expect(steps).toEqual(['lock SPORT_EVENT', 'read', 'write', 'schedule event-week-5']);
     expect(written).toEqual([{ slots: [{ seasonSlotId: 'week-5', ...admin('2027-10-07T00:10:00Z') }], games: [], now: BEFORE_ALL, jobs: [MOVED_JOB] }]);
     const moved = {
       type: DomainEventType.CONTEST_LOCKS_MOVED,

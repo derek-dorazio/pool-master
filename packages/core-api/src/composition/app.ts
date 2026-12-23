@@ -439,6 +439,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     results: eventResults,
+    schedule: adapters.sportEvents,
     scopeLocks: adapters.scopeLocks,
     unitOfWork: jobUnitOfWork,
   });

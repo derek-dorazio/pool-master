@@ -511,7 +511,7 @@ export class InMemoryContestWorld {
           // The world keeps entry slots on their entries.
           latestEntrySlotUpdatedAt: null,
           latestStandingUpdatedAt: new Date((this.leaderboardKeyReads += 1)),
-          events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0 })),
+          events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0 })),
         }];
       }),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),

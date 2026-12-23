@@ -111,6 +111,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     slotStatuses,
     competitions,
     results: { record: async () => 0 },
+    schedule: { markScheduleChanged: async () => undefined },
     scopeLocks: { lockEach: async () => undefined },
     unitOfWork: passThroughUnitOfWork,
   });
