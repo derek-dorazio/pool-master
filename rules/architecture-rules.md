@@ -966,6 +966,17 @@ when it answers and roll back together when it throws, so no failure leaves half
   (`core/outbound.ts`), the one way out: inside a unit of work it throws
   `OutboundCallInUnitOfWorkError` (`OUTBOUND_CALL_IN_UNIT_OF_WORK`) before the call starts. There is
   no way to allow one: a call that meets it is split out of its unit.
+- **A job that reads a provider fetches, then writes.** Its handler is a `FetchThenWrite`
+  (`background-job-runner.ts`): the runner runs `fetch` with no unit of work open, then the write
+  it answers in the job's one unit of work with the job's outcome. The two refusals above hold the
+  split: a write in the fetch throws, and a call out in the write throws. The fetch records only
+  its own progress others must see at once (its sync run started, or failed when the provider
+  fails), each in a named unit of work of its own through the `UnitOfWork` port; a write that
+  fails marks the run FAILED with `keepWhateverTheOutcome`, after the rollback. A job of several
+  parts (a league's Seasons, a remap's steps) fetches and writes each part in its own unit of
+  work, renewing its lease between them, and each part's test shows that part whole. Each split
+  job has an integration test in which the write's last statement is refused and none of its
+  rows stay.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
   own, so no transaction runs long.
 - **A failure that keeps a record.** A write a refusal or a failure must not take with it (a

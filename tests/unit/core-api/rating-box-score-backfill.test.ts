@@ -5,6 +5,7 @@
  * Its reads against Postgres, and the provider call through the box score sync, are proved in
  * player-ratings.integration.ts.
  */
+import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-write';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '@poolmaster/shared/db';
@@ -60,13 +61,13 @@ function backfill(input: {
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } }, seasonLeadDays: input.seasonLeadDays ?? 0 }) },
     jobHistory: { hasDueProviderSync: async (at) => { dueAsked.push(at); return input.syncDue === true; } },
-    boxScores: { syncGames: async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(2); } },
+    boxScores: boxScoresAnswering(async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds: [...gameIds] }); return input.reads ?? read(2); }),
     jobs: queue,
     now: () => NOW,
   }), viaJobHandler);
   const context = { renewLease: async () => input.leaseHeld !== false };
   /** The job as the runner ends it: its own next run, when it answers one, is queued. */
-  const run = async (...args: Parameters<RatingBoxScoreBackfill['run']>) => endOfAnswer(await service.run(...args), async (requests) => { queued.push(...requests); return requests.length; });
+  const run = async (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => endOfAnswer(await viaJobHandler(() => fetchThenWrite(service.fetch(...args))), async (requests) => { queued.push(...requests); return requests.length; });
   return { service: { run }, context, asked, dueAsked, queued };
 }
 

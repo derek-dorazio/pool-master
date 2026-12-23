@@ -593,6 +593,91 @@ describe('calls that leave the process (#3005)', () => {
   });
 });
 
+describe('a job that fetches, then writes (#3005)', () => {
+  it('runs the fetch with no unit of work open, so it may call out, and commits the write it answers with the job\'s outcome', async () => {
+    const email = addressOf('fetch-then-write');
+    const sportEventId = randomUUID();
+    const seen: { fetchInUnit?: boolean; writeInUnit?: boolean } = {};
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: {
+        fetch: async () => {
+          seen.fetchInUnit = inUnitOfWork();
+          const fetched = await leavingTheProcess('test.call', () => Promise.resolve(email));
+          return async () => {
+            seen.writeInUnit = inUnitOfWork();
+            await suppress(refusing, fetched);
+            return { changedCount: 1 };
+          };
+        },
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect(seen).toEqual({ fetchInUnit: false, writeInUnit: true });
+    expect(await suppressed(email)).toBe(true);
+    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true } })).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED }]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+
+  it('refuses a write in the fetch, so the job fails with nothing written and its write never runs', async () => {
+    const email = addressOf('fetch-writes');
+    const sportEventId = randomUUID();
+    let wrote = false;
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: {
+        fetch: async () => {
+          await suppress(refusing, email);
+          return () => { wrote = true; return Promise.resolve({ changedCount: 0 }); };
+        },
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect({ wrote, suppressed: await suppressed(email) }).toEqual({ wrote: false, suppressed: false });
+    const rows = await getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { lastError: true } });
+    expect(rows).toEqual([{ lastError: expect.stringContaining('A write ran outside a unit of work') as unknown }]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+
+  it('keeps none of the write\'s rows when it throws after writing, and refuses a call out from it', async () => {
+    const kept = addressOf('write-throws');
+    const calledOut = addressOf('write-calls-out');
+    const throwing = randomUUID();
+    const callingOut = randomUUID();
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: {
+        fetch: (payload) => Promise.resolve(async () => {
+          if (payload.sportEventId === throwing) {
+            await suppress(refusing, kept);
+            throw new Error('fails after writing');
+          }
+          await suppress(refusing, calledOut);
+          await leavingTheProcess('test.call', () => Promise.resolve());
+          return { changedCount: 1 };
+        }),
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([throwing, callingOut].map((sportEventId) => asTestLaidJob(() => releaseSportEventJob(queue, sportEventId)))), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect([await suppressed(kept), await suppressed(calledOut)]).toEqual([false, false]);
+    const rows = await getPrisma().backgroundJob.findMany({ where: { sportEventId: { in: [throwing, callingOut] } }, select: { sportEventId: true, lastError: true } });
+    expect(new Map(rows.map((row) => [row.sportEventId, row.lastError]))).toEqual(new Map([
+      [throwing, expect.stringContaining('fails after writing') as unknown],
+      [callingOut, expect.stringContaining('leaves the process ran inside a unit of work') as unknown],
+    ]));
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: { in: [throwing, callingOut] } } });
+  });
+});
+
 describe('unit of work for a job that lost its claim', () => {
   it('keeps none of the writes of a try whose job was claimed again before its outcome was recorded, and logs the lost claim', async () => {
     const email = addressOf('claim-lost');

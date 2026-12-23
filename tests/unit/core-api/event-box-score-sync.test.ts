@@ -1,3 +1,5 @@
+import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-write';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '../../../packages/shared/domain';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -64,15 +66,14 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
   const interruptedRuns = jest.spyOn(runLedger, 'failInterruptedRunsOfJob').mockImplementation(async (_jobId: string) => { asked.push(['interrupted runs failed']); return 1; });
   const sync = new EventBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },
-    boxScores: {
-      syncGames: (_sportLeagueId, _sportEventId, gameIds) => {
-        asked.push(gameIds);
-        return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });
-      },
-    },
+    boxScores: boxScoresAnswering((_sportLeagueId, _sportEventId, gameIds) => {
+      asked.push(gameIds);
+      return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });
+    }),
     runLedger,
+    unitOfWork: passThroughUnitOfWork,
   });
-  const run = (attempt = 1) => sync.run({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', attempt, trigger: JobTrigger.SCHEDULE });
+  const run = (attempt = 1) => fetchThenWrite(sync.fetch({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', attempt, trigger: JobTrigger.SCHEDULE }));
   return { run, created, updates, checked, asked, interruptedRuns };
 }
 

@@ -1,8 +1,11 @@
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 /**
  * A Game's box score (#2026) against real Postgres: the stat rows the box score sync writes through
  * the Prisma repository, the database's own check that a row's side is one of its Game's Match's,
  * and the sync's statement count. Only the provider is stood in for. No mocks of the database.
  */
+import { readingThenWriting } from '../../support/fetch-then-write';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -126,7 +129,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     resolveMovedSubjectsOfProvider: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfEventValuesOfProvider: jest.fn(async (..._input: unknown[]) => 0),
   };
-  const sync = calledVia(new GameBoxScoreSync({
+  const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     sportEvents: eventsReadBy(EVENT_READ_ID),
@@ -134,7 +137,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings,
     ...integrationBoxScoreScoring(getAppPrisma()),
-  }), viaJobHandler);
+  })), viaJobHandler);
   return { sync, findings };
 }
 
@@ -392,7 +395,7 @@ describe('a provider plan with no player stats (#2686)', () => {
   it('raises one PROVIDER_PLAN_HAS_NO_STATS error for the league when the provider refuses its box scores, however often, and resolves it on the first read that succeeds', async () => {
     const { league, games } = await footballWeek(1);
     let refused = true;
-    const sync = calledVia(new GameBoxScoreSync({
+    const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
       sportEvents: eventsReadBy(EVENT_READ_ID),
@@ -406,7 +409,7 @@ describe('a provider plan with no player stats (#2686)', () => {
       stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       findings: integrationSyncFindings(),
       ...integrationBoxScoreScoring(getAppPrisma()),
-    }), viaJobHandler);
+    })), viaJobHandler);
     const findings = () => getPrisma().providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId: league.id },
       select: { status: true, severity: true, sportEventId: true },
@@ -896,9 +899,16 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         ...integrationBoxScoreScoring(appPrisma, domainEvents),
       }), viaJobHandler),
       runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
+      unitOfWork: new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK),
     }), viaJobHandler);
     const payload = { sportLeagueId: week.league.id, sportEventId, sportEventRoundMatchGameIds: gameIds };
-    return { ...week, gameIds, run: () => sync.run(payload, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }) };
+    // As the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work.
+    const jobUnit = new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK);
+    const run = async () => {
+      const write = await sync.fetch(payload, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE });
+      return jobUnit.run(() => viaJobHandler(write));
+    };
+    return { ...week, gameIds, sportEventId, run };
   }
 
   const statCount = (sportLeagueId: string) => getPrisma().sportEventRoundMatchGamePlayerStat.count({ where: { sportLeagueId } });
@@ -916,6 +926,27 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
 
     const second = await expectSecondRunWritesNothing(run, { addsOnly: SYNC_RUN_PER_TRY });
     expect(second).toMatchObject({ changedCount: 0, result: { written: { created: 0, updated: 0, deleted: 0 } } });
+  });
+
+  it('keeps no stat row and marks no Game read when the run cannot be marked COMPLETED, the job\'s last write, and leaves the run FAILED', async () => {
+    const { league, gameIds, sportEventId, run } = await finalWeek(() => [passing(291), receiving]);
+
+    await expect(whileTableRefuses(getPrisma(), 'provider_sync_runs', 'UPDATE', run, 'NEW.status = \'COMPLETED\'')).rejects.toThrow('test refuses UPDATE on provider_sync_runs');
+
+    await expect(statCount(league.id)).resolves.toBe(0);
+    expect(await markedFinal(gameIds)).toEqual([]);
+    const runs = await getPrisma().providerSyncRun.findMany({ where: { sportEventId, kind: 'BOX_SCORES' }, select: { status: true } });
+    expect(runs).toEqual([{ status: 'FAILED' }]);
+  });
+
+  it('writes nothing and leaves the run FAILED when the provider fails the read, before the job\'s unit of work opens', async () => {
+    const { league, sportEventId, run } = await finalWeek(() => { throw new Error('the provider is down'); });
+
+    await expect(run()).rejects.toThrow('the provider is down');
+
+    await expect(statCount(league.id)).resolves.toBe(0);
+    const runs = await getPrisma().providerSyncRun.findMany({ where: { sportEventId, kind: 'BOX_SCORES' }, select: { status: true } });
+    expect(runs).toEqual([{ status: 'FAILED' }]);
   });
 
   it('[late-data] a box score that lands after its Games are final: the read before it writes and marks nothing, the read after writes each Game once and marks them read in its unit of work, and a third read writes nothing', async () => {

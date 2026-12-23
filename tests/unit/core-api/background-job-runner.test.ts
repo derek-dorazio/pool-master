@@ -90,6 +90,34 @@ describe('background job runner (#1440)', () => {
     expect(job.leaseUntil).toBeUndefined();
   });
 
+  it('runs a fetch-then-write job\'s fetch with its payload and context, then the write it answers, and keeps what the write reports', async () => {
+    const time = clock();
+    const jobs = inMemoryBackgroundJobs(time.now);
+    const steps: string[] = [];
+    const fetch = jest.fn((payload: SyncPayload, context: BackgroundJobContext) => {
+      steps.push(`fetch ${payload.sportEventId} try ${String(context.attempt)}`);
+      return Promise.resolve(() => { steps.push('write'); return Promise.resolve({ changedCount: 3 }); });
+    });
+    const runner = new BackgroundJobRunner({ starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
+    await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+    await runner.drain();
+
+    expect(steps).toEqual([`fetch ${eventIdOf(1)} try 1`, 'write']);
+    expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 3 });
+  });
+
+  it('queues a fetch-then-write job again when its fetch throws, without running a write', async () => {
+    const time = clock();
+    const jobs = inMemoryBackgroundJobs(time.now);
+    const runner = new BackgroundJobRunner({ starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch: () => Promise.reject(new Error('the provider is down')) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
+    await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+    await runner.drain();
+
+    expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: expect.stringContaining('the provider is down') as unknown });
+  });
+
   it('lets a long handler renew its lease to a full lease from now, so no other task claims it mid-run (#1819)', async () => {
     let leaseAfterRenewal: Date | undefined;
     let renewed: boolean | undefined;

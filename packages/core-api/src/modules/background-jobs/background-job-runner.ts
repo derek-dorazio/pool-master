@@ -71,8 +71,35 @@ export { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAn
  * QueuesJobs and the runner writes them (#3152): no handler calls the queue.
  */
 export type BackgroundJobHandlers = {
-  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
+  [T in BackgroundJobType]: BackgroundJobHandler<BackgroundJobPayload<T>>;
 };
+
+/**
+ * A job's handler. A function runs whole in the job's one unit of work, so it calls no provider. A
+ * job that reads a provider is a `FetchThenWrite` (#3005): the runner runs `fetch` with no unit of
+ * work open, then the write it answers in the job's unit of work, with the job's outcome.
+ */
+export type BackgroundJobHandler<Payload> =
+  | ((payload: Payload, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>)
+  | FetchThenWrite<Payload>;
+
+/**
+ * A job in two steps (#3005, `rules/architecture-rules.md` §5 *What shares a transaction*).
+ *
+ * `fetch` does everything that leaves the process and writes none of the job's rows: with no unit
+ * of work open a write throws, so the split is held by structure. The one thing it may record is
+ * its own progress others must see at once (a sync run marked IN_PROGRESS, or FAILED when the
+ * provider fails), each in a named unit of work of its own through the `UnitOfWork` port.
+ *
+ * The write it answers holds what was fetched and runs in the job's unit of work, where a call
+ * that leaves the process throws: every row it writes commits with the job's outcome or not at all.
+ */
+export interface FetchThenWrite<Payload> {
+  fetch: (payload: Payload, context: BackgroundJobContext) => Promise<JobWrite>;
+}
+
+/** The second step of a `FetchThenWrite` job: writes what was fetched, in the job's unit of work. */
+export type JobWrite = () => Promise<BackgroundJobAnswer>;
 
 /**
  * A failure no retry can fix (#1819), such as a provider whose plan refuses the league: the job is
@@ -288,16 +315,21 @@ export class BackgroundJobRunner {
       }
       const startedAt = this.now().getTime();
       // The registry is exhaustive over the type, so the handler for `job.type` reads this payload.
-      const handler = this.options.handlers[job.type] as (payload: unknown, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
-      // Jobs the handler queues were started by this one (#1861). A lease renewal commits at once,
-      // apart from the job's unit of work, so other tasks see it.
-      const run = () => this.options.starts.runJobHandler(() => handler(parsed.data, {
+      const handler = this.options.handlers[job.type] as BackgroundJobHandler<unknown>;
+      // A lease renewal commits at once, apart from the job's unit of work, so other tasks see it.
+      const context: BackgroundJobContext = {
         jobId: job.id,
         attempt: job.attempts,
         logger: this.options.logger,
         renewLease: () => this.options.unitOfWork.runApart(() => this.options.jobs.renewLease(job, new Date(this.now().getTime() + BACKGROUND_JOB_LEASE_MS))),
         trigger: job.trigger,
-      }));
+      };
+      // Jobs the handler queues were started by this one (#1861). A job that reads a provider
+      // fetches first, with no unit of work open, and its write is the step that runs in the unit.
+      const write: JobWrite = typeof handler === 'function'
+        ? () => handler(parsed.data, context)
+        : await this.options.starts.runJobHandler(() => handler.fetch(parsed.data, context));
+      const run = () => this.options.starts.runJobHandler(write);
       // The jobs the answer queues and its outcome commit together: a try that lost its claim
       // queues none. Where the handler's writes share that unit of work (every job but the ones
       // still committing each write), a handler that throws leaves nothing behind either.

@@ -34,8 +34,8 @@ import {
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
 import type { JobRequests } from '../background-jobs/background-job-queue';
-import { QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
+import { QueuesJobs } from '../background-jobs/background-job-outcome';
+import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../background-jobs/background-job-runner';
 import type { DeferredJobError } from '../background-jobs/job-error-type';
 import { syncChangedRows } from '../ingestion/core/sync-write-diagnostics';
 import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
@@ -58,7 +58,7 @@ export interface RatingBoxScoreBackfillDeps {
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };
   jobHistory: Pick<BackgroundJobRepository, 'hasDueProviderSync'>;
-  boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
+  boxScores: Pick<GameBoxScoreSync, 'read' | 'write'>;
   jobs: JobRequests;
   now: Clock;
 }
@@ -84,13 +84,21 @@ interface RatingBoxScoreBackfillRun {
 export class RatingBoxScoreBackfill {
   constructor(private readonly deps: RatingBoxScoreBackfillDeps) {}
 
-  async run(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<BackgroundJobAnswer> {
-    const { result, next } = await this.backfill(payload, context);
-    const outcome = { changedCount: result.gamesWritten, result: { ...result } };
-    return next === undefined ? outcome : new QueuesJobs([next], () => outcome);
+  /**
+   * The job's fetch (#3005): decides what to read and reads it from the provider, writing nothing.
+   * The write it answers is the read's rows, in the job's unit of work with its outcome and its
+   * own next run.
+   */
+  async fetch(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<JobWrite> {
+    const write = await this.read(payload, context);
+    return async () => {
+      const { result, next } = await write();
+      const outcome = { changedCount: result.gamesWritten, result: { ...result } };
+      return next === undefined ? outcome : new QueuesJobs([next], () => outcome);
+    };
   }
 
-  private async backfill(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<RatingBoxScoreBackfillRun> {
+  private async read(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<() => Promise<RatingBoxScoreBackfillRun>> {
     const nothing = { sportEventId: null, gamesAsked: 0, gamesWritten: 0, continued: false };
     const sportLeague = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
@@ -99,7 +107,7 @@ export class RatingBoxScoreBackfill {
     const league = { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: mapping.id };
 
     const offering = await this.deps.dueWork.findPlayerPickLeagueIds({ leagues: [league] });
-    if (!offering.has(sportLeague.id)) return { result: { ...nothing, skipped: 'NO_PLAYER_PICK_CONTEST' } };
+    if (!offering.has(sportLeague.id)) return () => Promise.resolve({ result: { ...nothing, skipped: 'NO_PLAYER_PICK_CONTEST' } });
 
     const now = this.now();
     const nextRunAt = new Date(now.getTime() + await this.boxScoreIntervalMs(league, now));
@@ -111,23 +119,26 @@ export class RatingBoxScoreBackfill {
     const asked = new Set(payload.askedGameIds);
     const remaining = (await this.deps.ratings.findMissingWindowGames(sportLeague.id)).filter((game) => !asked.has(game.sportEventRoundMatchGameId));
     const [first] = remaining;
-    if (first === undefined) return { result: nothing };
+    if (first === undefined) return () => Promise.resolve({ result: nothing });
 
     const sportEventId = first.sportEventId;
     const gameIds = remaining.filter((game) => game.sportEventId === sportEventId).map((game) => game.sportEventRoundMatchGameId);
-    const read = await this.deps.boxScores.syncGames(sportLeague.id, sportEventId, gameIds);
+    const read = await this.deps.boxScores.read(sportLeague.id, sportEventId, gameIds);
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s rating box score backfill`);
-    if (!read.planHasStats) return { result: { ...nothing, sportEventId, gamesAsked: gameIds.length, skipped: 'PLAN_HAS_NO_STATS' } };
 
-    const next: BackfillRatingBoxScoresJobPayload = {
-      sportLeagueId: sportLeague.id,
-      askedGameIds: [...asked, ...gameIds],
-    };
-    const continued = remaining.some((game) => game.sportEventId !== sportEventId);
-    return {
-      result: { sportEventId, gamesAsked: gameIds.length, gamesWritten: syncChangedRows(read.writeDiagnostics), continued },
-      // Its own next run, one interval later, while Games remain.
-      ...(continued && { next: backfillRatingBoxScoresRequest(this.deps.jobs, next, { providerCode: mapping.providerCode, runAt: nextRunAt }) }),
+    return async () => {
+      const written = await this.deps.boxScores.write(read);
+      if (!written.planHasStats) return { result: { ...nothing, sportEventId, gamesAsked: gameIds.length, skipped: 'PLAN_HAS_NO_STATS' } };
+      const next: BackfillRatingBoxScoresJobPayload = {
+        sportLeagueId: sportLeague.id,
+        askedGameIds: [...asked, ...gameIds],
+      };
+      const continued = remaining.some((game) => game.sportEventId !== sportEventId);
+      return {
+        result: { sportEventId, gamesAsked: gameIds.length, gamesWritten: syncChangedRows(written.writeDiagnostics), continued },
+        // Its own next run, one interval later, while Games remain.
+        ...(continued && { next: backfillRatingBoxScoresRequest(this.deps.jobs, next, { providerCode: mapping.providerCode, runAt: nextRunAt }) }),
+      };
     };
   }
 

@@ -1,3 +1,4 @@
+import { readingThenWriting } from '../../support/fetch-then-write';
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -46,7 +47,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     replaceGameStats: (input) => { rows = [...input.rows]; return Promise.resolve(); },
     findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),
   };
-  const sync = new GameBoxScoreSync({
+  const sync = readingThenWriting(new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: { findById: () => Promise.resolve(league) },
     sportEvents: eventsReadBy('2026'),
@@ -68,7 +69,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
       resolveMovedSubjectsOfProvider: () => Promise.resolve(0),
       resolveOfEventValuesOfProvider: () => Promise.resolve(0),
     },
-  });
+  }));
   return { sync, asked, raised, resolved, rows: () => rows };
 }
 
