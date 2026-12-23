@@ -170,11 +170,26 @@ export class StoredDocumentProvider implements SportDataProvider {
     if (scope === null || scopedLeague(scope) === null) throw new Error(`Loaded documents read no enabled league with an event ${eventId}.`);
     const { scores } = await this.eventDocument(scope.providerLeague, ProviderSyncKind.SCORES, eventId);
     if (scores.category !== 'GAME') return scores;
+    // An id that names the event whole, as its FIELD document says, names only its games: every one
+    // is the event's, held by a Game yet or not, so a game the event has not placed (a series' next
+    // game, the next round's) reaches the writer, which places it by its teams (#3290), as a game
+    // feed's would.
+    if (await this.namesEventWhole(scope.providerLeague, eventId)) return scores;
     // A document read by a Season's id holds every game of it: the event's are those its own Games
     // hold an id for here (#3288), whichever provider made them. A game none holds is not this
     // event's, and the load said which games no event holds.
     const own = new Set(scope.gameExternalIds);
     return { ...scores, games: scores.games.filter((game) => own.has(game.providerGameId)) };
+  }
+
+  /** Whether the FIELD document loaded for the id names one event whole; false while none is loaded, as for a Season's games read by week. */
+  private async namesEventWhole(providerLeague: ProviderLeagueWithProvider, eventReadId: string): Promise<boolean> {
+    try {
+      return (await this.eventDocument(providerLeague, ProviderSyncKind.FIELD, eventReadId)).event.idKind === ProviderEventIdKind.EVENT;
+    } catch (error) {
+      if (error instanceof ProviderDocumentNotLoadedError) return false;
+      throw error;
+    }
   }
 
   private async seasonDocument<Kind extends typeof ProviderSyncKind.EVENTS | typeof ProviderSyncKind.ROSTER>(
