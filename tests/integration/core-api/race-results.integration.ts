@@ -306,7 +306,7 @@ async function feedOrder(
   const providerLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'f1', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true, providerId: true } });
   const mapping = await prisma.sportLeagueProviderMapping.upsert({
     where: { sportLeagueId_providerLeagueId: { sportLeagueId: event.sportLeagueId, providerLeagueId: providerLeague.id } },
-    create: { sportLeagueId: event.sportLeagueId, providerLeagueId: providerLeague.id, sessionTypes: { create: [{ sportLeagueId: event.sportLeagueId, providerSessionType: 'Race' }] } },
+    create: { sportLeagueId: event.sportLeagueId, providerLeagueId: providerLeague.id, sessionTypes: { create: [{ providerSessionType: 'Race' }] } },
     update: {},
     select: { id: true },
   });
