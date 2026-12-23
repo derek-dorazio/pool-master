@@ -40,6 +40,12 @@
  * - NEXT_SEASON_MISSING (#3303): a league whose Seasons still to end all end within the platform's
  *   next-Season lead (`isNextSeasonNeeded`), the same for every league, fed or pushed. Adding its
  *   next Season resolves it in that write, and this check resolves the rest.
+ * - SEASON_SCHEDULE_NOT_COMPLETE (#2644): a Season with a real slot an event plays and none of those
+ *   still SCHEDULED, whose schedule no source has stated COMPLETE; statuses only, so no wait. Stating
+ *   it complete resolves it in that write, and this check resolves the rest.
+ * - SLOT_NOT_PLAYED (#2644): a real Season slot no event plays and no active contest covers, still
+ *   SCHEDULED past its fed end. A root admin's status move of the slot resolves it in that write,
+ *   and this check resolves the rest (an event took the slot).
  * - PROVIDER_LOAD_OVERDUE (#3282): a league with a Season slot in progress, by the slot's own dates
  *   (#3385), whose provider league expects a load of a sync kind every so often
  *   (`ProviderLeagueSettings.loadExpectations`), and no document of the kind loaded, since the slot
@@ -106,13 +112,13 @@ import type { ProviderSyncFindingService, SlotFindingKind } from './provider-syn
 
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents'>;
+  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents' | 'findSeasonsWithNoSlotToStart' | 'findSlotsNoEventPlays'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
   /** The open failed jobs, as Findings reads them (#3309): a slot whose settle failed for good is that failure's (#3546). */
   failedJobs: Pick<BackgroundJobRepository, 'findOpenFailedOfTypes'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveSeasonFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -197,6 +203,8 @@ export class ProviderFindingsCheck {
       { provider, action: 'ingestion.syncFinding.gamesWithoutKickoffFailed', message: 'Could not raise or resolve the covered Games with no start time', check: () => this.checkGamesWithoutKickoff(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(provider, leagues, now) },
+      { provider, action: 'ingestion.syncFinding.seasonSchedulesFailed', message: 'Could not raise or resolve the Seasons with no slot to start and no stated schedule', check: () => this.checkSeasonSchedules(provider, leagues) },
+      { provider, action: 'ingestion.syncFinding.slotsNoEventPlaysFailed', message: 'Could not raise or resolve the slots no event plays past their end', check: () => this.checkSlotsNoEventPlays(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(provider, leagues, config, now) },
       { provider, action: 'ingestion.syncFinding.eventRoundsNotScoredFailed', message: 'Could not raise or resolve the completed events with rounds neither scored nor called off', check: () => this.checkEventRoundsNotScored(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while a Season slot is in progress', check: () => this.checkOverdueLoads(provider, leagues, now) },
@@ -398,6 +406,39 @@ export class ProviderFindingsCheck {
       providerValueName: null,
     })));
     const resolved = await this.options.findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, provider, held.map((league) => league.sportLeagueId));
+    return { opened, resolved };
+  }
+
+  /**
+   * The Seasons with no slot an event plays still to start and no stated schedule (#2644), from one
+   * read: statuses only, so no wait. An all-slots cup waits for the statement, so each is raised.
+   * Stating the schedule complete resolves it in that write; the provider's others resolve here.
+   */
+  private async checkSeasonSchedules(provider: ProviderRowRef, leagues: readonly CheckedLeague[]): Promise<CheckCounts> {
+    const held = await this.options.dueWork.findSeasonsWithNoSlotToStart({ leagues });
+    const opened = await this.raise(provider, held.map((season) => ({
+      kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: season.sportLeagueId,
+      sportEventId: null,
+      sportLeagueSeasonId: season.sportLeagueSeasonId,
+      providerValue: null,
+      providerValueName: null,
+    })));
+    const resolved = await this.options.findings.resolveSeasonFindingsNoLongerHeld(ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, provider, held.map((season) => season.sportLeagueSeasonId));
+    return { opened, resolved };
+  }
+
+  /**
+   * The real slots no event plays, still scheduled past their fed end (#2644), from one read: nothing
+   * moves their status, so every cup covering one waits until a root admin completes or cancels it.
+   * The move resolves it in its write; the provider's others resolve here, such as once an event
+   * takes the slot.
+   */
+  private async checkSlotsNoEventPlays(provider: ProviderRowRef, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const held = await this.options.dueWork.findSlotsNoEventPlays({ leagues, now });
+    const opened = await this.raiseSlotFindings(provider, held.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_NOT_PLAYED, slot })));
+    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_NOT_PLAYED, provider, held.map((slot) => slot.seasonSlotId));
     return { opened, resolved };
   }
 

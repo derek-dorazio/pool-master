@@ -381,7 +381,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       throwOnError: false,
       client: c,
       path: { eventId, roundNumber: 1, sportEventParticipantId: expectDefined(field.data).participants[0].id },
-      body: { strokes: 65, status: 'FINISHED' },
+      body: { strokes: 65, status: 'FINISHED', note: null },
     });
     expect(correction.response?.status).toBe(200);
     expect(expectMatchesSchema(SportEventParticipantResponseSchema, correction.data).participant.rounds[0].golf).toMatchObject({ strokes: 65, scoreToPar: -1 });
@@ -425,7 +425,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
     expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { note: null, assignments: [] } }), deny);
     expectFunctionalError(await applyEventGolfRoundScores({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1 }, body: { rows: [] } }), deny);
-    expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70 } }), deny);
+    expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70, note: null } }), deny);
     expectFunctionalError(await createEvent({
       throwOnError: false,
       client: c,

@@ -17,7 +17,7 @@ type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMa
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
- * scores and its final score by that side's result in the Game, a field row's ranking, seed, odds and status by the
+ * scores, its final score and a competitor's round of stroke play by that side's result in the Game, a field row's ranking, seed, odds and status by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a participant's name,
  * nationality and status by the participant (#3285), a field row's tier and price in a slot's tier set by its valuation in that set (#3287). The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
@@ -26,6 +26,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.GAME_KICKOFF]: AdminOverrideSubject.GAME,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: AdminOverrideSubject.GAME_SIDE,
   [AdminOverrideFact.GAME_SIDE_SCORE]: AdminOverrideSubject.GAME_SIDE,
+  [AdminOverrideFact.STROKE_PLAY_ROUND]: AdminOverrideSubject.GAME_SIDE,
   [AdminOverrideFact.FIELD_ROW_RANKING]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_SEED]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: AdminOverrideSubject.FIELD_ROW,
@@ -69,6 +70,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.GAME_KICKOFF: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_PERIOD_SCORES: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_SIDE_SCORE: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.STROKE_PLAY_ROUND: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_RANKING: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_SEED: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return { fact: override.fact, subjectId: override.subjectId };

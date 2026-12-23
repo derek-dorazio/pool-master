@@ -565,7 +565,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Correct one golfer\'s round',
-      description: `${TEST_EVENT_ONLY} ` + 'Stores each value exactly as sent and derives none from another; omitted values keep what is stored. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round\'s holes (its slot\'s period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event\'s scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only.',
+      description: 'One golfer\'s round on a test or a synced event alike (#3284). Stores each value exactly as sent and derives none from another; omitted values keep what is stored. '
+        + 'On a test event it is the admin\'s own result path, and `note` is null. On a synced event the round (strokes, to par, holes thru and status together) is a correction over the feed, or a fill where the feed sent none, which needs a `note` saying why: '
+        + 'one override on the golfer\'s round, opened with the write. The score sync leaves the round standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event\'s round without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the round the golfer already holds. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s round a standing correction holds out: removing the correction writes it. 422 ROUND_VALUE_FEED_ONLY for `missedCut` or `completedAt` on a synced event: the feed states both. A round changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round\'s holes (its slot\'s period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event\'s scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event\'s sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only.',
       operationId: 'updateEventParticipantGolfRoundScore',
       params: {
         type: 'object',
@@ -573,7 +576,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, sportEventParticipantId: uuid },
       },
       body: schemaRef('UpdateGolfRoundScoreRequest'),
-      response: { 200: schemaRef('SportEventParticipantResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+      response: { 200: schemaRef('GolfRoundEntryResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.updateGolfRoundScore,
   });
@@ -1079,7 +1082,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. '
-        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
+        + '409 ADMIN_OVERRIDE_YEAR_CLOSED where the Game\'s settled slot reaches only contests of a championship year their league closed, writing nothing. '
+        + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket, and in \`entry\` the automatic Re-settle the change is followed by and the one it left queued (null on a test event). Root admin only.`,
       operationId: 'saveGameSideLine',
       params: {
         type: 'object',
@@ -1087,7 +1091,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         properties: { eventId: uuid, gameId: uuid, sideNumber: { type: 'integer', minimum: 1 } },
       },
       body: schemaRef('SaveGameSideLineRequest'),
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+      response: { 200: schemaRef('SaveGameSideLineResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.saveGameSideLine,
   });

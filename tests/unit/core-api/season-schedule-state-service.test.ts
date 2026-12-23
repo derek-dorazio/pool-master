@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 /**
  * A Season's stated schedule (#2644): a root admin states it complete as a fill, under the
  * Season's lock, and every change of it queues the crowning run over the Season's all-slots cups.
@@ -111,7 +112,7 @@ describe('SeasonScheduleStateService.enterComplete', () => {
 
     const entry = await service.enterComplete(LEAGUE, SEASON, ADMIN);
 
-    expect(entry).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'opened', consequence: offered.completeConsequence });
+    expect(entry).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'opened', entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...offered.completeConsequence } });
     expect(written.map(({ write, jobs }) => [write.sportLeagueSeasonId, write.scheduleState, write.enterableFacts.source, jobs.map((job) => [job.type, job.payload, job.dedupeKey])])).toEqual([
       [SEASON, SeasonScheduleState.COMPLETE, ADMIN, [[BackgroundJobType.CROWN_DUE_CUPS, { of: 'SEASON', sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, 'CROWN_DUE_CUPS:SEASON:season-1']]],
     ]);

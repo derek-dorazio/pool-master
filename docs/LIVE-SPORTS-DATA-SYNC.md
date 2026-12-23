@@ -1153,6 +1153,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   the window yet: a root admin's round entry (`updateGolfRoundScore`) is test-event only until the
   override of field round results lands (epic #3280). So past the window the finding is cleared
   only by a root admin's waive or resolve. No action yet.
+- `SEASON_SCHEDULE_NOT_COMPLETE` (#2644, WARNING, one per Season, keyed by
+  `provider_sync_findings.sport_league_season_id`, which a CHECK holds to this kind alone): a Season
+  not stated complete (`scheduleState` null or INCOMPLETE) whose real slots an event plays have none
+  left to start (it has at least one, and none is SCHEDULED; `findSeasonsWithNoSlotToStart`). Its
+  all-slots cups wait on the statement. Slots no event plays are not counted, so one cannot hide it.
+  Stating the schedule complete resolves it in the same write (`writeScheduleState`, from the admin
+  or the feed); a later run resolves any whose Season no longer holds one. No action yet (#3504).
+- `SLOT_NOT_PLAYED` (#2644, WARNING): a real Season slot no event plays and no open or live contest
+  covers (those are `SLOT_HAS_NO_GAMES`), still SCHEDULED past its fed `endsAt`
+  (`findSlotsNoEventPlays`); an undated one is not raised (#3505). Nothing moves such a slot, since
+  its status follows an event's Matches, so every cup covering it would wait for good. A root admin
+  completes or cancels it from its Season (`setSeasonSlotStatus`); the move resolves it in its
+  transaction with `SLOT_NOT_SETTLED` (`resolveSlotFinishFindingsIn`), and a later run resolves it
+  once an event takes the slot. No action yet (#3504).
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
@@ -1410,7 +1424,7 @@ which the sync leaves standing, that side left out of its write, until the feed'
 side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
 it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
 raised. A side's final score is its own fact (`GAME_SIDE_SCORE`, #3284), decided the same way
-below, so a corrected final stands beside the feed's periods and is never worked out from them. A decided Game whose periods change queues its Game's settling again, so a squares pool
+below, so a corrected final stands beside the feed's periods and is never worked out from them. A golfer's round is one fact (`STROKE_PLAY_ROUND`, #3284) on the round's FIELD Game side result: the golf score sync reads the standing round overrides once per write, keeps a corrected round while the feed differs (raising `FEED_DISAGREES_WITH_OVERRIDE`), writes the feed's round over a fill and closes it, and closes a correction the feed agrees with. A root admin enters a round through `updateGolfRoundScore` (one golfer's round, a note on a synced event). A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 
@@ -1419,7 +1433,7 @@ slot has already completed (a root admin re-settles it).
 The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
 ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
 `fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
-side's whole set of periods, and for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+side's whole set of periods, for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, and for `STROKE_PLAY_ROUND`, a golfer's round of stroke play (strokes, to par, holes thru and status together), #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
 where it had), who and why. The value itself stays in the fact's own column, written by the fact's
 own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
 a kickoff takes a fill only, a side's periods and a side's final score each take a fill or a

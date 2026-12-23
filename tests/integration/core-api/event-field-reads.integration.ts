@@ -358,7 +358,7 @@ describe('A write to one field row', () => {
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${ana.id}`,
       headers: admin.headers,
-      payload: { strokes: 67, scoreToPar: -5 },
+      payload: { strokes: 67, scoreToPar: -5, note: null },
     });
 
     expect(res.statusCode).toBe(200);

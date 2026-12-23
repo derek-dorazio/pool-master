@@ -368,7 +368,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const statusOf = async (findingId: string) => (await getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id: findingId }, select: { status: true } })).status;
     const complete = { from: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS], to: SeasonSlotStatus.COMPLETED } as const;
 
-    it('[leaves-others] resolveSlotNotSettledIn: a move to COMPLETED resolves its own slot\'s finding at the move\'s time, leaving another slot\'s finding open', async () => {
+    it('[leaves-others] resolveSlotFinishFindingsIn: a move to COMPLETED resolves its own slot\'s finding at the move\'s time, leaving another slot\'s finding open', async () => {
       const mine = await week(1);
       const other = await week(1);
       const [mineFinding, otherFinding] = [await openNotSettled(mine), await openNotSettled(other)];
