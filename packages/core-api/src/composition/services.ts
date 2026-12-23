@@ -261,6 +261,7 @@ export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminO
     facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents })),
     resettles: adapters.contestResettles,
     startGames: adapters.upcomingStarts,
+    slots: adapters.sportLeagueSeasons,
     now,
   });
 }

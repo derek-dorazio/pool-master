@@ -9,7 +9,7 @@
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, PeriodKind, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, PeriodKind, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
@@ -33,7 +33,7 @@ beforeEach(() => cleanupTestData());
 function matchResults() {
   return calledVia(
     createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()),
-    { enterResult: viaRootAdminWriteRoute, cancelMatch: viaRootAdminWriteRoute, saveSideLine: viaRootAdminWriteRoute },
+    { enterResult: viaRootAdminWriteRoute, enterGameStatus: viaRootAdminWriteRoute, saveSideLine: viaRootAdminWriteRoute },
   );
 }
 
@@ -96,9 +96,10 @@ describe('a match\'s results writers give its event a new results version (#3113
     const since = await resultsVersionsSince([event.id]);
     const moved = async () => (await since())[0];
 
-    await matchResults().cancelMatch(event.id, matchPlaceOf(game));
+    const { id: gameOneId } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id, gameNumber: 1 }, select: { id: true } });
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
     const cancelled = await moved();
-    await matchResults().cancelMatch(event.id, matchPlaceOf(game));
+    await matchResults().enterGameStatus(event.id, gameOneId, MatchStatus.CANCELLED);
 
     expect(cancelled).toBeGreaterThan(0);
     expect(await moved()).toBe(cancelled);
@@ -138,7 +139,7 @@ describe('an event\'s own writes give it a new results version (#3113)', () => {
   it('moves the version once with a root admin\'s edit of the event, and not when the same values are sent again', async () => {
     const { event } = await week();
     const admin = await createTestUser({ isRootAdmin: true });
-    const edit = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { venue: 'Arrowhead Stadium' } });
+    const edit = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { location: 'Kansas City, MO' } });
     const moved = await resultsVersionsSince([event.id]);
 
     expect((await edit()).statusCode).toBe(200);

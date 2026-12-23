@@ -317,7 +317,9 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       if (Object.values(uses).some((count) => count > 0)) return uses;
       // A Season's phases restrict their phase definition's delete, its competitions their
       // competition's and its slots their slot definition's, so the league's cascade cannot take
-      // them: they go first, slots before competitions before phases.
+      // them: they go first, slots before competitions before phases. A slot's admin overrides (its
+      // entered start, #3498) restrict its delete, so they go before it, as a named step.
+      await tx.adminOverride.deleteMany({ where: { seasonSlot: { sportLeagueId: id } } });
       await tx.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: id } });

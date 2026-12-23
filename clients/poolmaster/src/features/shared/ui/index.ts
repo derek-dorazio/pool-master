@@ -44,6 +44,7 @@ export {
   formatMonthYearDisplay,
   localeDisplayName,
   timeZoneGenericName,
+  startToDateTimeLocalValue,
   toDateTimeLocalValue,
   type DisplayPreferences,
 } from "./date-time-format";

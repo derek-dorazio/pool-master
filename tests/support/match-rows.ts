@@ -155,7 +155,7 @@ export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultS
   const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE, collectResults: async () => NO_JOBS_FOR_WRITE };
   // Each write in a unit of work of its own, as its route or job runs it: it takes the event's lock first (#3113).
   return calledVia(createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date()), {
-    recordResult: inUnit, enterResult: inUnit, cancelMatch: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
+    recordResult: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
   });
   function inUnit<T>(work: () => Promise<T>): Promise<T> {
     return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
@@ -182,11 +182,11 @@ export async function decideMatches(prisma: PrismaClient, ids: readonly string[]
   }
 }
 
-/** Calls off each match of `ids` through the result writer, as the feed's cancellation does. */
+/** Calls off each single-game match of `ids` through the Game status writer, as a root admin's cancellation does. */
 export async function cancelMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
-    const { sportEventId, place } = await matchPlaceOf(prisma, id);
-    await testMatchResults(prisma).cancelMatch(sportEventId, place);
+    const gameOne = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { sportEventRoundMatchId_gameNumber: { sportEventRoundMatchId: id, gameNumber: 1 } }, select: { id: true, match: { select: { sportEventId: true } } } });
+    await testMatchResults(prisma).writeGameStatus(gameOne.match.sportEventId, gameOne.id, MatchStatus.CANCELLED);
   }
 }
 

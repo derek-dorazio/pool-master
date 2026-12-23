@@ -17,6 +17,13 @@ export const MATCH_STATUS_MOVES = {
   [MatchStatus.POSTPONED]: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.CANCELLED],
 } as const satisfies StatusMoves<MatchStatus>;
 
+/**
+ * The statuses a root admin may enter as a Game's status (#3284), declared beside the moves they
+ * take: only the one meaning the game will not be played. In progress and completed are never
+ * entered: they follow from scores. Adding a status an admin may enter is one value here.
+ */
+export const ADMIN_ENTERED_GAME_STATUSES: readonly MatchStatus[] = [MatchStatus.CANCELLED];
+
 /** The status a Match or Game is created in when nothing has been played: a bracket load, or a Game a sync adds. A feed's result row is created in the feed's status. */
 export const MATCH_INITIAL_STATUS = MatchStatus.SCHEDULED;
 

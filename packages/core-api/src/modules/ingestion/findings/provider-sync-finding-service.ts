@@ -40,7 +40,7 @@ import type { JobRequests } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
-import type { AdminOverrideOffers, FindingKickoffGame } from '../../admin-overrides/admin-override-offers';
+import type { AdminOverrideOffers, FindingKickoffGame, FindingSlotStart } from '../../admin-overrides/admin-override-offers';
 import { queuedResettlesOf } from '../../events/slot-resettle-job-requests';
 
 class ProviderSyncFindingError extends Error {
@@ -64,6 +64,8 @@ export interface ProviderSyncFindingView {
   actions: ProviderSyncFindingAction[];
   /** The Game its kickoff entry fills (#3497): set exactly when it offers ENTER_KICKOFF. */
   kickoffGame: FindingKickoffGame | null;
+  /** The Season slot its start entry fills (#3498): set exactly when it offers ENTER_SLOT_START. */
+  slotStart: FindingSlotStart | null;
   /** When its slot's Re-settle waiting to run is due (#3088): set only on a finding that offers RESETTLE, while one waits. */
   resettleQueuedAt: Date | null;
 }
@@ -751,6 +753,7 @@ export class ProviderSyncFindingService {
         finding,
         actions: actionsOf(finding),
         kickoffGame: offers.get(finding.id)?.kickoffGame ?? null,
+        slotStart: offers.get(finding.id)?.slotStart ?? null,
         resettleQueuedAt: slotId === null ? null : queued.get(slotId) ?? null,
       };
     });
@@ -758,7 +761,7 @@ export class ProviderSyncFindingService {
 
   private async viewOf(finding: ProviderSyncFinding): Promise<ProviderSyncFindingView> {
     const [view] = await this.viewsOf([finding]);
-    return view ?? { finding, actions: [], kickoffGame: null, resettleQueuedAt: null };
+    return view ?? { finding, actions: [], kickoffGame: null, slotStart: null, resettleQueuedAt: null };
   }
 
   private async require(findingId: string): Promise<ProviderSyncFinding> {

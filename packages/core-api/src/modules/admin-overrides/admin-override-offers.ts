@@ -8,7 +8,7 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -22,11 +22,13 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   providerSyncFindingActions,
+  slotStartEntryRefusalOf,
   startWatchStateOf,
   type AdminOverrideRecord,
   type AdminOverrideStoredValue,
   type ProviderSyncFinding,
   type StartPrecision,
+  type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { yearClosedSlotsOf } from '../events/slot-resettle-service';
@@ -63,7 +65,9 @@ export interface OverrideOffer {
 }
 
 export interface AdminOverrideOffersDeps {
-  overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf' | 'standingOverridesForGames'>;
+  overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf' | 'standingOverridesForGames' | 'standingOverridesOn'>;
+  /** The Season slots a start finding may fill a start for (#3498). */
+  slots: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
   /** The Games a start finding may fill a kickoff for (#3497). */
   startGames: Pick<UpcomingStartsReader, 'findStartFindingGames'>;
   /** The moment a Game's kickoff entry is judged at, as Upcoming starts judges its rows. */
@@ -86,12 +90,23 @@ export interface FindingKickoffGame {
   kickoffOverrideId: string | null;
 }
 
-/** What a finding offers now (#3349, #3497). */
+/** The Season slot a start finding's start entry fills (#3498), while it can be filled now. */
+export interface FindingSlotStart {
+  seasonSlotId: string;
+  /** Its start now; null when the feed sent none. */
+  start: StartWithPrecision | null;
+  /** The root admin's standing start on it, which the entry replaces; null for none. */
+  startOverrideId: string | null;
+}
+
+/** What a finding offers now (#3349, #3497, #3498). */
 export interface FindingOffer {
   /** The actions, in the order of its kind's. */
   actions: ProviderSyncFindingAction[];
   /** The Game ENTER_KICKOFF fills: set exactly when it is offered. */
   kickoffGame: FindingKickoffGame | null;
+  /** The Season slot ENTER_SLOT_START fills: set exactly when it is offered. */
+  slotStart: FindingSlotStart | null;
 }
 
 /** A finding as its offer reads it. */
@@ -122,7 +137,8 @@ export class AdminOverrideOffers {
    * standing override its removal, and keeping while it is an open correction the feed disagrees
    * with; a fill the feed replaced, while its finding is open, Put back (only for a fact an admin
    * may correct, while nothing stands on the value and the value differs) and Acknowledge. An action
-   * that changes the value is left out when its settled slot's year is closed (#3346). A fixed
+   * that changes the value is left out when its settled slot's year is closed (#3346), and Remove
+   * where the fact says removing could no longer undo what the entry did (`removalsEndedOf`, #3284). A fixed
    * number of reads however many: the standing overrides of the replaced fills' subjects in one, the
    * settled slots in a few per fact asked, and the closed years in a few.
    */
@@ -139,10 +155,17 @@ export class AdminOverrideOffers {
     for (const [id, slot] of await eachFactRead(asked, (fact, ofFact) => this.deps.facts[fact].settledSlotsOf(ofFact))) settled.set(id, slot);
     const slots = [...settled.values()].filter((slot): slot is SlotStatusState => slot !== null);
     const closed = await yearClosedSlotsOf(this.deps.resettles, slots.filter((slot, index) => slots.findIndex((each) => each.seasonSlotId === slot.seasonSlotId) === index));
+    // The overrides whose removal could no longer undo what the entry did (a cancelled game that ended a contest, #3284), one read per fact asked.
+    const removing = offered.flatMap(({ override, actions }) => (actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? [override] : []));
+    const ended = await eachFactRead(removing, async (fact, ofFact) => {
+      const ids = await this.deps.facts[fact].removalsEndedOf(ofFact, settled);
+      return new Map(ofFact.map(({ id }) => [id, ids.has(id)] as const));
+    });
     return new Map(offered.map(({ override, actions }): [string, OverrideOffer] => {
       const settledSlot = settled.get(override.id) ?? null;
       const yearClosed = settledSlot !== null && closed.has(settledSlot.seasonSlotId);
-      return [override.id, { actions: yearClosed ? actions.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : actions, yearClosed, settledSlot }];
+      const open = ended.get(override.id) === true ? actions.filter((action) => action !== ProviderSyncFindingAction.REMOVE_OVERRIDE) : actions;
+      return [override.id, { actions: yearClosed ? open.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : open, yearClosed, settledSlot }];
     }));
   }
 
@@ -167,12 +190,19 @@ export class AdminOverrideOffers {
    */
   async findingOffersOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingOffer>> {
     const kickoffGames = await this.kickoffGamesOf(findings);
+    const slotStarts = await this.slotStartsOf(findings);
     const overrideActions = await this.overrideFindingActionsOf(findings);
     return new Map(findings.map((finding): [string, FindingOffer] => {
       const kickoffGame = kickoffGames.get(finding.id) ?? null;
+      const slotStart = slotStarts.get(finding.id) ?? null;
       const actions = (overrideActions.get(finding.id) ?? providerSyncFindingActions(finding))
-        .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null);
-      return [finding.id, { actions, kickoffGame: actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF) ? kickoffGame : null }];
+        .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null)
+        .filter((action) => action !== ProviderSyncFindingAction.ENTER_SLOT_START || slotStart !== null);
+      return [finding.id, {
+        actions,
+        kickoffGame: actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF) ? kickoffGame : null,
+        slotStart: actions.includes(ProviderSyncFindingAction.ENTER_SLOT_START) ? slotStart : null,
+      }];
     }));
   }
 
@@ -219,6 +249,31 @@ export class AdminOverrideOffers {
       return enterableNow(game, kickoffOverrideId, asOf)
         ? [[findingId, { id: game.id, sportEventId: game.sportEventId, kickoff: game.kickoff, kickoffPrecision: game.kickoffPrecision, kickoffOverrideId }]]
         : [];
+    }));
+  }
+
+  /**
+   * The Season slot each start finding's start entry fills, by finding id, where it can be filled
+   * now (#3498): the finding's slot, by the one rule the entry refuses by (`slotStartEntryRefusalOf`),
+   * so a slot with a Game placed offers the Game's kickoff instead. Two reads for a whole page.
+   */
+  private async slotStartsOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingSlotStart>> {
+    const asked = findings.flatMap((finding) => (
+      finding.seasonSlot !== null && providerSyncFindingActions(finding).includes(ProviderSyncFindingAction.ENTER_SLOT_START) ? [{ findingId: finding.id, seasonSlotId: finding.seasonSlot.id }] : []
+    ));
+    if (asked.length === 0) return new Map();
+    const seasonSlotIds = [...new Set(asked.map(({ seasonSlotId }) => seasonSlotId))];
+    const [targets, standing] = await Promise.all([
+      this.deps.slots.findSlotStartTargets(seasonSlotIds),
+      this.deps.overrides.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, seasonSlotIds),
+    ]);
+    const entered = new Map(standing.flatMap((fill) => (fill.fact === AdminOverrideFact.SEASON_SLOT_START ? [[fill.where.seasonSlotId, fill.id] as const] : [])));
+    const targetOf = new Map(targets.map((target) => [target.seasonSlotId, target] as const));
+    return new Map(asked.flatMap(({ findingId, seasonSlotId }): [string, FindingSlotStart][] => {
+      const target = targetOf.get(seasonSlotId);
+      const startOverrideId = entered.get(seasonSlotId) ?? null;
+      if (target === undefined || slotStartEntryRefusalOf({ ...target, startEntered: startOverrideId !== null }) !== null) return [];
+      return [[findingId, { seasonSlotId, start: target.start, startOverrideId }]];
     }));
   }
 

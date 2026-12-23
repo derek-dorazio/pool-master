@@ -361,6 +361,27 @@ describe('game scores from a provider', () => {
     expect(theFinal.homeSportEventParticipantId).toBe(entryOf('Houston').id);
   });
 
+  it('decides a soccer knockout match level after extra time by a root admin\'s corrected shoot-out on the side\'s line, over the feed\'s shoot-out, and sends that side on (#3284)', async () => {
+    const { event, externalId, entryOf, teamId, matches } = await linkedBracket(Sport.SOCCER);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const [semifinal] = await viewsOf(matches, event.id);
+    const gameId = await gameOneId(expectDefined(semifinal).id);
+    const game = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston') };
+    await publish(externalId, [{ ...game, state: ProviderGameState.IN_PROGRESS, homeScore: 1, awayScore: 1 }]);
+    // The official scoresheet has Duke winning the shoot-out 5-4; the feed will send Houston 4-2.
+    const line = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameId}/sides/${String(HOME_SIDE)}/line`, headers: admin.headers,
+      payload: sideLineBody({ final: { score: 1, shootoutScore: 5 }, note: 'The official scoresheet.' }),
+    });
+
+    await publish(externalId, [{ ...game, state: ProviderGameState.FINAL, homeScore: 1, awayScore: 1, homeShootoutScore: 2, awayShootoutScore: 4 }]);
+
+    expect(line.statusCode).toBe(200);
+    const [decided, , theFinal] = await viewsOf(matches, event.id);
+    expect(decided).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 1, awayScore: 1, homeShootoutScore: 5, awayShootoutScore: 4 });
+    expect(theFinal.homeSportEventParticipantId).toBe(entryOf('Duke').id);
+  });
+
   it('writes nothing when the same final arrives again', async () => {
     const { event, externalId, teamId, matches } = await linkedBracket();
     const final = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 };
@@ -690,8 +711,8 @@ describe('game scores from a provider', () => {
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT background_jobs', 1],
-      // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
-      ['SELECT admin_overrides', 1],
+      // The standing overrides of the event's side scores and periods and of its Games' statuses (#3284), under its lock (#3501): one indexed read per subject, a Game side's and a Game's.
+      ['SELECT admin_overrides', 2],
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
       // the derivation's reads of the event names its provider ids' providers (#2004). The batch's
@@ -878,8 +899,8 @@ describe('game scores from a provider', () => {
       // changes with the finals', once (#3113).
       ['INSERT background_jobs', 3],
       ['INSERT sport_event_participant_standings', 2],
-      // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
-      ['SELECT admin_overrides', 1],
+      // The standing overrides of the event's side scores and periods and of its Games' statuses (#3284), under its lock (#3501): one indexed read per subject, a Game side's and a Game's.
+      ['SELECT admin_overrides', 2],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
@@ -2164,6 +2185,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       sportEventParticipantId: fieldRow.id,
       sportEventSlotParticipantValuationId: valuation.id,
       sportLeagueSeasonId: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId,
+      seasonSlotId: (await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId,
       participantId: fieldRow.participantId,
       sportEventId: event.id,
     };
@@ -2173,9 +2195,11 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       // Each key once: a side's periods and its final share the side result's key (#3284).
       for (const key of new Set(Object.values(AdminOverrideFact).map(adminOverrideSubjectKeyOf))) {
         const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
-        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|participant|valuation|event)_subject/));
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|season_slot|participant|valuation|event)_subject/));
       }
     }
+    // A slot's override restricts the slot's delete: the event's cleanup does not reach it.
+    await getPrisma().adminOverride.deleteMany({ where: { seasonSlotId: subjectIds.seasonSlotId } });
   });
 
   it('refuses a row with no subject, both subjects, a blank note, a kept row missing its kept fields, a kept fill, close fields that do not match its status, a held value on a fill or without its time, and a closed value on a standing row', async () => {
