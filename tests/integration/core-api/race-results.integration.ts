@@ -34,6 +34,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { recordingDerivations } from '../../support/event-derivations';
+import { resultsVersionsSince } from '../results-version';
 
 // The finish-position extension (#622) against real Postgres: what the admin's finishing order
 // leaves in the tables, that it is all or none, the constraints the table holds on its own, and a
@@ -356,6 +357,17 @@ describe('horse racing contest — read and settled from the finishing order', (
     ]);
     expect(board.participants.find((participant) => participant.participant.name === `Arrow ${suffix}`)?.race)
       .toMatchObject({ finishPosition: 1, resultStatus: 'FINISHED', isOfficial: true });
+  });
+
+  it('moves the event\'s results version once with the official order, and not when the same order is sent again (#3113)', async () => {
+    const seeded = await seedContest();
+    const service = calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaJobUnit });
+    const moved = await resultsVersionsSince([seeded.event.id]);
+
+    await service.applyResults(seeded.event.id, officialOrder(seeded));
+    await expect(moved()).resolves.toEqual([1]);
+    await service.applyResults(seeded.event.id, officialOrder(seeded));
+    await expect(moved()).resolves.toEqual([1]);
   });
 
   it('shows no points on the board while the result is provisional', async () => {

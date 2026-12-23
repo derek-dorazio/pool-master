@@ -238,12 +238,13 @@ export class SportEventParticipantService implements EventFieldReads {
    * joins only a test slot's event (#2096): 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT otherwise.
    */
   async addParticipants(sportEventId: string, participantIds: readonly string[]): Promise<AddFieldResult> {
+    // The event's lock before the field the adds are decided on is read (#3113).
+    await this.lockEvent(sportEventId);
     const event = await this.requireEvent(sportEventId);
     const onField = new Set((await this.deps.field.findBySportEvent(sportEventId)).map((entry) => entry.participantId));
     const toAdd = [...new Set(participantIds)].filter((participantId) => !onField.has(participantId));
     if (toAdd.length > 0) await this.assertTestParticipantsFit(sportEventId, toAdd);
     if (toAdd.length > 0) {
-      await this.lockEvent(sportEventId);
       await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), []);
       await this.resultsChanged(sportEventId);
       await this.followRoster(event);
@@ -336,7 +337,8 @@ export class SportEventParticipantService implements EventFieldReads {
         entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId, price) })),
       }, []);
     }
-    await this.resultsChanged(sportEventId);
+    // A save that changes no value and writes no price or tier changes no board (#3113).
+    if (changed.length > 0 || valued !== null) await this.resultsChanged(sportEventId);
     if (source?.kind === 'ADMIN') {
       for (const { entry, decision } of entered) await this.deps.entries.record(lock, { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
       this.deps.logger?.info({ sportEventId, entered: entered.length }, 'A root admin filled in field values the feed does not state; the feed\'s first values replace them');
@@ -537,6 +539,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * and while a bracket match names it (#698).
    */
   async removeParticipant(sportEventId: string, sportEventParticipantId: string): Promise<void> {
+    // The event's lock before the row, its picks and the bracket the removal is decided on are read (#3113).
+    await this.lockEvent(sportEventId);
     const entry = await this.deps.field.findById(sportEventParticipantId);
     if (!entry || entry.sportEventId !== sportEventId) {
       throw new SportEventError(
@@ -563,7 +567,6 @@ export class SportEventParticipantService implements EventFieldReads {
         409,
       );
     }
-    await this.lockEvent(sportEventId);
     await this.deps.field.delete(sportEventParticipantId, []);
     await this.resultsChanged(sportEventId);
   }

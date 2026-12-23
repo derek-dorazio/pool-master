@@ -1098,7 +1098,10 @@ export class SportEventService {
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
-    const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
+    const stored = await this.requireEvent(sportEventId);
+    const { startDate: startedAt, status, autoLifecycleEnabled } = stored;
+    // Whether it changes anything, decided before the write moves the event.
+    const changesBoards = editChanges(stored, updates);
     const startDate = updates.startDate ?? startedAt;
     const shiftMs = startDate.getTime() - startedAt.getTime();
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
@@ -1115,7 +1118,8 @@ export class SportEventService {
     written.queued();
     // The edit can change what the event's contests' boards show (#1466): a new version of its
     // results, under the event's lock it took first (#3113).
-    await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    // An edit that sends every value as it was changes no board, and moves no version.
+    if (changesBoards) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
@@ -1768,4 +1772,14 @@ function notTestEvent(sportEventId: string): SportEventError {
 
 function eventNotFound(sportEventId: string): SportEventError {
   return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+}
+
+/** Whether an edit sends any value other than the event's own (#3113): an edit that sends them all as they were changes nothing. */
+function editChanges(event: SportEvent, updates: SportEventEdit): boolean {
+  const differs = (sent: unknown, stored: unknown) => sent !== undefined && (sent instanceof Date && stored instanceof Date ? sent.getTime() !== stored.getTime() : sent !== stored);
+  if (differs(updates.name, event.name) || differs(updates.venue, event.venue ?? null) || differs(updates.location, event.location ?? null)) return true;
+  if (differs(updates.format, event.format) || differs(updates.startDate, event.startDate) || differs(updates.autoLifecycleEnabled, event.autoLifecycleEnabled)) return true;
+  if (updates.end === undefined) return false;
+  if (updates.end === null) return event.endDate !== undefined;
+  return event.endDate?.getTime() !== updates.end.at.getTime() || event.endDatePrecision !== updates.end.precision;
 }

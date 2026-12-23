@@ -55,6 +55,7 @@ let PROVIDER_ROW_ID: string;
 // that round's FIELD Game (#2008), and their standing carries their event totals; these cases
 // assert what the service reads and writes there, not how it calls the client.
 
+import { resultsVersionsSince } from '../results-version';
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
@@ -181,6 +182,18 @@ describe('Golf round scores — admin correction surface', () => {
       where: { sportEventParticipantId: rory.sep.id },
     });
     expect(standing).toMatchObject({ status: 'COMPLETE', scoreToPar: -4, total: 68, position: 1, displayPosition: '1' });
+  });
+
+  it('moves the event\'s results version once with an uploaded round, and not when the same round is uploaded again (#3113)', async () => {
+    const { event, rory } = await createField('version');
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
+    const moved = await resultsVersionsSince([event.id]);
+
+    await service.applyRoundScores(event.id, 1, [row(rory.participant.id)]);
+    const once = (await moved())[0];
+    expect(once).toBeGreaterThan(0);
+    await service.applyRoundScores(event.id, 1, [row(rory.participant.id)]);
+    await expect(moved()).resolves.toEqual([once]);
   });
 
   it('skips a row with no strokes, as the sync path does, persisting neither a round nor a standing', async () => {

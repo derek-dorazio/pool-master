@@ -15,7 +15,7 @@ import { createMatchResultService } from '../../../packages/core-api/src/modules
 import { expectDefined } from '../../support/expect-defined';
 import { testDomainEvents } from '../../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
 import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { seedFootballWeek } from '../list-route-seeds';
@@ -131,5 +131,32 @@ describe('a match\'s results writers give its event a new results version (#3113
     await entered;
 
     expect(await moved()).toBe(2);
+  });
+});
+
+describe('an event\'s own writes give it a new results version (#3113)', () => {
+  it('moves the version once with a root admin\'s edit of the event, and not when the same values are sent again', async () => {
+    const { event } = await week();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const edit = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { venue: 'Arrowhead Stadium' } });
+    const moved = await resultsVersionsSince([event.id]);
+
+    expect((await edit()).statusCode).toBe(200);
+    await expect(moved()).resolves.toEqual([1]);
+    expect((await edit()).statusCode).toBe(200);
+    await expect(moved()).resolves.toEqual([1]);
+  });
+
+  it('moves the version with the event\'s status move in the same write, beside the result that made it', async () => {
+    const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS });
+    const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id))[0]);
+    const moved = await resultsVersionsSince([event.id]);
+
+    await matchResults().enterResult(event.id, matchPlaceOf(game), homeWins, TEST_DATA_SOURCE);
+
+    // The week's only game decided moves the event out of IN_PROGRESS: one version for the status move, one for the result.
+    const { status } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { status: true } });
+    expect(status).not.toBe(SportEventStatus.IN_PROGRESS);
+    await expect(moved()).resolves.toEqual([2]);
   });
 });

@@ -18,6 +18,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest
 import { recordStatements, statementCounts } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
+import { resultsVersionsSince } from '../results-version';
 
 // An event slot's tiebreaker game (#2048) against real Postgres: the rule over a week's Games, run
 // again on a schedule change until the slot locks (#3078) or the chosen game starts, and a cancelled or moved game replaced
@@ -115,6 +116,16 @@ describe('SlotTiebreakerService.refresh', () => {
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId: event.id }, select: { type: true } });
     // A changed tiebreaker is a results change: its event's live contests hear their standings (#2849).
     expect(jobs.map((job) => job.type).sort()).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+  });
+
+  it('moves the event\'s results version once with the rule\'s chosen game, and not when the rule runs again and its game is already chosen (#3113)', async () => {
+    const { event } = await week();
+    const moved = await resultsVersionsSince([event.id]);
+
+    await service(SUNDAY_EARLY).refresh([event.id]);
+    await expect(moved()).resolves.toEqual([1]);
+    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(moved()).resolves.toEqual([1]);
   });
 
   it('reads an event\'s slots and Games in a fixed number of statements, and changes nothing when the rule\'s game is already chosen', async () => {
