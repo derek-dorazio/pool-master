@@ -15,6 +15,19 @@ export const RefreshEventLocksJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
 });
 
+/**
+ * A sport league's new lock profile (#3080): each event the change can move a lock of is worked
+ * out again, one job per event, all collected into the writer's one insert. A job already waiting
+ * for an event is joined, so a second delivery queues nothing new.
+ */
+export const refreshLockProfileLocksHandler: DomainEventHandler<typeof DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED> = {
+  key: 'refresh-lock-profile-locks',
+  queues: [BackgroundJobType.REFRESH_EVENT_LOCKS],
+  jobs: (event, { queue }) => event.sportEventIds.map((sportEventId) => queue.request(BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId }, {
+    dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}`,
+  })),
+};
+
 /** A bracket write's loaded games move its slots' locks; its re-timed or moved Games move their own. */
 export const refreshBracketWrittenLocksHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_BRACKET_WRITTEN> = {
   key: 'refresh-bracket-written-locks',

@@ -113,6 +113,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     platformPricingProfileId: sportLeague.platformPricingProfileId,
     platformScoringProfileId: sportLeague.platformScoringProfileId,
     platformRatingProfileId: sportLeague.platformRatingProfileId,
+    platformLockProfileId: sportLeague.platformLockProfileId,
     playerPlatformTierProfileId: sportLeague.playerPlatformTierProfileId,
     noun: sportLeague.noun,
     participantType: sportLeague.participantType,
