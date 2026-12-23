@@ -45,6 +45,7 @@ import { BracketSeatService } from '../../../packages/core-api/src/modules/event
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
+import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
@@ -191,6 +192,7 @@ function fakes() {
     sideLineEntries: { enter: fn({ matches: [], entry: null }) },
     kickoffEntries: { enter: fn([]) },
     golfRoundEntries: { enter: fn(null) },
+    raceResultEntries: { enter: fn(null) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -230,6 +232,7 @@ function fakes() {
     sideLineEntries: stubInstance(GameSideLineEntry, services.sideLineEntries),
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
+    raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),

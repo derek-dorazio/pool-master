@@ -12,6 +12,7 @@ import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
+import { RaceResultEntry } from './race-result-entry';
 import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
@@ -194,7 +195,7 @@ export function createStrokePlayResultService(
 
 /** A finish-position event's results: the admin's finishing order (#622) and the feed's race sessions (#2045). */
 export function createRaceResultService(
-  ports: Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where a finishing order changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
@@ -209,6 +210,7 @@ export function createRaceResultService(
     participants: ports.participants,
     mappings: ports.participantProviderMappings,
     fieldGames: ports.fieldGames,
+    overrides: ports.adminOverrides,
     rounds: ports.sportEventRounds,
     sessionTypes: ports.sportLeagueSeasons,
     storesRaceResults: eventStoresRaceResults,
@@ -254,6 +256,8 @@ export interface SportEventServices {
   /** A root admin's line for one side of one Game: its periods and final, on a test event or as a correction over the feed on a synced one (#3284). */
   sideLineEntries: GameSideLineEntry;
   golfRoundEntries: GolfRoundEntry;
+  /** A root admin's result for one runner (#3284), held over the feed on a synced event. */
+  raceResultEntries: RaceResultEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
   sportLeagues: SportLeagueService;
@@ -458,6 +462,7 @@ export function createSportEventServices(
   // The one step every result entry route takes for a settled slot (#3284): refused in a closed year, else answered with its Re-settle.
   const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles });
   const strokePlayResults = createStrokePlayResultService(ports, domainEvents, findings, derivations, logger);
+  const raceResults = createRaceResultService(ports, domainEvents, findings, derivations, logger);
   return {
     eventFacts,
     rounds,
@@ -485,8 +490,18 @@ export function createSportEventServices(
     }),
     seats,
     strokePlayResults,
-    raceResults: createRaceResultService(ports, domainEvents, findings, derivations, logger),
+    raceResults,
     matchResults,
+    raceResultEntries: new RaceResultEntry({
+      sportEvents: events,
+      results: raceResults,
+      fieldGames: ports.fieldGames,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      consequences: entryConsequences,
+      now: systemClock,
+      logger,
+    }),
     golfRoundEntries: new GolfRoundEntry({
       sportEvents: events,
       rounds: strokePlayResults,

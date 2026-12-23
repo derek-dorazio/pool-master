@@ -20,6 +20,7 @@ import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import { strokePlayRoundOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
+import { raceResultOfSide, type RaceResultService } from '../scoring-families/finish-position/race-result-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { ParticipantFactEntries } from '../participants/participant-fact-entries';
 import { participantNameOf } from '../participants/participant-fact-overrides';
@@ -48,6 +49,8 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   results: Pick<MatchResultService, 'saveSidePeriodScores' | 'saveSideFinal'>;
   /** A golfer's round is written through the stroke-play results' own correction. */
   strokePlay: Pick<StrokePlayResultService, 'correctRound'>;
+  /** A runner's race result is written through the race results' own correction (#3284). */
+  raceResults: Pick<RaceResultService, 'correctResult'>;
   /** A field row's facts are written through the field's hand writes. */
   field: Pick<SportEventParticipantService, 'writeNumberValue' | 'writeStatus' | 'requireEvent'>;
   /** A Season's schedule state is written through its one owner (#2644). */
@@ -207,8 +210,8 @@ const participantStatusOf = (participant: Participant) => participant.status;
 /** The value of a field row's number column; null where the row has none. */
 const numberOf = (column: FieldRowNumberColumn) => (row: SportEventParticipant): number | null => row[column] ?? null;
 
-/** An override of a golfer's round. */
-type RoundWhere = AdminOverrideWhere<typeof AdminOverrideFact.STROKE_PLAY_ROUND>;
+/** An override of a competitor's side in a FIELD Game: a golfer's round, or a runner's race result (#3284). */
+type RoundWhere = AdminOverrideWhere<typeof AdminOverrideFact.STROKE_PLAY_ROUND | typeof AdminOverrideFact.RACE_RESULT>;
 
 /** Each override's round: the side results of their FIELD Games in one read. A round's override goes only with its side result, so a miss is a broken read. */
 async function overriddenRoundResultsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldGames'>, overrides: readonly RoundWhere[]): Promise<{ id: string; result: FieldSideResult }[]> {
@@ -304,6 +307,10 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     },
     [AdminOverrideFact.STROKE_PLAY_ROUND]: {
       readValues: async (overrides) => new Map((await overriddenRoundResultsOf(deps, overrides)).map(({ id, result }) => [id, strokePlayRoundOf(result)] as const)),
+      settledSlotsOf: (overrides) => settledSlotsOfRounds(deps, overrides),
+    },
+    [AdminOverrideFact.RACE_RESULT]: {
+      readValues: async (overrides) => new Map((await overriddenRoundResultsOf(deps, overrides)).map(({ id, result }) => [id, raceResultOfSide(result)] as const)),
       settledSlotsOf: (overrides) => settledSlotsOfRounds(deps, overrides),
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowReads(deps, numberOf('ranking')),
@@ -492,6 +499,24 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES], sportEventIdOf: ({ where }) => where.sportEventId },
         write: async ({ where }, round, source, at) => deps.strokePlay.correctRound(where.sportEventId, where, round, source, at),
         // A golfer's round can be empty: a removal the feed holds nothing against clears it.
+        unstatedValue: null,
+      },
+    },
+    [AdminOverrideFact.RACE_RESULT]: {
+      ...reads[AdminOverrideFact.RACE_RESULT],
+      read: async (override) => {
+        const [found] = await overriddenRoundResultsOf(deps, [override]);
+        if (found === undefined) return { value: null, settledSlot: () => Promise.resolve(null) };
+        return { value: raceResultOfSide(found.result), settledSlot: () => settledSlotOfRound(deps, override.where.sportEventId, found.result) };
+      },
+      // A removed fill clears the result (null): the runner had none before it.
+      write: async ({ where }, result, source, at) => deps.raceResults.correctResult(where.sportEventId, where, result, source, at),
+      // A removed correction brings the feed's result back with the event's score sync, or as the result the correction held out.
+      afterRemoval: {
+        kind: 'FEED',
+        returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES], sportEventIdOf: ({ where }) => where.sportEventId },
+        write: async ({ where }, result, source, at) => deps.raceResults.correctResult(where.sportEventId, where, result, source, at),
+        // A runner's result can be empty: a removal the feed holds nothing against clears it.
         unstatedValue: null,
       },
     },

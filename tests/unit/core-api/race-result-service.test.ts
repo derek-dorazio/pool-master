@@ -1,7 +1,7 @@
 import { calledVia, viaAdmin, adminStart, SYSTEM_START, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
-import { GameSideStatus, MatchStatus, Sport, SportEventParticipantStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, ParticipantStandingStatus, Sport, SportEventParticipantStatus, ProviderCode, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import {
   RaceResultService,
   type RaceResultRowInput,
@@ -14,6 +14,7 @@ import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { recordingDerivations } from '../../support/event-derivations';
+import { factAt, NO_STANDING_OVERRIDES, standingOverrideOn } from '../../support/standing-overrides';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -26,6 +27,9 @@ const NOW = new Date('2026-05-02T22:30:00.000Z');
 
 /** The session types the event's league plays as Rounds, as its session type mappings name them. */
 let playedSessionTypes: string[] = ['Race'];
+
+/** The root admin overrides of runners' results standing when the feed writes: none unless a test enters one. */
+let standingResults: StandingAdminOverride[] = [];
 
 async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeof NO_SETTLED_SLOTS.settledSlots, 'raiseIfSettled'> = NO_SETTLED_SLOTS.settledSlots, onDerive?: (store: InMemorySportEvents) => unknown) {
   const store = new InMemorySportEvents();
@@ -41,7 +45,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
   const scratched = store.addToField(event.id, scratchedHorse.id, { status: SportEventParticipantStatus.WITHDRAWN });
   const domainEvents = new RecordingDomainEvents();
   const derivations = recordingDerivations(() => onDerive?.(store));
-  const service = calledVia(new RaceResultService({ derivations, settledSlots,
+  const service = calledVia(new RaceResultService({ overrides: { standingOverridesToWrite: async () => standingResults }, derivations, settledSlots,
     events: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -295,7 +299,7 @@ describe('RaceResultService — apply', () => {
 describe('RaceResultService — clock', () => {
   it('stamps the standings an apply writes with the current time when it has no clock of its own', async () => {
     const { store, event } = await setup();
-    const service = calledVia(new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = calledVia(new RaceResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       field: store.fieldRepo(),
       participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -348,7 +352,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
   });
   const practice = session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2026-05-01T12:00:00.000Z', runners: [runner('Comet', 1), runner('Arrow', 2)] });
 
-  beforeEach(() => { playedSessionTypes = ['Race']; });
+  beforeEach(() => { playedSessionTypes = ['Race']; standingResults = []; });
 
   it('writes the race as the event\'s Round 1 Game with each driver\'s result and the standings, leaving practice unwritten', async () => {
     const { store, service, event, arrow, bolt, comet } = await setup(Sport.AUTO_RACING);
@@ -416,6 +420,148 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     expect(outcome.updatesSkipped).toBe(3);
   });
 
+  /** Bolt placed third by a root admin's correction over the feed's second (#3284), with its override standing on Bolt's side. */
+  async function boltCorrectedToThird() {
+    const setupResult = await setup(Sport.AUTO_RACING);
+    const { store, service, event, bolt } = setupResult;
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const side = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.id));
+    await service.correctResult(event.id, side, { status: GameSideStatus.FINISHED, position: 3 }, { kind: 'ADMIN', userId: 'admin-1', note: 'The stewards placed Bolt third.' }, NOW);
+    standingResults = [standingOverrideOn(side.gameId, { id: 'override-bolt', kind: AdminOverrideKind.CORRECTION, subjectId: side.sideResultId, ...factAt(AdminOverrideFact.RACE_RESULT, { sportEventId: event.id, gameId: side.gameId, sideNumber: side.sideNumber }) })];
+    return setupResult;
+  }
+
+  it('leaves a runner a root admin corrected as entered when the feed sends its own result again, ranks the event on the admin\'s place, and flags the override (#3284)', async () => {
+    const { store, service, event, arrow, bolt } = await boltCorrectedToThird();
+
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session({ runners: [runner('Arrow', 1), runner('Bolt', 2), runner('Comet', 3)] })], PROVIDER);
+
+    const placed = new Map(store.fieldSideRows.map((side) => [side.sportEventParticipantId, side.position]));
+    expect(placed.get(bolt.id)).toBe(3);
+    expect(store.standingRows.find((standing) => standing.sportEventParticipantId === bolt.id)?.position).toBe(3);
+    expect(store.standingRows.find((standing) => standing.sportEventParticipantId === arrow.id)?.position).toBe(1);
+    expect(outcome.overrideFlags.map((flag) => flag.overrideId)).toEqual(['override-bolt']);
+    expect(outcome.closedOverrideIds).toEqual([]);
+  });
+
+  it('closes the override of a runner a root admin corrected once the feed sends the admin\'s result, writing the rest of the race (#3284)', async () => {
+    const { store, service, event, bolt, comet } = await boltCorrectedToThird();
+
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session({ runners: [runner('Arrow', 1), runner('Bolt', 3), runner('Comet', 2)] })], PROVIDER);
+
+    const placed = new Map(store.fieldSideRows.map((side) => [side.sportEventParticipantId, side.position]));
+    expect([placed.get(bolt.id), placed.get(comet.id)]).toEqual([3, 2]);
+    expect(outcome.closedOverrideIds).toEqual(['override-bolt']);
+    expect(outcome.overrideFlags).toEqual([]);
+  });
+
+  it('closes the override of a runner a root admin corrected when the feed sends every result as it stands, writing no Game (#3284)', async () => {
+    const { store, service, event, bolt } = await boltCorrectedToThird();
+    const before = store.fieldSideRows.map((side) => ({ ...side }));
+
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session({ runners: [runner('Arrow', 1), runner('Bolt', 3), runner('Comet', null, GameSideStatus.DID_NOT_FINISH)] })], PROVIDER);
+
+    expect(outcome.closedOverrideIds).toEqual(['override-bolt']);
+    expect(outcome.changed).toEqual([]);
+    expect(store.fieldSideRows.find((side) => side.sportEventParticipantId === bolt.id)?.position).toBe(3);
+    expect(store.fieldSideRows.map((side) => side.position)).toEqual(before.map((side) => side.position));
+  });
+
+  it('stays quiet on a correction when the feed sends again the result the override already holds out, keeping the admin\'s place (#3284)', async () => {
+    const { store, service, event, bolt } = await boltCorrectedToThird();
+    standingResults = standingResults.map((standing) => ({ ...standing, heldFeedValue: { status: GameSideStatus.FINISHED, position: 2 }, heldFeedValueAt: NOW }));
+
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+
+    expect(store.fieldSideRows.find((side) => side.sportEventParticipantId === bolt.id)?.position).toBe(3);
+    expect(outcome.closedOverrideIds).toEqual([]);
+    expect(outcome.overrideFlags.map((flag) => flag.overrideId)).toEqual(['override-bolt']);
+  });
+
+  it('writes the feed\'s result over a runner a root admin filled with none, closing the fill (#3284)', async () => {
+    const { store, service, event, comet } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const side = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === comet.id));
+    await service.correctResult(event.id, side, null, { kind: 'ADMIN', userId: 'admin-1', note: 'Result under review.' }, NOW);
+    standingResults = [standingOverrideOn(side.gameId, { id: 'override-comet', kind: AdminOverrideKind.FILL, subjectId: side.sideResultId, ...factAt(AdminOverrideFact.RACE_RESULT, { sportEventId: event.id, gameId: side.gameId, sideNumber: side.sideNumber }) })];
+
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+
+    expect(store.fieldSideRows.find((each) => each.sportEventParticipantId === comet.id)?.status).toBe(GameSideStatus.DID_NOT_FINISH);
+    expect(outcome.closedOverrideIds).toEqual(['override-comet']);
+  });
+
+  it('clears one runner\'s result when a root admin\'s fill is removed, keeping the side\'s row and the runner\'s standing with no place (#3284)', async () => {
+    const { store, service, event, bolt } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const side = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.id));
+
+    await service.correctResult(event.id, side, null, { kind: 'ADMIN', userId: 'admin-1', note: 'No result.' }, NOW);
+
+    const cleared = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.id));
+    expect([cleared.status, cleared.position]).toEqual([null, null]);
+    const standing = expectDefined(store.standingRows.find((each) => each.sportEventParticipantId === bolt.id));
+    expect([standing.position, standing.displayPosition, standing.status]).toEqual([null, null, ParticipantStandingStatus.ACTIVE]);
+  });
+
+  it('saves no place for a runner a root admin says did not finish, whatever place was sent (#3284)', async () => {
+    const { store, service, event, bolt } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const side = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.id));
+
+    await service.correctResult(event.id, side, { status: GameSideStatus.DID_NOT_FINISH, position: 2 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Retired on lap 40.' }, NOW);
+
+    const corrected = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.id));
+    expect([corrected.status, corrected.position]).toEqual([GameSideStatus.DID_NOT_FINISH, null]);
+  });
+
+  it('leaves the event\'s standing on the race when a root admin corrects the earlier sprint (#3284)', async () => {
+    playedSessionTypes = ['Race', 'Sprint'];
+    const { store, service, event, arrow, bolt } = await setup(Sport.AUTO_RACING);
+    await store.addRounds(event.id, [{ roundNumber: 2, scheduledDate: NOW }]);
+    const sprint = session({ providerSessionId: '5504', sessionType: 'Sprint', startsAt: '2026-05-01T10:00:00.000Z' });
+    await service.persistSessionUpdatesForSportEvent(event.id, [sprint, session()], PROVIDER);
+    const ranked = store.standingRows.map((standing) => [standing.sportEventParticipantId, standing.position]);
+    const sprintBolt = expectDefined(store.fieldSideRows.find((each) => each.sportEventParticipantId === bolt.id && each.roundNumber === 1));
+
+    await service.correctResult(event.id, sprintBolt, { status: GameSideStatus.FINISHED, position: 1 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Sprint penalty reversed.' }, NOW);
+
+    expect(store.standingRows.map((standing) => [standing.sportEventParticipantId, standing.position])).toEqual(ranked);
+    expect(ranked.slice(0, 2)).toEqual([[arrow.id, 1], [bolt.id, 2]]);
+  });
+
+  it('writes a runner the feed newly places beside a runner a root admin corrected, deciding only the corrected one (#3284)', async () => {
+    const { store, service, event, comet } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session({ runners: [runner('Arrow', 1), runner('Bolt', 2)] })], PROVIDER);
+    const bolt = expectDefined(store.fieldSideRows[1]);
+    await service.correctResult(event.id, bolt, { status: GameSideStatus.FINISHED, position: 3 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Placed third.' }, NOW);
+    standingResults = [standingOverrideOn(bolt.gameId, { id: 'override-bolt', kind: AdminOverrideKind.CORRECTION, subjectId: bolt.sideResultId, ...factAt(AdminOverrideFact.RACE_RESULT, { sportEventId: event.id, gameId: bolt.gameId, sideNumber: bolt.sideNumber }) })];
+
+    const outcome = await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+
+    expect(store.fieldSideRows.find((each) => each.sportEventParticipantId === comet.id)?.status).toBe(GameSideStatus.DID_NOT_FINISH);
+    expect(outcome.overrideFlags.map((flag) => flag.overrideId)).toEqual(['override-bolt']);
+  });
+
+  it('refuses a correction of a side the race\'s Game does not have with 404 EVENT_PARTICIPANT_NOT_FOUND, writing nothing', async () => {
+    const { store, service, event } = await setup(Sport.AUTO_RACING);
+    await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
+    const [first] = store.fieldSideRows;
+    const before = store.fieldSideRows.map((side) => ({ ...side }));
+
+    await expect(service.correctResult(event.id, { gameId: expectDefined(first).gameId, sideNumber: 99 }, { status: GameSideStatus.FINISHED, position: 1 }, { kind: 'ADMIN', userId: 'admin-1', note: 'No such runner.' }, NOW))
+      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    expect(store.fieldSideRows).toEqual(before);
+  });
+
+  it('corrects one runner\'s result in the admin\'s name with the race left official, ranking the event\'s standing again (#3284)', async () => {
+    const { store, arrow, bolt } = await boltCorrectedToThird();
+
+    const ranked = new Map(store.standingRows.map((standing) => [standing.sportEventParticipantId, standing.position]));
+    expect([ranked.get(arrow.id), ranked.get(bolt.id)]).toEqual([1, 3]);
+    expect(store.fieldSideRows.every((side) => side.gameCompletedAt?.getTime() === NOW.getTime())).toBe(true);
+  });
+
   it('writes a corrected race again, reporting each driver whose result moved as updated', async () => {
     const { store, service, event, arrow, bolt } = await setup(Sport.AUTO_RACING);
     await service.persistSessionUpdatesForSportEvent(event.id, [session()], PROVIDER);
@@ -447,7 +593,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
   it('stamps the feed\'s race with the current time when the service has no clock of its own', async () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
-    const service = calledVia(new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = calledVia(new RaceResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventSessionTypes: async () => ['Race'] },
       storesRaceResults: eventStoresRaceResults,
@@ -484,7 +630,7 @@ describe('RaceResultService — an order changed after its slot settled (18.B)',
     return { named, settledSlots: { raiseIfSettled: (_sportEventId: string, seasonSlotIds: Iterable<string>) => { named.push([...seasonSlotIds]); return Promise.resolve(); } } };
   }
 
-  beforeEach(() => { playedSessionTypes = ['Race']; });
+  beforeEach(() => { playedSessionTypes = ['Race']; standingResults = []; });
 
   it('hands the race\'s slot to the settled-slot step before an admin\'s changed order is written, and nothing for an order sent again unchanged', async () => {
     const { named, settledSlots } = recordingSettledSlots();
