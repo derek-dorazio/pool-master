@@ -32,6 +32,8 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const event = store.addEvent({ providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'golf-event-1' }, ...eventOverrides });
+  // The uploads and test-data corrections below are a test event's: its places are worked out from to par.
+  store.eventSlotOf(event.id, { isTestData: true });
   // A round takes its slot's hole count when it is made, so the count is set first.
   if (holes !== undefined) store.slotPeriods.set(store.eventSlotOf(event.id).id, { unit: PeriodUnit.HOLE, count: holes });
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: new Date(SCHEDULED.getTime() + index * 24 * 60 * 60 * 1000) })));
@@ -557,14 +559,26 @@ describe('StrokePlayResultService — provider sync', () => {
     expect([result.overrideFlags, result.closedOverrideIds]).toEqual([[], []]);
   });
 
-  it('leaves a held place as entered when a root admin corrects the golfer\'s round, which re-ranks the rest of the field from to par (#3284)', async () => {
+  it('leaves a held place as entered when a root admin corrects another golfer\'s round, whose fed place stays too while their totals move (#3284)', async () => {
     const { service, store, event, anaEntry, benEntry, anaPlace } = await placedSetup(AdminOverrideKind.CORRECTION, { position: 2, displayPosition: 'T2' });
 
     await service.updateRoundScore(event.id, 1, benEntry.id, { strokes: 60, scoreToPar: -12 }, { kind: 'ADMIN', userId: 'admin-1', note: 'The card was signed for 60.' });
 
     expect(anaPlace()).toEqual({ position: 2, displayPosition: 'T2' });
-    expect(expectDefined(standingOf(store, benEntry.id)).position).toBe(1);
+    expect(expectDefined(standingOf(store, benEntry.id))).toMatchObject({ position: 2, displayPosition: '2', scoreToPar: -12 });
     expect(expectDefined(standingOf(store, anaEntry.id)).scoreToPar).toBe(-4);
+  });
+
+  it('keeps every place the feed stated when a root admin corrects one golfer\'s round on a synced event, working none out from to par (#3284)', async () => {
+    const { service, store, event, anaEntry, benEntry } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [placed('ext-ana', -4, 1), placed('ext-ben', -2, 2)], ProviderCode.BALLDONTLIE);
+    const placeOf = (rowId: string) => { const { position, displayPosition } = expectDefined(standingOf(store, rowId)); return { position, displayPosition }; };
+
+    await service.updateRoundScore(event.id, 1, benEntry.id, { strokes: 60, scoreToPar: -12 }, { kind: 'ADMIN', userId: 'admin-1', note: 'The card was signed for 60.' });
+
+    expect([placeOf(anaEntry.id), placeOf(benEntry.id)]).toEqual([{ position: 1, displayPosition: '1' }, { position: 2, displayPosition: '2' }]);
+    expect(expectDefined(standingOf(store, benEntry.id)).scoreToPar).toBe(-12);
   });
 
   it('writes a root admin\'s place on the golfer\'s standing, keeping its status and totals, clears it with a null, and refuses 409 EVENT_PLACE_NO_STANDING for a row with none (#3284)', async () => {

@@ -140,7 +140,8 @@ export interface GolfRoundScorePatch {
 }
 
 export interface StrokePlayResultServiceDeps {
-  events: Pick<SportEventRepository, 'findById'>;
+  /** The event, and whether it is a test event: a test event's places are worked out from its results (`eventPlaceIsFed`). */
+  events: Pick<SportEventRepository, 'findById' | 'isTestEvent'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
   participants: ParticipantRepository;
@@ -350,11 +351,8 @@ export class StrokePlayResultService {
     // rounds read next, and the write. One read, however many golfers.
     // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
-    // against each (#3284). The write's source says whether the event is a test event: the feed's
-    // and a root admin's write are on a synced event, a TEST_DATA write and the upload with no
-    // source (`applyRoundScores`, test events only) on a test event.
-    const onTestEvent = feed === undefined && (direct === undefined || direct.source.kind === 'TEST_DATA');
-    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: onTestEvent });
+    // against each (#3284). A feed's write is on a synced event; any other write asks the event.
+    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: feed === undefined && (await this.deps.events.isTestEvent(sportEventId)) === true });
     const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
     const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
@@ -403,7 +401,11 @@ export class StrokePlayResultService {
     // A round called off, or a call-off taken back, moves every golfer's totals, not only those named.
     const callOffMoved = [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber)) || [...calledOffBefore].some((roundNumber) => !calledOff.has(roundNumber));
 
-    const held = holdPlaces(standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved }), standings, standingPlaces, writes, feed);
+    // A write that is not the feed's (a root admin's round, a removed correction's held round) states
+    // no place: on an event whose places are fed it keeps every place the feed stated, rather than
+    // working the field's places out from to-par over them.
+    const keepPlaces = placeFed && feed === undefined;
+    const held = holdPlaces(standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved, keepPlaces }), standings, standingPlaces, writes, feed);
     const standingWrites = held.standings;
     const decided = mergeOverridesMet(decidedRounds, held.met);
     const standingByEntry = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
@@ -772,7 +774,12 @@ function standingWritesOf(
   merged: ReadonlyArray<FieldSideWrite & { roundNumber: number }>,
   standings: readonly FieldStanding[],
   asOf: Date,
-  { calledOff, everyGolfer }: { calledOff: ReadonlySet<number>; everyGolfer: boolean },
+  { calledOff, everyGolfer, keepPlaces }: {
+    calledOff: ReadonlySet<number>;
+    everyGolfer: boolean;
+    /** The write states no place and the event's places are fed: each golfer keeps the place stored, none is worked out. */
+    keepPlaces: boolean;
+  },
 ): FieldStandingWrite[] {
   const named = new Set(writes.map((write) => write.sportEventParticipantId));
   const totalled = everyGolfer ? new Set([...named, ...merged.map((result) => result.sportEventParticipantId)]) : named;
@@ -798,7 +805,7 @@ function standingWritesOf(
     standing.status === ParticipantStandingStatus.WITHDRAWN || standing.status === ParticipantStandingStatus.ELIMINATED
   );
   const feedPlaces = new Map(writes.flatMap((write) => (write.place === undefined ? [] : [[write.sportEventParticipantId, write.place] as const])));
-  if (feedPlaces.size > 0) {
+  if (feedPlaces.size > 0 || keepPlaces) {
     return [...byEntry.values()].map((standing) => {
       const place = feedPlaces.get(standing.sportEventParticipantId);
       if (place) return { ...standing, ...scoreRankOf(place.position, place.tied) };

@@ -685,6 +685,22 @@ describe('Golf round scores — a root admin\'s place on a synced event (#3284)'
     expect((await offer()).json()).toMatchObject({ adminOverrideId: override.id });
   });
 
+  it('keeps the feed\'s stated place when a root admin corrects the golfer\'s round through the round PATCH, while the totals follow the corrected round', async () => {
+    const { event, rory, tick, placeOf } = await syncedPlace('place-kept-on-round-patch');
+    await tick(-4, { position: 2, tied: true });
+    const admin = await createTestUser({ isRootAdmin: true });
+
+    const res = await getApp().inject({
+      method: 'PATCH',
+      url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`,
+      headers: admin.headers,
+      payload: { strokes: 60, scoreToPar: -12, note: 'The card was signed for 60.' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await placeOf()).toEqual({ position: 2, displayPosition: 'T2', total: 60, scoreToPar: -12 });
+  });
+
   it('closes a corrected place as FEED_AGREED once the feed states it, which then stands as the feed\'s', async () => {
     const { tick, enter, overrides, placeOf } = await syncedPlace('place-agreed');
     await tick(-4, { position: 2, tied: true });
