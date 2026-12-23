@@ -66,7 +66,7 @@ function eventOf(event: StrokePlayEvent) {
     externalId: event.externalId,
     name: event.name,
     startDate,
-    endDate,
+    end: { at: endDate, precision: 'DATE' as const },
     rounds: event.rounds,
     ...(event.venue !== undefined && { venue: event.venue }),
     ...(event.location !== undefined && { location: event.location }),

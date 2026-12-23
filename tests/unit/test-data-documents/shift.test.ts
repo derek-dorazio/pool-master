@@ -19,7 +19,7 @@ describe('moving a document\'s dates', () => {
     const event = moved.events[0] as (typeof moved.events)[number] | undefined;
     if (event === undefined) throw new Error('The event is kept');
     const later = (instant: string) => new Date(Date.parse(instant) + 52 * WEEK_MS).toISOString();
-    expect(event).toMatchObject({ startDate: later('2025-07-17T00:00:00.000Z'), endDate: later('2025-07-20T00:00:00.000Z'), name: 'The Open', rounds: 4 });
+    expect(event).toMatchObject({ startDate: later('2025-07-17T00:00:00.000Z'), end: { at: later('2025-07-20T00:00:00.000Z'), precision: 'DATE' }, name: 'The Open', rounds: 4 });
     expect(event.providerSlots).toEqual([{ place: { matchType: 'PROVIDER_CODE', code: 'THE_OPEN' }, startsAt: later('2025-07-17T00:00:00.000Z'), startsAtPrecision: 'DATE', endsAt: later('2025-07-20T00:00:00.000Z'), endsAtPrecision: 'DATE' }]);
     // A day-only date stays at the start of its day, and keeps its weekday.
     expect(new Date(event.startDate).getUTCHours()).toBe(0);
