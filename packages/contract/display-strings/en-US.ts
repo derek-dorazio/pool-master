@@ -552,6 +552,7 @@ export const enUS = {
       GAME_MATCH_AMBIGUOUS: 'Two games fit one match',
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
+      EVENT_ROUNDS_MISMATCH: 'Event rounds differ from the feed',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
       CHAMPION_UNDETERMINED: 'Champion undetermined',
       CHAMPION_CHANGED: 'Champion changed',
@@ -576,6 +577,7 @@ export const enUS = {
       SEASON_SCHEDULE_NOT_COMPLETE: 'Season schedule not stated complete',
       SLOT_NOT_PLAYED: 'Slot no event plays',
       EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
+      SERIES_GAMES_DO_NOT_FIT: 'Series games that do not fit the series',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
@@ -1616,6 +1618,7 @@ export const enUS = {
     GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
     GAME_KICKOFF_TEST_EVENT: 'This is a test event: set its kickoffs in its bracket.',
     GAME_NOT_UNDER_WAY: 'This game has not been played yet, so it has no score.',
+    GAME_ROUND_NOT_IN_SLOT: 'This game names a round its slot does not have, so the provider\'s games were not synced.',
     GAME_STATUS_INVALID: 'That status cannot be set by hand for this game: only a single game can be called off, and it is put back only from cancelled.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',
@@ -2057,6 +2060,9 @@ export const enUS = {
     // Weeks of a season's pick'em and survivor.
     week: 'Week',
     weekNumber: 'Week {{n}}',
+    // A series match a finding is about (#3656): its round, its number, its length and the Games the feed gives a winner.
+    seriesMatch: 'Round {{round}}, match {{match}}, best of {{games}}',
+    seriesMatchGamesWon: 'Round {{round}}, match {{match}}, best of {{games}}: {{won}} games won',
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',

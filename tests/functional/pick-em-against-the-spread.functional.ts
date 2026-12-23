@@ -21,7 +21,7 @@ import {
   saveGamePicks,
   submitGamePicks,
   updateContestConfiguration,
-  updateEventBracketMatch,
+  setMatchSpread,
 } from '@poolmaster/contract/sdk';
 import {
   ContestEntryStatus,
@@ -53,7 +53,7 @@ import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { insertTestSportLeague } from '../support/test-sport-league';
-import { bracketMatch, dtoSideTeam, matchEdit, readHomeAway, resultBody } from '../support/match-requests';
+import { bracketMatch, dtoSideTeam, homeSpreadRequest, readHomeAway, resultBody } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 
@@ -177,13 +177,13 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
     const setSpread = (matchNumber: number, homeSpread: number | null) =>
-      updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: matchEdit({ homeSpread }) });
+      setMatchSpread({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: homeSpreadRequest(homeSpread) });
     for (const [matchNumber, homeSpread] of [[1, -3.5], [2, 6.5], [3, -3]] as const) {
       const set = await setSpread(matchNumber, homeSpread);
       expect([set.error, set.data && readHomeAway(set.data.match).homeSpread]).toEqual([undefined, homeSpread]);
     }
     expectFunctionalError(
-      await updateEventBracketMatch({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 4 }, body: matchEdit({ homeSpread: 2.25 }) }),
+      await setSpread(4, 2.25),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
     // A released game's spread can change but not be cleared: a pool that took the week checked it once.

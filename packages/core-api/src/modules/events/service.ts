@@ -122,7 +122,7 @@ import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks,
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
-import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
+import { dailyRoundSchedule, roundsInSlots, slotRoundSchedule, statedRoundCountOf, statedRoundsFitSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
 import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs';
@@ -259,9 +259,11 @@ export interface ProviderEventDetail {
  * and its feed lists no rounds or sessions yet (#2355), so it is made once the feed lists them,
  * or its format is not one its league's provider scores (#2430), so it is never offered, or it is
  * a Season's slate whose games reach a competition with no name and plays the feed names none of
- * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made.
+ * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made,
+ * or it would play several head-to-head slots, a round in each, and its feed states another round
+ * count (#3653): raised as EVENT_ROUNDS_MISMATCH, never reconciled.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED' | 'ROUND_COUNT_MISMATCH';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 /**
@@ -282,6 +284,8 @@ export interface ProviderSeasonImport {
   created: SportEventAdminSummary[];
   /** Each provider event left alone, with the feed's name for it (null for a Season's slate, #2442). */
   skipped: Array<{ externalId: string; name: string | null; reason: ProviderEventSkipReason }>;
+  /** Each provider event skipped as ROUND_COUNT_MISMATCH (#3653): the count its feed states, and the head-to-head slots it would play, a round in each. */
+  roundCountMismatches: Array<{ externalId: string; name: string | null; stated: number; slots: number }>;
   /**
    * Each provider event whose format its league's provider does not score (#2430): those left
    * alone for it, and any already made whose feed now names an unscored format.
@@ -378,6 +382,12 @@ export interface ProviderEventsKeptCurrent {
   /** The linked events the feed listed whose details it left as they were (#3283). */
   unchanged: Array<{ sportEventId: string; externalId: string; name: string | null }>;
   settledStartEventIds: string[];
+  /**
+   * Each listed event whose feed states a round count (#3653): ADDED where its new rounds were
+   * added before it started, else AGREES or MISMATCH (`statedRoundCountOf`), with the count stated
+   * and the rounds it held before that are not called off (#3679).
+   */
+  roundCounts: Array<{ sportEventId: string; externalId: string; name: string | null; outcome: 'AGREES' | 'ADDED' | 'MISMATCH'; stated: number; held: number }>;
 }
 
 /** Whether members were last told of a move to a start other than the event's (#1735): never told is not. */
@@ -757,6 +767,7 @@ export class SportEventService {
     /** Each edition's slots, in step with `editions`: a new event whose slot this import dates is rescheduled with those dates. */
     const editionSlotIds: string[][] = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
+    const roundCountMismatches: ProviderSeasonImport['roundCountMismatches'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
@@ -895,10 +906,20 @@ export class SportEventService {
           unnamedSlots.push(...plays.map(({ slot }) => ({ seasonSlotId: slot.seasonSlotId, externalId })));
           continue;
         }
+        // The feed's round count is for its one event: a provider event split into several (a
+        // regular season's weeks) states none of theirs (#3653).
+        const statedRounds = judged.length === 1 && providerEvent.sessions === undefined ? providerEvent.rounds : undefined;
+        // An event across several head-to-head slots plays a round in each: a feed stating another count is raised, never reconciled (#3653).
+        if (!statedRoundsFitSlots([...plays.map(({ slot }) => slot), ...unplayed], statedRounds)) {
+          skipped.push({ externalId, name, reason: 'ROUND_COUNT_MISMATCH' });
+          roundCountMismatches.push({ externalId, name, stated: providerEvent.rounds ?? 0, slots: plays.length + unplayed.length });
+          continue;
+        }
         editionNames.push(modelName);
         editionSlotIds.push(plays.map(({ slot }) => slot.seasonSlotId));
         editions.push(providerEdition({
           ...providerEvent,
+          ...(playsHeadToHead(plays.map(({ slot }) => slot)) && { rounds: statedRounds }),
           name: editionName,
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
@@ -995,7 +1016,7 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots, finishedSlotsListed: [...finishedSlotsListed.values()], slotStartFills: { flags: slotStartFills.flags, closedOverrideIds: slotStartFills.closedOverrideIds, met: slotStartFills.met } };
+    return { created, skipped, roundCountMismatches, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots, finishedSlotsListed: [...finishedSlotsListed.values()], slotStartFills: { flags: slotStartFills.flags, closedOverrideIds: slotStartFills.closedOverrideIds, met: slotStartFills.met } };
   }
 
   /**
@@ -1140,8 +1161,34 @@ export class SportEventService {
       // the feed sets it (`eventNameSourceOf`, through the model's name the import gives), each
       // decided under the event's lock in its unit below.
       const fed: FedEventFacts = { name: modelName === undefined ? providerEvent.name ?? null : undefined, venue: providerEvent.venue };
-      return [{ event, externalId, changed, before, name: event.name, fed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
+      return [{ event, externalId, providerEvent, changed, before, name: event.name, fed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
     });
+    // A round count the feed states for a listed event (#3653), its sessions' where it lists them
+    // being theirs: the same agrees, more before the start are added in one write below.
+    const now = this.now();
+    const listedById = new Map<string, number>();
+    for (const { externalId } of listed) listedById.set(externalId, (listedById.get(externalId) ?? 0) + 1);
+    const roundsDecidedFor = (event: SportEvent, stated: number, calledOff: ReadonlyMap<string, number>) => {
+      const formats = new Map(event.slotDefinitions.map((definition) => [definition.id, definition.matchFormat]));
+      const slots = (slotsByEvent.get(event.id) ?? []).flatMap((slot) => {
+        const matchFormat = formats.get(slot.slotDefinitionId);
+        return matchFormat === undefined ? [] : [{ seasonSlotId: slot.id, startsAt: slot.startsAt, matchFormat }];
+      });
+      return statedRoundCountOf({ roundCount: event.roundCount, calledOffRounds: calledOff.get(event.id) ?? 0, startDate: event.startDate, status: event.status, slots }, stated, now);
+    };
+    // The count is its one event's: a provider event split into several states none of theirs.
+    const stating = listed.flatMap(({ event, externalId, providerEvent }) => {
+      const stated = providerEvent.sessions === undefined && listedById.get(externalId) === 1 ? providerEvent.rounds : undefined;
+      return stated === undefined ? [] : [{ event, externalId, stated }];
+    });
+    // The rounds called off count for nobody (#3679): a stated count is set against the rest.
+    const calledOff = stating.length === 0 ? new Map<string, number>() : await this.deps.rounds.calledOffRoundCounts(stating.map(({ event }) => event.id));
+    const roundCounts = stating.map(({ event, externalId, stated }) => {
+      const decided = roundsDecidedFor(event, stated, calledOff);
+      return { event, externalId, decided, stated, held: event.roundCount - (calledOff.get(event.id) ?? 0) };
+    });
+    const toAdd = roundCounts.filter(({ decided }) => decided.kind === 'ADD');
+    const gone = new Set<string>();
     // The listed events a root admin's name or venue stands on, read once: each is decided under its
     // lock even where the feed changed nothing, so a feed that now agrees closes the override.
     const overridden = new Set((await this.deps.overrides.standingOverridesOf(listed.flatMap(({ event }) => EVENT_OWN_FACTS.map((fact) => ({ fact, subjectId: event.id })))))
@@ -1150,7 +1197,33 @@ export class SportEventService {
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
     // Every event the loop writes, locked at once in id order (architecture-rules §5), after the
     // Season the caller locked: a unit never holds one event while it waits for another.
-    if (pending.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, pending.map(({ event }) => event.id));
+    const lockedIds = [...new Set([...pending.map(({ event }) => event.id), ...toAdd.map(({ event }) => event.id)])];
+    if (lockedIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, lockedIds);
+    // Rounds are added only as decided again under the event's lock: a release, a start moved or
+    // rounds written since the read above are seen, as the pending updates read theirs again.
+    if (toAdd.length > 0) {
+      const toAddIds = toAdd.map(({ event }) => event.id);
+      const [lockedEvents, calledOffNow] = await Promise.all([this.deps.sportEvents.findByIds(toAddIds), this.deps.rounds.calledOffRoundCounts(toAddIds)]);
+      const lockedNow = new Map(lockedEvents.map((event) => [event.id, event]));
+      for (const row of toAdd) {
+        const current = lockedNow.get(row.event.id);
+        // An event gone by the time its lock is held takes no rounds, and is not reported.
+        if (current === undefined) {
+          gone.add(row.event.id);
+          continue;
+        }
+        row.decided = roundsDecidedFor(current, row.stated, calledOffNow);
+        row.held = current.roundCount - (calledOffNow.get(current.id) ?? 0);
+      }
+    }
+    const additions = toAdd.flatMap(({ event, decided }) => (decided.kind === 'ADD' && !gone.has(event.id) ? [{ sportEventId: event.id, rounds: decided.rounds }] : []));
+    // The added rounds and what they move (their locks) in one unit (#3111).
+    if (additions.length > 0) {
+      await this.deps.derivations.writeAndDerive(async () => {
+        await this.deps.rounds.addRounds(additions);
+        return { changed: additions.map(({ sportEventId }) => ({ sportEventId, wrote: [EventWrite.ROUNDS_ADDED] })) };
+      });
+    }
     const changes: ProviderEventDetailsChange[] = [];
     for (const { event, externalId, changed, before, name, fed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
@@ -1189,7 +1262,14 @@ export class SportEventService {
       .map(({ event }) => event));
     const changedIds = new Set(changes.map(({ sportEventId }) => sportEventId));
     const unchanged = listed.filter(({ event }) => !changedIds.has(event.id)).map(({ event, externalId }) => ({ sportEventId: event.id, externalId, name: event.name }));
-    return { changes, unchanged, settledStartEventIds };
+    return {
+      changes,
+      unchanged,
+      settledStartEventIds,
+      roundCounts: roundCounts.filter(({ event }) => !gone.has(event.id)).map(({ event, externalId, decided, stated, held }) => ({
+        sportEventId: event.id, externalId, name: event.name, outcome: decided.kind === 'ADD' ? 'ADDED' as const : decided.kind, stated, held,
+      })),
+    };
   }
 
   /**
@@ -1825,8 +1905,10 @@ function playsHeadToHead(slots: ReadonlyArray<{ matchFormat: MatchFormat }>): bo
 /**
  * A provider event as a new edition, with the provider's id for it (#2004), on the Season slots its
  * games matched (#2005): its dates are those slots', which are their games'. Its rounds are its
- * sessions where it lists them, one per head-to-head slot (#2355), else the feed's round count on
- * sequential days, so `rounds` always matches the rounds created; never a guessed count.
+ * sessions where it lists them; one per slot of a head-to-head event over several (#2355); for a
+ * head-to-head event in one slot the rounds its feed states there, else one (#3653); else the
+ * feed's round count on sequential days, so `rounds` always matches the rounds created; never a
+ * guessed count.
  */
 function providerEdition(
   input: Omit<ProviderEventDetail, 'name'> & {
@@ -1847,14 +1929,15 @@ function providerEdition(
 ): NewEdition {
   const dates = eventDatesFromSlots(input.plays);
   if (dates === null) throw new Error(`Provider event ${input.externalId} matched no slot.`);
-  // A head-to-head slot is one round of its event (#2355): two sides meet in it, so its model, not
-  // the feed, says how many rounds it is; an event over several slots has a round per slot. A
-  // field's rounds are the feed's, and the import makes none before the feed lists them.
-  const roundCount = playsHeadToHead(input.plays) ? 1 : input.rounds;
+  // An event over several slots has a round per slot (#2355). A head-to-head event in one slot
+  // plays there the rounds its feed states, a draw's seven in one place (#3653), else one: two
+  // sides meet in it. A field's rounds are the feed's, and the import makes none before the feed lists them.
+  const roundCount = playsHeadToHead(input.plays) ? (input.plays.length === 1 ? input.rounds ?? 1 : 1) : input.rounds;
   if (input.sessionRounds === undefined && roundCount === undefined) throw new Error(`Provider event ${input.externalId} lists no rounds.`);
   const schedule = input.sessionRounds !== undefined
     ? input.sessionRounds.map(({ roundNumber, session }) => ({ roundNumber, scheduledDate: session.startsAt }))
-    : dailyRoundSchedule(roundCount ?? 0, dates.startDate);
+    // A draw's rounds in one place start with the slot until its games date them (#3653).
+    : playsHeadToHead(input.plays) ? slotRoundSchedule(roundCount ?? 1, dates.startDate) : dailyRoundSchedule(roundCount ?? 0, dates.startDate);
   return {
     event: {
       // A slate's id names none of our events (#2338): its events are found by their slots.

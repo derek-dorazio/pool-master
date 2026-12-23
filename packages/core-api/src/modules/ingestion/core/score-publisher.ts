@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -60,7 +60,7 @@ export interface LiveScorePublisherDeps {
   /** The event fields this container read lately: an event's is forgotten once its scores are written (#1163). */
   fieldCache?: Pick<EventFieldCache, 'forget'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfProvider' | 'resolveOfEventValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfProvider' | 'resolveOfEventValuesOfProvider' | 'resolveOfEventMatchesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now: Clock;
   /**
@@ -96,6 +96,10 @@ export interface LiveScorePersistenceResult {
    * whose periods now fit it. The publisher resolves the event's OPEN finding of the kind for each.
    */
   resolvedGameFindings?: readonly LiveScoreGameFinding[];
+  /** The series whose Games, as the feed states them, do not fit them (#3656): the publisher raises SERIES_GAMES_DO_NOT_FIT on each match. */
+  seriesFindings?: readonly LiveScoreSeriesFinding[];
+  /** The matches of the series the write counted and found fitting (#3656): the publisher resolves each one's open SERIES_GAMES_DO_NOT_FIT. */
+  fitSeriesMatchIds?: readonly string[];
   /**
    * The root admin overrides the write met and flags (#3281): a correction the feed differs from,
    * a fill the feed replaced. The publisher raises each override's finding, or bumps it.
@@ -111,6 +115,13 @@ export interface LiveScoreGameFinding {
     | typeof ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE;
   /** The provider's game id. */
   providerValue: string;
+}
+
+/** A series whose Games do not fit it (#3656): its match, and how many of its Games the feed gives a result. */
+export interface LiveScoreSeriesFinding {
+  sportEventRoundMatchId: string;
+  /** Its Games with a winner, with any the feed sends past its length. */
+  decidedGames: number;
 }
 
 /** The event a live-score batch is for: the one its sync is about (#2182). */
@@ -249,13 +260,25 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
     provider: providerRowOf(deps),
     participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
   });
-  await deps.findings.raiseOfProvider(providerRowOf(deps), (written.gameFindings ?? []).map((finding) => ({
-    ...finding,
-    severity: ProviderSyncFindingSeverity.WARNING,
-    sportLeagueId: sportEvent.sportLeagueId,
-    sportEventId: sportEvent.id,
-    providerValueName: null,
-  })));
+  await deps.findings.raiseOfProvider(providerRowOf(deps), [
+    ...(written.gameFindings ?? []).map((finding) => ({
+      ...finding,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      providerValueName: null,
+    })),
+    ...(written.seriesFindings ?? []).map(({ sportEventRoundMatchId, decidedGames }) => ({
+      kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      sportEventRoundMatchId,
+      providerValue: null,
+      providerValueName: null,
+      reasonCount: decidedGames,
+    })),
+  ]);
   const resolved = written.resolvedGameFindings ?? [];
   for (const kind of new Set(resolved.map((finding) => finding.kind))) {
     await deps.findings.resolveOfEventValuesOfProvider(providerRowOf(deps), {
@@ -265,6 +288,12 @@ async function raiseFindingsOfWrite(deps: LiveScorePublisherDeps, sportEvent: Pi
       providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
     });
   }
+  await deps.findings.resolveOfEventMatchesOfProvider(providerRowOf(deps), {
+    kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT,
+    sportLeagueId: sportEvent.sportLeagueId,
+    sportEventId: sportEvent.id,
+    sportEventRoundMatchIds: written.fitSeriesMatchIds ?? [],
+  });
   await deps.findings.raiseOverrideFlags({
     sportLeagueId: sportEvent.sportLeagueId,
     sportEventId: sportEvent.id,
