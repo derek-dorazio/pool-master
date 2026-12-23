@@ -273,6 +273,34 @@ function publicMethodNames(program, checked) {
   return names;
 }
 
+/**
+ * The names a call through a property (`a.name()`, `namespace.name()`) may use to reach one of
+ * `names`: each name itself and, from the syntax alone, every name an export renames one of them
+ * to (`export { name as alias }`), however many times over.
+ */
+export function callableNames(program, names) {
+  const callable = new Set(names);
+  const renames = [];
+  for (const source of program.getSourceFiles()) {
+    if (source.isDeclarationFile || source.fileName.includes('/node_modules/')) continue;
+    const visit = (node) => {
+      if (ts.isExportSpecifier(node) && node.propertyName) renames.push([node.propertyName.text, node.name.text]);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [from, to] of renames) {
+      if (callable.has(from) && !callable.has(to)) {
+        callable.add(to);
+        grew = true;
+      }
+    }
+  }
+  return callable;
+}
+
 /** A whole-program view: core-api source and its scripts, with the tests so test-only inputs are named. */
 function createCallerProgram() {
   const configPath = join(repoRoot, 'tests/tsconfig.json');
@@ -327,9 +355,10 @@ export function readRepositoryInputs({ methods = findQueryMethods(createProgram(
     for (const declaration of declarations) targets.set(declaration, entry);
   }
 
-  // A method call names the method, so only calls by a forked method's name are resolved; a bare
-  // function call is resolved whatever its name, since an import may rename it.
-  const methodNames = new Set(forked.map((method) => method.id.split('#')[1].split('.').pop()));
+  // A method call names the method, or a name it is re-exported under, so only calls by those
+  // names are resolved; a bare function call is resolved whatever its name, since an import may
+  // rename it.
+  const methodNames = callableNames(program, forked.map((method) => method.id.split('#')[1].split('.').pop()));
   const mayCall = (call) => !ts.isPropertyAccessExpression(call.expression) || methodNames.has(call.expression.name.text);
   for (const source of program.getSourceFiles()) {
     if (source.isDeclarationFile || source.fileName.includes('node_modules')) continue;
