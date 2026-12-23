@@ -14,6 +14,7 @@ import type {
   SportEventListResponse,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
+  GolfRoundEntryResponse,
   SportEventResponse,
   SportEventContestListResponse,
   SportEventRoundListResponse,
@@ -39,6 +40,7 @@ import type {
   EnterGameKickoffRequest,
   LoadSportEventBracketRequest,
   SaveGameSideLineRequest,
+  SaveGameSideLineResponse,
   RecordSportEventRoundMatchResultRequest,
   SetSportEventRoundMatchupsRequest,
   SportEventBracketResponse,
@@ -67,6 +69,7 @@ import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
 import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
+import { toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
@@ -140,7 +143,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, kickoffEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -421,11 +424,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     updateGolfRoundScore: async (
       request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; sportEventParticipantId: string }; Body: UpdateGolfRoundScoreRequest }>,
-    ): Promise<SportEventParticipantResponse> => {
+    ): Promise<GolfRoundEntryResponse> => {
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
-      await sportEvents.requireTestEvent(eventId);
-      await strokePlayResults.updateRoundScore(eventId, roundNumber, sportEventParticipantId, request.body);
-      return fieldRowResponse(eventId, sportEventParticipantId);
+      const { note, ...patch } = request.body;
+      const entry = await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
+      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: entry === null ? null : toSettledResultEntryDto(entry) };
     },
 
     getEventBracket: async (request: FastifyRequest<EventParams>): Promise<SportEventBracketResponse> => {
@@ -617,11 +620,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     saveGameSideLine: async (
       request: FastifyRequest<{ Params: { eventId: string; gameId: string; sideNumber: number }; Body: SaveGameSideLineRequest }>,
-    ): Promise<SportEventBracketResponse> => {
+    ): Promise<SaveGameSideLineResponse> => {
       const { eventId, gameId, sideNumber } = request.params;
       const { periodScores, final, note } = request.body;
-      const matches = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto) };
+      const { matches, entry } = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
+      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: entry === null ? null : toSettledResultEntryDto(entry) };
     },
 
     enterGameKickoff: async (

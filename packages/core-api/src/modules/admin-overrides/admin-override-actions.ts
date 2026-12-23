@@ -43,7 +43,7 @@ import { eachFactRead } from './each-fact-read';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
 
-class AdminOverrideError extends Error {
+export class AdminOverrideError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'AdminOverrideError';
@@ -221,6 +221,7 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.GAME_KICKOFF]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF], reads[AdminOverrideFact.GAME_KICKOFF]),
     [AdminOverrideFact.GAME_PERIOD_SCORES]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES], reads[AdminOverrideFact.GAME_PERIOD_SCORES]),
     [AdminOverrideFact.GAME_SIDE_SCORE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE], reads[AdminOverrideFact.GAME_SIDE_SCORE]),
+    [AdminOverrideFact.STROKE_PLAY_ROUND]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND], reads[AdminOverrideFact.STROKE_PLAY_ROUND]),
     [AdminOverrideFact.FIELD_ROW_RANKING]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_RANKING], reads[AdminOverrideFact.FIELD_ROW_RANKING]),
     [AdminOverrideFact.FIELD_ROW_SEED]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], reads[AdminOverrideFact.FIELD_ROW_SEED]),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], reads[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
@@ -238,6 +239,7 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.GAME_KICKOFF]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF], accesses[AdminOverrideFact.GAME_KICKOFF]),
     [AdminOverrideFact.GAME_PERIOD_SCORES]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES], accesses[AdminOverrideFact.GAME_PERIOD_SCORES]),
     [AdminOverrideFact.GAME_SIDE_SCORE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE], accesses[AdminOverrideFact.GAME_SIDE_SCORE]),
+    [AdminOverrideFact.STROKE_PLAY_ROUND]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND], accesses[AdminOverrideFact.STROKE_PLAY_ROUND]),
     [AdminOverrideFact.FIELD_ROW_RANKING]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_RANKING], accesses[AdminOverrideFact.FIELD_ROW_RANKING]),
     [AdminOverrideFact.FIELD_ROW_SEED]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], accesses[AdminOverrideFact.FIELD_ROW_SEED]),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),

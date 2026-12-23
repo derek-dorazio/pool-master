@@ -6,6 +6,7 @@ import { listMyContestEntriesQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
+import { myContestEntriesData } from '@/features/contests/test/contest-admin-fixtures';
 
 const { enterContestMock } = vi.hoisted(() => ({ enterContestMock: vi.fn() }));
 
@@ -45,8 +46,8 @@ describe('StartEntryButton — a new entry', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const thisLeague = listMyContestEntriesQueryKey({ path: { id: 'league-1' } });
     const otherLeague = listMyContestEntriesQueryKey({ path: { id: 'league-2' } });
-    queryClient.setQueryData(thisLeague, { entries: [], places: [] });
-    queryClient.setQueryData(otherLeague, { entries: [], places: [] });
+    queryClient.setQueryData(thisLeague, myContestEntriesData([]));
+    queryClient.setQueryData(otherLeague, myContestEntriesData([]));
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>

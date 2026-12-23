@@ -51,6 +51,7 @@ import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { weekRoundSlot } from '../../support/round-slots';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { flatMyEntries } from '../../support/my-entries';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2026-09-01T00:00:00.000Z');
@@ -709,7 +710,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    const placeOf = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).places;
+    const placeOf = async (name: string) => flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).places;
 
     expect(await placeOf('Alice')).toEqual([{ entryId: 'entry-alice', position: 1, tied: false, displayPosition: '1', isOut: false }]);
     expect(await placeOf('Bob')).toEqual([{ entryId: 'entry-bob', position: 2, tied: true, displayPosition: 'T2', isOut: true }]);

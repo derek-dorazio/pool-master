@@ -661,9 +661,11 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   pays it.
 - **A contest cannot be cancelled, and an entry cannot be made inactive.** A contest is
   `DRAFT`, `OPEN`, `ACTIVE` or `COMPLETED`; an entry slot is `DRAFT` or `SUBMITTED`.
-- **A cancelled slot counts for nothing.** It is settled with no result for anyone, adds
-  nothing to any total, and never holds its contest open. A contest whose covered slots are all
-  cancelled ends `COMPLETED` with no scores.
+- **A cancelled slot, or a slot no event plays, counts for nothing.** It is settled with no
+  result for anyone, adds nothing to any total, and never holds its contest open: a slot no event
+  plays that a root admin finished (#2644) settles its contests still `OPEN` too, since no event
+  can take them live (#3625). A contest whose covered slots are all cancelled or played by no
+  event ends `COMPLETED` with no scores.
 - **A league has no join policy.** Every join is through an invitation.
 - **No multi-event field pools.** A tiered, budget or sweepstakes contest covers one event; only
   pick'em and survivor span events, through a starting slot over a Season's weekly events. The

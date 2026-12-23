@@ -64,7 +64,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     severity: ProviderSyncFindingSeverity.WARNING,
     status: ProviderSyncFindingStatus.OPEN,
     sportLeague: LEAGUE,
-    sportEvent: null,
+    sportEvent: null, sportLeagueSeason: null,
     provider: { id: PROVIDER.id, name: PROVIDER.name, namesOurKeys: false },
     providerValue: 'golfer-9',
     providerSeasonPlace: null,
@@ -145,6 +145,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfLeaguesAtSyncKind: resolve('resolveOpenOfLeaguesAtSyncKind'),
     resolveOpenOfProviderExceptLeagueSyncKinds: resolve('resolveOpenOfProviderExceptLeagueSyncKinds'),
     resolveOpenOfProviderExceptValues: resolve('resolveOpenOfProviderExceptValues'),
+    resolveOpenOfProviderExceptSeasons: resolve('resolveOpenOfProviderExceptSeasons'),
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfProviderEventsExceptSlots: resolve('resolveOpenOfProviderEventsExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
@@ -311,10 +312,10 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, and the unmapped seed group its competition', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
-    const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId'] as const;
+    const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId'] as const;
     const subsets = Array.from({ length: 2 ** columns.length - 1 }, (_, index) => index + 1).map((mask) => columns.filter((_, index) => (mask & (1 << index)) !== 0));
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
     const fitting = needing.map((kind) => [kind, subsets
@@ -342,6 +343,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.START_TIME_MISSING,
       ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
       ProviderSyncFindingKind.SLOT_NOT_SETTLED,
+      ProviderSyncFindingKind.SLOT_NOT_PLAYED,
+      ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE,
       ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED,
       ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
       ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
@@ -369,6 +372,8 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.START_TIME_MISSING]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_NOT_SETTLED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: 'sportLeagueSeasonId',
       [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: 'sportLeagueCompetitionId',
     });

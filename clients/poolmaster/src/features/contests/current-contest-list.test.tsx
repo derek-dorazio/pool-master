@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
 import { ContestEntryStatus, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import type { ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
+import type { ContestEntryDto, ContestEntryPlaceDto, MyContestEntriesInContestDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
 import { CurrentContestList } from './current-contest-list';
 
@@ -34,6 +34,15 @@ const entriesByContestId = new Map<string, ContestEntryDto[]>([
 ]);
 const bestPlaceByContestId = new Map<string, ContestEntryPlaceDto>([[live.id, { entryId: 'live-1', position: 3, tied: false, displayPosition: '3', isOut: false }]]);
 
+/** The API's my-entries rows for these entries, best places and places (#3317). */
+function rowsOf(entries: ReadonlyMap<string, ContestEntryDto[]>, bestPlaces: ReadonlyMap<string, ContestEntryPlaceDto>, places: ReadonlyMap<string, ContestEntryPlaceDto>): MyContestEntriesInContestDto[] {
+  return [...entries].map(([contestId, mine]) => ({
+    contestId,
+    entries: mine.map((entry) => ({ entry, place: places.get(entry.id) ?? null })),
+    bestPlace: bestPlaces.get(contestId) ?? null,
+  }));
+}
+
 function drawList(props: Partial<ComponentProps<typeof CurrentContestList>> = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -44,7 +53,7 @@ function drawList(props: Partial<ComponentProps<typeof CurrentContestList>> = {}
           emptyBody="Nothing current."
           hasTeam
           leagueCode="BIGDAWGS"
-          myEntries={{ bestPlaceByContestId, entriesByContestId, placeByEntryId: new Map(), state: 'ready' }}
+          myEntries={{ contests: rowsOf(entriesByContestId, bestPlaceByContestId, new Map()), state: 'ready' }}
           testIdPrefix="list"
           {...props}
         />
@@ -155,7 +164,7 @@ describe('CurrentContestList', () => {
 
   it('offers Make week 2 picks beside the place on a live weekly contest whose week 2 takes picks, to the entry\'s pick screen', () => {
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
-    drawList({ contests: [survivor], myEntries: { bestPlaceByContestId, entriesByContestId: new Map([[live.id, [entry(live.id, 'live-1', ContestEntryStatus.DRAFT)]]]), placeByEntryId: new Map(), state: 'ready' } });
+    drawList({ contests: [survivor], myEntries: { contests: rowsOf(new Map([[live.id, [entry(live.id, 'live-1', ContestEntryStatus.DRAFT)]]]), bestPlaceByContestId, new Map()), state: 'ready' } });
 
     expect(row('live').getByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live/entries/live-1');
     expect(screen.getByTestId('list-live-status')).toHaveTextContent('Live·you\'re 3rd of 14');
@@ -197,16 +206,16 @@ describe('CurrentContestList', () => {
     const place = (entryId: string, isOut: boolean): ContestEntryPlaceDto => ({ entryId, position: isOut ? 4 : 1, tied: false, displayPosition: isOut ? '4' : '1', isOut });
     const placeByEntryId = new Map([[out.id, place(out.id, true)], [stillIn.id, place(stillIn.id, false)]]);
 
-    const { unmount } = drawList({ contests: [survivor], myEntries: { bestPlaceByContestId, entriesByContestId: new Map([[live.id, [out, stillIn]]]), placeByEntryId, state: 'ready' } });
+    const { unmount } = drawList({ contests: [survivor], myEntries: { contests: rowsOf(new Map([[live.id, [out, stillIn]]]), bestPlaceByContestId, placeByEntryId), state: 'ready' } });
     expect(row('live').getByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live/entries/live-in');
     unmount();
 
-    drawList({ contests: [survivor], myEntries: { bestPlaceByContestId, entriesByContestId: new Map([[live.id, [out]]]), placeByEntryId, state: 'ready' } });
+    drawList({ contests: [survivor], myEntries: { contests: rowsOf(new Map([[live.id, [out]]]), bestPlaceByContestId, placeByEntryId), state: 'ready' } });
     expect(row('live').queryByRole('link', { name: 'Make week 2 picks' })).not.toBeInTheDocument();
   });
 
   it('offers no picks while the viewer\'s entries are still loading, so it never starts a second entry', () => {
-    drawList({ myEntries: { bestPlaceByContestId, entriesByContestId: new Map(), placeByEntryId: new Map(), state: 'loading' } });
+    drawList({ myEntries: { contests: rowsOf(new Map(), bestPlaceByContestId, new Map()), state: 'loading' } });
 
     expect(screen.getByTestId('list-entered-note')).toHaveTextContent('Checking your entry...');
     expect(row('entered').queryByRole('button')).not.toBeInTheDocument();
