@@ -29,7 +29,7 @@ export interface EventFieldReads {
 }
 
 export interface EventFieldReaderDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findByIds' | 'findResultsVersions'>;
   field: Pick<SportEventParticipantRepository, 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent'>;
   /** The fields read lately: the app's one cache, which every field write forgets. */
   fieldCache: EventFieldCache;
@@ -67,18 +67,23 @@ export class EventFieldReader implements EventFieldReads {
   }
 
   /**
-   * The same field, as viewers poll it (#1163): the one read in this container within the last
-   * 30 seconds, else read now and kept. Every contest on the event shares it. A write through
-   * the events routes or ingestion forgets it, so this container's next read is current.
+   * The same field, as viewers poll it (#1163): the copy this container keeps under the event's
+   * results version (#3114), else read now and kept. Every contest on the event shares it, and a
+   * results write on any task gives the next poll a new key, so the field's scores move with the
+   * board's. What moves no version (a name, a valuation, a hand-set tier) is bounded by the cache's
+   * TTL. A write through the events routes or ingestion forgets it on this container at once.
    */
-  listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
-    return this.fieldCache.get(sportEventId, this.deps.now(), () => this.listEventParticipants(sportEventId));
+  async listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
+    const [version] = await this.deps.sportEvents.findResultsVersions([sportEventId]);
+    // An unknown event is refused by the read itself, and nothing is kept for it.
+    if (version === undefined) return this.listEventParticipants(sportEventId);
+    return this.fieldCache.get(sportEventId, this.deps.now(), () => this.listEventParticipants(sportEventId), version.resultsVersion);
   }
 
   /**
    * The same two reads for one fan-out (#1315), batched: the fields asked for together are read
-   * together, with their events, in the same few statements however many events. The cached
-   * read still answers from this container's cache first.
+   * together, with their events, in the same few statements however many events, the cached read
+   * among them.
    */
   batchedFieldReads(): EventFieldReads {
     const fields = new BatchedRead<string, SportEventParticipantView[]>(async (sportEventIds) => {
@@ -94,9 +99,12 @@ export class EventFieldReader implements EventFieldReads {
       listEventParticipants: (sportEventId) => fields.load(sportEventId),
       // A contest picks from one event's players, so there is nothing to batch.
       listEventPlayers: (sportEventId, coveredSeasonSlotIds) => this.listEventPlayers(sportEventId, coveredSeasonSlotIds),
-      listCachedEventParticipants: (sportEventId) => this.fieldCache.get(sportEventId, this.deps.now(), () => fields.load(sportEventId)),
+      // A fan-out reads its fields now and together: asking each event's version first would split
+      // the batch, and what it reads is current anyway.
+      listCachedEventParticipants: (sportEventId) => fields.load(sportEventId),
       batchedFieldReads: () => reads,
     };
     return reads;
   }
 }
+

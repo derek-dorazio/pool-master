@@ -814,6 +814,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return forgettingReads(ReadMemoKey.sportEvent, () => (jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma)));
   }
 
+  async findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, resultsVersion: true } });
+    return rows.map((row) => ({ sportEventId: row.id, resultsVersion: row.resultsVersion }));
+  }
+
   async markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (ids.length === 0 && jobs.length === 0) return;
     // Always called in the writer's unit of work (the derivations' results step), so both writes are its.

@@ -596,6 +596,12 @@ export interface SportEventRepository {
    */
   markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
+   * Each named event's results version (#3114, `SportEvent.resultsVersion`), in one statement:
+   * what the event field read keys its kept copy by, so the field moves with the board. An id with
+   * no event is left out.
+   */
+  findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]>;
+  /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
    * that covers no slot. One read.

@@ -220,6 +220,25 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.findResultsVersions', () => {
+      it('answers each named event\'s results version as it stands, one row per event, leaving out an event not named and an unknown id', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const moved = await w.event(league, { startsAt: at(5) });
+        const still = await w.event(league, { startsAt: at(12) });
+        await w.event(league, { startsAt: at(19) });
+        await w.events.markResultsChanged([moved], []);
+
+        const answered = await w.events.findResultsVersions([moved, still, moved, randomUUID()]);
+
+        expect([...answered].sort((left, right) => byText(left.sportEventId, right.sportEventId))).toEqual([
+          { sportEventId: moved, resultsVersion: await w.resultsVersionOf(moved) },
+          { sportEventId: still, resultsVersion: await w.resultsVersionOf(still) },
+        ].sort((left, right) => byText(left.sportEventId, right.sportEventId)));
+        expect(await w.events.findResultsVersions([])).toEqual([]);
+      });
+    });
+
     describe('SportEventRepository.markResultsChanged', () => {
       it('[leaves-others] moves each named event\'s results version up by one, leaving an event not named and an unknown id alone', async () => {
         const w = world();

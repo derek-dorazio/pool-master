@@ -937,6 +937,8 @@ export class InMemorySportEvents {
         for (const id of ids) if (this.events.some((event) => event.id === id)) this.resultsVersions.set(id, (this.resultsVersions.get(id) ?? 0) + 1);
         this.backgroundJobs.push(...jobs);
       },
+      findResultsVersions: async (ids) => this.events.filter((event) => ids.includes(event.id))
+        .map((event) => ({ sportEventId: event.id, resultsVersion: this.resultsVersions.get(event.id) ?? 0 })),
       coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
       // The store keeps no competitions: an event is one a ONE_EVENT competition with no proper name
       // makes, so the feed sets a synced event's name, and a test event's is its admin's.

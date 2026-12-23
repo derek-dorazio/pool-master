@@ -457,6 +457,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     isTestEvent: jest.fn().mockResolvedValue(null),
     coversTestSlot: jest.fn().mockResolvedValue(false),
     markResultsChanged: jest.fn().mockResolvedValue(undefined),
+    findResultsVersions: jest.fn().mockResolvedValue([]),
     findNameShape: jest.fn().mockResolvedValue(null),
     writeFacts: one(),
     findEmptyTierNumbers: noCounts(),
