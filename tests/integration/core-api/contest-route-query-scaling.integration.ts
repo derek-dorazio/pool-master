@@ -621,6 +621,16 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a roster contest's leaderboard narrowed to My entries and a search: the same statements for 2 entries as for 20 (#3173)", async () => {
+    // The commissioner holds no team, so My entries answers the whole board, and every team's name holds "team".
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/leaderboard',
+      seed: (entries) => seedRosterContest({ entries, events: 2 }),
+      call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard?mine=true&search=team`, commissioner),
+      rowsShown: (response) => okBody(response, ContestLeaderboardResponseSchema).entries.length,
+    });
+  });
+
   it("GET a roster contest's leaderboard: the same statements for 2 majors as for 20 (#1162)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/leaderboard',
@@ -888,6 +898,16 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  // The commissioner holds no team, so My entries answers the whole board.
+  it("GET a pick'em leaderboard narrowed to My entries: the same statements for 2 entries as for 20 (#3173)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
+      seed: (entries) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }),
+      call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/pick-em-leaderboard?mine=true`, commissioner),
+      rowsShown: (response) => okBody(response, PickEmLeaderboardResponseSchema).entries.length,
+    });
+  });
+
   it("GET a pick'em leaderboard: the same statements for 2 weeks as for 20 (#1162)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
@@ -902,6 +922,16 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
       seed: (entries) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard`, commissioner),
+      rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).entries.length,
+    });
+  });
+
+  // The commissioner holds no team, so My entries answers the whole board.
+  it('GET a survivor leaderboard narrowed to My entries: the same statements for 2 entries as for 20 (#3173)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
+      seed: (entries) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }),
+      call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard?mine=true`, commissioner),
       rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).entries.length,
     });
   });
@@ -936,6 +966,16 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/bracket-leaderboard',
       seed: seedBracketContest,
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/bracket-leaderboard`, commissioner),
+      rowsShown: (response) => okBody(response, BracketLeaderboardResponseSchema).entries.length,
+    });
+  });
+
+  // The commissioner holds no team, so My entries answers the whole board.
+  it('GET a bracket leaderboard narrowed to My entries: the same statements for 2 entries as for 20 (#3173)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/bracket-leaderboard',
+      seed: seedBracketContest,
+      call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/bracket-leaderboard?mine=true`, commissioner),
       rowsShown: (response) => okBody(response, BracketLeaderboardResponseSchema).entries.length,
     });
   });

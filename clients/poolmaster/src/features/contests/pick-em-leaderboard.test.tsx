@@ -251,11 +251,36 @@ describe('Pick\'em contest leaderboard', () => {
     expect(screen.queryByTestId('pick-em-leaderboard-game-week2-game-1-entry-1')).not.toBeInTheDocument();
   });
 
+  it('marks live only the week the API says is live, and none when it says the current week is not, whatever the week\'s own started and settled say', async () => {
+    const board = pickEmLeaderboardFixture();
+    primeMocks({ ...board, currentWeekLive: false });
+    renderLeaderboard();
+
+    const table = await screen.findByTestId('pick-em-leaderboard-table');
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent.replace('↕', ''))).toEqual(['Entry', 'Season', 'Week 2', 'Week 1']);
+  });
+
+  it('asks the API for the viewer\'s entries with My entries on and shows the rows it answers', async () => {
+    primeMocks();
+    const board = pickEmLeaderboardFixture();
+    // The API's answer to My entries: the viewer's entry-1 alone; its narrowing has its own tests.
+    getPickEmLeaderboardMock.mockImplementation((options: unknown) => Promise.resolve({
+      data: JSON.stringify(options).includes('"mine"') ? { ...board, entries: board.entries.filter((entry) => entry.entryId === 'entry-1') } : board,
+    }));
+    renderLeaderboard('?mine=1');
+
+    expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
+    expect(await screen.findByTestId('pick-em-leaderboard-row-entry-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('pick-em-leaderboard-row-entry-2')).not.toBeInTheDocument();
+    expect(JSON.stringify(getPickEmLeaderboardMock.mock.calls)).toContain('"mine":"true"');
+  });
+
   it('lists entries unranked and unopenable before the first kickoff, reading no picks, and says points show from then', async () => {
     const before = pickEmLeaderboardFixture();
     primeMocks({
       ...before,
       currentWeekId: 'slot-week-1',
+      currentWeekLive: false,
       weeks: before.weeks.map((week) => ({ ...week, status: 'SCHEDULED', started: false, settled: false, winnerEntryIds: [], tiebreakerTotalPoints: null })),
       entries: before.entries.map((entry) => ({
         ...entry,

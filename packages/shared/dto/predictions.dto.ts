@@ -262,6 +262,7 @@ export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
 export const PickEmLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
   currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.'),
+  currentWeekLive: z.boolean().describe('Whether the current week is being played (#3246): it has started and has not settled, so its points and places are scored live.'),
   mode: z.enum(PickEmMode),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread.'),
   rankedTopN: z.number().int().min(1).nullable().describe('A ranked pick\'em\'s top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts.'),
