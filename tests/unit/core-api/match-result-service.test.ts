@@ -2,7 +2,7 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
-import { StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
+import { ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
@@ -15,7 +15,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { DomainEventType, type DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { testEventResults, type TestEventResults } from '../../support/event-results';
 import { adminStart, calledVia, inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
-import { bracketRoundSlots } from '../../support/round-slots';
+import { bracketRoundSlots, reseedingBracketRoundSlots } from '../../support/round-slots';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { recordingDerivations } from '../../support/event-derivations';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
@@ -1198,6 +1198,74 @@ describe('MatchResultService on a week of games that form no bracket', () => {
     for (const team of [bills, jets]) {
       expect(standingOf(team.id)).toMatchObject({ position: null, displayPosition: null, status: ParticipantStandingStatus.COMPLETE });
     }
+  });
+});
+
+describe('MatchResultService readying a reseeded round for its field sync (#3724)', () => {
+  // Two first-round games (1 v 4, 2 v 3) whose slot reseeds, so the final is placed only by seed.
+  function reseedingFinal({ fielded = true }: { fielded?: boolean } = {}) {
+    const store = new InMemorySportEvents();
+    const sportRow = store.addSport(Sport.FOOTBALL);
+    // A UUID, as the field sync job's payload holds one.
+    const event = store.addEvent({ id: '3724aaaa-0000-4000-8000-000000000001', sport: Sport.FOOTBALL, status: SportEventStatus.IN_PROGRESS, ...(fielded && { syncProviderCode: ProviderCode.BALLDONTLIE }) });
+    const [one, two, three, four] = [1, 2, 3, 4].map((seed) => store.addToField(event.id, store.addParticipant(sportRow.id, `Seed ${String(seed)}`, { participantType: 'TEAM' }).id, { seedNumber: seed }));
+    const slots = reseedingBracketRoundSlots(2, [1]);
+    const match = (key: number, roundNumber: number, matchNumber: number, home: string | null, away: string | null) => legacyMatch({
+      id: `m${String(key)}`, sportEventId: event.id, roundNumber, slot: slots[roundNumber - 1], matchNumber,
+      homeSportEventParticipantId: home, awaySportEventParticipantId: away, isNeutralSite: false,
+      scheduledDate: null, status: MatchStatus.SCHEDULED, winnerSide: null, homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null, ending: MatchEnding.PLAYED,
+      advancesToMatchId: null, advancesToSide: null, homeSpread: null, completedAt: null, periodScores: [],
+      createdAt: AS_OF, updatedAt: AS_OF,
+    });
+    store.matchRows.push(match(1, 1, 1, one.id, four.id), match(2, 1, 2, two.id, three.id), match(3, 2, 1, null, null));
+    const domainEvents = new RecordingDomainEvents();
+    const service = new HomeAwayResults({ domainEvents, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
+    const ready = () => domainEvents.collected.filter((each) => each.type === DomainEventType.RESEEDED_ROUND_READY);
+    const placeOf = (key: number) => matchPlaceOf(expectDefined(store.matchRows.find((row) => row.id === `m${String(key)}`)));
+    const matchOf = (key: number) => expectDefined(store.matchRows.find((row) => row.id === `m${String(key)}`));
+    return { service, event, ready, placeOf, matchOf, one, two };
+  }
+
+  it('readies nothing once the round after holds both its teams', async () => {
+    const { service, event, ready, placeOf, matchOf, one, two } = reseedingFinal();
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    placeTeam(matchOf(3), MatchSide.HOME, one.id);
+    placeTeam(matchOf(3), MatchSide.AWAY, two.id);
+
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([]);
+  });
+
+  it('readies the round after once its last open match is final, not on the first of the round', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal();
+
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    expect(ready()).toEqual([]);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([{ type: DomainEventType.RESEEDED_ROUND_READY, sportEventId: event.id, roundNumber: 2 }]);
+  });
+
+  it('readies it again for a corrected winner, and not for the same result written again', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal();
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    await service.recordResult(event.id, placeOf(2), homeWins);
+    expect(ready()).toHaveLength(1);
+    await service.recordResult(event.id, placeOf(2), awayWins);
+
+    expect(ready()).toHaveLength(2);
+  });
+
+  it('readies nothing on an event no provider fields: a root admin places its round', async () => {
+    const { service, event, ready, placeOf } = reseedingFinal({ fielded: false });
+
+    await service.recordResult(event.id, placeOf(1), homeWins);
+    await service.recordResult(event.id, placeOf(2), homeWins);
+
+    expect(ready()).toEqual([]);
   });
 });
 
