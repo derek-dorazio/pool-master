@@ -160,8 +160,8 @@ async function released(client: Client, sportLeagueId: string, file: string, eve
   const event = events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === eventReadId));
   if (event === undefined) throw new Error(`${file}: no event of the league is read by "${eventReadId}"`);
   if (event.status !== 'DRAFT') return [];
-  const { consequence } = await must(releaseEvent({ client, path: { eventId: event.id } }), `Release ${event.name}`);
-  return [{ file, kind: 'FIELD', outcome: SendOutcome.RELEASED, detail: `${event.name} released: it becomes ${consequence.eventBecomes}` }];
+  const { consequence } = await must(releaseEvent({ client, path: { eventId: event.id } }), `Release the event read as "${eventReadId}"`);
+  return [{ file, kind: 'FIELD', outcome: SendOutcome.RELEASED, detail: `The event read as "${eventReadId}" was released: it becomes ${consequence.eventBecomes}` }];
 }
 
 /** Seats each event the set states seats for; its event must exist, made by the EVENTS document. */
