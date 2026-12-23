@@ -1781,6 +1781,18 @@ describe('period scores from the feed (#2476)', () => {
         await expect(disagreeFindings(event.id)).resolves.toEqual([]);
       });
 
+      it('refuses re-entering, over a corrected final, the feed\'s final it holds out with 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE, leaving the correction standing and the admin\'s final in place: the way back is Remove (#3510)', async () => {
+        const { event, externalId, teamId, admin, gameOneId } = await gameInPlay();
+        expect((await lineOf(admin, event.id, gameOneId, { final: { score: 26 } })).statusCode).toBe(200);
+        await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+
+        const back = await lineOf(admin, event.id, gameOneId, { final: { score: 30 } });
+
+        expect([back.statusCode, back.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE']);
+        expect(await dukeScore(event.id)).toBe(26);
+        expect((await sideOverrides(event.id)).map(([fact, kind, status, , held]) => [fact, kind, status, held])).toEqual([[AdminOverrideFact.GAME_SIDE_SCORE, 'CORRECTION', 'OPEN', { score: 30, shootoutScore: null }]]);
+      });
+
       it('closes a corrected final as agreed, and resolves its finding, once the feed sends the admin\'s final', async () => {
         const { event, externalId, teamId, admin, gameOneId } = await gameInPlay();
         expect((await lineOf(admin, event.id, gameOneId, { final: { score: 30 } })).statusCode).toBe(200);

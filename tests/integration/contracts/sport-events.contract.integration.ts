@@ -406,6 +406,16 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.coversTestSlot', () => {
+      it('answers true for an event on a test slot, false for one the sync keeps and for no event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const test = await w.event(league, { startsAt: at(5), testEvent: true });
+        const synced = await w.event(league, { startsAt: at(12) });
+        expect([await w.events.coversTestSlot(test), await w.events.coversTestSlot(synced), await w.events.coversTestSlot(randomUUID())]).toEqual([true, false, false]);
+      });
+    });
+
     describe('SportEventRepository.findReleaseFacts', () => {
       it('counts the event\'s scheduled rounds and, for an event that pairs by seed, its active field rows with no seed', async () => {
         const w = world();

@@ -3,14 +3,17 @@
  * Season, each naming a player's team and position by id (`SportLeagueSeasonParticipantTeam`).
  */
 
+import type { PositionProviderCodeMeaning } from '@poolmaster/contract';
 import type { BackgroundJobRequest, ProviderCode } from '../domain';
 
-/** A provider's code for one of a league's positions, as its provider mapping names it. */
-export interface RosterPositionCode {
-  providerCode: string;
-  sportLeaguePositionId: string;
-  isFieldEligible: boolean;
-}
+/**
+ * A provider's position code for a league, as its provider mapping states it (#3602): a code
+ * naming one of the league's positions, pickable into a field or not, or the feed's own spelling
+ * of no position. A code with no row is unknown.
+ */
+export type RosterPositionCode =
+  | { providerCode: string; meaning: typeof PositionProviderCodeMeaning.NAMES_POSITION; sportLeaguePositionId: string; isFieldEligible: boolean }
+  | { providerCode: string; meaning: typeof PositionProviderCodeMeaning.STATES_NO_POSITION };
 
 /** The league's ids a roster's feed ids name, read once for the whole roster. */
 export interface RosterIds {

@@ -148,6 +148,7 @@ describe('a sport league\'s setup checks once it is switched on', () => {
       [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
       [ProviderSyncFindingKind.DIVISION_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
       [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.POSITION_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
       [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
       [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: SportLeagueSetupAction.SET_SLOT_DATES,
       [ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]: SportLeagueSetupAction.OPEN_FINDING,

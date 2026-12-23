@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ParticipantType, ProviderCode, SlotProviderMatchType, Sport } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderCode, SlotProviderMatchType, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
@@ -222,7 +222,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const prisma = getPrisma();
       const made = await leagueWithDefinitions();
       const other = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: made.league.id, code: 'RB', displayOrder: 2, isFieldEligible: true }, select: { id: true } });
-      await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: made.league.id, sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, sportLeaguePositionId: other.id, providerCode: 'QB' } });
+      await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: made.league.id, sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: other.id, providerCode: 'QB' } });
 
       const added = await repository().addMissing(made.league.id, [targetOf(made)], { ...ownKeyRows(made), slots: [], conferences: [], divisions: [], seedGroups: [] });
 

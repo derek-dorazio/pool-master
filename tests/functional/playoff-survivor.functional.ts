@@ -27,6 +27,9 @@ import { enterSeedRound, EVERY_GAME_PLAYED, oneEventOf, placeSeedRound, playedSe
 import { withHomeAwayRead } from '../support/match-requests';
 import { deleteRunParticipants } from './season-seats';
 import { weekPlaceOf } from './survivor-week-place';
+import { adaptersOver } from '../support/adapters-over';
+import { systemJobRequests } from '../support/failed-jobs';
+import { settleContestJob } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 
 // Playoff survivor end to end over HTTP (#785), on the 2026 NFL playoffs as played: four rounds,
 // the 1 seeds on a bye, the Divisional round and the conference championships placed by reseeding.
@@ -201,12 +204,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     await playRound(4);
     // A settle job of the contest already waiting when the last write lands, as a retry leaves one,
     // is joined by that write rather than queued again: the write still answers only once it has run.
-    await getFunctionalPrisma().backgroundJob.create({
-      data: {
-        type: 'SETTLE_CONTEST', payload: { contestId, settleAt: new Date().toISOString() },
-        dedupeKey: `SETTLE_CONTEST:${contestId}`, runAt: new Date(Date.now() + 3_000), trigger: 'SCHEDULE',
-      },
-    });
+    await adaptersOver(getFunctionalPrisma()).backgroundJobs.enqueueReturning({ ...settleContestJob(systemJobRequests(getFunctionalPrisma()), contestId, new Date()), runAt: new Date(Date.now() + 3_000) });
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: players.bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 

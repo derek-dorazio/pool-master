@@ -420,6 +420,22 @@ export const LockSourceOrder = explicitOrder<LockSource>({
   [LockSource.ADMIN]: 3,
 });
 
+/**
+ * What a provider's position code means for its league (#3602): every code the feed sends has a
+ * row, so only a code no row names is unknown (POSITION_UNMAPPED).
+ */
+export const PositionProviderCodeMeaning = {
+  /** The code names one of the league's positions, pickable into a field or not (a cornerback). */
+  NAMES_POSITION: 'NAMES_POSITION',
+  /** The code is the feed's own spelling of "no position" ("Not Available", "NA", "-"): read as a player with none. */
+  STATES_NO_POSITION: 'STATES_NO_POSITION',
+} as const;
+export type PositionProviderCodeMeaning = (typeof PositionProviderCodeMeaning)[keyof typeof PositionProviderCodeMeaning];
+export const PositionProviderCodeMeaningOrder = explicitOrder<PositionProviderCodeMeaning>({
+  [PositionProviderCodeMeaning.NAMES_POSITION]: 0,
+  [PositionProviderCodeMeaning.STATES_NO_POSITION]: 1,
+});
+
 /** How a provider's games are matched to a slot definition (#2002, plan §1 and §6), in matching order. */
 export const SlotProviderMatchType = {
   /** A vendor id the provider's adapter names a game's place by (a golf tournament's id). */
@@ -1638,6 +1654,15 @@ export const ProviderSyncFindingKind = {
    * plays is missing until a migration adds its row. Subject: league, Provider and the value.
    */
   SEED_GROUP_UNMAPPED: 'SEED_GROUP_UNMAPPED',
+  /**
+   * A roster sync's feed gave a player a position code the league's provider mapping has no row
+   * for (#3602): neither a position of the league, pickable or not, nor the feed's spelling of no
+   * position. The player is left off the roster for the run. WARNING, since the code is unknown
+   * until a migration maps it. One per league, Provider and code, named by the first player the
+   * feed sent with it; the first full roster sync that finds the code mapped, or no longer sent,
+   * resolves it. Subject: league, Provider and the code as sent.
+   */
+  POSITION_UNMAPPED: 'POSITION_UNMAPPED',
   /**
    * A Season still open or to come has slots whose competition names a conference that no team
    * holds in the Season yet (#2052): the slots place no game, since a conference's slot takes only
@@ -4431,6 +4456,11 @@ export const AdminOverrideRemoval = {
   SYNCS_FEED: 'SYNCS_FEED',
   /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
   WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
+  /**
+   * A correction holding out no feed value, of a fact whose row is never empty (#3510): the fact's
+   * unstated value is written now, and the feed's sync of the event queued where it would still run.
+   */
+  WRITES_UNSTATED_VALUE: 'WRITES_UNSTATED_VALUE',
 } as const;
 export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
 /** The order the values are declared in. */
@@ -4438,4 +4468,5 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.CLEARS_VALUE]: 0,
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
+  [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 3,
 });

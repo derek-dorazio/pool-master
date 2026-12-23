@@ -24,6 +24,7 @@ import {
   ProviderSyncKind,
   Sport,
   eventDatesFromSlots,
+  PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
@@ -105,7 +106,7 @@ async function positionMappedAt(sportLeagueId: string, code: string, mappingIds:
   const prisma = getPrisma();
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId, code, displayOrder: 1, isFieldEligible: true }, select: { id: true } });
   await prisma.sportLeaguePositionProviderMapping.createMany({
-    data: mappingIds.map((sportLeagueProviderMappingId) => ({ sportLeagueId, sportLeaguePositionId: position.id, sportLeagueProviderMappingId, providerCode: code })),
+    data: mappingIds.map((sportLeagueProviderMappingId) => ({ sportLeagueId, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId, providerCode: code })),
   });
   return position.id;
 }
@@ -207,7 +208,7 @@ describe('Provider switch (#2032)', () => {
     await expect(asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId })))
       .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
 
-    await getPrisma().sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: kicker, sportLeagueProviderMappingId: league.nextMappingId, providerCode: 'K' } });
+    await getPrisma().sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: kicker, sportLeagueProviderMappingId: league.nextMappingId, providerCode: 'K' } });
     await runRemapJob(league, () => new Date(NOW.getTime() + 60_000));
 
     expect(await openFindings(league.id)).toEqual([]);

@@ -173,6 +173,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: [],
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
   [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: [],
+  [ProviderSyncFindingKind.POSITION_UNMAPPED]: [],
   [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: [],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
@@ -242,6 +243,7 @@ export const IDENTITY_MAPPED_VALUE_KINDS = [
   ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
   ProviderSyncFindingKind.DIVISION_UNMAPPED,
   ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+  ProviderSyncFindingKind.POSITION_UNMAPPED,
 ] as const satisfies readonly ProviderSyncFindingKind[];
 
 /** One of `IDENTITY_MAPPED_VALUE_KINDS`: the identity mapping action states the values it mapped for each. */
@@ -289,6 +291,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
   // The competition whose seed load found the value (#3398): a value may be a group of each of two.
   [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: ['sportLeagueCompetitionId'],
+  [ProviderSyncFindingKind.POSITION_UNMAPPED]: [],
   [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: ['seasonSlotId'],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],

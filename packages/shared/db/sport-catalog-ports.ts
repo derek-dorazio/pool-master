@@ -561,6 +561,12 @@ export interface SportEventRepository {
    */
   isTestEvent(sportEventId: string): Promise<boolean | null>;
   /**
+   * Whether the event covers a test slot (#3510), the database form of `isTestEvent`, without
+   * reading the event: false for an unknown event, so only a caller that has found the event (by
+   * a row on it) asks this. One read, for a route that only says whether an entry needs a note.
+   */
+  coversTestSlot(sportEventId: string): Promise<boolean>;
+  /**
    * The numbers of the tiers no active field row is in, per event slot id (#2044), in tier order,
    * for each slot asked about (empty where none). An event can't be released while its first
    * slot's set has any: no entry could pick from them.
