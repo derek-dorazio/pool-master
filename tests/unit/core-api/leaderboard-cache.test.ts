@@ -23,6 +23,8 @@ const MAX_STALE_MS = 60_000;
 
 interface Board {
   rows: string[];
+  /** When time alone changes the board; none when absent. */
+  validUntil?: Date;
 }
 
 const LoggedSchema = z.object({ action: z.string(), data: z.record(z.string(), z.unknown()) });
@@ -58,7 +60,8 @@ function setup(options: { maxBoards?: number; maxStaleMs?: number; store?: InMem
   let nowMs = T0.getTime();
   const keys = new Map<string, LeaderboardKey>();
   const rows = new Map<string, string[]>();
-  const calls = { keyReads: 0, computes: [] as string[] };
+  const calls = { keyReads: 0, computes: [] as string[], batches: [] as number[] };
+  let batches = 0;
   const lines: LogLine[] = [];
   const log = (level: LogLine['level']) => (line: unknown) => {
     lines.push({ level, ...LoggedSchema.parse(line) });
@@ -66,7 +69,7 @@ function setup(options: { maxBoards?: number; maxStaleMs?: number; store?: InMem
   const behaviour = {
     compute: (subject: BoardSubject): Promise<Board> => Promise.resolve({ rows: [...(rows.get(subject.contestId) ?? [])] }),
   };
-  const cache = new LeaderboardCache<BoardSubject, Board>({
+  const cache = new LeaderboardCache<BoardSubject, Board, number>({
     store: options.store ?? new InMemoryLeaderboardStore<Board>(options.maxBoards ?? 10),
     readKeys: (subjects) => {
       calls.keyReads += 1;
@@ -75,10 +78,16 @@ function setup(options: { maxBoards?: number; maxStaleMs?: number; store?: InMem
         return key ? [[subject, key] as const] : [];
       })));
     },
-    compute: (subject) => {
+    compute: (subject, batch) => {
       calls.computes.push(subject.contestId);
+      calls.batches.push(batch);
       return behaviour.compute(subject);
     },
+    newBatch: () => {
+      batches += 1;
+      return batches;
+    },
+    validUntilOf: (board) => board.validUntil ?? null,
     sizeOf: (board) => board.rows.length,
     maxStaleMs: options.maxStaleMs ?? MAX_STALE_MS,
     now: () => new Date(nowMs),
@@ -126,7 +135,36 @@ describe('LeaderboardCache', () => {
 
     expect(first.board).toEqual({ rows: ['ann', 'bob'] });
     expect(second).toEqual(first);
-    expect(calls).toEqual({ keyReads: 2, computes: ['contest-1'] });
+    expect(calls).toEqual({ keyReads: 2, computes: ['contest-1'], batches: [1] });
+  });
+
+  it('never sends a kept board once its validUntil has passed: the read waits for a new board, under a new ETag though the key is the same (#3114)', async () => {
+    const { cache, behaviour, set, advance } = setup();
+    set('contest-1', { structural: 's1', results: 'r1' }, ['ann']);
+    behaviour.compute = () => Promise.resolve({ rows: ['ann'], validUntil: new Date(T0.getTime() + 1_000) });
+    const before = await cache.get(CONTEST);
+    behaviour.compute = () => Promise.resolve({ rows: ['ann', 'bob'] });
+
+    advance(999);
+    const stillBefore = await cache.get(CONTEST);
+    advance(1);
+    const after = await cache.get(CONTEST);
+
+    expect(stillBefore).toEqual(before);
+    expect(after.board).toEqual({ rows: ['ann', 'bob'] });
+    expect(after.etag).not.toBe(before.etag);
+  });
+
+  it('hands every board one getMany computes the same batch, and each get a batch of its own (#3114)', async () => {
+    const { cache, calls, set } = setup();
+    set('contest-1', { structural: 's1', results: 'r1' }, ['ann']);
+    set('contest-2', { structural: 's1', results: 'r1' }, ['bob']);
+    set('contest-3', { structural: 's1', results: 'r1' }, ['cy']);
+
+    await cache.getMany([subjectOf('contest-1'), subjectOf('contest-2')]);
+    await cache.get(subjectOf('contest-3'));
+
+    expect(calls.batches).toEqual([1, 1, 2]);
   });
 
   it('shares one computation between readers asking for the same key at once', async () => {

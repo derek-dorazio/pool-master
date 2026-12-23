@@ -499,6 +499,18 @@ export class InMemoryContestWorld {
         return contest ? { id: contest.id, leagueId: contest.leagueId, updatedAt: contest.updatedAt } : null;
       },
       findByIds: async (ids) => ids.flatMap((id) => this.contests.get(id) ?? []),
+      // The world keeps no event rows, so each covered event is at its first results version.
+      findLeaderboardInputVersions: async (contestIds) => contestIds.flatMap((contestId) => {
+        const contest = this.contests.get(contestId);
+        if (contest === undefined) return [];
+        const entryTimes = [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => entry.updatedAt.getTime());
+        return [{
+          contestId,
+          contestUpdatedAt: contest.updatedAt,
+          latestEntryUpdatedAt: entryTimes.length === 0 ? null : new Date(Math.max(...entryTimes)),
+          events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0 })),
+        }];
+      }),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
       findByLeague: async (leagueId, statuses) =>

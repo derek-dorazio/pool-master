@@ -73,6 +73,7 @@ export type {
   ContestHead,
   ContestRepository,
   ContestSquadYetToEnter,
+  ContestLeaderboardInputVersions,
   SeasonSlotOfSeason,
   LeagueInvitationRepository,
   LeagueMembershipRepository,

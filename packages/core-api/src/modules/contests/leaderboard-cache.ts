@@ -24,8 +24,14 @@
  * ever answered with a board more than `maxStaleMs` behind its inputs, and a computation that
  * keeps failing turns into waits and errors rather than an old board.
  *
+ * Time alone also changes a board: a start reveals picks it did not show. Each board says when
+ * (`validUntil`, worked out by the board's own computation, so the reveal rule has one home), and a
+ * kept board is never sent from then on: the read waits, as for a structural change.
+ *
  * Readers asking for the same key at once share one computation. The ETag is the hash of the key
- * of the board sent, so it is the same on every task and always names the board the reader got.
+ * of the board sent and its `validUntil`, so it is the same on every task and always names the
+ * board the reader got. The boards one `getMany` computes share one batch (`newBatch`), so their
+ * reads can be answered together.
  *
  * The key is always read before the board is computed, and the computation runs outside the
  * request's read memo, so a kept board is never older than its key. Inside a unit of work the
@@ -91,6 +97,8 @@ export interface CachedLeaderboard<Board> {
 /** A board as the store keeps it. */
 export interface KeptLeaderboard<Board> extends CachedLeaderboard<Board> {
   key: LeaderboardKey;
+  /** The moment time alone changes the board (a start that reveals picks): it is not sent after it. Null when none is due. */
+  validUntil: Date | null;
   /** The last moment a read's key matched this board. */
   currentAt: Date;
 }
@@ -152,25 +160,37 @@ export class InMemoryLeaderboardStore<Board> implements LeaderboardStore<Board> 
   }
 }
 
-/** The strong ETag of the board `key` gives for `subject`: the same on every task. */
-function leaderboardKeyEtag(subject: BoardSubject, key: LeaderboardKey): string {
+/**
+ * The strong ETag of the board `key` gives for `subject`, computed while time alone changes it no
+ * sooner than `validUntil`: the same on every task. A board computed after a reveal has another
+ * `validUntil`, so another tag, though no input version moved.
+ */
+function leaderboardKeyEtag(subject: BoardSubject, key: LeaderboardKey, validUntil: Date | null): string {
   const hash = createHash('sha256')
-    .update(JSON.stringify([subject.contestId, subject.kind, subject.shownSlot, key.structural, key.results]))
+    .update(JSON.stringify([subject.contestId, subject.kind, subject.shownSlot, key.structural, key.results, validUntil?.toISOString() ?? null]))
     .digest('base64url');
   return `"lb-${hash}"`;
 }
 
 type CacheLogger = Pick<FastifyBaseLogger, 'info' | 'warn'>;
 
-export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board> {
+export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board, Batch = undefined> {
   store: LeaderboardStore<Board>;
   /**
    * The key of each subject as its inputs stand now, in a fixed number of statements however
    * many subjects are asked. A subject it leaves out is a fault.
    */
   readKeys(subjects: readonly Subject[]): Promise<Map<Subject, LeaderboardKey>>;
-  /** The subject's board from the rows as they stand. Everything it uses is read here, after the key. */
-  compute(subject: Subject): Promise<Board>;
+  /**
+   * The subject's board from the rows as they stand. Everything it uses is read here, after the
+   * key. `batch` is the one `newBatch` gave the get or getMany that asked, so boards computed
+   * together can share their reads.
+   */
+  compute(subject: Subject, batch: Batch): Promise<Board>;
+  /** What the boards one get or getMany computes share (batched reads); none when absent. */
+  newBatch?: () => Batch;
+  /** When time alone changes the board (#3114): a kept board is not sent from then on. Null when never. */
+  validUntilOf(board: Board): Date | null;
   /** The board's size for the log: its rows. */
   sizeOf(board: Board): number;
   maxStaleMs: number;
@@ -185,16 +205,20 @@ const ComputedFor = {
 } as const;
 type ComputedFor = (typeof ComputedFor)[keyof typeof ComputedFor];
 
-export class LeaderboardCache<Subject extends BoardSubject, Board> {
+export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undefined> {
   /** Computations under way, by subject and key: readers of the same key share one. */
   private readonly inFlight = new Map<string, Promise<KeptLeaderboard<Board>>>();
 
-  constructor(private readonly deps: LeaderboardCacheDeps<Subject, Board>) {}
+  constructor(private readonly deps: LeaderboardCacheDeps<Subject, Board, Batch>) {}
 
   /** The subject's board: kept when its key is unchanged, else as the file comment says. */
   async get(subject: Subject): Promise<CachedLeaderboard<Board>> {
     const keys = await this.keysOf([subject]);
-    return this.boardFor(subject, keyIn(keys, subject));
+    return this.boardFor(subject, keyIn(keys, subject), this.newBatch());
+  }
+
+  private newBatch(): Batch {
+    return this.deps.newBatch?.() as Batch;
   }
 
   /**
@@ -204,8 +228,9 @@ export class LeaderboardCache<Subject extends BoardSubject, Board> {
   async getMany(subjects: readonly Subject[]): Promise<Map<Subject, PromiseSettledResult<CachedLeaderboard<Board>>>> {
     if (subjects.length === 0) return new Map();
     const keys = await this.keysOf(subjects);
+    const batch = this.newBatch();
     return new Map(await Promise.all(subjects.map(async (subject) => {
-      const outcome: PromiseSettledResult<CachedLeaderboard<Board>> = await (async () => this.boardFor(subject, keyIn(keys, subject)))()
+      const outcome: PromiseSettledResult<CachedLeaderboard<Board>> = await (async () => this.boardFor(subject, keyIn(keys, subject), batch))()
         .then((value) => ({ status: 'fulfilled' as const, value }), (reason: unknown) => ({ status: 'rejected' as const, reason }));
       return [subject, outcome] as const;
     })));
@@ -216,37 +241,39 @@ export class LeaderboardCache<Subject extends BoardSubject, Board> {
     return outsideReadMemo(() => this.deps.readKeys(subjects));
   }
 
-  private async boardFor(subject: Subject, key: LeaderboardKey): Promise<CachedLeaderboard<Board>> {
+  private async boardFor(subject: Subject, key: LeaderboardKey, batch: Batch): Promise<CachedLeaderboard<Board>> {
     // A unit of work sees its own uncommitted rows, which no other reader may be handed.
-    if (inUnitOfWork()) return answerOf(await this.computeBoard(subject, key, ComputedFor.READ));
+    if (inUnitOfWork()) return answerOf(await this.computeBoard(subject, key, batch, ComputedFor.READ));
 
     const kept = await this.deps.store.find(subject);
     const now = this.deps.now();
-    if (kept !== null && kept.key.structural === key.structural) {
+    // A board past its `validUntil` shows less than time has revealed: it is never sent, late or not.
+    const timely = kept !== null && (kept.validUntil === null || now < kept.validUntil);
+    if (kept !== null && timely && kept.key.structural === key.structural) {
       if (kept.key.results === key.results) {
         await this.deps.store.confirm(subject, kept.etag, now);
         return answerOf(kept);
       }
       if (now.getTime() - kept.currentAt.getTime() < this.deps.maxStaleMs) {
-        this.computeBehind(subject, key);
+        this.computeBehind(subject, key, batch);
         return answerOf(kept);
       }
     }
-    return answerOf(await this.computeShared(subject, key, ComputedFor.READ));
+    return answerOf(await this.computeShared(subject, key, batch, ComputedFor.READ));
   }
 
   /** Starts the new board's computation without waiting for it; its failure is logged where it is computed. */
-  private computeBehind(subject: Subject, key: LeaderboardKey): void {
-    outsideRequest(() => this.computeShared(subject, key, ComputedFor.BACKGROUND)).catch(() => undefined);
+  private computeBehind(subject: Subject, key: LeaderboardKey, batch: Batch): void {
+    outsideRequest(() => this.computeShared(subject, key, batch, ComputedFor.BACKGROUND)).catch(() => undefined);
   }
 
   /** The computation of `subject`'s board under `key` that is under way, else a new one, kept when it lands. */
-  private computeShared(subject: Subject, key: LeaderboardKey, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
+  private computeShared(subject: Subject, key: LeaderboardKey, batch: Batch, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
     const flight = JSON.stringify([placeOf(subject), key.structural, key.results]);
     const underWay = this.inFlight.get(flight);
     if (underWay !== undefined) return underWay;
     const computing = (async () => {
-      const computed = await this.computeBoard(subject, key, computedFor);
+      const computed = await this.computeBoard(subject, key, batch, computedFor);
       await this.deps.store.keep(subject, computed);
       return computed;
     })();
@@ -260,7 +287,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board> {
   }
 
   /** Computes the board, logging the contest, kind, milliseconds, statements and size (#3089 §4). */
-  private computeBoard(subject: Subject, key: LeaderboardKey, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
+  private computeBoard(subject: Subject, key: LeaderboardKey, batch: Batch, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
     const computedAt = this.deps.now();
     const startedAt = performance.now();
     return countingQueriesOf(async (usage) => {
@@ -273,7 +300,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board> {
         statements: usage.queryCount,
       });
       try {
-        const board = await outsideReadMemo(() => this.deps.compute(subject));
+        const board = await outsideReadMemo(() => this.deps.compute(subject, batch));
         const data = { ...measured(), size: this.deps.sizeOf(board) };
         // No request owns a background computation, so its budget is checked here.
         if (data.statements > REQUEST_QUERY_BUDGET) {
@@ -281,7 +308,8 @@ export class LeaderboardCache<Subject extends BoardSubject, Board> {
         } else {
           this.deps.logger.info({ action: 'leaderboard.compute', data }, 'Leaderboard computed');
         }
-        return { key, etag: leaderboardKeyEtag(subject, key), computedAt, currentAt: computedAt, board };
+        const validUntil = this.deps.validUntilOf(board);
+        return { key, etag: leaderboardKeyEtag(subject, key, validUntil), computedAt, currentAt: computedAt, validUntil, board };
       } catch (err) {
         this.deps.logger.warn({ action: 'leaderboard.compute.failed', data: measured(), err }, 'Leaderboard computation failed');
         throw err;

@@ -5,6 +5,7 @@
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import type { Prisma } from '@prisma/client';
 import type {
+  ContestLeaderboardInputVersions,
   ContestAlreadyRunning,
   ContestSameFormatRunning,
   ContestCreate,
@@ -170,6 +171,30 @@ export async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 
 /** A status filter as a where on a contest's status: empty when it names no status. */
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+
+  async findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]> {
+    if (contestIds.length === 0) return [];
+    // One statement: joined, not one read per relation, so the key costs the same for every board.
+    const rows = await this.prisma.contest.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...contestIds] } },
+      select: {
+        id: true,
+        updatedAt: true,
+        entries: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
+        seasonSlots: { select: { seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true } } } } } } } },
+      },
+    });
+    return rows.map((row) => ({
+      contestId: row.id,
+      contestUpdatedAt: row.updatedAt,
+      latestEntryUpdatedAt: row.entries[0]?.updatedAt ?? null,
+      events: [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => {
+        const event = seasonSlot.eventSlot?.sportEvent;
+        return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion }] as const];
+      })).values()],
+    }));
+  }
 
   async findById(id: string): Promise<Contest | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contest}${id}`, async () => {

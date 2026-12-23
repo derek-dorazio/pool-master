@@ -903,6 +903,16 @@ export interface ContestSquadYetToEnter {
   hasUnsubmittedEntry: boolean;
 }
 
+/** What one contest's leaderboard is computed from, as versions (`ContestRepository.findLeaderboardInputVersions`). */
+export interface ContestLeaderboardInputVersions {
+  contestId: string;
+  contestUpdatedAt: Date;
+  /** The latest `updatedAt` of the contest's entries; null while it has none. */
+  latestEntryUpdatedAt: Date | null;
+  /** The events its covered slots are played in, each with its results version. */
+  events: { sportEventId: string; resultsVersion: number }[];
+}
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
   /**
@@ -915,6 +925,13 @@ export interface ContestRepository {
   findHeadById(id: string): Promise<ContestHead | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */
   findByIds(ids: readonly string[]): Promise<Contest[]>;
+  /**
+   * What each contest's leaderboard is computed from, as versions (#3114): the contest's own
+   * `updatedAt`, its latest entry's, and each covered event with its results version
+   * (`SportEvent.resultsVersion`). One statement however many contests; a contest that is gone is
+   * left out. The leaderboard cache's key read, and nothing else.
+   */
+  findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]>;
   /** The league's contests in one of `statuses`, newest first. */
   findByLeague(leagueId: string, statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /** The contests of any of these leagues in any of these statuses, in one read, oldest first (#3169). */

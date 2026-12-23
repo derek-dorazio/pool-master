@@ -547,6 +547,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findById: one(),
     findSquadsYetToEnter: many(),
     findByIds: many(),
+    findLeaderboardInputVersions: many(),
     findByLeague: many(),
     findByLeagues: many(),
     findCurrentByLeague: many(),
