@@ -200,7 +200,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     updateEvent: async (request: FastifyRequest<EventParams & { Body: UpdateSportEventRequest }>): Promise<SportEventResponse> => {
-      const updated = await sportEvents.updateEvent(request.params.eventId, request.body);
+      const { note, ...updates } = request.body;
+      const updated = await sportEvents.updateEvent(request.params.eventId, updates, { userId: request.authUser?.userId ?? '', note: note ?? null });
       return { event: mapSportEventToDto(updated, now()) };
     },
 

@@ -140,6 +140,9 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
       [AdminOverrideFact.PARTICIPANT_STATUS]: reading('participant status', ParticipantStatus.ACTIVE, false),
+      // Nor an event's own name or venue.
+      [AdminOverrideFact.EVENT_NAME]: reading('event name', 'The Open', false),
+      [AdminOverrideFact.EVENT_VENUE]: reading('venue', 'Royal Troon', false),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {

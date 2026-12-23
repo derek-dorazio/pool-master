@@ -24,6 +24,7 @@ import {
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
 import { refusal } from '../../support/refusal';
+import { EventFactEntries } from '../../../packages/core-api/src/modules/events/event-fact-entries';
 import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
@@ -215,6 +216,7 @@ function fakes() {
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const typedServices: SportEventServices = {
     sportEvents: stubInstance(SportEventService, services.sportEvents),
+    eventFacts: stubInstance(EventFactEntries, {}),
     rounds: stubInstance(SportEventRoundService, services.rounds),
     bracket: stubInstance(SportEventBracketService, services.bracket),
     tiers: stubInstance(SportEventTierService, services.tiers),
@@ -322,15 +324,15 @@ describe('event writes', () => {
     expect(services.sportEvents.createEvent.mock.calls).toEqual([[{ seasonSlotIds: ['slot-1'], name: 'Open' }]]);
   });
 
-  it('updates an event with the body as sent, clearing a venue sent as null', async () => {
+  it('updates an event with the body as sent, clearing a venue sent as null, and passes the signed-in admin and the correction\'s note apart from the changes', async () => {
     const { services, handlers } = fakes();
 
     await callHandler(handlers.updateEvent, stubRequest({ params, body: { name: 'Masters', venue: null } }));
-    await callHandler(handlers.updateEvent, stubRequest({ params, body: { autoLifecycleEnabled: false } }));
+    await callHandler(handlers.updateEvent, stubRequest({ params, body: { venue: 'Augusta National', note: 'The feed has the old course.' } }));
 
     expect(services.sportEvents.updateEvent.mock.calls).toEqual([
-      [EVENT_ID, { name: 'Masters', venue: null }],
-      [EVENT_ID, { autoLifecycleEnabled: false }],
+      [EVENT_ID, { name: 'Masters', venue: null }, { userId: expect.any(String), note: null }],
+      [EVENT_ID, { venue: 'Augusta National' }, { userId: expect.any(String), note: 'The feed has the old course.' }],
     ]);
   });
 

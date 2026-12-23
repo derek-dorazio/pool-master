@@ -21,7 +21,7 @@ import type {
 } from '@/lib/api';
 import { listSportsQueryKey } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
-import { SlotKind, TierSetKind } from '@poolmaster/contract';
+import { EventNameSetBy, SlotKind, TierSetKind } from '@poolmaster/contract';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 /** The Standard pricing profile's id, which `sportLeagueFixture` names. */
@@ -95,6 +95,7 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     releaseChecks: passingReleaseChecks(),
     releaseConsequence: releaseConsequenceFixture(),
+    nameSetBy: EventNameSetBy.FEED,
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T10:00:00.000Z',

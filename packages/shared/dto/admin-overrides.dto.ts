@@ -76,6 +76,14 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.PARTICIPANT_STATUS),
     status: z.enum(ParticipantStatus).describe('The participant\'s status in its sport league.'),
   }).describe('A participant\'s status in its sport league (#3285).'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.EVENT_NAME),
+    name: z.string().describe('The event\'s own name, as its league\'s events sync writes it from the feed.'),
+  }).describe('An event\'s own name, where the feed sets it (#3285).'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.EVENT_VENUE),
+    venue: z.string().describe('Where the event is played.'),
+  }).describe('An event\'s venue (#3285).'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 
@@ -83,7 +91,7 @@ export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
  * Where an override's value is, by the kind of row it is keyed by (#3286): the ids a screen links
  * out by, each subject's own. `event` is how a member names the event its subject is in, `season`
  * how the Season's member names its Season (#2644), `participant` how the participant's member
- * names its participant (#3285); those two are in no event.
+ * names its participant (#3285); those two are in no event. An event's own member is named as its event.
  */
 function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.ZodRawShape, Participant extends z.ZodRawShape>(event: Event, season: Season, participant: Participant) {
   return z.discriminatedUnion('subject', [
@@ -114,6 +122,10 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       sportLeagueId: z.uuid().describe('The participant\'s sport league.'),
       ...participant,
     }).describe('A participant\'s own fact: its name, nationality or status. It is in no event.'),
+    z.object({
+      subject: z.literal(AdminOverrideSubject.EVENT),
+      ...event,
+    }).describe('An event\'s own fact: its name or venue (#3285).'),
   ]).describe('Where the override\'s value is, by the kind of row it is keyed by.');
 }
 
@@ -156,7 +168,7 @@ const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
-    removal: z.literal(AdminOverrideRemoval.SYNCS_FEED).describe('A correction whose event\'s sync would run now: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
+        removal: z.literal(AdminOverrideRemoval.SYNCS_FEED).describe('A correction whose sync would run now (the event\'s, or for an event\'s own name or venue with no feed value held, its league\'s events sync of the event\'s Season): the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
     feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against the correction; null where no sync has held a value out.'),
     automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle that follows once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
   }),

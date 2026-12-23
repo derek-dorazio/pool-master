@@ -13,8 +13,9 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   leagues*).
 - **The sync owns a synced league's events** (domain-model-concepts §1 *The sync owns events*). It creates them, keeps their name,
   venue and dates current, loads their fields and games, and tiers and prices the field while
-  the event is a draft. **The provider wins** over an admin's edit of those details, until each fact's slice of the
-  override rule lands (domain-model-conventions-rules §17 *A fed value and an admin's override*). A sync never
+  the event is a draft. A root admin's correction of a name or venue is an override the sync
+  holds over the feed (domain-model-conventions-rules §17 *A fed value and an admin's override*,
+  *An event's own name and venue* below); dates come from the event's slots. A sync never
   sets status: status follows the dates. A draft releases itself once its ready checks pass.
 - **Three syncs, one schedule.** Events (the league's event list), Field (participants and
   games) and Scores (live scores). One ingestion schedule covers every league; webhooks carry
@@ -1540,6 +1541,35 @@ note and no override, which nothing could ever close. Short name and ranking sta
 a participant, so removing a correction writes the feed's value it held at once, where it holds
 one; otherwise the value is left to the feed's next write of the participant, offered only while
 a sync that writes participants is selected for the league.
+
+**An event's own name and venue (#3285).** An event's name (`EVENT_NAME`) and venue
+(`EVENT_VENUE`) are keyed by the event (`sportEventId`, subject `EVENT`), whose `where` names its
+league, and locked by the event's row, the events sync's scope for them. Who sets the name is one
+answer, `eventNameSourceOf` (`shared/domain/event-name.ts`), read from the event's competition and
+slot (`SportEventRepository.findNameShape`): the feed for a tournament whose competition has no
+proper name and a slot that is neither named nor a week; the competition (a `ONE_EVENT`
+competition's proper name) or the slot definition (a bowl's proper name, or a nameless week's,
+worded when read) otherwise; the root admin for a test event. The same answer decides what the
+events sync writes, what the event read offers (`nameSetBy`), and what the edit takes: a name the
+feed does not set is refused with 409 `EVENT_NAME_SET_BY_COMPETITION` or
+`EVENT_NAME_SET_BY_SLOT_DEFINITION`, to be changed where it is set, and the sync never compares a
+name the model gives with an override. A venue is fed on every event, and an event the feed gives
+none takes a fill.
+
+The events sync (`keepProviderEventsCurrent`) writes each listed event in its own unit of work: it
+takes the event's lock, reads the overrides standing on its name and venue under it, decides each
+fed value with `decideAutoWrite`, writes them through the event's one writer of these two facts
+(`EventFactEntries.writeFacts`, `SportEventRepository.writeFacts`) with the override effects,
+raises the override flags and settles the findings of the overrides it closed; its dates go on
+through the event update as before. An event the feed changed nothing on is still decided where an
+override stands on it, so a feed that comes to agree closes it. A root admin enters them through
+the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one; a
+value sent as it stands is not entered; a cleared venue is 409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`);
+a test event's are a plain write with no note and no override. Removing a correction writes the
+feed's value it held at once, where it holds one; otherwise it queues the league's events sync
+of the event's Season (the usual job and dedupe key), offered while the league's events provider
+has an id for that Season. Deleting an event deletes its overrides first. A name or venue change
+is not a result, so it rebuilds no leaderboard.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

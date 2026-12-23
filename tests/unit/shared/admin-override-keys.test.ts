@@ -15,7 +15,7 @@ describe('an admin override\'s key and location', () => {
     }
   });
 
-  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores and final score by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a participant\'s own facts by the participant', () => {
+  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores and final score by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a participant\'s own facts by the participant, an event\'s own name and venue by the event', () => {
     expect(Object.fromEntries(FACTS.map((fact) => [fact, [ADMIN_OVERRIDE_FACT_SUBJECTS[fact], adminOverrideSubjectKeyOf(fact)]]))).toEqual({
       [AdminOverrideFact.GAME_KICKOFF]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
       [AdminOverrideFact.GAME_PERIOD_SCORES]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
@@ -28,6 +28,8 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.PARTICIPANT_NAME]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.PARTICIPANT_STATUS]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
+      [AdminOverrideFact.EVENT_NAME]: [AdminOverrideSubject.EVENT, 'sportEventId'],
+      [AdminOverrideFact.EVENT_VENUE]: [AdminOverrideSubject.EVENT, 'sportEventId'],
     });
   });
 });

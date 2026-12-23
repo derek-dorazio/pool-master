@@ -313,6 +313,29 @@ export const EventGroupingOrder = explicitOrder<EventGrouping>({
   [EventGrouping.EVENT_PER_SLOT]: 1,
 });
 
+/**
+ * Who sets a sport event's own name (#3285; `eventNameSourceOf`): the events sync from the feed,
+ * the root admin who made a test event, its competition, or its slot definition. A root admin's
+ * correction of the name is offered only where the feed sets it.
+ */
+export const EventNameSetBy = {
+  /** The events sync, from the feed's own name for the event (a tournament, a Grand Prix weekend). */
+  FEED: 'FEED',
+  /** The root admin who made the test event. */
+  ADMIN: 'ADMIN',
+  /** Its competition's proper name, for the one event of a ONE_EVENT competition. */
+  COMPETITION: 'COMPETITION',
+  /** Its slot definition: the slot's proper name, or none for a week event, named when read (#2314). */
+  SLOT_DEFINITION: 'SLOT_DEFINITION',
+} as const;
+export type EventNameSetBy = (typeof EventNameSetBy)[keyof typeof EventNameSetBy];
+export const EventNameSetByOrder = explicitOrder<EventNameSetBy>({
+  [EventNameSetBy.FEED]: 0,
+  [EventNameSetBy.ADMIN]: 1,
+  [EventNameSetBy.COMPETITION]: 2,
+  [EventNameSetBy.SLOT_DEFINITION]: 3,
+});
+
 /** Where a competition's field comes from (#2182, 10h.2d), in the order shown. */
 export const CompetitionFieldSource = {
   /** The feed's teams are the field. */
@@ -4361,6 +4384,10 @@ export const AdminOverrideFact = {
   PARTICIPANT_NATIONALITY: 'PARTICIPANT_NATIONALITY',
   /** A participant's status in its sport league: active or inactive (#3285); not a field row's status in an event. The subject is the participant. */
   PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
+  /** A sport event's own name (#3285): the name the events sync writes, the model's or the feed's. The subject is the event. */
+  EVENT_NAME: 'EVENT_NAME',
+  /** A sport event's venue (#3285), as its feed names it. The subject is the event. */
+  EVENT_VENUE: 'EVENT_VENUE',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4376,6 +4403,8 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.PARTICIPANT_NAME]: 8,
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 9,
   [AdminOverrideFact.PARTICIPANT_STATUS]: 10,
+  [AdminOverrideFact.EVENT_NAME]: 11,
+  [AdminOverrideFact.EVENT_VENUE]: 12,
 });
 
 /**
@@ -4393,6 +4422,8 @@ export const AdminOverrideSubject = {
   SEASON: 'SEASON',
   /** A sport league's participant (#3285): its name, nationality and status. In no event and no Season. */
   PARTICIPANT: 'PARTICIPANT',
+  /** A sport event itself (#3285): its name and venue. */
+  EVENT: 'EVENT',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4402,6 +4433,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
   [AdminOverrideSubject.PARTICIPANT]: 4,
+  [AdminOverrideSubject.EVENT]: 5,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

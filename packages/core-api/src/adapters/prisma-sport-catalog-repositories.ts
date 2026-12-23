@@ -55,6 +55,7 @@ import type {
   SportEventSlotTierRepository,
   SportEventStatusMoveWrite,
   SportEventEdit,
+  SportEventFactsWrite,
   EventSyncedLeague,
   SportLeagueFilters,
   SportLeagueRepository,
@@ -87,9 +88,9 @@ import type {
   SportLeague,
   SportLeagueSeasonSlot,
   SlotPricing,
-  SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode, SyncKindOffer
+  SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, sportEventEndsBy, StartPrecision } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, sportEventEndsBy, StartPrecision } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -837,6 +838,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
       this.prisma.adminOverride.deleteMany({ where: { game: { sportEventId: id } } }),
       this.prisma.adminOverride.deleteMany({ where: { sideResult: { game: { sportEventId: id } } } }),
       this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId: id } } }),
+      // The event's own overrides (its name and venue, #3285): their key refuses the event's delete otherwise.
+      this.prisma.adminOverride.deleteMany({ where: { sportEventId: id } }),
       // The bracket first: its matches name field rows and rounds.
       this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId: id } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: field }),
@@ -925,6 +928,50 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async coversTestSlot(sportEventId: string): Promise<boolean> {
     const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, ...COVERS_TEST_SLOT }, select: { id: true } });
     return slot !== null;
+  }
+
+  async findNameShape(sportEventId: string): Promise<EventNameShape | null> {
+    const row = await this.prisma.sportEvent.findUnique({
+      where: { id: sportEventId },
+      select: {
+        slots: {
+          select: {
+            seasonSlot: {
+              select: {
+                isTestData: true,
+                definition: { select: { name: true, slotKind: true } },
+                seasonCompetition: { select: { competition: { select: { id: true, name: true, eventGrouping: true } } } },
+              },
+            },
+          },
+        },
+      },
+      relationLoadStrategy: 'join',
+    });
+    if (row === null) return null;
+    // An event's slots are all of one competition; an event of an EVENT_PER_SLOT competition plays
+    // one slot. Whether it is a test event is read from every slot, as `isTestEvent` reads it.
+    const competition = soleItem([...new Map(row.slots.map(({ seasonSlot }) => [seasonSlot.seasonCompetition.competition.id, seasonSlot.seasonCompetition.competition] as const)).values()]);
+    if (competition === undefined) return null;
+    const isTestData = isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
+    if (competition.eventGrouping === EventGrouping.ONE_EVENT) return { isTestData, eventGrouping: competition.eventGrouping, competitionName: competition.name };
+    const slot = soleItem(row.slots);
+    if (slot === undefined) return null;
+    return { isTestData, eventGrouping: competition.eventGrouping, slotKind: slot.seasonSlot.definition.slotKind, slotName: slot.seasonSlot.definition.name };
+  }
+
+  async writeFacts({ sportEventId, values, enterableFacts }: SportEventFactsWrite): Promise<void> {
+    await forgettingReads(ReadMemoKey.sportEvent, async () => {
+      await this.prisma.sportEvent.update({
+        where: { id: sportEventId },
+        data: {
+          ...(values.name !== undefined && { name: values.name }),
+          ...(values.venue !== undefined && { venue: values.venue }),
+        },
+        select: { id: true },
+      });
+      await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
+    });
   }
 
   async findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>> {

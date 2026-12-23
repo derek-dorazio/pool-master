@@ -62,6 +62,10 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: string;
   /** A participant's status in its sport league (#3285). */
   [AdminOverrideFact.PARTICIPANT_STATUS]: ParticipantStatus;
+  /** A sport event's own name, where the feed sets it (#3285). */
+  [AdminOverrideFact.EVENT_NAME]: string;
+  /** A sport event's venue (#3285). */
+  [AdminOverrideFact.EVENT_VENUE]: string;
 }
 
 /** The parts of a participant's name, each compared on its own (#3285). */
@@ -224,6 +228,23 @@ function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equ
   };
 }
 
+/**
+ * A sport event's own fact (#3285): written by its league's events sync in the event's own unit of
+ * work, under the event's row lock. A correction where the feed states one, a fill where it states
+ * none, by the one entry rule.
+ */
+function eventText(fact: typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE): AdminOverrideFactPolicy<string> {
+  return {
+    policy: AdminOverridePolicy.CORRECT,
+    syncKinds: [ProviderSyncKind.EVENTS],
+    lockScope: AdminOverrideLockScope.SPORT_EVENT,
+    isFull: () => true,
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(z.string().min(1), fact, stored, overrideId),
+  };
+}
+
 const participantNameSchema = z.object({ name: z.string().min(1), firstName: z.string().nullable(), lastName: z.string().nullable() });
 
 /** The one table: every enterable fact, exhaustively. */
@@ -253,6 +274,8 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
     toStored: (value) => value,
     fromStored: (stored, overrideId) => readStored(z.enum(ParticipantStatus), AdminOverrideFact.PARTICIPANT_STATUS, stored, overrideId),
   }),
+  [AdminOverrideFact.EVENT_NAME]: eventText(AdminOverrideFact.EVENT_NAME),
+  [AdminOverrideFact.EVENT_VENUE]: eventText(AdminOverrideFact.EVENT_VENUE),
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

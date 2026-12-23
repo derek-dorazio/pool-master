@@ -30,6 +30,7 @@ import { SportLeagueService, type SportDataProviderLookup } from '../sport-catal
 import { NO_PROVIDERS } from '../ingestion/provider-lookup';
 import { EventLifecycleService, type EventLifecycleContestDeps, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
 import type { DomainEvents } from '../domain-events';
+import { EventFactEntries } from './event-fact-entries';
 import { SportEventService } from './service';
 import { SportEventBracketService } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
@@ -262,6 +263,8 @@ export interface SportEventServices {
   testBoxScores: TestBoxScoreService;
   /** A test event's series Games (#2031), through the feed's own Game write. */
   testSeriesGames: TestSeriesGameService;
+  /** A root admin's entry of an event's own name and venue, and their one writer (#3285). */
+  eventFacts: EventFactEntries;
 }
 
 export function createMatchResultService(
@@ -421,8 +424,13 @@ export function createSportEventServices(
     domainEvents,
     logger,
   });
+  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
+  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, now: systemClock });
   const sportEventService = new SportEventService({
     now: systemClock,
+    eventFacts,
+    overrides: ports.adminOverrides,
+    findings,
     sportEvents: events,
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
@@ -441,8 +449,8 @@ export function createSportEventServices(
     logger,
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
-  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
   return {
+    eventFacts,
     rounds,
     tiers,
     bracket,

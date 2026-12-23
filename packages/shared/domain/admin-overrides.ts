@@ -13,13 +13,13 @@ import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason,
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };
 
 /** The column of an override that holds its subject's id, one per kind of row an override hangs on. */
-type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId' | 'sportLeagueSeasonId' | 'participantId';
+type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId' | 'sportLeagueSeasonId' | 'participantId' | 'sportEventId';
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
  * scores and its final score by that side's result in the Game, a field row's ranking, seed, odds and status by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a participant's name,
- * nationality and status by the participant (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
+ * nationality and status by the participant, an event's name and venue by the event (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
  */
 export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
@@ -34,6 +34,8 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.PARTICIPANT_NAME]: AdminOverrideSubject.PARTICIPANT,
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: AdminOverrideSubject.PARTICIPANT,
   [AdminOverrideFact.PARTICIPANT_STATUS]: AdminOverrideSubject.PARTICIPANT,
+  [AdminOverrideFact.EVENT_NAME]: AdminOverrideSubject.EVENT,
+  [AdminOverrideFact.EVENT_VENUE]: AdminOverrideSubject.EVENT,
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubject };
 
 /** The column of an override that holds each kind of subject's id: one nullable foreign key per subject. */
@@ -43,6 +45,7 @@ const ADMIN_OVERRIDE_SUBJECT_KEYS = {
   [AdminOverrideSubject.FIELD_ROW]: 'sportEventParticipantId',
   [AdminOverrideSubject.SEASON]: 'sportLeagueSeasonId',
   [AdminOverrideSubject.PARTICIPANT]: 'participantId',
+  [AdminOverrideSubject.EVENT]: 'sportEventId',
 } as const satisfies { readonly [Subject in AdminOverrideSubject]: AdminOverrideSubjectKey };
 
 /** The column that holds the id of an override's subject of this kind. */
@@ -74,6 +77,8 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.PARTICIPANT_NAME: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.PARTICIPANT_NATIONALITY: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.PARTICIPANT_STATUS: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.EVENT_NAME: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.EVENT_VENUE: return { fact: override.fact, subjectId: override.subjectId };
   }
 }
 
@@ -88,7 +93,9 @@ export type AdminOverrideEventLocation =
   /** A fact of one side's result in a Game (its period scores): keyed by the side result, linked by its Game and side. */
   | { subject: typeof AdminOverrideSubject.GAME_SIDE; sportEventId: string; gameId: string; sideNumber: number }
   /** A fact of one row of an event's field. */
-  | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string };
+  | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string }
+  /** The event's own fact (its name, its venue, #3285), with its league, whose events sync writes it. */
+  | { subject: typeof AdminOverrideSubject.EVENT; sportEventId: string; sportLeagueId: string };
 
 /** Where an override's value is when its subject is a Season (#2644): in no event. */
 export type AdminOverrideSeasonLocation = { subject: typeof AdminOverrideSubject.SEASON; sportLeagueId: string; sportLeagueSeasonId: string };
