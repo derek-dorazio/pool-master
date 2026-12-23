@@ -115,24 +115,6 @@ export type AdminOverrideParticipantLocation = { subject: typeof AdminOverrideSu
 export type AdminOverrideLocation = AdminOverrideEventLocation | AdminOverrideSeasonLocation | AdminOverrideParticipantLocation;
 
 /**
- * The event an override's value is in, narrowed by its subject: null for a subject that is in no
- * event (a Season's, a participant's). The one place a location is asked whether it has an event;
- * a function that needs one takes `AdminOverrideEventLocation`.
- */
-export function eventLocationOf(where: AdminOverrideLocation): AdminOverrideEventLocation | null {
-  switch (where.subject) {
-    case AdminOverrideSubject.GAME:
-    case AdminOverrideSubject.GAME_SIDE:
-    case AdminOverrideSubject.FIELD_ROW:
-    case AdminOverrideSubject.SLOT_VALUATION:
-      return where;
-    case AdminOverrideSubject.SEASON:
-    case AdminOverrideSubject.PARTICIPANT:
-      return null;
-  }
-}
-
-/**
  * Where an override's value is, with what a list names its place by (#2644): an event's shown name
  * for a subject in an event, a Season's name for a Season's, a participant's name for a
  * participant's (#3285). Built by the override's owner, which reads the names with the overrides.
