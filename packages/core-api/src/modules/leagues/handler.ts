@@ -11,6 +11,7 @@ import type {
   UpdateLeaguePlanRequest,
   UpdateCustomerLeaguePlanRequest,
 } from '@poolmaster/shared/dto';
+import type { ContestService } from '../contests/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
@@ -22,7 +23,7 @@ import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, managesLeague } from './league-manager';
+import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
 import type {
   SquadMembershipRepository,
   SquadRepository,
@@ -37,6 +38,7 @@ export function createLeagueHandlers(
   userRepo: UserRepository,
   planEntitlements: PlanEntitlementsService,
   leaguePlanService: LeaguePlanService,
+  openContests: Pick<ContestService, 'summarizeOpenContests'>,
   now: Clock,
 ) {
   /** A league as the API returns it, with what its plan allows under the current plan settings. */
@@ -89,7 +91,10 @@ export function createLeagueHandlers(
     const rows = await leagueService.listLeagues({ userId });
     // The memberships below are all the VIEWER's, so the member embedded in each is the
     // viewer — one read, not one per league.
-    const viewer = await userRepo.findById(userId);
+    const [viewer, openByLeague] = await Promise.all([
+      userRepo.findById(userId),
+      openContests.summarizeOpenContests(rows.map(({ league }) => league.id)),
+    ]);
     logger.info({
       action: 'leagueRoute.list.success',
       data: { userId, leagueCount: rows.length },
@@ -108,9 +113,11 @@ export function createLeagueHandlers(
           .filter((membership): membership is LeagueMembership => Boolean(membership))
           .map((membership) => mapLeagueMembershipToDto(membership, viewer))
         : [],
-      commissionerLeagueIds: rows
-        .filter((row) => isActiveCommissioner(row.membership))
-        .map((row) => row.league.id),
+      ...leagueListSets(rows),
+      openContests: rows.flatMap(({ league }) => {
+        const open = openByLeague.get(league.id);
+        return open === undefined ? [] : [{ leagueId: league.id, openCount: open.openCount, closesAt: open.closesAt?.toISOString() ?? null }];
+      }),
     };
   }
 

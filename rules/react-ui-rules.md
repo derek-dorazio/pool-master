@@ -441,7 +441,10 @@ accumulate.
   `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
   action. `managesLeague` is the API's answer (root admin or active
   commissioner), as are `seesSetupGuide` and the leagues list's
-  `commissionerLeagueIds`; never rebuild them from the membership role. Do not scatter ad hoc role checks across subcomponents; pass the
+  `commissionerLeagueIds`, `offeredLeagueIds` (what the selector lists),
+  `runningLeagueIds` and `runsOnlyInactiveLeagues` (#3169); never rebuild them
+  from the membership role or the league's status. A league row's "N open · closes …"
+  is the list's `openContests` (#3169), never counted from a contest read. Do not scatter ad hoc role checks across subcomponents; pass the
   decision down as a prop.
 - Does not apply to quick transactional admin actions on platform-admin list
   pages, where the workflow is search → act → done → next entity. Those use
