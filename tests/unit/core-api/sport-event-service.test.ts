@@ -25,6 +25,7 @@ import { TestBoxScoreService } from '../../../packages/core-api/src/modules/even
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
+import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
@@ -1921,6 +1922,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         golfRoundEntries: stubInstance(GolfRoundEntry, {}),
         gameStatusEntries: stubInstance(GameStatusEntry, {}),
         raceResultEntries: stubInstance(RaceResultEntry, {}),
+        boxScoreStatEntries: stubInstance(BoxScoreStatEntry, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, { listUpcomingEvents: () => Promise.resolve([]) }),

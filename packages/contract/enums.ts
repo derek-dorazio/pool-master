@@ -4444,6 +4444,8 @@ export const AdminOverrideFact = {
   EVENT_VENUE: 'EVENT_VENUE',
   /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
   GAME_STATUS: 'GAME_STATUS',
+  /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
+  GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4467,6 +4469,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.EVENT_NAME]: 14,
   [AdminOverrideFact.EVENT_VENUE]: 15,
   [AdminOverrideFact.GAME_STATUS]: 17,
+  [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
 });
 
 /**
@@ -4478,6 +4481,8 @@ export const AdminOverrideSubject = {
   GAME: 'GAME',
   /** One side's result in a Game: its period scores and its final score. */
   GAME_SIDE: 'GAME_SIDE',
+  /** One stat row of a player's box score in a Game (#3284): its value. */
+  GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
   /** One row of an event's field: its ranking, seed, odds and status. */
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
@@ -4502,6 +4507,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.PARTICIPANT]: 4,
   [AdminOverrideSubject.SLOT_VALUATION]: 5,
   [AdminOverrideSubject.EVENT]: 6,
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: 8,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

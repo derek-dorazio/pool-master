@@ -18,6 +18,7 @@ import {
   SeasonScheduleState,
   SeasonSlotStatus,
   SportEventParticipantStatus,
+  SportStat,
   StartPrecision,
   type AdminOverrideFactsOf,
   type AdminOverrideRecord,
@@ -128,6 +129,10 @@ function setup() {
   const writeSlotStart = jest.fn(async () => undefined);
   const writeByAdmin = jest.fn(async () => undefined);
   const writeFacts = jest.fn(async (..._input: unknown[]) => undefined);
+  // Player player-1 scored 12 points in game-1, the only stat row stored.
+  const findGameStats = jest.fn(async (_gameIds: readonly string[]) => [{ id: 'stat-row-1', sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.POINTS, value: 12 }]);
+  const writeStat = jest.fn(async (..._input: unknown[]) => undefined);
+  const boxScoreProviderOf = jest.fn(async (_sportEventId: string) => ProviderCode.BALLDONTLIE);
   // Participant 1 corrected to a Danish name, its status INACTIVE; no other participant is stored.
   const participants = [buildParticipant({ id: 'participant-1', name: 'Nicolai Højgaard', firstName: 'Nicolai', lastName: 'Højgaard', nationality: 'DEN', status: ParticipantStatus.INACTIVE })];
   const findParticipants = jest.fn(async (ids: readonly string[]) => participants.filter((participant) => ids.includes(participant.id)));
@@ -165,6 +170,8 @@ function setup() {
     eventFacts: { writeFacts: writeEventFacts },
     leagueEventsSync: { seasonSyncOf },
     jobs: { enqueueAll },
+    boxScores: { findGameStats },
+    boxScoreStats: { writeStat, boxScoreProviderOf },
     // league-1 reads BALLDONTLIE for its roster sync and nothing for its field or events syncs; any other league reads nothing.
     sportLeagues: { findById: jest.fn(async (id: string) => buildSportLeague({ id, syncProviders: id === 'league-1' ? [{ syncKind: ProviderSyncKind.ROSTER, mapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }] : [] })) },
     valuations: { findTierKeysAndPrices },
