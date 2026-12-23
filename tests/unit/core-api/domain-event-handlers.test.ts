@@ -267,7 +267,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     }
     for (const event of [resultsChanged, gameDecided]) {
       const declaredFor = new Set(DOMAIN_EVENT_HANDLERS[event.type].flatMap((handler) => handler.queues));
-      for (const type of typesOf((await events.collect(event)).jobs)) expect(declaredFor).toContain(type);
+      for (const type of typesOf((await events.collectResults([event])).jobs)) expect(declaredFor).toContain(type);
     }
     const declaredWeek = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_SLOT_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestEntryStatus)) {
@@ -627,7 +627,7 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
   it('rebuilds the event\'s boards and tells its live contests their standings on every change to a score, result, standing, field or game, and the write that changed it wakes the runner once committed', async () => {
     const { queue, events } = domainEvents();
 
-    const written = await events.collect(resultsChanged);
+    const written = await events.collectResults([resultsChanged]);
 
     expect(written.jobs).toEqual([EVENT_REBUILD, LIVE_STANDINGS]);
     expect(queue.queued).not.toHaveBeenCalled();
@@ -640,7 +640,19 @@ describe('GAME_DECIDED handlers', () => {
   it('rebuilds its event\'s boards, looks again at its contests\' reminders and tells its live contests their standings, and takes no contest live nor settles a squares contest, whoever decided the match', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, REMINDERS_RECHECK, LIVE_STANDINGS]);
+    expect((await events.collectResults([gameDecided])).jobs).toEqual([EVENT_REBUILD, REMINDERS_RECHECK, LIVE_STANDINGS]);
+  });
+});
+
+describe('result changes (#3113)', () => {
+  it('are collected only by the results step: a writer\'s collect, collectAll or collectEach of one does not compile, so every result change gives its event a new results version', async () => {
+    const { events } = domainEvents();
+
+    // @ts-expect-error a result change is raised only by the event derivations' results step
+    await events.collect(resultsChanged);
+    // @ts-expect-error a result change is raised only by the event derivations' results step
+    await events.collectAll([gameDecided]);
+    expect((await events.collectResults([resultsChanged, gameDecided])).jobs.length).toBeGreaterThan(0);
   });
 });
 
@@ -660,16 +672,13 @@ describe('MATCH_GAME_DECIDED handlers', () => {
     }]);
   });
 
-  it('wakes the runner once for a write that decides a match and several of its Games together', async () => {
+  it('wakes the runner once for a write that decides several Games together', async () => {
     const { events, queue } = domainEvents();
     const decidedGame = (id: string): MatchGameDecided => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId: 'sport-event-1', sportEventRoundMatchGameId: id, decidedAt: DECIDED_AT });
 
-    const written = await events.collectAll([gameDecided, decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
+    const written = await events.collectAll([decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
 
-    expect(typesOf(written.jobs)).toEqual([
-      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
-      BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS,
-    ]);
+    expect(typesOf(written.jobs)).toEqual([BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS]);
     written.queued();
     expect(queue.queued).toHaveBeenCalledTimes(1);
   });

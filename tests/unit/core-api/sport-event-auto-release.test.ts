@@ -62,7 +62,7 @@ function setup() {
     seasons: store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

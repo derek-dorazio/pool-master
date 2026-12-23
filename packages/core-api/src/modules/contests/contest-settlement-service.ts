@@ -557,7 +557,7 @@ export class ContestSettlementService {
       settledAt,
       totalScore: standing.score.points,
     }));
-    const slotsSettled = await this.freezeOnlyEntrySlot(run, sportEvent, frozen);
+    const slotsSettled = await this.freezeOnlyEntrySlot(run, frozen);
     await this.deps.standings.upsertMany(contest.id, frozen);
     const completed = await this.complete(contest, settleAt);
     this.logger.info({ contestId: contest.id, sportEventId: sportEvent.id, entryCount: standings.entries.length, completed }, 'Settled a bracket contest');
@@ -604,7 +604,7 @@ export class ContestSettlementService {
         tiebreaker: configuration?.tiebreaker ?? null,
       });
       const asOf = resolveContestStandingAsOf(participants, settleAt);
-      slotsSettled = await this.freezeOnlyEntrySlot(run, sportEvent, rankedEntries.map((entry) => ({
+      slotsSettled = await this.freezeOnlyEntrySlot(run, rankedEntries.map((entry) => ({
         contestId: contest.id,
         contestEntryId: entry.entryId,
         position: entry.position,
@@ -627,7 +627,6 @@ export class ContestSettlementService {
    */
   private async freezeOnlyEntrySlot(
     run: ContestSettlementRun,
-    sportEvent: SportEvent,
     frozen: readonly Omit<Parameters<ContestEntrySlotStandingRepository['upsertMany']>[1][number], 'contestSeasonSlotId'>[],
   ): Promise<number> {
     if (run.toSettle.length === 0) return 0;

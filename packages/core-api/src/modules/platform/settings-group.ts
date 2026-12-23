@@ -8,7 +8,7 @@
 
 import type { z } from 'zod';
 import type { PublicReadPath } from '../../core/public-cache';
-import type { DomainEvent } from '../domain-events/domain-event';
+import type { WriterDomainEvent } from '../domain-events/domain-event';
 
 /** The process environment a group's code defaults may depend on (e.g. which environment this is). */
 export type SettingsEnvironment = Readonly<NodeJS.ProcessEnv>;
@@ -36,7 +36,7 @@ export interface SettingsGroup<T> {
    * a value another task saved since this task's last refresh is compared too.
    */
   readonly followUps?: {
-    readonly events: readonly DomainEvent[];
+    readonly events: readonly WriterDomainEvent[];
     changed(next: T, previous: T): boolean;
   };
   /** The public reads built from this group, which a save clears at the CDN (#1181). */

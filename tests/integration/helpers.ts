@@ -132,7 +132,7 @@ import { type SlotStatusService } from '../../packages/core-api/src/modules/even
 import { type AdminSlotStatusService } from '../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
-import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
+import { EventDerivations, EventResults } from '../../packages/core-api/src/modules/events/event-derivations';
 import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
@@ -565,7 +565,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -585,8 +585,14 @@ export function integrationEventDerivations(
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
+    results: integrationEventResults(prisma, domainEvents),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
-  }), { afterWrite: viaJobHandler });
+  }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
+}
+
+/** The results step (#3113) as index.ts builds it: the one raiser of result changes, with each event's new results version. */
+export function integrationEventResults(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): EventResults {
+  return new EventResults({ domainEvents, sportEvents: integrationAdapters(prisma).sportEvents });
 }
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
@@ -614,7 +620,7 @@ export function integrationSeasonCompetitionStatuses(
 export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork } {
   const ports = integrationAdapters(prisma);
   return {
-    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, domainEvents }),
+    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, scopeLocks: ports.scopeLocks, eventResults: integrationEventResults(prisma, domainEvents) }),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   };
 }

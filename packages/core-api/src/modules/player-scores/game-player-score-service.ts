@@ -13,16 +13,22 @@
  */
 
 import type { Clock } from '../../core/clock';
-import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository } from '@poolmaster/shared/db';
+import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository, ScopeLocks } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
-import type { DomainEvents } from '../domain-events/domain-events';
+import type { EventResults } from '../events/event-derivations';
 import { compositeScore, type PlayerGameStats } from './composite-score';
 
 export interface GamePlayerScoreServiceDeps {
   scores: GamePlayerScoreRepository;
   stats: Pick<GamePlayerStatRepository, 'findGameStats'>;
-  /** The write's follow-ups (#2028): scores of a completed slot's Games rate the league again. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The Games' events' locks, taken before the scores' write (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  /**
+   * The results step (#3113): the scores' events get a new results version, with the write's
+   * follow-ups (#2028: scores of a completed slot's Games rate the league again).
+   */
+  eventResults: Pick<EventResults, 'record'>;
   now: Clock;
 }
 
@@ -106,15 +112,16 @@ export class GamePlayerScoreService {
     // or a second job for the same Games changes no score, so nothing that reads them runs again.
     const newlyFinal = finalBoxScoreGameIds.filter((gameId) => leagueGames.some((game) => game.sportEventRoundMatchGameId === gameId && !game.finalBoxScoreRead));
     if (newlyFinal.length === 0 && sameScoreRows(stored, rows)) return { gamesScored: games.length, rowsWritten: 0 };
-    const followUps = await this.deps.domainEvents.collect({
+    const sportEventIds = [...new Set(games.map((game) => game.sportEventId))];
+    await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, finalBoxScoreGameIds, scoredAt: this.now() });
+    if (!written) return null;
+    await this.deps.eventResults.record(sportEventIds, [{
       type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN,
       sportLeagueId: input.sportLeagueId,
       inRatingWindow: games.some((game) => game.inRatingWindow),
       contestScoredSportEventIds: [...new Set(games.filter((game) => game.contestScored).map((game) => game.sportEventId))],
-    });
-    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, jobs: followUps.jobs, finalBoxScoreGameIds, scoredAt: this.now() });
-    if (!written) return null;
-    followUps.queued();
+    }]);
     return { gamesScored: games.length, rowsWritten: rows.length };
   }
 }

@@ -14,7 +14,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationEventResults } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
@@ -85,7 +85,7 @@ function rootAdmin() {
 
 /** The tiebreaker service as the app calls it: its refresh is the REFRESH_SLOT_TIEBREAKERS job's. */
 function service(now: Date) {
-  return calledVia(new SlotTiebreakerService({
+  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(),
     slots: new PrismaSlotTiebreakerRepository(getAppPrisma()),
     scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     findings: integrationSyncFindings(),
@@ -232,7 +232,7 @@ describe('SlotTiebreakerService.refresh', () => {
     const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
     // The race, made to happen every time: the refresh reads the slot with no game chosen, then a
     // root admin's choice commits, then the refresh writes what the rule chose.
-    const racing = new SlotTiebreakerService({
+    const racing = new SlotTiebreakerService({ eventResults: integrationEventResults(),
       slots: {
         findBySportEvents: async (sportEventIds) => {
           const read = await slots.findBySportEvents(sportEventIds);

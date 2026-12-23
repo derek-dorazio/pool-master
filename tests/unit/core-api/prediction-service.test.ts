@@ -39,6 +39,8 @@ import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, v
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
 import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
+import { testEventResults } from '../../support/event-results';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the week's first kickoff. */
@@ -102,7 +104,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   // with a committed week (#1946).
   const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
-  const service = calledVia(new PredictionService({
+  const service = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
     polls: pollRanksOf(polls),
     contests: world.contestRepo(),

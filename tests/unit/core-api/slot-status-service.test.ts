@@ -100,6 +100,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     tiebreakers,
     slotStatuses,
     competitions,
+    results: { record: async () => 0 },
     unitOfWork: passThroughUnitOfWork,
   });
   const admin = calledVia(new AdminSlotStatusService({

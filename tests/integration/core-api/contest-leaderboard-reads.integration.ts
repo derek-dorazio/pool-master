@@ -82,7 +82,7 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
     // Entered as a root admin's round upload is, which works out each golfer's standing: the
     // first round carries the event's score to par, the second is level. The event keeps the
     // status the test gives it, so the upload derives nothing (#3111).
-    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
+    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     for (const roundNumber of [1, 2]) {
       await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
         const scoreToPar = scoresToPar.at(index);
@@ -438,7 +438,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   async function setScore(fieldRowId: string, scoreToPar: number) {
     // A correction of the golfer's first round, the second being level: the save works out the standing.
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
   }
 
   async function liveContest() {

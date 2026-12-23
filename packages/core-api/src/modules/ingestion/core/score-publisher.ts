@@ -53,7 +53,7 @@ export interface LiveScorePublisherDeps {
   /** The Provider row the event's feed scope joined (#3406): what its findings are raised against. */
   providerRowId: string;
   /** What follows the changes a family's writer makes (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectResults'>;
   logger?: FastifyBaseLogger;
   /** Which scoring family scores an event, by its sport league's definition: the composition root passes the registry's. */
   scoringFamilyForEvent: (event: ScoringFamilyEvent) => ScoringFamilyModule;
@@ -67,7 +67,7 @@ export interface LiveScorePublisherDeps {
    * The event's derived facts (#3111): run once after a batch that moved a status, in the batch's
    * own unit of work, never by the family's feed writers.
    */
-  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
 }
 
 export interface LiveScorePersistenceResult {

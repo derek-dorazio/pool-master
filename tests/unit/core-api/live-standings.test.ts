@@ -594,7 +594,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       totalScore: -9,
       asOf: settledAt,
       settledAt,
-    }], []);
+    }]);
     boards.set(contest.id, [row('e1', ana.squad, 1, -9, { events: [{ sportEventId: masters.id, score: -9, position: 2, displayPosition: 'T2' }] })]);
 
     await standings().queueDue(after(settledAt, 31));
@@ -619,7 +619,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       totalScore: -5,
       asOf: pgaSettledAt,
       settledAt: pgaSettledAt,
-    }], []);
+    }]);
     await standings().queueDue(after(pgaSettledAt, 31));
     expect(outbox.rows).toHaveLength(0);
   });
@@ -688,7 +688,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       totalScore: 1,
       asOf: settledAt,
       settledAt,
-    }], []);
+    }]);
   }
 
   function pickEmBoard(contestId: string, weekIds: string[], entries: Array<{ entryId: string; squad: { id: string; name: string }; position: number; total: number; week1: { position: number; points: number; display?: string } | null }>): PickEmLeaderboardModel {
@@ -815,7 +815,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       totalScore: 1,
       asOf: settledAt,
       settledAt,
-    }], []);
+    }]);
   }
 
   /** `board` with its weeks moved onto the contest's own slots, in order, all played in `sportEventId`. */
@@ -1341,7 +1341,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     await world.slotStandingRepo().upsertMany(contest.id, [...first, {
       contestId: contest.id, contestEntryId: 'e2', contestSeasonSlotId: slotOf(world, contest.id, masters.id), position: 2, displayPosition: '2',
       scoredPickCount: 4, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
-    }], []);
+    }]);
     boards.set(contest.id, [row('e1', ana.squad, 1, -9)]);
 
     await standings().queueDue(after(firstAt, 31));
@@ -1362,7 +1362,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     await world.slotStandingRepo().upsertMany(added.id, [{
       contestId: added.id, contestEntryId: 'e1', contestSeasonSlotId: unlinked.contestSeasonSlotId, position: 1, displayPosition: '1',
       scoredPickCount: 1, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
-    }], []);
+    }]);
     boards.set(added.id, [row('e1', ana.squad, 1, -9)]);
 
     await standings().queueDue(after(settledAt, 31));

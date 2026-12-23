@@ -58,7 +58,6 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
-import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -2293,39 +2292,6 @@ describe('ContestEntrySlotStandingRepository', () => {
       { contestEntryId: dropped.id, contestSeasonSlotId: secondSlot },
     ]));
     expect(rows).toHaveLength(2);
-  });
-
-  it('writes the jobs passed with the standings, also when no row changed or none is written, so a settled event\'s board rebuild is never lost (#1973)', async () => {
-    const prisma = getPrisma();
-    const { league, squads, event } = await createLeagueAndEvent();
-    const contest = await createContest(league.id, event.id, 'Rebuild with standings');
-    const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Weekly' } });
-    const write = {
-      contestId: contest.id,
-      contestEntryId: entry.id,
-      contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
-      position: 1,
-      displayPosition: '1',
-      scoredPickCount: 4,
-      asOf: new Date('2026-06-07T21:00:00.000Z'),
-      settledAt: new Date('2026-06-07T22:00:00.000Z'),
-      totalScore: 7,
-    };
-    const rebuild = asTestLaidJob(() => rebuildLeaderboardsJob(integrationBackgroundJobs().queue, LeaderboardRebuildSubject.EVENT, event.id));
-    const rebuilds = () => prisma.backgroundJob.findMany({ where: { dedupeKey: rebuild.dedupeKey } });
-
-    await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
-    const [written] = await rebuilds();
-    expect(written).toMatchObject({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: LeaderboardRebuildSubject.EVENT, id: event.id } });
-    await expect(prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id } })).resolves.toBe(1);
-
-    await prisma.backgroundJob.deleteMany({ where: { dedupeKey: rebuild.dedupeKey } });
-    await repos().slotStandings.upsertMany(contest.id, [write], [rebuild]);
-    await expect(rebuilds()).resolves.toHaveLength(1);
-
-    await prisma.backgroundJob.deleteMany({ where: { dedupeKey: rebuild.dedupeKey } });
-    await repos().slotStandings.upsertMany(contest.id, [], [rebuild]);
-    await expect(rebuilds()).resolves.toHaveLength(1);
   });
 
   it('names the asked slots holding standings, once each however many entries, leaving out a contest\'s other slots and slots not asked about', async () => {

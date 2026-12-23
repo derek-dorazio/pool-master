@@ -104,7 +104,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -381,7 +381,7 @@ export interface SportEventServiceDeps {
    */
   unitOfWork: Pick<UnitOfWork, 'run'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
@@ -1098,17 +1098,16 @@ export class SportEventService {
     const told = shiftMs !== 0
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
-    // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
-    const written = combineJobsForWrite(
-      told,
-      await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
-    );
+    const written = told;
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
     // practice they don't fail here.
     await this.deps.sportEvents.edit(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
+    // The edit can change what the event's contests' boards show (#1466): a new version of its
+    // results, on the event's row the edit has just written, so it holds that row already (#3113).
+    await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {

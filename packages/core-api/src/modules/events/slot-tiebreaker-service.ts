@@ -43,6 +43,7 @@ import {
 import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
+import type { EventResults } from './event-derivations';
 
 export interface SlotTiebreakerServiceDeps {
   slots: SlotTiebreakerRepository;
@@ -50,6 +51,12 @@ export interface SlotTiebreakerServiceDeps {
   scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
+  /**
+   * The results step (#3113): a slot's new tiebreaker game is a result its boards read, so each
+   * written event gets a new results version. Held directly, as this service is a step of the
+   * event derivations themselves.
+   */
+  eventResults: Pick<EventResults, 'record'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -191,10 +198,8 @@ export class SlotTiebreakerService {
     let queued = (): void => undefined;
     const written = await this.deps.slots.saveTiebreakerGames(writes, async (made) => {
       const changes = made.flatMap((write) => (write.change === null ? [] : [{ sportEventId: write.sportEventId, ...write.change }]));
-      const changedEvents = [...new Set(made.map((write) => write.sportEventId))];
       const replacedEvents = [...new Set(changes.map((change) => change.sportEventId))];
       const followUps = await this.deps.domainEvents.collectAll([
-        ...changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
         ...replacedEvents.map((sportEventId) => ({
           type: DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED,
           sportEventId,
@@ -205,6 +210,8 @@ export class SlotTiebreakerService {
       return followUps.jobs;
     });
     queued();
+    const changedEvents = [...new Set(written.map((write) => write.sportEventId))];
+    await this.deps.eventResults.record(changedEvents, changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })));
     return written;
   }
 }

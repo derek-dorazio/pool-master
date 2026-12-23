@@ -229,10 +229,7 @@ export async function writeGameScores(
       .map((changedEventId) => deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: changedEventId })),
     ...[...placement.movedFromEventIds]
       .map((movedFromEventId) => deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId: movedFromEventId })),
-    ...periods.decided.flatMap(({ gameId, match }) => [
-      deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
-      deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
-    ]),
+    ...periods.decided.map(({ gameId }) => deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt })),
   ]));
   await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes,
     enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: [...periods.overrideEffects, ...sideScoreOverrides.effects] },
@@ -373,6 +370,13 @@ export async function writeGameScores(
           ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
           ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : []),
         ])],
+        // The results the batch changed (#3113), raised by the derivations' results step: a decided
+        // Game's periods, and any Game's score or periods the write moved. A batch that moved none
+        // gives the event no new results version.
+        results: [
+          ...periods.decided.map(({ match }) => ({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt })),
+          ...(scores.length > 0 || periods.writes.length > 0 ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []),
+        ],
       },
     ],
     updatesSkipped: games.length - persisted,

@@ -13,8 +13,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../core/clock';
-import { MatchStatus, StartPrecision, type FactSource } from '@poolmaster/shared/domain';
-import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope, MatchStatus, StartPrecision, type FactSource } from '@poolmaster/shared/domain';
+import type { ScopeLocks, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -25,6 +25,8 @@ interface TestSeriesGameServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The event's lock, taken before the Game's write (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** Writes the event's derived facts (slot dates, statuses) in the same unit of work as the Game (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
@@ -72,13 +74,9 @@ export class TestSeriesGameService {
     const decidedAt = this.deps.now();
     const followUps = combineJobsForWrite(...await Promise.all([
       ...(created.length > 0 ? [this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId })] : []),
-      ...(decides
-        ? [
-          this.deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
-          this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
-        ]
-        : []),
+      ...(decides ? [this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt })] : []),
     ]));
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     await this.deps.games.applySync({
       sportEventId,
       providerCode: null,
@@ -103,7 +101,7 @@ export class TestSeriesGameService {
       ...(decides ? [EventWrite.GAME_DECIDED] : []),
       // A Game set to CANCELLED, or out of it, moves what its slot's lock reads.
       ...((stored?.status === MatchStatus.CANCELLED) !== (body.status === MatchStatus.CANCELLED) ? [EventWrite.GAMES_CANCELLED] : []),
-    ]);
+    ], [], decides ? [{ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }] : []);
     return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
   }
 }

@@ -27,11 +27,12 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository, SportEventRoundMatchRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository, SportEventRoundMatchRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
-import { DomainEventType, type DomainEvents } from '../domain-events';
+import { DomainEventType } from '../domain-events';
+import type { EventDerivations } from './event-derivations';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -55,7 +56,10 @@ export interface BracketSeatServiceDeps {
   /** A seeds load's write, opened after the provider is read: nothing leaves the process inside one (#3005). */
   unitOfWork: UnitOfWork;
   /** The jobs a link correction's voided seat picks set off: the event's boards rebuilt (10h.2f.2). */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  /** A play-in correction's voided picks' new results version (#3113). */
+  derivations: Pick<EventDerivations, 'afterResults'>;
+  /** The event's row, taken before a correction voids its picks (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -340,14 +344,12 @@ export class BracketSeatService {
     const playInLinks = [...data.playInLinks.filter((link) => link.slotId !== seasonSlotId), ...links];
     // A seat a correction re-points was picked for other teams: its picks are voided (10h.2f.2).
     const refed = seatsRefedBy(data.seats, data.playInLinks, playInLinks);
-    const rebuild = event === null || refed.length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id });
-    await this.deps.seats.setPlayInLinks(
-      { seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId },
-      links,
-      advances,
-      rebuild === null ? null : { seasonSeatIds: refed, at: this.deps.now(), jobs: rebuild.jobs },
-    );
-    rebuild?.queued();
+    const voids = event === null || refed.length === 0 ? null : { seasonSeatIds: refed, at: this.deps.now() };
+    // A void ends by moving the event's results version, and the event sits above its picks in the lock order (#3113).
+    if (event !== null && voids !== null) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
+    const voided = await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, advances, voids);
+    // Voided picks score nothing, so the event's boards read a new version of its results; none voided, none.
+    if (event !== null && voided > 0) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }]);
     this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length, repointedSeatIds: refed }, 'A root admin set Season play-in links');
     if (event !== null && eventSeats !== null) {
       const field = await this.deps.field.findBySportEvent(event.id);

@@ -1,6 +1,7 @@
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { legacyMatch } from '../../support/match-sides';
-import { testDomainEvents } from '../../support/domain-events';
+import { recordingDerivations } from '../../support/event-derivations';
+import { testEventResults } from '../../support/event-results';
 import { expect, jest } from '@jest/globals';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
@@ -14,6 +15,7 @@ import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { roundSlot } from '../../support/round-slots';
 import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 // The field's rules against an in-memory store: the one read every field screen uses,
 // seeding from the sport league, adding anyone, the all-or-none grid save, and removal.
@@ -45,6 +47,8 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const event = store.addEvent({ sportLeagueId: sportLeague.id, sport: sportName, status });
   store.eventSlotOf(event.id, { isTestData: !synced });
   const domainEvents = new RecordingDomainEvents();
+  // The field's result changes reach the results step (#3113), which raises them over the recording.
+  const derivations = recordingDerivations(undefined, { results: testEventResults(domainEvents) });
   const rosterFollows: string[] = [];
   const { overrides, entries } = overridesOver(store);
   const raisedFlags: Array<{ sportEventId: string | null; flags: readonly { overrideId: string; flag: string }[] }> = [];
@@ -59,7 +63,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(),
     playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
     boards: BOARDS,
-    domainEvents,
+    ...UNCONTENDED_SCOPE_LOCKS, derivations,
   }), viaAdmin(), { followSeats: viaJobHandler });
   return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides, raisedFlags };
 }
@@ -120,7 +124,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
     const context = setup();
     const fieldCache = new ReadCache<SportEventParticipantView[]>();
     let now = T0;
-    const serviceSharing = () => calledVia(new SportEventParticipantService({ domainEvents: testDomainEvents(), ...overridesOver(context.store), findings: NO_FINDINGS,
+    const serviceSharing = () => calledVia(new SportEventParticipantService({ ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), ...overridesOver(context.store), findings: NO_FINDINGS,
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
@@ -273,7 +277,7 @@ describe('SportEventParticipantService — changing the field', () => {
     store.eventSlotOf(event.id, { isTestData: true });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store), findings: NO_FINDINGS,
+    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store), findings: NO_FINDINGS,
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
     }), viaAdmin(), { followSeats: viaJobHandler });

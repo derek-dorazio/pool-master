@@ -12,7 +12,8 @@ import { eventRebuildJob, eventLiveStandingsJob } from '../../support/recording-
 import { eventContestsActivationJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { DomainEventType, type DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
+import { testEventResults } from '../../support/event-results';
 import { adminStart, calledVia, inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
@@ -49,8 +50,16 @@ const ADMIN = adminStart();
 /** A bracket loads in the provider game slate's sync job. */
 const BRACKET_ENTRIES: TestEntryPoints<SportEventBracketService> = { loadBracket: viaJobHandler };
 
-const resultService = (deps: MatchResultServiceDeps) => calledVia(new MatchResultService(deps), RESULT_ENTRIES);
-const bracketService = (deps: ConstructorParameters<typeof SportEventBracketService>[0]) => calledVia(new SportEventBracketService(deps), BRACKET_ENTRIES);
+/**
+ * A test's result service: the event's lock never contended, and the feed's results raised by the
+ * real results step (#3113) over the test's own domain events, so what they record is what follows.
+ */
+type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLocks' | 'eventResults'> & {
+  domainEvents: MatchResultServiceDeps['domainEvents'] & Pick<DomainEvents, 'collectResults'>;
+};
+const resultService = (deps: ResultServiceDeps) => calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, eventResults: testEventResults(deps.domainEvents), ...deps }), RESULT_ENTRIES);
+type BracketServiceDeps = ConstructorParameters<typeof SportEventBracketService>[0];
+const bracketService = (deps: Omit<BracketServiceDeps, 'derivations'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), ...deps }), BRACKET_ENTRIES);
 
 /** A Game score write no test of a match's result makes: a side's final in a decided single game goes through its result. */
 const NO_GAME_SCORE_WRITES: MatchResultServiceDeps['games'] = { applySync: () => Promise.reject(new Error('This test writes no Game score apart from a result.')) };
@@ -59,7 +68,7 @@ class HomeAwayResults {
   private readonly service: MatchResultService;
   private readonly matches: MatchResultServiceDeps['matches'];
 
-  constructor(deps: Omit<MatchResultServiceDeps, 'settledSlots' | 'derivations' | 'games'> & Partial<Pick<MatchResultServiceDeps, 'settledSlots' | 'derivations' | 'games'>>) {
+  constructor(deps: Omit<ResultServiceDeps, 'settledSlots' | 'derivations' | 'games'> & Partial<Pick<ResultServiceDeps, 'settledSlots' | 'derivations' | 'games'>>) {
     this.service = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), games: NO_GAME_SCORE_WRITES, ...deps });
     this.matches = deps.matches;
   }

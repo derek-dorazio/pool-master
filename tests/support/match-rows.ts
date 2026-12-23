@@ -150,7 +150,7 @@ export async function readMatchRow(prisma: PrismaClient, id: string) {
  * own), and a result on a settled slot raises no finding. `now` is when a result is recorded.
  */
 export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
-  const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE };
+  const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE, collectResults: async () => NO_JOBS_FOR_WRITE };
   return createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date());
 }
 

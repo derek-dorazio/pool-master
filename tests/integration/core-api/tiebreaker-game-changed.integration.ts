@@ -16,7 +16,7 @@ import { createContestEmailJobs, createContestNotices } from '../../../packages/
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, viaJobUnit, asWriteRoute, integrationEmailOutboxDeps, integrationPredictionService, integrationTiers } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, viaJobUnit, asWriteRoute, integrationEmailOutboxDeps, integrationPredictionService, integrationTiers, integrationEventResults } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -43,7 +43,7 @@ function app() {
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
-    tiebreakers: calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
+    tiebreakers: calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(), now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
     emailJobs: createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger }),
     predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */

@@ -7,6 +7,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
+import { testEventResults } from '../../support/event-results';
 
 // An event slot's tiebreaker game (#2048) over an in-memory slot store: the rule's runs, a root
 // admin's choice and its refusals, and the view the Slots tab reads. Real Postgres is in
@@ -66,7 +67,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   };
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
-  const service = calledVia(new SlotTiebreakerService({ slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
+  const service = calledVia(new SlotTiebreakerService({ eventResults: testEventResults(), slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
   return { service, saved, reads, raise, notice };
 }
 

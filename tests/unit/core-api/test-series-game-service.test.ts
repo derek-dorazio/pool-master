@@ -14,6 +14,7 @@ import { SportEventError } from '../../../packages/core-api/src/modules/events/e
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import { recordingDerivations } from '../../support/event-derivations';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 const GAME_ONE_AT = new Date('2026-05-22T00:00:00Z');
 const DECIDED_AT = new Date('2026-05-24T02:30:00Z');
@@ -29,7 +30,7 @@ function harness(match: SportEventRoundMatch) {
   // What the write had stored when each derivation ran: the event derives after the write (#3111).
   const writesAtDerive: number[] = [];
   const derivations = recordingDerivations(() => writesAtDerive.push(writes.length));
-  const service = new TestSeriesGameService({ derivations,
+  const service = new TestSeriesGameService({ derivations, ...UNCONTENDED_SCOPE_LOCKS,
     matches: { findBySportEvent: () => Promise.resolve([match]) },
     games: { applySync: (sync) => { writes.push(sync); return Promise.resolve(); } },
     domainEvents: { collect: (event) => { collected.push(event); return Promise.resolve({ jobs: [], queued: () => undefined }); } },

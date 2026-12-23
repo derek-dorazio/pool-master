@@ -28,6 +28,12 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
       },
     },
     competitions: { refreshOfEvents: async (events, moved) => step('competitions', 1)(events.map((event) => event.id), moved) },
+    results: {
+      record: async (ids, changes) => {
+        if (ids.length > 0 || changes.length > 0) steps.push(`results(${JSON.stringify(ids)}, ${JSON.stringify(changes.map((change) => change.type))})`);
+        return ids.length;
+      },
+    },
     unitOfWork,
   });
   return { service, steps };

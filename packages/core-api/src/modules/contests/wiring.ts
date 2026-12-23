@@ -8,6 +8,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { createEventFieldReader } from '../events/wiring';
+import { EventResults } from '../events/event-derivations';
 import type { EventFieldCache } from '../events/event-field-cache';
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
@@ -156,9 +157,7 @@ export function createContestSettlementService(
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
-    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
-    /** The one raiser of result changes (#3113): settlement moves its events' results versions. */
-    eventResults: ContestSettlementDeps['eventResults'];
+    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectResults'>;
     /** The box score reads a contest picking players asks for while it waits on them (#2670). */
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2670). */
@@ -179,7 +178,8 @@ export function createContestSettlementService(
     squares: ports.squares,
     championship: options.championship,
     domainEvents: options.domainEvents,
-    eventResults: options.eventResults,
+    // The one raiser of result changes (#3113): settlement moves its events' results versions.
+    eventResults: new EventResults({ domainEvents: options.domainEvents, sportEvents: ports.sportEvents }),
     scopeLocks: ports.scopeLocks,
     finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, jobs: options.jobs, findings: options.findings }),
     logger,

@@ -1,7 +1,6 @@
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { sportPlay } from '../../support/sport-play';
-import { testDomainEvents } from '../../support/domain-events';
 import { MatchStatus, PeriodUnit, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
@@ -13,6 +12,8 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { recordingDerivations } from '../../support/event-derivations';
+import { testEventResults } from '../../support/event-results';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -38,7 +39,8 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const benEntry = store.addToField(event.id, ben.id);
   const domainEvents = new RecordingDomainEvents();
   const fieldGames = store.fieldGameRepo();
-  const derivations = recordingDerivations(() => onDerive?.(store));
+  // The writes' result changes reach the results step (#3113), which raises them over the recording.
+  const derivations = recordingDerivations(() => onDerive?.(store), { results: testEventResults(domainEvents) });
   const service = calledVia(new StrokePlayResultService({ derivations, ...NO_SETTLED_SLOTS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
@@ -47,7 +49,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
     mappings: store.mappingRepo(),
     fieldGames,
     storesGolfRoundScores: eventStoresGolfRoundScores,
-    domainEvents,
+    ...UNCONTENDED_SCOPE_LOCKS,
     now: now ?? (() => new Date()),
   }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, anaEntry, benEntry, sport, domainEvents, fieldGames, derivations };
@@ -386,7 +388,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-ben', participantId: ben.id, sportLeagueId: ben.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt });
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
-    const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
+    const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -812,7 +814,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
       mappings: store.mappingRepo(),
       fieldGames: { ...fieldGames, applyResults: () => Promise.reject(new Error('results write failed')) },
       storesGolfRoundScores: eventStoresGolfRoundScores,
-      domainEvents,
+      ...UNCONTENDED_SCOPE_LOCKS,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(failing.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }])).rejects.toThrow('results write failed');
@@ -823,12 +825,12 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
 
 describe('StrokePlayResultService — a round changed after its slot settled (18.B)', () => {
   it('hands each changed round\'s slot to the settled-slot step before the write, and nothing for a round sent again unchanged', async () => {
-    const { store, event, anaEntry, domainEvents, fieldGames } = setup();
+    const { store, event, anaEntry, fieldGames } = setup();
     const named: string[][] = [];
     const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
-      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
+      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_SCOPE_LOCKS,
       settledSlots: { raiseIfSettled: (_sportEventId, seasonSlotIds) => { named.push([...seasonSlotIds]); return Promise.resolve(); } },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     const round1Slot = expectDefined((await store.roundRepo().findBySportEvent(event.id)).find((round) => round.roundNumber === 1), 'round 1').slot.seasonSlotId;
@@ -841,11 +843,11 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
   });
 
   it('writes no round when the settled-slot step fails, and the failure reaches the caller', async () => {
-    const { store, event, anaEntry, domainEvents, fieldGames } = setup();
+    const { store, event, anaEntry, fieldGames } = setup();
     const service = calledVia(new StrokePlayResultService({ derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
-      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
+      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_SCOPE_LOCKS,
       settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 

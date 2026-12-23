@@ -17,6 +17,7 @@ import type { EmailService } from '../modules/email';
 import { ContestEntryPickService } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
 import type { DomainEvents } from '../modules/domain-events';
+import { EventResults } from '../modules/events/event-derivations';
 import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/lock-time-service';
 import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
 import { SportLeaguePageService, type SportLeaguePageServiceDeps } from '../modules/sport-catalog/sport-league-page';
@@ -60,9 +61,12 @@ export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportE
   });
 }
 
-export function buildPredictionService(adapters: Adapters, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls'>): PredictionService {
+export function buildPredictionService(adapters: Adapters, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'matches' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
+    // The pick voids' results step (#3113), and the event's lock they take first.
+    eventResults: new EventResults({ domainEvents: deps.domainEvents, sportEvents: adapters.sportEvents }),
+    scopeLocks: adapters.scopeLocks,
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
     entries: adapters.contestEntries,
