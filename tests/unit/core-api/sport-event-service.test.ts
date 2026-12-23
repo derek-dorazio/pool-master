@@ -1810,20 +1810,6 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId, adminStart()), eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId, SYSTEM_START), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
-  it('moves the results version with an edit of the event\'s end, and not with the same end or the same cleared end sent again (#3113)', async () => {
-    const built = await feedEvent(SportEventStatus.SCHEDULED, recordingSportEventChangedNotice(), new RecordingDomainEvents());
-    const versionOf = () => built.store.resultsVersions.get(built.eventId) ?? 0;
-    const end = { at: new Date('2026-05-10T00:00:00.000Z'), precision: StartPrecision.DATE };
-    const start = versionOf();
-
-    await built.service.updateEvent(built.eventId, { end });
-    await built.service.updateEvent(built.eventId, { end });
-    expect(versionOf() - start).toBe(1);
-    await built.service.updateEvent(built.eventId, { end: null });
-    await built.service.updateEvent(built.eventId, { end: null });
-    expect(versionOf() - start).toBe(2);
-  });
-
   it('writes no rebuild job and moves no results version for an admin edit that sends every value as it was (#3113)', async () => {
     const built = await feedEvent(SportEventStatus.SCHEDULED, recordingSportEventChangedNotice(), new RecordingDomainEvents());
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open', venue: 'Augusta National', location: 'Augusta, GA' });

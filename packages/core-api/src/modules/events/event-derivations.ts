@@ -29,7 +29,7 @@
  * its writes grow only with what moved. None calls outside the process.
  */
 import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
-import type { DomainEvents, ResultChange } from '../domain-events';
+import { DomainEventType, type DomainEvents, type ResultChange } from '../domain-events';
 import type { SportEvent } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
@@ -246,18 +246,25 @@ export class EventDerivations {
     ])];
     if (sportEventIds.length === 0 && results.length === 0) return NOTHING_DERIVED;
     return this.deps.unitOfWork.run(async () => {
-      const derived = sportEventIds.length === 0 ? NOTHING_DERIVED : await this.deriveStatuses(sportEventIds, wroteBy, held, setByAdmin);
-      await this.deps.results.record(resultEventIds, results);
-      return { ...derived, changedCount: derived.changedCount + resultEventIds.length, results: resultEventIds.length };
+      const { tiebreakerEventIds, ...derived } = sportEventIds.length === 0 ? { ...NOTHING_DERIVED, tiebreakerEventIds: [] } : await this.deriveStatuses(sportEventIds, wroteBy, held, setByAdmin);
+      // A tiebreaker the step changed is a new version of its event's results, recorded with the write's own, once (#3113).
+      const tiebreakerResults = tiebreakerEventIds.filter((sportEventId) => !resultEventIds.includes(sportEventId));
+      const recorded = [...resultEventIds, ...tiebreakerResults];
+      await this.deps.results.record(recorded, [...results, ...tiebreakerResults.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }) as const)]);
+      return { ...derived, changedCount: derived.changedCount + recorded.length, results: recorded.length };
     });
   }
 
   /** Steps 1 to 4, for the events a writer reported writes of. */
-  private async deriveStatuses(sportEventIds: readonly string[], wroteBy: ReadonlyMap<string, readonly DerivedWrite[]>, held: readonly SportEvent[], setByAdmin: readonly SlotSetByAdmin[]): Promise<EventDerivation> {
+  private async deriveStatuses(sportEventIds: readonly string[], wroteBy: ReadonlyMap<string, readonly DerivedWrite[]>, held: readonly SportEvent[], setByAdmin: readonly SlotSetByAdmin[]): Promise<EventDerivation & { tiebreakerEventIds: string[] }> {
     const ran = { dates: 0, locks: 0, tiebreakers: 0 };
+    let tiebreakerEventIds: string[] = [];
     for (const step of STEP_ORDER) {
       const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
-      if (reached.length > 0) ran[step] = (await this.runStep(step, reached)).changedCount;
+      if (reached.length === 0) continue;
+      const stepRan = await this.runStep(step, reached);
+      ran[step] = stepRan.changedCount;
+      if (stepRan.changedEventIds !== undefined) tiebreakerEventIds = stepRan.changedEventIds;
     }
     const slots = await this.deps.slotStatuses.refreshSlots(sportEventIds, held, setByAdmin);
     const events = await slots.followEvents();
@@ -269,14 +276,15 @@ export class EventDerivations {
       eventStatus: events.changedCount,
       competitions: competitions.changedCount,
     };
-    return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved, results: 0 };
+    return { changedCount: Object.values(moved).reduce((total, count) => total + count, 0), ...moved, results: 0, tiebreakerEventIds };
   }
 
-  private runStep(step: ScheduleStep, sportEventIds: readonly string[]): Promise<{ changedCount: number }> {
+  private runStep(step: ScheduleStep, sportEventIds: readonly string[]): Promise<{ changedCount: number; changedEventIds?: string[] }> {
     switch (step) {
       case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
       case 'locks': return this.deps.locks.refreshEventLocks(sportEventIds);
-      case 'tiebreakers': return this.deps.tiebreakers.refresh(sportEventIds);
+      // The step's tiebreaker changes are this derivation's results to record (#3113).
+      case 'tiebreakers': return this.deps.tiebreakers.refresh(sportEventIds, { recordsResults: false });
     }
   }
 }

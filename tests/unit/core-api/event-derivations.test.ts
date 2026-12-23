@@ -9,16 +9,21 @@ import type { SlotSetByAdmin } from '../../../packages/core-api/src/modules/even
 
 // An event's derived facts are written in its writer's unit of work, each step reading what the
 // last wrote (#3111): the facts the writer's change can move first, then every status.
-function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail = false) {
+function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail = false, tiebreakersChanged: string[] = []) {
   const steps: string[] = [];
   const step = (name: string, changedCount: number) => async (...args: unknown[]) => {
     steps.push(`${name}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`);
-    return { changedCount, replacedCount: 0 };
+    return { changedCount, replacedCount: 0, changedEventIds: [] };
   };
   const service = new EventDerivations({
     dates: { refreshFromGames: step('dates', 1) },
     locks: { refreshEventLocks: step('locks', 1) },
-    tiebreakers: { refresh: step('tiebreakers', 1) },
+    tiebreakers: {
+      refresh: async (sportEventIds, options) => {
+        steps.push(`tiebreakers(${JSON.stringify(sportEventIds)}${options?.recordsResults === false ? '' : ', records'})`);
+        return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged };
+      },
+    },
     slotStatuses: {
       refreshSlots: async (sportEventIds, held?: readonly SportEvent[], setByAdmin?: readonly SlotSetByAdmin[]) => {
         const heldIds = (held ?? []).map((event) => event.id);
@@ -91,6 +96,17 @@ describe('EventDerivations.afterWrite', () => {
     await expect(service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED], [], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-2' }]))
       .resolves.toMatchObject({ results: 1 });
     expect(steps.slice(-2)).toEqual(['competitions([], ["playoffs"])', 'results(["event-2"], ["SPORT_EVENT_RESULTS_CHANGED"])']);
+  });
+
+  it('records a tiebreaker game the step changed as a new version of its event\'s results, once with the write\'s own, and leaves the step to record nothing itself (#3113)', async () => {
+    const decided = derivations(passThroughUnitOfWork, false, ['event-1']);
+    await expect(decided.service.afterWrite(['event-1'], [EventWrite.GAME_DECIDED])).resolves.toMatchObject({ results: 1 });
+    expect(decided.steps[0]).toBe('tiebreakers(["event-1"])');
+    expect(decided.steps.at(-1)).toBe('results(["event-1"], [])');
+
+    const moved = derivations(passThroughUnitOfWork, false, ['event-2']);
+    await expect(moved.service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED])).resolves.toMatchObject({ results: 1 });
+    expect(moved.steps.at(-1)).toBe('results(["event-2"], ["SPORT_EVENT_RESULTS_CHANGED"])');
   });
 
   it('runs the results step alone for a write whose only change is a result, in one unit of work', async () => {

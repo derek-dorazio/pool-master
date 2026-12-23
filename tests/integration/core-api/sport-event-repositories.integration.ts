@@ -28,7 +28,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationPlayerFieldRows,
   integrationEventFieldCache,
-  asRootAdminRequest,
+  viaRootAdminWriteRoute,
   integrationSyncFindings,
   integrationEventDerivations,
 } from '../helpers';
@@ -872,7 +872,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { event, entry } = await createPopulatedEvent();
 
     await expect(new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id)).resolves.toEqual([]);
-    await asRootAdminRequest(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).removeParticipant(event.id, entry.id));
+    await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).removeParticipant(event.id, entry.id));
 
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
   });
