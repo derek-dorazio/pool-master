@@ -222,6 +222,8 @@ export type {
   PlayerSetPlacement,
   SportEventStatusMoveWrite,
   SportEventEdit,
+  SportEventFactValues,
+  SportEventFactsWrite,
   SportLeagueFilters,
   SportLeagueHeldEvent,
   SportLeagueDrafts,

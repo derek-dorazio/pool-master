@@ -39,6 +39,7 @@ describe('fieldRowsHeldByOverrides', () => {
     await expect(asRead(factAt(AdminOverrideFact.GAME_KICKOFF), 'kickoff')).rejects.toThrow('Admin override kickoff is of a Game, read as a field row\'s.');
     await expect(asRead(factAt(AdminOverrideFact.SEASON_SCHEDULE_STATE), 'season')).rejects.toThrow('Admin override season is of a Season, read as a field row\'s.');
     await expect(asRead(factAt(AdminOverrideFact.PARTICIPANT_NAME), 'participant')).rejects.toThrow('Admin override participant is of a participant, read as a field row\'s.');
+    await expect(asRead(factAt(AdminOverrideFact.EVENT_NAME), 'event')).rejects.toThrow('Admin override event is of an event\'s own fact, read as a field row\'s.');
   });
 });
 
@@ -68,9 +69,11 @@ describe('gamesHeldByOverrides', () => {
     await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override season is of a Season, read as a Game\'s.');
   });
 
-  it('fails naming an override of a participant, which a read of Games never answers', async () => {
-    const stray = recordAt('participant', factAt(AdminOverrideFact.PARTICIPANT_STATUS));
+  it('fails naming an override of a participant or of an event\'s own fact, which a read of Games never answers', async () => {
+    const participant = recordAt('participant', factAt(AdminOverrideFact.PARTICIPANT_NAME));
+    const eventFact = recordAt('event', factAt(AdminOverrideFact.EVENT_VENUE));
 
-    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override participant is of a participant, read as a Game\'s.');
+    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [participant] }, ['game-1'])).rejects.toThrow('Admin override participant is of a participant, read as a Game\'s.');
+    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [eventFact] }, ['game-1'])).rejects.toThrow('Admin override event is of an event\'s own fact, read as a Game\'s.');
   });
 });

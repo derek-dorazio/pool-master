@@ -159,11 +159,13 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Update a sport event',
-      description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. Root admin only.',
+      description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. '
+        + 'On an event its league\'s sync keeps, a changed name or venue is a root admin\'s correction of the feed\'s (#3285): an AdminOverride on the event records it with the note, and the events sync holds the feed\'s differing value out until it agrees or the override is removed. A venue the feed sends none of is a fill, which the feed\'s first venue replaces. The name is offered only where the feed sets it (nameSetBy FEED). A name or venue sent as the event holds it is left alone and needs no note. A test event\'s name and venue are written as sent. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a change of a synced event\'s name or venue without a note; 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue of a synced event. Root admin only.',
       operationId: 'updateEvent',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventRequest'),
-      response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 422) },
+      response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.updateEvent,
   });

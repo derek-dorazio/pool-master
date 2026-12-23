@@ -198,6 +198,22 @@ describe('toAdminOverrideResponse', () => {
     ]);
   });
 
+  it('answers an event\'s own name and venue each in its own shape, keyed by the event alone, the feed\'s name held against a corrected one (#3285)', () => {
+    const where = { subject: AdminOverrideSubject.EVENT, sportEventId: EVENT_ID, sportLeagueId: 'league-1' } as const;
+    const name = toAdminOverrideResponse({
+      override: record({ fact: AdminOverrideFact.EVENT_NAME, subjectId: EVENT_ID, where, heldFeedValue: 'Open Championship', heldFeedValueAt: HELD_AT }),
+      value: 'The Open', consequences: [], yearClosed: false,
+    }).adminOverride;
+    const venue = toAdminOverrideResponse({ override: record({ fact: AdminOverrideFact.EVENT_VENUE, kind: AdminOverrideKind.FILL, subjectId: EVENT_ID, where }), value: 'Royal Birkdale', consequences: [], yearClosed: false }).adminOverride;
+
+    expect([name.where, name.value, name.heldFeedValue, venue.value]).toEqual([
+      { subject: AdminOverrideSubject.EVENT, sportEventId: EVENT_ID },
+      { fact: AdminOverrideFact.EVENT_NAME, name: 'The Open' },
+      { fact: AdminOverrideFact.EVENT_NAME, name: 'Open Championship' },
+      { fact: AdminOverrideFact.EVENT_VENUE, venue: 'Royal Birkdale' },
+    ]);
+  });
+
   it('names no differing period for a correction the feed has sent nothing against, or whose side holds no periods now', () => {
     const noHeld = toAdminOverrideResponse({ override: record(), value: quarters(7), consequences: [], yearClosed: false });
     const noValue = toAdminOverrideResponse({ override: record({ heldFeedValue: quarters(3), heldFeedValueAt: HELD_AT }), value: null, consequences: [], yearClosed: true });
@@ -288,7 +304,7 @@ describe('adminOverrideKeyOf', () => {
 });
 
 describe('toStandingAdminOverridesResponse', () => {
-  it('lists each standing override with its event or Season named, linked out by its Game, its side, its Event Field row, its Season, its participant (#3285) or its row\'s valuation in a slot (#3287)', () => {
+  it('lists each standing override with its event or Season named, linked out by its Game, its side, its Event Field row, its Season, its participant or the event itself (#3285), or its row\'s valuation in a slot (#3287)', () => {
     const sportEventName = { name: 'The Open', weekName: null };
     const listed = (id: string, at: AdminOverrideFactAt) => {
       const { kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt } = record({ id, ...at });
@@ -312,6 +328,7 @@ describe('toStandingAdminOverridesResponse', () => {
       listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } }),
       listed('name', { fact: AdminOverrideFact.PARTICIPANT_NAME, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } }),
       listed('tier', { fact: AdminOverrideFact.SLOT_VALUATION_TIER, where: VALUATION_ONE }),
+      listed('venue', { fact: AdminOverrideFact.EVENT_VENUE, where: { subject: AdminOverrideSubject.EVENT, sportEventId: EVENT_ID, sportLeagueId: 'league-1' } }),
     ]);
     const sportEvent = { id: EVENT_ID, ...sportEventName };
     expect(response.standingOverrides.map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
@@ -321,6 +338,7 @@ describe('toStandingAdminOverridesResponse', () => {
       ['schedule', { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: 'season-1', name: '2026' } }, null, null],
       ['name', { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participant: { id: 'participant-1', name: 'Pat Doe' } }, null, null],
       ['tier', { subject: AdminOverrideSubject.SLOT_VALUATION, sportEvent, sportEventParticipantId: 'row-1', seasonSlotId: 'slot-1' }, null, null],
+      ['venue', { subject: AdminOverrideSubject.EVENT, sportEvent }, null, null],
     ]);
   });
 });

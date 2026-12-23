@@ -32,10 +32,10 @@ export function standingOverrideOn(gameId: string, overrides: OverrideFixture<St
   };
 }
 
-/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, Season season-1 of league-1, participant participant-1, slot slot-1, valuation valuation-1. */
+/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, Season season-1 of league-1, participant participant-1, slot slot-1, valuation valuation-1, the event of league-1. */
 export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; sportLeagueId?: string; sportLeagueSeasonId?: string; participantId?: string; seasonSlotId?: string; valuationId?: string }
 
-/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, a Season, a participant, or a field row's valuation in one slot. */
+/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, a Season, a participant, a field row's valuation in one slot, or the event itself. */
 export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): AdminOverrideFactAt {
   const sportEventId = place.sportEventId ?? OVERRIDE_EVENT_ID;
   const game = { sportEventId, gameId: place.gameId ?? 'game-1' };
@@ -69,6 +69,9 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
           valuationId: place.valuationId ?? 'valuation-1',
         },
       };
+    case AdminOverrideFact.EVENT_NAME:
+    case AdminOverrideFact.EVENT_VENUE:
+      return { fact, where: { subject: AdminOverrideSubject.EVENT, sportEventId, sportLeagueId: place.sportLeagueId ?? 'league-1' } };
   }
 }
 
@@ -85,6 +88,7 @@ export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: 
     case AdminOverrideSubject.GAME_SIDE:
     case AdminOverrideSubject.FIELD_ROW:
     case AdminOverrideSubject.SLOT_VALUATION:
+    case AdminOverrideSubject.EVENT:
       return { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
   }
 }

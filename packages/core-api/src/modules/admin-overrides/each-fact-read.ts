@@ -38,6 +38,8 @@ export async function eachFactRead<Override extends AdminOverrideWhere, Answer>(
     [AdminOverrideFact.PARTICIPANT_STATUS]: [],
     [AdminOverrideFact.SLOT_VALUATION_TIER]: [],
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: [],
+    [AdminOverrideFact.EVENT_NAME]: [],
+    [AdminOverrideFact.EVENT_VENUE]: [],
   };
   for (const override of overrides) fileUnderFact(grouped, override);
   const answers = new Map<string, Answer>();
