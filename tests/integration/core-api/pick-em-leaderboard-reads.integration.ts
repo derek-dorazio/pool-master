@@ -26,6 +26,7 @@ import {
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { PickEmLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { resultBody } from '../../support/match-requests';
@@ -174,7 +175,7 @@ async function createPickEmContest(sportEventIds: string[]) {
   }, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 });
   const result = await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({ contestId: contest.id, squadId: squad.id, nameOf: () => 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
-  return { contest, entry: result.entry, viewerId: owner.user.id };
+  return { contest, entry: result.entry, squad, viewerId: owner.user.id, viewerHeaders: owner.headers };
 }
 
 /** The entry's week submitted, picking the home team in every game. */
@@ -211,9 +212,9 @@ async function midSeason() {
   for (const week of playedWeeks) await playWeek(week.games);
   await playWeek(liveWeek.games.slice(0, 2));
   const weeks = [...playedWeeks, liveWeek, nextWeek];
-  const { contest, entry, viewerId } = await createPickEmContest(weeks.map((week) => week.event.id));
+  const { contest, entry, squad, viewerId, viewerHeaders } = await createPickEmContest(weeks.map((week) => week.event.id));
   await submitHomePicks(entry.id, liveWeek.event.id, liveWeek.games, new Date(now - 4 * HOUR));
-  return { contest, entry, viewerId, weeks, liveWeek, nextWeek };
+  return { contest, entry, squad, viewerId, viewerHeaders, weeks, liveWeek, nextWeek };
 }
 
 describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
@@ -314,12 +315,13 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
       .toEqual(Array.from({ length: 5 }, () => [null, []]));
   });
 
-  it('opens on the latest week that has started, carrying each entry\'s picks on its games with how each stands', async () => {
+  it('opens on the latest week that has started, says it is live while it plays, and carries each entry\'s picks on its games with how each stands', async () => {
     const season = await midSeason();
 
     const leaderboard = (await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), season.contest.id, season.liveWeek.event.id));
+    expect(leaderboard.currentWeekLive).toBe(true);
     const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
     expect(row.currentWeekPicks).toEqual(season.liveWeek.games.map((game, index) => ({
       sportEventRoundMatchId: game.id,
@@ -347,6 +349,43 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
 
     expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), contest.id, week.event.id));
     expect(leaderboard.entries.map((row) => [row.currentWeekPicks, row.weeks.map((cell) => cell.correctPickCount)])).toEqual([[[], [null]]]);
+  });
+});
+
+describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
+  /** Mid-season with a rival team's entry beside the viewer's team's Pickers, both submitted in the live week. */
+  async function withRival(viewerHoldsPickers: boolean) {
+    const season = await midSeason();
+    const prisma = getPrisma();
+    const rivalSquad = await prisma.squad.create({ data: { leagueId: season.contest.leagueId, createdBy: season.viewerId, name: `Rivals ${randomUUID().slice(0, 8)}` } });
+    const rival = await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({ contestId: season.contest.id, squadId: rivalSquad.id, nameOf: () => 'Rivals', contestSeasonSlotIds: entrySlotIdsOf(season.contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
+    if (rival.status !== 'created') throw new Error(`seed: entry refused (${rival.status})`);
+    await submitHomePicks(rival.entry.id, season.liveWeek.event.id, season.liveWeek.games, new Date(Date.now() - 4 * HOUR));
+    if (viewerHoldsPickers) {
+      await prisma.squadMembership.create({ data: { leagueId: season.contest.leagueId, squadId: season.squad.id, userId: season.viewerId, status: 'ACTIVE', joinedAt: new Date() } });
+    }
+    return season;
+  }
+  const service = () => createContestService(integrationAdapters(), getApp().log, { fieldCache: integrationEventFieldCache, leaderboardRebuildJobs: integrationBackgroundJobs().queue, planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const names = (entries: ReadonlyArray<{ entryName: string }>) => entries.map((entry) => entry.entryName).sort();
+
+  it('answers only the viewer\'s team\'s entries for My entries, through the route in the pick\'em contract', async () => {
+    const season = await withRival(true);
+
+    const whole = (await service().getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const mine = (await service().getPickEmLeaderboard(season.contest.id, season.viewerId, { mine: true })).board;
+    const routed = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${season.contest.id}/pick-em-leaderboard?mine=true`, headers: season.viewerHeaders });
+
+    expect(names(whole.entries)).toEqual(['Pickers', 'Rivals']);
+    expect(mine.entries).toEqual(whole.entries.filter((entry) => entry.entryName === 'Pickers'));
+    expect(routed.statusCode).toBe(200);
+    expect(names(PickEmLeaderboardResponseSchema.parse(routed.json()).entries)).toEqual(['Pickers']);
+  });
+
+  it('answers the whole board for My entries when the viewer holds no team on it', async () => {
+    const season = await withRival(false);
+
+    expect(names((await service().getPickEmLeaderboard(season.contest.id, season.viewerId, { mine: true })).board.entries)).toEqual(['Pickers', 'Rivals']);
   });
 });
 

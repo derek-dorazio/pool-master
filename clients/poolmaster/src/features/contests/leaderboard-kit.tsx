@@ -12,7 +12,7 @@ import { contestSchedule } from './use-contest-schedule';
 import { settledNote as defaultSettledNote, type BoardRow } from './leaderboard-columns';
 import { MyEntriesToggle } from './my-entries-toggle';
 import { useLinkedEntry } from './use-linked-entry';
-import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
+import { useMyEntriesFilter } from './use-my-entries-filter';
 
 /**
  * The pieces every contest leaderboard is built from (#1277): the frame with its notes and the
@@ -38,7 +38,8 @@ export function LeaderboardSection({ children, trailing }: { children: ReactNode
 /**
  * A board's standings: the scoreboard grid in the Leaderboard section, searchable by entry, a
  * page at a time, with the "My entries" switch (#1750) while the viewer has an entry on it. With
- * the switch on, the rows are the viewer's alone, each still at its real place. An entry a link
+ * the switch on, the rows are the ones the API answered for it (#3173): the viewer's alone, each
+ * still at its real place. An entry a link
  * names (`?entry=`, #1762) is turned to, highlighted and scrolled into view when the board shows it.
  */
 export function ScoreboardGrid<Row extends BoardRow>({
@@ -46,19 +47,20 @@ export function ScoreboardGrid<Row extends BoardRow>({
   data,
   detailRows,
   emptyMessage,
-  isMine,
+  hasMine,
   rowTestIdPrefix,
   tableTestId,
   toolbarActions,
   trailing,
 }: {
   columns: ColumnDef<Row>[];
+  /** The rows the API answered: the viewer's alone while My entries is on (#3173), each at its real place. */
   data: Row[];
   /** The rows under each opened entry, such as its games (`DataGrid`'s `detailRows`). */
   detailRows?: (row: Row) => readonly DataGridDetailRow[];
   emptyMessage: string;
-  /** Whether a row is one of the viewer's entries, as the Entry column marks them. */
-  isMine: (row: Row) => boolean;
+  /** Whether the whole board holds one of the viewer's entries, so the switch is offered. */
+  hasMine: boolean;
   rowTestIdPrefix: string;
   tableTestId: string;
   /** The board's own buttons at the toolbar's end, after the "My entries" switch, such as "Show all details". */
@@ -67,7 +69,6 @@ export function ScoreboardGrid<Row extends BoardRow>({
   trailing?: ReactNode;
 }) {
   const myEntriesFilter = useMyEntriesFilter();
-  const myEntries = narrowToMyEntries(data, isMine, myEntriesFilter.isOn);
   const linkedEntry = useLinkedEntry();
   return (
     <LeaderboardSection trailing={trailing}>
@@ -75,7 +76,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
         urlKey="board"
         headerTone="scoreboard"
         columns={columns}
-        data={myEntries.rows}
+        data={data}
         emptyMessage={emptyMessage}
         getRowId={(row) => row.entryId}
         landOnRowId={linkedEntry.entryId}
@@ -85,9 +86,9 @@ export function ScoreboardGrid<Row extends BoardRow>({
         // Flipping the filter starts the board again from its first page, as the lineup board does.
         tableTestId={tableTestId}
         detailRows={detailRows}
-        toolbarEnd={myEntries.hasMine || toolbarActions ? (
+        toolbarEnd={hasMine || toolbarActions ? (
           <span className="flex flex-wrap items-center gap-3">
-            {myEntries.hasMine ? <MyEntriesToggle checked={myEntries.showsMineOnly} onCheckedChange={myEntriesFilter.setOn} /> : null}
+            {hasMine ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : null}
             {toolbarActions}
           </span>
         ) : undefined}

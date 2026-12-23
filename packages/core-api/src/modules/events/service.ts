@@ -78,6 +78,7 @@ import {
   tierSetSlotOf,
   type SportLeagueSeasonSlot,
   eventGroupOf,
+  providerEventGroupOf,
   slotDatesChange,
   playKeepingTimedStart,
   timedStartCodes,
@@ -95,6 +96,8 @@ import {
   type ProviderPlace,
   TierSetKind,
   eventNameSourceOf,
+  EVENT_FACT_SYNC_KINDS,
+  type HandEntryState,
   EventNameSetBy,
   type StandingAdminOverride,
   hasSportEventStarted,
@@ -105,6 +108,7 @@ import {
   type EventReleaseConsequence,
   type TestDataFactSource,
   onlyOne,
+  type ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import type { EventFactAdmin, EventFactEntries } from './event-fact-entries';
@@ -475,7 +479,7 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
@@ -696,10 +700,12 @@ export class SportEventService {
     const now = this.now();
     const listsSessions = input.providerEvents.some((providerEvent) => providerEvent.sessions !== undefined);
     const namesFormats = input.providerEvents.some((providerEvent) => providerEvent.format !== undefined);
-    const [linkedEvents, seasonSlots, namePatterns, playedSessions, scoredFormats] = await Promise.all([
+    const [linkedEvents, seasonSlots, testSlots, namePatterns, playedSessions, scoredFormats] = await Promise.all([
       // Only an id that names one of our events is looked up: a slate's events are found by their slots (#2338).
       this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
       this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
+      // A provider naming our own keys reaches the test slots its documents name by id (#3290); any other reaches none.
+      this.deps.seasons.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       this.deps.seasons.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
       listsSessions ? this.deps.seasons.findPlayedSessions(input.sportLeagueProviderMappingId) : NO_PLAYED_SESSIONS,
@@ -709,7 +715,9 @@ export class SportEventService {
     const ratingSlotIds = input.ratingSlotIds ?? new Set<string>();
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
-    const slots = named.slots;
+    // Names and bracket seats place only synced slots: a test slot is reached by its own id alone.
+    const syncedSlots = named.slots;
+    const slots = [...syncedSlots, ...testSlots];
     // A day-only slot's start from its provider's first timed start (#2781): asked only for the
     // field window's slots not yet due. The slot's dates are written below, by the one writer.
     const codes = new Set(input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now));
@@ -718,7 +726,7 @@ export class SportEventService {
       ...providerEvent,
       providerSlots: providerEvent.providerSlots.map((play) => withTimedStart(play, timed)),
     }));
-    const providerEvents = await this.placeByBracket({ ...input, providerEvents: timedEvents }, slots);
+    const providerEvents = await this.placeByBracket({ ...input, providerEvents: timedEvents }, syncedSlots);
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
     for (const event of linkedEvents) {
@@ -810,14 +818,18 @@ export class SportEventService {
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
       }
       const free = matched.filter(({ slot }) => !taken.has(slot.seasonSlotId));
+      // The provider event's own test slots are one group: the event its document states by their ids (#3290).
+      const groupOf = providerEventGroupOf(matched.map(({ slot }) => slot));
       // One event per event group its games reach (#2154, #2182): a competition, or each slot of one
       // whose slots are events of their own. A season's slate of college football games
       // reaches its bowls, its conference title games and its CFP, and no event crosses competitions.
       // A group with a linked event gives it its free slots; any other makes one when playable.
-      const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched)).flatMap((groupId) => {
-        const linkedId = groupId === null ? undefined : linkedIn(groupId);
-        const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
-        const finishedInGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId && finished.has(slot.seasonSlotId)).map(({ slot }) => slot);
+      const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched, groupOf)).flatMap((groupId) => {
+        // A group already holding an event by any of its slots is that event's (a test event a later document names more slots of).
+        const heldBy = matched.find(({ slot }) => groupOf(slot) === groupId && slot.sportEventId !== null)?.slot.sportEventId ?? undefined;
+        const linkedId = groupId === null ? undefined : heldBy ?? linkedIn(groupId);
+        const freeInGroup = free.filter(({ slot }) => groupOf(slot) === groupId);
+        const finishedInGroup = matched.filter(({ slot }) => groupOf(slot) === groupId && finished.has(slot.seasonSlotId)).map(({ slot }) => slot);
         const listFinished = () => {
           for (const slot of finishedInGroup) if (!finishedSlotsListed.has(slot.seasonSlotId)) finishedSlotsListed.set(slot.seasonSlotId, { seasonSlotId: slot.seasonSlotId, externalId });
         };
@@ -832,7 +844,7 @@ export class SportEventService {
           }
           return [];
         }
-        const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        const inGroup = matched.filter(({ slot }) => groupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
         const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds);
         if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
@@ -1589,27 +1601,29 @@ export class SportEventService {
   }
 
   /**
-   * The event, when it is a test event (#2074, domain-model-concepts §4 *Not in the model*): one that covers a test slot. Results,
-   * pairings and scores come only from the feed, so the admin result routes write them only on a
-   * test event, which the test-data loader and the journeys score through them. One read: 404
-   * EVENT_NOT_FOUND for no event, 409 SPORT_EVENT_NOT_TEST_DATA on any other event.
+   * The event, when it is a test event no provider feeds by `kinds` (#2074, #3290,
+   * domain-model-concepts §4 *Not in the model*): one that covers a test slot and whose league's
+   * syncs of those kinds read no provider. Results, pairings and scores come only from the feed, so
+   * the admin result routes write them only on such a test event, which the test-data loader and
+   * the journeys score through them; a test event loaded as documents takes its facts from them,
+   * and a root admin's edit of one is an override. One read: 404 EVENT_NOT_FOUND for no event, 409
+   * SPORT_EVENT_FED_BY_DOCUMENTS on a test event whose `kinds` its documents load, 409
+   * SPORT_EVENT_NOT_TEST_DATA on any other event.
    */
-  async requireTestEvent(sportEventId: string): Promise<void> {
-    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) throw eventNotFound(sportEventId);
-    if (!isTest) throw notTestEvent(sportEventId);
+  async requireTestEvent(sportEventId: string, kinds: readonly ProviderSyncKind[]): Promise<void> {
+    await this.requireTestDataSource(sportEventId, kinds, '');
   }
 
   /**
    * `requireTestEvent`, with its refusals, answering who writes the test event's kickoffs and
    * period scores (#3281): root admin `userId`, through a test-event route.
    */
-  async requireTestDataSource(sportEventId: string, userId: string): Promise<TestDataFactSource> {
-    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) throw eventNotFound(sportEventId);
-    const source = testDataSourceOf(isTest, userId);
-    if (source === null) throw notTestEvent(sportEventId);
-    return source;
+  async requireTestDataSource(sportEventId: string, kinds: readonly ProviderSyncKind[], userId: string): Promise<TestDataFactSource> {
+    const state = await this.deps.sportEvents.findHandEntryState(sportEventId);
+    if (state === null) throw eventNotFound(sportEventId);
+    const source = testDataSourceOf(state, kinds, userId);
+    if (source !== null) return source;
+    throw state.testEvent ? fedByDocuments(sportEventId) : notTestEvent(sportEventId);
   }
 
   /**
@@ -1858,16 +1872,19 @@ function providerEdition(
   };
 }
 
+/** An event as the events sync names it: fed by that sync. */
+const FED_BY_EVENTS_SYNC: HandEntryState = { testEvent: false, fedKinds: EVENT_FACT_SYNC_KINDS };
+
 /**
  * The name the model gives the event a slot's group makes (`eventNameSourceOf`, the one rule):
- * undefined where the feed's own name for the event stands (a tournament). The sync reads only
- * live slots, so none is a test slot's.
+ * undefined where the feed's own name for the event stands (a tournament). The events sync is what
+ * feeds the event it names, a test slot's included (#3290).
  */
 function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
   // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition alone.
   const source = eventNameSourceOf(slot.eventGrouping === EventGrouping.EVENT_PER_SLOT
-    ? { isTestData: false, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
-    : { isTestData: false, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
+    ? { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
+    : { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
   switch (source.setBy) {
     case EventNameSetBy.COMPETITION:
     case EventNameSetBy.SLOT_DEFINITION:
@@ -1892,9 +1909,9 @@ function oneEventSlotsBeside(matched: readonly SyncSeasonSlot[], slots: readonly
  * rest-of-phase slot first, then in the order first matched. A linked event holding no slot yet goes to the first (#2154), so
  * a playoff's own event is never taken for the rest of its phase.
  */
-function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>): string[] {
-  const rest = new Set(matched.flatMap(({ slot }) => (slot.restOfPhase ? [eventGroupOf(slot)] : [])));
-  const all = [...new Set(matched.map(({ slot }) => eventGroupOf(slot)))];
+function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>, groupOf: (slot: SyncSeasonSlot) => string): string[] {
+  const rest = new Set(matched.flatMap(({ slot }) => (slot.restOfPhase ? [groupOf(slot)] : [])));
+  const all = [...new Set(matched.map(({ slot }) => groupOf(slot)))];
   return [...all.filter((id) => !rest.has(id)), ...all.filter((id) => rest.has(id))];
 }
 
@@ -1978,7 +1995,12 @@ function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly Release
 }
 
 function notTestEvent(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} covers no test slot: its results come only from the feed.`, 'SPORT_EVENT_NOT_TEST_DATA', 409);
+  return new SportEventError(`Sport event ${sportEventId} is no test event its own results are entered on: its results come only from its feed or its loaded documents.`, 'SPORT_EVENT_NOT_TEST_DATA', 409);
+}
+
+/** A test event whose facts its loaded documents set: the documents, or one value's own entry, correct them (#3290). */
+function fedByDocuments(sportEventId: string): SportEventError {
+  return new SportEventError(`Sport event ${sportEventId} is a test event whose results its loaded documents set: load a corrected document, or correct one value through its own entry.`, 'SPORT_EVENT_FED_BY_DOCUMENTS', 409);
 }
 
 function eventNotFound(sportEventId: string): SportEventError {

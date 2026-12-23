@@ -1,6 +1,6 @@
 import type { Clock } from '../../core/clock';
 import type { SetSeasonSlotStatusRequest, SetSlotStatusResponse, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
-import { toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
+import { toLockProfileChangeConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { AdminSlotStatusService } from '../events/admin-slot-status-service';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
@@ -24,6 +24,7 @@ import type {
   SportLeagueStructureResponse,
   SyncableProviderLeagueListResponse,
   UpdateSportLeagueRequest,
+  UpdateSportLeagueResponse,
   SyncProvidersRequest,
   SyncProvidersResponse,
   SyncProviderChangeQuery,
@@ -232,9 +233,9 @@ export function buildSportLeagueHandlers(
       return reply.status(204).send();
     },
 
-    updateSportLeague: async (request: FastifyRequest<SportLeagueParams & { Body: UpdateSportLeagueRequest }>): Promise<SportLeagueResponse> => {
-      const sportLeague = await sportLeagues.updateSportLeague(request.params.sportLeagueId, request.body);
-      return { sportLeague: mapSportLeagueToDto(sportLeague) };
+    updateSportLeague: async (request: FastifyRequest<SportLeagueParams & { Body: UpdateSportLeagueRequest }>): Promise<UpdateSportLeagueResponse> => {
+      const { sportLeague, lockProfileChange } = await sportLeagues.updateSportLeague(request.params.sportLeagueId, request.body);
+      return { sportLeague: mapSportLeagueToDto(sportLeague), lockProfileChange: lockProfileChange === null ? null : toLockProfileChangeConsequenceDto(lockProfileChange) };
     },
 
     selectSyncProviders: async (request: FastifyRequest<SportLeagueParams & { Body: SyncProvidersRequest }>): Promise<SyncProvidersResponse> => {

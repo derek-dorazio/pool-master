@@ -160,8 +160,9 @@ export function eventTakesScores(event: {
 }
 
 /**
- * The sync kinds a root admin can run on an event now (#2234): none for an event no provider
- * syncs (a test event, or a league no provider syncs); its FIELD while it is a draft, scheduled
+ * The sync kinds a root admin can run on an event now (#2234): only kinds a provider syncs it by
+ * (`kindSyncProviders`: none for a league no provider syncs, and for a test event only the kinds
+ * loaded as documents, #3290); its FIELD while it is a draft, scheduled
  * or in play, and once completed only within its correction window (#2357): until
  * `syncCorrectionHours` after its end, since a field sync writes Season facts from the feed's
  * current state and must not rewrite an old event's; and its SCORES while it takes them
@@ -173,11 +174,11 @@ export function eventSyncKindsOf(event: {
   slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
   /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
   endsBy?: Date;
-  syncProviderCode?: ProviderCode;
+  /** The provider each kind it takes is synced from: a test event only the kinds loaded as documents (#3290). */
+  kindSyncProviders: readonly { syncKind: ProviderSyncKind }[];
   syncCorrectionHours?: number;
 }, now: Date): EventSyncKind[] {
-  if (!isProviderSyncedEvent(event)) return [];
-  return EVENT_SYNC_KINDS.filter((kind) => (kind === ProviderSyncKind.SCORES
+  return EVENT_SYNC_KINDS.filter((kind) => event.kindSyncProviders.some((each) => each.syncKind === kind) && (kind === ProviderSyncKind.SCORES
     ? eventTakesScores(event, now)
     : FIELD_SYNC_STATUSES.includes(event.status) && (event.status !== SportEventStatus.COMPLETED || withinCorrectionWindow(event, now))));
 }
@@ -204,8 +205,9 @@ export function correctionWindowOpensAt(syncCorrectionHours: number, now: Date):
 }
 
 /**
- * Whether an event's details come from its provider's sync (domain-model-concepts §1 *The sync owns events*): it is not a test event and
- * its sport league is synced by a provider (`syncProviderCode`, set only then, #2338), whether the
+ * Whether an event's details come from its provider's sync (domain-model-concepts §1 *The sync owns events*): its
+ * sport league's events are synced by a provider (`syncProviderCode`, set only then, #2338), and for a
+ * test event only by one that names our keys, which loads its documents (#3290), whether the
  * provider names the event by an id of its own or it is found by its Season slots. The provider
  * wins over an admin's edit to such an event's name, venue and dates (`rules/architecture-rules.md`
  * §4 *A live provider sync is the source of its league's events*), so the admin pages show them

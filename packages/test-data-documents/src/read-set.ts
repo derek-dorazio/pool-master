@@ -12,3 +12,11 @@ export function readDocumentSet(folder: string): DocumentSet {
   const seats: unknown = existsSync(seatsFile) ? JSON.parse(readFileSync(seatsFile, 'utf8')) : [];
   return documentSetOf(manifest, new Map(files.map((file) => [file, JSON.parse(readFileSync(join(folder, file), 'utf8')) as unknown])), seats);
 }
+
+/** The repository's committed sets: `sets/<file>/<league>`, each a folder `readDocumentSet` reads. */
+export const COMMITTED_SETS = join(__dirname, '..', 'sets');
+
+/** A committed set, by its folder under `sets` (such as `golf-2026/pga`). */
+export function readCommittedSet(path: string): DocumentSet {
+  return readDocumentSet(join(COMMITTED_SETS, path));
+}

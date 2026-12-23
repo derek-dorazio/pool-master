@@ -7,7 +7,7 @@
  */
 import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, listEventSquaresGames, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NflWorld, type NflGameRow, type NflTeam } from './world/nfl-world';
@@ -209,7 +209,8 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   expect(active.vendor.unscripted).toEqual([]);
   expect(active.vendor.violations).toEqual([]);
   expect(active.vendor.failures).toEqual([]);
-  expect(await openFindings(active.admin)).toEqual([]);
+  // The row plays only the postseason: the root admin may already be asked about its schedule (#2644, #3667).
+  expect((await openFindings(active.admin)).filter((finding) => !asksAboutSchedule(league.seasonId)(finding))).toEqual([]);
   for (const { castLeague, bracket, rosters, drawn, squares, wholePlayoffCard, roundCards, survivor } of plays) {
     // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the final whistle.
     const winners = await settledWinners(castLeague, year, [bracket, survivor, ...rosters, ...roundCards, wholePlayoffCard, drawn].map((contest) => contest.id), 300_000);

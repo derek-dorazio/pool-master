@@ -237,11 +237,11 @@ export class SportEventParticipantService implements EventFieldReads {
   async listFieldCandidates(sportEventId: string): Promise<Participant[]> {
     const event = await this.requireEvent(sportEventId);
     const [testEvent, field] = await Promise.all([
-      this.deps.sportEvents.isTestEvent(sportEventId),
+      this.deps.sportEvents.findHandEntryState(sportEventId),
       this.deps.field.findBySportEvent(sportEventId),
     ]);
     const onField = new Set(field.map((entry) => entry.participantId));
-    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent === true);
+    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent?.testEvent === true);
     return league.filter((participant) => participant.status === ParticipantStatus.ACTIVE && !onField.has(participant.id));
   }
 
@@ -333,7 +333,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const changed = [...changedOf.values()].flat();
     // Every value is checked before anything is written: the save stands or falls whole.
     const valuationChanges = valued === null ? [] : await this.valuationChanges(valued, updates);
-    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
+    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, [...changed.map((entry) => FIELD_ROW_NUMBER_FACTS[entry.column]), ...valuationChanges.map((change) => change.fact)], admin);
     const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
     const enteredValuations = source?.kind === 'ADMIN' ? await this.decideValuationEntries(valuationChanges) : [];
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
@@ -369,8 +369,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * Who writes a hand edit of the event's field: a test event's own write, or on an event a feed
    * syncs the root admin with their note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one).
    */
-  private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<HandSource> {
-    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value entered on a synced event needs a note saying why.');
+  private async handSourceOf(sportEventId: string, facts: readonly AdminOverrideFact[], admin: FieldRowAdmin): Promise<HandSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, facts, admin, 'A field value entered on a synced event needs a note saying why.');
   }
 
   /**
@@ -450,7 +450,7 @@ export class SportEventParticipantService implements EventFieldReads {
   async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     // Whether the move must say why is the rule `setStatus` refuses by (#3510), answered so the confirm never works it out.
-    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId);
+    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId, [AdminOverrideFact.FIELD_ROW_STATUS]);
     return { noteRequired, moves: await this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]) };
   }
 
@@ -469,7 +469,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
-    const source = await this.handSourceOf(sportEventId, admin);
+    const source = await this.handSourceOf(sportEventId, [AdminOverrideFact.FIELD_ROW_STATUS], admin);
     const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
     const decision = source.kind === 'ADMIN' ? decideAdminEntry(STATUS, await this.deps.overrides.standingOverride(subject), row.status, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS) : null;
     if (decision !== null && decision.refused !== null) {
@@ -711,7 +711,7 @@ export class SportEventParticipantService implements EventFieldReads {
   /** A test participant joins only a test slot's event (#2096); the event is read only when one is added. */
   private async assertTestParticipantsFit(sportEventId: string, participantIds: readonly string[]): Promise<void> {
     const testParticipants = (await this.deps.participants.findByIds(participantIds)).filter((participant) => participant.isTestData);
-    if (testParticipants.length === 0 || await this.deps.sportEvents.isTestEvent(sportEventId) === true) return;
+    if (testParticipants.length === 0 || (await this.deps.sportEvents.findHandEntryState(sportEventId))?.testEvent === true) return;
     this.deps.logger?.warn({ sportEventId, testParticipants: testParticipants.length }, 'Refused a test participant on an event the sync keeps');
     throw new SportEventError(
       'A test participant can only join the field of an event on a test slot.',

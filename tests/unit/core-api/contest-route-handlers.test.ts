@@ -224,12 +224,14 @@ describe.each([
 });
 
 describe('contest leaderboard event filter', () => {
-  it('reads the leaderboard for the event the query names', async () => {
+  it('reads the leaderboard for the event the query names, narrowed by the query\'s My entries and search (#3173)', async () => {
     const fake = contestService();
 
     await callHandler(handlersOver(fake).getLeaderboard, stubRequest({ params: contestParams, query: { sportEventId: 'event-1' }, authUser: me }));
+    await callHandler(handlersOver(fake).getLeaderboard, stubRequest({ params: contestParams, query: { mine: true, search: 'kings' }, authUser: me }));
 
-    expect(fake.getLeaderboard).toHaveBeenCalledWith('contest-1', 'user-1', 'event-1');
+    expect(fake.getLeaderboard).toHaveBeenNthCalledWith(1, 'contest-1', 'user-1', 'event-1', { mine: undefined, search: undefined });
+    expect(fake.getLeaderboard).toHaveBeenNthCalledWith(2, 'contest-1', 'user-1', undefined, { mine: true, search: 'kings' });
   });
 
   it('answers a refused entry read on the leaderboard with 400 and its code', async () => {

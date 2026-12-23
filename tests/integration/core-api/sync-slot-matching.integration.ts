@@ -813,9 +813,9 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(new Set(raised.map((finding) => finding.kind))).toEqual(new Set([ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]));
     expect(new Set(raised.map((finding) => finding.providerId))).toEqual(new Set([PROVIDER_ROW_ID]));
     // The run's own reads of the league's selected mapping join its provider league and Provider
-    // (#3366): those are its only reads of providers. Before #3406 each findings call read its
-    // Provider again by the feed's code, 13 more here.
-    expect(Object.fromEntries(statementCounts(run.statements))['SELECT providers']).toBe(11);
+    // (#3366): those are its only reads of providers, and its event reads join theirs (#3290).
+    // Before #3406 each findings call read its Provider again by the feed's code, 13 more here.
+    expect(Object.fromEntries(statementCounts(run.statements))['SELECT providers']).toBe(5);
   });
 
   it('deletes nothing when a later page lists fewer events or games: the event keeps its slots and the missing event stays', async () => {

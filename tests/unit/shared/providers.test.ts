@@ -67,7 +67,8 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
   const now = new Date('2026-12-02T12:00:00.000Z');
   const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
   const knockout = [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }];
-  const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, syncCorrectionHours: 72, endsBy: endedAgo(1), slotDefinitions: knockout };
+  const bothKinds = [{ syncKind: ProviderSyncKind.FIELD }, { syncKind: ProviderSyncKind.SCORES }];
+  const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders: bothKinds, syncCorrectionHours: 72, endsBy: endedAgo(1), slotDefinitions: knockout };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -91,8 +92,12 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     expect(eventSyncKindsOf({ ...synced, endsBy: undefined, status: SportEventStatus.COMPLETED }, now)).toEqual([]);
   });
 
-  it('an event no provider syncs, such as a test event, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS, slotDefinitions: knockout }, now)).toEqual([]);
+  it('an event no provider syncs runs no sync kind even in play', () => {
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS, slotDefinitions: knockout, kindSyncProviders: [] }, now)).toEqual([]);
+  });
+
+  it('runs only the kinds a provider syncs the event by: a test event whose scores alone are loaded as documents runs its scores sync and no field sync (#3290)', () => {
+    expect(eventSyncKindsOf({ ...synced, status: SportEventStatus.IN_PROGRESS, kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES }] }, now)).toEqual(['SCORES']);
   });
 
   it('a synced draft week of games runs its scores sync as well as its field (#3278), so a root admin can read a rating week\'s finals', () => {

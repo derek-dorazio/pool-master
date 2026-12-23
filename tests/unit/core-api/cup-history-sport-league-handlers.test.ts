@@ -232,7 +232,7 @@ describe('sport league handlers', () => {
   const service = {
     listSportLeagues: jest.fn((..._args: unknown[]) => Promise.resolve([sportLeague])),
     getSportLeague: jest.fn((id: string) => Promise.resolve(id === 'sl1' ? sportLeague : null)),
-    updateSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve(sportLeague)),
+    updateSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve({ sportLeague, lockProfileChange: { events: 3, adminLocksMovedEarlier: 1 } })),
     deleteSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     listTestParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([{ ...participant, id: 'p-test' }])),
@@ -378,11 +378,11 @@ describe('sport league handlers', () => {
     expect(service.deleteTestSlot).toHaveBeenCalledWith('sl1', 'slot-1');
   });
 
-  it('updates a sport league and deletes one with 204', async () => {
+  it('updates a sport league, answering what its new lock profile moves, and deletes one with 204', async () => {
     const updated = await callHandler(handlers.updateSportLeague, stubRequest({ params, body: { name: 'PGA' } }));
     const deleted = await callHandler(handlers.deleteSportLeague, stubRequest({ params }));
 
-    expect(updated.body).toMatchObject({ sportLeague: { id: 'sl1' } });
+    expect(updated.body).toMatchObject({ sportLeague: { id: 'sl1' }, lockProfileChange: { events: 3, adminLocksMovedEarlier: 1 } });
     expect(deleted.statusCode).toBe(204);
   });
 

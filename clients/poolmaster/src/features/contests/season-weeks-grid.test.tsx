@@ -31,6 +31,7 @@ function renderGrid({ isLive, everyoneOpens = false, mySquadId = 'squad-1', sear
           // A survivor-style entry: one line per week across the row; unless every entry opens, Lakers 2 has nothing to open.
           details={(row) => (row.entryId === 'entry-1' || everyoneOpens ? WEEKS.map((week) => ({ id: week.id, entry: week.name, span: `${week.name} game`, testId: `detail-${row.entryId}-${week.id}` })) : [])}
           emptyMessage="No entries."
+          hasMine={ROWS.some((row) => row.squadId === mySquadId)}
           summaryColumns={[totalColumn<Row>('grid', { header: 'Weeks', id: 'weeks', value: (row) => row.weeksSurvived })]}
           testIdPrefix="grid"
           weekCell={(row, week) => `${row.entryName} ${week.name}`}
