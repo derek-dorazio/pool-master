@@ -1,10 +1,35 @@
 /** Root admin consequence mapper (#3300): what an action will do, or did, to its DTO, one function per action family. */
-import { SeasonSlotStatus, type ContestReach, type EventReleaseConsequence, type FieldRowStatusConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
-import type { ConsequenceContestReachDto, EventReleaseConsequenceDto, FieldRowStatusConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
+import { SeasonSlotStatus, type AdminLockConsequence, type ContestReach, type LockTime, type EventReleaseConsequence, type FieldRowStatusConsequence, type SlotResettleConsequence, type SlotStatusMoveConsequence } from '@poolmaster/shared/domain';
+import type { AdminLockConsequenceDto, AdminLockOptionsResponse, ConsequenceContestReachDto, LockMoveResponse, EventReleaseConsequenceDto, FieldRowStatusConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 export function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
   return { contests: reach.contests, leagues: reach.leagues };
+}
+import type { AdminLockOptions } from '../modules/events/lock-time-service';
+
+/** What a root admin's lock move does (#3080). */
+function toAdminLockConsequenceDto(consequence: AdminLockConsequence): AdminLockConsequenceDto {
+  return { toldOfMove: toContestReachDto(consequence.toldOfMove) };
+}
+
+/** What a root admin may do with a lock now, and what each would do (#3080). */
+export function toAdminLockOptionsResponse(options: AdminLockOptions): AdminLockOptionsResponse {
+  return {
+    lock: toLockDto(options.lock),
+    adjustRefusal: options.adjustRefusal,
+    latestLocksAt: options.latestLocksAt?.toISOString() ?? null,
+    clear: { refusal: options.clear.refusal, consequence: options.clear.consequence === null ? null : toAdminLockConsequenceDto(options.clear.consequence) },
+  };
+}
+
+/** What a root admin's lock move did (#3080). */
+export function toLockMoveResponse(sportEventId: string, consequence: AdminLockConsequence): LockMoveResponse {
+  return { sportEventId, consequence: toAdminLockConsequenceDto(consequence) };
+}
+
+function toLockDto(lock: LockTime | null): AdminLockOptionsResponse['lock'] {
+  return lock === null ? { locksAt: null, lockSource: null } : { locksAt: lock.locksAt.toISOString(), lockSource: lock.lockSource };
 }
 
 /** What setting a slot to a status by hand does. */

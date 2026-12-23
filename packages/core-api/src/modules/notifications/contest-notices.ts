@@ -35,6 +35,7 @@ import {
   ContestEventChangeKind,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   PickWindowScope,
+  type ContestReach,
 } from '@poolmaster/shared/domain';
 import { easternDateOf } from './overnight-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
@@ -63,6 +64,7 @@ import {
   contestEventChangedEmailsJob,
   lockMovedEmailsJob,
   tiebreakerGameChangedEmailsJob,
+  type LockMovedWindow,
 } from './contest-email-job-requests';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { leaderCount } from './live-standings';
@@ -141,6 +143,12 @@ export interface SportEventChangedNotice {
    * closing time the moved locks changed (#3440), for the lock writer to write with the locks.
    */
   lockMovedJobs(moved: ContestLocksMoved): Promise<BackgroundJobRequest[]>;
+  /**
+   * The contests the lock-moved email would tell of the moved locks, and their leagues (#3080): the
+   * contests `lockMovedJobs` queues a job for, counted, so a root admin's lock move answers its
+   * reach before it is taken from the very rule its notice follows.
+   */
+  lockMovedReach(moved: ContestLocksMoved): Promise<ContestReach>;
 }
 
 /** Only an open or live contest hears about its events: a finished one is done, and a draft one's commissioners aren't told. */
@@ -355,6 +363,16 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    */
   async lockMovedJobs(moved: ContestLocksMoved): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
+    return (await this.lockMovedWindows(moved)).map(({ contest, window }) => lockMovedEmailsJob(jobs, contest.id, moved.sportEventId, window));
+  }
+
+  async lockMovedReach(moved: ContestLocksMoved): Promise<ContestReach> {
+    const told = (await this.lockMovedWindows(moved)).map(({ contest }) => contest);
+    return { contests: new Set(told.map((contest) => contest.id)).size, leagues: new Set(told.map((contest) => contest.leagueId)).size };
+  }
+
+  /** The one rule of who the lock-moved email tells: each pick window, of each open or live contest on the event, whose close the moved locks change. */
+  private async lockMovedWindows(moved: ContestLocksMoved): Promise<Array<{ contest: Contest; window: LockMovedWindow }>> {
     const [contests, sportEvents] = await Promise.all([
       this.deps.contests.findBySportEvent(moved.sportEventId, TOLD_OF_EVENT_CHANGES),
       this.deps.sportEvents.findByIds([moved.sportEventId]),
@@ -383,10 +401,10 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         const was = before[index]?.window.startDate ?? null;
         const is = after.window.startDate;
         if (was === null || is === null || was.getTime() === is.getTime() || is <= now) return [];
-        const window = after.contestSeasonSlotId === null
+        const window: LockMovedWindow = after.contestSeasonSlotId === null
           ? { scope: PickWindowScope.CONTEST }
           : { scope: PickWindowScope.SLOT, contestSeasonSlotId: after.contestSeasonSlotId };
-        return [lockMovedEmailsJob(jobs, contest.id, moved.sportEventId, window)];
+        return [{ contest, window }];
       });
     });
   }

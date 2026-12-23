@@ -24,8 +24,8 @@
  * (settling, going live, crowning) stay jobs. A step's reads do not grow with the events in the set;
  * its writes grow only with what moved. None calls outside the process.
  */
-import type { UnitOfWork } from '@poolmaster/shared/db';
-import type { SportEvent } from '@poolmaster/shared/domain';
+import type { ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope, type SportEvent } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';
@@ -69,6 +69,8 @@ type DerivedWrite = EventWrite | typeof SLOT_STATUS_SET;
 /** A fact the derivation can move before the statuses, in the order each reads the last. */
 type ScheduleStep = 'dates' | 'locks' | 'tiebreakers';
 const STEP_ORDER: readonly ScheduleStep[] = ['dates', 'locks', 'tiebreakers'];
+/** The steps that write under their events' row locks, which the derivation takes once for them. */
+const STEPS_HOLDING_EVENTS: readonly ScheduleStep[] = ['locks', 'tiebreakers'];
 
 /**
  * What a change can move besides the statuses of the slots, the event and the competitions its
@@ -112,8 +114,10 @@ export interface EventChange {
 
 export interface EventDerivationsDeps {
   dates: Pick<SeasonSlotDatesService, 'refreshFromGames'>;
-  locks: Pick<LockTimeService, 'refreshEventLocks'>;
-  tiebreakers: Pick<SlotTiebreakerService, 'refresh'>;
+  locks: Pick<LockTimeService, 'refreshHeldEventLocks'>;
+  tiebreakers: Pick<SlotTiebreakerService, 'refreshHeld'>;
+  /** The events' row locks, taken once for the lock and tiebreaker steps, which both need them held (#3555, #3080). */
+  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
   slotStatuses: Pick<SlotStatusService, 'refreshSlots'>;
   competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvents'>;
   /**
@@ -154,11 +158,13 @@ export class EventDerivations {
    * its slots as the admin's move (its automatic lifecycle on or off), and the slot's competition
    * follows it, with its champion if the slot finished a FINAL. A test slot started now is also a
    * reschedule (its locks and tiebreaker games). The move and the slot it set come only together,
-   * so no derivation can see the one without the other.
+   * so no derivation can see the one without the other. The caller holds the event's row lock,
+   * taken before it wrote the slot (event before its slots, as the lock refresh takes them), so
+   * the derivation takes it no second time.
    */
   async afterAdminSlotSet(set: SlotSetByAdmin, event: SportEvent, { startsNow }: { startsNow: boolean }): Promise<EventDerivation> {
     const wrote: DerivedWrite[] = startsNow ? [SLOT_STATUS_SET, EventWrite.SLOTS_RESCHEDULED] : [SLOT_STATUS_SET];
-    return this.derive([{ sportEventId: set.sportEventId, wrote }], [event], [set]);
+    return this.derive([{ sportEventId: set.sportEventId, wrote }], [event], [set], [set.sportEventId]);
   }
 
   /**
@@ -181,13 +187,16 @@ export class EventDerivations {
    * whose changes reach it, and reads once for all of them, so a batch of many events costs what
    * one does. The steps keep their order; the statuses run for every event that changed.
    */
-  private async derive(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[], held: readonly SportEvent[] = [], setByAdmin: readonly SlotSetByAdmin[] = []): Promise<EventDerivation> {
+  private async derive(changes: readonly { sportEventId: string; wrote: readonly DerivedWrite[] }[], held: readonly SportEvent[] = [], setByAdmin: readonly SlotSetByAdmin[] = [], lockedByCaller: readonly string[] = []): Promise<EventDerivation> {
     const wroteBy = new Map<string, DerivedWrite[]>();
     for (const { sportEventId, wrote } of changes) wroteBy.set(sportEventId, [...(wroteBy.get(sportEventId) ?? []), ...wrote]);
     const sportEventIds = [...wroteBy.keys()];
     if (sportEventIds.length === 0) return NOTHING_DERIVED;
     return this.deps.unitOfWork.run(async () => {
       const ran = { dates: 0, locks: 0, tiebreakers: 0 };
+      // One statement for every event a step that writes under the events' rows reaches, before any step writes.
+      const lockedIds = sportEventIds.filter((sportEventId) => !lockedByCaller.includes(sportEventId) && stepsFor(wroteBy.get(sportEventId) ?? []).some((step) => STEPS_HOLDING_EVENTS.includes(step)));
+      if (lockedIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, lockedIds);
       for (const step of STEP_ORDER) {
         const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));
         if (reached.length > 0) ran[step] = (await this.runStep(step, reached)).changedCount;
@@ -209,8 +218,8 @@ export class EventDerivations {
   private runStep(step: ScheduleStep, sportEventIds: readonly string[]): Promise<{ changedCount: number }> {
     switch (step) {
       case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
-      case 'locks': return this.deps.locks.refreshEventLocks(sportEventIds);
-      case 'tiebreakers': return this.deps.tiebreakers.refresh(sportEventIds);
+      case 'locks': return this.deps.locks.refreshHeldEventLocks(sportEventIds);
+      case 'tiebreakers': return this.deps.tiebreakers.refreshHeld(sportEventIds);
     }
   }
 }

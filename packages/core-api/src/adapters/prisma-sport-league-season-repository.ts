@@ -5,7 +5,7 @@
  * (#2004).
  */
 import { Prisma, PrismaParticipantType, PrismaSlotProviderMatchType } from '@prisma/client';
-import { notLockedWhere } from './prisma-lock';
+import { lockOf, notLockedWhere } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
   CurrentSeasonSlot,
@@ -1065,11 +1065,6 @@ async function copyPlayInLinks(
     }];
   }));
   if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
-}
-
-/** A row's stored lock (#3077): its time and source, set together (database check), or none. */
-function lockOf(row: { locksAt: Date | null; lockSource: LockTime['lockSource'] | null }): LockTime | null {
-  return row.locksAt === null || row.lockSource === null ? null : { locksAt: row.locksAt, lockSource: row.lockSource };
 }
 
 /** Rows grouped by the lock each moves to (its time and source), with their ids: one write per group. */

@@ -6,6 +6,7 @@
 import type { Clock } from '../../core/clock';
 import type { AdminOverrideRepository, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
+  adminLockAdjustRefusal,
   AdminOverrideFact,
   AdminOverrideSubject,
   gameStartWatchActionsOf,
@@ -13,6 +14,8 @@ import {
   StartWatchHorizon,
   startWatchStateOf,
   startWatchWindowOf,
+  MatchStatus,
+  SeasonSlotStatus,
   type SportEventStatus,
   type StartWatchAction,
   type StartWatchState,
@@ -86,6 +89,7 @@ function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlyMap
       placedByWindow: view.placedByWindow,
       placedByConfirmedGames: view.placedByConfirmedGames,
       openFindingKinds: kindsOf(view.openFindings),
+      lockAdjustable: adminLockAdjustRefusal({ takesLock: view.status !== SeasonSlotStatus.CANCELLED, lock: view.lock }, asOf) === null,
     }),
     games: view.games.map((game) => gameRowOf(game, eventStatus, asOf, entered.get(game.id) ?? null)),
   };
@@ -93,7 +97,12 @@ function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlyMap
 
 function gameRowOf(game: UpcomingStartGameView, eventStatus: SportEventStatus | null, asOf: Date, kickoffOverrideId: string | null): UpcomingStartGame {
   const watchState = startWatchStateOf({ start: game.kickoff, startPrecision: game.kickoffPrecision, status: game.status, eventStatus }, asOf);
-  return { ...game, kickoffOverrideId, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({ state: watchState, kickoffEntered: kickoffOverrideId !== null }) };
+  return { ...game, kickoffOverrideId, watchState, minutesToStart: minutesTo(game.kickoff, asOf), actions: gameStartWatchActionsOf({
+      state: watchState,
+      kickoffEntered: kickoffOverrideId !== null,
+      // The read lists no Game moved to another, so only a cancelled one takes no lock.
+      lockAdjustable: adminLockAdjustRefusal({ takesLock: game.status !== MatchStatus.CANCELLED, lock: game.lock }, asOf) === null,
+    }) };
 }
 
 function minutesTo(start: Date | null, asOf: Date): number | null {
