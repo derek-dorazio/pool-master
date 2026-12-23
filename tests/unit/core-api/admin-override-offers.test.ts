@@ -436,7 +436,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
     const DAY_ONLY = { at: new Date('2027-01-12T00:00:00Z'), precision: StartPrecision.DATE };
     function slotTarget(overrides: Partial<SeasonSlotStartTarget> = {}): SeasonSlotStartTarget {
       return {
-        seasonSlotId: 'slot-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', isTestData: false, status: SeasonSlotStatus.SCHEDULED,
+        seasonSlotId: 'slot-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', datedByHand: false, status: SeasonSlotStatus.SCHEDULED,
         start: DAY_ONLY, end: DAY_ONLY, sportEventId: 'event-1', hasPlacedGames: false, ...overrides,
       };
     }
@@ -465,7 +465,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
       const timed = { at: new Date('2027-01-12T13:00:00Z'), precision: StartPrecision.DATE_TIME };
       const cases = [
         offersOver([], { slotTargets: [slotTarget({ start: timed })] }),
-        offersOver([], { slotTargets: [slotTarget({ isTestData: true })] }),
+        offersOver([], { slotTargets: [slotTarget({ datedByHand: true })] }),
         offersOver([], { slotTargets: [slotTarget({ status: SeasonSlotStatus.IN_PROGRESS })] }),
         offersOver([], { slotTargets: [slotTarget({ start: timed })], enteredStarts: ['slot-1'] }),
       ];

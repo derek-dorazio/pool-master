@@ -1,0 +1,4097 @@
+{
+  "kind": "ROSTER",
+  "shapeVersion": 1,
+  "providerCode": "TEST_DATA",
+  "providerLeagueCode": "test-mls",
+  "providerSeasonId": "2025",
+  "players": [
+    {
+      "externalId": "mls-adrian-gonzalez",
+      "name": "Adrian Gonzalez",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-antonio-gomez",
+      "name": "Antonio Gomez",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-besard-sabovic",
+      "name": "Besard Sabovic",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-brad-stuver",
+      "name": "Brad Stuver",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-brandon-vazquez",
+      "name": "Brandon Vázquez",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-brendan-hines-ike",
+      "name": "Brendan Hines-Ike",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-cj-fodrey",
+      "name": "CJ Fodrey",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-dani-pereira",
+      "name": "Dani Pereira",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-diego-rubio",
+      "name": "Diego Rubio",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ervin-torres",
+      "name": "Ervin Torres",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-guilherme-biro",
+      "name": "Guilherme Biro",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ilie-sanchez",
+      "name": "Ilie Sánchez",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jimmy-farkarlun",
+      "name": "Jimmy Farkarlun",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jon-gallagher",
+      "name": "Jon Gallagher",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-julio-cascante",
+      "name": "Julio Cascante",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jader-obrian",
+      "name": "Jáder Obrian",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-mateja-djordjevic",
+      "name": "Mateja Djordjevic",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-micah-burton",
+      "name": "Micah Burton",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-mikkel-desler",
+      "name": "Mikkel Desler",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-myrto-uzuni",
+      "name": "Myrto Uzuni",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-nicolas-dubersarsky",
+      "name": "Nicolás Dubersarsky",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-oleksandr-svatok",
+      "name": "Oleksandr Svatok",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-osman-bukari",
+      "name": "Osman Bukari",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-owen-wolff",
+      "name": "Owen Wolff",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-riley-thomas",
+      "name": "Riley Thomas",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-robert-taylor",
+      "name": "Robert Taylor",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-stefan-cleveland",
+      "name": "Stefan Cleveland",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-zan-kolmanic",
+      "name": "Zan Kolmanic",
+      "teamExternalId": "mls-austin-fc",
+      "teamName": "Austin FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-adilson-malanda",
+      "name": "Adilson Malanda",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-andrew-privett",
+      "name": "Andrew Privett",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-archie-goodwin",
+      "name": "Archie Goodwin",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ashley-westwood",
+      "name": "Ashley Westwood",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-baye-coulibaly",
+      "name": "Baye Coulibaly",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-bill-tuiloma",
+      "name": "Bill Tuiloma",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-brandon-cambridge",
+      "name": "Brandon Cambridge",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-brandt-bronico",
+      "name": "Brandt Bronico",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-brian-carmona-romero",
+      "name": "Brian Carmona Romero",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-chituru-odunze",
+      "name": "Chituru Odunze",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-david-bingham",
+      "name": "David Bingham",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-djibril-diani",
+      "name": "Djibril Diani",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-drake-callender",
+      "name": "Drake Callender",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-eryk-williamson",
+      "name": "Eryk Williamson",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-harry-toffolo",
+      "name": "Harry Toffolo",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-idan-toklomati",
+      "name": "Idan Toklomati",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jack-neeley",
+      "name": "Jack Neeley",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jahkeele-marshall-rutty",
+      "name": "Jahkeele Marshall-Rutty",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kerwin-vargas",
+      "name": "Kerwin Vargas",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kristijan-kahlina",
+      "name": "Kristijan Kahlina",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-liel-abada",
+      "name": "Liel Abada",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-mikah-thomas",
+      "name": "Mikah Thomas",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nathan-byrne",
+      "name": "Nathan Byrne",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nicholas-scardina",
+      "name": "Nicholas Scardina",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-nikola-petkovic",
+      "name": "Nikola Petkovic",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-nimfasha-berchimas",
+      "name": "Nimfasha Berchimas",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-pep-biel",
+      "name": "Pep Biel",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tim-ream",
+      "name": "Tim Ream",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tyger-smalls",
+      "name": "Tyger Smalls",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-wilfried-zaha",
+      "name": "Wilfried Zaha",
+      "teamExternalId": "mls-charlotte-fc",
+      "teamName": "Charlotte FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-andrew-gutman",
+      "name": "Andrew Gutman",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-andre-franco",
+      "name": "André Franco",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-brian-gutierrez",
+      "name": "Brian Gutiérrez",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-bryan-dowd",
+      "name": "Bryan Dowd",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-chase-gasper",
+      "name": "Chase Gasper",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-chris-brady",
+      "name": "Chris Brady",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-chris-mueller",
+      "name": "Chris Mueller",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-christopher-cupps",
+      "name": "Christopher Cupps",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-d-avilla-dje-tah",
+      "name": "D'Avilla Dje Tah",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-damian-nigg",
+      "name": "Damian Nigg",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-david-poreba",
+      "name": "David Poreba",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-dylan-borso",
+      "name": "Dylan Borso",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-harold-osorio",
+      "name": "Harold Osorio",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-hugo-cuypers",
+      "name": "Hugo Cuypers",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jack-elliott",
+      "name": "Jack Elliott",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jason-shokalook",
+      "name": "Jason Shokalook",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jeff-gal",
+      "name": "Jeff Gal",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-joel-waterman",
+      "name": "Joel Waterman",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jonathan-bamba",
+      "name": "Jonathan Bamba",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jonathan-dean",
+      "name": "Jonathan Dean",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-justin-reynolds",
+      "name": "Justin Reynolds",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kellyn-acosta",
+      "name": "Kellyn Acosta",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-leonardo-barroso",
+      "name": "Leonardo Barroso",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-maren-haile-selassie",
+      "name": "Maren Haile-Selassie",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-mauricio-pineda",
+      "name": "Mauricio Pineda",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-omar-gonzalez",
+      "name": "Omar González",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-philip-zinckernagel",
+      "name": "Philip Zinckernagel",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-richard-fleming",
+      "name": "Richard Fleming",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-robert-turdean",
+      "name": "Robert Turdean",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-rominigue-kouame",
+      "name": "Rominigue Kouamé",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-samual-rogers",
+      "name": "Samual Rogers",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-samuel-williams",
+      "name": "Samuel Williams",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sergio-oregel",
+      "name": "Sergio Oregel",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tom-barlow",
+      "name": "Tom Barlow",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-viktor-radojevic",
+      "name": "Viktor Radojevic",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-vitaliy-hlyut",
+      "name": "Vitaliy Hlyut",
+      "teamExternalId": "mls-chicago-fire-fc",
+      "teamName": "Chicago Fire FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-abraham-romero",
+      "name": "Abraham Romero",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-amar-sejdic",
+      "name": "Amar Sejdic",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-andres-herrera",
+      "name": "Andrés Herrera",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-cesar-ruvalcaba",
+      "name": "Cesar Ruvalcaba",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-chase-adams",
+      "name": "Chase Adams",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-darlington-nagbe",
+      "name": "Darlington Nagbe",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-derrick-jones",
+      "name": "Derrick Jones",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-diego-rossi",
+      "name": "Diego Rossi",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-dylan-chambost",
+      "name": "Dylan Chambost",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-gazdag",
+      "name": "Dániel Gazdag",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-evan-bush",
+      "name": "Evan Bush",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-hugo-picard",
+      "name": "Hugo Picard",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-ibrahim-aliyu",
+      "name": "Ibrahim Aliyu",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-lassi-lappalainen",
+      "name": "Lassi Lappalainen",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-malte-amundsen",
+      "name": "Malte Amundsen",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-max-arfsten",
+      "name": "Max Arfsten",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-mohamed-farsi",
+      "name": "Mohamed Farsi",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nicholas-hagen",
+      "name": "Nicholas Hagen",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-patrick-schulte",
+      "name": "Patrick Schulte",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-rudy-camacho",
+      "name": "Rudy Camacho",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-sean-zawadzki",
+      "name": "Sean Zawadzki",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-stanislav-lapkes",
+      "name": "Stanislav Lapkes",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-steven-moreira",
+      "name": "Steven Moreira",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-taha-habroune",
+      "name": "Taha Habroune",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tristan-brown",
+      "name": "Tristan Brown",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-wessam-abou-ali",
+      "name": "Wessam Abou Ali",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-yevhen-cheberko",
+      "name": "Yevhen Cheberko",
+      "teamExternalId": "mls-columbus-crew",
+      "teamName": "Columbus Crew",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-alec-kann",
+      "name": "Alec Kann",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-alvas-powell",
+      "name": "Alvas Powell",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-andres-davila",
+      "name": "Andrés Dávila",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ayoub-jabbari",
+      "name": "Ayoub Jabbari",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-brad-smith",
+      "name": "Brad Smith",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-brenner",
+      "name": "Brenner",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-dominik-marczuk",
+      "name": "Dominik Marczuk",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ender-echenique",
+      "name": "Ender Echenique",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-evan-louro",
+      "name": "Evan Louro",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-evander",
+      "name": "Evander",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-gerardo-valenzuela",
+      "name": "Gerardo Valenzuela",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-gilberto-flores",
+      "name": "Gilberto Flores",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kei-kamara",
+      "name": "Kei Kamara",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kenji-mboma-dem",
+      "name": "Kenji Mboma Dem",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kevin-denkey",
+      "name": "Kévin Denkey",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-luca-orellano",
+      "name": "Luca Orellano",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-lukas-engel",
+      "name": "Lukas Engel",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-matt-miazga",
+      "name": "Matt Miazga",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-miles-robinson",
+      "name": "Miles Robinson",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nate-crockford",
+      "name": "Nate Crockford",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-nick-hagglund",
+      "name": "Nick Hagglund",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-noah-adnan",
+      "name": "Noah Adnan",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-obinna-nwobodo",
+      "name": "Obinna Nwobodo",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-paul-walters",
+      "name": "Paul Walters",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-pavel-bucha",
+      "name": "Pavel Bucha",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-peter-mangione",
+      "name": "Peter Mangione",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-roman-celentano",
+      "name": "Roman Celentano",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-samuel-gidi",
+      "name": "Samuel Gidi",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-stefan-chirila",
+      "name": "Stefan Chirila",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-stiven-jimenez",
+      "name": "Stiven Jimenez",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tah-anunga",
+      "name": "Tah Anunga",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-teenage-hadebe",
+      "name": "Teenage Hadebe",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-yuya-kubo",
+      "name": "Yuya Kubo",
+      "teamExternalId": "mls-fc-cincinnati",
+      "teamName": "FC Cincinnati",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-alejandro-urzua",
+      "name": "Alejandro Urzua",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-anderson-julio",
+      "name": "Anderson Julio",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-anthony-ramirez",
+      "name": "Anthony Ramirez",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-bernard-kamungo",
+      "name": "Bernard Kamungo",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-christian-cappis",
+      "name": "Christian Cappis",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-baran",
+      "name": "Daniel Baran",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-diego-garcia",
+      "name": "Diego García",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-diego-pepi",
+      "name": "Diego Pepi",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-enes-sali",
+      "name": "Enes Sali",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-enzo-newman",
+      "name": "Enzo Newman",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-geovane-jesus",
+      "name": "Geovane Jesus",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-herbert-endeley",
+      "name": "Herbert Endeley",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jacob-jackson",
+      "name": "Jacob Jackson",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-joshua-torquato",
+      "name": "Joshua Torquato",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jt-harms",
+      "name": "Jt Harms",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-kaick",
+      "name": "Kaick",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-lalas-abubakar",
+      "name": "Lalas Abubakar",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-logan-farrington",
+      "name": "Logan Farrington",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-louicius-deedson",
+      "name": "Louicius Deedson",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-malachi-molina",
+      "name": "Malachi Molina",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-michael-collodi",
+      "name": "Michael Collodi",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-nolan-norris",
+      "name": "Nolan Norris",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-osaze-urhoghide",
+      "name": "Osaze Urhoghide",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-patrickson-delgado",
+      "name": "Patrickson Delgado",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-paxton-pomykal",
+      "name": "Paxton Pomykal",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-pedrinho",
+      "name": "Pedrinho",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-petar-musa",
+      "name": "Petar Musa",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ramiro",
+      "name": "Ramiro",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-samuel-sarver",
+      "name": "Samuel Sarver",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-sebastian-lletget",
+      "name": "Sebastian Lletget",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sebastien-ibeagha",
+      "name": "Sebastien Ibeagha",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-shaq-moore",
+      "name": "Shaq Moore",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tarik-scott",
+      "name": "Tarik Scott",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-tomas-pondeca",
+      "name": "Tomas Pondeca",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-alvaro-augusto",
+      "name": "Álvaro Augusto",
+      "teamExternalId": "mls-fc-dallas",
+      "teamName": "FC Dallas",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-allen-obando",
+      "name": "Allen Obando",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-baltasar-rodriguez",
+      "name": "Baltasar Rodríguez",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-cesar-abadia-reda",
+      "name": "Cesar Abadia-Reda",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-david-ruiz",
+      "name": "David Ruiz",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-pinter",
+      "name": "Dániel Pintér",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-fafa-picault",
+      "name": "Fafà Picault",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-gonzalo-lujan",
+      "name": "Gonzalo Luján",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ian-fray",
+      "name": "Ian Fray",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-israel-boatwright",
+      "name": "Israel Boatwright",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jordi-alba",
+      "name": "Jordi Alba",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-lionel-messi",
+      "name": "Lionel Messi",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-luis-suarez",
+      "name": "Luis Suárez",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-marcelo-weigandt",
+      "name": "Marcelo Weigandt",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-mateo-silvetti",
+      "name": "Mateo Silvetti",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-maximiliano-falcon",
+      "name": "Maximiliano Falcón",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-noah-allen",
+      "name": "Noah Allen",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-oscar-ustari",
+      "name": "Oscar Ustari",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-ricardo-montenegro",
+      "name": "Ricardo Montenegro",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-rocco-rios-novo",
+      "name": "Rocco Ríos Novo",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-rodrigo-de-paul",
+      "name": "Rodrigo De Paul",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-ryan-sailor",
+      "name": "Ryan Sailor",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-samuel-basabe",
+      "name": "Samuel Basabe",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-santiago-morales",
+      "name": "Santiago Morales",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sergio-busquets",
+      "name": "Sergio Busquets",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tadeo-allende",
+      "name": "Tadeo Allende",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-telasco-segovia",
+      "name": "Telasco Segovia",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tomas-aviles",
+      "name": "Tomás Avilés",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tyler-hall",
+      "name": "Tyler Hall",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-william-yarbrough",
+      "name": "William Yarbrough",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-yannick-bright",
+      "name": "Yannick Bright",
+      "teamExternalId": "mls-inter-miami-cf",
+      "teamName": "Inter Miami CF",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-aaron-long",
+      "name": "Aaron Long",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-adam-saldana",
+      "name": "Adam Saldaña",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-adrian-wibowo",
+      "name": "Adrian Wibowo",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-alexandru-baluta",
+      "name": "Alexandru Baluta",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-andy-moran",
+      "name": "Andy Moran",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-artem-smolyakov",
+      "name": "Artem Smolyakov",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-cabral-carter",
+      "name": "Cabral Carter",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-david-martinez",
+      "name": "David Martínez",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-david-ochoa",
+      "name": "David Ochoa",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-denis-bouanga",
+      "name": "Denis Bouanga",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-eddie-segura",
+      "name": "Eddie Segura",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-frankie-amaya",
+      "name": "Frankie Amaya",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-hugo-lloris",
+      "name": "Hugo Lloris",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-igor-jesus",
+      "name": "Igor Jesus",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jailson",
+      "name": "Jailson",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jeremy-ebobisse",
+      "name": "Jeremy Ebobisse",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-joshua-santiago",
+      "name": "Joshua Santiago",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jude-terry",
+      "name": "Jude Terry",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-kenny-nielsen",
+      "name": "Kenny Nielsen",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-lorenzo-dellavalle",
+      "name": "Lorenzo Dellavalle",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-mark-delgado",
+      "name": "Mark Delgado",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-mathieu-choiniere",
+      "name": "Mathieu Choinière",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-nathan-ordaz",
+      "name": "Nathan Ordaz",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-nkosi-tafari",
+      "name": "Nkosi Tafari",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-odin-holm",
+      "name": "Odin Holm",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-ryan-hollingshead",
+      "name": "Ryan Hollingshead",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ryan-porteous",
+      "name": "Ryan Porteous",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ryan-raposo",
+      "name": "Ryan Raposo",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sergi-palencia",
+      "name": "Sergi Palencia",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-son-heung-min",
+      "name": "Son Heung-Min",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-thomas-hasal",
+      "name": "Thomas Hasal",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-timothy-tillman",
+      "name": "Timothy Tillman",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tommy-mihalic",
+      "name": "Tommy Mihalic",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-yaw-yeboah",
+      "name": "Yaw Yeboah",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-erick-diaz",
+      "name": "Érick Díaz",
+      "teamExternalId": "mls-los-angeles-fc",
+      "teamName": "Los Angeles FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-alec-smir",
+      "name": "Alec Smir",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-alexis-farina",
+      "name": "Alexis Fariña",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-alisa-randell",
+      "name": "Alisa Randell",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-anthony-markanich",
+      "name": "Anthony Markanich",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-babacar-niang",
+      "name": "Babacar Niang",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-bongokuhle-hlongwane",
+      "name": "Bongokuhle Hlongwane",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-britton-fischer",
+      "name": "Britton Fischer",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-carlos-harvey",
+      "name": "Carlos Harvey",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-curt-calov",
+      "name": "Curt Calov",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-d-j-taylor",
+      "name": "D.J. Taylor",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-dayne-st-clair",
+      "name": "Dayne St. Clair",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-dominik-fitz",
+      "name": "Dominik Fitz",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-hassani-dotson",
+      "name": "Hassani Dotson",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jefferson-diaz",
+      "name": "Jefferson Díaz",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jeong-ho-yeon",
+      "name": "Jeong Ho-Yeon",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-joaquin-pereyra",
+      "name": "Joaquín Pereyra",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-joseph-rosales",
+      "name": "Joseph Rosales",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-julian-gressel",
+      "name": "Julian Gressel",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-kayne-rizvanovich",
+      "name": "Kayne Rizvanovich",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-kelvin-yeboah",
+      "name": "Kelvin Yeboah",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kieran-chandler",
+      "name": "Kieran Chandler",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kisa-kiingi",
+      "name": "Kisa Kiingi",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-loic-mesanvi",
+      "name": "Loïc Mesanvi",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-luke-hille",
+      "name": "Luke Hille",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-mamadou-dieng",
+      "name": "Mamadou Dieng",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-michael-boxall",
+      "name": "Michael Boxall",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-morris-duggan",
+      "name": "Morris Duggan",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-muba-nour",
+      "name": "Muba Nour",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-nectarios-triantis",
+      "name": "Nectarios Triantis",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nicolas-romero",
+      "name": "Nicolás Romero",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-owen-gene",
+      "name": "Owen Gene",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-robin-lod",
+      "name": "Robin Lod",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-wil-trapp",
+      "name": "Wil Trapp",
+      "teamExternalId": "mls-minnesota-united-fc",
+      "teamName": "Minnesota United FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-adem-sipic",
+      "name": "Adem Sipic",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ahmed-qasim",
+      "name": "Ahmed Qasim",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-alan-carleton",
+      "name": "Alan Carleton",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-alex-muyl",
+      "name": "Alex Muyl",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-andy-najar",
+      "name": "Andy Nájar",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-brian-schwake",
+      "name": "Brian Schwake",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-bryan-acosta",
+      "name": "Bryan Acosta",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-chris-applewhite",
+      "name": "Chris Applewhite",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-christian-koffi",
+      "name": "Christian Koffi",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-lovitz",
+      "name": "Daniel Lovitz",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-edvard-tagseth",
+      "name": "Edvard Tagseth",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-ethan-o-brien",
+      "name": "Ethan O'Brien",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-gaston-brugman",
+      "name": "Gastón Brugman",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-hany-mukhtar",
+      "name": "Hany Mukhtar",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-isaiah-jones",
+      "name": "Isaiah Jones",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jack-maher",
+      "name": "Jack Maher",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jacob-shaffelburg",
+      "name": "Jacob Shaffelburg",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jeisson-palacios",
+      "name": "Jeisson Palacios",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-joe-willis",
+      "name": "Joe Willis",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-jonathan-perez",
+      "name": "Jonathan Pérez",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jordan-knight",
+      "name": "Jordan Knight",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-josh-bauer",
+      "name": "Josh Bauer",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-julian-gaines",
+      "name": "Julian Gaines",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-matthew-corcoran",
+      "name": "Matthew Corcoran",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-maximus-ekk",
+      "name": "Maximus Ekk",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-patrick-yazbek",
+      "name": "Patrick Yazbek",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sam-surridge",
+      "name": "Sam Surridge",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-tate-schmitt",
+      "name": "Tate Schmitt",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-taylor-washington",
+      "name": "Taylor Washington",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-teal-bunbury",
+      "name": "Teal Bunbury",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-tyler-boyd",
+      "name": "Tyler Boyd",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-walker-zimmerman",
+      "name": "Walker Zimmerman",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-wyatt-meyer",
+      "name": "Wyatt Meyer",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-xavier-valdez",
+      "name": "Xavier Valdez",
+      "teamExternalId": "mls-nashville-sc",
+      "teamName": "Nashville SC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-agustin-ojeda",
+      "name": "Agustin Ojeda",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-aiden-o-neill",
+      "name": "Aiden O'Neill",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-alexander-rando",
+      "name": "Alexander Rando",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-alonso-martinez",
+      "name": "Alonso Martínez",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-andrew-baiera",
+      "name": "Andrew Baiera",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-andres-perea",
+      "name": "Andrés Perea",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-greg-ranjitsingh",
+      "name": "Greg Ranjitsingh",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-hannes-wolf",
+      "name": "Hannes Wolf",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jacob-arroyave",
+      "name": "Jacob Arroyave",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jonathan-shore",
+      "name": "Jonathan Shore",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-julian-fernandez",
+      "name": "Julián Fernández",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-justin-haak",
+      "name": "Justin Haak",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-keaton-parks",
+      "name": "Keaton Parks",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-kevin-o-toole",
+      "name": "Kevin O'Toole",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-malachi-jones",
+      "name": "Malachi Jones",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-matt-freese",
+      "name": "Matt Freese",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-max-murray",
+      "name": "Max Murray",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-maxi-carrizo",
+      "name": "Maxi Carrizo",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-maxi-moralez",
+      "name": "Maxi Morález",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-mitja-ilenic",
+      "name": "Mitja Ilenic",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nico-cavallo",
+      "name": "Nico Cavallo",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nicolas-fernandez",
+      "name": "Nicolás Fernández",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-peter-molinari",
+      "name": "Peter Molinari",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-prince-amponsah",
+      "name": "Prince Amponsah",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-raul-gustavo",
+      "name": "Raul Gustavo",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-sebastiano-musu",
+      "name": "Sebastiano Musu",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-seymour-reid",
+      "name": "Seymour Reid",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-strahinja-tanasijevic",
+      "name": "Strahinja Tanasijevic",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tayvon-gray",
+      "name": "Tayvon Gray",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-thiago-martins",
+      "name": "Thiago Martins",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tomas-romero",
+      "name": "Tomas Romero",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-zidane-yanez",
+      "name": "Zidane Yañez",
+      "teamExternalId": "mls-new-york-city-fc",
+      "teamName": "New York City FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-adrian-marin",
+      "name": "Adrián Marín",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-bernardo-rhein-goncalves",
+      "name": "Bernardo Rhein Goncalves",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-carlos-mercado",
+      "name": "Carlos Mercado",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-colin-guske",
+      "name": "Colin Guske",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-cesar-araujo",
+      "name": "César Araujo",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-dagur-thorhallsson",
+      "name": "Dagur Thórhallsson",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-david-brekalo",
+      "name": "David Brekalo",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-duncan-mcguire",
+      "name": "Duncan McGuire",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-dylan-judelson",
+      "name": "Dylan Judelson",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-eduard-atuesta",
+      "name": "Eduard Atuesta",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-favian-loyola",
+      "name": "Favian Loyola",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-gustavo-caraballo",
+      "name": "Gustavo Caraballo",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ivan-angulo",
+      "name": "Iván Angulo",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jackson-platts",
+      "name": "Jackson Platts",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-javier-otero",
+      "name": "Javier Otero",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-joran-gerbet",
+      "name": "Joran Gerbet",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-justin-ellis",
+      "name": "Justin Ellis",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kyle-smith",
+      "name": "Kyle Smith",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-luis-muriel",
+      "name": "Luis Muriel",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-marco-pasalic",
+      "name": "Marco Pasalic",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-martin-ojeda",
+      "name": "Martín Ojeda",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-nicolas-rodriguez",
+      "name": "Nicolás Rodríguez",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-pedro-gallese",
+      "name": "Pedro Gallese",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-riyon-tori",
+      "name": "Riyon Tori",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-robin-jansson",
+      "name": "Robin Jansson",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-rodrigo-schlegel",
+      "name": "Rodrigo Schlegel",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-shakur-mohammed",
+      "name": "Shakur Mohammed",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tahir-reid-brown",
+      "name": "Tahir Reid-Brown",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-thomas-williams",
+      "name": "Thomas Williams",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-titus-sandy-jr",
+      "name": "Titus Sandy Jr",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tyrese-spicer",
+      "name": "Tyrese Spicer",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-wilder-cartagena",
+      "name": "Wilder Cartagena",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-yutaro-tsukada",
+      "name": "Yutaro Tsukada",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-zakaria-taifi",
+      "name": "Zakaria Taifi",
+      "teamExternalId": "mls-orlando-city-sc",
+      "teamName": "Orlando City SC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-alejandro-bedoya",
+      "name": "Alejandro Bedoya",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-andre-blake",
+      "name": "Andre Blake",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-andrew-rick",
+      "name": "Andrew Rick",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-ben-bender",
+      "name": "Ben Bender",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-bruno-damiani",
+      "name": "Bruno Damiani",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-cavan-sullivan",
+      "name": "Cavan Sullivan",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-chris-donovan",
+      "name": "Chris Donovan",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-danley-jean-jacques",
+      "name": "Danley Jean Jacques",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-edward-davis",
+      "name": "Edward Davis",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-frankie-westfield",
+      "name": "Frankie Westfield",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-george-marks",
+      "name": "George Marks",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-indiana-vassilev",
+      "name": "Indiana Vassilev",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jakob-glesnes",
+      "name": "Jakob Glesnes",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jeremy-rafanello",
+      "name": "Jeremy Rafanello",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jesus-bueno",
+      "name": "Jesús Bueno",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jovan-lukic",
+      "name": "Jovan Lukic",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-kai-wagner",
+      "name": "Kai Wagner",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-markus-anderson",
+      "name": "Markus Anderson",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-mikkel-uhre",
+      "name": "Mikkel Uhre",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-milan-iloski",
+      "name": "Milan Iloski",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-nathan-harriel",
+      "name": "Nathan Harriel",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-neil-pierre",
+      "name": "Neil Pierre",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-nicholas-pariano",
+      "name": "Nicholas Pariano",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-olivier-mbaizo",
+      "name": "Olivier Mbaizo",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-olwethu-makhanya",
+      "name": "Olwethu Makhanya",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-pierce-holbrook",
+      "name": "Pierce Holbrook",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-quinn-sullivan",
+      "name": "Quinn Sullivan",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sal-olivas",
+      "name": "Sal Olivas",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-stas-korzeniowski",
+      "name": "Stas Korzeniowski",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-tai-baribo",
+      "name": "Tai Baribo",
+      "teamExternalId": "mls-philadelphia-union",
+      "teamName": "Philadelphia Union",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-adolfo-enriquez",
+      "name": "Adolfo Enriquez",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-antony",
+      "name": "Antony",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ariel-lassiter",
+      "name": "Ariel Lassiter",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-blake-pope",
+      "name": "Blake Pope",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-cristhian-paredes",
+      "name": "Cristhian Paredes",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-nunez",
+      "name": "Daniel Nunez",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-dario-zuparic",
+      "name": "Dario Zuparic",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-david-ayala",
+      "name": "David Ayala",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-david-da-costa",
+      "name": "David Da Costa",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-diego-chara",
+      "name": "Diego Chará",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-eric-miller",
+      "name": "Eric Miller",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-felipe-carballo",
+      "name": "Felipe Carballo",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-felipe-mora",
+      "name": "Felipe Mora",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-finn-surman",
+      "name": "Finn Surman",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-gage-guerra",
+      "name": "Gage Guerra",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ian-smith",
+      "name": "Ian Smith",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-james-pantemis",
+      "name": "James Pantemis",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-jimer-fory",
+      "name": "Jimer Fory",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-joao-ortiz",
+      "name": "Joao Ortiz",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jonathan-rodriguez",
+      "name": "Jonathan Rodríguez",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-juan-mosquera",
+      "name": "Juan Mosquera",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kamal-miller",
+      "name": "Kamal Miller",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kevin-kelsy",
+      "name": "Kevin Kelsy",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kristoffer-velde",
+      "name": "Kristoffer Velde",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-matias-rojas",
+      "name": "Matías Rojas",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-maxime-crepeau",
+      "name": "Maxime Crépeau",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-noah-santos",
+      "name": "Noah Santos",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-omir-fernandez",
+      "name": "Omir Fernández",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-sawyer-jura",
+      "name": "Sawyer Jura",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-trey-muse",
+      "name": "Trey Muse",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-zac-mcgraw",
+      "name": "Zac McGraw",
+      "teamExternalId": "mls-portland-timbers",
+      "teamName": "Portland Timbers",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-aiden-hezarkhani",
+      "name": "Aiden Hezarkhani",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-alexandros-katranis",
+      "name": "Alexandros Katranis",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ariath-piol",
+      "name": "Ariath Piol",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-braian-ojeda",
+      "name": "Braian Ojeda",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-brayan-vera",
+      "name": "Brayan Vera",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-deandre-yedlin",
+      "name": "DeAndre Yedlin",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-derrick-silva",
+      "name": "Derrick Silva",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-diego-luna",
+      "name": "Diego Luna",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-diogo-goncalves",
+      "name": "Diogo Gonçalves",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-emeka-eneli",
+      "name": "Emeka Eneli",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-gio-villa",
+      "name": "Gio Villa",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-griffin-dillon",
+      "name": "Griffin Dillon",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-javain-brown",
+      "name": "Javain Brown",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jesus-barea",
+      "name": "Jesús Barea",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-johnny-russell",
+      "name": "Johnny Russell",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jude-wellings",
+      "name": "Jude Wellings",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-justen-glad",
+      "name": "Justen Glad",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-kobi-henry",
+      "name": "Kobi Henry",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-luca-moisa",
+      "name": "Luca Moisa",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-luis-rivera",
+      "name": "Luis Rivera",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-marcos-zambrano-delgado",
+      "name": "Marcos Zambrano-Delgado",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-mason-stajduhar",
+      "name": "Mason Stajduhar",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-matthew-bell",
+      "name": "Matthew Bell",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-max-kerkvliet",
+      "name": "Max Kerkvliet",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-noel-caliskan",
+      "name": "Noel Caliskan",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-omar-marquez",
+      "name": "Omar Marquez",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-owen-anderson",
+      "name": "Owen Anderson",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-pablo-ruiz",
+      "name": "Pablo Ruiz",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-philip-quinton",
+      "name": "Philip Quinton",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-rafael",
+      "name": "Rafael",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-rwan-cruz",
+      "name": "Rwan Cruz",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-samuel-junqua",
+      "name": "Samuel Junqua",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tyler-wolff",
+      "name": "Tyler Wolff",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-victor-olatunji",
+      "name": "Victor Olatunji",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-william-agada",
+      "name": "William Agada",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-zac-macmath",
+      "name": "Zac MacMath",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-zackery-farnsworth",
+      "name": "Zackery Farnsworth",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-zavier-gozo",
+      "name": "Zavier Gozo",
+      "teamExternalId": "mls-real-salt-lake",
+      "teamName": "Real Salt Lake",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-aiden-harangi",
+      "name": "Aiden Harangi",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-alejandro-alvarado-jr",
+      "name": "Alejandro Alvarado Jr.",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-alex-mighten",
+      "name": "Alex Mighten",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-amahl-pellegrino",
+      "name": "Amahl Pellegrino",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-anders-dreyer",
+      "name": "Anders Dreyer",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-andres-reyes",
+      "name": "Andrés Reyes",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-anisse-saidi",
+      "name": "Anisse Saidi",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-anibal-godoy",
+      "name": "Aníbal Godoy",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-cj-dos-santos",
+      "name": "CJ dos Santos",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-christopher-mcvey",
+      "name": "Christopher McVey",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-corey-baird",
+      "name": "Corey Baird",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-david-vazquez",
+      "name": "David Vazquez",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-duran-ferree",
+      "name": "Duran Ferree",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-emmanuel-boateng",
+      "name": "Emmanuel Boateng",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-franco-negri",
+      "name": "Franco Negri",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-hirving-lozano",
+      "name": "Hirving Lozano",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ian-pilcher",
+      "name": "Ian Pilcher",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jeppe-tverskov",
+      "name": "Jeppe Tverskov",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-leo-duru",
+      "name": "Leo Duru",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-luca-bombino",
+      "name": "Luca Bombino",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-luca-de-la-torre",
+      "name": "Luca de la Torre",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-manu-duah",
+      "name": "Manu Duah",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-marcus-ingvartsen",
+      "name": "Marcus Ingvartsen",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-onni-valakari",
+      "name": "Onni Valakari",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-oscar-verhoeven",
+      "name": "Oscar Verhoeven",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-pablo-sisniega",
+      "name": "Pablo Sisniega",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-paddy-mcnair",
+      "name": "Paddy McNair",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-pedro-soma",
+      "name": "Pedro Soma",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-tomas-angel",
+      "name": "Tomás Ángel",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-william-kumado",
+      "name": "William Kumado",
+      "teamExternalId": "mls-san-diego-fc",
+      "teamName": "San Diego FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-albert-rusnak",
+      "name": "Albert Rusnák",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-alex-roldan",
+      "name": "Alex Roldan",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-andy-thomas",
+      "name": "Andy Thomas",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-antino-lopez",
+      "name": "Antino Lopez",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-cristian-roldan",
+      "name": "Cristian Roldan",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-leyva",
+      "name": "Daniel Leyva",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-daniel-musovski",
+      "name": "Daniel Musovski",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-georgi-minoungou",
+      "name": "Georgi Minoungou",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jackson-ragen",
+      "name": "Jackson Ragen",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jacob-castro",
+      "name": "Jacob Castro",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-jesus-ferreira",
+      "name": "Jesús Ferreira",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jon-bell",
+      "name": "Jon Bell",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-jordan-morris",
+      "name": "Jordan Morris",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-joao-paulo",
+      "name": "João Paulo",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-kalani-kossa-rienzi",
+      "name": "Kalani Kossa-Rienzi",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-kim-kee-hee",
+      "name": "Kim Kee-Hee",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-leo-burney",
+      "name": "Leo Burney",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-mohammed-shour",
+      "name": "Mohammed Shour",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-nouhou-tolo",
+      "name": "Nouhou Tolo",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-osaze-de-rosario",
+      "name": "Osaze De Rosario",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-paul-arriola",
+      "name": "Paul Arriola",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-paul-rothrock",
+      "name": "Paul Rothrock",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-pedro-de-la-vega",
+      "name": "Pedro de la Vega",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-peter-kingston",
+      "name": "Peter Kingston",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-reed-baker-whiting",
+      "name": "Reed Baker-Whiting",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ryan-kent",
+      "name": "Ryan Kent",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-sebastian-gomez",
+      "name": "Sebastian Gomez",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-snyder-brunell",
+      "name": "Snyder Brunell",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-stefan-frei",
+      "name": "Stefan Frei",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-stuart-hawkins",
+      "name": "Stuart Hawkins",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-yeimar-gomez",
+      "name": "Yeimar Gómez",
+      "teamExternalId": "mls-seattle-sounders-fc",
+      "teamName": "Seattle Sounders FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-adrian-pelayo",
+      "name": "Adrian Pelayo",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-adrian-zendejas",
+      "name": "Adrián Zendejas",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-ali-ahmed",
+      "name": "Ali Ahmed",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-andres-cubas",
+      "name": "Andrés Cubas",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-antoine-coupland",
+      "name": "Antoine Coupland",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-belal-halbouni",
+      "name": "Belal Halbouni",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-brian-white",
+      "name": "Brian White",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-daniel-russo",
+      "name": "Daniel Russo",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-daniel-rios",
+      "name": "Daniel Ríos",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-emmanuel-sabbi",
+      "name": "Emmanuel Sabbi",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-giuseppe-bovalina",
+      "name": "Giuseppe Bovalina",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-isaac-boehmer",
+      "name": "Isaac Boehmer",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-jackson-castro",
+      "name": "Jackson Castro",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jayden-nelson",
+      "name": "Jayden Nelson",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-jean-claude-ngando",
+      "name": "Jean-Claude Ngando",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-jeevan-badwal",
+      "name": "Jeevan Badwal",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-joederik-pupe",
+      "name": "Joederik Pupe",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-johnny-selemani",
+      "name": "Johnny Selemani",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-kenji-cabrera",
+      "name": "Kenji Cabrera",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-liam-mackenzie",
+      "name": "Liam Mackenzie",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-mark-o-neill",
+      "name": "Mark O'Neill",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-mathias-laborda",
+      "name": "Mathías Laborda",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-max-anchor",
+      "name": "Max Anchor",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-nelson-pierre",
+      "name": "Nelson Pierre",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-nikola-djordjevic",
+      "name": "Nikola Djordjevic",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-ralph-priso-mbongue",
+      "name": "Ralph Priso-Mbongue",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-ranko-veselinovic",
+      "name": "Ranko Veselinovic",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-rayan-elloumi",
+      "name": "Rayan Elloumi",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-ryan-gauld",
+      "name": "Ryan Gauld",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sam-adekugbe",
+      "name": "Sam Adekugbe",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-sebastian-berhalter",
+      "name": "Sebastian Berhalter",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "M"
+    },
+    {
+      "externalId": "mls-sebastian-schonlau",
+      "name": "Sebastian Schonlau",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-tate-johnson",
+      "name": "Tate Johnson",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-thomas-muller",
+      "name": "Thomas Müller",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "F"
+    },
+    {
+      "externalId": "mls-tristan-blackmon",
+      "name": "Tristan Blackmon",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    },
+    {
+      "externalId": "mls-yohei-takaoka",
+      "name": "Yohei Takaoka",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "GK"
+    },
+    {
+      "externalId": "mls-edier-ocampo",
+      "name": "Édier Ocampo",
+      "teamExternalId": "mls-vancouver-whitecaps-fc",
+      "teamName": "Vancouver Whitecaps FC",
+      "positionCode": "D"
+    }
+  ]
+}

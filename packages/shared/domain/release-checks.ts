@@ -4,8 +4,8 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, SlotPairing, type SportEventStatus, type StartPrecision } from '@poolmaster/contract';
-import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming } from './sport-event-status';
+import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus, SlotPairing, type StartPrecision } from '@poolmaster/contract';
+import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming, type SlotEventTiming } from './sport-event-status';
 
 /**
  * The checks only the automatic release waits for (#1823). A root admin's "Release for contests"
@@ -46,7 +46,7 @@ export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
  */
 function slotToStartNext<Slot extends SeasonSlotStartTiming>(
   slots: readonly Slot[],
-  event: { status: SportEventStatus; startDate: Date | string | null },
+  event: SlotEventTiming,
   timeZone: string,
   now: Date,
 ): { slot: Slot; dueAt: Date } | null {
@@ -71,7 +71,7 @@ function slotToStartNext<Slot extends SeasonSlotStartTiming>(
  */
 export function hasSlotLeftToStart(
   slots: readonly SeasonSlotStartTiming[],
-  event: { status: SportEventStatus; startDate: Date | string | null },
+  event: SlotEventTiming,
   timeZone: string,
   now: Date,
 ): boolean {
@@ -81,7 +81,7 @@ export function hasSlotLeftToStart(
 /** When the event's next slot still to start (`slotToStartNext`) is due, in the sport league's time zone, or null when none is ahead. */
 export function nextSlotToStart(
   slots: readonly SeasonSlotStartTiming[],
-  event: { status: SportEventStatus; startDate: Date | string | null },
+  event: SlotEventTiming,
   timeZone: string,
   now: Date,
 ): Date | null {
@@ -95,7 +95,7 @@ export function nextSlotToStart(
  */
 export function nextSlotStart(
   slots: readonly SeasonSlotStartTiming[],
-  event: { status: SportEventStatus; startDate: Date | string | null },
+  event: SlotEventTiming,
   timeZone: string,
   now: Date,
 ): { startsAt: Date; startsAtPrecision: StartPrecision } | null {

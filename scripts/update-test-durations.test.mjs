@@ -6,7 +6,8 @@ import { describe, it } from 'node:test';
 import { combineSamples, parseJobLog, projectShards, shardCounts } from './update-test-durations.mjs';
 
 const require = createRequire(import.meta.url);
-const { planShards } = require('../tests/support/duration-sequencer.cjs');
+const { planShards } = require('../tests/support/duration-plan.cjs');
+import { seasonFiles, seasonShards } from './season-shards.mjs';
 
 describe('planShards (tests/support/duration-sequencer.cjs)', () => {
   it('puts the two slowest files in different shards, which a split by file count did not', () => {
@@ -87,5 +88,25 @@ describe('shardCounts and projectShards', () => {
       { count: 1, maxMinutes: 3, minMinutes: 3 },
       { count: 2, maxMinutes: 2, minMinutes: 1 },
     ]);
+  });
+});
+
+describe('seasonShards (scripts/season-shards.mjs)', () => {
+  it('takes the fewest shards whose slowest one fits the budget, so a longer suite gets more shards', () => {
+    // 1420 s fits two 12-minute shards (480+200+40 and 400+300); two more 500 s files need four.
+    const seconds = { 'a.ts': 480, 'b.ts': 400, 'c.ts': 300, 'd.ts': 200, 'e.ts': 40 };
+    assert.deepEqual(seasonShards(Object.keys(seconds), seconds, 12), [1, 2]);
+    assert.deepEqual(seasonShards([...Object.keys(seconds), 'f.ts', 'g.ts'], { ...seconds, 'f.ts': 500, 'g.ts': 500 }, 12), [1, 2, 3, 4]);
+  });
+
+  it('gives a file longer than the budget a shard of its own and never more shards than files', () => {
+    assert.deepEqual(seasonShards(['long.ts', 'short.ts'], { 'long.ts': 3600, 'short.ts': 60 }, 12), [1, 2]);
+    assert.deepEqual(seasonShards(['a.ts'], { 'a.ts': 3600 }, 12), [1]);
+  });
+
+  it('lists the season row files in the folder, and none of its helpers', () => {
+    const files = seasonFiles();
+    assert.ok(files.includes('tests/season/season.season.ts'));
+    assert.ok(files.every((file) => file.startsWith('tests/season/') && file.endsWith('.season.ts')));
   });
 });

@@ -120,8 +120,12 @@ const DEFAULT_ENTRY_WITH_SQUAD = {
 };
 
 /** An event's one covered slot, the contest's row for it named after the event (#2016). */
-function coveredSlotOfEvent(sportEventId: string) {
-  return { ...buildCoveredSlot({ sportEventId }), contestSeasonSlotId: `slot-of-${sportEventId}` };
+/** A live contest's covered slot locked on this day, so its picks are revealed (#3706). */
+const LOCKED_BEFORE_THE_TEST = new Date('2026-01-01T12:00:00.000Z');
+
+/** The contest's covered slot on the event, locked at `locksAt` (none yet by default). */
+function coveredSlotOfEvent(sportEventId: string, locksAt: Date | null = null) {
+  return { ...buildCoveredSlot({ sportEventId, locksAt }), contestSeasonSlotId: `slot-of-${sportEventId}` };
 }
 
 function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): ContestEntryRepository {
@@ -1292,7 +1296,7 @@ describe('ContestService', () => {
     });
 
     it('places every entry of a live board with no score yet level, sharing 1st as "T1" with the level score, the one place every screen reads (#1768, #2632)', async () => {
-      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1')], status: ContestStatus.ACTIVE });
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
       const service = buildService({
         contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
         configurations: createMockContestConfigurationRepo({
@@ -1357,7 +1361,7 @@ describe('ContestService', () => {
         id: 'contest-1',
         leagueId: 'league-1',
         sportEventIds: ['event-1'],
-        coveredSlots: [coveredSlotOfEvent('event-1')],
+        coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)],
         status: ContestStatus.ACTIVE,
       });
       const contestRepo = createMockContestRepo({
@@ -1492,7 +1496,7 @@ describe('ContestService', () => {
     it('ranks a Clutch Card\'s leaderboard by its players\' summed Game scores, shows each pick\'s points, Games and stat line, and sizes its lineup by the player set\'s tiers', async () => {
       const contest = buildContest({
         id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], contestType: ContestType.CLUTCH_CARD,
-        coveredSlots: [coveredSlotOfEvent('event-1')], status: ContestStatus.ACTIVE,
+        coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE,
       });
       const player = (id: string, name: string, tierId: string) => ({
         ...buildGolfFieldView({ id, participantName: name, eventScoreToPar: 0, eventStrokes: 0, status: 'COMPLETE' }),
@@ -2287,8 +2291,8 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       id: 'contest-1',
       leagueId: 'league-1',
       sportEventIds: ['event-1'],
-      // Each event's one covered slot (#2016); a roster entry's row sits on the first.
-      coveredSlots: (overrides.sportEventIds ?? ['event-1']).map(coveredSlotOfEvent),
+      // Each event's one covered slot (#2016), locked already; a roster entry's row sits on the first.
+      coveredSlots: (overrides.sportEventIds ?? ['event-1']).map((sportEventId) => coveredSlotOfEvent(sportEventId, LOCKED_BEFORE_THE_TEST)),
       status: ContestStatus.ACTIVE,
       ...overrides,
     })),
@@ -2455,7 +2459,8 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       boards?: InMemoryLeaderboardStore<ComputedLeaderboard>;
     }) {
       return buildService({
-        contests: contestRepoFor({ sportEventIds: options.events.map(({ id }) => id), status: options.status ?? ContestStatus.ACTIVE }),
+        // Each event's covered slot locks at its start (#3706).
+        contests: contestRepoFor({ sportEventIds: options.events.map(({ id }) => id), coveredSlots: options.events.map((event) => coveredSlotOfEvent(event.id, event.startDate)), status: options.status ?? ContestStatus.ACTIVE }),
         memberships: member(),
         configurations: configuration(),
         sportEvents: fakeSportEventRepo({
@@ -2482,7 +2487,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       });
     }
 
-    it('shows the latest live event: a settled event from its frozen standings, nothing from a cancelled one, and an entry with no picks in the live event unscored there, until the next event starts', async () => {
+    it('shows the latest live event: a settled event from its frozen standings, nothing from a cancelled one, and an entry with no picks in the live event unscored there, until the next event locks', async () => {
       const boards = new InMemoryLeaderboardStore<ComputedLeaderboard>(10);
       const service = multiEventService({
         events: [SETTLED, CANCELLED, LIVE, NEXT, LATER],
@@ -2778,6 +2783,29 @@ describe('ContestService boards read for emails and my entries', () => {
 
       expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
       expect(places).toEqual([]);
+    });
+
+    /** A configuration whose scoring scores no participant, so its board is refused (CONTEST_LEADERBOARD_SCORING_MISMATCH). */
+    const UNRANKABLE_CONFIGURATION = { id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: CORRECT_PICK_SCORING };
+
+    it('gives no place, and logs a warning naming the contest and its refusal, in a live contest whose revealed board cannot be ranked (#3706)', async () => {
+      const logger = fakeLogger();
+      const live = activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] });
+      const service = myEntriesService({
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([live]), findById: jest.fn().mockResolvedValue(live) }),
+        sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
+          findByContests: jest.fn().mockResolvedValue([UNRANKABLE_CONFIGURATION]),
+        }),
+        logger,
+      });
+
+      const { entries, places } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
+
+      expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
+      expect(places).toEqual([]);
+      expect(logger.warn).toHaveBeenCalledWith({ contestId: 'contest-1', code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' }, expect.any(String));
     });
 
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
