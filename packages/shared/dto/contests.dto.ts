@@ -333,7 +333,7 @@ export const ContestLeaderboardResponseSchema = z.object({
 );
 
 /** The longest search text a leaderboard read takes (#3173). */
-export const LEADERBOARD_SEARCH_MAX_LENGTH = 100;
+const LEADERBOARD_SEARCH_MAX_LENGTH = 100;
 
 export const ContestLeaderboardQuerySchema = z.object({
   sportEventId: z.uuid().optional().describe('The contest event whose field and picks to show; its picks must be revealed. Defaults to the contest\'s latest event whose picks are revealed.'),
