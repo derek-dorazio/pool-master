@@ -88,8 +88,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_participant_standings', 1],
   // The tiebreaker step's read of the bracket names each side's entrant.
   ['SELECT sport_event_participants', 1],
-  // The result's read of its sides' feed ids, and the derivation's event read (#3111).
-  ['SELECT sport_event_provider_mappings', 2],
+  // The guard's event read (#3290), which the result's event read then takes from the request's
+  // memo, and the derivation's event read (#3111).
+  ['SELECT sport_event_provider_mappings', 1],
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
   // reads the sides and side results it writes once more, and the outcome its sides again; the
   // tiebreaker step reads the event's Games and Matches once.
@@ -102,32 +103,32 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_round_matches', 3],
   // The result's own round read, the event read counting its Round rows (#2008), and the
   // derivation's event, tiebreaker and slot reads.
-  ['SELECT sport_event_rounds', 5],
+  ['SELECT sport_event_rounds', 4],
   // The slot definitions the event plays, read with it (#2010), the slot the game's round is
   // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
-  ['SELECT sport_event_slots', 5],
-  // The guard's hand-entry state (#3290: one joined statement, which remembers no event row), the
-  // result's event read, and the derivation's (#3117); and the tiebreaker step's lock on the event
-  // before it reads the slots (#3555).
-  ['SELECT sport_events', 4],
+  ['SELECT sport_event_slots', 4],
+  // The guard's hand-entry state (#3290: one joined statement reading the whole event, which the
+  // result's event read takes from the request's memo), the derivation's (#3117), and the
+  // tiebreaker step's lock on the event before it reads the slots (#3555).
+  ['SELECT sport_events', 3],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
   // (#2153: the competition is one more nested read). The games' round slot and its definition
   // are one more read each (#2006). The derivation's reads reach them again.
-  ['SELECT sport_league_competition_slots', 4],
-  ['SELECT sport_league_competitions', 2],
-  ['SELECT sport_league_phases', 2],
+  ['SELECT sport_league_competition_slots', 3],
+  ['SELECT sport_league_competitions', 1],
+  ['SELECT sport_league_phases', 1],
   // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
   ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-  ['SELECT sport_league_season_competition_slots', 5],
+  ['SELECT sport_league_season_competition_slots', 4],
   // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
   // Season and league, one statement per level without relation joins. Constant, and kept (#2089):
   // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
   // source. The derivation's steps read the Season and league again.
-  ['SELECT sport_league_seasons', 3],
-  ['SELECT sport_league_sync_providers', 3], // each league read reads its per-kind sync providers (#3288)
-  ['SELECT sport_leagues', 3],
-  ['SELECT sports', 2],
+  ['SELECT sport_league_seasons', 2],
+  ['SELECT sport_league_sync_providers', 2], // each league read reads its per-kind sync providers (#3288)
+  ['SELECT sport_leagues', 2],
+  ['SELECT sports', 1],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE sport_event_round_match_game_side_results', 2],
