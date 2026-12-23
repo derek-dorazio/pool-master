@@ -72,7 +72,7 @@ for (const league of file.sportLeagues) {
   });
   const window = values.from === undefined && values.to === undefined ? 'the whole season' : `the events starting ${values.from ?? 'at the season\'s start'} to ${values.to ?? 'its end'}`;
   const manifest = {
-    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)}${oddsLeftOut(file)} That file's provenance: ${JSON.stringify(file.provenance)}`,
+    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)}${eventsLeftOut(file, league)}${oddsLeftOut(file)} That file's provenance: ${JSON.stringify(file.provenance)}`,
     sportLeagueUrlSegment: urlSegment,
     providerLeague: {
       code: source.providerLeagueCode,
@@ -94,6 +94,13 @@ function oddsLeftOut(whole: SportDataFile): string {
   return whole.scope.scoringFamily === ScoringFamily.HEAD_TO_HEAD
     ? ''
     : ' The file\'s odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them.';
+}
+
+/** The race events the file gives no slot for, named: no slot of the league's was ever defined for them, so they have no document. */
+function eventsLeftOut(whole: SportDataFile, league: SportDataLeague): string {
+  if (whole.scope.scoringFamily !== ScoringFamily.FINISH_POSITION) return '';
+  const names = league.events.filter((event) => inWindow(event.startDate) && event.slotKey === undefined).map((event) => event.name);
+  return names.length === 0 ? '' : ` Left out, with no slot of the league's to be played in: ${names.join('; ')}.`;
 }
 
 /** Which of a race's sessions the documents send, for a family whose events list sessions: every one sent is played as a Round. */
@@ -153,7 +160,7 @@ function strokePlayEvents(league: SportDataLeague): StrokePlayEvent[] {
 
 function finishPositionEvents(league: SportDataLeague): FinishPositionEvent[] {
   const players = new Map(league.players.map((player) => [player.key, player]));
-  // An event the league has no slot definition for was never loaded, so it has no document either.
+  // An event the league has no slot definition for was never loaded, so it has no document either; the provenance names each one (eventsLeftOut).
   return league.events.filter((event) => inWindow(event.startDate)).flatMap((event) => (event.slotKey === undefined ? [] : [{ event, slotKey: event.slotKey }])).map(({ event, slotKey }) => ({
     externalId: event.key,
     name: event.name,
