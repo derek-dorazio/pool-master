@@ -66,6 +66,8 @@ import type {
   SeasonSlateScope,
   SportRepository,
   TierAssignment,
+  HandTierPlacement,
+  ValuationTierKeyAndPrice,
   ValuedSlot,
   EventSlotStartTiming,
 } from '@poolmaster/shared/db';
@@ -88,9 +90,9 @@ import type {
   SportLeague,
   SportLeagueSeasonSlot,
   SlotPricing,
-  SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer
+  SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, sportEventEndsBy, StartPrecision } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -843,6 +845,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // The bracket first: its matches name field rows and rounds.
       this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId: id } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: field }),
+      // The overrides of its tier sets' tiers and prices before the valuations (#3287): their key refuses a delete that leaves them.
+      this.prisma.adminOverride.deleteMany({ where: { valuation: { sportEventId: id } } }),
       // The slots' tier sets go with the slots, which the event's delete cascades to (#2044).
       this.prisma.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventId: id } }),
       // The field rows' overrides before the rows (#3499): their key refuses a delete that leaves them.
@@ -1384,8 +1388,9 @@ function fieldRowInclude(fieldMatchIds: readonly string[]) {
   return {
     participant: true,
     // Its valuation in each slot's set, and its event's slots as the tier-set rule reads them, in the
-    // same query: a field row is read with its tier-set slot's (#2044).
-    valuations: true,
+    // same query: a field row is read with its tier-set slot's (#2044). With each valuation, the
+    // standing overrides holding its tier or price by hand (#3287), one more statement for the field.
+    valuations: { include: { adminOverrides: { where: { status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] } }, select: { id: true, fact: true } } } },
     sportEvent: { select: { status: true, slots: { select: { id: true, seasonSlot: { select: TIER_SET_SEASON_SLOT_SELECT }, ...BUILT_SET_SELECT } } } },
     standing: true,
     // FIELD matches (a golf round, a race) name every runner: their side results are read by
@@ -1443,7 +1448,7 @@ function toFieldRow(row: FieldRow, sportLeagueId: string, fieldResults: Readonly
   return {
     entry: toSportEventParticipant(entry),
     participant: mapToParticipant(participant),
-    valuation: toValuationOrNull(valuations.find((valuation) => valuation.sportEventSlotId === tierSetSlotId)),
+    ...valuationWithHandValues(valuations.find((valuation) => valuation.sportEventSlotId === tierSetSlotId)),
     standing: standing
       ? {
         id: standing.id,
@@ -1559,7 +1564,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const eventSlots = rows.at(0)?.sportEvent.slots ?? [];
     const setSeasonSlotId = coveredSeasonSlotIds.find((seasonSlotId) => eventSlots.some((slot) => slot.seasonSlot.id === seasonSlotId && valuedSlotIds.has(slot.id)));
     return rows.map((row) => (setSeasonSlotId === undefined
-      ? { ...toFieldRow(row, event.sportLeagueId, new Map()), valuation: null }
+      ? { ...toFieldRow(row, event.sportLeagueId, new Map()), valuation: null, handValues: NO_HAND_VALUES }
       : toFieldRow(row, event.sportLeagueId, new Map(), setSeasonSlotId)));
   }
 
@@ -1635,8 +1640,9 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       ? []
       : [{
         ...valuedRow(valuation.slot, id),
-        ...(valuation.price === undefined ? {} : { price: valuation.price, priceAssignedSource: ValuationSource.MANUAL }),
-        ...(valuation.tier === undefined ? {} : { ...valuation.tier, tierAssignedSource: ValuationSource.MANUAL }),
+        // A hand price or tier writes no source: the calculation's basis stays, and the hand value is its override (#3287).
+        ...(valuation.price === undefined ? {} : { price: valuation.price }),
+        ...(valuation.tier === undefined ? {} : valuation.tier),
       }]));
     await forgettingFieldRows(() => this.prisma.$transaction(async (tx) => {
       const groups = [...idsByPatch.values()];
@@ -1658,8 +1664,9 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const entry = await this.prisma.sportEventParticipant.findUnique({ where: { id }, select: { sportEventId: true } });
     const fieldMatchIds = entry ? await readFieldMatchIds(this.prisma, [entry.sportEventId]) : [];
     await forgettingFieldRows(() => this.prisma.$transaction([
-      // Its overrides first (#3499): the row's key refuses a delete that leaves them.
+      // Its overrides first (#3499), and those of its tiers and prices (#3287): their keys refuse a delete that leaves them.
       this.prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: id } }),
+      ...(entry ? [this.prisma.adminOverride.deleteMany({ where: { valuation: { sportEventId: entry.sportEventId, sportEventParticipantId: id } } })] : []),
       // Then the overrides of its round results in the event's FIELD matches (#3284): a golfer's
       // round an admin entered; the side result's key refuses the cascade below while one stands.
       this.prisma.adminOverride.deleteMany({ where: { sideResult: { sportEventRoundMatchId: { in: fieldMatchIds }, side: own } } }),
@@ -1681,6 +1688,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     await forgettingFieldRows(() => this.prisma.$transaction([
       // As `delete`: their overrides first, then their round results' overrides and their sides in FIELD matches; a head-to-head side still holds a row.
       this.prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { in: [...ids] } } }),
+      // By the valuations' (event, field row) index: the rows' events are read above.
+      this.prisma.adminOverride.deleteMany({ where: { valuation: { sportEventId: { in: [...new Set(entries.map((entry) => entry.sportEventId))] }, sportEventParticipantId: { in: [...ids] } } } }),
       this.prisma.adminOverride.deleteMany({ where: { sideResult: { sportEventRoundMatchId: { in: fieldMatchIds }, side: own } } }),
       this.prisma.sportEventRoundMatchSide.deleteMany({ where: { ...own, sportEventRoundMatchId: { in: fieldMatchIds } } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: own }),
@@ -1917,7 +1926,7 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     }));
   }
 
-  async replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void> {
+  async replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[]): Promise<void> {
     const keep = new Set(tiers.map((tier) => tier.tierKey));
     await forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.$transaction(async (tx) => {
       const existing = await tx.sportEventSlotTier.findMany({ where: { sportEventSlotId, ...FIELD_SET } });
@@ -1947,16 +1956,12 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
       if (removed.length === 0) {
         return;
       }
-      const target = reassignTo
-        ? existingByKey.get(reassignTo)
-          ?? await tx.sportEventSlotTier.findUniqueOrThrow({ where: { sportEventSlotId_setKind_tierKey: { sportEventSlotId, setKind: TierSetKind.FIELD, tierKey: reassignTo } } })
-        : null;
       const removedIds = removed.map((tier) => tier.id);
       // A valuation left with no tier loses its source too: a tierless row with a source is one
       // auto-tiering placed beyond a capped last tier (#1844), which release doesn't wait on.
       await tx.sportEventSlotParticipantValuation.updateMany({
         where: { sportEventSlotTierId: { in: removedIds } },
-        data: target ? { sportEventSlotTierId: target.id, tierOrderIndex: null } : { sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null },
+        data: { sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null },
       });
       await tx.sportEventSlotTier.deleteMany({ where: { id: { in: removedIds } } });
     }));
@@ -1992,17 +1997,34 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
     return rows.map(toValuation);
   }
 
-  async assignTiers(slot: ValuedSlot, assignments: readonly TierAssignment[]): Promise<void> {
-    await this.prisma.$transaction((tx) => rewriteValuations(tx, tierChanges(slot, assignments)));
+  async findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]> {
+    if (valuationIds.length === 0) return [];
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { id: { in: [...valuationIds] } },
+      select: { id: true, price: true, tier: { select: { tierKey: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return rows.map((row) => ({ id: row.id, tierKey: row.tier?.tierKey ?? null, price: row.price === null ? null : Number(row.price) }));
+  }
+
+  async assignTiers(slot: ValuedSlot, placements: readonly HandTierPlacement[]): Promise<void> {
+    // No source: a hand placement leaves the calculation's basis as it was (#3287).
+    await this.prisma.$transaction((tx) => rewriteValuations(tx, placements.map((placement) => ({
+      ...valuedRow(slot, placement.sportEventParticipantId),
+      sportEventSlotTierId: placement.sportEventSlotTierId,
+      tierOrderIndex: placement.tierOrderIndex,
+    }))));
   }
 
   async assignSlotTiers(input: {
     slot: ValuedSlot;
     tierSettings: SlotTierSettings;
     assignments: readonly TierAssignment[];
+    write: CalculatedFactsWrite;
   }): Promise<void> {
     await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction(async (tx) => {
       await rewriteValuations(tx, tierChanges(input.slot, input.assignments));
+      await applyAdminOverrideSyncEffects(tx, input.write.overrideEffects, input.write.at);
       await tx.sportEventSlot.update({
         where: { id: input.slot.id },
         data: { platformTierProfileId: input.tierSettings.platformTierProfileId, tierSize: input.tierSettings.tierSize, tierSpread: input.tierSettings.spread },
@@ -2014,6 +2036,7 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
     slot: ValuedSlot;
     pricing: SlotPricing;
     assignments: readonly PriceAssignment[];
+    write: CalculatedFactsWrite;
   }): Promise<void> {
     const { pricing } = input;
     await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction(async (tx) => {
@@ -2022,6 +2045,7 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
         price: assignment.price,
         priceAssignedSource: assignment.source,
       })));
+      await applyAdminOverrideSyncEffects(tx, input.write.overrideEffects, input.write.at);
       await tx.sportEventSlot.update({
         where: { id: input.slot.id },
         data: {
@@ -2058,11 +2082,13 @@ type ValuationChange = ReturnType<typeof valuedRow> & Partial<Pick<
 >>;
 
 /**
- * Writes each field row's valuation change in three statements, however many rows change
- * (#1252). Prisma has no update of many rows to different values, and nothing points at a
- * valuation row, so the changed rows are read, deleted and inserted again with the change
- * applied, each keeping its id, its creation time and the columns the change leaves alone. A
- * row with no valuation in the slot's set yet gets one. Runs inside the caller's transaction.
+ * Writes each field row's valuation change in a fixed number of statements, plus one per row an
+ * override is kept on (#1252, #3287). Prisma has no update of many rows to different values, so
+ * a changed row nothing points at is read, deleted and inserted again with the change applied,
+ * keeping its id, its creation time and the columns the change leaves alone. A row a root admin's
+ * override is keyed by (standing or closed: its key refuses the delete) is updated in place
+ * instead. A row with no valuation in the slot's set yet gets one. Runs inside the caller's
+ * transaction.
  */
 async function rewriteValuations(tx: RepositoryTransactionClient, changes: readonly ValuationChange[]): Promise<void> {
   // A row changed twice in one slot keeps the later change, as two upserts in a row would leave it.
@@ -2073,7 +2099,9 @@ async function rewriteValuations(tx: RepositoryTransactionClient, changes: reado
     changesBySlot.set(change.sportEventSlotId, slotChanges);
   }
   if (changesBySlot.size === 0) return;
-  const existing = await tx.sportEventSlotParticipantValuation.findMany({
+  // With the rows, in the same read, whether any override is keyed by each (#3287): each such row
+  // is written in place, the rest rewritten.
+  const read = await tx.sportEventSlotParticipantValuation.findMany({
     where: {
       OR: [...changesBySlot].map(([sportEventSlotId, slotChanges]) => ({
         sportEventSlotId,
@@ -2082,9 +2110,14 @@ async function rewriteValuations(tx: RepositoryTransactionClient, changes: reado
     },
     // Every column a rewritten row keeps; its update time is the rewrite's own.
     omit: { updatedAt: true },
+    include: { adminOverrides: { select: { id: true }, take: 1 } },
+    relationLoadStrategy: 'join',
   });
-  if (existing.length > 0) {
-    await tx.sportEventSlotParticipantValuation.deleteMany({ where: { id: { in: existing.map((row) => row.id) } } });
+  const held = new Set(read.filter((row) => row.adminOverrides.length > 0).map((row) => row.id));
+  const existing = read.map(({ adminOverrides: _overrides, ...row }) => row);
+  const free = existing.filter((row) => !held.has(row.id));
+  if (free.length > 0) {
+    await tx.sportEventSlotParticipantValuation.deleteMany({ where: { id: { in: free.map((row) => row.id) } } });
   }
   const existingBySlot = new Map<string, Map<string, (typeof existing)[number]>>();
   for (const row of existing) {
@@ -2092,12 +2125,32 @@ async function rewriteValuations(tx: RepositoryTransactionClient, changes: reado
     slotRows.set(row.sportEventParticipantId, row);
     existingBySlot.set(row.sportEventSlotId, slotRows);
   }
+  const rows = [...changesBySlot.values()].flatMap((slotChanges) => [...slotChanges.values()]).map((change) => ({ change, before: existingBySlot.get(change.sportEventSlotId)?.get(change.sportEventParticipantId) }));
   await tx.sportEventSlotParticipantValuation.createMany({
-    data: [...changesBySlot.values()].flatMap((slotChanges) => [...slotChanges.values()]).map((change) => {
-      const before = existingBySlot.get(change.sportEventSlotId)?.get(change.sportEventParticipantId);
-      return before === undefined ? change : { ...before, ...change };
+    data: rows.flatMap(({ change, before }) => {
+      if (before === undefined) return [change];
+      return held.has(before.id) ? [] : [{ ...before, ...change }];
     }),
   });
+  await updateHeldValuations(tx, rows.flatMap(({ change, before }) => (before !== undefined && held.has(before.id) ? [{ id: before.id, change }] : [])));
+}
+
+/** Writes the change of each row an override is keyed by in place, each its own values (waits on #2834): only the rows a root admin ever overrode, a handful at most. */
+async function updateHeldValuations(tx: RepositoryTransactionClient, rows: ReadonlyArray<{ id: string; change: ValuationChange }>): Promise<void> {
+  for (const row of rows) await updateHeldValuation(tx, row);
+}
+
+/** One held row's change, written in place: its keys stay as they are. */
+async function updateHeldValuation(tx: RepositoryTransactionClient, { id, change }: { id: string; change: ValuationChange }): Promise<void> {
+  // Only the values the change names: its event, slot and row keys stay as they are.
+  const { sportEventSlotTierId, tierOrderIndex, tierAssignedSource, price, priceAssignedSource } = change;
+  await tx.sportEventSlotParticipantValuation.update({ where: { id }, data: {
+    ...(sportEventSlotTierId === undefined ? {} : { sportEventSlotTierId }),
+    ...(tierOrderIndex === undefined ? {} : { tierOrderIndex }),
+    ...(tierAssignedSource === undefined ? {} : { tierAssignedSource }),
+    ...(price === undefined ? {} : { price }),
+    ...(priceAssignedSource === undefined ? {} : { priceAssignedSource }),
+  } });
 }
 
 function countMap(ids: readonly string[], counted: Array<[string, number]>): Map<string, number> {
@@ -2301,9 +2354,15 @@ function toTier(row: Prisma.SportEventSlotTierGetPayload<object>): SportEventSlo
   };
 }
 
-function toValuationOrNull(row: Prisma.SportEventSlotParticipantValuationGetPayload<object> | undefined): SportEventSlotParticipantValuation | null {
-  return row === undefined ? null : toValuation(row);
+/** A field row's valuation in its set, with the standing overrides that hold its tier or price by hand (#3287). */
+function valuationWithHandValues(row: FieldRow['valuations'][number] | undefined): Pick<SportEventParticipantView, 'valuation' | 'handValues'> {
+  if (row === undefined) return { valuation: null, handValues: NO_HAND_VALUES };
+  const { adminOverrides, ...valuation } = row;
+  const overrideOf = (fact: AdminOverrideFact) => adminOverrides.find((override) => override.fact === fact)?.id ?? null;
+  return { valuation: toValuation(valuation), handValues: { tierOverrideId: overrideOf(AdminOverrideFact.SLOT_VALUATION_TIER), priceOverrideId: overrideOf(AdminOverrideFact.SLOT_VALUATION_PRICE) } };
 }
+
+const NO_HAND_VALUES = { tierOverrideId: null, priceOverrideId: null } as const;
 
 function toValuation(row: Prisma.SportEventSlotParticipantValuationGetPayload<object>): SportEventSlotParticipantValuation {
   return {

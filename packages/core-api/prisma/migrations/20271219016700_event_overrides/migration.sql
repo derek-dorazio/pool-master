@@ -15,7 +15,7 @@ ALTER TABLE "admin_overrides" ADD COLUMN "sport_event_id" UUID;
 -- that adds it.
 ALTER TABLE "admin_overrides" DROP CONSTRAINT "admin_overrides_one_subject";
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_one_subject"
-  CHECK (num_nonnulls("sport_event_round_match_game_id", "sport_event_round_match_game_side_result_id", "sport_event_participant_id", "sport_league_season_id", "participant_id", "sport_event_id") = 1);
+  CHECK (num_nonnulls("sport_event_round_match_game_id", "sport_event_round_match_game_side_result_id", "sport_event_participant_id", "sport_league_season_id", "participant_id", "sport_event_slot_participant_valuation_id", "sport_event_id") = 1);
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_event_subject"
   CHECK (("fact"::text IN ('EVENT_NAME', 'EVENT_VENUE')) = ("sport_event_id" IS NOT NULL));
 

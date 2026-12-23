@@ -495,7 +495,8 @@ describe('contest entry mappers', () => {
     expect(toContestEntryListResponse({ contestId: 'contest-1', entries: [entry, entry] }))
       .toEqual({ contestId: 'contest-1', total: 2, entries: [entry, entry] });
     const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2', isOut: false };
-    expect(toMyContestEntriesResponse({ entries: [entry], places: [place] })).toEqual({ entries: [entry], places: [place] });
+    const mine = { contests: [{ contestId: entry.contestId, entries: [{ entry, place }], bestPlace: place }] };
+    expect(toMyContestEntriesResponse(mine)).toEqual(mine);
   });
 
   it('sends a league\'s finished years as a copy, in the order given', () => {

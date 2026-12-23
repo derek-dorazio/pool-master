@@ -42,6 +42,7 @@ interface AdminOverrideScopeAtBySubject {
   [AdminOverrideSubject.FIELD_ROW]: { sportEventId: string };
   [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: string };
   [AdminOverrideSubject.PARTICIPANT]: { participantId: string };
+  [AdminOverrideSubject.SLOT_VALUATION]: { sportEventId: string };
   [AdminOverrideSubject.EVENT]: { sportEventId: string };
 }
 

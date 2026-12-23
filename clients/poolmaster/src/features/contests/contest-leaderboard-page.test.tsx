@@ -217,9 +217,9 @@ function participant(overrides: {
       id: `valuation-${overrides.id}`,
       sportEventTierId: 'tier-1',
       tierOrderIndex: 0,
-      tierAssignedSource: 'MANUAL' as const,
+      tierAssignedSource: 'AUTO_ODDS' as const,
       price: 9500,
-      priceAssignedSource: 'MANUAL' as const,
+      priceAssignedSource: 'AUTO_ODDS' as const,
     },
     standing: overrides.eventScoreToPar === undefined || overrides.eventScoreToPar === null
       ? null

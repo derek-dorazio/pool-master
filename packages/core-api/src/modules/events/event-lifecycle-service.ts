@@ -320,8 +320,10 @@ export class EventLifecycleService {
    * Whether the slot completed is read from the slot as the job runs (#3014), never carried in
    * the payload. Settlement is idempotent, so a retry queues nothing new: each contest's job is deduplicated
    * while it waits, and a contest settled since settles nothing more. A slot no event plays, finished
-   * by a root admin (#2644), has no event whose go-live job could take a contest live: its covering
-   * contests already live settle, and one still OPEN is left out and logged, since it never started.
+   * by a root admin (#2644), has no event whose go-live job could take a contest live, and nothing
+   * played on it to score: like a cancelled slot it counts for nothing and holds no contest open
+   * (domain-model-concepts *Not in the model*), so every contest covering it settles, OPEN or live,
+   * and one whose covered slots have all finished ends COMPLETED (#3625).
    */
   async settleSlotContests(payload: SettleSlotContestsJobPayload): Promise<BackgroundJobAnswer> {
     if (!('sportEventId' in payload)) return this.settleUnplayedSlotContests(payload.seasonSlotId, new Date(payload.settleAt));
@@ -357,24 +359,17 @@ export class EventLifecycleService {
    * left, the contests are read again, since one that finished since its first read may have
    * taken them live (a go-live job's row leaves RUNNING only after its write).
    */
-  /** `settleSlotContests` for a slot no event plays (#2644): no go-live job to wait for. */
+  /** `settleSlotContests` for a slot no event plays (#2644): no go-live job to wait for, so none waits (#3625). */
   private async settleUnplayedSlotContests(seasonSlotId: string, settleAt: Date): Promise<BackgroundJobAnswer> {
     const slot = await this.settlement.slots.findSeasonSlot(seasonSlotId);
     if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {
       throw new PermanentBackgroundJobError(`Slot ${seasonSlotId} cannot settle its contests: ${slot ? `it is ${slot.status}, not settled` : 'it was not found'}`);
     }
-    const notLive = new Set(slot.status === SeasonSlotStatus.COMPLETED ? await this.contestDeps.contests.findIdsCoveringSeasonSlot(seasonSlotId, [ContestStatus.OPEN]) : []);
-    const contestIds = (await this.settlement.contestSettlement.contestIdsToSettleOnSlot(seasonSlotId)).filter((contestId) => !notLive.has(contestId));
-    if (notLive.size > 0) {
-      this.logger?.warn(
-        { action: 'events.settleSlotContests.notLive', data: { seasonSlotId, contestIds: [...notLive] } },
-        'Left out contests still OPEN covering a finished slot no event plays: no go-live job can take them live',
-      );
-    }
+    const contestIds = await this.settlement.contestSettlement.contestIdsToSettleOnSlot(seasonSlotId);
     const settleJobs = contestIds.map((contestId) => settleContestJob(this.settlement.jobs, contestId, settleAt));
     return new QueuesJobs(settleJobs, (queued) => {
       this.logger?.info(
-        { action: 'events.settleSlotContests.queued', data: { seasonSlotId, sportEventId: null, contests: contestIds.length, queued, notLive: notLive.size } },
+        { action: 'events.settleSlotContests.queued', data: { seasonSlotId, sportEventId: null, contests: contestIds.length, queued } },
         'Queued a settle job for each contest covering a finished slot',
       );
       return { changedCount: queued };

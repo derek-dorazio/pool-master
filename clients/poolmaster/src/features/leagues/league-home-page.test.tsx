@@ -21,6 +21,7 @@ import {
 import type { ContestDto, ContestResultSummaryDto, CupDto, LeagueSetupGuideDto } from '@/lib/api';
 import { buildContestResult, buildRunningCup, buildChampionshipCalendar } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
+import { myContestEntriesData } from '@/features/contests/test/contest-admin-fixtures';
 
 const getCurrentUserMock = vi.fn();
 const getContestLeaderboardMock = vi.fn();
@@ -217,7 +218,7 @@ function primeMocks({
   // The API's own list of recent finals (#3135): its window, years and order.
   listRecentlyFinalContestsMock.mockResolvedValue(apiSuccess({ contests: finals }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
-  listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: Object.values(entriesByContest).flat(), places }));
+  listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData(Object.values(entriesByContest).flat(), places)));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
 }
 

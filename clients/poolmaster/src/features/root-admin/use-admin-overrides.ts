@@ -64,7 +64,7 @@ export function useAdminOverrideAction(overrideId: string, action: AdminOverride
 }
 
 /**
- * The reads that show the value an action changed: the event's games, the Season's stated
+ * The reads that show the value an action changed: the event's games (and its tiers and prices), the Season's stated
  * schedule, a participant's league list and every event field, where its name shows, or the
  * event whose own name or venue it is.
  */
@@ -73,6 +73,7 @@ function placeReadsOf(where: AdminOverrideWhereDto): QueryKey[] {
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
     case AdminOverrideSubject.FIELD_ROW:
+    case AdminOverrideSubject.SLOT_VALUATION:
       return [readsOf(getEventBracketQueryKey, { path: { eventId: where.sportEventId } })];
     case AdminOverrideSubject.SEASON:
       return [readsOf(getSportLeagueSeasonScheduleStateQueryKey, { path: { sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId } })];

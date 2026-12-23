@@ -29,7 +29,7 @@ import { describeBudgetPricing } from './budget-pricing-format';
 import { EventTiersDialog } from './event-tiers-dialog';
 import { formatSportEventStatus } from './sport-admin-utils';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { eventWriteKeys, fieldWriteKeys, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
+import { eventWriteKeys, fieldWriteKeys, useSportEventSlotTiersQuery } from './use-sport-event';
 import { editsEventName, settingsRequestBody, settingsSavable, settingsSaveCorrects, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
 import { usePlatformPricingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 
@@ -60,7 +60,6 @@ export function EventSettingsDialog({
   // The tiers it edits are the tier-set slot's (#2044), released with the event; a later slot's are edited on the Field tab.
   const tierSetSlot = event.tierSets.find((set) => set.isTierSetSlot);
   const tiersQuery = useSportEventSlotTiersQuery(event.id, tierSetSlot?.seasonSlotId ?? '');
-  const fieldQuery = useSportEventSlotFieldQuery(event.id, tierSetSlot?.seasonSlotId ?? '');
   const current = valuesOf(event);
 
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: current, mode: 'onChange' });
@@ -159,7 +158,7 @@ export function EventSettingsDialog({
         </LinkButton>
       ),
     }]),
-    ...(tierSetSlot === undefined || tierSetSlot.tiersLocked || tiersQuery.data === undefined || fieldQuery.data === undefined ? [] : [{
+    ...(tierSetSlot === undefined || tierSetSlot.tiersLocked || tiersQuery.data === undefined ? [] : [{
       id: 'tiers',
       name: 'Tiers',
       description: 'Override the tiers copied from the sport league\'s tier profile, for this event only.',
@@ -218,8 +217,8 @@ export function EventSettingsDialog({
           ) : null}
         </div>
       </DetailEditModal>
-      {tiersOpen && tierSetSlot !== undefined && tiersQuery.data !== undefined && fieldQuery.data !== undefined ? (
-        <EventTiersDialog event={event} field={fieldQuery.data} onClose={() => setTiersOpen(false)} seasonSlotId={tierSetSlot.seasonSlotId} tiers={tiersQuery.data} />
+      {tiersOpen && tierSetSlot !== undefined && tiersQuery.data !== undefined ? (
+        <EventTiersDialog event={event} onClose={() => setTiersOpen(false)} seasonSlotId={tierSetSlot.seasonSlotId} tiers={tiersQuery.data} />
       ) : null}
       <ConfirmDialog
         confirmLabel={event.autoLifecycleEnabled ? 'Turn off automatic lifecycle' : 'Turn on automatic lifecycle'}

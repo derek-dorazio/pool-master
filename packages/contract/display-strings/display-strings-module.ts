@@ -99,6 +99,7 @@ export type SharedEnums = {
   AdminOverrideStatus: Enums.AdminOverrideStatus;
   AdminOverrideCloseReason: Enums.AdminOverrideCloseReason;
   AdminOverrideRemoval: Enums.AdminOverrideRemoval;
+  FactCalculation: Enums.FactCalculation;
   AdminEntryReach: Enums.AdminEntryReach;
   StartWatchState: Enums.StartWatchState;
   StartWatchHorizon: Enums.StartWatchHorizon;

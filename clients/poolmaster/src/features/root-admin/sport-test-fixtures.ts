@@ -191,8 +191,10 @@ export function valuationFixture(
     sportEventTierId: null,
     tierOrderIndex: null,
     tierAssignedSource: null,
+    tierOverrideId: null,
     price: null,
     priceAssignedSource: null,
+    priceOverrideId: null,
     ...overrides,
   };
 }

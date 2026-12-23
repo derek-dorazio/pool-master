@@ -672,7 +672,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyEntries({ contests, events: 1 }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries).length,
     });
   });
 
@@ -681,7 +681,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyLiveEntries({ contests, boards: 'computed' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
+      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
@@ -690,7 +690,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyLiveEntries({ contests, boards: 'stored' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
+      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
@@ -699,7 +699,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
       seed: (contests) => seedMyLiveEntries({ contests, boards: 'stale' }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).places.length,
+      rowsShown: (response) => okBody(response, MyContestEntriesResponseSchema).contests.flatMap((contest) => contest.entries.filter(({ place }) => place !== null)).length,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
@@ -709,7 +709,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       // A pick'em entry keeps a row per covered slot, so its rows grow with the weeks.
       seed: (events) => seedMyEntries({ contests: 1, events, contestType: ContestType.PICK_EM }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => expectDefined(okBody(response, MyContestEntriesResponseSchema).entries[0]).slots.length,
+      rowsShown: (response) => expectDefined(okBody(response, MyContestEntriesResponseSchema).contests[0]?.entries[0]).entry.slots.length,
     });
   });
 

@@ -4,19 +4,19 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { EventTiersDialog } from './event-tiers-dialog';
-import { eventTiersRequestBody, eventTiersValuesOf, nextTierKey, strandedCount } from './event-tiers-form';
-import { fieldEntryFixture, sportEventFixture, tierFixture, valuationFixture } from './sport-test-fixtures';
+import { eventTiersRequestBody, eventTiersValuesOf, nextTierKey } from './event-tiers-form';
+import { sportEventFixture, tierFixture } from './sport-test-fixtures';
 
 // The tier-set slot's tiers, edited from ⚙ (#1890, #2044): reorder, add and remove, each named by its place
-// (Tier 1 first), with a removed tier's participants sent somewhere only once a tier was set by hand.
+// (Tier 1 first). A removed tier's hand placements end on Save, and the dialog says how many the API counts (#3287).
 
-const { mockLogger, replaceEventSlotTiersMock } = vi.hoisted(() => {
+const { mockLogger, previewMock, replaceEventSlotTiersMock } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockReturnValue(logger);
-  return { mockLogger: logger, replaceEventSlotTiersMock: vi.fn() };
+  return { mockLogger: logger, previewMock: vi.fn(), replaceEventSlotTiersMock: vi.fn() };
 });
 
-bindApiMocks({ replaceEventSlotTiers: replaceEventSlotTiersMock });
+bindApiMocks({ previewEventSlotTiersReplace: previewMock, replaceEventSlotTiers: replaceEventSlotTiersMock });
 
 vi.mock('@/lib/logger', () => ({
   getOrCreateClientTraceId: () => 'test-trace-id',
@@ -27,16 +27,13 @@ vi.mock('@/lib/logger', () => ({
 const TIERS = [tierFixture({ tierNumber: 1 }), tierFixture({ tierNumber: 2 }), tierFixture({ tierNumber: 3 })];
 const TEST_ID = 'root-admin-event-tiers-dialog';
 
-function placed(id: string, tierId: string, source: 'MANUAL' | 'AUTO_ODDS') {
-  return fieldEntryFixture({ id, valuation: valuationFixture({ id: `valuation-${id}`, sportEventTierId: tierId, tierAssignedSource: source }) });
-}
-
-function renderDialog(field = [placed('a', 'tier-3', 'AUTO_ODDS')]) {
+function renderDialog(droppedHandPlacements: Array<{ sportEventParticipantId: string; tierKey: string }> = []) {
   const onClose = vi.fn();
   replaceEventSlotTiersMock.mockResolvedValue({ data: { tiers: [] } });
+  previewMock.mockResolvedValue({ data: { droppedHandPlacements } });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <EventTiersDialog event={sportEventFixture({ id: 'evt-1', name: 'Open' })} field={field} onClose={onClose} seasonSlotId="slot-1" tiers={TIERS} />
+      <EventTiersDialog event={sportEventFixture({ id: 'evt-1', name: 'Open' })} onClose={onClose} seasonSlotId="slot-1" tiers={TIERS} />
     </QueryClientProvider>,
   );
   return { onClose };
@@ -49,21 +46,10 @@ describe('the event tiers form', () => {
     expect(nextTierKey(['TIER_1', 'TIER_3'])).toBe('TIER_4');
   });
 
-  it('counts participants stranded in a removed tier only once a tier was set by hand', () => {
-    const values = { tiers: [{ tierKey: 'TIER_1' }], reassignTo: '' };
-    const field = [placed('a', 'tier-2', 'AUTO_ODDS'), placed('b', 'tier-3', 'AUTO_ODDS')];
-
-    expect(strandedCount(values, TIERS, field)).toBe(0);
-    expect(strandedCount(values, TIERS, [...field, placed('c', 'tier-1', 'MANUAL')])).toBe(2);
-  });
-
-  it('numbers the tiers in list order, and sends where stranded participants go only when some are', () => {
-    const values = { tiers: [{ tierKey: 'TIER_2' }, { tierKey: 'TIER_1' }], reassignTo: 'TIER_1' };
-
-    expect(eventTiersRequestBody(values, 0)).toEqual({
+  it('numbers the tiers in list order', () => {
+    expect(eventTiersRequestBody({ tiers: [{ tierKey: 'TIER_2' }, { tierKey: 'TIER_1' }] })).toEqual({
       tiers: [{ tierKey: 'TIER_2', tierNumber: 1 }, { tierKey: 'TIER_1', tierNumber: 2 }],
     });
-    expect(eventTiersRequestBody(values, 3)).toMatchObject({ reassignOrphansTo: 'TIER_1' });
   });
 });
 
@@ -75,7 +61,7 @@ describe('the event tiers dialog', () => {
     expect(screen.getByTestId(`${TEST_ID}-label-0`)).toHaveTextContent('Tier 1');
     await userEvent.click(screen.getByTestId(`${TEST_ID}-remove-2`));
     await userEvent.click(screen.getByTestId(`${TEST_ID}-add`));
-    expect(screen.queryByTestId(`${TEST_ID}-reassign`)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(`${TEST_ID}-dropped`)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId(`${TEST_ID}-save`)).toBeEnabled());
     await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
 
@@ -101,18 +87,27 @@ describe('the event tiers dialog', () => {
     expect(screen.getByTestId(`${TEST_ID}-remove-0`)).toBeDisabled();
   });
 
-  it('once a tier was set by hand, asks where a removed tier\'s participants go and keeps Save off until chosen', async () => {
-    renderDialog([placed('a', 'tier-3', 'AUTO_ODDS'), placed('b', 'tier-1', 'MANUAL')]);
+  it('asks the API which hand placements a removed tier ends, says how many, and saves without asking where they go', async () => {
+    renderDialog([{ sportEventParticipantId: 'sep-b', tierKey: 'TIER_3' }]);
 
     await userEvent.click(screen.getByTestId(`${TEST_ID}-remove-2`));
-    const reassign = await screen.findByTestId(`${TEST_ID}-reassign`);
-    expect(screen.getByTestId(`${TEST_ID}-save`)).toBeDisabled();
-    await userEvent.selectOptions(reassign, 'TIER_2');
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
 
+    expect(await screen.findByTestId(`${TEST_ID}-dropped`)).toHaveTextContent('1 placed by hand is in a removed tier.');
+    expect(previewMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: 'slot-1' } }));
+    await waitFor(() => expect(screen.getByTestId(`${TEST_ID}-save`)).toBeEnabled());
+    await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
     await waitFor(() => expect(replaceEventSlotTiersMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { tiers: [{ tierKey: 'TIER_1', tierNumber: 1 }, { tierKey: 'TIER_2', tierNumber: 2 }], reassignOrphansTo: 'TIER_2' },
+      body: { tiers: [{ tierKey: 'TIER_1', tierNumber: 1 }, { tierKey: 'TIER_2', tierNumber: 2 }] },
     })));
+  });
+
+  it('does not ask the API for a preview while no tier is removed', async () => {
+    renderDialog();
+
+    await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
+
+    await waitFor(() => expect(screen.getByTestId(`${TEST_ID}-save`)).toBeEnabled());
+    expect(previewMock).not.toHaveBeenCalled();
   });
 
   it('closes unsaved on Escape', async () => {
