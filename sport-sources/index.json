@@ -1,12 +1,35 @@
 {
-  "fetchedAt": "2026-12-23T12:46:30.951Z",
+  "fetchedAt": "2026-12-23T12:48:47.603Z",
   "results": [
     {
-      "url": "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&key=694cfeed58c932ee&client_code=pwhl&fmt=json&lang=en&view=seasons",
+      "url": "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&key=694cfeed58c932ee&client_code=pwhl&fmt=json&lang=en&view=schedule&season_id=9",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "01-lscluster.hockeytech.com.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext%7Crevid&redirects=1&page=2026%20UEFA%20Champions%20League%20final",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://www.ncaa.com/_flysystem/public-s3/files/25%20M%20Singles_1.pdf",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "03-ncaa.com.pdf",
+      "finalUrl": "https://www.ncaa.com/_flysystem/public-s3/files/25%20M%20Singles_1.pdf"
+    },
+    {
+      "url": "https://www.ncaa.com/_flysystem/public-s3/files/25%20W%20Singles_0.pdf",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "04-ncaa.com.pdf",
+      "finalUrl": "https://www.ncaa.com/_flysystem/public-s3/files/25%20W%20Singles_0.pdf"
     }
   ]
 }
