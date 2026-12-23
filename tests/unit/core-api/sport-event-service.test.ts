@@ -587,8 +587,8 @@ describe('SportEventService.importProviderSeason', () => {
 
   it.each([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED])('makes no event on a %s slot no event plays, skipping the provider event as SLOT_FINISHED and reporting the slot once, however many of the feed\'s events list it (#3505)', async (status) => {
     const { store, service, sportLeague } = setup();
-    slotsFor(store, sportLeague, [slate[0]]);
-    const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === slate[0].startDate.getTime()));
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+    const slot = expectDefined(store.seasonSlots.find((each) => each.id === slotId));
     slot.status = status;
     const twin = { ...slate[0], externalId: 'pga-2026-a-twin' };
 
