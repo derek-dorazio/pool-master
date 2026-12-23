@@ -6,7 +6,7 @@
  * once, here; the committed documents then state every game's teams, as a game feed does. Deleted
  * with the rest of this folder in #3290's deletion PR.
  */
-import type { HeadToHeadBoxScoreLine, HeadToHeadEvent, HeadToHeadFieldTeam, HeadToHeadGame, HeadToHeadMatch, HeadToHeadRosterPlayer, HeadToHeadTeam } from '@poolmaster/test-data-documents';
+import type { EventSeats, HeadToHeadBoxScoreLine, HeadToHeadEvent, HeadToHeadFieldTeam, HeadToHeadGame, HeadToHeadMatch, HeadToHeadRosterPlayer, HeadToHeadTeam } from '@poolmaster/test-data-documents';
 import type { SportStat } from '@poolmaster/shared/domain';
 import type { SportDataEvent, SportDataLeague, SportDataMatch } from './sport-data-file';
 
@@ -33,6 +33,26 @@ export function headToHeadSeasonOf(league: SportDataLeague, inWindow: (day: stri
       stats: Object.entries(line.stats).map(([stat, value]) => ({ stat: stat as SportStat, value })),
     })))),
   };
+}
+
+/**
+ * The seats of each bracket event of the window (a field with seeds or play-in starts): the
+ * file's seeds, seed group names and play-in links, which the sender keys in as a root admin does.
+ */
+export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: string) => boolean): EventSeats[] {
+  const conferenceOf = new Map(league.players.map((team) => [team.key, team.conference ?? null]));
+  return league.events.filter((event) => inWindow(event.startDate) && event.roundSlotKeys !== undefined).map((event) => ({
+    eventExternalId: event.key,
+    seats: event.field.map((entry, index) => ({
+      teamExternalId: entry.player,
+      seedGroupCode: entry.seedGroup ?? null,
+      conferenceCode: conferenceOf.get(entry.player) ?? null,
+      seed: entry.playIn !== undefined ? null : entry.seed === undefined ? index + 1 : entry.seed,
+      playIn: entry.playIn ?? null,
+    })),
+    seedGroupNames: Object.entries(event.seedGroupNames ?? {}).map(([seedGroupCode, name]) => ({ seedGroupCode, name })),
+    playInLinks: (event.playInLinks ?? []).map((link) => ({ matchNumber: link.matchNumber, toSeedGroupCode: link.toSeedGroup, toSeed: link.toSeed })),
+  }));
 }
 
 /** The provider's id the documents give a game: made once here, opaque to the API. */

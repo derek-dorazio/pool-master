@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { headToHeadDocuments, strokePlayDocuments, type StrokePlayEvent } from '@poolmaster/test-data-documents';
 import { ScoringFamily } from '@poolmaster/shared/domain';
 import { parseSportDataFile, type SportDataFile, type SportDataLeague } from './sport-data-file';
-import { headToHeadSeasonOf } from './to-documents-head-to-head';
+import { headToHeadSeasonOf, headToHeadSeatsOf } from './to-documents-head-to-head';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -74,6 +74,8 @@ for (const league of file.sportLeagues) {
     documents,
   };
   writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  const seats = file.scope.scoringFamily === ScoringFamily.HEAD_TO_HEAD ? headToHeadSeatsOf(league, inWindow) : [];
+  if (seats.length > 0) writeFileSync(join(folder, 'seats.json'), `${JSON.stringify(seats, null, 2)}\n`);
   console.log(`${league.name}: ${String(documents.length)} documents in ${folder}`);
 }
 

@@ -26,6 +26,7 @@ import {
   type Client,
 } from '@poolmaster/contract/sdk';
 import type { DocumentSet } from './document-set';
+import { seatEvent, type SeatingRow } from './seats';
 import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
 import { offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
 
@@ -67,7 +68,7 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
   const { client } = options;
   const { manifest } = set;
   const league = await sportLeagueAt(client, manifest.sportLeagueUrlSegment);
-  const providerLeagueId = await testDataProviderLeague(client, manifest, league.sport);
+  const { providerId: testDataProviderId, providerLeagueId } = await testDataProviderLeague(client, manifest, league.sport);
   const kinds: Kinds = new Set(set.documents.map(({ document }) => document.kind));
   const taken = new Set<DocumentKind>();
   const others = new Map<DocumentKind, string>();
@@ -92,8 +93,16 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
   const movedDueAt = (dueAt: string | null) => (dueAt === null ? null : Date.parse(dueAt) + offset.weeks * WEEK_MS);
   const isDue = (dueAt: string | null) => { const at = movedDueAt(dueAt); return at === null || at <= options.now().getTime(); };
   const rows: SendRow[] = [];
+  let seated = set.seats.length === 0;
   for (const [index, { file, dueAt, document: committed }] of set.documents.entries()) {
     const { kind } = committed;
+    if (!seated && kind !== 'EVENTS' && kind !== 'ROSTER') {
+      // Seats go in once the EVENTS document has made the events, before any field or score loads.
+      for (const seating of await seatEvents(client, league.id, set, testDataProviderId)) {
+        rows.push({ file: 'seats.json', kind: 'FIELD', outcome: seating.seatsWritten + seating.namesWritten > 0 || seating.linksWritten ? SendOutcome.LOADED : SendOutcome.UNCHANGED, detail: `${seating.event}: ${String(seating.seatsWritten)} seats, ${String(seating.namesWritten)} group names written` });
+      }
+      seated = true;
+    }
     const other = others.get(kind);
     if (other !== undefined) {
       rows.push({ file, kind, outcome: SendOutcome.OTHER_PROVIDER, detail: `${league.name}'s ${kind} sync reads ${other}; the sender changes no provider a league already selects` });
@@ -131,6 +140,18 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
   return rows;
 }
 
+/** Seats each event the set states seats for; its event must exist, made by the EVENTS document. */
+async function seatEvents(client: Client, sportLeagueId: string, set: DocumentSet, testDataProviderId: string): Promise<SeatingRow[]> {
+  const { events } = await must(listEvents({ client, query: { sportLeagueId } }), 'List the league\'s events');
+  const rows: SeatingRow[] = [];
+  for (const seats of set.seats) {
+    const event = events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === seats.eventExternalId));
+    if (event === undefined) throw new Error(`seats.json: no event of the league is read by "${seats.eventExternalId}"; its EVENTS document makes it`);
+    rows.push(await seatEvent(client, { sportEventId: event.id, sportLeagueId, seats, testDataProviderId }));
+  }
+  return rows;
+}
+
 /** How far the loader reads Activity back from its own clock, for a server whose clock runs behind it. */
 const CLOCK_SKEW_MARGIN_MS = 60_000;
 
@@ -144,13 +165,13 @@ async function sportLeagueAt(client: Client, urlSegment: string) {
 }
 
 /** The test data provider's league the set names, made where it is missing. */
-async function testDataProviderLeague(client: Client, manifest: DocumentSet['manifest'], sport: League['sport']): Promise<string> {
+async function testDataProviderLeague(client: Client, manifest: DocumentSet['manifest'], sport: League['sport']): Promise<{ providerId: string; providerLeagueId: string }> {
   const { providerId } = await must(createTestDataProvider({ client }), 'Make the test data provider');
   const settings = (await must(listProviders({ client }), 'List the providers')).providers.map((each) => each.settings).find((each) => each.id === providerId);
   const existing = settings?.leagues.find((each) => each.code === manifest.providerLeague.code);
-  if (existing !== undefined) return existing.id;
+  if (existing !== undefined) return { providerId, providerLeagueId: existing.id };
   const { league } = await must(createProviderLeague({ client, path: { providerId }, body: { ...manifest.providerLeague, sport } }), `Make the test data provider's league ${manifest.providerLeague.code}`);
-  return league.id;
+  return { providerId, providerLeagueId: league.id };
 }
 
 /**
