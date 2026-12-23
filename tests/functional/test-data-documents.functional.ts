@@ -149,6 +149,21 @@ describe('SDK Functional: test data sent as documents', () => {
     await expect(scored()).resolves.toEqual(before);
   });
 
+  it('stores a day-only event\'s test slot start as a day, as its document states it, so the slot locks by the day rule and never from a timed midnight', async () => {
+    const client = await rootAdmin();
+    const database = getFunctionalPrisma();
+    const { startDay, firstStartAfterMs, now } = lastSeasonDay(3 * DAY);
+    const { sportLeagueId, set } = await golfLeagueAndItsSet(startDay);
+    // The tournament's EVENTS document states its slot's start as a day only.
+    const statedStarts = set.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.flatMap((event) => event.providerSlots.map((play) => play.startsAtPrecision)) : []));
+    expect(statedStarts).toEqual(['DATE']);
+
+    await sendDocumentSet(set, { client, now, firstStartAfterMs, jobsTimeoutMs: 30_000 });
+
+    const slot = await database.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueId, isTestData: true }, select: { startsAt: true, startsAtPrecision: true, lockSource: true } });
+    expect([slot.startsAtPrecision, slot.lockSource]).toEqual(['DATE', 'START_DATE']);
+  });
+
   it('holds scores whose round is not due, and loads nothing into a league whose sync of a kind reads another provider, saying so for each document of that kind', async () => {
     const client = await rootAdmin();
     const { startDay, firstStartAfterMs, now } = lastSeasonDay(14 * DAY);
