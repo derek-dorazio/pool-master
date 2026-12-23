@@ -9,7 +9,7 @@ sender share it and neither can reach the database through it.
 
 | Part | What it does |
 |---|---|
-| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts` first). It names no league: every value comes from the description. A writer states every value its family's real feed states, so test data runs the fed path (stroke play: each golfer's leaderboard place). |
+| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts` first). It names no league: every value comes from the description. A writer states every value its family's real feed states, so test data runs the fed path (stroke play: each golfer's leaderboard place), and nothing that feed does not state: no odds, since no feed of ours sends them, so a test field has none until a root admin enters them, as a real one would. |
 | `src/shift.ts` | Moves every instant of a document by a whole number of weeks. Which values are instants is read from the contract's schema of a load, never from a list of field names. |
 | `src/document-set.ts`, `src/read-set.ts` | A document set: a folder with a `manifest.json` (provenance, the sport league by URL segment, the provider league, the documents in load order, each SCORES document's due moment) and its documents. Any document the contract would refuse fails when the set is read. |
 | `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |

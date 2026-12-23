@@ -71,7 +71,7 @@ for (const league of file.sportLeagues) {
   });
   const window = values.from === undefined && values.to === undefined ? 'the whole season' : `the events starting ${values.from ?? 'at the season\'s start'} to ${values.to ?? 'its end'}`;
   const manifest = {
-    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)} That file's provenance: ${JSON.stringify(file.provenance)}`,
+    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)}${oddsLeftOut(file)} That file's provenance: ${JSON.stringify(file.provenance)}`,
     sportLeagueUrlSegment: urlSegment,
     providerLeague: {
       code: source.providerLeagueCode,
@@ -84,6 +84,13 @@ for (const league of file.sportLeagues) {
   };
   writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`${league.name}: ${String(documents.length)} documents in ${folder}`);
+}
+
+/** Why a field event's odds are not sent: a set stands in for the real feed, and none of ours sends odds. */
+function oddsLeftOut(whole: SportDataFile): string {
+  return whole.scope.scoringFamily === ScoringFamily.HEAD_TO_HEAD
+    ? ''
+    : ' The file\'s odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them.';
 }
 
 /** Which of a race's sessions the documents send, for a family whose events list sessions: every one sent is played as a Round. */
@@ -132,7 +139,6 @@ function strokePlayEvents(league: SportDataLeague): StrokePlayEvent[] {
           name: player.name,
           nationality: player.countryCode,
           ...(entry.ranking !== undefined && { ranking: entry.ranking }),
-          ...(entry.oddsToWin !== undefined && { oddsToWin: entry.oddsToWin }),
           rounds: entry.rounds ?? [],
           ...(entry.finish === 'MC' && { finish: { kind: 'MISSED_CUT' as const } }),
           ...(entry.finish === 'WD' && { finish: { kind: 'WITHDREW' as const, thru: entry.withdrawnThru ?? 0 } }),
@@ -163,7 +169,6 @@ function finishPositionEvents(league: SportDataLeague): FinishPositionEvent[] {
         name: player.name,
         nationality: player.countryCode,
         ...(entry.ranking !== undefined && { ranking: entry.ranking }),
-        ...(entry.oddsToWin !== undefined && { oddsToWin: entry.oddsToWin }),
         result: { status: entry.raceResult.status, position: entry.raceResult.finishPosition },
       };
     }),

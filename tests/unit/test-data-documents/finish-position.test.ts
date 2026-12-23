@@ -8,7 +8,7 @@ const written = finishPositionDocuments({
     {
       externalId: 'monaco', name: 'Monaco Grand Prix', slotKey: 'MONACO', startDay: '2025-05-25', endDay: '2025-05-25', startsAt: '2025-05-25T13:00:00.000Z', venue: 'Circuit de Monaco',
       field: [
-        { externalId: 'd-1', name: 'Ada Stone', nationality: 'GB', ranking: 1, oddsToWin: 2.5, result: { status: 'FINISHED', position: 1 } },
+        { externalId: 'd-1', name: 'Ada Stone', nationality: 'GB', ranking: 1, result: { status: 'FINISHED', position: 1 } },
         { externalId: 'd-2', name: 'Bea Lake', result: { status: 'FINISHED', position: 1 } },
         { externalId: 'd-3', name: 'Cy Reed', result: { status: 'DID_NOT_FINISH', position: null } },
       ],
@@ -41,11 +41,11 @@ describe('a finish-position Season as documents', () => {
     ]);
   });
 
-  it('states each runner\'s nationality, ranking and odds to win in the field, the odds for that event, and leaves out what the description does not state', () => {
+  it('states each runner\'s nationality and ranking in the field, no odds as no feed sends them, and leaves out what the description does not state', () => {
     const field = documentAt(3);
     if (field.kind !== 'FIELD') throw new Error('Not the FIELD document');
     expect(field.event.participants).toEqual([
-      { externalId: 'd-1', name: 'Ada Stone', nationality: 'GB', ranking: 1, odds: { toWin: 2.5, eventExternalId: 'monaco' } },
+      { externalId: 'd-1', name: 'Ada Stone', nationality: 'GB', ranking: 1 },
       { externalId: 'd-2', name: 'Bea Lake' },
       { externalId: 'd-3', name: 'Cy Reed' },
     ]);

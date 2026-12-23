@@ -1,7 +1,7 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -13,6 +13,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import { standardPricingIn } from '../../support/budget-pricing';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
@@ -144,7 +145,8 @@ const DRIVERS = ['Ana Ruiz', 'Ben Cole', 'Cal Moss'] as const;
 /**
  * One race weekend ten days out as documents state it, sending only the sessions it plays: its
  * EVENTS, FIELD and SCORES documents for the provider league, each of `sessionStarts` a session of
- * type `Race` (a label no mapping row names), and the drivers placed in order in each session.
+ * type `Race` (a label no mapping row names), and the drivers ranked and placed in order in each
+ * session. Like the race feed, the field states each driver's ranking and no odds.
  */
 function raceDocuments(providerLeagueCode: string, externalId: string, sessionStarts: readonly Date[]) {
   const startDate = new Date(Date.now() + 10 * DAY).toISOString();
@@ -159,7 +161,7 @@ function raceDocuments(providerLeagueCode: string, externalId: string, sessionSt
   const runners = DRIVERS.map((_name, index) => ({ participantExternalId: `d-${String(index + 1)}`, status: GameSideStatus.FINISHED, position: index + 1 }));
   return {
     events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [weekend] },
-    field: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId, event: { ...weekend, participants: DRIVERS.map((name, index) => ({ externalId: `d-${String(index + 1)}`, name })) } },
+    field: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId, event: { ...weekend, participants: DRIVERS.map((name, index) => ({ externalId: `d-${String(index + 1)}`, name, ranking: index + 1 })) } },
     scores: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: externalId, scores: { category: 'RACE', externalEventId: externalId, sessions: sessions.map((session) => ({ ...session, isOfficial: true, runners })) } },
   } satisfies Record<string, ProviderDocumentWire>;
 }
@@ -649,6 +651,39 @@ describe('a race whose sessions come from a provider that names our keys (#3290)
     const left = await raceLeftIn(sportLeagueId);
     expect(left.rounds).toEqual([{ roundNumber: 1, scheduledDate: sprint }, { roundNumber: 2, scheduledDate: race }]);
     expect(left.placed.map(([roundNumber]) => roundNumber)).toEqual([1, 1, 1, 2, 2, 2]);
+  });
+
+  it('tiers and prices a loaded field that states rankings and no odds, as a race feed states it, by its rankings', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers, Sport.AUTO_RACING);
+    const externalId = `gp-${randomUUID().slice(0, 8)}`;
+    const { sportLeagueId } = await raceLeague(providerLeague.code, ProviderCode.POOLMASTER, externalId);
+    const documents = raceDocuments(providerLeague.code, externalId, [new Date(Date.now() + 11 * DAY)]);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEvent: { sportLeagueId } }, select: { id: true, sportEventId: true, sportLeagueSeasonCompetitionSlotId: true } });
+    const slotRoute = (path: string) => `/api/v1/events/${slot.sportEventId}/slots/${slot.sportLeagueSeasonCompetitionSlotId}/${path}`;
+    const inject = (method: 'PUT' | 'POST', path: string, payload: unknown) => getApp().inject({ method, url: slotRoute(path), headers: admin.headers, payload: JSON.stringify(payload) });
+
+    const tiers = await inject('PUT', 'tiers', { tiers: [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }] });
+    const tiered = await inject('POST', 'tiers/auto-assign', {});
+    const priced = await inject('POST', 'prices/auto-assign', await standardPricingIn(prisma));
+
+    expect([tiers.statusCode, tiered.statusCode, priced.statusCode]).toEqual([200, 200, 200]);
+    const valued = await prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId: slot.id },
+      select: { tierAssignedSource: true, priceAssignedSource: true, price: true, tier: { select: { tierKey: true } }, sportEventParticipant: { select: { participant: { select: { name: true } } } } },
+    });
+    const byName = valued.map((row) => [row.sportEventParticipant.participant.name, row.tier?.tierKey ?? null, row.tierAssignedSource, row.priceAssignedSource, row.price?.toNumber() ?? null] as const)
+      .sort((left, right) => left[0].localeCompare(right[0]));
+    expect(byName.map(([name, tierKey, tierSource, priceSource]) => [name, tierKey, tierSource, priceSource])).toEqual([
+      ['Ana Ruiz', 'A', ValuationSource.AUTO_RANKING, ValuationSource.AUTO_RANKING],
+      ['Ben Cole', 'A', ValuationSource.AUTO_RANKING, ValuationSource.AUTO_RANKING],
+      ['Cal Moss', 'B', ValuationSource.AUTO_RANKING, ValuationSource.AUTO_RANKING],
+    ]);
+    const [ana, ben, cal] = byName.map((row) => row[4] ?? 0);
+    expect(ana >= ben && ben >= cal && ana > cal).toBe(true);
   });
 
   it('still skips with NO_PLAYED_SESSION a weekend from a vendor whose mapping names no session type, making no event', async () => {

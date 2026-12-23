@@ -18,7 +18,7 @@ export type FinishPositionRunner = {
   readonly name: string;
   readonly nationality?: string;
   readonly ranking?: number;
-  readonly oddsToWin?: number;
+  /** No odds: no feed of ours sends them, so a test field has none until a root admin enters them (FIELD_ROW_ODDS_TO_WIN). */
   /** How the runner's race ended: FINISHED with a place (a dead heat repeats it), or how they went out, with none. */
   readonly result: { readonly status: GameSideStatus; readonly position: number | null };
 };
@@ -96,7 +96,6 @@ function fieldDocument(season: FinishPositionSeason, event: FinishPositionEvent)
         name: runner.name,
         ...(runner.nationality !== undefined && { nationality: runner.nationality }),
         ...(runner.ranking !== undefined && { ranking: runner.ranking }),
-        ...(runner.oddsToWin !== undefined && { odds: { toWin: runner.oddsToWin, eventExternalId: event.externalId } }),
       })),
     },
   };
