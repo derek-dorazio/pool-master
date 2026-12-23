@@ -61,6 +61,15 @@ export function isRoundCalledOff(status: MatchStatus): boolean {
 }
 
 /**
+ * Whether a round of any event is called off by its Matches (#3679): it holds some, and every one
+ * is called off (`isRoundCalledOff`). A field round's one FIELD Match decides it; a head-to-head
+ * round is called off once each of its Games is. A round with no Match yet is still to be played.
+ */
+export function isRoundOfMatchesCalledOff(statuses: readonly MatchStatus[]): boolean {
+  return statuses.length > 0 && statuses.every(isRoundCalledOff);
+}
+
+/**
  * Why picks on a game of a weekly pool are void (#2016), or null when they stand: the feed
  * postponed it (only on its POSTPONED, never on silence), or moved it to another slot, its every
  * Game played elsewhere now. A bracket's postponed game is still played, so a bracket voids nothing.

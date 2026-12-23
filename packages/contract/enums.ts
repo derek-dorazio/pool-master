@@ -1830,12 +1830,13 @@ export const ProviderSyncFindingKind = {
   /**
    * A provider event whose feed states a round count our event cannot take (#3653): one across
    * several head-to-head slots, a round in each, stating another count (not made: skip reason
-   * ROUND_COUNT_MISMATCH), or one already made whose feed now states fewer rounds than it holds,
-   * or a new count once it has started (every round is kept; more rounds before its start are
-   * added instead, with no finding). WARNING. Subject: league, Provider and the provider's event
-   * id, and our event where one was made; `reasonCount` is the count stated. It resolves on the
-   * events sync that finds the counts agreeing or the rounds added, or with a full run that no
-   * longer sends the event. A shortened event keeps its extra rounds (#3679).
+   * ROUND_COUNT_MISMATCH), or one already made whose feed now states fewer rounds than it holds
+   * not called off (#3679), or a new count once it has started (every round is kept; more rounds
+   * before its start are added instead, with no finding). WARNING. Subject: league, Provider and
+   * the provider's event id, and our event where one was made; `reasonCount` is the count stated.
+   * It resolves on the events sync that finds the counts agreeing or the rounds added, or with a
+   * full run that no longer sends the event. A shortened event's lost round is called off by the
+   * feed naming it or by a root admin cancelling its Games, never picked from a count.
    */
   EVENT_ROUNDS_MISMATCH: 'EVENT_ROUNDS_MISMATCH',
   /**

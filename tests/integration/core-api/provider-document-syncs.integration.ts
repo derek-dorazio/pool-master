@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -1001,6 +1001,46 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(read.statusCode).toBe(200);
     const warnings = ProviderSyncRunDetailDtoSchema.parse(read.json()).details?.jobPayload?.warnings ?? [];
     expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'GAME_ROUND_NOT_IN_SLOT' }]);
+  });
+});
+
+describe('a shortened event, its round count set against the rounds not called off (#3679)', () => {
+  it('raises EVENT_ROUNDS_MISMATCH for a feed stating three rounds of a four-round tournament, keeping every round, until the feed calls the fourth off and the next EVENTS document resolves it', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const documents = tournamentDocuments(providerLeague.code, externalId, externalId);
+    const withRounds = (rounds: number) => ({ ...documents.events, events: documents.events.events.map((event) => ({ ...event, rounds })) });
+    const roundsHeld = () => prisma.sportEventRound.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } });
+    const mismatch = async () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true, reasonCount: true } });
+    // Three rounds played by each golfer, and the feed calling the tournament off before the fourth.
+    const threeRoundsThenCalledOff = {
+      ...documents.scores,
+      scores: {
+        ...documents.scores.scores,
+        rounds: [1, 2, 3].flatMap((round) => ['g-1', 'g-2'].map((participantExternalId, index) => ({ participantExternalId, round, strokes: 70 + index, scoreToPar: index - 2, thru: 18, status: 'FINISHED' as const }))),
+        cancelled: true,
+      },
+    } satisfies ProviderDocumentWire;
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    // Scores are taken for a released event.
+    await prisma.sportEvent.updateMany({ where: { sportLeagueId: league.sportLeagueId }, data: { status: SportEventStatus.SCHEDULED } });
+
+    await load(withRounds(3), admin.headers);
+    expect(await roundsHeld()).toBe(4);
+    expect(await mismatch()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, reasonCount: 3 }]);
+
+    await load(threeRoundsThenCalledOff, admin.headers);
+    await load(withRounds(3), admin.headers);
+
+    expect(await roundsHeld()).toBe(4);
+    const fourth = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEvent: { sportLeagueId: league.sportLeagueId }, sportEventRound: { roundNumber: 4 } }, select: { status: true } });
+    expect(fourth.status).toBe(MatchStatus.CANCELLED);
+    expect(await mismatch()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
 });
 
