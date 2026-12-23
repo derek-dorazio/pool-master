@@ -25,6 +25,14 @@
     "./send-sets": {
       "types": "./src/send-sets.ts",
       "default": "./src/send-sets.ts"
+    },
+    "./play": {
+      "types": "./src/play.ts",
+      "default": "./src/play.ts"
+    },
+    "./sender": {
+      "types": "./src/sender.ts",
+      "default": "./src/sender.ts"
     }
   },
   "scripts": {

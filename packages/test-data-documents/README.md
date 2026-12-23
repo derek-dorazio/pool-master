@@ -16,6 +16,7 @@ sender share it and neither can reach the database through it.
 | `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |
 | `src/send-sets.ts`, `src/cli.ts` | The *Load test data* run: chooses sets by folder (a folder of sets stands for each beneath it), refuses two sets of one sport league, reads and checks every chosen set before anything is sent, signs in as a root admin, sends each set and writes a Markdown report. `npm run test-data:send`; how to run it is in `docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*. |
 | `src/rate-limited-fetch.ts` | The run's fetch: a 429 from the request limit waits out its Retry-After and sends again. |
+| `src/play.ts` | Playing a loaded set ahead of real time: `playedThrough` restates each game, and each tournament or race slot, that starts by a moment as started just past, in each EVENTS, FIELD and SCORES document that states it, so contests lock by it and its score loads through the scores sync as a feed's would. It is the one function that restates a start: suites and the browser stack call it, never a clock or a kickoff route. `loadedOffsetOf` (in the sender) reads back the move the set's first load chose. |
 | `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates. |
 
 ## How the sender runs
@@ -49,6 +50,10 @@ sender share it and neither can reach the database through it.
    the kind now, such as scores for a draft) stores nothing and is recorded as `NOT_TAKEN_NOW`; a
    later run sends it again. Whether an event takes a sync is the API's to say, never the sender's.
    It waits for the league's jobs each load queues before the next, and no other league's.
+7. With `release`, once an event's FIELD document is in (loaded now or before), it releases the
+   event through the Release route while it is a draft (`RELEASED`), and leaves a released event
+   alone; the field sync has already tiered and priced the field. Off by default: a site's root
+   admin may release by hand.
 
 A run is safe to repeat and to resume after a run that stopped half way: what was loaded is not
 sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD

@@ -400,6 +400,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     providers: adapters.providerSettings,
     syncedLeagues: () => adapters.sportLeagues.findEventSynced(),
+    // A provider call's ending is in no request or job: each write opens a unit of its own (#3683).
+    unitOfWork: jobUnitOfWork,
     logger: app.log,
   });
   // A league's championship standings (#863): settlement, the championship routes and the year close read them here.

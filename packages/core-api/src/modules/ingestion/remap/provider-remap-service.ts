@@ -216,7 +216,9 @@ export class ProviderRemapService {
     if (pair === null) return { parts: [], close: () => this.closeWithNothing(payload) };
     const { from, to } = pair;
     const committed = new Map<string, Partial<RemapTally>>();
-    const close = (failed: readonly FailedJobPart[]) => this.close(payload, pair, runStartedAt, committed, failed);
+    // The Seasons the plan gave a part (#3684): null onto a provider naming our keys, which plans none.
+    const planned: { seasonIds: ReadonlySet<string> | null } = { seasonIds: null };
+    const close = (failed: readonly FailedJobPart[]) => this.close(payload, pair, runStartedAt, { committed, failed, plannedSeasonIds: planned.seasonIds });
     if (to.providerLeague.provider.namesOurKeys) {
       return { parts: [{ name: 'identity', write: () => this.writeIdentity(to, (tally) => committed.set('identity', tally)) }], close };
     }
@@ -252,6 +254,7 @@ export class ProviderRemapService {
     }
     for (const event of unmapped) planOf(event.sportLeagueSeasonId).sportEventIds.add(event.sportEventId);
     for (const game of confirmed) planOf(game.sportLeagueSeasonId);
+    planned.seasonIds = new Set(plans.keys());
     const seasonParts = seasonIds.flatMap((sportLeagueSeasonId): JobPart[] => {
       const plan = plans.get(sportLeagueSeasonId);
       if (plan === undefined) return [];
@@ -303,16 +306,20 @@ export class ProviderRemapService {
    * The re-map's close: the outcome of the parts that committed, and with none failed, each
    * finding an earlier run raised that this one did not see resolved. With a part failed the
    * job fails after it, and the findings of the part that failed stand until a run sees them.
+   * With none failed it first reads again the Seasons the plan gave no part, a Season made since
+   * included (#3684): one that has something to re-map now means the league changed during the
+   * run, so the close throws, the run is not SUCCEEDED, and the job's retry plans again.
    */
   private async close(
     payload: RemapProviderJobPayload,
-    { from, to }: { from: RemapProviderMapping; to: RemapProviderMapping },
+    pair: { from: RemapProviderMapping; to: RemapProviderMapping },
     runStartedAt: Date,
-    committed: ReadonlyMap<string, Partial<RemapTally>>,
-    failed: readonly FailedJobPart[],
+    { committed, failed, plannedSeasonIds }: { committed: ReadonlyMap<string, Partial<RemapTally>>; failed: readonly FailedJobPart[]; plannedSeasonIds: ReadonlySet<string> | null },
   ): Promise<ProviderRemapResult> {
+    const { from, to } = pair;
     const failedNames = new Set(failed.map((part) => part.name));
     const tally = talliedOf([...committed].flatMap(([name, part]) => (failedNames.has(name) ? [] : [part])));
+    if (failed.length === 0 && plannedSeasonIds !== null) await this.assertNothingUnplanned(payload, pair, plannedSeasonIds);
     if (failed.length === 0) await this.resolveNotSeen(from, to, runStartedAt);
     const result = tally;
     const changedCount = result.identityMappingsAdded === null
@@ -320,6 +327,21 @@ export class ProviderRemapService {
       : Object.values(result.identityMappingsAdded).reduce((sum, count) => sum + count, 0);
     this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: result.kickoffOverrides.length, failedParts: [...failedNames] }, 'Re-mapped a sport league onto another provider league');
     return { changedCount, result };
+  }
+
+  /** Throws when a Season the plan gave no part has something to re-map now: the league changed during the run (#3684). */
+  private async assertNothingUnplanned(payload: RemapProviderJobPayload, { from, to }: { from: RemapProviderMapping; to: RemapProviderMapping }, plannedSeasonIds: ReadonlySet<string>): Promise<void> {
+    const unplanned = (await this.deps.remap.findSeasonIds(payload.sportLeagueId)).filter((sportLeagueSeasonId) => !plannedSeasonIds.has(sportLeagueSeasonId));
+    if (unplanned.length === 0) return;
+    const sameProvider = from.providerRowId === to.providerRowId;
+    const found = await Promise.all([
+      this.deps.remap.findGamesToRemap(from, to, unplanned),
+      this.deps.remap.findKickoffOverridesAt(to, unplanned),
+      sameProvider ? Promise.resolve([]) : this.deps.remap.findEventsUnmappedAt(from, to, unplanned),
+      this.deps.remap.findConfirmedSlotGamesToRemap(from, to, unplanned),
+    ]);
+    const changed = found.flat().map((row) => row.sportLeagueSeasonId).at(0);
+    if (changed !== undefined) throw changedSinceFetch(payload, `Season ${changed}`);
   }
 
   /** The `mappings` part: each data mapping the new provider league lacks, an ERROR naming the current provider's value. */
