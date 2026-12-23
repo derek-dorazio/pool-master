@@ -5,7 +5,7 @@ import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   findBracketProblems,
   SportEventBracketService,
@@ -398,6 +398,23 @@ describe('SportEventBracketService.updateMatch', () => {
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
     const moved = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }));
     expect([homeAwayOf(moved).homeSpread, moved.scheduledDate]).toEqual([-3, tipOff]);
+  });
+
+  it('moves the event\'s results version for a changed spread, under the event\'s lock taken first, and moves nothing for the same spread sent again', async () => {
+    const context = setup();
+    await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
+    const lock = jest.spyOn(UNCONTENDED_SCOPE_LOCKS.scopeLocks, 'lock');
+    const versionOf = () => context.store.resultsVersions.get(context.event.id) ?? 0;
+    const before = versionOf();
+
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+    const changed = versionOf();
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+    const locked = lock.mock.calls.map(([scope]) => scope);
+    lock.mockRestore();
+
+    expect([changed - before, versionOf()]).toEqual([1, changed]);
+    expect(locked).toContainEqual({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: context.event.id });
   });
 
   it('refuses (404 BRACKET_MATCH_NOT_FOUND) a spread on a match number the bracket lacks', async () => {

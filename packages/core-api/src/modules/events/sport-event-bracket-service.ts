@@ -696,9 +696,12 @@ export class SportEventBracketService {
    * ours sends a spread, so the admin's value is the value: a plain entry, with no override and no
    * note. It can change freely until release; after it, only while no entry has picked the game
    * (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED). The same spread
-   * sent again changes nothing and is never refused.
+   * sent again changes nothing and is never refused. A board shows and scores against it, so a
+   * changed spread moves the event's results version (#3113), under the event's lock taken first.
    */
   async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatch> {
+    // The event's row before the first read: the check that no entry picked the game and the write line up with its other writers (#3113).
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const match = bracket.find((candidate) => isAtPlace(candidate, place));
@@ -713,6 +716,7 @@ export class SportEventBracketService {
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.edit(match.id, { spread }, this.deps.now(), rebuild.jobs);
     rebuild.queued();
+    await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, ...place, spread }, 'Set a game\'s spread');
     const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
     return updated as SportEventRoundMatch;

@@ -984,6 +984,27 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(await mismatch()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
 
+  it('takes a game\'s spread on a loaded event as a plain entry through its own route: answered 200, stored on the game, its results version moved, and no override written', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const documents = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+    const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true, resultsVersion: true } });
+    const overridesBefore = await getPrisma().adminOverride.count();
+
+    const set = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/spread`, headers: admin.headers, payload: { spread: -2.5 } });
+
+    expect([set.statusCode, set.body]).toEqual([200, expect.any(String)]);
+    const sides = await getPrisma().sportEventRoundMatchSide.findMany({ where: { match: { sportEventId: event.id, matchNumber: 1, sportEventRound: { roundNumber: 1 } } }, select: { sideNumber: true, spread: true }, orderBy: { sideNumber: 'asc' } });
+    expect(sides.map(({ sideNumber, spread }) => [sideNumber, spread?.toNumber() ?? null])).toEqual([[1, -2.5], [2, null]]);
+    const after = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true } });
+    expect(after.resultsVersion).toBe(event.resultsVersion + 1);
+    // The run is in band: any override written in this test is this route's.
+    expect(await getPrisma().adminOverride.count()).toBe(overridesBefore);
+  });
+
   it('refuses the slate for a round the slot does not have, loading no game and keeping the field, with GAMES_NOT_SYNCED', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const externalId = `draw-${randomUUID().slice(0, 8)}`;
