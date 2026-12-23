@@ -10,7 +10,6 @@
   "seconds": {
     "tests/functional/account-platform-refusals.functional.ts": 11.7,
     "tests/functional/account.functional.ts": 5.9,
-    "tests/functional/american-football.functional.ts": 9.1,
     "tests/functional/auth.functional.ts": 3.6,
     "tests/functional/auto-racing.functional.ts": 7,
     "tests/functional/basketball-bracket.functional.ts": 2.4,
