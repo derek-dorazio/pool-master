@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, SportEventStatus, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -82,7 +82,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
     // The league's selected mapping names a position code, so the roster sync runs; the other's does not.
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
     await prisma.sportLeaguePositionProviderMapping.create({
-      data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: expectDefined(league.mappingId), providerCode: 'G' },
+      data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: expectDefined(league.mappingId), providerCode: 'G' },
     });
     // The league offers an active contest picking players, so the box score sync runs; the other's
     // such setup is retired, so its box score sync does not.

@@ -38,9 +38,14 @@ Recorded on 2026-12-09 with the free key:
 | `ncaab/recorded-players.json` | `/ncaab/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions mostly spelled out ("Guard", "Guard/Forward"), one "Not Available" |
 | `ncaaw/recorded-players.json` | `/ncaaw/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions G, F and C |
 | `ncaaf/recorded-players.json` | `/ncaaf/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_abbreviation` names a place kicker PK, an unknown "-" |
+| `nfl/recorded-players.json` | `/nfl/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_abbreviation` names a linebacker LB |
+| `nba/recorded-players.json` | `/nba/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions G, F, C and two-position codes (G-F, C-F, F-G) |
+| `wnba/recorded-players.json` | `/wnba/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_abbreviation` "NA" for 46 of them, the feed's spelling of none |
+| `mlb/recorded-players.json` | `/mlb/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions both abbreviated (RP, SS) and spelled out ("Relief Pitcher", "Shortstop") |
+| `nhl/recorded-players.json` | `/nhl/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_code` C, L, R, D and G |
 | `epl/recorded-teams-2025.json` | `/epl/v2/teams?season=2025` | 20 teams |
 
-Each NCAA players recording is one page of 100 players, not the whole league, so
+Each players recording is one page of 100 players, not the whole league, so
 `roster-position-codes-reference-data.integration.ts` holds the mappings to the spellings that page
 sends, not to every spelling the feed can send. A spelling outside the page shows only on a live sync.
 

@@ -89,7 +89,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode, SyncKindOffer
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, sportEventEndsBy, StartPrecision } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, sportEventEndsBy, StartPrecision } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -284,7 +284,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer> {
     const [positionCode, playerPickTemplate] = await Promise.all([
       this.prisma.sportLeaguePositionProviderMapping.findFirst({
-        where: { sportLeagueId: id, sportLeagueProviderMapping: { providerLeagueId } },
+        where: { sportLeagueId: id, sportLeagueProviderMapping: { providerLeagueId }, meaning: PositionProviderCodeMeaning.NAMES_POSITION },
         select: { id: true },
       }),
       this.prisma.contestConfigTemplate.findFirst({
@@ -920,6 +920,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
     if (row === null) return null;
     await memoizedReadMany(this.prisma, ReadMemoKey.sportEvent, [sportEventId], () => Promise.resolve([toSportEvent(row)]));
     return isTestEvent(row.slots.map((slot) => slot.seasonSlot));
+  }
+
+  async coversTestSlot(sportEventId: string): Promise<boolean> {
+    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, ...COVERS_TEST_SLOT }, select: { id: true } });
+    return slot !== null;
   }
 
   async findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>> {

@@ -293,8 +293,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
     ): Promise<FieldRowStatusMovesResponse> => {
       const { eventId, sportEventParticipantId } = request.params;
-      const moves = await field.statusMoves(eventId, sportEventParticipantId);
-      return { sportEventParticipantId, moves: moves.map(toFieldRowStatusConsequenceDto) };
+      const { noteRequired, moves } = await field.statusMoves(eventId, sportEventParticipantId);
+      return { sportEventParticipantId, noteRequired, moves: moves.map(toFieldRowStatusConsequenceDto) };
     },
 
     /** A root admin moves one field row's status by hand (#3300); answers what the move did, and the field is read through its own route. */
