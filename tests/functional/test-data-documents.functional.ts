@@ -60,7 +60,7 @@ async function golfLeagueAndItsSet(startDay: string): Promise<{ sportLeagueId: s
   const code = `test-${RUN}-${randomUUID().slice(0, 8)}`;
   providerLeagueCodes.push(code);
   const event: StrokePlayEvent = {
-    externalId: `open-${randomUUID().slice(0, 8)}`, name: `The Open ${RUN}`, slotKey: slot.key, startDay, endDay: dayOf(Date.parse(`${startDay}T00:00:00.000Z`) + 3 * DAY), rounds: 4, par: 71,
+    externalId: `open-${randomUUID().slice(0, 8)}`, name: `The Open ${RUN}`, slotKey: slot.key, startDay, endDay: dayOf(Date.parse(`${startDay}T00:00:00.000Z`) + 3 * DAY), rounds: 4, par: 71, holesPerRound: 18,
     field: GOLFERS.map((name, index) => ({ externalId: `g-${String(index + 1)}`, name: `${name} ${RUN}`, ranking: index + 1, rounds: [68 + index, 69 + index, 70 + index, 71 + index] })),
   };
   const written = strokePlayDocuments({ source: { providerCode: 'TEST_DATA', providerLeagueCode: code }, providerSeasonId: `season-${code}`, events: [event] });
@@ -117,7 +117,7 @@ describe('SDK Functional: test data sent as documents', () => {
     const twoRoundsIn = () => new Date(stored.startDate.getTime() + 2 * DAY + 60 * 60 * 1000);
     expect(outcomes(await sendAt(twoRoundsIn))).toEqual([
       ['EVENTS', SendOutcome.UNCHANGED], ['FIELD', SendOutcome.UNCHANGED],
-      ['SCORES', SendOutcome.SUPERSEDED], ['SCORES', SendOutcome.WAITS_FOR_RELEASE], ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE],
+      ['SCORES', SendOutcome.SUPERSEDED], ['SCORES', SendOutcome.NOT_TAKEN_NOW], ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE],
     ]);
 
     await release(client, stored.id);

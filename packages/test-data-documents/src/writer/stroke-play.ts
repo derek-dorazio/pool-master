@@ -6,6 +6,9 @@
  * A league's events come as one EVENTS document for the Season, then a FIELD document per event,
  * then a SCORES document per round played: each states every round so far, the way a feed does
  * during play, and is due once its round's day is over. The last one calls the event final.
+ *
+ * It states every value a stroke-play feed states, so test data runs the fed path: each golfer's
+ * leaderboard place as well as their strokes (`place`, #2352), never leaving the API to work it out.
  */
 import { GameSideStatus } from '@poolmaster/contract';
 import { shapeVersionOf, type DocumentOf } from '../documents';
@@ -37,6 +40,8 @@ export type StrokePlayEvent = {
   readonly rounds: number;
   /** Par for one round. */
   readonly par: number;
+  /** The holes of one round: a finished round's `thru`. */
+  readonly holesPerRound: number;
   readonly field: readonly StrokePlayGolfer[];
 };
 
@@ -97,20 +102,26 @@ function fieldDocument(source: DocumentSource, event: StrokePlayEvent): Document
   };
 }
 
-/** The event's scores once `throughRound` rounds are played: each golfer's rounds so far. */
+/**
+ * The event's scores once `throughRound` rounds are played: each golfer's rounds so far, with the
+ * place a feed's leaderboard shows after them on each of the golfer's rounds.
+ */
 function scoresDocument(source: DocumentSource, event: StrokePlayEvent, throughRound: number): DocumentOf<'SCORES'> {
+  const places = placesAfter(event, throughRound);
   const rounds = event.field.flatMap((golfer) => golfer.rounds.slice(0, throughRound).map((strokes, index) => {
     const round = index + 1;
     const last = round === golfer.rounds.length;
     const withdrawal = last && golfer.finish?.kind === 'WITHDREW' ? golfer.finish : null;
+    const place = places.get(golfer.externalId);
     return {
       participantExternalId: golfer.externalId,
       round,
       strokes,
       scoreToPar: strokes - event.par,
-      thru: withdrawal?.thru ?? 18,
+      thru: withdrawal?.thru ?? event.holesPerRound,
       status: withdrawal === null ? GameSideStatus.FINISHED : GameSideStatus.DID_NOT_FINISH,
       ...(last && golfer.finish?.kind === 'MISSED_CUT' && { missedCut: true }),
+      ...(place !== undefined && { place }),
     };
   }));
   return {
@@ -120,4 +131,20 @@ function scoresDocument(source: DocumentSource, event: StrokePlayEvent, throughR
     eventReadId: event.externalId,
     scores: { category: 'GOLF', externalEventId: event.externalId, rounds, ...(throughRound === event.rounds && { final: true }) },
   };
+}
+
+/**
+ * Each golfer's leaderboard place after `throughRound` rounds, as a feed shows it: by fewest
+ * strokes over the rounds played, a shared total shown as tied ("T2"). A golfer out of the event
+ * by then (missed the cut or withdrew) has no place, as a feed states none.
+ */
+function placesAfter(event: StrokePlayEvent, throughRound: number): Map<string, { position: number; tied: boolean }> {
+  const playing = event.field
+    .filter((golfer) => golfer.finish === undefined || throughRound < golfer.rounds.length)
+    .map((golfer) => ({ externalId: golfer.externalId, total: golfer.rounds.slice(0, throughRound).reduce((sum, strokes) => sum + strokes, 0) }));
+  const count = (total: number) => playing.filter((each) => each.total === total).length;
+  return new Map(playing.map((golfer) => [golfer.externalId, {
+    position: playing.filter((each) => each.total < golfer.total).length + 1,
+    tied: count(golfer.total) > 1,
+  }]));
 }
