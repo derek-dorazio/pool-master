@@ -150,8 +150,6 @@ export interface BracketMatchEdit {
    * it, and who writes it (#3281): the feed, a root admin's entry, or a test event's route.
    */
   kickoff?: { scheduled: StartWithPrecision | null; source: FactSource };
-  /** The spread on side 1. */
-  spread?: number | null;
   /** Where each side plays Game 1, by side number: the sync's only change to an existing match's sides. */
   gameOneHomeAway?: readonly { sideNumber: number; homeAway: HomeAway }[];
 }
@@ -657,8 +655,7 @@ export class SportEventBracketService {
    * Edits one match. Its time and site can change at any point; its sides only until release
    * (409 SPORT_EVENT_BRACKET_LOCKED). A side an earlier match's winner fills, a side naming a
    * field row the bracket already has, or both sides naming one team is 422 BRACKET_INVALID.
-   * Its spread (#720) can change until release, and after it only while no entry has picked the
-   * game (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED).
+   * Its spread is not an edit of the match's: setSpread is its one writer.
    */
   async updateMatch(sportEventId: string, place: MatchPlace, edit: BracketMatchEdit): Promise<SportEventRoundMatch> {
     // The event's row before the edit's first write: the edit ends by moving its results version (#3113).
@@ -679,11 +676,6 @@ export class SportEventBracketService {
         throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} cannot be changed: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
       }
     }
-    const changesSpread = edit.spread !== undefined && edit.spread !== matchSpread(match);
-    if (changesSpread && event.status !== SportEventStatus.DRAFT) {
-      this.assertSpreadKept(event, match, edit.spread);
-      await this.assertSpreadUnpicked(event, match);
-    }
     const now = this.deps.now();
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.edit(match.id, toEdit(edit), now, rebuild.jobs);
@@ -693,7 +685,35 @@ export class SportEventBracketService {
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
       await this.deps.contests.recheckReminders({ sportEventId }, now);
     }
-    this.deps.logger?.info({ sportEventId, ...place, changesSides, changesSpread }, 'Updated bracket match');
+    this.deps.logger?.info({ sportEventId, ...place, changesSides }, 'Updated bracket match');
+    const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
+    return updated as SportEventRoundMatch;
+  }
+
+  /**
+   * Sets a game's spread (#720, #3673), side 1's, or clears it with null: the one writer of a
+   * spread, on any event, loaded, synced or built by hand, the same for every league. No feed of
+   * ours sends a spread, so the admin's value is the value: a plain entry, with no override and no
+   * note. It can change freely until release; after it, only while no entry has picked the game
+   * (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED). The same spread
+   * sent again changes nothing and is never refused.
+   */
+  async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatch> {
+    const event = await this.requireBracketEvent(sportEventId);
+    const bracket = await this.deps.matches.findBySportEvent(sportEventId);
+    const match = bracket.find((candidate) => isAtPlace(candidate, place));
+    if (!match) {
+      throw new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    }
+    if (spread === matchSpread(match)) return match;
+    if (event.status !== SportEventStatus.DRAFT) {
+      this.assertSpreadKept(event, match, spread);
+      await this.assertSpreadUnpicked(event, match);
+    }
+    const rebuild = await this.gamesWrite(sportEventId);
+    await this.deps.matches.edit(match.id, { spread }, this.deps.now(), rebuild.jobs);
+    rebuild.queued();
+    this.deps.logger?.info({ sportEventId, ...place, spread }, 'Set a game\'s spread');
     const updated = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.id === match.id);
     return updated as SportEventRoundMatch;
   }
