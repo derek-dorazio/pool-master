@@ -163,7 +163,7 @@ describe('the third-place match', () => {
     const after = await win(THIRD_PLACE, 1, 1);
     expect(at(after, THIRD_PLACE).sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.WON, MatchSideOutcome.LOST]);
 
-    const standings = new Map(bracketStandings(after, AS_OF).map((row) => [row.sportEventParticipantId, row]));
+    const standings = new Map(bracketStandings(after, AS_OF, 3).map((row) => [row.sportEventParticipantId, row]));
 
     expect([teams.a, teams.d].map((team) => expectDefined(standings.get(team), team).status)).toEqual([ParticipantStandingStatus.ELIMINATED, ParticipantStandingStatus.ELIMINATED]);
     expect(expectDefined(standings.get(teams.a), 'the third-place winner').position).toBe(expectDefined(standings.get(teams.d), 'the third-place loser').position);

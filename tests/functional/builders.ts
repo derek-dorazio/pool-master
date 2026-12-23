@@ -223,19 +223,23 @@ export async function buildLeagueWithCommissioner(overrides?: {
  * test league has none, so it gets a copy of a seeded league's, of its sport where one has the
  * type, as the migration that adds a league seeds them (`placeEventsForTemplate` then fits it).
  * `setup.pickBasis` asks for a pick'em setup that is, or is not, scored against the spread:
- * whether a spread is offered is the template's scoring (#2016, #2018).
+ * whether a spread is offered is the template's scoring (#2016, #2018). `setup.templateKey` asks
+ * for the seeded setup of that key, for a suite whose expected scores are that setup's.
  */
 export async function contestTemplateFor(
   sportEventIds: readonly string[],
   contestType: ContestType,
-  setup: { pickBasis?: GamePickBasis } = {},
+  setup: { pickBasis?: GamePickBasis; templateKey?: string } = {},
 ): Promise<string> {
   const prisma = getFunctionalPrisma();
   const firstId = sportEventIds.at(0);
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
   const order = [{ isDefault: 'desc' as const }, { sortOrder: 'asc' as const }, { id: 'asc' as const }];
-  const configWhere = setup.pickBasis === undefined ? {} : { scoringConfiguration: { gamePoints: { pickBasis: setup.pickBasis } } };
+  const configWhere = {
+    ...(setup.pickBasis !== undefined && { scoringConfiguration: { gamePoints: { pickBasis: setup.pickBasis } } }),
+    ...(setup.templateKey !== undefined && { templateKey: setup.templateKey }),
+  };
   // The league's template listing a slot the events play (a playoff survivor rather than the
   // regular season's), else its default.
   const [owned, played] = await Promise.all([
