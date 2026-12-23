@@ -54,108 +54,126 @@
         {
           "key": "mls-philadelphia-union",
           "name": "Philadelphia Union",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 1
         },
         {
           "key": "mls-fc-cincinnati",
           "name": "FC Cincinnati",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 2
         },
         {
           "key": "mls-inter-miami-cf",
           "name": "Inter Miami CF",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 3
         },
         {
           "key": "mls-san-diego-fc",
           "name": "San Diego FC",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 4
         },
         {
           "key": "mls-vancouver-whitecaps-fc",
           "name": "Vancouver Whitecaps FC",
+          "conference": "WEST",
           "countryCode": "CA",
           "ranking": 5
         },
         {
           "key": "mls-los-angeles-fc",
           "name": "Los Angeles FC",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 6
         },
         {
           "key": "mls-charlotte-fc",
           "name": "Charlotte FC",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 7
         },
         {
           "key": "mls-minnesota-united-fc",
           "name": "Minnesota United FC",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 8
         },
         {
           "key": "mls-new-york-city-fc",
           "name": "New York City FC",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 9
         },
         {
           "key": "mls-seattle-sounders-fc",
           "name": "Seattle Sounders FC",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 10
         },
         {
           "key": "mls-nashville-sc",
           "name": "Nashville SC",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 11
         },
         {
           "key": "mls-columbus-crew",
           "name": "Columbus Crew",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 12
         },
         {
           "key": "mls-chicago-fire-fc",
           "name": "Chicago Fire FC",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 13
         },
         {
           "key": "mls-orlando-city-sc",
           "name": "Orlando City SC",
+          "conference": "EAST",
           "countryCode": "US",
           "ranking": 14
         },
         {
           "key": "mls-austin-fc",
           "name": "Austin FC",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 15
         },
         {
           "key": "mls-fc-dallas",
           "name": "FC Dallas",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 16
         },
         {
           "key": "mls-portland-timbers",
           "name": "Portland Timbers",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 17
         },
         {
           "key": "mls-real-salt-lake",
           "name": "Real Salt Lake",
+          "conference": "WEST",
           "countryCode": "US",
           "ranking": 19
         }
@@ -288,33 +306,33 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-orlando-city-sc",
-                  "homeAway": "AWAY"
+                  "player": "mls-chicago-fire-fc",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-chicago-fire-fc",
-                  "homeAway": "HOME"
+                  "player": "mls-orlando-city-sc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
               "scheduledAt": "2025-10-23T00:30:00Z",
               "advancesTo": {
                 "roundNumber": 2,
-                "matchNumber": 3,
-                "sideNumber": 1
+                "matchNumber": 1,
+                "sideNumber": 2
               },
               "seedGroup": "EAST",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 1
                   }
                 ]
               },
@@ -340,13 +358,13 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-real-salt-lake",
-                  "homeAway": "AWAY"
+                  "player": "mls-portland-timbers",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-portland-timbers",
-                  "homeAway": "HOME"
+                  "player": "mls-real-salt-lake",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
@@ -354,19 +372,19 @@
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 5,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "seedGroup": "WEST",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 3
                   },
                   {
                     "sideNumber": 2,
-                    "score": 3
+                    "score": 1
                   }
                 ]
               },
@@ -376,11 +394,11 @@
                   "sides": [
                     {
                       "sideNumber": 1,
-                      "score": 1
+                      "score": 2
                     },
                     {
                       "sideNumber": 2,
-                      "score": 2
+                      "score": 1
                     }
                   ]
                 }
@@ -392,33 +410,33 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-columbus-crew",
-                  "homeAway": "AWAY"
+                  "player": "mls-philadelphia-union",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-fc-cincinnati",
-                  "homeAway": "HOME"
+                  "player": null,
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-10-27T22:45:00Z",
+              "scheduledAt": "2025-10-26T21:30:00Z",
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "seedGroup": "EAST",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 0
                   }
                 ]
               }
@@ -429,21 +447,21 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-nashville-sc",
-                  "homeAway": "AWAY"
+                  "player": "mls-charlotte-fc",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-inter-miami-cf",
-                  "homeAway": "HOME"
+                  "player": "mls-new-york-city-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-10-25T00:00:00Z",
+              "scheduledAt": "2025-10-28T22:45:00Z",
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "seedGroup": "EAST",
               "result": {
@@ -466,33 +484,33 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "AWAY"
+                  "player": "mls-inter-miami-cf",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-philadelphia-union",
-                  "homeAway": "HOME"
+                  "player": "mls-nashville-sc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-10-26T21:30:00Z",
+              "scheduledAt": "2025-10-25T00:00:00Z",
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 2,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "seedGroup": "EAST",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 0
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               }
@@ -503,21 +521,21 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-new-york-city-fc",
-                  "homeAway": "AWAY"
+                  "player": "mls-fc-cincinnati",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-charlotte-fc",
-                  "homeAway": "HOME"
+                  "player": "mls-columbus-crew",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-10-28T22:45:00Z",
+              "scheduledAt": "2025-10-27T22:45:00Z",
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "seedGroup": "EAST",
               "result": {
@@ -540,13 +558,13 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "AWAY"
+                  "player": "mls-san-diego-fc",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-san-diego-fc",
-                  "homeAway": "HOME"
+                  "player": null,
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
@@ -554,19 +572,19 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 3,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "seedGroup": "WEST",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               }
@@ -577,13 +595,13 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-seattle-sounders-fc",
-                  "homeAway": "AWAY"
+                  "player": "mls-minnesota-united-fc",
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
-                  "player": "mls-minnesota-united-fc",
-                  "homeAway": "HOME"
+                  "player": "mls-seattle-sounders-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
@@ -591,19 +609,19 @@
               "advancesTo": {
                 "roundNumber": 3,
                 "matchNumber": 3,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "seedGroup": "WEST",
               "result": {
-                "winnerSideNumber": 2,
+                "winnerSideNumber": 1,
                 "sides": [
                   {
                     "sideNumber": 1,
-                    "score": 1
+                    "score": 2
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
               }
@@ -614,50 +632,13 @@
               "sides": [
                 {
                   "sideNumber": 1,
-                  "player": "mls-fc-dallas",
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": "mls-vancouver-whitecaps-fc",
-                  "homeAway": "HOME"
-                }
-              ],
-              "isNeutralSite": false,
-              "scheduledAt": "2025-10-26T23:30:00Z",
-              "advancesTo": {
-                "roundNumber": 3,
-                "matchNumber": 4,
-                "sideNumber": 2
-              },
-              "seedGroup": "WEST",
-              "result": {
-                "winnerSideNumber": 2,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 0
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 2
-                  }
-                ]
-              }
-            },
-            {
-              "matchNumber": 8,
-              "roundNumber": 2,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": "mls-austin-fc",
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
                   "player": "mls-los-angeles-fc",
                   "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mls-austin-fc",
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
@@ -669,6 +650,80 @@
               },
               "seedGroup": "WEST",
               "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "mls-vancouver-whitecaps-fc",
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "mls-fc-dallas",
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2025-10-26T23:30:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 4,
+                "sideNumber": 2
+              },
+              "seedGroup": "WEST",
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              }
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2025-11-24T00:30:00Z",
+              "advancesTo": {
+                "roundNumber": 4,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "seedGroup": "EAST",
+              "result": {
                 "winnerSideNumber": 2,
                 "sides": [
                   {
@@ -677,13 +732,28 @@
                   },
                   {
                     "sideNumber": 2,
-                    "score": 2
+                    "score": 1
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
             },
             {
-              "matchNumber": 1,
+              "matchNumber": 2,
               "roundNumber": 3,
               "sides": [
                 {
@@ -735,28 +805,28 @@
               ]
             },
             {
-              "matchNumber": 2,
+              "matchNumber": 3,
               "roundNumber": 3,
               "sides": [
                 {
                   "sideNumber": 1,
                   "player": null,
-                  "homeAway": "AWAY"
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
                   "player": null,
-                  "homeAway": "HOME"
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2025-11-24T00:30:00Z",
+              "scheduledAt": "2025-11-25T03:00:00Z",
               "advancesTo": {
                 "roundNumber": 4,
-                "matchNumber": 1,
+                "matchNumber": 2,
                 "sideNumber": 1
               },
-              "seedGroup": "EAST",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -767,58 +837,6 @@
                   {
                     "sideNumber": 2,
                     "score": 0
-                  }
-                ]
-              },
-              "periodScores": [
-                {
-                  "periodNumber": 1,
-                  "sides": [
-                    {
-                      "sideNumber": 1,
-                      "score": 1
-                    },
-                    {
-                      "sideNumber": 2,
-                      "score": 0
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "matchNumber": 3,
-              "roundNumber": 3,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": null,
-                  "homeAway": "HOME"
-                }
-              ],
-              "isNeutralSite": false,
-              "scheduledAt": "2025-11-25T03:00:00Z",
-              "advancesTo": {
-                "roundNumber": 4,
-                "matchNumber": 2,
-                "sideNumber": 2
-              },
-              "seedGroup": "WEST",
-              "result": {
-                "winnerSideNumber": 2,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 0
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 1
                   }
                 ]
               },
@@ -858,7 +876,7 @@
               "advancesTo": {
                 "roundNumber": 4,
                 "matchNumber": 2,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "seedGroup": "WEST",
               "result": {
@@ -912,7 +930,7 @@
               "advancesTo": {
                 "roundNumber": 5,
                 "matchNumber": 1,
-                "sideNumber": 2
+                "sideNumber": 1
               },
               "seedGroup": "EAST",
               "result": {
@@ -951,12 +969,12 @@
                 {
                   "sideNumber": 1,
                   "player": null,
-                  "homeAway": "AWAY"
+                  "homeAway": "HOME"
                 },
                 {
                   "sideNumber": 2,
                   "player": null,
-                  "homeAway": "HOME"
+                  "homeAway": "AWAY"
                 }
               ],
               "isNeutralSite": false,
@@ -964,56 +982,9 @@
               "advancesTo": {
                 "roundNumber": 5,
                 "matchNumber": 1,
-                "sideNumber": 1
+                "sideNumber": 2
               },
               "seedGroup": "WEST",
-              "result": {
-                "winnerSideNumber": 1,
-                "sides": [
-                  {
-                    "sideNumber": 1,
-                    "score": 3
-                  },
-                  {
-                    "sideNumber": 2,
-                    "score": 1
-                  }
-                ]
-              },
-              "periodScores": [
-                {
-                  "periodNumber": 1,
-                  "sides": [
-                    {
-                      "sideNumber": 1,
-                      "score": 3
-                    },
-                    {
-                      "sideNumber": 2,
-                      "score": 0
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "matchNumber": 1,
-              "roundNumber": 5,
-              "sides": [
-                {
-                  "sideNumber": 1,
-                  "player": null,
-                  "homeAway": "AWAY"
-                },
-                {
-                  "sideNumber": 2,
-                  "player": null,
-                  "homeAway": "HOME"
-                }
-              ],
-              "isNeutralSite": false,
-              "scheduledAt": "2025-12-06T19:30:00Z",
-              "advancesTo": null,
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1037,7 +1008,54 @@
                     },
                     {
                       "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 5,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2025-12-06T19:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
                       "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
                     }
                   ]
                 }

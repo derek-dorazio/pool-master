@@ -950,6 +950,8 @@ class Loader {
       body: { teams: entries.map((entry) => ({ participantId: entry.participantId, conferenceId: entry.conferenceId, divisionId: null })) },
     }), `Set the Season teams of ${event.name}`);
     const wanted = new Map<string, string>();
+    // A seat a play-in link fills takes its team from the link, never from a seed (the sender's rule too).
+    const linkFilled = new Set(seatSlots.flatMap((slot) => slot.playInLinks.flatMap((link) => (link.toSeatId === null ? [] : [link.toSeatId]))));
     for (const entry of entries) {
       const { playIn } = entry;
       if (playIn !== null) {
@@ -962,7 +964,7 @@ class Loader {
       const fits = seatSlots.flatMap((slot) => slot.seats.filter((seat) => {
         const group = slot.groups.find((each) => each.id === seat.seedGroupId);
         const inGroup = entry.seedGroup === null ? [null, entry.conferenceId].includes(group?.conferenceId ?? null) : group?.code === entry.seedGroup;
-        return seat.seed === entry.seed && inGroup;
+        return seat.seed === entry.seed && inGroup && !linkFilled.has(seat.id);
       }));
       if (fits.length !== 1) throw new Error(`${event.name}: ${entry.name}'s seed ${String(entry.seed)} fits ${String(fits.length)} bracket seats, not one.`);
       wanted.set(fits[0].id, entry.participantId);
