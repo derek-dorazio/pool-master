@@ -1,6 +1,6 @@
 // #2441 -- measures how long each integration and functional test file takes in CI and writes
 // tests/support/test-file-durations.json, which tests/support/duration-sequencer.cjs uses to
-// split those suites across shards by time. It runs no tests: it reads the shard jobs' logs of
+// split those suites, and the season suite, across shards by time. It runs no tests: it reads the shard jobs' logs of
 // the last few green CI runs on main through `gh api` and takes each file's median.
 //
 // A file's time is the gap between its PASS/FAIL line and the line before it, so it includes
@@ -23,8 +23,8 @@ const { planShards } = require('../tests/support/duration-sequencer.cjs');
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DURATIONS_PATH = 'tests/support/test-file-durations.json';
-export const SHARD_JOB = /^service-(integration|functional-api)-tests \((\d+)\/(\d+)\)$/;
-const SUITES = { integration: 'tests/integration/', 'functional-api': 'tests/functional/' };
+export const SHARD_JOB = /^(?:service-(integration|functional-api)-tests|season \/ season-rows) \((\d+)\/(\d+)\)$/;
+const SUITES = { integration: 'tests/integration/', 'functional-api': 'tests/functional/', season: 'tests/season/' };
 
 const TIMESTAMPED = /^﻿?(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*)$/;
 const RESULT = /^(?:PASS|FAIL) (tests\/\S+)/;

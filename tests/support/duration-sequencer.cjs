@@ -50,6 +50,26 @@ function planShards(files, seconds, shardCount) {
   return shards;
 }
 
+/**
+ * The fewest shards whose slowest one stays within `budgetSeconds` of tests, for a suite whose
+ * shard count follows its size (the season suite). One file longer than the budget gets a shard
+ * of its own, so the count never exceeds the file count.
+ *
+ * @param {string[]} files repo-relative, forward-slash paths
+ * @param {Record<string, number>} seconds known seconds per path
+ * @param {number} budgetSeconds
+ * @returns {number}
+ */
+function shardCountWithin(files, seconds, budgetSeconds) {
+  const unique = [...new Set(files)];
+  if (unique.length === 0) return 1;
+  for (let count = 1; count < unique.length; count += 1) {
+    const plan = planShards(unique, seconds, count);
+    if (Math.max(...plan.map((shard) => shard.seconds)) <= budgetSeconds) return count;
+  }
+  return unique.length;
+}
+
 function readDurations(file = DURATIONS_FILE) {
   return require(file).seconds;
 }
@@ -69,3 +89,5 @@ class DurationSequencer extends DefaultSequencer {
 module.exports = DurationSequencer;
 module.exports.planShards = planShards;
 module.exports.median = median;
+module.exports.shardCountWithin = shardCountWithin;
+module.exports.readDurations = readDurations;

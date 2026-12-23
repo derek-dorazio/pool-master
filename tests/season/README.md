@@ -19,8 +19,13 @@ It needs a local Postgres. `SEASON_DATABASE_URL` names the database it makes and
 host but the local one and any name not ending `_test`. A run takes several minutes of real
 time. Set `SEASON_LOG_LEVEL=info` to see the app's logs.
 
-CI runs it nightly and by hand: the **Full-season suite** workflow (`.github/workflows/season.yml`).
-It is not a pull request gate.
+CI runs it on pull requests and main pushes that change the API, the shared package or the suite
+(its `season-suite` check is required), nightly and by hand: the **Full-season suite** workflow
+(`.github/workflows/season.yml`). CI splits the row files into shards of about 12 minutes each by
+their measured time (`scripts/season-shards.mjs` and the duration sequencer), and each shard runs its
+files one after another, each against its freshly made database. A row file must therefore pass
+after any other in the same run, as it does alone. A row file that runs much past 12 minutes
+gets a shard to itself, so keep a new row well under it; see docs/CI-AND-QUALITY-GATES.md.
 
 ## How a run is built
 

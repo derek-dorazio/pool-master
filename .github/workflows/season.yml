@@ -6,9 +6,9 @@
 # Nightly at 07:17 UTC (about 2:17 AM Eastern), by hand, and from CI (`workflow_call`): the
 # stability gate on the API (rules/architecture-principles.md §5, move A). CI runs it on every pull
 # request and main push that changes the API, the shared package or the suite, and its `season-suite`
-# check is required. Rows run in parallel and bring kickoffs forward rather than waiting for them, so
-# a run takes about as long as its longest row (about 6 minutes). See tests/season/README.md and
-# docs/CI-AND-QUALITY-GATES.md.
+# check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
+# about 12 minutes each, split by measured time, so a run takes about as long as its slowest shard.
+# See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
 name: Full-season suite
 
 on:
@@ -30,29 +30,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Each row file is its own job, so one slow row can't push the others past their limit, and a
-  # failure names its row. The list is read from the folder, so a new row file joins on its own.
+  # The rows run in shards split by each file's measured time (tests/support/test-file-durations.json,
+  # the duration sequencer the integration and functional suites use), each within about 12 minutes
+  # of tests. The shard count follows the suite's size, so a new row file joins on its own and adds a
+  # shard only when the others are full. A job per file filled the account's limit of jobs running at
+  # once on its own: on 2026-12-23 one PR run was 40 jobs, 19 of them season rows, and PRs queued
+  # behind each other. A failure still names its row: Jest's FAIL line gives the file.
   rows:
-    name: list the rows
+    name: plan the season shards
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      files: ${{ steps.list.outputs.files }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
-      - id: list
-        run: echo "files=$(cd tests/season && ls *.season.ts | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: echo "shards=$(node scripts/season-shards.mjs)" >> "$GITHUB_OUTPUT"
 
   season:
-    name: ${{ matrix.row }}
+    name: season-rows (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: rows
     runs-on: ubuntu-latest
-    # The longest row takes about 6 minutes; see tests/season/README.md.
+    # A shard holds about 12 minutes of rows; the limit leaves room for a slow runner.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        row: ${{ fromJSON(needs.rows.outputs.files) }}
+        shard: ${{ fromJSON(needs.rows.outputs.shards) }}
     services:
       postgres:
         image: postgres:16
@@ -81,8 +88,9 @@ jobs:
       - run: npm ci
       - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
-      - name: Run ${{ matrix.row }}
-        run: npm run test:season -- tests/season/${{ matrix.row }}
+      - name: Run the season rows (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: npm run test:season -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
-          # Only the coverage guard reads issues (each pending entry's ticket must be open).
-          GITHUB_TOKEN: ${{ matrix.row == 'coverage.season.ts' && secrets.GITHUB_TOKEN || '' }}
+          # The coverage guard (coverage.season.ts) reads issues: each pending entry's ticket must be
+          # open. Whichever shard draws it needs the token; the workflow's permissions are read only.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
