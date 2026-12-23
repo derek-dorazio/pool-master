@@ -1,8 +1,8 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -799,6 +799,11 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(await matchesLeftIn(league.sportLeagueId)).toEqual([]);
     expect(await getPrisma().sportEventParticipant.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } })).toBe(PLAYERS.length);
     expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_NOT_SYNCED: ProviderSyncFindingStatus.OPEN });
+    const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-runs/${run.id}`, headers: admin.headers });
+    expect(read.statusCode).toBe(200);
+    const warnings = ProviderSyncRunDetailDtoSchema.parse(read.json()).details?.jobPayload?.warnings ?? [];
+    expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'GAME_ROUND_NOT_IN_SLOT' }]);
   });
 });
 
