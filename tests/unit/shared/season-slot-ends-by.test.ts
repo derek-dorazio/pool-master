@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { hasSeasonSlotEnded, seasonSlotEndsBy, StartPrecision } from '@poolmaster/shared/domain';
+import { eventSyncKindsOf, hasSeasonSlotEnded, seasonSlotEndsBy, sportEventEndsBy, SportEventStatus, StartPrecision, ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 
 describe('seasonSlotEndsBy (#3570)', () => {
   const lastDay = new Date('2027-04-11T00:00:00Z');
@@ -28,5 +28,24 @@ describe('hasSeasonSlotEnded (#3570)', () => {
       hasSeasonSlotEnded(dayOnly, 'America/New_York', new Date('2027-04-12T04:00:00Z')),
       hasSeasonSlotEnded({ endsAt: null, endsAtPrecision: null }, 'America/New_York', new Date('2030-01-01T00:00:00Z')),
     ]).toEqual([false, true, false]);
+  });
+});
+
+describe('sportEventEndsBy (#3570)', () => {
+  const lastDay = new Date('2027-04-11T00:00:00Z');
+
+  it('reads a day-only event end as the end of its last day in the league\'s zone, a timed one as its instant, and none as none', () => {
+    expect(sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, 'America/New_York')).toEqual(new Date('2027-04-12T04:00:00Z'));
+    expect(sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE_TIME }, 'America/New_York')).toEqual(lastDay);
+    expect(sportEventEndsBy({ endDate: null, endDatePrecision: null }, 'America/New_York')).toBeNull();
+  });
+
+  it('keeps a completed event with a day-only end in its correction window until the window passes the end of its last local day, not 00:00 UTC', () => {
+    const endsBy = sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, 'America/New_York') ?? undefined;
+    const event = { status: SportEventStatus.COMPLETED, endsBy, syncProviderCode: ProviderCode.BALLDONTLIE, syncCorrectionHours: 24, slotDefinitions: [] };
+
+    // 24 hours after 00:00 UTC the stored instant would have closed the window; the local day's end keeps it open.
+    expect(eventSyncKindsOf(event, new Date('2027-04-12T06:00:00Z'))).toContain(ProviderSyncKind.SCORES);
+    expect(eventSyncKindsOf(event, new Date('2027-04-13T04:00:01Z'))).toEqual([]);
   });
 });

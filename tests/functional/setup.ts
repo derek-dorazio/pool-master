@@ -604,6 +604,8 @@ export async function cleanupFunctionalData(): Promise<void> {
     });
   }
   if (providerParticipantIds.length > 0) {
+    // A participant's overrides of its own facts restrict its delete (#3285): they go first.
+    await database.adminOverride.deleteMany({ where: { participantId: { in: providerParticipantIds } } });
     await database.participantProviderMapping.deleteMany({
       where: {
         participantId: {

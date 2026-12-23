@@ -62,7 +62,7 @@ describe('decideAutoWrite with no standing override', () => {
   });
 
   it('writes the incoming value of a feed-only fact even if an override row is handed in, since no admin may hold it', () => {
-    const feedOnly: AdminOverrideFactPolicy<number> = { policy: AdminOverridePolicy.FEED_ONLY, syncKind: ProviderSyncKind.SCORES, lockScope: AdminOverrideLockScope.SPORT_EVENT, isFull: () => true, equal: (a, b) => a === b, toStored: (value) => value, fromStored: Number };
+    const feedOnly: AdminOverrideFactPolicy<number> = { policy: AdminOverridePolicy.FEED_ONLY, syncKinds: [ProviderSyncKind.SCORES], lockScope: AdminOverrideLockScope.SPORT_EVENT, isFull: () => true, equal: (a, b) => a === b, toStored: (value) => value, fromStored: Number };
     expect(decideAutoWrite(feedOnly, standing(), 24, 27)).toEqual({ decision: AutoWriteDecision.WRITE, effect: null, flag: null });
   });
 });
@@ -208,13 +208,15 @@ describe('the first sync from a new provider after a switch (#3288)', () => {
     expect(decideAutoWrite(periods, standing({ kind: AdminOverrideKind.FILL }), admins, newProviders)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, flag: AutoWriteFlag.FILL_REPLACED });
   });
 
-  it('names the facts each sync kind writes: kickoffs and a Season\'s stated schedule by the events sync, a side\'s period scores, final score and golf round by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, none by the others', () => {
-    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.SEASON_SCHEDULE_STATE]);
+  it('names the facts each sync kind writes: kickoffs and a Season\'s stated schedule by the events sync, a side\'s period scores, final score and golf round by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, a participant\'s name, nationality and status by the events, field and roster syncs, none by the box scores sync', () => {
+    const participantFacts = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS];
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.SEASON_SCHEDULE_STATE, ...participantFacts]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD])).toEqual([
-      AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS,
+      AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS, ...participantFacts,
     ]);
-    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES])).toEqual([]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.ROSTER])).toEqual(participantFacts);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.BOX_SCORES])).toEqual([]);
   });
 });
 
@@ -244,7 +246,7 @@ describe('the Season schedule state fact (#2644)', () => {
   const schedule = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE];
 
   it('is a fill-only fact of the events sync, locked by its Season, whose every stated value is full', () => {
-    expect([schedule.policy, schedule.syncKind, schedule.lockScope]).toEqual([AdminOverridePolicy.FILL, ProviderSyncKind.EVENTS, AdminOverrideLockScope.SEASON]);
+    expect([schedule.policy, schedule.syncKinds, schedule.lockScope]).toEqual([AdminOverridePolicy.FILL, [ProviderSyncKind.EVENTS], AdminOverrideLockScope.SEASON]);
     expect([schedule.isFull(SeasonScheduleState.COMPLETE), schedule.isFull(SeasonScheduleState.INCOMPLETE)]).toEqual([true, true]);
   });
 

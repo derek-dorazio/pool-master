@@ -127,8 +127,23 @@ export function seasonSlotDueAt(slot: Pick<SeasonSlotStartTiming, 'startsAt' | '
  * crowning) reads it here.
  */
 export function seasonSlotEndsBy(slot: { endsAt: Date | null; endsAtPrecision: StartPrecision | null }, timeZone: string): Date | null {
-  if (slot.endsAt === null) return null;
-  return slot.endsAtPrecision === StartPrecision.DATE ? dayOnlyDay(slot.endsAt, timeZone).ends : slot.endsAt;
+  return endsByOf(slot.endsAt, slot.endsAtPrecision, timeZone);
+}
+
+/**
+ * When a sport event is over by (#3570): its end at its instant when timed; a day-only end (a
+ * slotless feed's end date, or its latest slot's day-only end) at the end of that day in the sport
+ * league's time zone (`dayOnlyDay`); null with no end. Its correction window counts from here
+ * (`eventTakesScores`, `eventSyncKindsOf`), and the adapters read an event's `endsBy` through it.
+ */
+export function sportEventEndsBy(event: { endDate: Date | null; endDatePrecision: StartPrecision | null }, timeZone: string): Date | null {
+  return endsByOf(event.endDate, event.endDatePrecision, timeZone);
+}
+
+/** An end as a time: a day-only one at the end of its day in the zone, a timed one at its instant. */
+function endsByOf(end: Date | null, precision: StartPrecision | null, timeZone: string): Date | null {
+  if (end === null) return null;
+  return precision === StartPrecision.DATE ? dayOnlyDay(end, timeZone).ends : end;
 }
 
 /**

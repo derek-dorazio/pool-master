@@ -49,7 +49,8 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
     providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
-    endDate: new Date(Math.max(...times)),
+    // The vendor's games carry their time of day.
+    end: { at: new Date(Math.max(...times)), precision: StartPrecision.DATE_TIME },
     providerSlots: games.flatMap((game, index) => {
       const teams = teamFeedIdsOf(game, path);
       return teams === null ? [] : [{

@@ -8,7 +8,7 @@
  * Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { eventDatesFromSlots, StartPrecision } from '@poolmaster/shared/domain';
+import { eventDatesFromSlots, StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { BEFORE_EVERY_LOCK, refreshEventLockRows } from './lock-rows';
 import { adaptersOver } from './adapters-over';
 
@@ -16,10 +16,10 @@ import { adaptersOver } from './adapters-over';
  * Moves every Season slot of the event by the same amount so its earliest starts at `startsAt`,
  * then the event's dates with them. Answers the event's new start and end.
  */
-export async function moveEventStart(prisma: PrismaClient, sportEventId: string, startsAt: Date): Promise<{ startDate: Date; endDate: Date | null }> {
+export async function moveEventStart(prisma: PrismaClient, sportEventId: string, startsAt: Date): Promise<{ startDate: Date; end: StartWithPrecision | null }> {
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { eventSlot: { sportEventId } },
-    select: { id: true, startsAt: true, endsAt: true },
+    select: { id: true, startsAt: true, endsAt: true, endsAtPrecision: true },
   });
   const before = eventDatesFromSlots(slots);
   if (before === null) throw new Error(`Sport event ${sportEventId} has no dated slot to move.`);
@@ -36,9 +36,12 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   });
   await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], confirmedWindows: [], slotDates });
   const ends = new Map(slotDates.map((dates) => [dates.seasonSlotId, dates.endsAt]));
-  const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: ends.get(slot.id) ?? null })));
+  const after = eventDatesFromSlots(slots.map((slot) => {
+    const endsAt = ends.get(slot.id) ?? null;
+    return { startsAt: moved(slot.startsAt), endsAt, endsAtPrecision: endsAt === null ? null : StartPrecision.DATE_TIME };
+  }));
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
-  await adaptersOver(prisma).sportEvents.edit(sportEventId, { startDate: after.startDate, endDate: after.endDate });
+  await adaptersOver(prisma).sportEvents.edit(sportEventId, { startDate: after.startDate, end: after.end });
   // The locks move with the starts (#3078): the clock standing in for a test's, no lock has passed
   // until the dates move past it, so each follows its start as the lock-time job moves a lock ahead.
   await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');

@@ -20,11 +20,11 @@ bindApiMocks(mocks);
 
 const DOCUMENT: ProviderDocument = {
   kind: 'EVENTS',
-  shapeVersion: 3,
+  shapeVersion: 4,
   providerCode: 'POOLMASTER',
   providerLeagueCode: 'tour',
   providerSeasonId: '2026',
-  events: [{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', startDate: '2026-07-16T00:00:00.000Z', endDate: '2026-07-19T00:00:00.000Z', providerSlots: [] }],
+  events: [{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', startDate: '2026-07-16T00:00:00.000Z', end: { at: '2026-07-19T00:00:00.000Z', precision: 'DATE_TIME' }, providerSlots: [] }],
 };
 
 function fileOf(content: string) {
@@ -86,7 +86,7 @@ describe('Load a document page', () => {
 
   it('lists where the API says a refused document is wrong, and keeps the choose step open', async () => {
     mocks.loadProviderDocument.mockResolvedValue({
-      error: { error: { code: 'FST_ERR_VALIDATION', message: 'events.0.endDate: before its start', details: [{ path: ['events', 0, 'endDate'], message: 'before its start' }] } },
+      error: { error: { code: 'FST_ERR_VALIDATION', message: 'events.0.end.at: before its start', details: [{ path: ['events', 0, 'end', 'at'], message: 'before its start' }] } },
       status: 400,
     });
     renderPage();
@@ -95,7 +95,7 @@ describe('Load a document page', () => {
     await waitFor(() => expect(screen.getByTestId('root-admin-load-document-submit')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-load-document-submit'));
 
-    expect(await screen.findByTestId('root-admin-load-document-problems')).toHaveTextContent('events › 0 › endDate');
+    expect(await screen.findByTestId('root-admin-load-document-problems')).toHaveTextContent('events › 0 › end › at');
     expect(screen.queryByTestId('root-admin-load-document-loaded')).not.toBeInTheDocument();
   });
 

@@ -521,7 +521,7 @@ describe('SportLeaguePageService', () => {
   it('gives each covering event once with its contest and findings counts, asked of their owners for exactly the events the Seasons\' slots name, and the slots\' findings counts (#3409)', async () => {
     const slotOf = (id: string, sportEventId: string | null): SportLeagueSeasonCompetitionSlot => ({
       id, slotDefinitionId: `def-${id}`, key: id, slotKind: SlotKind.WEEK, weekNumber: null, name: null,
-      startsAt: null, startsAtPrecision: null, endsAt: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+      startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
       pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null, sportEventId, placedByWindow: false, placedByConfirmedGames: false, bracketSeatCount: 0,
     });
     const season: SportLeagueSeasonDetail = {

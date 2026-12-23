@@ -11,7 +11,8 @@ import type {
   ContestType,
   Sport,
   SportEventStatus,
-  TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind, ProviderCode, ProviderSyncStart
+  TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind, ProviderCode, ProviderSyncStart,
+  StartPrecision,
 } from '@poolmaster/contract';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
@@ -66,7 +67,15 @@ export interface SportEvent extends DomainEntity {
    */
   format?: CompetitionFormat;
   startDate: Date;
+  /** Its end as stored; a day-only one (`endDatePrecision` DATE) is 00:00 UTC of its day, so read it as a time through `endsBy`. */
   endDate?: Date;
+  /** How precise `endDate` is (#3570); present exactly when it is. */
+  endDatePrecision?: StartPrecision;
+  /**
+   * When it is over by (`sportEventEndsBy`, #3570): a day-only end at the end of that day in its
+   * sport league's time zone. Read with it, never stored; present exactly when `endDate` is.
+   */
+  endsBy?: Date;
   status: SportEventStatus;
   /**
    * How many rounds the event has (#2008): the count of its Round rows, read with it and never

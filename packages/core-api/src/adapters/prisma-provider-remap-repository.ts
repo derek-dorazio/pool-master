@@ -4,13 +4,13 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { LatestRemap, ProviderRemapRepository, RemapConfirmedSlotGame, RemapKickoffOverride, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, ParticipantType, ProviderSyncFindingReason, RemapProviderJobKickoffsSchema, STANDING_ADMIN_OVERRIDE_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, gameKickoffOf, gameKickoffWithPrecisionOf, onlyOne } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, ParticipantType, PositionProviderCodeMeaning, ProviderSyncFindingReason, RemapProviderJobKickoffsSchema, STANDING_ADMIN_OVERRIDE_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, gameKickoffOf, gameKickoffWithPrecisionOf, onlyOne } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { FEED_MAPPING_SELECT, toFeedMapping } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** The rows of `from` whose subject has none at `to`. */
-function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (row: T) => string): T[] {
+function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (row: T) => string | null): T[] {
   const covered = new Set(toRows.map(subjectOf));
   return fromRows.filter((row) => !covered.has(subjectOf(row)));
 }
@@ -83,7 +83,9 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     const mappingIds = [from.id, to.id];
     const sportLeagueId = from.sportLeagueId;
     const [positions, conferences, divisions, seasons, slots, seedGroups, formats, sessionTypes, teams] = await Promise.all([
-      this.prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, sportLeaguePositionId: true } }),
+      // A position a code names (the database check holds its id set); a feed's spelling of no
+      // position is its own, with nothing to carry over.
+      this.prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds }, meaning: PositionProviderCodeMeaning.NAMES_POSITION }, select: { sportLeagueProviderMappingId: true, providerCode: true, sportLeaguePositionId: true } }),
       this.prisma.sportLeagueConferenceProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, conferenceId: true } }),
       this.prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, divisionId: true } }),
       this.prisma.sportLeagueSeasonProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerSeasonId: true, sportLeagueSeasonId: true } }),

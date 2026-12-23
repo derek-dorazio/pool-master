@@ -68,7 +68,7 @@ export async function createEventOnSlots(
 ): Promise<SportEventRow> {
   const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { id: { in: [...input.seasonSlotIds] } },
-    select: { id: true, startsAt: true, endsAt: true },
+    select: { id: true, startsAt: true, endsAt: true, endsAtPrecision: true },
   });
   const dates = eventDatesFromSlots(slots);
   if (dates === null) throw new Error(`Season slots ${input.seasonSlotIds.join(', ')} have no start to date an event by.`);
@@ -79,7 +79,7 @@ export async function createEventOnSlots(
     location: input.location,
     format: input.format,
     startDate: dates.startDate,
-    endDate: dates.endDate ?? undefined,
+    ...(dates.end !== null && { end: dates.end }),
     status: input.status ?? SportEventStatus.SCHEDULED,
     sportLeagueId: input.sportLeagueId,
     sportLeagueSeasonId: input.sportLeagueSeasonId,

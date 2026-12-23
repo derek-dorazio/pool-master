@@ -33,7 +33,7 @@ import {
   teardownIntegrationTests,
   endJobAnswer, providerRowIdOf,
   integrationAdapters,
-  integrationEventDerivations } from '../helpers';
+  integrationEventDerivations, integrationJobUnitOfWork } from '../helpers';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -100,6 +100,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     ratingWindow: { windowSlotsNeeded: async () => [named] },
     slotStatuses: integrationSlotStatuses(prisma),
     seasonTeams: integrationSeasonTeams(prisma),
+    unitOfWork: integrationJobUnitOfWork(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma)),
@@ -353,7 +354,7 @@ describe('the events sync\'s rating-window events', () => {
     // The event ended an hour before the publisher's clock: inside its provider's correction window
     // by that clock. The result writer judges the window again at the write by the system clock,
     // weeks later, so the window has closed between the publisher's check and the write.
-    await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(NOW.getTime() - 60 * 60 * 1000) } });
+    await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(NOW.getTime() - 60 * 60 * 1000), endDatePrecision: StartPrecision.DATE_TIME } });
     const logger = fakeLogger();
 
     await expect(publishFinals(sportEventId, [{ game: second, scores: [88, 90] }], logger)).resolves.toMatchObject({ updatesPersisted: 0 });

@@ -5,7 +5,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, ContestType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestType, PositionProviderCodeMeaning, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { SportLeagueOverviewListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
@@ -70,7 +70,7 @@ async function event(sportLeagueId: string, { championshipYear, ...input }: { ch
   const prisma = getPrisma();
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, championshipYear);
   const created = await prisma.sportEvent.create({
-    data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...input },
+    data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...input, ...(input.endDate === undefined ? {} : { endDatePrecision: StartPrecision.DATE_TIME }) },
   });
   const slotId = await linkTestSlot(prisma, created, false);
   const slotStatus: Record<NonNullable<typeof input.status>, SeasonSlotStatus> = { DRAFT: SeasonSlotStatus.SCHEDULED, SCHEDULED: SeasonSlotStatus.SCHEDULED, COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED };
@@ -267,7 +267,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const runsNeither = await sportLeague('Runs Neither League', { synced: true, sport: Sport.BASKETBALL });
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: runsBoth.id }, select: { id: true } });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: runsBoth.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
-    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: runsBoth.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mapping.id, providerCode: 'G' } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: runsBoth.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mapping.id, providerCode: 'G' } });
     // Both get the player-pick setups; the other's is retired, so its box score sync does not run.
     for (const sportLeagueId of [runsBoth.id, runsNeither.id]) await copyContestSetups(prisma, { fromSportLeagueName: 'NBA', toSportLeagueId: sportLeagueId });
     await prisma.contestConfigTemplate.updateMany({ where: { sportLeagueId: runsNeither.id, contestType: ContestType.CLUTCH_CARD }, data: { active: false } });

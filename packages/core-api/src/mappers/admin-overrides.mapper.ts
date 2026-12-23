@@ -34,6 +34,14 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, scheduleState: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.PARTICIPANT_NAME: {
+      const { name, firstName, lastName } = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
+      return { fact, name, firstName, lastName };
+    }
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY:
+      return { fact, nationality: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.PARTICIPANT_STATUS:
+      return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -64,6 +72,7 @@ function toRemovalDto(fact: AdminOverrideFact, overrideId: string, consequence: 
   const automaticResettle = toAutomaticResettleDto(consequence.automaticResettle);
   switch (consequence.removal) {
     case AdminOverrideRemoval.CLEARS_VALUE:
+    case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
       return { action: consequence.action, removal: consequence.removal, automaticResettle };
     case AdminOverrideRemoval.SYNCS_FEED:
       return { action: consequence.action, removal: consequence.removal, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle };
@@ -152,6 +161,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
     case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, sideNumber: where.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId };
+    case AdminOverrideSubject.PARTICIPANT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, participantId: where.participantId };
   }
 }
 
@@ -162,6 +172,7 @@ export function toAdminOverrideNamedWhereDto(named: AdminOverrideNamedLocation):
     case AdminOverrideSubject.GAME_SIDE: return { subject: named.subject, sportEvent: sportEventOf(named), gameId: named.gameId, sideNumber: named.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: named.subject, sportEvent: sportEventOf(named), sportEventParticipantId: named.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: named.subject, sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName } };
+    case AdminOverrideSubject.PARTICIPANT: return { subject: named.subject, sportLeagueId: named.sportLeagueId, participant: { id: named.participantId, name: named.participantName } };
   }
 }
 

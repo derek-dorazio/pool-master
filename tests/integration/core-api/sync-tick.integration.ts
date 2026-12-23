@@ -20,9 +20,7 @@ import { adaptersOver } from '../../support/adapters-over';
 import { PrismaProviderSyncFindingRepository, resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
-import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
-import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { failedJob, systemJobRequests } from '../../support/failed-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -32,7 +30,7 @@ import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/in
 import { CheckProviderFindingsJobPayloadSchema } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectSameStatementCount } from '../query-scaling';
 import { recordStatements } from '../statement-log';
@@ -865,7 +863,7 @@ describe('the Games that may be overdue (#2013)', () => {
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
       offers: integrationOverrideOffers(getAppPrisma()),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents(), () => new Date()),
+      participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
       now: () => now,
     });
@@ -919,7 +917,7 @@ describe('the Games that may be overdue (#2013)', () => {
     const event = await linkedEventStarting(league, at(-4 * 24 * HOUR), at(-6 * HOUR));
     const seasonSlotId = await seasonSlotOf(event);
     await scoreRounds(event.id, [1, 2], MatchStatus.COMPLETED);
-    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: at(-6 * HOUR) } });
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: at(-6 * HOUR), endDatePrecision: StartPrecision.DATE_TIME } });
     const { provider, syncTick, advance } = await realTick();
     const notScored = () => getPrisma().providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, sportLeagueId: league.sportLeagueId },
@@ -1384,8 +1382,16 @@ async function scoreRounds(sportEventId: string, roundNumbers: readonly number[]
 /** A linked event of the league in `status`, ended `endedAgoMs` ago, its rounds 1 and 2 decided as given. */
 async function endedTournament(league: SyncedLeagueRef, endedAgoMs: number, status: SportEventStatus = SportEventStatus.COMPLETED) {
   const event = await linkedEventStarting(league, at(-endedAgoMs - 4 * 24 * HOUR), at(-endedAgoMs));
-  await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status, endDate: at(-endedAgoMs) } });
+  await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status, endDate: at(-endedAgoMs), endDatePrecision: StartPrecision.DATE_TIME } });
   return { ...event, seasonSlotId: await seasonSlotOf(event) };
+}
+
+/** A completed linked event of the league whose feed states only its last day (#3570): stored at 00:00 UTC of `lastDay`. */
+async function endedOnDay(league: SyncedLeagueRef, lastDay: string) {
+  const endDate = new Date(`${lastDay}T00:00:00.000Z`);
+  const event = await linkedEventStarting(league, new Date(endDate.getTime() - 4 * 24 * HOUR), endDate);
+  await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate, endDatePrecision: StartPrecision.DATE } });
+  return event;
 }
 
 describe('the completed FIELD events within their correction window (#3523)', () => {
@@ -1410,6 +1416,18 @@ describe('the completed FIELD events within their correction window (#3523)', ()
     });
     expect(events.find((event) => event.sportEventId === decided.id)?.undecidedRounds).toEqual([]);
     expect([pastWindow.id, playing.id, otherLeagues.id].filter((id) => events.some((event) => event.sportEventId === id))).toEqual([]);
+  });
+
+  it('reads a completed event with a day-only end while its window, counted from the end of its last day in the league\'s zone, is open, though its stored 00:00 UTC is past the window (#3570)', async () => {
+    const league = await syncedLeague();
+    // The window opened 48 hours before NOW: 2027-04-29T18:00Z, after the 29th's stored 00:00 UTC.
+    const endedOnThe29th = await endedOnDay(league, '2027-04-29');
+    const endedOnThe28th = await endedOnDay(league, '2027-04-28');
+
+    const events = await new PrismaSyncDueWorkReader(getAppPrisma()).findCompletedFieldEvents({ leagues: [{ ...league, endedSince: at(-STAT_CORRECTION_HOURS * HOUR) }] });
+
+    expect(events.map((event) => event.sportEventId)).toEqual([endedOnThe29th.id]);
+    expect(events.some((event) => event.sportEventId === endedOnThe28th.id)).toBe(false);
   });
 
   it('reads in the same statements however many leagues have completed events in their window', async () => {
