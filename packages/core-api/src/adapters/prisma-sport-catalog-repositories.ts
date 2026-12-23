@@ -93,7 +93,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, EventNameShape, ProviderCode, SyncKindOffer, CalculatedFactsWrite
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, EventGrouping, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, PositionProviderCodeMeaning, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, itemAt, sportEventEndsBy, StartPrecision, STANDING_ADMIN_OVERRIDE_STATUSES, AdminOverrideFact, IN_FIELD_STATUS } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -2003,7 +2003,8 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     if (sportEventSlotIds.length === 0 || setKinds.length === 0) return [];
     const groups = await this.prisma.sportEventSlotParticipantValuation.groupBy({
       by: ['sportEventSlotId', 'setKind', 'sportEventSlotTierId'],
-      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind: { in: [...setKinds] }, sportEventSlotTierId: { not: null } },
+      // A tier's golfers are its rows still in the field (#3708): a row out of it keeps its place, uncounted.
+      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, setKind: { in: [...setKinds] }, sportEventSlotTierId: { not: null }, sportEventParticipant: { status: IN_FIELD_STATUS } },
       _count: { _all: true },
     });
     return groups.flatMap((group) => (group.sportEventSlotTierId === null

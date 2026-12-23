@@ -428,6 +428,7 @@ export const SportEventParticipantDtoSchema = z.object({
   rounds: z.array(SportEventParticipantRoundDtoSchema).describe('By round number.'),
   race: SportEventParticipantRaceResultDtoSchema.nullable().describe('Present once a race result is entered for a finish-position event (a horse race); null otherwise.'),
   affiliatedWithSportLeague: z.boolean().describe(`Whether the participant is affiliated with the event's sport league; false flags an invite from elsewhere. ${ADMIN_ONLY}`),
+  inField: z.boolean().describe('Whether the row is in its event\'s field (#3708): true while ACTIVE, the same answer the pick room\'s isAvailable gives. A row out of the field keeps the tier and price it held when it left, which picks on it were bought at, but it is no golfer of its tier: tier sizes and the release check leave it out, and a hand tier move or price set on it is refused (409 FIELD_ROW_NOT_IN_FIELD).'),
   createdAt: DateTimeSchema,
   updatedAt: DateTimeSchema,
 }).describe('A participant on an event\'s field, with everything the event records about them.');

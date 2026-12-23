@@ -66,7 +66,7 @@ import {
   type SportEventRoundMatch,
   SportEventStatus,
   sportVocabulary,
-  SportEventParticipantStatus,
+  isInField,
   squaresGameChoices,
   type SquaresGameChoice,
   StartPrecision,
@@ -752,11 +752,11 @@ export class SportEventBracketService {
         blockers.push(`${nameOfRound(group.roundNumber)} has ${group.teamsToCome} ${group.seedGroupName ?? 'group'} team(s) to come, but a group's teams meet in pairs until one is left`);
       }
     }
-    const missing = field.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE && !named.has(entry.id)).length;
+    const missing = field.filter((entry) => isInField(entry) && !named.has(entry.id)).length;
     if (missing > 0) {
       blockers.push(`${missing} active ${participant.many} are not in the bracket`);
     }
-    const withdrawn = field.filter((entry) => entry.status !== SportEventParticipantStatus.ACTIVE && named.has(entry.id)).length;
+    const withdrawn = field.filter((entry) => !isInField(entry) && named.has(entry.id)).length;
     if (withdrawn > 0) {
       blockers.push(`${withdrawn} withdrawn ${participant.many} are still in the bracket`);
     }
