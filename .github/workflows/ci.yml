@@ -140,12 +140,22 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
-      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
+      # The contract output is built here, once per run, from the route schemas. Turbo's cache
+      # entry for it is the artifact: every later job restores it (.github/actions/contract-output)
+      # instead of building it again. A route whose schema cannot be exported fails this step.
+      - name: all - contract output
+        run: npm run api:refresh
+      - name: Upload the contract output's cache entry
+        uses: actions/upload-artifact@v7
+        with:
+          name: contract-output
+          path: .turbo/cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
       - run: npm run build --workspace @poolmaster/shared
       - name: all - rule enforcement checks
         run: npm run rules:check
-      - name: all - generated API freshness
-        run: npm run api:check
       - name: all - generated API spec quality
         run: npm run api:validate
       - name: all - deploy and migration script tests
@@ -190,6 +200,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - run: npm run build --workspace @poolmaster/shared
       # Type-aware ESLint over packages/, scripts/ and tests/ outgrew Node's default ~4 GB heap
@@ -262,6 +273,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run service unit tests with coverage
@@ -340,6 +352,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run Prisma migrations
@@ -401,6 +414,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       # The query gate reads Prisma's generated delegate types to find every query call.
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
 
@@ -573,6 +587,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
 
       - name: Run Prisma migrations
@@ -620,6 +635,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npm run build --workspace @poolmaster/shared
 
       - name: Run PoolMaster unit tests with coverage
@@ -701,6 +717,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       # core-api's build writes version-info.json and fails without a version (#180).
       - run: npm run build:service
@@ -761,6 +778,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npm run lint --workspace @poolmaster/mock-contest-feed-provider
       - run: npm run typecheck --workspace @poolmaster/mock-contest-feed-provider
       - run: npm run build --workspace @poolmaster/mock-contest-feed-provider
@@ -788,6 +806,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - run: npm run build --workspace @poolmaster/shared
       # The webapp's own gates live here rather than in lint-and-typecheck, so that a
@@ -888,6 +907,7 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - name: Generate this run's JWT secret and admin password
         run: |
@@ -1741,6 +1761,8 @@ jobs:
         run: |
           npm ci
           npx prisma generate --schema=packages/core-api/prisma/schema.prisma
+          # The web app imports the SDK, which is built, never committed.
+          npm run api:refresh
           WEB_RELEASE_PREFIX="releases/${{ github.sha }}"
           cd clients/poolmaster
           APP_ASSET_BASE="/${WEB_RELEASE_PREFIX}/" \
@@ -1829,6 +1851,7 @@ jobs:
           echo "Expected deployed PoolMaster frontend release $EXPECTED_RELEASE was not observed."
           exit 1
       - run: npm ci
+      - uses: ./.github/actions/contract-output
       # #470: the browser download is cached per Playwright version, and the install script
       # bounds each attempt and retries, so a stalled apt mirror costs minutes, not the job.
       - name: Resolve the Playwright version

@@ -386,7 +386,6 @@ Do not reverse that order.
 |---|---|
 | Updating Prisma but not DTOs | backend and frontend drift |
 | Updating DTOs but not route schemas | exported OpenAPI is wrong |
-| Updating backend contract but not regenerating | stale generated client |
 | Keeping local frontend response types | frontend silently diverges from backend |
 | Preserving tests for deleted wrappers or endpoints | bad architecture becomes sticky |
 | Leaving no-op UI after endpoint removal | broken user experience and stale browser tests |

@@ -3,9 +3,9 @@
  * response's shape must bump `LEADERBOARD_BOARD_FORMAT`, or boards stored before the deploy lack
  * the new field and answer 500 (`rules/service-rules.md` §4 *Response Rules*).
  *
- * This guard hashes the shape of the four leaderboard responses in the committed contract
- * (`api:check` keeps it fresh), leaving out the words (descriptions, titles, examples), and
- * compares it with the hash recorded for the current format.
+ * This guard hashes the shape of the four leaderboard responses in the built contract
+ * (the test script builds it from the routes first), leaving out the words (descriptions,
+ * titles, examples), and compares it with the hash recorded for the current format.
  *
  * WHEN IT FAILS: bump `LEADERBOARD_BOARD_FORMAT` by one and ADD a row for the new format below
  * with the hash it prints. Never edit an existing row: each row is the shape that format stored.

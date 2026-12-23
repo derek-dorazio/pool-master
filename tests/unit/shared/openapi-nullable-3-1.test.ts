@@ -13,7 +13,7 @@
  *   - `rewriteNullableToOpenApi31` (packages/shared/openapi) translates
  *     `nullable: true` into 3.1 type-array / `anyOf` nullability, and adds
  *     `null` to any `enum` array so nullable enum fields survive too.
- *   - The committed spec has no `"nullable"` keys, and the generated SDK's
+ *   - The built spec has no `"nullable"` keys, and the generated SDK's
  *     `| null` count is at least that of `api-types.ts` (openapi-typescript).
  *
  * See plans/131-hey-api-nullable-generation-fix.md.
@@ -173,7 +173,7 @@ describe('pool-master-m32 — rewriteNullableToOpenApi31', () => {
   });
 });
 
-describe('pool-master-m32 — committed generated artifacts are 3.1-clean and carry `| null`', () => {
+describe('pool-master-m32 — built generated artifacts are 3.1-clean and carry `| null`', () => {
   const openapi = readFileSync(resolve(GENERATED_DIR, 'openapi.json'), 'utf8');
   const heyApiTypes = readFileSync(resolve(GENERATED_DIR, 'hey-api/types.gen.ts'), 'utf8');
   const apiTypes = readFileSync(resolve(GENERATED_DIR, 'api-types.ts'), 'utf8');

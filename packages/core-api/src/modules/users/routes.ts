@@ -27,7 +27,7 @@ import type { PaymentHistoryService } from '../billing/payment-history-service';
 import type { AuthService } from '../auth/auth-service';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import { ME_OR_USER_ID_PATTERN } from '../../plugins/id-path-parameters';
-import { accountInPath } from './user-access';
+import { accountInPath, subjectOf } from './user-access';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface UsersModuleOptions {
@@ -236,6 +236,14 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
 
   fastify.delete('/:userId', {
     access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
+    // An account deleting itself locks its row as the delete does from the start (#3580).
+    config: {
+      deletesOwnAccount: (request) => {
+        const actor = request.authUser;
+        const { userId } = request.params as { userId: string };
+        return actor !== undefined && subjectOf(actor, userId) === actor.userId;
+      },
+    },
     schema: {
       tags: ['Users'],
       summary: 'Permanently delete an inactive user',
