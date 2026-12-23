@@ -1,0 +1,215 @@
+{
+  "provenance": "NCAA Women's Tennis, 2025: the whole season of tennis-2025-ncaa-singles-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-10-21\",\"gatheredBy\":\"load-sport-data, the 2025 NCAA Division I men's and women's singles championships as played (the 2025-26 championships' singles, held in the fall of 2025 at the USTA National Campus, Orlando): each 64-player draw, its 16 national seeds and every match's winner and sets from Wikipedia's championship pages, cross-checked against the NCAA's printed brackets, which agree on every draw position, seed, winner and set score (126 matches). The NCAA spells one name differently (Ilia Snitari; Wikipedia has Ilya) and the file takes the NCAA's. Seeds 1 to 8 carry their seed; the eight players seeded 9-16 as a group all carry seed 9; everyone else is unseeded. A match's score is sets won; the women's Round of 16 walkover (Emily Welker over Lily Jones, injured) has no score. Each quarter of the draw is a region through the quarterfinals. Match times (Eastern) are read from the printed brackets on 2026-12-23 (#3290): every match but the two finals, which print no time and state only their day (Nov. 23). Neither source gives rankings or nationalities: the rankings are an ordering (seeds 1 to 8, then the 9-16 group as Wikipedia lists them by last name, then the rest in draw order), every player's country is the schools' (US), and the odds to win are made up in ranking order.\",\"sources\":[{\"name\":\"2026 NCAA Division I Men's Tennis Championships (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_NCAA_Division_I_Men%27s_Tennis_Championships\"},{\"name\":\"2026 NCAA Division I Women's Tennis Championships (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_NCAA_Division_I_Women%27s_Tennis_Championships\"},{\"name\":\"2025 NCAA Division I Men's Tennis Championship, Singles bracket (NCAA.com)\",\"url\":\"https://www.ncaa.com/_flysystem/public-s3/files/25%20M%20Singles_1.pdf\"},{\"name\":\"2025 NCAA Division I Women's Tennis Championship, Singles bracket (NCAA.com)\",\"url\":\"https://www.ncaa.com/_flysystem/public-s3/files/25%20W%20Singles_0.pdf\"},{\"name\":\"match times (games): the NCAA printed singles brackets, all times Eastern; the finals print none, so each states only its day\",\"url\":\"https://www.ncaa.com/_flysystem/public-s3/files/25%20M%20Singles_1.pdf\"},{\"name\":\"match times (games): the NCAA printed singles brackets, all times Eastern; the finals print none, so each states only its day\",\"url\":\"https://www.ncaa.com/_flysystem/public-s3/files/25%20W%20Singles_0.pdf\"}]}",
+  "sportLeagueUrlSegment": "ncaawt",
+  "providerLeague": {
+    "code": "test-ncaawt",
+    "name": "NCAA Women's Tennis test data",
+    "quietAfterMinutes": 90,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-field.json",
+      "dueAt": "2025-11-18T16:30:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2025-11-18T16:30:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2025-11-18T18:00:00.000Z"
+    },
+    {
+      "file": "06-field.json",
+      "dueAt": "2025-11-18T18:30:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2025-11-18T18:30:00.000Z"
+    },
+    {
+      "file": "08-field.json",
+      "dueAt": "2025-11-18T19:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-11-18T19:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2025-11-18T19:30:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2025-11-18T20:00:00.000Z"
+    },
+    {
+      "file": "12-field.json",
+      "dueAt": "2025-11-18T20:30:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2025-11-18T20:30:00.000Z"
+    },
+    {
+      "file": "14-field.json",
+      "dueAt": "2025-11-18T21:00:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2025-11-18T21:00:00.000Z"
+    },
+    {
+      "file": "16-field.json",
+      "dueAt": "2025-11-18T21:30:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2025-11-18T21:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2025-11-18T22:30:00.000Z"
+    },
+    {
+      "file": "19-field.json",
+      "dueAt": "2025-11-18T23:30:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2025-11-18T23:30:00.000Z"
+    },
+    {
+      "file": "21-field.json",
+      "dueAt": "2025-11-19T00:00:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2025-11-19T00:00:00.000Z"
+    },
+    {
+      "file": "23-field.json",
+      "dueAt": "2025-11-19T00:30:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2025-11-19T00:30:00.000Z"
+    },
+    {
+      "file": "25-field.json",
+      "dueAt": "2025-11-19T01:00:00.000Z"
+    },
+    {
+      "file": "26-scores.json",
+      "dueAt": "2025-11-19T01:00:00.000Z"
+    },
+    {
+      "file": "27-field.json",
+      "dueAt": "2025-11-19T17:30:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2025-11-19T17:30:00.000Z"
+    },
+    {
+      "file": "29-field.json",
+      "dueAt": "2025-11-19T18:45:00.000Z"
+    },
+    {
+      "file": "30-scores.json",
+      "dueAt": "2025-11-19T18:45:00.000Z"
+    },
+    {
+      "file": "31-field.json",
+      "dueAt": "2025-11-19T19:00:00.000Z"
+    },
+    {
+      "file": "32-scores.json",
+      "dueAt": "2025-11-19T19:00:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2025-11-19T19:30:00.000Z"
+    },
+    {
+      "file": "34-field.json",
+      "dueAt": "2025-11-19T20:30:00.000Z"
+    },
+    {
+      "file": "35-scores.json",
+      "dueAt": "2025-11-19T20:30:00.000Z"
+    },
+    {
+      "file": "36-field.json",
+      "dueAt": "2025-11-19T21:00:00.000Z"
+    },
+    {
+      "file": "37-scores.json",
+      "dueAt": "2025-11-19T21:00:00.000Z"
+    },
+    {
+      "file": "38-field.json",
+      "dueAt": "2025-11-19T21:30:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2025-11-19T21:30:00.000Z"
+    },
+    {
+      "file": "40-field.json",
+      "dueAt": "2025-11-20T17:30:00.000Z"
+    },
+    {
+      "file": "41-scores.json",
+      "dueAt": "2025-11-20T17:30:00.000Z"
+    },
+    {
+      "file": "42-field.json",
+      "dueAt": "2025-11-20T18:30:00.000Z"
+    },
+    {
+      "file": "43-scores.json",
+      "dueAt": "2025-11-20T18:30:00.000Z"
+    },
+    {
+      "file": "44-scores.json",
+      "dueAt": "2025-11-20T19:00:00.000Z"
+    },
+    {
+      "file": "45-field.json",
+      "dueAt": "2025-11-20T19:30:00.000Z"
+    },
+    {
+      "file": "46-scores.json",
+      "dueAt": "2025-11-20T19:30:00.000Z"
+    },
+    {
+      "file": "47-field.json",
+      "dueAt": "2025-11-21T17:30:00.000Z"
+    },
+    {
+      "file": "48-scores.json",
+      "dueAt": "2025-11-21T17:30:00.000Z"
+    },
+    {
+      "file": "49-field.json",
+      "dueAt": "2025-11-22T17:30:00.000Z"
+    },
+    {
+      "file": "50-scores.json",
+      "dueAt": "2025-11-22T17:30:00.000Z"
+    },
+    {
+      "file": "51-scores.json",
+      "dueAt": "2025-11-24T00:00:00.000Z"
+    }
+  ]
+}

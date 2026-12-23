@@ -10,7 +10,7 @@ const written = headToHeadDocuments({
     field: [{ externalId: 't-1' }, { externalId: 't-2' }],
     matches: [{
       slotKey: 'FINAL',
-      games: [{ externalId: 'g-1', gameNumber: 1, startsAt: '2024-07-14T19:00:00.000Z', homeTeam: 't-1', awayTeam: 't-2', final: { homeScore: 1, awayScore: 1, periods: [{ home: 1, away: 0 }, { home: 0, away: 1 }], shootout: { home: 4, away: 2 } } }],
+      games: [{ externalId: 'g-1', gameNumber: 1, start: { at: '2024-07-14T19:00:00.000Z' }, homeTeam: 't-1', awayTeam: 't-2', final: { homeScore: 1, awayScore: 1, periods: [{ home: 1, away: 0 }, { home: 0, away: 1 }], shootout: { home: 4, away: 2 } } }],
     }],
   }],
 });

@@ -44,6 +44,7 @@ import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-rece
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
 import { MemberJoinedAtOnceJobPayloadSchema, MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
+import { JoinWelcomeJobPayloadSchema } from '../leagues/join-welcome-job';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
 import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
@@ -99,6 +100,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: MemberJoinedAtOnceJobPayloadSchema,
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: JoinWelcomeJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: CommissionerNoticeJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
@@ -189,6 +191,7 @@ export const BACKGROUND_JOB_SCOPES: {
   // An office league's joins name no sport league or event.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: () => ({}),
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: () => ({}),
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: () => ({}),
   // An office league's notices span every sport league it hears about, so the job names none.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: () => ({}),
@@ -310,6 +313,7 @@ const BACKGROUND_JOB_SUBJECTS: {
   // One office league's day of joins: no later job covers that day.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: nothing,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: null,
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: null,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: null,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: null,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: null,
