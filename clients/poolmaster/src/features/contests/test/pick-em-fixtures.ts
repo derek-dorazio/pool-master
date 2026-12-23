@@ -258,6 +258,8 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
       },
     ],
     currentWeekId: 'slot-week-2',
+    // Week 2 has started and has not settled.
+    currentWeekLive: true,
     currentWeekGames: week2BoardGamesFixture(),
     ...overrides,
   };

@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminEntryReach, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminEntryReach, ProviderSyncKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import type { RaceResult } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -44,7 +44,7 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
     closeManyByAdmin: async () => { throw new Error('A race result entry closes no overrides together'); },
   };
   const raceResultEntry = new RaceResultEntry({
-    sportEvents: { isTestEvent: async () => isTest },
+    sportEvents: { findHandEntryState: async () => ({ testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }) },
     results: {
       correctResult,
       requireRaceScoredEvent: async () => {

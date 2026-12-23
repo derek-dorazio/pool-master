@@ -12,6 +12,7 @@ import {
   type FactSource,
   type SportEvent,
   type StandingAdminOverride,
+  ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import type { FieldStanding } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -58,7 +59,7 @@ function entry({ family = ScoringFamily.STROKE_PLAY, isTest = false, standing = 
   };
   const event = { id: EVENT_ID, sport: Sport.GOLF, scoringFamily: family } as SportEvent;
   const placeEntry = new FieldRowPlaceEntry({
-    sportEvents: { findById: async (id) => (id === EVENT_ID ? event : null), isTestEvent: async (id) => (id === EVENT_ID ? isTest : null) },
+    sportEvents: { findById: async (id) => (id === EVENT_ID ? event : null), findHandEntryState: async (id: string) => (id === EVENT_ID ? { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] } : null) },
     field: { findById: async (id) => (id === ROW_ID && onField ? { id: ROW_ID, sportEventId: EVENT_ID } as Awaited<ReturnType<ConstructorParameters<typeof FieldRowPlaceEntry>[0]['field']['findById']>> : null) },
     fieldGames: { findStandingsOfRows: async (ids) => { steps.push('read standing'); return standings.filter((each) => ids.includes(each.sportEventParticipantId)); } },
     places: { writePlace },

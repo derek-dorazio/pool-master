@@ -8,7 +8,7 @@ import type { BackgroundJobRequest, ProviderSyncKind } from '@poolmaster/shared/
 import type { RepositoryClient } from '../core/repository-client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { toJsonValue } from './prisma-json-value';
-import { NOT_TEST_EVENT } from './prisma-synced-event';
+import { syncMayWrite } from './prisma-synced-event';
 
 /** A scope's two id columns: the one its kind has, and null for the other (the table's CHECK). */
 function scopeColumns(scope: ProviderDocumentScope): { syncKind: ProviderDocumentScope['syncKind']; providerSeasonId: string | null; eventReadId: string | null } {
@@ -127,7 +127,7 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
     const ofSyncing = { sportLeagueProviderMappingId: { in: mappings.map((mapping) => mapping.id) } };
     // The event the provider league names by the id.
     const named = await this.prisma.sportEventProviderMapping.findMany({
-      where: { externalId: eventReadId, ...ofSyncing, sportEvent: NOT_TEST_EVENT },
+      where: { externalId: eventReadId, ...ofSyncing, sportEvent: syncMayWrite(kind) },
       select: { sportEvent: { select: { id: true, sportLeagueId: true } } },
     });
     // The events of the Season it names by the id that have no id of their own there.
@@ -136,7 +136,7 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
       select: { sportLeagueSeasonId: true },
     });
     const ofSeasons = seasons.length === 0 ? [] : await this.prisma.sportEvent.findMany({
-      where: { ...NOT_TEST_EVENT, sportLeagueSeasonId: { in: seasons.map((season) => season.sportLeagueSeasonId) }, providerMappings: { none: ofSyncing } },
+      where: { ...syncMayWrite(kind), sportLeagueSeasonId: { in: seasons.map((season) => season.sportLeagueSeasonId) }, providerMappings: { none: ofSyncing } },
       select: { id: true, sportLeagueId: true },
     });
     return [...named.map((row) => row.sportEvent), ...ofSeasons]

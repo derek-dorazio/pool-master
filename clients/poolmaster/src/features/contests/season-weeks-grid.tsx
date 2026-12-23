@@ -64,6 +64,7 @@ export function SeasonWeeksGrid<Row extends BoardRow, Week>({
   data,
   details,
   emptyMessage,
+  hasMine,
   summaryColumns,
   testIdPrefix,
   trailing,
@@ -75,10 +76,13 @@ export function SeasonWeeksGrid<Row extends BoardRow, Week>({
   board: { contestId: string; leagueCode: string; leagueId: string; mySquadId: string | null };
   /** The week the board is on, and whether it is under way, which marks its column live. */
   currentWeek: { id: string | null; isLive: boolean };
+  /** The rows the API answered: the viewer's alone while My entries is on (#3173). */
   data: Row[];
   /** An entry's rows when opened; an entry with none has no ▼. */
   details?: (row: Row) => readonly SeasonWeeksDetail[];
   emptyMessage: string;
+  /** Whether the whole board holds one of the viewer's entries, so the My entries switch is offered. */
+  hasMine: boolean;
   /** The board's columns between Entry and the weeks, such as Season. */
   summaryColumns: ColumnDef<Row>[];
   /** The prefix of the board's test ids. */
@@ -170,7 +174,7 @@ export function SeasonWeeksGrid<Row extends BoardRow, Week>({
       data={data}
       detailRows={detailRows}
       emptyMessage={emptyMessage}
-      isMine={isMine}
+      hasMine={hasMine}
       rowTestIdPrefix={`${testIdPrefix}-row`}
       tableTestId={`${testIdPrefix}-table`}
       toolbarActions={openableIds.length > 0 ? (

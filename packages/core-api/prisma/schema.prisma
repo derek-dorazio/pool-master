@@ -4901,9 +4901,12 @@ model SportEvent {
 /// mapping it read, when that id names this one event (a tournament, a race), and in the same unit of
 /// work our own event id at every provider a sync of the league reads that names our keys (#3288);
 /// the identity action (`ProviderDefinitionMappingRepository.addMissing`) writes our own id for events
-/// made before at each such provider; a provider switch's re-map writes the new provider's id. An event
-/// with none is a test event, made by hand on a test slot, or an event a Season slate reaches, found by
-/// Season and slot (#2338): a slate's events get no our-keys row either.
+/// made before at each such provider; a provider switch's re-map writes the new provider's id. A test
+/// event a provider naming our keys loaded on its test slot has its row like any synced event (#3290).
+/// A test event's ids are written by its load alone: neither the create's our-keys rows nor the
+/// identity action writes one for it (#3290, architecture 12-23), so one made by hand holds none.
+/// An event with none is a test event made by hand on a test slot, or an event a Season slate reaches,
+/// found by Season and slot (#2338): a slate's events get no our-keys row either.
 /// Definitive for: none, a provider mapping of SportEvent.
 model SportEventProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -5372,7 +5375,9 @@ model SportEventRoundMatchGame {
 /// A game id is unique within one league's provider mapping, never assumed across leagues (#2678):
 /// two leagues synced from one provider may reuse an id, and each maps its own Game.
 /// It is what tells two games of one pair apart in a round of games (a week where a pair meets
-/// twice, #3265): a feed's bracket load writes each match's Game 1 id with the bracket.
+/// twice, #3265): a feed's bracket load writes each match's Game 1 id with the bracket. A Game's own id
+/// at each provider naming our keys is written with it and by the identity action (#3288), except on
+/// a test event, whose Games hold only the ids its load wrote (#3290): one made by hand holds none.
 /// Definitive for: none, a provider mapping of SportEventRoundMatchGame.
 model SportEventRoundMatchGameProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -7024,8 +7029,15 @@ model SportLeagueSeasonCompetitionSlot {
   seriesGames                    Int                     @map("series_games")
   /// Source: COPY (SportLeagueCompetitionSlot.pairing). Write: ONCE.
   pairing                        PrismaSlotPairing
-  /// A test slot (QA only, never in production): the sync never reads or writes it, so test and
-  /// synced events never share a slot. Several per definition, told apart by `label`.
+  /// A test slot (QA only, never in production), several per definition, told apart by `label`: its
+  /// event is a test event, and test and synced events never share a slot. Two rules hold it (#3290;
+  /// the 12-17 decision on #3260 that test events load through the normal load): a sync of a kind
+  /// reaches it, and writes its event, only from a provider that names our own keys (`Provider.namesOurKeys`),
+  /// which places an event on it by the slot's own id, and only when that provider can name the event:
+  /// the event or one of its Games holds an id there, which only its load writes. A vendor's feed never
+  /// writes one, and nothing feeds a test event made by hand, so its hand entries are plain writes. And it never
+  /// counts as real play: ratings, cups, a championship year, Upcoming starts and the findings about
+  /// real play leave it out. Both are stated once, in `prisma-synced-event.ts`.
   /// Source: MIGRATION (false) | ADMIN (create a test slot). Write: ONCE.
   isTestData                     Boolean                 @default(false) @map("is_test_data")
   /// A test slot's label, unique per Season and definition; null on a synced slot.

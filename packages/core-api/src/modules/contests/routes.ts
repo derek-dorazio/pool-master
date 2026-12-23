@@ -285,6 +285,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       description:
         'Returns a bracket contest\'s leaderboard (#721): each entry that submitted its bracket, with its points so far (a correct pick earns its round\'s value plus any upset bonus, under the contest\'s knockout round points), the most it can still reach (its points plus the round value of every pick whose team is still in), and its place. Entries level on points are ordered, once the final is played, by how close their tiebreaker was to the final\'s total points; entries still level share a place. Available once the event has started and picks are revealed. Once the contest is COMPLETED, points and places come from the standings frozen at settlement, so a later result correction does not change a settled place. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getBracketLeaderboard',
+      querystring: schemaRef('PredictionLeaderboardQuery'),
       response: {
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
@@ -307,6 +308,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       description:
         'Returns a pick\'em contest\'s season leaderboard (#717): each entry that submitted at least one week, with its season total and, for each week, its points and place. A correct pick earns 1 point straight up, or its confidence value in a confidence pool; a pick on a lost game, a tie or a cancelled game earns nothing, and a week still in draft at its first kickoff scores nothing. Entries level on a week\'s points are ordered, once the week\'s last game is played, by how close their tiebreaker was to that game\'s total points; entries still level share the place. A week under way is scored live from its played games. Once a week settles, its points and places are frozen and its first-place entries are its winners; a later result correction changes nothing. Once the contest is COMPLETED, the season totals and places come from the standings frozen at settlement. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getPickEmLeaderboard',
+      querystring: schemaRef('PredictionLeaderboardQuery'),
       response: {
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
@@ -329,6 +331,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       description:
         'Returns a survivor contest\'s leaderboard (#719): each entry that submitted at least one week, whether it is still in or the week that put it out, and its weeks survived. An entry picks one team a week, each team once a season; it survives the week when that team wins or its game is cancelled, and goes out after a loss, a tie, or a week not submitted by its first kickoff. A cancelled week counts for nothing. Entries still in come first, then by weeks survived; entries out in the same week share a place. Each week shows the entry\'s outcome and, once its game has kicked off, the team it picked. Read live from the results; once the contest is COMPLETED, the places come from the standings frozen at settlement. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getSurvivorLeaderboard',
+      querystring: schemaRef('PredictionLeaderboardQuery'),
       response: {
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),

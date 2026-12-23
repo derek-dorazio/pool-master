@@ -46,3 +46,12 @@ export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'w
 export function boardCurrentWeek<Week extends { started: boolean }>(weeks: readonly Week[]): Week | undefined {
   return [...weeks].reverse().find((week) => week.started) ?? weeks.at(0);
 }
+
+/**
+ * Whether a weekly board's current week is being played (#3246): it has started and its board has
+ * not decided it yet. Each board says when it decides a week: survivor once the week's outcome is
+ * known, pick'em once the week settles. The one rule both boards answer, so no client works it out.
+ */
+export function boardCurrentWeekLive<Week extends { started: boolean }>(currentWeek: Week | undefined, decided: (week: Week) => boolean): boolean {
+  return currentWeek !== undefined && currentWeek.started && !decided(currentWeek);
+}

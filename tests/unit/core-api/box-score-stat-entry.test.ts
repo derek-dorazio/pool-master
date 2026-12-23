@@ -76,7 +76,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
   };
   const service = new BoxScoreStatEntry({
     sportEvents: {
-      isTestEvent: async () => (missing === 'event' ? null : isTest),
+      findHandEntryState: async () => (missing === 'event' ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.BOX_SCORES] }),
       findById: async (id: string) => (missing === 'event' ? null : buildSportEvent({ id, sportLeagueId: LEAGUE_ID })),
     },
     stats: {

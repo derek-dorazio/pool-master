@@ -26,7 +26,7 @@ import { handFactSourceOf } from './test-data-source';
 const RACE_RESULT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.RACE_RESULT];
 
 export interface RaceResultEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<RaceResultService, 'correctResult' | 'requireRaceScoredEvent'>;
   /** The runner's result as it stands before the entry: its side of the session's FIELD Game. */
   fieldGames: Pick<FieldGameRepository, 'findResults' | 'findResultsOfGames'>;
@@ -55,7 +55,7 @@ export class RaceResultEntry {
    * event, whose result opens no override.
    */
   async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, entered: RaceResult, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A race result entered on a synced event needs a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.RACE_RESULT], admin, 'A race result entered on a synced event needs a note saying why.');
     // A result only goes on an event whose scoring family keeps race results: refused before anything is read for it.
     await this.deps.results.requireRaceScoredEvent(sportEventId);
     if (entered.status !== GameSideStatus.FINISHED && entered.position !== null) {

@@ -9,7 +9,7 @@
       "exceptions": {
         "packages/core-api/src/adapters/prisma-provider-remap-repository.ts": {
           "reason": "A provider switch's re-map (#2032): the reads of the team, event, player and Season mappings at the target provider (their ?? null arms) need mapping rows at a second Provider row. #2814's tests run every query, the writes and the cross-provider slot-game read; the switch to the POOLMASTER push provider in game-scores (#3349) runs part of the rest; the unit tests cover the remainder (merged floor met). Raise branches to 80 with #2517.",
-          "branches": 76
+          "branches": 78
         }
       }
     }

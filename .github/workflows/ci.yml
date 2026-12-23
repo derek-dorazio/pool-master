@@ -179,11 +179,18 @@ jobs:
   # error cannot prevent the backend integration and functional suites from reporting —
   # see the deleted plan 145 (`git log --all -- 'plans/145-*'`), phase 1, where the client is deliberately red while the service tier
   # is brought into line.
-  service-lint-typecheck:
-    name: service-lint-typecheck
+  #
+  # #3674 — lint and typecheck run as parallel jobs, not one chain: on one runner the five lint
+  # passes, then the three typechecks, took 7.7 to 13.1 min (lint alone 4.6 to 7.9, varying ~1.7x
+  # by runner) and PR 3649's hit the 15-minute limit mid-typecheck with nothing wrong.
+  # `service-lint-typecheck` below is the required check and what the gated jobs need; it passes
+  # only when every pass and the typecheck job succeeded.
+  service-lint:
+    name: service-lint (${{ matrix.pass }})
     runs-on: ubuntu-latest
-    # 15 since 2026-12-07: green runs on main took 5.7 to 9 min, and one at 10 was cancelled
-    # mid-typecheck with nothing wrong.
+    permissions:
+      contents: read
+    # One pass took at most ~3 min of the old job's lint step; setup is ~2 to 3 min.
     timeout-minutes: 15
     needs: [all-contract-gates, changes]
     # #300 — see docs/CI-AND-QUALITY-GATES.md. A documentation-only change cannot break lint or typecheck.
@@ -197,6 +204,12 @@ jobs:
     # rather than skipping it (#778). `all-contract-gates` stays a real gate.
     if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
         && needs.changes.outputs.code != 'false' }}
+    strategy:
+      # Every pass reports, so one red pass does not hide another.
+      fail-fast: false
+      matrix:
+        # The five ESLint processes of `npm run lint:service`, in its order (#1184, #3323).
+        pass: [core-api, packages, tests-unit, tests-integration, tests-rest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -207,23 +220,42 @@ jobs:
       - uses: ./.github/actions/contract-output
       - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
       - run: npm run build --workspace @poolmaster/shared
-      # Type-aware ESLint over packages/, scripts/ and tests/ outgrew Node's default ~4 GB heap
-      # on the runner (#787 slice 4: main itself was at the limit), so it gets 6 GB.
-      # typescript-eslint 8.72 pushed one program over 6 GB too (#1184), so lint:service now
-      # lints packages/ + scripts/ and tests/ in separate ESLint processes. tests/ reached 6.4 GB
-      # on 968e562 (#3323), so it is three: unit, integration and the rest (~4.3, ~3.7, ~5.3 GB),
-      # and packages/core-api (~5.5 GB) runs apart from the other packages + scripts/ (~2.6 GB).
-      - name: service - lint
-        run: npm run lint:service
+      # Type-aware ESLint outgrew Node's default ~4 GB heap on the runner (#787 slice 4), so each
+      # pass gets 6 GB. Measured per process on #3323: core-api ~5.5 GB, the other packages +
+      # scripts/ ~2.6, tests/unit ~4.3, tests/integration ~3.7, the rest of tests/ ~5.3.
+      - name: service - lint ${{ matrix.pass }}
+        run: npm run lint:service:${{ matrix.pass }}
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+
+  service-typecheck:
+    name: service-typecheck
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Its three steps took 2.4 to 4.2 min together on the old job; setup is ~2 to 3 min.
+    timeout-minutes: 15
+    needs: [all-contract-gates, changes]
+    # The same condition as service-lint, for the same reasons (#300, #350, #778).
+    if: ${{ !cancelled() && needs.all-contract-gates.result == 'success'
+        && needs.changes.outputs.code != 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - uses: ./.github/actions/contract-output
+      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
+      - run: npm run build --workspace @poolmaster/shared
       - name: service - typecheck
         run: npm run typecheck:service
       # turbo typecheck compiles packages/ only (#181), so tests/ was never
       # type-checked anywhere. Both CI fallouts on #197 were tests importing
       # modules the change had deleted.
       # tests/ outgrew Node's default ~4 GB heap too (main 0b4a54d and #3095 ran out of memory
-      # in this step on 12-10), so it gets the lint step's 6 GB.
+      # in this step on 12-10), so it gets the lint passes' 6 GB.
       - name: service - typecheck tests
         run: npm run typecheck:tests
         env:
@@ -233,6 +265,30 @@ jobs:
       # type error only surfaced as a runtime failure. #84 added ~500 lines there.
       - name: webapp - typecheck e2e specs
         run: npm run typecheck:e2e
+
+  # The required check (protect-main) and what the gated jobs need: green only when every lint
+  # pass and the typecheck job succeeded (#3674). `always()`, so it runs even when a pass failed
+  # or the run was cancelled, and fails then: a required check that is skipped counts as passing,
+  # which would let a red lint through. Where a documentation-only change skips the passes it is
+  # skipped as the single job was, and a failed all-contract-gates is its own required check.
+  service-lint-typecheck:
+    name: service-lint-typecheck
+    runs-on: ubuntu-latest
+    # It reads only its needs' results.
+    permissions: {}
+    # The ten-minute floor every job's limit keeps (docs/CI-AND-QUALITY-GATES.md); it takes seconds.
+    timeout-minutes: 10
+    needs: [all-contract-gates, changes, service-lint, service-typecheck]
+    if: ${{ always() && needs.all-contract-gates.result == 'success'
+        && needs.changes.outputs.code != 'false' }}
+    steps:
+      - name: service - every lint pass and the typecheck succeeded
+        env:
+          LINT: ${{ needs.service-lint.result }}
+          TYPECHECK: ${{ needs.service-typecheck.result }}
+        run: |
+          echo "service-lint: $LINT, service-typecheck: $TYPECHECK"
+          test "$LINT" = success && test "$TYPECHECK" = success
 
   # =========================================================================
   # Service test suites (#294)

@@ -917,6 +917,13 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
     expect(createTestSlot).not.toHaveBeenCalled();
   });
 
+  it('takes a slot of one game, which ends when it starts, to the Season as the model lets a synced slot, refusing nothing itself (#3290)', async () => {
+    const createTestSlot = jest.fn().mockResolvedValue({ outcome: 'LABEL_TAKEN' });
+    const { service } = buildService({ sportLeagues: inSeason, seasons: { createTestSlot } });
+    await expect(service.createTestSlot('sl-pga', { ...input, endsAt: input.startsAt })).rejects.toMatchObject({ code: 'TEST_SLOT_LABEL_TAKEN' });
+    expect(createTestSlot).toHaveBeenCalledWith(expect.objectContaining({ startsAt: input.startsAt, endsAt: input.startsAt }));
+  });
+
   it('refuses a label the Season already has on that definition with 409 TEST_SLOT_LABEL_TAKEN', async () => {
     const taken = buildService({ sportLeagues: inSeason, seasons: { createTestSlot: jest.fn().mockResolvedValue({ outcome: 'LABEL_TAKEN' }) } });
     await expect(taken.service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'TEST_SLOT_LABEL_TAKEN', statusCode: 409 });

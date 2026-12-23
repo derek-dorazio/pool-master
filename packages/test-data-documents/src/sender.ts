@@ -8,23 +8,32 @@
  * Runs are repeatable. The offset is chosen once, at the first load of the set's EVENTS document,
  * and read back from that loaded document on every later run; a document equal to the one last
  * loaded for its sync is not sent again; a SCORES document waits until its moment has passed.
+ *
+ * Each event lands on a test slot of its own (#3290; the 12-17 decision on #3260 that test slots
+ * stay): a committed document names its place by the slot definition's key, and the sender makes a
+ * test slot of that definition in the current Season, labelled by the event's id, and names it by
+ * that slot's id instead. A later run finds the slot by its label.
  */
 import {
   addSportLeagueSeasonProviderId,
   createProviderLeague,
   createTestDataProvider,
+  createTestSlot,
   getNewestProviderDocument,
+  getSportLeagueStructure,
   listActivity,
   listEvents,
   listProviders,
   listSportLeagues,
   listSportLeagueSeasons,
   loadProviderDocument,
+  releaseEvent,
   selectSyncProviders,
   updateSportLeague,
   writeSportLeagueProviderIdentityMappings,
   type Client,
 } from '@poolmaster/contract/sdk';
+import { SportEventStatus } from '@poolmaster/contract';
 import type { DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
 import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
@@ -46,6 +55,8 @@ export const SendOutcome = {
   NOT_TAKEN_NOW: 'NOT_TAKEN_NOW',
   /** The league's sync of the kind reads another provider, which the sender never changes. */
   OTHER_PROVIDER: 'OTHER_PROVIDER',
+  /** The event this FIELD document is for was a draft, and the run released it for contests (`release`). */
+  RELEASED: 'RELEASED',
 } as const;
 export type SendOutcome = (typeof SendOutcome)[keyof typeof SendOutcome];
 
@@ -59,6 +70,12 @@ export type SendOptions = {
   readonly firstStartAfterMs: number;
   /** How long to wait for the jobs a load queued before the next load. */
   readonly jobsTimeoutMs?: number;
+  /**
+   * Release each event for contests once its field is in, as a root admin does on its Release
+   * button: an event already released is left alone. Its tiers and prices are the field sync's.
+   * Off unless asked: a site's root admin may want to release by hand.
+   */
+  readonly release?: boolean;
 };
 
 type Kinds = ReadonlySet<DocumentKind>;
@@ -89,6 +106,9 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     await must(updateSportLeague({ client, path: { sportLeagueId: league.id }, body: { isActive: true } }), `Switch ${league.name} on`);
   }
   const offset = await offsetOf(client, league.id, events, options);
+  const movedEvents = events === undefined || others.has('EVENTS') ? null : shiftedDocument(events, offset);
+  if (movedEvents !== null && movedEvents.kind !== 'EVENTS') throw new Error('A moved EVENTS document is still one');
+  const testSlots = movedEvents === null ? null : await testSlotsOf(client, league, movedEvents);
 
   const movedDueAt = (dueAt: string | null) => (dueAt === null ? null : Date.parse(dueAt) + offset.weeks * WEEK_MS);
   const isDue = (dueAt: string | null) => { const at = movedDueAt(dueAt); return at === null || at <= options.now().getTime(); };
@@ -117,12 +137,14 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
       rows.push({ file, kind, outcome: SendOutcome.SUPERSEDED, detail: `${later.file} is due too and states all of it` });
       continue;
     }
-    const document = forSeason(shiftedDocument(committed, offset), seasonId);
+    const document = forLeague(shiftedDocument(committed, offset), seasonId, testSlots);
     const event = await eventOf(client, league.id, document);
     // An event's document whose event is not made yet has nothing loaded before it.
     const newest = 'eventReadId' in document && event === undefined ? null : await newestLoaded(client, league.id, kind, event?.id);
     if (newest !== null && sameDocument(newest, document)) {
       rows.push({ file, kind, outcome: SendOutcome.UNCHANGED, detail: 'equal to the document last loaded for its sync' });
+      // A run that loaded the field without releasing leaves its event to a later run that releases.
+      if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, league.id, file, document));
       continue;
     }
     // Activity is read by the clock the jobs run on, whatever moment the run's due checks take as now.
@@ -138,8 +160,19 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     const loaded = await must(Promise.resolve(answer), `Load ${file}`);
     await awaitJobsIdle(client, league.id, since, options.jobsTimeoutMs ?? 300_000);
     rows.push({ file, kind, outcome: SendOutcome.LOADED, detail: `${String(loaded.syncsQueued)} syncs queued` });
+    if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, league.id, file, document));
   }
   return rows;
+}
+
+/** Releases the event a FIELD document is read for while it is a draft; answers the row for it, or none. */
+async function released(client: Client, sportLeagueId: string, file: string, document: DocumentOf<'FIELD'>): Promise<SendRow[]> {
+  const { eventReadId } = document;
+  const event = await eventOf(client, sportLeagueId, document);
+  if (event === undefined) throw new Error(`${file}: no event of the league is read by "${eventReadId}"`);
+  if (event.status !== SportEventStatus.DRAFT) return [];
+  const { consequence } = await must(releaseEvent({ client, path: { eventId: event.id } }), `Release the event read as "${eventReadId}"`);
+  return [{ file, kind: 'FIELD', outcome: SendOutcome.RELEASED, detail: `The event read as "${eventReadId}" was released: it becomes ${consequence.eventBecomes}` }];
 }
 
 /** Seats each event the set states seats for; its event must exist, made by the EVENTS document. */
@@ -190,9 +223,82 @@ async function currentSeasonProviderId(client: Client, league: League, providerL
   return providerSeasonId;
 }
 
-/** The document for the league's current Season: a Season-wide document names it by its id at the provider league. */
-function forSeason(document: TestDataDocument, providerSeasonId: string | null): TestDataDocument {
-  return providerSeasonId !== null && 'providerSeasonId' in document ? { ...document, providerSeasonId } : document;
+/** Each event's test slot, by the event's id and then by the slot definition key its document names its place by. */
+type TestSlots = ReadonlyMap<string, ReadonlyMap<string, string>>;
+
+/**
+ * The test slot each event of the set is placed on, in the league's current Season: found by its
+ * label, the event's id, on the league's slot definition its place names, or made through the root admin's route
+ * with the dates the moved document gives it.
+ */
+async function testSlotsOf(client: Client, league: League, events: DocumentOf<'EVENTS'>): Promise<TestSlots> {
+  const [{ seasons }, structure] = await Promise.all([
+    must(listSportLeagueSeasons({ client, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`),
+    must(getSportLeagueStructure({ client, path: { sportLeagueId: league.id } }), `Read ${league.name}'s slot definitions`),
+  ]);
+  const slots = seasons.find((each) => each.id === league.currentSeasonId)?.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)) ?? [];
+  // The league's slot definitions, whether or not its Season holds a synced slot of each yet: a
+  // tournament league's Season slots come from its feed, so a fresh site has none (#3290).
+  const definitions = structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots));
+  const bySlot = new Map<string, Map<string, string>>();
+  for (const event of events.events) {
+    const ofEvent = new Map<string, string>();
+    for (const play of event.providerSlots) {
+      if (play.place?.matchType !== 'PROVIDER_CODE') throw new Error(`${event.externalId}: a test data event names its place by its slot definition's key`);
+      const { code } = play.place;
+      const definition = definitions.find((slot) => slot.key === code);
+      if (definition === undefined) throw new Error(`${event.externalId}: ${league.name} has no slot definition "${code}"`);
+      const found = slots.find((slot) => slot.isTestData && slot.slotDefinitionId === definition.id && slot.label === event.externalId);
+      const made = found ?? (await must(createTestSlot({ client, path: { sportLeagueId: league.id }, body: { slotDefinitionId: definition.id, label: event.externalId, startsAt: play.startsAt, endsAt: play.endsAt } }), `Make ${event.externalId}'s test slot`)).slot;
+      ofEvent.set(code, made.id);
+    }
+    bySlot.set(event.externalId, ofEvent);
+  }
+  return bySlot;
+}
+
+/**
+ * The document for the league's current Season and its test slots: a Season-wide document names
+ * the Season by its id at the provider league, and each event's place by its test slot's id.
+ */
+function forLeague(document: TestDataDocument, providerSeasonId: string | null, testSlots: TestSlots | null): TestDataDocument {
+  const onTestSlots = <Event extends { externalId: string; providerSlots: DocumentOf<'EVENTS'>['events'][number]['providerSlots'] }>(event: Event): Event => {
+    if (testSlots === null) return event;
+    const ofEvent = testSlots.get(event.externalId);
+    if (ofEvent === undefined) throw new Error(`${event.externalId} is not an event of the set's EVENTS document`);
+    return {
+      ...event,
+      providerSlots: event.providerSlots.map((play) => {
+        if (play.place?.matchType !== 'PROVIDER_CODE') return play;
+        const seasonSlotId = ofEvent.get(play.place.code);
+        if (seasonSlotId === undefined) throw new Error(`${event.externalId} names a place its EVENTS document does not: "${play.place.code}"`);
+        return { ...play, place: { ...play.place, code: seasonSlotId } };
+      }),
+    };
+  };
+  switch (document.kind) {
+    case 'EVENTS':
+      return { ...document, ...(providerSeasonId !== null && { providerSeasonId }), events: document.events.map(onTestSlots) };
+    case 'FIELD':
+      return { ...document, event: onTestSlots(document.event) };
+    case 'ROSTER':
+    case 'SCORES':
+    case 'BOX_SCORES':
+      return providerSeasonId !== null && 'providerSeasonId' in document ? { ...document, providerSeasonId } : document;
+  }
+}
+
+/**
+ * The move the set's first load chose, read back from the EVENTS document loaded for its league:
+ * what turns one of the set's own instants into the instant it was loaded at. A set never loaded
+ * has none.
+ */
+export async function loadedOffsetOf(client: Client, set: DocumentSet): Promise<WeekOffset> {
+  const league = await sportLeagueAt(client, set.manifest.sportLeagueUrlSegment);
+  const events = set.documents.find(({ document }) => document.kind === 'EVENTS')?.document as DocumentOf<'EVENTS'> | undefined;
+  const offset = await offsetReadBack(client, league.id, firstEventOf(events));
+  if (offset === null) throw new Error(`${league.name} has not loaded the set's EVENTS document yet`);
+  return offset;
 }
 
 /**
@@ -200,13 +306,25 @@ function forSeason(document: TestDataDocument, providerSeasonId: string | null):
  * the whole weeks that start its first event `firstStartAfterMs` from now.
  */
 async function offsetOf(client: Client, sportLeagueId: string, events: DocumentOf<'EVENTS'> | undefined, options: SendOptions): Promise<WeekOffset> {
+  const first = firstEventOf(events);
+  return await offsetReadBack(client, sportLeagueId, first) ?? weeksFrom(new Date(first.startDate), new Date(options.now().getTime() + options.firstStartAfterMs));
+}
+
+type SetEvent = DocumentOf<'EVENTS'>['events'][number];
+
+/** The set's first event by start, from its EVENTS document. */
+function firstEventOf(events: DocumentOf<'EVENTS'> | undefined): SetEvent {
   if (events === undefined) throw new Error('A document set starts with its EVENTS document');
   const [first] = [...events.events].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
   if (first === undefined) throw new Error('The set\'s EVENTS document has no event');
+  return first;
+}
+
+/** The move between the set's first event and the same event in the league's newest EVENTS load; none while it is not loaded. */
+async function offsetReadBack(client: Client, sportLeagueId: string, first: SetEvent): Promise<WeekOffset | null> {
   const loaded = await newestLoaded(client, sportLeagueId, 'EVENTS', undefined);
   const same = loaded?.kind === 'EVENTS' ? loaded.events.find((each) => each.externalId === first.externalId) : undefined;
-  if (same !== undefined) return offsetBetween(first.startDate, same.startDate);
-  return weeksFrom(new Date(first.startDate), new Date(options.now().getTime() + options.firstStartAfterMs));
+  return same === undefined ? null : offsetBetween(first.startDate, same.startDate);
 }
 
 /** The event a FIELD, SCORES or BOX_SCORES document is read for, found by the test data provider's id for it. */

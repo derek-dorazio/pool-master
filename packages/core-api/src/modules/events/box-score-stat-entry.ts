@@ -46,7 +46,7 @@ function lineOf(rows: ReadonlyArray<{ stat: SportStat; value: number }>): Player
 }
 
 export interface BoxScoreStatEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'isTestEvent' | 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findById'>;
   stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findGameStats' | 'findLeagueParticipantIds'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -80,7 +80,7 @@ export class BoxScoreStatEntry {
     if (new Set(stats.map((each) => each.stat)).size !== stats.length) {
       throw new SportEventError('The stats name one stat twice; name each stat once.', 'BAD_REQUEST', 400);
     }
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'Stats entered on a real event need a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_PLAYER_STAT], admin, 'Stats entered on a real event need a note saying why.');
     const game = await this.requireGame(place);
     if (source.kind === 'TEST_DATA') return { entry: null, stats: lineOf(await this.write(game, participantId, stats, source)) };
 

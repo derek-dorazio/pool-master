@@ -1319,24 +1319,57 @@ describe('ContestLeaderboardPage', () => {
     expect(screen.queryByTestId('contest-menu-entries')).not.toBeInTheDocument();
   });
 
-  it('finds an entry by its entry name or its team\'s name, and says so when nothing matches', async () => {
-    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
+  /**
+   * The API's answers (#3173): the whole board, and for a read narrowed by `mine` or `search` the
+   * entries `answerOf` names, as the API answers them. The page renders what comes back: these
+   * canned answers stand in for the API's narrowing, which its own tests prove.
+   */
+  function primeNarrowedAnswers(board: { entries: Array<{ entryId: string }> }, answerOf: (query: { mine?: string; search?: string }) => string[]) {
+    getContestLeaderboardMock.mockImplementation((options: unknown) => {
+      const query = narrowingOf(options);
+      if (query.mine === undefined && query.search === undefined) return Promise.resolve({ data: board });
+      const shown = answerOf(query);
+      return Promise.resolve({ data: { ...board, entries: board.entries.filter((entry) => shown.includes(entry.entryId)) } });
+    });
+  }
+
+  /** A leaderboard read's `mine` and `search`, as the request's query string carries them. */
+  function narrowingOf(options: unknown): { mine?: string; search?: string } {
+    const query: unknown = typeof options === 'object' && options !== null && 'query' in options ? options.query : null;
+    const fields = new Map<string, unknown>(typeof query === 'object' && query !== null ? Object.entries(query) : []);
+    const text = (key: string) => {
+      const value = fields.get(key);
+      return typeof value === 'string' ? value : undefined;
+    };
+    return { mine: text('mine'), search: text('search') };
+  }
+
+  /** The `mine` and `search` of every leaderboard read the page sent that was narrowed by either. */
+  const narrowedReads = () => getContestLeaderboardMock.mock.calls
+    .map(([options]) => narrowingOf(options))
+    .filter((query) => query.mine !== undefined || query.search !== undefined);
+
+  it('asks the API for the entries a search finds and shows the rows it answers as sent, saying so when it answers none', async () => {
+    const board = leaderboardWithTwoEntries();
+    primeMocks({ leaderboard: board });
+    primeNarrowedAnswers(board, ({ search }) => ({ eagle: ['entry-2'], 'shown anyway': ['entry-1'] })[search ?? ''] ?? []);
 
     renderLeaderboard();
 
     const search = await screen.findByRole('searchbox', { name: 'Find an entry' });
-    // "Chalk Talk" belongs to Eagle Eyes, a name the row no longer shows: search still knows it.
     fireEvent.change(search, { target: { value: 'eagle' } });
 
+    await waitFor(() => expect(screen.queryByTestId('contest-leaderboard-entry-entry-1')).not.toBeInTheDocument());
     expect(screen.getByTestId('contest-leaderboard-entry-entry-2')).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-leaderboard-entry-entry-1')).not.toBeInTheDocument();
+    expect(narrowedReads()).toContainEqual({ mine: undefined, search: 'eagle' });
 
-    fireEvent.change(search, { target: { value: 'chalk' } });
-    expect(screen.getByTestId('contest-leaderboard-entry-entry-2')).toBeInTheDocument();
+    // The page keeps what the API answers, though no name on the row holds the text.
+    fireEvent.change(search, { target: { value: 'shown anyway' } });
+    expect(await screen.findByTestId('contest-leaderboard-entry-entry-1')).toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: 'Nobody' } });
 
-    expect(screen.getByTestId('contest-leaderboard-no-match')).toBeInTheDocument();
+    expect(await screen.findByTestId('contest-leaderboard-no-match')).toBeInTheDocument();
   });
 
   it('shows every entry in the server\'s order, with no pages', async () => {
@@ -1361,44 +1394,55 @@ describe('ContestLeaderboardPage', () => {
     };
   }
 
-  it('narrows the board to the viewer\'s entries with My entries on, each at its real place, and writes ?mine=1', async () => {
-    primeMocks({ leaderboard: boardWithMyEntriesAt([3, 17, 28]), mySquadId: 'squad-mine' });
+  it('asks the API for the viewer\'s entries with My entries on and shows them as answered, each at its real place, and writes ?mine=1', async () => {
+    const board = boardWithMyEntriesAt([3, 17, 28]);
+    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeNarrowedAnswers(board, () => ['entry-3', 'entry-17', 'entry-28']);
 
     renderLeaderboard();
     // The switch needs the viewer's team, which the league context read brings after the contest.
     fireEvent.click(await screen.findByTestId('contest-leaderboard-my-entries'));
 
     expect(screen.getByTestId('contest-leaderboard-my-entries')).toBeChecked();
+    await waitFor(() => expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/)).toHaveLength(3));
     expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/).map((row) => row.getAttribute('data-testid')))
       .toEqual(['contest-leaderboard-entry-entry-3', 'contest-leaderboard-entry-entry-17', 'contest-leaderboard-entry-entry-28']);
     expect(screen.getByTestId('contest-leaderboard-position-entry-28')).toHaveTextContent('28');
+    expect(narrowedReads()).toContainEqual({ mine: 'true', search: undefined });
+    expect(screen.getByTestId('address')).toHaveTextContent('?mine=1');
   });
 
-  it('keeps My entries on across a reload, from ?mine=1 in the address', async () => {
-    primeMocks({ leaderboard: boardWithMyEntriesAt([3, 17, 28]), mySquadId: 'squad-mine' });
+  it('keeps My entries on across a reload, asking the API for the viewer\'s entries from ?mine=1 in the address', async () => {
+    const board = boardWithMyEntriesAt([3, 17, 28]);
+    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeNarrowedAnswers(board, () => ['entry-3', 'entry-17', 'entry-28']);
 
     renderLeaderboard('?mine=1');
 
     expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
-    expect(screen.getByTestId('contest-leaderboard-entry-entry-28')).toBeInTheDocument();
+    expect(await screen.findByTestId('contest-leaderboard-entry-entry-28')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-leaderboard-entry-entry-1')).not.toBeInTheDocument();
+    expect(narrowedReads()[0]).toEqual({ mine: 'true', search: undefined });
   });
 
-  it('searches within the viewer\'s entries while My entries is on, and shows the whole board, theirs marked, once it is off', async () => {
-    primeMocks({ leaderboard: boardWithMyEntriesAt([3, 17, 28]), mySquadId: 'squad-mine' });
+  it('asks for both while My entries is on and a search is typed, and shows the whole board, theirs marked, once both are off', async () => {
+    const board = boardWithMyEntriesAt([3, 17, 28]);
+    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeNarrowedAnswers(board, ({ search }) => (search ? ['entry-17'] : ['entry-3', 'entry-17', 'entry-28']));
 
     renderLeaderboard('?mine=1');
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Find an entry' }), { target: { value: 'Entry 17' } });
 
-    expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/)).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/)).toHaveLength(1));
     expect(screen.getByTestId('contest-leaderboard-entry-entry-17')).toBeInTheDocument();
+    expect(narrowedReads()).toContainEqual({ mine: 'true', search: 'Entry 17' });
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find an entry' }), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('contest-leaderboard-my-entries'));
 
+    await waitFor(() => expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/)).toHaveLength(30));
     expect(screen.getByTestId('contest-leaderboard-entry-entry-1')).toBeInTheDocument();
     expect(screen.getByTestId('contest-leaderboard-entry-entry-3')).toHaveTextContent('Yours');
-    expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/)).toHaveLength(30);
   });
 
   it('offers no My entries switch when the viewer has no entry on the leaderboard, and shows the whole board even with ?mine=1', async () => {
@@ -1438,13 +1482,15 @@ describe('ContestLeaderboardPage', () => {
 
   it('ignores a linked entry the board doesn\'t show, another team\'s under My entries or an unknown id, opening the first entry', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
-    primeMocks({ leaderboard: boardWithMyEntriesAt([3, 17, 28]), mySquadId: 'squad-mine' });
+    const board = boardWithMyEntriesAt([3, 17, 28]);
+    primeMocks({ leaderboard: board, mySquadId: 'squad-mine' });
+    primeNarrowedAnswers(board, () => ['entry-3', 'entry-17', 'entry-28']);
 
     renderLeaderboard('?mine=1&entry=entry-2');
 
     expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
+    expect(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-3')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByTestId('contest-leaderboard-entry-entry-2')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-leaderboard-entry-toggle-entry-3')).toHaveAttribute('aria-expanded', 'true');
     expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
   });

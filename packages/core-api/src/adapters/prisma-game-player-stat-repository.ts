@@ -9,7 +9,7 @@ import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStat
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { ContestStatus, MatchStatus, type SportStat, ParticipantType, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, type EnterableFactsWrite, type ProviderCode } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
-import { NOT_TEST_EVENT } from './prisma-synced-event';
+import { syncMayWrite } from './prisma-synced-event';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 import { statedStatsOf } from './prisma-stated-stats';
@@ -78,7 +78,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         status: MatchStatus.COMPLETED,
         finalBoxScoreAt: null,
         movedToGameId: null,
-        eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] }, sportEvent: NOT_TEST_EVENT },
+        eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] }, sportEvent: syncMayWrite(ProviderSyncKind.BOX_SCORES) },
       },
       select: {
         id: true,
