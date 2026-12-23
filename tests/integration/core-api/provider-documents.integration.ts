@@ -632,7 +632,7 @@ describe('PrismaProviderDocumentRepository', () => {
     await expect(repository().findSeasonTargets(providerLeague.id, ProviderSyncKind.SCORES, '2027')).resolves.toEqual([]);
   });
 
-  it('findEventTargets answers the event the provider league names by the id, and for a Season\'s id that Season\'s events with no id of their own there, never a test event', async () => {
+  it('findEventTargets answers the event the provider league names by the id, and for a Season\'s id that Season\'s events with no id of their own there, a test event among them, since the provider league names our keys (#3290)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
@@ -645,7 +645,8 @@ describe('PrismaProviderDocumentRepository', () => {
     const target = (sportEventId: string) => ({ sportLeagueId: league.sportLeagueId, sportEventId });
 
     await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-1')).resolves.toEqual([target(own.id)]);
-    await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID)).resolves.toEqual([target(bySeason.id)]);
+    // A test event takes the documents of a provider naming our keys (`syncMayWrite`), whose leagues these are.
+    expect(new Set(await repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID))).toEqual(new Set([target(bySeason.id), target(testEvent.id)]));
     await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-2')).resolves.toEqual([]);
   });
 
