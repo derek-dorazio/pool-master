@@ -58,7 +58,6 @@ import { type ProviderCode,
   winningSide,
   ProviderGameState,
   ProviderSyncFindingKind,
-  seriesWinsNeeded,
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
   matchIsNeutralSite,
@@ -73,6 +72,7 @@ import { type ProviderCode,
   type GamePeriodScore,
   soleItem,
   SyncWriteSubject } from '@poolmaster/shared/domain';
+import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
@@ -687,25 +687,12 @@ function slotOfMatch(match: SportEventRoundMatch, storedGames: readonly Provider
   return game.game.sportEventSlotId;
 }
 
-/** A best-of series this batch scored: each side's Games won, and its winner once decided. */
-interface SeriesStanding {
+/** A best-of series this batch scored, counted by the one series count (`seriesStandingOf`). */
+interface SeriesStanding extends SeriesCount {
   match: SportEventRoundMatch;
   externalId: string;
-  /** Games won, by side number. */
-  wins: ReadonlyMap<number, number>;
-  /** The side that has won more than half of the series' games, or null while it is still on. */
-  winnerSideNumber: number | null;
-  /** Whether any of its games has started. */
-  started: boolean;
   /** The series' Games this batch placed a game at. */
   gameIds: readonly string[];
-}
-
-/** A Game's status and winner, as stored or as this sync writes it. */
-interface GameState {
-  id: string;
-  status: MatchStatus;
-  winnerSideNumber: number | null;
 }
 
 /**
@@ -723,35 +710,27 @@ function seriesStandings(
   scored: readonly ScoredGameWrite[],
 ): SeriesStanding[] {
   const seriesMatches = new Map(placed.filter(({ match }) => match.slot.seriesGames > 1).map(({ match }) => [match.id, match]));
-  const scoreOf = new Map(scored.map(({ write, winnerSideNumber }): [string, GameState] => [write.id, { id: write.id, status: write.status, winnerSideNumber }]));
-  const gamesOf = new Map<string, GameState[]>();
-  const add = (matchId: string, game: GameState) => {
-    gamesOf.set(matchId, [...(gamesOf.get(matchId) ?? []).filter((each) => each.id !== game.id), scoreOf.get(game.id) ?? game]);
-  };
+  const scoreOf = new Map(scored.map(({ write, winnerSideNumber }): [string, SeriesGameState] => [write.id, { id: write.id, status: write.status, winnerSideNumber }]));
+  // Each series Game by id, with its match: a Game this sync scores reads as this sync writes it.
+  const gamesById = new Map<string, { matchId: string; game: SeriesGameState }>();
+  const add = (matchId: string, game: SeriesGameState) => gamesById.set(game.id, { matchId, game: scoreOf.get(game.id) ?? game });
   for (const { game } of storedGames) {
     if (seriesMatches.has(game.sportEventRoundMatchId)) add(game.sportEventRoundMatchId, { id: game.id, status: game.status, winnerSideNumber: gameWinnerSideNumber(game) });
   }
   for (const each of placed) if (seriesMatches.has(each.match.id) && each.stored === null) add(each.match.id, { id: each.gameId, status: MatchStatus.SCHEDULED, winnerSideNumber: null });
   return [...seriesMatches.values()].flatMap((match) => {
-    const length = match.slot.seriesGames;
-    const seriesGames = gamesOf.get(match.id) ?? [];
-    const winners = seriesGames.flatMap((game) => (game.status === MatchStatus.COMPLETED && game.winnerSideNumber !== null ? [game.winnerSideNumber] : []));
     const placedHere = placed.filter((each) => each.match.id === match.id);
     const externalId = [...placedHere.map((each) => each.feed), ...(overLength.get(match.id) ?? [])]
       .map((feed) => feed.providerGameId).join(',');
-    const wins = new Map(match.sides.map(({ sideNumber }) => [sideNumber, winners.filter((winner) => winner === sideNumber).length]));
-    const needed = seriesWinsNeeded(length);
-    // A game counted after the series was won (5-0 in a best of seven) is as wrong as one too many.
-    if (overLength.has(match.id) || winners.length > length || Math.max(...wins.values()) > needed) {
+    const count = seriesStandingOf(match, [...gamesById.values()].flatMap((each) => (each.matchId === match.id ? [each.game] : [])));
+    if (overLength.has(match.id) || count === null) {
       deps.logger?.warn(
-        { action: 'liveScore.series.tooManyGames', data: { sportEventId, ...matchPlaceOf(match), providerGameIds: externalId, length } },
+        { action: 'liveScore.series.tooManyGames', data: { sportEventId, ...matchPlaceOf(match), providerGameIds: externalId, length: match.slot.seriesGames } },
         'Skipped a series whose feed has more decided games than the series can have',
       );
       return [];
     }
-    const winnerSideNumber = [...wins].find(([, won]) => won >= needed)?.[0] ?? null;
-    const started = seriesGames.some((game) => game.status === MatchStatus.IN_PROGRESS || game.status === MatchStatus.COMPLETED);
-    return [{ match, externalId, wins, winnerSideNumber, started, gameIds: placedHere.map((each) => each.gameId) }];
+    return [{ match, externalId, ...count, gameIds: placedHere.map((each) => each.gameId) }];
   });
 }
 
