@@ -159,12 +159,11 @@ export interface AdminLockRow {
   computed: LockTime | null;
 }
 
-/** Why a row's lock cannot be set by hand to a given time, or (the first two) at all now: each the API error code its refusal sends. */
-export const LOCK_SET_REFUSALS = ['LOCK_NOT_TAKEN', 'LOCK_PASSED', 'LOCK_NOT_AHEAD', 'LOCK_AFTER_START'] as const;
-export type LockSetRefusal = (typeof LOCK_SET_REFUSALS)[number];
-/** Why a row's lock cannot be set by hand now. */
-export const LOCK_ADJUST_REFUSALS = ['LOCK_NOT_TAKEN', 'LOCK_PASSED'] as const satisfies readonly LockSetRefusal[];
+/** Why a row's lock cannot be set by hand now: each the API error code its refusal sends. */
+export const LOCK_ADJUST_REFUSALS = ['LOCK_NOT_TAKEN', 'LOCK_PASSED'] as const;
 export type LockAdjustRefusal = (typeof LOCK_ADJUST_REFUSALS)[number];
+/** Why a row's lock cannot be set by hand to a given time: it cannot be set now, or the time is not ahead or is after its start's lock. */
+export type LockSetRefusal = LockAdjustRefusal | 'LOCK_NOT_AHEAD' | 'LOCK_AFTER_START';
 /** Why a row's hand-set lock cannot be cleared now. */
 export const LOCK_CLEAR_REFUSALS = ['LOCK_NOT_TAKEN', 'LOCK_PASSED', 'LOCK_NOT_SET_BY_ADMIN', 'LOCK_NOT_COMPUTED'] as const;
 export type LockClearRefusal = (typeof LOCK_CLEAR_REFUSALS)[number];
