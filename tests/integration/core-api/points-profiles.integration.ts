@@ -7,10 +7,11 @@ import { ChampionshipCounting, PointsProfileKind } from '@poolmaster/shared/doma
 import {
   PrismaChampionshipProfileRepository,
   PrismaLeagueChampionshipYearRepository,
-  PrismaLeagueCupSettingsTransaction,
+  PrismaLeagueRepository,
   PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { rowLocksOver } from '../../support/lock-code';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
 
 beforeAll(() => setupIntegrationTests());
@@ -94,24 +95,17 @@ describe('points profiles (#2035)', () => {
     })]);
   });
 
-  it('makes a league\'s own custom points with the league row naming it, and leaves no profile behind when the league write fails', async () => {
+  it('makes a league\'s own custom points with the league row naming it', async () => {
     const league = await seedLeague();
-    const settings = new PrismaLeagueCupSettingsTransaction(getAppPrisma());
+    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const pointsProfiles = new PrismaPointsProfileRepository(getAppPrisma());
 
-    const cupSettings = {
+    const saved = await asWriteRoute(async () => leagues.replaceCupSettings(league.id, {
       cupName: league.cupName,
-      platformPointsProfileId: league.platformPointsProfileId,
+      platformPointsProfileId: (await pointsProfiles.findOrCreateForLeague(league.id, placesOf([8, 4]))).id,
       platformChampionshipProfileId: league.platformChampionshipProfileId,
       hallOfLameVisible: league.hallOfLameVisible,
-    };
-    const saved = await settings.run(async (repos) => repos.leagues.replaceCupSettings(league.id, {
-      ...cupSettings,
-      platformPointsProfileId: (await repos.pointsProfiles.findOrCreateForLeague(league.id, placesOf([8, 4]))).id,
     }));
-    await expect(settings.run(async (repos) => {
-      await repos.pointsProfiles.findOrCreateForLeague(league.id, placesOf([6, 2]));
-      return repos.leagues.replaceCupSettings(randomUUID(), { ...cupSettings, platformPointsProfileId: STANDARD_PROFILE.id });
-    })).rejects.toThrow();
 
     const own = await getPrisma().platformPointsProfile.findMany({ where: { ownerLeagueId: league.id }, select: { id: true } });
     expect(own).toEqual([{ id: saved.platformPointsProfileId }]);

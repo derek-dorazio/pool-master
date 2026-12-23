@@ -31,6 +31,7 @@ export type SharedEnums = {
   SlotKind: Enums.SlotKind;
   SeriesFormat: Enums.SeriesFormat;
   EventGrouping: Enums.EventGrouping;
+  EventNameSetBy: Enums.EventNameSetBy;
   CompetitionFieldSource: Enums.CompetitionFieldSource;
   ProviderEventIdKind: Enums.ProviderEventIdKind;
   SlotPairing: Enums.SlotPairing;
@@ -98,6 +99,7 @@ export type SharedEnums = {
   AdminOverrideStatus: Enums.AdminOverrideStatus;
   AdminOverrideCloseReason: Enums.AdminOverrideCloseReason;
   AdminOverrideRemoval: Enums.AdminOverrideRemoval;
+  FactCalculation: Enums.FactCalculation;
   AdminEntryReach: Enums.AdminEntryReach;
   StartWatchState: Enums.StartWatchState;
   StartWatchHorizon: Enums.StartWatchHorizon;

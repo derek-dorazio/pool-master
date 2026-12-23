@@ -1,4 +1,5 @@
 export type {
+  EmailChangeUndoTokenIssue,
   EmailChangeUndoTokenRepository,
   LiveEmailChangeUndoLink,
   PasswordResetTokenIssue,
@@ -73,11 +74,6 @@ export type {
   ContestRepository,
   ContestSquadYetToEnter,
   SeasonSlotOfSeason,
-  EmailChangeRepositories,
-  EmailChangeTransaction,
-  EmailChangeUndoTokenIssue,
-  InvitationEmailRepositories,
-  InvitationEmailTransaction,
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   MembershipReadOptions,
@@ -88,10 +84,6 @@ export type {
   LeagueRepository,
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
-  MembershipRepositories,
-  MembershipTransaction,
-  LeagueJoinRepositories,
-  LeagueJoinTransaction,
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
   ParticipantFeedId,
@@ -230,6 +222,8 @@ export type {
   PlayerSetPlacement,
   SportEventStatusMoveWrite,
   SportEventEdit,
+  SportEventFactValues,
+  SportEventFactsWrite,
   SportLeagueFilters,
   SportLeagueHeldEvent,
   SportLeagueDrafts,
@@ -293,6 +287,8 @@ export type {
   SeasonSlateScope,
   SportRepository,
   TierAssignment,
+  HandTierPlacement,
+  ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
 } from './sport-catalog-ports';
@@ -334,7 +330,7 @@ export type {
   CupSeason,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueCupSettingsWriter, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,
@@ -376,7 +372,7 @@ export type {
   RatingWrite,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotCandidatesAsked } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentEventTarget,

@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
-import { ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
@@ -8,7 +8,7 @@ import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, integrationParticipantService } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationAdapters, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest, createTestUser, integrationParticipantService } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -19,6 +19,9 @@ import { standardPricingIn } from '../../support/budget-pricing';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+/** A root admin's hand value as its save records it (#3287). */
+const HAND_ENTRY = { kind: AdminOverrideKind.CORRECTION, enteredAt: new Date('2026-12-01T12:00:00.000Z'), note: 'The league published its seeding.' };
+
 import { holdSportEventLock, holdTransaction, waitsBehind, waitUntilBlockedBy, waitUntilBlockedThrough } from '../contest-lock';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -70,6 +73,7 @@ async function withFindings() {
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(getPrisma()),
     offers: integrationOverrideOffers(getPrisma()),
+    queuedJobs: integrationAdapters(getPrisma()).backgroundJobs,
     providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
     participants: integrationParticipantService(getPrisma(), testDomainEvents()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
@@ -103,7 +107,7 @@ describe('Synced field valuation (#1822)', () => {
     });
   });
 
-  it('writes nothing when a re-sync finds the same field, and keeps every tier once one is placed by hand', async () => {
+  it('writes nothing when a re-sync finds the same field, and closes a hand placement the calculation agrees with', async () => {
     const { event, ref } = await syncedEvent(4);
     const service = valuationService();
     await service.value(ref.sportEventId);
@@ -113,8 +117,14 @@ describe('Synced field valuation (#1822)', () => {
     expect(repeat.result).toMatchObject({ tiers: { result: 'UNCHANGED' }, prices: { result: 'UNCHANGED' } });
     expect(repeat.statements.filter(({ sql }) => /^\s*(INSERT|UPDATE|DELETE)/i.test(sql))).toEqual([]);
 
-    await getPrisma().sportEventSlotParticipantValuation.update({ where: { id: expectDefined(made[0]).id }, data: { tierAssignedSource: 'MANUAL' } });
-    expect(await service.value(ref.sportEventId)).toMatchObject({ tiers: { result: 'KEPT_AS_EDITED' }, prices: { result: 'UNCHANGED' } });
+    // A tier held by hand where the calculation places it anyway: the calculation agrees, so the
+    // hand placement has done its work and closes, as a correction the feed agrees with does (#3287).
+    const held = await getPrisma().adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: expectDefined(made[0]).id }, select: { id: true } });
+    expect(await service.value(ref.sportEventId)).toMatchObject({ tiers: { heldByHand: 0 }, prices: { result: 'UNCHANGED', heldByHand: 0 } });
+    await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: held.id }, select: { status: true, closeReason: true } }))
+      .resolves.toEqual({ status: 'CLOSED', closeReason: 'FEED_AGREED' });
+    const tierOfRow = (rows: readonly { sportEventParticipantId: string; sportEventSlotTierId: string | null }[]) => new Map(rows.map((row) => [row.sportEventParticipantId, row.sportEventSlotTierId]));
+    expect(tierOfRow(await valuationsOf(event.id))).toEqual(tierOfRow(made));
   });
 
   it('writes no tier or price on a field with no odds, seeds or ranks, since a name orders nothing', async () => {
@@ -235,6 +245,7 @@ describe('a synced field valuation and another writer of the event at once (#350
 
   it('makes the valuation job and an admin\'s tier save each wait while the other holds the event, then both finish', async () => {
     const { event, field, ref } = await valuedThenReordered();
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
     const holder = holdEvent(event.id);
     const pid = await holder.ready;
 
@@ -242,6 +253,7 @@ describe('a synced field valuation and another writer of the event at once (#350
     const jobWaited = await waitedFor(pid, valued);
     const saved = asWriteRoute(() => integrationTiers().replaceTierAssignments({
       sportEventId: event.id,
+      admin: { userId: admin.id, note: HAND_ENTRY.note },
       assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'tier-2', tierOrderIndex: 0 }],
     }));
     // The save is the second writer waiting behind the holder, directly or behind the job.
@@ -255,12 +267,15 @@ describe('a synced field valuation and another writer of the event at once (#350
   });
 
   it.each([
-    ['tier', { tierAssignedSource: 'MANUAL' }, (row: { tierAssignedSource: string | null }) => row.tierAssignedSource],
-    ['price', { price: 12_345, priceAssignedSource: 'MANUAL' }, (row: { priceAssignedSource: string | null }) => row.priceAssignedSource],
-  ] as const)('keeps a %s an admin set by hand while the valuation job was under way, marked as set by hand', async (_what, handWrite, sourceOf) => {
+    ['tier place', AdminOverrideFact.SLOT_VALUATION_TIER, { tierOrderIndex: 99 }],
+    ['price', AdminOverrideFact.SLOT_VALUATION_PRICE, { price: 12_345 }],
+  ] as const)('keeps a %s an admin set by hand while the valuation job was under way, held by its override (#3287)', async (_what, fact, handWrite) => {
     const { event, ref, row } = await valuedThenReordered();
-    // The admin's save has written its row and not yet committed, holding the event as its unit of work does.
-    const save = holdEvent(event.id, (tx) => tx.sportEventSlotParticipantValuation.update({ where: { id: row.id }, data: handWrite }));
+    // The admin's save has written its row and opened its override, not yet committed, holding the event as its unit of work does.
+    const save = holdEvent(event.id, async (tx) => {
+      await tx.sportEventSlotParticipantValuation.update({ where: { id: row.id }, data: handWrite });
+      await tx.adminOverride.create({ data: { ...HAND_ENTRY, fact, sportEventSlotParticipantValuationId: row.id } });
+    });
     const pid = await save.ready;
 
     const valued = valuationService().value(ref.sportEventId);
@@ -270,7 +285,6 @@ describe('a synced field valuation and another writer of the event at once (#350
     await valued;
 
     const after = await getPrisma().sportEventSlotParticipantValuation.findUniqueOrThrow({ where: { id: row.id } });
-    expect(sourceOf(after)).toBe('MANUAL');
     // A price is stored as a decimal; compared as the number the admin typed.
     expect({ ...after, price: after.price === null ? null : Number(after.price) }).toMatchObject(handWrite);
   });

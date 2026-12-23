@@ -205,6 +205,16 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
+  async findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<Contest[]> {
+    if (leagueIds.length === 0 || statuses.length === 0) return [];
+    const rows = await this.prisma.contest.findMany({
+      where: { leagueId: { in: [...leagueIds] }, status: { in: [...statuses] } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: CONTEST_INCLUDE,
+    });
+    return rows.map(mapToContest);
+  }
+
   async findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]> {
     // One read: the league's active teams with no submitted entry in the contest, each with at
     // most one of its unsubmitted entries there, so a draft says "started" without a second read.

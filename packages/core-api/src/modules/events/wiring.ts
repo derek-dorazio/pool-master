@@ -32,6 +32,7 @@ import { SportLeagueService, type SportDataProviderLookup } from '../sport-catal
 import { NO_PROVIDERS } from '../ingestion/provider-lookup';
 import { EventLifecycleService, type EventLifecycleContestDeps, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
 import type { DomainEvents } from '../domain-events';
+import { EventFactEntries } from './event-fact-entries';
 import { SportEventService } from './service';
 import { SportEventBracketService, type SportEventBracketServiceDeps } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
@@ -266,6 +267,8 @@ export interface SportEventServices {
   testBoxScores: TestBoxScoreService;
   /** A test event's series Games (#2031), through the feed's own Game write. */
   testSeriesGames: TestSeriesGameService;
+  /** A root admin's entry of an event's own name and venue, and their one writer (#3285). */
+  eventFacts: EventFactEntries;
 }
 
 export function createMatchResultService(
@@ -431,8 +434,13 @@ export function createSportEventServices(
     scopeLocks: ports.scopeLocks,
     logger,
   });
+  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
+  const eventFacts = new EventFactEntries({ sportEvents: events, overrides: ports.adminOverrides, entries: overrideEntries, now: systemClock });
   const sportEventService = new SportEventService({
     now: systemClock,
+    eventFacts,
+    overrides: ports.adminOverrides,
+    findings,
     sportEvents: events,
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
@@ -452,11 +460,11 @@ export function createSportEventServices(
     logger,
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
-  const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: ports.scopeLocks });
   // The one step every result entry route takes for a settled slot (#3284): refused in a closed year, else answered with its Re-settle.
   const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles });
   const strokePlayResults = createStrokePlayResultService(ports, findings, derivations, logger);
   return {
+    eventFacts,
     rounds,
     tiers,
     bracket,

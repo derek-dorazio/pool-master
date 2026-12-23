@@ -4,10 +4,11 @@
  * each. A finding that opens as an ERROR is logged with `ingestion.syncFinding.errorOpened`, which
  * a CloudWatch metric filter counts and alarms on (`infrastructure/terraform/monitoring.tf`).
  */
-import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
@@ -40,6 +41,7 @@ import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-playe
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
 import type { AdminOverrideOffers, FindingKickoffGame } from '../../admin-overrides/admin-override-offers';
+import { queuedResettlesOf } from '../../events/slot-resettle-job-requests';
 
 class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -62,6 +64,8 @@ export interface ProviderSyncFindingView {
   actions: ProviderSyncFindingAction[];
   /** The Game its kickoff entry fills (#3497): set exactly when it offers ENTER_KICKOFF. */
   kickoffGame: FindingKickoffGame | null;
+  /** When its slot's Re-settle waiting to run is due (#3088): set only on a finding that offers RESETTLE, while one waits. */
+  resettleQueuedAt: Date | null;
 }
 
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
@@ -94,6 +98,8 @@ export interface ProviderSyncFindingServiceDeps {
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** What each finding offers now: a finding about an override only what the override offers (#3349). */
   offers: Pick<AdminOverrideOffers, 'findingOffersOf'>;
+  /** The waiting jobs, read for the Re-settle each Re-settle finding's slot has queued (#3088). */
+  queuedJobs: Pick<BackgroundJobRepository, 'queuedRunAtOf'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -117,12 +123,6 @@ export type OverrideFindingKind = typeof ProviderSyncFindingKind.FEED_DISAGREES_
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
  */
-/** The finding each flag of an automatic write on a root admin's override raises (#3281). */
-const OVERRIDE_FLAG_KINDS = {
-  [AutoWriteFlag.FEED_DISAGREES]: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
-  [AutoWriteFlag.FILL_REPLACED]: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
-} as const satisfies { readonly [Flag in AutoWriteFlag]: ProviderSyncFindingKind };
-
 /** The findings that say a settled slot's result or stats changed: each raise is a new change (#3060). */
 const SETTLED_SLOT_CORRECTION_KINDS: ReadonlySet<ProviderSyncFindingKind> = new Set([
   ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
@@ -145,7 +145,11 @@ function settledSlotCorrectionsOf(raises: readonly ProviderSyncFindingRaise[], c
 }
 
 export class ProviderSyncFindingService {
-  constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
+  private readonly overrideFindings: OverrideFindings;
+
+  constructor(private readonly deps: ProviderSyncFindingServiceDeps) {
+    this.overrideFindings = new OverrideFindings({ repository: deps.repository, now: deps.now });
+  }
 
   private now(): Date {
     return this.deps.now();
@@ -533,35 +537,14 @@ export class ProviderSyncFindingService {
     return this.deps.repository.resolveOpenOfSeasonEventsExceptValues({ ...input, provider }, this.now());
   }
 
-  /**
-   * The findings about root admin overrides one automatic write met (#3281): a correction the feed
-   * differs from raises FEED_DISAGREES_WITH_OVERRIDE, a fill the feed replaced raises
-   * ADMIN_FILL_REPLACED, each a WARNING naming its override, raised once and bumped by each later
-   * run that still holds. One raise for the batch; none for no flag. They name no provider (#3349):
-   * they are about the override, so a provider switch leaves them open. A Season's override (#2644)
-   * names no event.
-   */
-  async raiseOverrideFlags(input: { sportLeagueId: string; sportEventId: string | null; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
-    if (input.flags.length === 0) return;
-    await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
-      kind: OVERRIDE_FLAG_KINDS[flag],
-      severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId: input.sportLeagueId,
-      sportEventId: input.sportEventId,
-      providerId: null,
-      providerValue: null,
-      providerValueName: null,
-      adminOverrideId: overrideId,
-    })), this.now(), []);
+  /** The findings about root admin overrides one automatic write met (#3281): `OverrideFindings.raiseOverrideFlags`. */
+  raiseOverrideFlags(input: { sportLeagueId: string; sportEventId: string | null; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
+    return this.overrideFindings.raiseOverrideFlags(input);
   }
 
-  /**
-   * These overrides closed, or were kept over the feed (#3281): each one's open
-   * FEED_DISAGREES_WITH_OVERRIDE resolves. A replaced fill's ADMIN_FILL_REPLACED is about a closed
-   * override and stays until a root admin closes it. Answers how many resolved.
-   */
-  async resolveOfClosedOverrides(adminOverrideIds: readonly string[]): Promise<number> {
-    return this.deps.repository.resolveOpenOfOverrides({ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideIds, resolvedByUserId: null }, this.now());
+  /** These overrides closed, or were kept over the feed: `OverrideFindings.resolveOfClosedOverrides`. */
+  resolveOfClosedOverrides(adminOverrideIds: readonly string[]): Promise<number> {
+    return this.overrideFindings.resolveOfClosedOverrides(adminOverrideIds);
   }
 
   /**
@@ -758,12 +741,24 @@ export class ProviderSyncFindingService {
    */
   async viewsOf(findings: readonly ProviderSyncFinding[]): Promise<ProviderSyncFindingView[]> {
     const offers = await this.deps.offers.findingOffersOf(findings);
-    return findings.map((finding) => ({ finding, actions: offers.get(finding.id)?.actions ?? [], kickoffGame: offers.get(finding.id)?.kickoffGame ?? null }));
+    const actionsOf = (finding: ProviderSyncFinding) => offers.get(finding.id)?.actions ?? [];
+    // A Re-settle finding says when its slot's waiting Re-settle is due (#3088): one read for the page.
+    const resettleSlotOf = (finding: ProviderSyncFinding) => (actionsOf(finding).includes(ProviderSyncFindingAction.RESETTLE) ? finding.seasonSlot?.id ?? null : null);
+    const queued = await queuedResettlesOf(this.deps.queuedJobs, findings.flatMap((finding) => resettleSlotOf(finding) ?? []));
+    return findings.map((finding) => {
+      const slotId = resettleSlotOf(finding);
+      return {
+        finding,
+        actions: actionsOf(finding),
+        kickoffGame: offers.get(finding.id)?.kickoffGame ?? null,
+        resettleQueuedAt: slotId === null ? null : queued.get(slotId) ?? null,
+      };
+    });
   }
 
   private async viewOf(finding: ProviderSyncFinding): Promise<ProviderSyncFindingView> {
     const [view] = await this.viewsOf([finding]);
-    return view ?? { finding, actions: [], kickoffGame: null };
+    return view ?? { finding, actions: [], kickoffGame: null, resettleQueuedAt: null };
   }
 
   private async require(findingId: string): Promise<ProviderSyncFinding> {

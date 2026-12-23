@@ -9,6 +9,7 @@ import {
   ScoringFamily,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
+  SeasonScheduleState,
   SeasonSlotStatus,
   SportEventStatus,
   type BackgroundJobRequest,
@@ -39,7 +40,7 @@ function slotStore(slots: SlotStatusState[]) {
     findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
     findSeasonSlot: async (seasonSlotId) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
-      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId };
+      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId, seasonScheduleState: null };
       const lone = noEventPlays.get(seasonSlotId);
       return lone === undefined ? null : { ...lone };
     },
@@ -437,8 +438,8 @@ describe('AdminSlotStatusService.statusMoves: what each move of a slot by hand w
 
     await expect(admin.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual([
       { toStatus: SeasonSlotStatus.IN_PROGRESS, startsNow: false, goesLive: { contests: 0, leagues: 0 }, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false },
-      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 2, matchesNotDecided: 1, ...FINISH, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false },
-      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventBecomes: null, undoable: false },
+      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 2, matchesNotDecided: 1, ...FINISH, eventMayStillBeMade: false, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false },
+      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventMayStillBeMade: false, eventBecomes: null, undoable: false },
     ]);
     expect(contests.countCoveringSeasonSlot).not.toHaveBeenCalled();
     expect(contests.countFinishingWithSeasonSlot.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1' }), CONTEST_SETTLES_FROM]]);
@@ -456,8 +457,8 @@ describe('AdminSlotStatusService.statusMoves: what each move of a slot by hand w
   it('says a completion\'s results are final when every Match is decided, and for a stroke-play slot only once the feed called it final', async () => {
     const decided = service([live(MatchStatus.COMPLETED, MatchStatus.COMPLETED)], eventOf({ status: SportEventStatus.IN_PROGRESS }));
     await expect(decided.admin.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual([
-      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, ...FINISH, eventBecomes: SportEventStatus.COMPLETED, undoable: false },
-      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventBecomes: SportEventStatus.CANCELLED, undoable: false },
+      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, ...FINISH, eventMayStillBeMade: false, eventBecomes: SportEventStatus.COMPLETED, undoable: false },
+      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventMayStillBeMade: false, eventBecomes: SportEventStatus.CANCELLED, undoable: false },
     ]);
 
     const strokePlay = eventOf({ status: SportEventStatus.IN_PROGRESS, scoringFamily: ScoringFamily.STROKE_PLAY });
@@ -504,9 +505,9 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
   const SET_AT = new Date('2026-11-28T06:00:00.000Z');
   const WHERE = { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'lone-1' };
   /** The service with one real slot of the Season that no event plays, in `status`. */
-  function withLoneSlot(status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) {
+  function withLoneSlot(status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED, seasonScheduleState: SeasonScheduleState | null = null) {
     const built = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], undefined, () => SET_AT);
-    built.store.noEventPlays.set('lone-1', { seasonSlotId: 'lone-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-2', status, isTestData: false, sportEventId: null });
+    built.store.noEventPlays.set('lone-1', { seasonSlotId: 'lone-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-2', status, isTestData: false, sportEventId: null, seasonScheduleState });
     return built;
   }
   const set = (admin: AdminSlotStatusService, toStatus: SeasonSlotStatus, where: typeof WHERE = WHERE) =>
@@ -516,10 +517,18 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
     const { admin, contests } = withLoneSlot();
 
     await expect(admin.unplayedSlotMoves(WHERE)).resolves.toEqual([
-      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 0, matchesNotDecided: 0, ...FINISH, eventBecomes: null, undoable: false },
-      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventBecomes: null, undoable: false },
+      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 0, matchesNotDecided: 0, ...FINISH, eventMayStillBeMade: true, eventBecomes: null, undoable: false },
+      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventMayStillBeMade: true, eventBecomes: null, undoable: false },
     ]);
     expect(contests.countFinishingWithSeasonSlot.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: 'lone-1', sportLeagueSeasonId: 'season-1' }), CONTEST_SETTLES_FROM]]);
+  });
+
+  it.each([[null, true], [SeasonScheduleState.INCOMPLETE, true], [SeasonScheduleState.COMPLETE, false]] as const)('answers, for a slot no event plays whose Season\'s schedule state is %s, that an event may still be made for it: %s (#3505)', async (scheduleState, mayStillBeMade) => {
+    const { admin } = withLoneSlot(SeasonSlotStatus.SCHEDULED, scheduleState);
+
+    const moves = await admin.unplayedSlotMoves(WHERE);
+
+    expect(moves.map((move) => (move.toStatus === SeasonSlotStatus.IN_PROGRESS ? null : move.eventMayStillBeMade))).toEqual([mayStillBeMade, mayStillBeMade]);
   });
 
   it('offers nothing once the slot is completed or cancelled, and counts no contest', async () => {
@@ -534,7 +543,7 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
 
     await expect(set(admin, SeasonSlotStatus.COMPLETED)).resolves.toEqual({
       changedCount: 1,
-      consequence: { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 0, matchesNotDecided: 0, ...FINISH, eventBecomes: null, undoable: false },
+      consequence: { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 0, matchesNotDecided: 0, ...FINISH, eventMayStillBeMade: true, eventBecomes: null, undoable: false },
     });
 
     expect(store.written.map(({ jobs: _jobs, ...write }) => write)).toEqual([{

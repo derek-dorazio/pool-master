@@ -1,0 +1,159 @@
+/**
+ * A root admin's entry of an event's own name and venue (#3285; rules/domain-model-conventions-rules.md
+ * §17 *A fed value and an admin's override*): on an event its league's events sync keeps, each a
+ * correction of what the feed writes (a fill where the feed states none), recorded as an
+ * `AdminOverride` on the event with the admin's note, the feed's differing value held out until it
+ * agrees or the admin removes the override. The name is entered only where the feed sets it
+ * (`eventNameSourceOf`): a name its competition or slot definition gives is refused, since an
+ * override of it would make a second owner. A test event's name and venue are its admin's alone,
+ * written as sent. The event edit's one path for these two facts, and the one writer the override
+ * actions write through.
+ */
+import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
+import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
+import type { Clock } from '../../core/clock';
+import { SportEventError } from './errors';
+
+/** The facts one edit sets: each given one is entered, an omitted one kept. Null clears a test event's venue. */
+export interface EventFactEntry {
+  name?: string;
+  venue?: string | null;
+}
+
+/** The root admin entering, and why: the note is needed only when a fed event's name or venue changes. */
+export interface EventFactAdmin {
+  userId: string;
+  note: string | null;
+}
+
+export interface EventFactEntriesDeps {
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesOf'>;
+  entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
+  now: Clock;
+}
+
+type EventFact = typeof AdminOverrideFact.EVENT_NAME | typeof AdminOverrideFact.EVENT_VENUE;
+
+/** One fact an edit changes, with what the event held. */
+interface Entered {
+  fact: EventFact;
+  entered: string;
+  stored: string | null;
+}
+
+export class EventFactEntries {
+  constructor(private readonly deps: EventFactEntriesDeps) {}
+
+  /**
+   * Who sets the event's own name (`eventNameSourceOf`, the one answer): what the root admin's
+   * event read offers the name's edit by. Null for an event that covers no slot.
+   */
+  async nameSourceOf(sportEventId: string): Promise<EventNameSource | null> {
+    const shape = await this.deps.sportEvents.findNameShape(sportEventId);
+    return shape === null ? null : eventNameSourceOf(shape);
+  }
+
+  /**
+   * Enters the name and venue the admin sent, in the caller's unit of work. The event's row is
+   * locked first, before what it holds or which override stands on it is read: the events sync's
+   * write of the event waits for the entry, or the entry for it. A fact sent as it stands is not
+   * entered, and needs no note. 404 EVENT_NOT_FOUND; on an event the sync keeps, 409
+   * ADMIN_OVERRIDE_SAME_AS_FEED when every fact sent is the one the event holds and the edit sends
+   * nothing else (`editChangesNothing`, as a participant's entry refuses it), 409
+   * EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a changed name the
+   * feed does not set, 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue, and 422
+   * ADMIN_OVERRIDE_NOTE_REQUIRED for a change without a note.
+   */
+  async enter(sportEventId: string, entry: EventFactEntry, admin: EventFactAdmin, beside: AdminEditBeside): Promise<void> {
+    // An edit of neither fact takes no lock and enters nothing.
+    if (entry.name === undefined && entry.venue === undefined) return;
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE], { sportEventId });
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    const nameSource = await this.nameSourceOf(sportEventId);
+    if (nameSource === null) throw new Error(`Sport event ${sportEventId} covers no slot, so who sets its name is unknown.`);
+    const at = this.deps.now();
+    if (nameSource.setBy === EventNameSetBy.ADMIN) {
+      // A test event is no feed's: its name and venue are the admin's alone, written as sent, with
+      // no note and no override, which nothing could ever close.
+      const values = changedValuesOf(event, entry);
+      if (Object.keys(values).length > 0) await this.writeFacts(sportEventId, values, { kind: 'UNFED', userId: admin.userId }, at);
+      return;
+    }
+    const sent = enteredOf(sportEventId, event, entry, nameSource);
+    if (editChangesNothing(sent.length, beside)) throw new SportEventError(`Sport event ${sportEventId} already holds every name and venue sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (sent.length === 0) return;
+    if (admin.note === null) throw new SportEventError('A correction of an event\'s name or venue needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+    const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
+    const standing = await this.deps.overrides.standingOverridesOf(sent.map(({ fact }) => ({ fact, subjectId: sportEventId })));
+    const decided = sent.map((each) => {
+      const decision = decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing.find((override) => override.fact === each.fact) ?? null, each.stored, each.entered, null);
+      // Each fact sent differs from what the event holds, and an event's facts are corrections, so no entry is refused.
+      if (decision.refused !== null) throw new Error(`Sport event ${sportEventId}'s ${each.fact} entry was refused as ${decision.refused}.`);
+      return { each, decision };
+    });
+    await this.writeFacts(sportEventId, Object.fromEntries(sent.map(({ fact, entered }) => [columnOf(fact), entered])), source, at);
+    for (const { each, decision } of decided) await this.deps.entries.record(lock, { fact: each.fact, subjectId: sportEventId }, decision, source, at);
+  }
+
+  /**
+   * Writes an event's own name and venue in a root admin's name, or as the feed's held value
+   * written back, through the one event write of them: what an entry writes and what the override
+   * actions write through (`createAdminOverrideFactAccesses`).
+   */
+  async writeFacts(sportEventId: string, values: SportEventFactValues, source: FactSource, at: Date): Promise<void> {
+    // An entry's own override is recorded after the write, and a feed's value written back meets
+    // none: the removal closed it first. So the write itself changes no override.
+    await this.deps.sportEvents.writeFacts({ sportEventId, values, enterableFacts: unheldFactsWriteOf(source, at) });
+  }
+}
+
+/** The facts an edit changes, as sent: a fact sent as the event holds it is left out. */
+function changedValuesOf(event: SportEvent, entry: EventFactEntry): SportEventFactValues {
+  return {
+    // Each fact's one equality (its policy's), never a comparison of its own.
+    ...(entry.name !== undefined && !(event.name !== null && ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME].equal(entry.name, event.name)) && { name: entry.name }),
+    ...(entry.venue !== undefined && !sameVenue(entry.venue, event.venue ?? null) && { venue: entry.venue }),
+  };
+}
+
+/** Whether a venue sent is the one the event holds: both none, or equal by the venue's one equality. */
+function sameVenue(sent: string | null, stored: string | null): boolean {
+  if (sent === null || stored === null) return sent === stored;
+  return ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE].equal(sent, stored);
+}
+
+/** The facts an edit of an event the sync keeps changes, each with what the event holds; a change the feed's event refuses throws. */
+function enteredOf(sportEventId: string, event: SportEvent, entry: EventFactEntry, nameSource: EventNameSource): Entered[] {
+  const changed = changedValuesOf(event, entry);
+  if (changed.name !== undefined) refuseUnfedName(sportEventId, nameSource);
+  if (changed.venue === null) throw new SportEventError(`Sport event ${sportEventId}'s venue is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+  return [
+    ...(changed.name !== undefined ? [{ fact: AdminOverrideFact.EVENT_NAME, entered: changed.name, stored: event.name }] : []),
+    ...(changed.venue !== undefined ? [{ fact: AdminOverrideFact.EVENT_VENUE, entered: changed.venue, stored: event.venue ?? null }] : []),
+  ];
+}
+
+/** Refuses a name the feed does not set on the event, naming where it is set (#3285). */
+function refuseUnfedName(sportEventId: string, nameSource: EventNameSource): void {
+  switch (nameSource.setBy) {
+    case EventNameSetBy.FEED:
+    case EventNameSetBy.ADMIN:
+      return;
+    case EventNameSetBy.COMPETITION:
+      throw new SportEventError(`Sport event ${sportEventId} is named by its competition: change the competition's name.`, 'EVENT_NAME_SET_BY_COMPETITION', 409);
+    case EventNameSetBy.SLOT_DEFINITION:
+      throw new SportEventError(`Sport event ${sportEventId} is named by its slot definition: change the slot's name.`, 'EVENT_NAME_SET_BY_SLOT_DEFINITION', 409);
+  }
+}
+
+/** The event's column an entered fact writes. */
+function columnOf(fact: EventFact): keyof SportEventFactValues {
+  switch (fact) {
+    case AdminOverrideFact.EVENT_NAME: return 'name';
+    case AdminOverrideFact.EVENT_VENUE: return 'venue';
+  }
+}

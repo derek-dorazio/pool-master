@@ -551,10 +551,7 @@ export class ContestService {
    */
   async findContestTimes(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
     const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
-    return new Map(contests.map((contest) => {
-      const first = windows.get(contest.id)?.at(0);
-      return [contest.id, { locksAt: first?.window.startDate ?? null, startsAt: first?.startsAt ?? null }];
-    }));
+    return new Map(contests.map((contest) => [contest.id, contestTimesOf(windows.get(contest.id) ?? [])]));
   }
 
   /**
@@ -722,10 +719,10 @@ export class ContestService {
    * contests (#1197), without their picks: what league home, the Contests page's "My entries"
    * and My team show, in a fixed number of reads however many contests are current.
    */
-  async listMyLeagueEntries(leagueId: string, userId: string): Promise<{ entries: ContestEntryDto[]; places: ContestEntryPlaceDto[] }> {
+  async listMyLeagueEntries(leagueId: string, userId: string): Promise<MyLeagueEntries> {
     const squadId = await this.findActiveSquadId(leagueId, userId);
     if (!squadId) {
-      return { entries: [], places: [] };
+      return { contests: [] };
     }
     const contests = await this.deps.contests.findByLeague(leagueId, ACTIVE_LEAGUE_CONTEST_STATUSES);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
@@ -741,7 +738,7 @@ export class ContestService {
         ? [toContestEntryDto({ ...withContestSlotOrder(row, contest), picksCount: pickCounts.get(row.id) ?? 0 }, { name: row.squadName })]
         : [];
     });
-    return { entries, places };
+    return { contests: myEntriesByContest(contests, entries, places) };
   }
 
   /**
@@ -2189,11 +2186,51 @@ export class ContestService {
    * other takes entries.
    */
   async filterEntriesOpen(contests: readonly Contest[]): Promise<Contest[]> {
+    const facts = await this.entryFactsOf(contests);
+    return contests.filter((contest) => facts.get(contest.id)?.entriesOpen === true);
+  }
+
+  /**
+   * Whether each contest takes entries now and when it locks, by contest id, its events and
+   * windows read once (#3169): `entriesOpen` by `areContestEntriesOpen`, `locksAt` by
+   * `contestTimesOf`. Only an OPEN contest's events and rules are read; any other is answered
+   * closed with no lock, as no other takes entries.
+   */
+  private async entryFactsOf(contests: readonly Contest[]): Promise<Map<string, { entriesOpen: boolean; locksAt: Date | null }>> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventsById = open.length === 0 ? new Map<string, SportEvent>() : await this.findEventsForContests(open);
     const now = this.now();
     const windows = await this.findWindowsOfContests(open, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
-    return contests.filter((contest) => areContestEntriesOpen(contest, (windows.get(contest.id) ?? []).map(({ window }) => window), now));
+    return new Map(contests.map((contest) => {
+      const contestWindows = windows.get(contest.id) ?? [];
+      return [contest.id, {
+        entriesOpen: areContestEntriesOpen(contest, contestWindows.map(({ window }) => window), now),
+        locksAt: contestTimesOf(contestWindows).locksAt,
+      }];
+    }));
+  }
+
+  /**
+   * What each of the leagues has open (#3169): how many of its contests take entries now, by the
+   * rule `filterEntriesOpen` applies, and the earliest of their locks (`findContestTimes`), when
+   * the first of them closes. A league with no contest open is left out. The same few reads
+   * however many leagues and contests.
+   */
+  async summarizeOpenContests(leagueIds: readonly string[]): Promise<Map<string, OpenContestsSummary>> {
+    if (leagueIds.length === 0) return new Map();
+    const contests = await this.deps.contests.findByLeagues(leagueIds, [ContestStatus.OPEN]);
+    if (contests.length === 0) return new Map();
+    const facts = await this.entryFactsOf(contests);
+    const summaries = new Map<string, OpenContestsSummary>();
+    for (const contest of contests) {
+      const fact = facts.get(contest.id);
+      if (fact?.entriesOpen !== true) continue;
+      const { locksAt } = fact;
+      const before = summaries.get(contest.leagueId);
+      const closesAt = before === undefined ? locksAt : earlierLock(before.closesAt, locksAt);
+      summaries.set(contest.leagueId, { openCount: (before?.openCount ?? 0) + 1, closesAt });
+    }
+    return summaries;
   }
 
   private async findEntriesBySquad(
@@ -2545,3 +2582,45 @@ function positionsOn(board: LiveBoard): RankedContestEntry[] {
   return board.rows.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
 }
 
+/** What a league has open (#3169): its contests taking entries now, and when the first of them closes. */
+export interface OpenContestsSummary {
+  openCount: number;
+  /** The earliest lock among them; null while none has a lock (none of those takes entries, so never in practice). */
+  closesAt: Date | null;
+}
+
+function earlierLock(a: Date | null, b: Date | null): Date | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return a.getTime() <= b.getTime() ? a : b;
+}
+
+/**
+ * When a contest locks and starts, from its event windows in play order (#2015, #3079): the first
+ * window's lock and real first start, each null until set. `findContestTimes` and the entry facts
+ * both read it, so the lock is worked out in one place.
+ */
+function contestTimesOf(windows: readonly EventWindow<SportEvent>[]): ContestTimes {
+  const first = windows.at(0);
+  return { locksAt: first?.window.startDate ?? null, startsAt: first?.startsAt ?? null };
+}
+
+/** The viewer's entries across a league's current contests, by contest (#3317). */
+export interface MyLeagueEntries {
+  contests: { contestId: string; entries: { entry: ContestEntryDto; place: ContestEntryPlaceDto | null }[]; bestPlace: ContestEntryPlaceDto | null }[];
+}
+
+/**
+ * The viewer's entries grouped by contest, in the contests' order, each with its place and the
+ * contest's best place among them (#3317): the lowest position, the first in entry order where two
+ * share it. A contest the viewer has no entry in is left out.
+ */
+function myEntriesByContest(contests: readonly Pick<Contest, 'id'>[], entries: readonly ContestEntryDto[], places: readonly ContestEntryPlaceDto[]): MyLeagueEntries['contests'] {
+  const placeOf = new Map(places.map((place) => [place.entryId, place]));
+  return contests.flatMap((contest) => {
+    const mine = entries.filter((entry) => entry.contestId === contest.id).map((entry) => ({ entry, place: placeOf.get(entry.id) ?? null }));
+    if (mine.length === 0) return [];
+    const bestPlace = mine.reduce<ContestEntryPlaceDto | null>((best, { place }) => (place !== null && (best === null || place.position < best.position) ? place : best), null);
+    return [{ contestId: contest.id, entries: mine, bestPlace }];
+  });
+}

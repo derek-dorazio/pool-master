@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { DisplayPreferences } from '@/features/shared/ui';
 import { EVENT_PAGE_TABS } from './event-page-context';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
-import { settingsRequestBody } from './event-settings-form';
+import { editsEventName, settingsRequestBody, settingsSavable } from './event-settings-form';
+import { EventNameSetBy } from '@poolmaster/contract';
 
 // The Event page's pure parts (#1890): which tabs it shows, how a ready check's value and the
 // release's timing read, and what the ⚙ dialog's Save sends.
@@ -44,20 +45,56 @@ describe('releaseTriesText', () => {
 });
 
 describe('settingsRequestBody', () => {
-  const current = { name: 'The Open', venue: 'Royal Liverpool', location: 'Hoylake' };
-  const options = { isTestData: true };
+  const current = { name: 'The Open', venue: 'Royal Liverpool', location: 'Hoylake', note: '' };
+  const testEvent = { isTestData: true, nameSetBy: EventNameSetBy.ADMIN };
+  const fedName = { isTestData: false, nameSetBy: EventNameSetBy.FEED };
+  const competitionName = { isTestData: false, nameSetBy: EventNameSetBy.COMPETITION };
 
   it('sends nothing when nothing changed', () => {
-    expect(settingsRequestBody(current, current, options)).toEqual({});
+    expect(settingsRequestBody(current, current, testEvent)).toEqual({});
   });
 
-  it('sends each changed value of a test event, a cleared one as null', () => {
-    expect(settingsRequestBody({ name: 'The 154th Open', venue: '', location: '' }, current, options))
+  it('sends each changed value of a test event, a cleared one as null, with no note', () => {
+    expect(settingsRequestBody({ ...current, name: 'The 154th Open', venue: '', location: '' }, current, testEvent))
       .toEqual({ name: 'The 154th Open', venue: null, location: null });
   });
 
-  it('never sends a synced event\'s name or venue', () => {
-    expect(settingsRequestBody({ name: 'Other', venue: 'Other', location: 'Wirral' }, current, { isTestData: false }))
-      .toEqual({ location: 'Wirral' });
+  it('sends a synced event\'s changed name and venue as a correction with the note, where its feed sets the name', () => {
+    expect(settingsRequestBody({ ...current, name: 'The 153rd Open', venue: 'Royal Troon', note: 'Feed has last year\'s' }, current, fedName))
+      .toEqual({ name: 'The 153rd Open', venue: 'Royal Troon', note: 'Feed has last year\'s' });
+  });
+
+  it('never sends a name its competition sets, and sends a venue change with its note', () => {
+    expect(settingsRequestBody({ ...current, name: 'Other', venue: 'Royal Troon', location: 'Wirral', note: 'Moved' }, current, competitionName))
+      .toEqual({ venue: 'Royal Troon', location: 'Wirral', note: 'Moved' });
+  });
+
+  it('sends a synced event\'s location alone with no note', () => {
+    expect(settingsRequestBody({ ...current, location: 'Wirral' }, current, fedName)).toEqual({ location: 'Wirral' });
+  });
+});
+
+describe('editsEventName', () => {
+  it('edits the name of a test event and of one whose feed sets it, and of no other', () => {
+    expect(editsEventName({ isTestData: true, nameSetBy: EventNameSetBy.ADMIN })).toBe(true);
+    expect(editsEventName({ isTestData: false, nameSetBy: EventNameSetBy.FEED })).toBe(true);
+    expect(editsEventName({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION })).toBe(false);
+    expect(editsEventName({ isTestData: false, nameSetBy: EventNameSetBy.SLOT_DEFINITION })).toBe(false);
+    expect(editsEventName({ isTestData: false, nameSetBy: null })).toBe(false);
+  });
+});
+
+describe('settingsSavable', () => {
+  const current = { name: 'The Open', venue: 'Royal Liverpool', location: 'Hoylake', note: '' };
+  const synced = { isTestData: false, nameSetBy: EventNameSetBy.FEED };
+
+  it('holds a synced event\'s correction until it has a note', () => {
+    expect(settingsSavable(synced, current, { ...current, venue: 'Royal Troon' })).toBe(false);
+    expect(settingsSavable(synced, current, { ...current, venue: 'Royal Troon', note: 'Moved' })).toBe(true);
+  });
+
+  it('never clears a synced event\'s venue, and saves a test event\'s cleared venue', () => {
+    expect(settingsSavable(synced, current, { ...current, venue: '', note: 'Gone' })).toBe(false);
+    expect(settingsSavable({ isTestData: true, nameSetBy: EventNameSetBy.ADMIN }, current, { ...current, venue: '' })).toBe(true);
   });
 });

@@ -24,6 +24,7 @@ import {
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
 import { refusal } from '../../support/refusal';
+import { EventFactEntries } from '../../../packages/core-api/src/modules/events/event-fact-entries';
 import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
@@ -59,7 +60,7 @@ const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true };
 
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
-  toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventBecomes: null, undoable: false,
+  toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventMayStillBeMade: false, eventBecomes: null, undoable: false,
 };
 const boom = new Error('feed down');
 const admin = authUser('admin', { isRootAdmin: true, email: 'admin@example.test' });
@@ -95,7 +96,7 @@ const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untier
 const fieldRow: SportEventParticipantView = {
   entry: { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p1', status: SportEventParticipantStatus.ACTIVE, createdAt: AT, updatedAt: AT },
   participant: buildParticipant({ id: 'p1', name: 'Scottie', createdAt: AT, updatedAt: AT }),
-  valuation: null, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true,
+  valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], matches: [], affiliatedWithSportLeague: true,
 };
 const round: SportEventRoundView = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),
@@ -180,6 +181,7 @@ function fakes() {
       replaceTierAssignments: fn([]),
       autoAssignPrices: fn([]),
       previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
+      replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
     strokePlayResults: { previewRoundScores: fn([]), applyRoundScores: fn(undefined), updateRoundScore: fn(undefined) },
     raceResults: { previewResults: fn({ rows: [], orderErrors: [] }), applyResults: fn(undefined) },
@@ -217,6 +219,7 @@ function fakes() {
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const typedServices: SportEventServices = {
     sportEvents: stubInstance(SportEventService, services.sportEvents),
+    eventFacts: stubInstance(EventFactEntries, {}),
     rounds: stubInstance(SportEventRoundService, services.rounds),
     bracket: stubInstance(SportEventBracketService, services.bracket),
     tiers: stubInstance(SportEventTierService, services.tiers),
@@ -325,15 +328,15 @@ describe('event writes', () => {
     expect(services.sportEvents.createEvent.mock.calls).toEqual([[{ seasonSlotIds: ['slot-1'], name: 'Open' }]]);
   });
 
-  it('updates an event with the body as sent, clearing a venue sent as null', async () => {
+  it('updates an event with the body as sent, clearing a venue sent as null, and passes the signed-in admin and the correction\'s note apart from the changes', async () => {
     const { services, handlers } = fakes();
 
     await callHandler(handlers.updateEvent, stubRequest({ params, body: { name: 'Masters', venue: null } }));
-    await callHandler(handlers.updateEvent, stubRequest({ params, body: { autoLifecycleEnabled: false } }));
+    await callHandler(handlers.updateEvent, stubRequest({ params, body: { venue: 'Augusta National', note: 'The feed has the old course.' } }));
 
     expect(services.sportEvents.updateEvent.mock.calls).toEqual([
-      [EVENT_ID, { name: 'Masters', venue: null }],
-      [EVENT_ID, { autoLifecycleEnabled: false }],
+      [EVENT_ID, { name: 'Masters', venue: null }, { userId: expect.any(String), note: null }],
+      [EVENT_ID, { venue: 'Augusta National' }, { userId: expect.any(String), note: 'The feed has the old course.' }],
     ]);
   });
 
@@ -522,21 +525,31 @@ describe('rounds, field and tiers', () => {
     const slotParams = { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' };
 
     expect((await callHandler(handlers.listEventSlotTiers, stubRequest({ params: slotParams }))).body).toEqual({ tiers: [] });
-    expect((await callHandler(handlers.replaceEventSlotTiers, stubRequest({ params: slotParams, body: { tiers: [] } }))).body).toEqual({ tiers: [] });
+    expect((await callHandler(handlers.replaceEventSlotTiers, stubRequest({ params: slotParams, body: { tiers: [] }, authUser: admin }))).body).toEqual({ tiers: [] });
     for (const [handler, body] of [
       [handlers.listEventSlotParticipants, undefined],
       [handlers.autoAssignEventSlotTiers, { tierSize: 3 }],
-      [handlers.replaceEventSlotTierAssignments, { assignments: [] }],
+      [handlers.replaceEventSlotTierAssignments, { note: 'From the league', assignments: [] }],
       [handlers.autoAssignEventSlotPrices, { salaryCap: 50000 }],
     ] as const) {
-      expect((await callHandler(handler, stubRequest({ params: slotParams, body }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
+      expect((await callHandler(handler, stubRequest({ params: slotParams, body, authUser: admin }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
     expect(services.tiers.listTiers).toHaveBeenCalledWith(EVENT_ID, { seasonSlotId: 'season-slot-r32' });
-    expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [] });
+    expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [], admin: { userId: admin.userId } });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
-    expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [] });
+    expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
     expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', pricing: { salaryCap: 50000 } });
     expect(services.field.listEventParticipants).toHaveBeenLastCalledWith(EVENT_ID, 'season-slot-r32');
+  });
+
+  it('answers a tier list preview with the hand placements a save of the kept tier keys would end (#3287)', async () => {
+    const { services, handlers } = fakes();
+    const params = { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' };
+
+    const previewed = await callHandler(handlers.previewEventSlotTiersReplace, stubRequest({ params, query: { tierKeys: ['tier-1', 'tier-2'] }, authUser: admin }));
+
+    expect(previewed.body).toEqual({ droppedHandPlacements: [{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }] });
+    expect(services.tiers.replaceTiersConsequence).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierKeys: ['tier-1', 'tier-2'] });
   });
 
   it('answers a slot\'s price preview with what the service prices, from the values in the query (#2107)', async () => {

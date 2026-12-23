@@ -12,8 +12,8 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ParticipantType } from '@poolmaster/shared/domain';
 import {
   PrismaLeagueMembershipRepository,
-  PrismaMembershipTransaction,
   PrismaSquadMembershipRepository,
+  PrismaSquadOwnerInvitationRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -244,7 +244,7 @@ describe('SquadService.deleteInactiveSquad', () => {
       leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
       users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
       standings: integrationAdapters(prisma).contestEntryStandings,
-      membershipTransaction: new PrismaMembershipTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+      squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(prisma),
     });
   }
 
@@ -408,7 +408,7 @@ describe('Deleting a team lands whole or not at all', () => {
       leagueMemberships: integrationAdapters().leagueMemberships,
       users: integrationAdapters().users,
       standings: integrationAdapters().contestEntryStandings,
-      membershipTransaction: integrationAdapters().membershipTransaction,
+      squadOwnerInvitations: integrationAdapters().squadOwnerInvitations,
     }));
 
     await expect(whileTableRefuses(prisma, 'squads', 'DELETE', () =>

@@ -141,6 +141,7 @@ describe('EventSlotDialog, a slot\'s status set by hand', () => {
     matchesNotDecided: 2,
     settles: { contests: 14, leagues: 9 },
     finishes: { contests: 3, leagues: 2 },
+    eventMayStillBeMade: false,
     eventBecomes: 'COMPLETED',
     undoable: false,
   };
@@ -148,6 +149,7 @@ describe('EventSlotDialog, a slot\'s status set by hand', () => {
     toStatus: 'CANCELLED',
     settles: { contests: 1, leagues: 1 },
     finishes: { contests: 0, leagues: 0 },
+    eventMayStillBeMade: false,
     eventBecomes: null,
     undoable: false,
   };

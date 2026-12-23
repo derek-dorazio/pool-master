@@ -105,7 +105,7 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence).toHaveTextContent('The root admins are emailed how it ended');
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
 
-    expect(await screen.findByText(/Re-settle queued for/)).toHaveTextContent(/2026/);
+    expect(await screen.findByText(/Re-settle queued at/)).toHaveTextContent(/2026/);
   });
 
   it('offers no Yes on a value whose championship year closed, saying why from the API\'s answer', async () => {
@@ -130,14 +130,14 @@ describe('AdminOverrideConfirm', () => {
     expect(screen.getByTestId(`${TEST_ID}-who`)).not.toHaveTextContent('Ada Admin');
   });
 
-  it('says a removed correction on an event the feed can no longer be asked for writes the value the feed last sent, with when, and the Re-settle it causes', async () => {
+  it('says a removed correction whose feed value is held writes the value the feed last sent, with when, and the Re-settle it causes', async () => {
     mocks.getAdminOverride.mockResolvedValue({
       data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), actions: [{ action: 'REMOVE_OVERRIDE', removal: 'WRITES_HELD_FEED_VALUE' as const, feedValue: quarters(7, 3, 12), feedValueAt: '2026-11-22T18:30:00.000Z', automaticResettle: RESETTLE }] }),
     });
     openConfirm('REMOVE_OVERRIDE');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
-    expect(consequence).toHaveTextContent('Your correction is closed. The feed can no longer be asked for this event, so the value it last sent');
+    expect(consequence).toHaveTextContent('Your correction is closed, and the value the feed last sent');
     expect(consequence).toHaveTextContent(/sent .*2026.*\) is written now\./);
     expect(consequence).toHaveTextContent('its slot settles again by itself after the change, reaching 3 contests in 2 leagues.');
     expect(consequence).not.toHaveTextContent('the feed is asked for this event now');
@@ -158,6 +158,29 @@ describe('AdminOverrideConfirm', () => {
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('says a removed correction of an event\'s venue writes the venue the feed last sent, naming it, and removes it on Yes', async () => {
+    const event = { subject: 'EVENT' as const, sportLeagueId: 'league-1', sportEventId: 'event-1' };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'WRITES_HELD_FEED_VALUE' as const, feedValue: { fact: 'EVENT_VENUE' as const, venue: 'Royal Portrush' }, feedValueAt: '2026-11-22T18:30:00.000Z', automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'EVENT_VENUE', kind: 'CORRECTION', where: event, value: { fact: 'EVENT_VENUE', venue: 'Royal Troon' }, actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: event, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('the value the feed last sent (Royal Portrush, sent');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('says a removed correction of an event\'s name asks the feed now, naming the name it last sent', async () => {
+    const event = { subject: 'EVENT' as const, sportLeagueId: 'league-1', sportEventId: 'event-1' };
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'EVENT_NAME', kind: 'CORRECTION', where: event, value: { fact: 'EVENT_NAME', name: 'The 153rd Open' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: { fact: 'EVENT_NAME' as const, name: 'The Open' }, automaticResettle: null }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('which last sent The Open.');
   });
 
   it.each([
@@ -232,6 +255,32 @@ describe('AdminOverrideConfirm', () => {
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent(shown);
     expect(consequence).toHaveTextContent('2');
+  });
+
+  it('says a removed hand-placed tier is calculated again for its row by the automatic tiering, and removes it on Yes', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'RECALCULATES' as const, automaticResettle: null };
+    const valuation = { subject: 'SLOT_VALUATION' as const, sportEventId: 'event-1', sportEventParticipantId: 'row-1', seasonSlotId: 'slot-1' };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'SLOT_VALUATION_TIER', where: valuation, value: { fact: 'SLOT_VALUATION_TIER', tierKey: 'tier-2' }, actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: valuation, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('Your value is closed, and this row\'s tier or price is calculated again now by the event\'s automatic tiering or pricing.');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it.each([
+    ['tier', { fact: 'SLOT_VALUATION_TIER' as const, tierKey: 'tier-1' }, { fact: 'SLOT_VALUATION_TIER' as const, tierKey: 'tier-3' }, 'tier-1', 'tier-3'],
+    ['price', { fact: 'SLOT_VALUATION_PRICE' as const, price: 12.5 }, { fact: 'SLOT_VALUATION_PRICE' as const, price: 9 }, '12.5', '9'],
+  ])('shows a hand-set %s as its stored value when a replaced one is put back over the calculation\'s', async (_kind, valueBecomes, replaces, shown, over) => {
+    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes, replaces, automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: valueBecomes.fact, where: { subject: 'SLOT_VALUATION', sportEventId: 'event-1', sportEventParticipantId: 'row-1', seasonSlotId: 'slot-1' }, value: valueBecomes, status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: replaces, actions: [putBack] }) });
+    openConfirm('PUT_VALUE_BACK', vi.fn(), Sport.GOLF);
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent(`Your value ${shown} is written back`);
+    expect(consequence).toHaveTextContent(`over the feed's ${over}`);
   });
 
   it('offers no Yes while the entry cannot be read, and says so', async () => {

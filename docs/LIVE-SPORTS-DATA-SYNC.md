@@ -13,8 +13,9 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   leagues*).
 - **The sync owns a synced league's events** (domain-model-concepts §1 *The sync owns events*). It creates them, keeps their name,
   venue and dates current, loads their fields and games, and tiers and prices the field while
-  the event is a draft. **The provider wins** over an admin's edit of those details, until each fact's slice of the
-  override rule lands (domain-model-conventions-rules §17 *A fed value and an admin's override*). A sync never
+  the event is a draft. A root admin's correction of a name or venue is an override the sync
+  holds over the feed (domain-model-conventions-rules §17 *A fed value and an admin's override*,
+  *An event's own name and venue* below); dates come from the event's slots. A sync never
   sets status: status follows the dates. A draft releases itself once its ready checks pass.
 - **Three syncs, one schedule.** Events (the league's event list), Field (participants and
   games) and Scores (live scores). One ingestion schedule covers every league; webhooks carry
@@ -659,7 +660,9 @@ For each provider event:
   it: a `sport_event_provider_mappings` row under the league's selected provider mapping, written
   in the same transaction (domain-model-concepts §1 *The sync owns events*).
 - **New, but no slot matched** (`NO_SLOT`), **no active template lists its slot**
-  (`NO_TEMPLATE`), or **its slot already has an event** (`SLOT_TAKEN`): never created. The
+  (`NO_TEMPLATE`), **its slot already has an event** (`SLOT_TAKEN`), or **a root admin already
+  finished its slot** (`SLOT_FINISHED`, #3505: a COMPLETED or CANCELLED slot takes no event, and
+  `EVENT_LISTED_FOR_FINISHED_SLOT` is raised on it): never created. The
   slot still takes the games' dates. In a competition played as one event, a slot no template
   lists (a play-in) is judged with the competition's other slots beside it: if a later round is
   listed and free, the event is made from both (#2778), so a play-in never keeps its postseason's
@@ -754,9 +757,10 @@ match differently: test rows carry the feed id ([`SPORT-DATA-LOADING.md`](SPORT-
 While the event is a draft, the field is tiered and priced with no typing
 (`SyncedFieldValuationService`): one field order (odds, then seed, then rank, whichever every
 participant has, then name to break ties), the event's tiers from its league's tier profile, and prices from
-the event's last pricing or the league's pricing profile. Any tier placed by hand freezes tiers
-for that event, and any price typed by hand freezes prices (`tiersKeptAsEdited`,
-`pricesKeptAsEdited`); later field additions then warn `FIELD_ROWS_UNTIERED` / `UNPRICED`.
+the event's last pricing or the league's pricing profile. A tier placed or a price typed by hand
+is an admin override on that row (#3287): the run keeps that row's tier or price and places or
+prices the rest of the field around it (`tiersHeldByHand`, `pricesHeldByHand` count them).
+Removing the override calculates the row again.
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is
 skipped with reason `NO_ORDER` (#2040): a `TIERS_AND_PRICES_NOT_MADE` warning on the job and a
@@ -1161,11 +1165,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   or the feed); a later run resolves any whose Season no longer holds one. No action yet (#3504).
 - `SLOT_NOT_PLAYED` (#2644, WARNING): a real Season slot no event plays and no open or live contest
   covers (those are `SLOT_HAS_NO_GAMES`), still SCHEDULED past its fed `endsAt`
-  (`findSlotsNoEventPlays`); an undated one is not raised (#3505). Nothing moves such a slot, since
+  (`findSlotsNoEventPlays`), or undated once its Season's schedule is stated complete
+  (`isSeasonScheduleComplete`) and no real slot an event plays is still SCHEDULED or IN_PROGRESS
+  (#3505): statuses only, since until then an event may still arrive for it. Nothing moves such a slot, since
   its status follows an event's Matches, so every cup covering it would wait for good. A root admin
   completes or cancels it from its Season (`setSeasonSlotStatus`); the move resolves it in its
   transaction with `SLOT_NOT_SETTLED` (`resolveSlotFinishFindingsIn`), and a later run resolves it
   once an event takes the slot. No action yet (#3504).
+- `EVENT_LISTED_FOR_FINISHED_SLOT` (#3505, WARNING): the feed lists an event for a Season slot a
+  root admin already completed or cancelled, which no event plays. A finished slot is final
+  (`takesAnEvent`), so the import makes no event on it, and the provider event is skipped as
+  `SLOT_FINISHED` when it would have taken nothing else. Raised by the events sync once per slot
+  (keyed by the Season's provider id, the provider event in the value's name), only where the event
+  would have been made with the slot free; the sync resolves it once the feed no longer lists an
+  event there, and otherwise a root admin waives it. No action.
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from
@@ -1554,6 +1567,35 @@ note and no override, which nothing could ever close. Short name and ranking sta
 a participant, so removing a correction writes the feed's value it held at once, where it holds
 one; otherwise the value is left to the feed's next write of the participant, offered only while
 a sync that writes participants is selected for the league.
+
+**An event's own name and venue (#3285).** An event's name (`EVENT_NAME`) and venue
+(`EVENT_VENUE`) are keyed by the event (`sportEventId`, subject `EVENT`), whose `where` names its
+league, and locked by the event's row, the events sync's scope for them. Who sets the name is one
+answer, `eventNameSourceOf` (`shared/domain/event-name.ts`), read from the event's competition and
+slot (`SportEventRepository.findNameShape`): the feed for a tournament whose competition has no
+proper name and a slot that is neither named nor a week; the competition (a `ONE_EVENT`
+competition's proper name) or the slot definition (a bowl's proper name, or a nameless week's,
+worded when read) otherwise; the root admin for a test event. The same answer decides what the
+events sync writes, what the event read offers (`nameSetBy`), and what the edit takes: a name the
+feed does not set is refused with 409 `EVENT_NAME_SET_BY_COMPETITION` or
+`EVENT_NAME_SET_BY_SLOT_DEFINITION`, to be changed where it is set, and the sync never compares a
+name the model gives with an override. A venue is fed on every event, and an event the feed gives
+none takes a fill.
+
+The events sync (`keepProviderEventsCurrent`) writes each listed event in its own unit of work: it
+takes the event's lock, reads the overrides standing on its name and venue under it, decides each
+fed value with `decideAutoWrite`, writes them through the event's one writer of these two facts
+(`EventFactEntries.writeFacts`, `SportEventRepository.writeFacts`) with the override effects,
+raises the override flags and settles the findings of the overrides it closed; its dates go on
+through the event update as before. An event the feed changed nothing on is still decided where an
+override stands on it, so a feed that comes to agree closes it. A root admin enters them through
+the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one; a
+value sent as it stands is not entered; a cleared venue is 409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`);
+a test event's are a plain write with no note and no override. Removing a correction writes the
+feed's value it held at once, where it holds one; otherwise it queues the league's events sync
+of the event's Season (the usual job and dedupe key), offered while the league's events provider
+has an id for that Season. Deleting an event deletes its overrides first. A name or venue change
+is not a result, so it rebuilds no leaderboard.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

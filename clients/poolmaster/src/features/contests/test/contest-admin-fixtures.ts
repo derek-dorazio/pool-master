@@ -7,6 +7,8 @@ import type {
   ContestConfigTemplateDto,
   ContestDto,
   ContestEntryDto,
+  ContestEntryPlaceDto,
+  MyContestEntriesResponse,
   ContestManagementDetailDto,
   ContestOfferingDto,
   ContestOfferingEventDto,
@@ -141,6 +143,7 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     adminCounts: null,
     releaseChecks: null,
     releaseConsequence: null,
+    nameSetBy: null,
     lastAutoReleaseCheck: null,
     syncKinds: [],
     createdAt: '2026-04-01T00:00:00.000Z',
@@ -376,4 +379,25 @@ export async function offeringsServedFrom(
   const eventIds = [...new Set(offerings.map((offering) => offering.sportEventId))]
     .sort((left, right) => (startOf.get(left) ?? 0) - (startOf.get(right) ?? 0));
   return { data: { offerings, events: eventIds.map((sportEventId) => ({ sportEventId, nextSlotName: null })), sports: [...pickerSports] } };
+}
+
+/**
+ * The API's my-entries answer for these entries and places (#3317): by contest in entry order,
+ * each entry with its place, and the contest's best place given as the API gives it, the lowest
+ * position. Test data only: the web reads `bestPlace` and never ranks.
+ */
+export function myContestEntriesData(
+  entries: readonly ContestEntryDto[],
+  places: readonly (Pick<ContestEntryPlaceDto, 'entryId' | 'position' | 'displayPosition'> & Partial<ContestEntryPlaceDto>)[] = [],
+): MyContestEntriesResponse {
+  const placeOf = new Map(places.map((place) => [place.entryId, { tied: false, isOut: false, ...place }]));
+  const contestIds = [...new Set(entries.map((entry) => entry.contestId))];
+  return {
+    contests: contestIds.map((contestId) => {
+      const mine = entries.filter((entry) => entry.contestId === contestId).map((entry) => ({ entry, place: placeOf.get(entry.id) ?? null }));
+      const ranked = mine.flatMap(({ place }) => (place === null ? [] : [place]));
+      const bestPlace = ranked.reduce<ContestEntryPlaceDto | null>((best, place) => (best === null || place.position < best.position ? place : best), null);
+      return { contestId, entries: mine, bestPlace };
+    }),
+  };
 }

@@ -32,6 +32,7 @@ import { ProviderDocumentScopes } from '../modules/ingestion/provider-document-s
 import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
 import { BackgroundJobQueue } from '../modules/background-jobs';
 import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
+import { OverrideFindings } from '../modules/ingestion/findings/override-findings';
 import { PredictionService, type PredictionServiceDeps } from '../modules/selections/prediction-service';
 import { SquaresService, type SquaresServiceDeps } from '../modules/selections/squares-service';
 import { SelectionService, type SelectionServiceDeps } from '../modules/selections/service';
@@ -47,9 +48,12 @@ import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-o
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
+    overrides: adapters.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
+    overrideFindings: new OverrideFindings({ repository: adapters.providerSyncFindings, now: deps.now }),
     sportEvents: adapters.sportEvents,
     tiers: adapters.sportEventSlotTiers,
     valuations: adapters.sportEventSlotParticipantValuations,
@@ -162,10 +166,11 @@ export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Om
   });
 }
 
-export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
+    queuedJobs: adapters.backgroundJobs,
     slotNamePatterns: adapters.slotNamePatterns,
   });
 }
@@ -180,7 +185,7 @@ function buildPasswordResetService(adapters: Adapters, deps: Omit<PasswordResetS
   });
 }
 
-function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens' | 'emailChanges'>): EmailChangeUndoService {
+function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
   return new EmailChangeUndoService({
     ...deps,
     users: adapters.users,
@@ -188,7 +193,6 @@ function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeU
     emailChangeUndoTokens: adapters.emailChangeUndoTokens,
     passwordResetTokens: adapters.passwordResetTokens,
     refreshTokens: adapters.refreshTokens,
-    emailChanges: adapters.emailChangeTransaction,
   });
 }
 
@@ -254,7 +258,7 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
 export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents })),
     resettles: adapters.contestResettles,
     startGames: adapters.upcomingStarts,
     now,

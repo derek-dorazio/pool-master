@@ -17,6 +17,7 @@ import {
   Input,
   LinkButton,
   showToast,
+  Textarea,
   useDisplayPreferences,
   type DetailAction,
   type Fact,
@@ -28,15 +29,16 @@ import { describeBudgetPricing } from './budget-pricing-format';
 import { EventTiersDialog } from './event-tiers-dialog';
 import { formatSportEventStatus } from './sport-admin-utils';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { eventWriteKeys, fieldWriteKeys, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
-import { settingsRequestBody, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
+import { eventWriteKeys, fieldWriteKeys, useSportEventSlotTiersQuery } from './use-sport-event';
+import { editsEventName, settingsRequestBody, settingsSavable, settingsSaveCorrects, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
 import { usePlatformPricingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 
 const logger = getLogger().child({ feature: 'root-admin-event-settings' });
 
 /**
  * The Event page's ⚙ (#1890): the event's details first, with its status moves and automatic
- * lifecycle as actions, then Edit for the details its feed lacks, with one Save
+ * lifecycle as actions, then Edit for its details, a synced event's name and venue as a root
+ * admin's correction of its feed with a note (#3285), with one Save
  * (rules/ux-rules.md §12 item 14).
  */
 export function EventSettingsDialog({
@@ -58,7 +60,6 @@ export function EventSettingsDialog({
   // The tiers it edits are the tier-set slot's (#2044), released with the event; a later slot's are edited on the Field tab.
   const tierSetSlot = event.tierSets.find((set) => set.isTierSetSlot);
   const tiersQuery = useSportEventSlotTiersQuery(event.id, tierSetSlot?.seasonSlotId ?? '');
-  const fieldQuery = useSportEventSlotFieldQuery(event.id, tierSetSlot?.seasonSlotId ?? '');
   const current = valuesOf(event);
 
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: current, mode: 'onChange' });
@@ -69,7 +70,7 @@ export function EventSettingsDialog({
     mutationFn: async (values: SettingsValues) => {
       const response = await updateEvent({
         path: { eventId: event.id },
-        body: settingsRequestBody(values, current, { isTestData: event.isTestData }),
+        body: settingsRequestBody(values, current, event),
       });
       return response.data.event;
     },
@@ -157,7 +158,7 @@ export function EventSettingsDialog({
         </LinkButton>
       ),
     }]),
-    ...(tierSetSlot === undefined || tierSetSlot.tiersLocked || tiersQuery.data === undefined || fieldQuery.data === undefined ? [] : [{
+    ...(tierSetSlot === undefined || tierSetSlot.tiersLocked || tiersQuery.data === undefined ? [] : [{
       id: 'tiers',
       name: 'Tiers',
       description: 'Override the tiers copied from the sport league\'s tier profile, for this event only.',
@@ -189,7 +190,7 @@ export function EventSettingsDialog({
         editLabel="Change name, venue and location"
         {...dialog.modalProps(updateMutation)}
         actions={actions}
-        canSave={form.formState.isValid && form.formState.isDirty}
+        canSave={form.formState.isValid && form.formState.isDirty && settingsSavable(event, current, form.watch())}
         errorFallback="We could not save these details."
         facts={facts}
         open={!confirmOpen}
@@ -198,23 +199,26 @@ export function EventSettingsDialog({
         title={dialog.mode === 'view' ? `${eventNameLabel(event)} settings` : `${eventNameLabel(event)} settings · Edit`}
       >
         <div className="grid gap-4">
-          {event.isTestData ? (
-            <>
-              <FormField error={form.formState.errors.name?.message} label="Name">
-                <Input data-testid="root-admin-sport-event-edit-name" {...form.register('name')} />
-              </FormField>
-              <FormField label="Venue">
-                <Input data-testid="root-admin-sport-event-edit-venue" {...form.register('venue')} />
-              </FormField>
-            </>
+          {editsEventName(event) ? (
+            <FormField error={form.formState.errors.name?.message} label="Name">
+              <Input data-testid="root-admin-sport-event-edit-name" {...form.register('name')} />
+            </FormField>
           ) : null}
+          <FormField label="Venue">
+            <Input data-testid="root-admin-sport-event-edit-venue" {...form.register('venue')} />
+          </FormField>
           <FormField label="Location">
             <Input data-testid="root-admin-sport-event-edit-location" {...form.register('location')} />
           </FormField>
+          {settingsSaveCorrects(event, current, form.watch()) ? (
+            <FormField error={form.formState.errors.note?.message} label="Why you are correcting it">
+              <Textarea data-testid="root-admin-sport-event-edit-note" {...form.register('note')} />
+            </FormField>
+          ) : null}
         </div>
       </DetailEditModal>
-      {tiersOpen && tierSetSlot !== undefined && tiersQuery.data !== undefined && fieldQuery.data !== undefined ? (
-        <EventTiersDialog event={event} field={fieldQuery.data} onClose={() => setTiersOpen(false)} seasonSlotId={tierSetSlot.seasonSlotId} tiers={tiersQuery.data} />
+      {tiersOpen && tierSetSlot !== undefined && tiersQuery.data !== undefined ? (
+        <EventTiersDialog event={event} onClose={() => setTiersOpen(false)} seasonSlotId={tierSetSlot.seasonSlotId} tiers={tiersQuery.data} />
       ) : null}
       <ConfirmDialog
         confirmLabel={event.autoLifecycleEnabled ? 'Turn off automatic lifecycle' : 'Turn on automatic lifecycle'}

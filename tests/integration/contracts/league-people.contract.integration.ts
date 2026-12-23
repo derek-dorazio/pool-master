@@ -275,6 +275,24 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('LeagueRepository.replaceCupSettings', () => {
+      it('replaces that league\'s cup name and Hall of Lame switch only, keeping its name and its profiles as given', async () => {
+        const w = world();
+        const mine = await league(w);
+        const other = await league(w);
+        const updated = await w.leagues.replaceCupSettings(mine.id, {
+          cupName: 'Renamed Cup',
+          platformPointsProfileId: mine.platformPointsProfileId,
+          platformChampionshipProfileId: mine.platformChampionshipProfileId,
+          hallOfLameVisible: !mine.hallOfLameVisible,
+        });
+        expect([updated.cupName, updated.hallOfLameVisible, updated.name, updated.platformPointsProfileId])
+          .toEqual(['Renamed Cup', !mine.hallOfLameVisible, mine.name, mine.platformPointsProfileId]);
+        const untouched = await w.leagues.findById(other.id);
+        expect([untouched?.cupName, untouched?.hallOfLameVisible]).toEqual([other.cupName, other.hallOfLameVisible]);
+      });
+    });
+
     describe('LeagueRepository.inactivate', () => {
       it('makes that league inactive only', async () => {
         const w = world();

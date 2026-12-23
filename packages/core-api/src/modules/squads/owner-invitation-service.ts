@@ -3,14 +3,13 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   LeagueMembershipRepository,
   LeagueRepository,
-  MembershipRepositories,
-  MembershipTransaction,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
+  BackgroundJobRequest,
   LeagueMembership,
   Squad,
   SquadOwnerInvitation,
@@ -71,14 +70,17 @@ interface ReplaceOwnerInput extends InviteOwnerInput {
   targetUserId: string;
 }
 
-export interface SquadOwnerInvitationServiceDeps extends MembershipRepositories {
+export interface SquadOwnerInvitationServiceDeps {
   now: Clock;
+  leagueMemberships: LeagueMembershipRepository;
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
+  squadOwnerInvitations: SquadOwnerInvitationRepository;
   users: UserRepository;
   leagues: Pick<LeagueRepository, 'findById'>;
-  membershipTransaction: MembershipTransaction;
   /** Sends the co-owner invitation (#845 B4) and "you were added as a co-owner" (B5). */
   email: Pick<EmailService, 'send'>;
-  /** A join's follow-ups (#3446): its commissioners' at-once email, queued in the join's transaction. */
+  /** A join's follow-ups (#3446): its commissioners' at-once email, written with the membership that joins. */
   domainEvents: Pick<DomainEvents, 'collectEach'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -95,7 +97,6 @@ export class SquadOwnerInvitationService {
   private readonly squadMembershipRepo: SquadMembershipRepository;
   private readonly users: UserRepository;
   private readonly leagues: Pick<LeagueRepository, 'findById'>;
-  private readonly membershipTransaction: MembershipTransaction;
   private readonly email: Pick<EmailService, 'send'>;
   private readonly domainEvents: Pick<DomainEvents, 'collectEach'>;
   private readonly appBaseUrl: string;
@@ -110,7 +111,6 @@ export class SquadOwnerInvitationService {
     this.squadMembershipRepo = deps.squadMemberships;
     this.users = deps.users;
     this.leagues = deps.leagues;
-    this.membershipTransaction = deps.membershipTransaction;
     this.email = deps.email;
     this.domainEvents = deps.domainEvents;
     this.appBaseUrl = deps.appBaseUrl;
@@ -152,35 +152,32 @@ export class SquadOwnerInvitationService {
       );
     }
 
-    // An account that is already a member is refused inside the transaction, under the league's
+    // An account that is already a member is refused later in this unit of work, under the league's
     // row lock (`provisionOwnerOnSquad`), not read here first as well: that one read is the
     // check, and it sees a member the same invitation sent at the same moment just seated (#2896).
     const existingUser = await this.findUserByEmail(normalizedEmail);
 
-    // One transaction, so a failure part way never leaves an existing account back in the league
+    // One unit of work, the request's, so a failure part way never leaves an existing account back in the league
     // with no team, or seated on the team while the invitation is still pending. An existing
     // account is seated first and its invitation written already accepted, in one write (#2685:
     // writing it pending and then accepting it put the route over the per-request query budget).
     const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
-    const { invitation } = await this.membershipTransaction.run(async (repos) => {
-      // An existing account is seated now, so the league's row lock comes first: of the same
-      // invitation sent twice at once, the second waits here, then finds the account a member in
-      // `provisionOwnerOnSquad` and is refused as a repeat is (#2896). An address with no account
-      // writes a pending invitation instead.
-      if (existingUser) await repos.leagueMemberships.lockLeague(input.leagueId);
-      const joined = existingUser ? await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id) : null;
-      const invitation = await repos.squadOwnerInvitations.create({
-        leagueId: input.leagueId,
-        squadId: input.squadId,
-        email: normalizedEmail,
-        ...freshInviteTerms(now),
-        invitedBy: actorUserId,
-        ...(existingUser
-          ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: now, acceptedBy: existingUser.id }
-          : { status: SharedSquadOwnerInvitationStatus.PENDING }),
-      });
-      return { invitation, joined };
-    }, ({ joined }) => followUps.jobsFor(joined ? [joined.userId] : []));
+    // An existing account is seated now, so the league's row lock comes first: of the same
+    // invitation sent twice at once, the second waits here, then finds the account a member in
+    // `provisionOwnerOnSquad` and is refused as a repeat is (#2896). An address with no account
+    // writes a pending invitation instead.
+    if (existingUser) await this.membershipRepo.lockLeague(input.leagueId);
+    if (existingUser) await this.provisionOwnerOnSquad(input.leagueId, input.squadId, existingUser.id, followUps.jobsFor([existingUser.id]));
+    const invitation = await this.invitationRepo.create({
+      leagueId: input.leagueId,
+      squadId: input.squadId,
+      email: normalizedEmail,
+      ...freshInviteTerms(now),
+      invitedBy: actorUserId,
+      ...(existingUser
+        ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: now, acceptedBy: existingUser.id }
+        : { status: SharedSquadOwnerInvitationStatus.PENDING }),
+    });
     followUps.queued();
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
@@ -238,57 +235,49 @@ export class SquadOwnerInvitationService {
 
     const existingUser = await this.findUserByEmail(normalizedEmail);
     await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
-    // One transaction, so a failure part way never leaves the outgoing owner removed with no
+    // One unit of work, the request's, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
     const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
-    const { invitation } = await this.membershipTransaction.run(async (repos) => {
-      // Takes the league's row lock first, so a replacement already under way commits before this
-      // one reads on.
-      await requireCommissionerLeft({
-        leagueId: input.leagueId,
-        leavingUserIds: [input.targetUserId],
-        leagueMemberships: repos.leagueMemberships,
-      });
-      // The outgoing owner's seat is read again behind that lock: the same replacement sent twice
-      // at once both passed the check above, and the second finds the owner gone here (#2870),
-      // whatever address it names, as it does when sent again afterwards.
-      const seat = await repos.squadMemberships.findBySquadAndUser(input.squadId, input.targetUserId);
-      if (seat?.status !== SquadMembershipStatus.ACTIVE) {
-        throw new SquadOwnerInvitationNotFoundError(`Active owner not found for user ${input.targetUserId}`);
-      }
-      const created = await repos.squadOwnerInvitations.create({
-        leagueId: input.leagueId,
-        squadId: input.squadId,
-        email: normalizedEmail,
-        ...freshInviteTerms(now),
-        status: SharedSquadOwnerInvitationStatus.PENDING,
-        invitedBy: actorUserId,
-        replacementForUserId: input.targetUserId,
-      });
+    // Takes the league's row lock first, so a replacement already under way commits before this
+    // one reads on.
+    await requireCommissionerLeft({
+      leagueId: input.leagueId,
+      leavingUserIds: [input.targetUserId],
+      leagueMemberships: this.membershipRepo,
+    });
+    // The outgoing owner's seat is read again behind that lock: the same replacement sent twice
+    // at once both passed the check above, and the second finds the owner gone here (#2870),
+    // whatever address it names, as it does when sent again afterwards.
+    const seat = await this.squadMembershipRepo.findBySquadAndUser(input.squadId, input.targetUserId);
+    if (seat?.status !== SquadMembershipStatus.ACTIVE) {
+      throw new SquadOwnerInvitationNotFoundError(`Active owner not found for user ${input.targetUserId}`);
+    }
+    const created = await this.invitationRepo.create({
+      leagueId: input.leagueId,
+      squadId: input.squadId,
+      email: normalizedEmail,
+      ...freshInviteTerms(now),
+      status: SharedSquadOwnerInvitationStatus.PENDING,
+      invitedBy: actorUserId,
+      replacementForUserId: input.targetUserId,
+    });
 
-      // A user belongs to a league only while they own a team in it, so losing their seat ends
-      // their league membership too — the same unit `SquadService.removeOwner` uses.
-      await inactivateLeagueMemberUnit({
-        leagueId: input.leagueId,
-        userId: input.targetUserId,
-        membershipRepo: repos.leagueMemberships,
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
-        // Replacing a sole owner leaves the team ownerless until the replacement accepts. It is
-        // being handed on, not closed, so it stays active and keeps its entries and its pending
-        // invitations, this one included.
-        whenLastOwnerLeaves: 'KEEP_TEAM',
-      });
+    // A user belongs to a league only while they own a team in it, so losing their seat ends
+    // their league membership too — the same unit `SquadService.removeOwner` uses.
+    await inactivateLeagueMemberUnit({
+      leagueId: input.leagueId,
+      userId: input.targetUserId,
+      membershipRepo: this.membershipRepo,
+      squadRepo: this.squadRepo,
+      squadMembershipRepo: this.squadMembershipRepo,
+      // Replacing a sole owner leaves the team ownerless until the replacement accepts. It is
+      // being handed on, not closed, so it stays active and keeps its entries and its pending
+      // invitations, this one included.
+      whenLastOwnerLeaves: 'KEEP_TEAM',
+    });
 
-      if (!existingUser) {
-        return { invitation: created, joined: null };
-      }
-      const joined = await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id);
-      return {
-        invitation: await acceptJustCreated(repos.squadOwnerInvitations, created.id, existingUser.id, now),
-        joined,
-      };
-    }, ({ joined }) => followUps.jobsFor(joined ? [joined.userId] : []));
+    if (existingUser) await this.provisionOwnerOnSquad(input.leagueId, input.squadId, existingUser.id, followUps.jobsFor([existingUser.id]));
+    const invitation = existingUser ? await acceptJustCreated(this.invitationRepo, created.id, existingUser.id, now) : created;
     followUps.queued();
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
@@ -498,28 +487,29 @@ export class SquadOwnerInvitationService {
 
   private async acceptPending({ invitation, squad }: PendingOwnerInvitation, userId: string): Promise<TeamOwnerInvitationDto> {
     const now = this.now();
-    // An account already a member is refused inside the transaction, under the league's row lock
+    // An account already a member is refused under the league's row lock
     // (`provisionOwnerOnSquad`), not read here first as well (#2926).
-    // One transaction, so the user is seated on the team exactly when the invitation is accepted.
+    // One unit of work, the request's, so the user is seated on the team exactly when the invitation is accepted.
     const followUps = await this.joinFollowUps(invitation.leagueId, userId);
-    const { accepted } = await this.membershipTransaction.run(async (repos) => {
+    const acceptSeated = async (): Promise<SquadOwnerInvitation> => {
       // The league's row lock first, then the invitation read again behind it: of the same accept
       // sent twice at once, both passed the pending check above, and the second waits here and
       // finds the invitation accepted, as an accept sent again afterwards does (#2926).
-      await repos.leagueMemberships.lockLeague(invitation.leagueId);
-      const current = await repos.squadOwnerInvitations.findById(invitation.id);
+      await this.membershipRepo.lockLeague(invitation.leagueId);
+      const current = await this.invitationRepo.findById(invitation.id);
       const refusal = current ? acceptRefusalOf(current, now) : InvitationRefusal.REVOKED;
       if (refusal) throw refusedInvitationError(refusal);
-      const joined = await this.provisionOwnerOnSquad(repos, invitation.leagueId, invitation.squadId, userId);
+      await this.provisionOwnerOnSquad(invitation.leagueId, invitation.squadId, userId, followUps.jobsFor([userId]));
       // Accepted only while still PENDING (#2981): a revoke takes no league lock, so one that
       // committed since the read above wins, and this accept rolls back with nobody seated.
-      const accepted = await repos.squadOwnerInvitations.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: now });
+      const accepted = await this.invitationRepo.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: now });
       if (!accepted) {
-        const settled = await repos.squadOwnerInvitations.findById(invitation.id);
+        const settled = await this.invitationRepo.findById(invitation.id);
         throw refusedInvitationError((settled && acceptRefusalOf(settled, now)) ?? InvitationRefusal.REVOKED);
       }
-      return { accepted, joined };
-    }, ({ joined }) => followUps.jobsFor([joined.userId])).catch((error: unknown) => {
+      return accepted;
+    };
+    const accepted = await acceptSeated().catch((error: unknown) => {
       // A second accept of this invitation waits on the lock and is refused by the re-read, so it
       // never gets here. A league invite link accepted at the same moment can: that join takes
       // no league lock and may insert this user's membership or team row first (#2869, #2948).
@@ -583,8 +573,8 @@ export class SquadOwnerInvitationService {
   }
 
   /**
-   * A join's follow-ups (#3446), collected before its write: the commissioners' at-once email, for
-   * the transaction to write once it knows the account joined. None when no account joins.
+   * A join's follow-ups (#3446), collected before its write: the commissioners' at-once email, which
+   * the membership write queues when the account joins. None when no account joins.
    */
   private async joinFollowUps(leagueId: string, userId: string | undefined): Promise<JobsForBatchWrite> {
     return this.domainEvents.collectEach(userId === undefined ? [] : [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId, userId }], (event) => event.userId);
@@ -592,28 +582,28 @@ export class SquadOwnerInvitationService {
 
   /** Seats `userId` on the squad, bringing them into the league; returns their league membership. */
   private async provisionOwnerOnSquad(
-    repos: MembershipRepositories,
     leagueId: string,
     squadId: string,
     userId: string,
+    joinJobs: readonly BackgroundJobRequest[],
   ): Promise<LeagueMembership> {
     const now = this.now();
-    const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(leagueId, userId);
+    const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId, { fresh: true });
     if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
       throw leagueMemberConflictError();
     }
     // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
     // answered as the check above answers one.
     const membership = existingMembership
-      ? await repos.leagueMemberships.rejoinAsMember(existingMembership, now) ?? alreadyMember()
-      : await repos.leagueMemberships.create({
+      ? await this.membershipRepo.rejoinAsMember(existingMembership, now, joinJobs) ?? alreadyMember()
+      : await this.membershipRepo.create({
         leagueId,
         userId,
         role: LeagueRole.MEMBER,
         joinedAt: now,
-      });
+      }, joinJobs);
 
-    const squadMembership = await repos.squadMemberships.findByLeagueAndUser(leagueId, userId);
+    const squadMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, userId);
     // The user was no active league member a moment ago, and an active squad membership comes
     // only with an active league membership (`domain-model-conventions-rules.md` §12).
     if (squadMembership?.status === SquadMembershipStatus.ACTIVE && squadMembership.squadId !== squadId) {
@@ -623,7 +613,7 @@ export class SquadOwnerInvitationService {
       return membership;
     }
     // The team is read again behind its row lock: a commissioner who ended it since the check
-    // before this transaction wins, and nobody is seated on an inactive team (#3024).
+    // before this unit of work wins, and nobody is seated on an inactive team (#3024).
     const seat = await seatOwner({
       leagueId,
       squadId,
@@ -631,8 +621,8 @@ export class SquadOwnerInvitationService {
       now,
       existingSeat: squadMembership,
       ifTeamInactive: 'REFUSE',
-      squadRepo: repos.squads,
-      squadMembershipRepo: repos.squadMemberships,
+      squadRepo: this.squadRepo,
+      squadMembershipRepo: this.squadMembershipRepo,
     });
     if (!seat) alreadyMember();
     return membership;
@@ -698,7 +688,7 @@ function alreadyMember(): never {
   throw leagueMemberConflictError();
 }
 
-/** Accepts the invitation this transaction just wrote PENDING, which nothing else can have moved yet. */
+/** Accepts the invitation this unit of work just wrote PENDING, which nothing else can have moved yet. */
 async function acceptJustCreated(
   invitations: SquadOwnerInvitationRepository,
   invitationId: string,
@@ -706,7 +696,7 @@ async function acceptJustCreated(
   acceptedAt: Date,
 ): Promise<SquadOwnerInvitation> {
   const accepted = await invitations.acceptPending(invitationId, { acceptedBy, acceptedAt });
-  if (!accepted) throw new Error(`Co-owner invitation ${invitationId} was written PENDING in this transaction but is no longer PENDING.`);
+  if (!accepted) throw new Error(`Co-owner invitation ${invitationId} was written PENDING in this unit of work but is no longer PENDING.`);
   return accepted;
 }
 

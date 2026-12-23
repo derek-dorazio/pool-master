@@ -3,6 +3,7 @@ import { registerSchema } from './schema-registry';
 import {
   ProviderCode,
   AutoReleaseCheckOutcome,
+  EventNameSetBy,
   CompetitionFormat,
   ContestOpening,
   ContestOpeningReason,
@@ -175,6 +176,7 @@ export const SportEventDtoSchema = z.object({
   tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).describe('The picks per tier a tiered contest on the event\'s tier-set slot may take (#2107): 1 up to its smallest tier\'s size, in order, each with its roster and default scores that count. Empty while the event has no tiers or a tier is empty; the API then checks no picks-per-tier bound.'),
   releaseChecks: z.array(ReleaseCheckDtoSchema).nullable().describe('A DRAFT event\'s ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin\'s release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin\'s read of the one event; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
   releaseConsequence: EventReleaseConsequenceDtoSchema.nullable().describe('What a root admin\'s release of the event does (#3300), for the Release confirm: non-null exactly when the release is allowed now, a DRAFT whose checks that hold every release all pass. Filled on a root admin\'s read of the one event, beside releaseChecks; null on lists, on an admin action\'s answer, for anyone but a root admin, and once the event is released.'),
+  nameSetBy: z.enum(EventNameSetBy).nullable().describe(`Who sets the event's own name (#3285): FEED where its league's events sync takes it from the feed, and only there a root admin may correct it (updateEvent with a note); ADMIN for a test event, named by hand; COMPETITION or SLOT_DEFINITION where the model names it, changed there. Filled on a root admin's read of the one event; null on lists, on an admin action's answer and for anyone but a root admin. ${ADMIN_ONLY}`),
   lastAutoReleaseCheck: SportEventAutoReleaseCheckDtoSchema.nullable().describe(`The latest automatic release try, as the sweep stored it, so a page shows the last try without judging the checks again. Null until the first try, and once a root admin releases the event by hand. The checks as they stand now are releaseChecks. ${ADMIN_ONLY}`),
   adminCounts: SportEventAdminCountsDtoSchema.nullable().describe('The root admin\'s counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.'),
   syncKinds: z.array(EventSyncKindSchema).describe(`The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. ${ADMIN_ONLY}`),
@@ -227,10 +229,11 @@ export const CreateSportEventRequestSchema = z.object({
 export type CreateSportEventRequest = z.infer<typeof CreateSportEventRequestSchema>;
 
 export const UpdateSportEventRequestSchema = z.object({
-  name: z.string().min(1).optional(),
-  venue: z.string().nullable().optional().describe('null clears it.'),
+  name: z.string().min(1).optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s name (#3285), offered only where nameSetBy is FEED: 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION where the competition or the slot names the event.'),
+  venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears a test event\'s, and is refused on any other (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
   location: z.string().nullable().optional().describe('null clears it.'),
   autoLifecycleEnabled: z.boolean().optional(),
+  note: z.string().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); a test event\'s needs none.'),
 }).describe('Changes to an event; omitted fields are left alone. Its dates are its Season slots\', so none is here.');
 export type UpdateSportEventRequest = z.infer<typeof UpdateSportEventRequestSchema>;
 
@@ -306,9 +309,21 @@ export const ReplaceSportEventTiersRequestSchema = z.object({
     tierKey: z.string().min(1),
     tierNumber: z.number().int().min(1),
   })).min(1),
-  reassignOrphansTo: z.string().optional().describe('A tierKey from this request; where participants in a removed tier go once a tier was placed by hand, and required then when a removed tier still has participants. Ignored otherwise: the field is placed in the new tiers afresh.'),
 }).describe('The event\'s full tier list, replacing the current one.');
 export type ReplaceSportEventTiersRequest = z.infer<typeof ReplaceSportEventTiersRequestSchema>;
+
+const SportEventTiersReplacePreviewQuerySchema = z.object({
+  tierKeys: z.array(z.string().min(1)).min(1).describe('The tier keys the replace would keep (ReplaceSportEventTiersRequest tiers). Repeat the parameter for several.'),
+}).describe('The tiers a replace would leave the slot\'s set with.');
+export type SportEventTiersReplacePreviewQuery = z.infer<typeof SportEventTiersReplacePreviewQuerySchema>;
+
+const SportEventTiersReplacePreviewResponseSchema = z.object({
+  droppedHandPlacements: z.array(z.object({
+    sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) a root admin placed by hand.'),
+    tierKey: z.string().describe('The tier it was placed in, which the replace drops.'),
+  })).describe('Each row a root admin placed by hand in a tier the replace drops: its override closes, and the tiering calculation places it with the rest. Empty when every hand placement holds.'),
+}).describe('What replacing the slot\'s tiers does to its hand placements (#3287).');
+export type SportEventTiersReplacePreviewResponse = z.infer<typeof SportEventTiersReplacePreviewResponseSchema>;
 
 export const AutoAssignSportEventTiersRequestSchema = z.object({
   tierSize: z.number().int().min(1).optional().describe('Participants per tier but the last, instead of the sport league\'s tier profile\'s; the last tier takes the rest, or up to the profile\'s cap. Omitted: an event with its profile\'s tier count gets the profile\'s tier size (10 for golf\'s six tiers of ten) while the field reaches the last tier; any other tier count, or a smaller field, gets the active field spread evenly over its tiers, larger tiers first (22 on four tiers is 6/6/5/5). 422 TIER_SIZE_NOT_FOR_RANGES when the league\'s tier profile is RANGES: its ranges place the field, so a tier size has nothing to set.'),
@@ -321,6 +336,7 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
     tierKey: z.string(),
     tierOrderIndex: z.number().int(),
   })).min(1).describe('The full desired placement, applied all or none.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier on an event that is not a test event: each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null on a test event, and for a save that only reorders within tiers.'),
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
 
@@ -347,9 +363,11 @@ export const SportEventParticipantValuationDtoSchema = z.object({
   id: z.uuid(),
   sportEventTierId: z.uuid().nullable().describe('The tier the participant is placed in; null when untiered.'),
   tierOrderIndex: z.number().int().nullable().describe('Order within the tier.'),
-  tierAssignedSource: z.enum(ValuationSource).nullable(),
+  tierAssignedSource: z.enum(ValuationSource).nullable().describe('What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.'),
+  tierOverrideId: z.uuid().nullable().describe('The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation\'s tier stands.'),
   price: z.number().nullable().describe('Price in a budget contest; null when unpriced.'),
-  priceAssignedSource: z.enum(ValuationSource).nullable(),
+  priceAssignedSource: z.enum(ValuationSource).nullable().describe('What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.'),
+  priceOverrideId: z.uuid().nullable().describe('The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation\'s price stands.'),
 }).describe('A field row\'s tier placement and price, each set independently.');
 export type SportEventParticipantValuationDto = z.infer<typeof SportEventParticipantValuationDtoSchema>;
 
@@ -447,10 +465,10 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
   participants: z.array(z.object({
     sportEventParticipantId: z.uuid(),
     ...SportEventParticipantPatchShape,
-    price: z.number().nullable().optional().describe('A manual price; null clears it.'),
-    tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
+    price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null clears it, on a test event only.'),
+    tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; null clears (a test event only: on a synced event an entered value is cleared by removing its override).'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on a synced event when the save changes a ranking, seed or odds, each then a fill the feed\'s first value replaces (#3286); null on a test event, and for a save of prices and tiers only.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on an event that is not a test event when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287); null on a test event.'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
@@ -499,6 +517,8 @@ registerSchema('SlotPricing', SlotPricingSchema);
 registerSchema('SlotTierLayout', SlotTierLayoutSchema);
 registerSchema('AutoAssignSportEventPricesRequest', AutoAssignSportEventPricesRequestSchema);
 registerSchema('SportEventPricePreviewQuery', SportEventPricePreviewQuerySchema);
+registerSchema('SportEventTiersReplacePreviewQuery', SportEventTiersReplacePreviewQuerySchema);
+registerSchema('SportEventTiersReplacePreviewResponse', SportEventTiersReplacePreviewResponseSchema);
 registerSchema('SportEventPricePreviewResponse', SportEventPricePreviewResponseSchema);
 registerSchema('SportEventParticipantValuationDto', SportEventParticipantValuationDtoSchema);
 registerSchema('SportEventParticipantStandingDto', SportEventParticipantStandingDtoSchema);

@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../core/clock';
-import { AdminOverrideLockScope, MatchStatus, StartPrecision, type FactSource } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, MatchStatus, StartPrecision, type HandFactSource } from '@poolmaster/shared/domain';
 import type { ScopeLocks, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
@@ -42,7 +42,7 @@ export class TestSeriesGameService {
    * it is not there yet, a completion time sent with any status but COMPLETED or missing with it,
    * a side that is not the match's, or a new time for a Game already made.
    */
-  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<TestSeriesGameResponse> {
+  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: HandFactSource): Promise<TestSeriesGameResponse> {
     const { sportEventId, roundNumber, matchNumber, gameNumber, body } = input;
     // The event's lock before the match the write is decided on is read (#3113): two writers of
     // one event's results come one after the other, each with its own results version.

@@ -72,6 +72,7 @@ import {
   getProviderRegistry,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationAdapters,
 } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
 import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -79,7 +80,7 @@ import { failedJob, succeededJob, systemJobRequests } from '../../support/failed
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { zSportLeagueSetupCheckListResponse } from '@poolmaster/contract/sdk/schemas';
-import { undatedSyncedSlotIdIn } from '../../support/test-slots';
+import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
@@ -88,7 +89,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId, mapEventToProvider, withCurrentSeason, createEventOnRoundSlots } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
+import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
+import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
@@ -309,6 +311,35 @@ async function seedSyncFindings(findings: number) {
         firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(),
       },
     });
+  }
+  return createTestUser({ isRootAdmin: true });
+}
+
+/**
+ * `findings` open Re-settle findings (RESULT_CHANGED_AFTER_SETTLEMENT), each on a slot of its own
+ * league with a correction's Re-settle waiting under the slot's key (#3088), so the list reads
+ * every slot's waiting job.
+ */
+async function seedQueuedResettleFindings(findings: number) {
+  const prisma = getPrisma();
+  const sport = await golf();
+  const suffix = randomUUID().slice(0, 8);
+  for (let index = 0; index < findings; index += 1) {
+    const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Resettle Tour ${suffix} ${String(index)}` } });
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2026);
+    const seasonSlotId = await testSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId, new Date(Date.now() - 7 * DAY));
+    const event = await createEventOnSlots(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `Resettle Open ${suffix} ${String(index)}`, seasonSlotIds: [seasonSlotId] });
+    await prisma.providerSyncFinding.create({
+      data: {
+        kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN,
+        sportLeagueId: sportLeague.id, sportEventId: event.id, seasonSlotId,
+        firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(),
+      },
+    });
+    const runAt = new Date(Date.now() + 30 * 60_000);
+    await integrationAdapters(getAppPrisma()).backgroundJobs.enqueueReturning(
+      resettleSlotContestsJob(systemJobRequests(getAppPrisma()), { of: ResettleOf.CORRECTION, seasonSlotId, sportEventId: event.id, requestedAt: runAt }, runAt),
+    );
   }
   return createTestUser({ isRootAdmin: true });
 }
@@ -856,6 +887,15 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
       seed: seedSyncFindings,
       call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
       rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.length,
+    });
+  });
+
+  it('GET the sync findings: the same statements for 2 Re-settle findings as for 20, each saying when its slot\'s waiting Re-settle is due (#3088)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/ingestion/sync-findings/',
+      seed: seedQueuedResettleFindings,
+      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
+      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.filter((finding) => finding.resettleQueuedAt !== null).length,
     });
   });
 

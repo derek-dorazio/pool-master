@@ -35,6 +35,9 @@ import type {
   SportLeagueFeedMapping,
   SportEventParticipantStatus,
   EnterableFactsWrite,
+  EventNameShape,
+  FedFactsWrite,
+  CalculatedFactsWrite,
   Participant,
   ParticipantType,
   ProviderSyncKind,
@@ -253,6 +256,20 @@ export interface SportEventEdit {
   /** Its end with its precision (#3570): a day-only end stored at 00:00 UTC of its day; null clears it. */
   end?: StartWithPrecision | null;
   autoLifecycleEnabled?: boolean;
+}
+
+/** An event's own facts a root admin may correct (#3285): each given one is written, an omitted one kept. */
+export interface SportEventFactValues {
+  name?: string;
+  /** Null clears it: a test event's alone, whose venue no feed writes. */
+  venue?: string | null;
+}
+
+/** A write of an event's own facts, saying who writes them (#3285): a feed's carries what it did to the overrides it met. */
+export interface SportEventFactsWrite {
+  sportEventId: string;
+  values: SportEventFactValues;
+  enterableFacts: EnterableFactsWrite;
 }
 
 /**
@@ -577,6 +594,18 @@ export interface SportEventRepository {
    */
   markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
+   * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
+   * event, and its first Season slot's definition and competition. Null for an unknown event, or one
+   * that covers no slot. One read.
+   */
+  findNameShape(sportEventId: string): Promise<EventNameShape | null>;
+  /**
+   * Writes an event's own name and venue (#3285), saying who writes them: a root admin's entry
+   * (whose override the entry records itself), a test event's, or the events sync's, which carries
+   * what it did to the standing overrides it met, applied in the same write.
+   */
+  writeFacts(write: SportEventFactsWrite): Promise<void>;
+  /**
    * The numbers of the tiers no active field row is in, per event slot id (#2044), in tier order,
    * for each slot asked about (empty where none). An event can't be released while its first
    * slot's set has any: no entry could pick from them.
@@ -681,7 +710,7 @@ export interface SportEventParticipantCreate {
 export type AdminFieldFactsWrite = Extract<EnterableFactsWrite, { overrideEffects: readonly [] }>;
 
 /** Who writes a field row's enterable facts in a sync: the feed, with what the write does to the overrides it met. */
-export type FedFieldFactsWrite = Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
+export type FedFieldFactsWrite = FedFactsWrite;
 
 /**
  * One save of field rows outside the sync (#3286): a save that writes any of a row's ranking, seed,
@@ -733,6 +762,8 @@ export interface SportEventParticipantView {
    * the set every field read shows); null when it has none there.
    */
   valuation: SportEventSlotParticipantValuation | null;
+  /** The standing root admin overrides holding that valuation's tier and price by hand (#3287); null for one the calculation's value stands for. */
+  handValues: { tierOverrideId: string | null; priceOverrideId: string | null };
   standing: SportEventParticipantStanding | null;
   /**
    * This row's side result in each FIELD Game of its event (#2008), in round order: a race's one
@@ -914,10 +945,9 @@ export interface SportEventSlotTierRepository {
   createMany(tiers: readonly SportEventSlotTierCreate[]): Promise<void>;
   /**
    * Replaces a slot's tiers with `tiers`, keyed by tierKey, all or none. Valuations on a removed
-   * tier move to `reassignTo` (a tierKey in `tiers`) with no order, or lose their tier when none
-   * is given.
+   * tier lose their tier, which the tiering calculation then places again.
    */
-  replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void>;
+  replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[]): Promise<void>;
   /** Valuations placed in each tier of these slots' sets of the kinds asked, with the tier's slot and set kind, in one grouped read; a tier with none is left out. */
   countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]>;
 }
@@ -949,6 +979,20 @@ export interface PriceAssignment {
   source: ValuationSource;
 }
 
+/**
+ * A root admin's hand placement of a field row in a tier (#3287): its tier and its place there. It
+ * writes no source: the source columns keep the calculation's basis, and the hand placement is the
+ * `AdminOverride` the service opens beside it.
+ */
+export type HandTierPlacement = Omit<TierAssignment, 'source' | 'sportEventSlotTierId'> & { sportEventSlotTierId: string };
+
+/** A valuation's tier, by its key, and its price: null for none. */
+export interface ValuationTierKeyAndPrice {
+  id: string;
+  tierKey: string | null;
+  price: number | null;
+}
+
 /** The slot a valuation write is on: its id, and its event's, which its field rows are of. */
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
@@ -957,25 +1001,38 @@ export interface SportEventSlotParticipantValuationRepository {
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
-  /** Places field rows in the slot's tiers, all or none. Prices are untouched. */
-  assignTiers(slot: ValuedSlot, assignments: readonly TierAssignment[]): Promise<void>;
   /**
-   * Auto-tiers field rows and records on the slot the profile and tier size they were tiered
-   * with, all or none (#1844, #2044). Prices are untouched.
+   * Each valuation's tier, by its key, and its price, in one read (#3287): what a root admin
+   * override of either holds now. A valuation id with no row is left out.
+   */
+  findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]>;
+  /**
+   * A root admin's hand placements of field rows in the slot's tiers, all or none (#3287): each
+   * row's tier and place, its source left as the calculation wrote it. Prices are untouched.
+   */
+  assignTiers(slot: ValuedSlot, placements: readonly HandTierPlacement[]): Promise<void>;
+  /**
+   * The tiering calculation's placements, and on the slot the profile and tier size they were
+   * tiered with, all or none (#1844, #2044), with what the calculation does to the overrides it
+   * met (`write.overrideEffects`, #3287) in the same transaction. A row an override was ever kept
+   * on is written in place, so the override's key holds. Prices are untouched.
    */
   assignSlotTiers(input: {
     slot: ValuedSlot;
     tierSettings: SlotTierSettings;
     assignments: readonly TierAssignment[];
+    write: CalculatedFactsWrite;
   }): Promise<void>;
   /**
-   * Prices field rows and records on the slot the values they were priced with, all or none
-   * (#93, #2044). Tiers are untouched.
+   * The pricing calculation's prices, and on the slot the values they were priced with, all or
+   * none (#93, #2044), with what the calculation does to the overrides it met, as
+   * `assignSlotTiers`. Tiers are untouched.
    */
   assignSlotPrices(input: {
     slot: ValuedSlot;
     pricing: SlotPricing;
     assignments: readonly PriceAssignment[];
+    write: CalculatedFactsWrite;
   }): Promise<void>;
 }
 

@@ -117,6 +117,9 @@ describe('An event\'s field', () => {
     // a field with no matches reads no further. The event's FIELD matches (a race, a golf round,
     // #2008) are read first by the event, then their side results in one statement.
     expect(statementCounts(statements)).toEqual([
+      // The standing tier and price overrides of the rows' valuations, which say which values a root
+      // admin holds by hand (#3287): one statement, under the valuations' read.
+      ['SELECT admin_overrides', 1],
       // In the field's query, whether a tiered or budget template lists each of its event's slots,
       // which decides the slot whose set prices the field (#2044).
       ['SELECT contest_config_template_slots', 1],

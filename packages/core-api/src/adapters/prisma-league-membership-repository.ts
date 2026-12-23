@@ -4,10 +4,11 @@
 
 import type { LeagueMembership as PrismaLeagueMembership, Prisma } from '@prisma/client';
 import type { LeagueMembershipRepository, MembershipInLeague, MembershipReadOptions } from '@poolmaster/shared/db';
-import type { LeagueMembership, LeagueMembershipStatusMove } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, LeagueMembership, LeagueMembershipStatusMove } from '@poolmaster/shared/domain';
 import { LEAGUE_MEMBERSHIP_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
-import { forgettingReads, isRootClient, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
+import { forgetReads, forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
@@ -32,6 +33,8 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
 
   async lockLeague(leagueId: string): Promise<void> {
     await this.locks.leagueForMembership(leagueId);
+    // What the request read before the lock may have changed while it waited for it.
+    for (const read of [ReadMemoKey.leagueMembership, ReadMemoKey.squad, ReadMemoKey.squadMembership]) forgetReads(read);
   }
 
   async findByLeagues(leagueIds: readonly string[], roles?: readonly LeagueRole[]): Promise<LeagueMembership[]> {
@@ -66,7 +69,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
   /**
    * Remembered for the request (#1176): the permission gate and the handler both ask for it.
    * An ACTIVE membership is also kept by this task for the cache's TTL (#1438); "not a member"
-   * never is. A read through a transaction sees its own rows, so it skips both. `fresh` skips the
+   * never is. `fresh` skips the
    * cache for a precondition that decides a write, so a member who left on another task can rejoin
    * here at once; it is remembered for the request under its own key.
    */
@@ -77,9 +80,6 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       });
       return row ? mapToMembership(row) : null;
     };
-    if (!isRootClient(this.prisma)) {
-      return load();
-    }
     if (options?.fresh) {
       return memoizedRead(this.prisma, `${ReadMemoKey.leagueMembership}fresh:${leagueId}:${userId}`, load);
     }
@@ -97,6 +97,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
 
   async create(
     membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
+    jobs: readonly BackgroundJobRequest[] = [],
   ): Promise<LeagueMembership> {
     await this.locks.leagueForMembership(membership.leagueId);
     const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () => refusingTakenKeys(LEAGUE_MEMBERSHIP_UNIQUE_KEYS, () => this.prisma.leagueMembership.create({
@@ -109,6 +110,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       },
     }))));
     this.cache.forget(row.leagueId, row.userId);
+    await insertBackgroundJobs(this.prisma, jobs);
     return mapToMembership(row);
   }
 
@@ -119,8 +121,10 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return this.forgotten(rows);
   }
 
-  async rejoinAsMember(membership: MembershipInLeague, joinedAt: Date): Promise<LeagueMembership | null> {
-    return this.moveStatus(membership, { from: [MembershipStatus.INACTIVE], to: MembershipStatus.ACTIVE }, { role: LeagueRole.MEMBER, joinedAt });
+  async rejoinAsMember(membership: MembershipInLeague, joinedAt: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<LeagueMembership | null> {
+    const rejoined = await this.moveStatus(membership, { from: [MembershipStatus.INACTIVE], to: MembershipStatus.ACTIVE }, { role: LeagueRole.MEMBER, joinedAt });
+    if (rejoined) await insertBackgroundJobs(this.prisma, jobs);
+    return rejoined;
   }
 
   async inactivate(membership: MembershipInLeague): Promise<LeagueMembership | null> {

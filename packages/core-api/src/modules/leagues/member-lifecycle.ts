@@ -90,8 +90,7 @@ export async function inactivateLeagueMemberUnit(
  * are the members the write demotes or removes, and it is refused when they include an active
  * commissioner and no other active commissioner stays.
  *
- * The one home of the rule (#2409). It runs inside the write's own transaction, through that
- * transaction's membership repository: it takes the league's row lock before it reads the
+ * The one home of the rule (#2409). It runs inside the write's unit of work: it takes the league's row lock before it reads the
  * commissioners, so two commissioners demoting each other at the same moment take turns and the
  * second is refused, instead of both passing and leaving the league with none. Role changes,
  * member removal (leaving included), team inactivation, co-owner removal and owner replacement
@@ -100,13 +99,12 @@ export async function inactivateLeagueMemberUnit(
 export async function requireCommissionerLeft(input: {
   leagueId: string;
   leavingUserIds: readonly string[];
-  /** The write's transaction's repository. */
   leagueMemberships: Pick<LeagueMembershipRepository, 'lockLeague' | 'findByLeague'>;
   logger?: FastifyBaseLogger;
 }): Promise<void> {
   await input.leagueMemberships.lockLeague(input.leagueId);
   const leaving = new Set(input.leavingUserIds);
-  // findByLeague answers ACTIVE memberships only, read fresh through the transaction.
+  // findByLeague answers ACTIVE memberships only, never the task's cache.
   const commissioners = (await input.leagueMemberships.findByLeague(input.leagueId))
     .filter((membership) => membership.role === LeagueRole.COMMISSIONER);
   if (!commissioners.some((membership) => leaving.has(membership.userId))) return;

@@ -17,7 +17,6 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadOwnerInvitationRepo,
   fakeSquadRepo,
-  passThroughMembershipTransaction,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 
@@ -62,12 +61,12 @@ describe('MemberService', () => {
     const membershipRepo = createMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
     });
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     const updatedMembership = await service.changeRole({
       leagueId: 'league-1',
@@ -91,12 +90,12 @@ describe('MemberService', () => {
       // The guarded write finds the membership no longer ACTIVE.
       changeRole: jest.fn().mockResolvedValue(null),
     });
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.changeRole({
       leagueId: 'league-1',
@@ -106,12 +105,12 @@ describe('MemberService', () => {
   });
 
   it('rejects changing the role for a missing member', async () => {
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: createMembershipRepo(),
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.changeRole({
       leagueId: 'league-1',
@@ -128,12 +127,12 @@ describe('MemberService', () => {
         status: LeagueMembershipStatus.INACTIVE,
       })),
     });
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.changeRole({
       leagueId: 'league-1',
@@ -155,12 +154,12 @@ describe('MemberService', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(commissioner),
       findByLeague: jest.fn().mockResolvedValue([commissioner]),
     });
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.changeRole({
       leagueId: 'league-1',
@@ -199,12 +198,12 @@ describe('MemberService', () => {
       findBySquad: jest.fn().mockResolvedValue([]),
     });
     const squadRepo = createSquadRepo();
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: membershipRepo,
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await service.removeMember('league-1', 'user-1');
 
@@ -229,12 +228,12 @@ describe('MemberService', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(commissioner),
       findByLeague: jest.fn().mockResolvedValue([commissioner]),
     });
-    const service = new MemberService(passThroughMembershipTransaction({
+    const service = new MemberService({
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo(),
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
-    }));
+    });
 
     await expect(service.removeMember('league-1', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', statusCode: 400 });
   });

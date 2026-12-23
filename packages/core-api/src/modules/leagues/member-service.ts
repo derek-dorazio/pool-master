@@ -5,7 +5,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   LeagueMembershipRepository,
-  MembershipTransaction,
+  SquadMembershipRepository,
+  SquadOwnerInvitationRepository,
+  SquadRepository,
 } from '@poolmaster/shared/db';
 import type { LeagueMembership, LeagueRole as LeagueRoleType } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
@@ -25,20 +27,26 @@ export interface ChangeRoleInput {
 
 export interface MemberServiceDeps {
   leagueMemberships: LeagueMembershipRepository;
-  /** Removal writes the squad tables too, but only through this transaction's repositories. */
-  membershipTransaction: MembershipTransaction;
+  /** Removing a member ends their seat, and their team and its invitations when they were its last owner. */
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
+  squadOwnerInvitations: SquadOwnerInvitationRepository;
   logger?: FastifyBaseLogger;
 }
 
 /** Owns league membership: roles and a member's lifecycle. */
 export class MemberService {
   private readonly membershipRepo: LeagueMembershipRepository;
-  private readonly membershipTransaction: MembershipTransaction;
+  private readonly squadRepo: SquadRepository;
+  private readonly squadMembershipRepo: SquadMembershipRepository;
+  private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
   private readonly logger?: FastifyBaseLogger;
 
   constructor(deps: MemberServiceDeps) {
     this.membershipRepo = deps.leagueMemberships;
-    this.membershipTransaction = deps.membershipTransaction;
+    this.squadRepo = deps.squads;
+    this.squadMembershipRepo = deps.squadMemberships;
+    this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
 
@@ -83,22 +91,20 @@ export class MemberService {
         ? new MemberOperationError('Cannot change the role of an inactive league member', 'LEAGUE_MEMBER_INACTIVE')
         : new MemberOperationError('The member already has that role', 'LEAGUE_MEMBER_ROLE_UNCHANGED');
     }
-    // Read before the transaction, which is safe: a stale read can only add a check the lock then
+    // Read before the lock, which is safe: a stale read can only add a check the lock then
     // settles, and a promotion never needs one.
     const demotesCommissioner = membership.role === LeagueRole.COMMISSIONER && input.newRole !== LeagueRole.COMMISSIONER;
-    const updatedMembership = await this.membershipTransaction.run(async (repos) => {
-      if (demotesCommissioner) {
-        await requireCommissionerLeft({
-          leagueId: input.leagueId,
-          leavingUserIds: [membership.userId],
-          leagueMemberships: repos.leagueMemberships,
-          logger: this.logger,
-        });
-      }
-      // Only while still ACTIVE, behind the league's membership lock (#3503): a leave or removal
-      // that won since the read above ends the membership first, and the role is not written.
-      return repos.leagueMemberships.changeRole(membership, input.newRole);
-    });
+    if (demotesCommissioner) {
+      await requireCommissionerLeft({
+        leagueId: input.leagueId,
+        leavingUserIds: [membership.userId],
+        leagueMemberships: this.membershipRepo,
+        logger: this.logger,
+      });
+    }
+    // Only while still ACTIVE, behind the league's membership lock (#3503): a leave or removal
+    // that won since the read above ends the membership first, and the role is not written.
+    const updatedMembership = await this.membershipRepo.changeRole(membership, input.newRole);
     if (!updatedMembership) {
       this.logger?.warn({
         action: 'leagueMember.changeRole.inactive',
@@ -138,33 +144,32 @@ export class MemberService {
       }, 'Cannot remove inactive league member');
       throw new MemberOperationError('Member is already inactive', 'LEAGUE_MEMBER_ALREADY_INACTIVE');
     }
-    await this.membershipTransaction.run(async (repos) => {
-      if (membership.role === LeagueRole.COMMISSIONER) {
-        await requireCommissionerLeft({
-          leagueId,
-          leavingUserIds: [membership.userId],
-          leagueMemberships: repos.leagueMemberships,
-          logger: this.logger,
-        });
-      }
-      const { inactivatedSquadId } = await inactivateLeagueMemberUnit({
+    // The membership, the seat, the team and its invitations end together, in the request's one unit of work.
+    if (membership.role === LeagueRole.COMMISSIONER) {
+      await requireCommissionerLeft({
         leagueId,
-        userId,
-        membershipRepo: repos.leagueMemberships,
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
-        whenLastOwnerLeaves: 'INACTIVATE_TEAM',
+        leavingUserIds: [membership.userId],
+        leagueMemberships: this.membershipRepo,
         logger: this.logger,
       });
-      if (inactivatedSquadId) {
-        await revokePendingOwnerInvitations({
-          leagueId,
-          squadId: inactivatedSquadId,
-          ownerInvitationRepo: repos.squadOwnerInvitations,
-          logger: this.logger,
-        });
-      }
+    }
+    const { inactivatedSquadId } = await inactivateLeagueMemberUnit({
+      leagueId,
+      userId,
+      membershipRepo: this.membershipRepo,
+      squadRepo: this.squadRepo,
+      squadMembershipRepo: this.squadMembershipRepo,
+      whenLastOwnerLeaves: 'INACTIVATE_TEAM',
+      logger: this.logger,
     });
+    if (inactivatedSquadId) {
+      await revokePendingOwnerInvitations({
+        leagueId,
+        squadId: inactivatedSquadId,
+        ownerInvitationRepo: this.ownerInvitationRepo,
+        logger: this.logger,
+      });
+    }
     this.logger?.info({
       action: 'leagueMember.remove.success',
       data: { leagueId, userId },

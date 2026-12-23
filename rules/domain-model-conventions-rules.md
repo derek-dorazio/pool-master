@@ -1099,6 +1099,11 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      for a fact whose row is never empty, below) or keeps it, with a reason, as a final decision recorded on the override. A kept override is
      quiet while the feed repeats the value the admin ruled on, and is flagged again if the
      feed sends a new different value. When the feed comes to agree, the override closes.
+   - A **calculated** fact (`FactSource` SYSTEM: a Season slot's tier placement and price, from
+     the event's tiering and pricing) has no feed. A value an admin sets by hand is an override
+     the calculation keeps: each run decides every row against its standing override and leaves
+     a held row as it is. Removing it calculates that row again (removal `RECALCULATES`); a tier
+     replace that drops the held tier closes the override as released by the admin.
    - Entering the value the feed already has is refused; nothing is overridden.
    - A fact whose row is never empty, because the row is created with a value (a field row's
      status), has an **unstated value**: that creation value, named once beside the fact's
@@ -1111,7 +1116,8 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
    - **An admin's action and the feed's write of the same subject never interleave:** both take
      the subject's lock, and the feed reads its standing overrides under that lock, in the
      transaction that writes (#3501). The lock is the feed writer's scope, named per fact in the
-     fact policy table (`lockScope`): the sport event's row for every fact an event sync writes,
+     fact policy table (`lockScope`): the sport event's row for every fact an event sync writes
+     and for an event's own name and venue, which the league's events sync writes event by event (#3285),
      and the participant's own row for a participant's facts, which three syncs write (#3285),
      each taken through the one scope-lock port (`ScopeLocks`, #3555).
      It is the first lock its unit of work takes, in the order `architecture-rules.md` §5 *What
