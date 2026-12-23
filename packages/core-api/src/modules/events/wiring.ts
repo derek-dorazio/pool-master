@@ -20,7 +20,7 @@ import { RescheduleNoticeGap } from './reschedule-notice-gap';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import { StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
-import { EventResults, type EventDerivations } from './event-derivations';
+import { type EventDerivations } from './event-derivations';
 import type { GameScoreWriterDeps } from '../scoring-families/head-to-head/game-score-writer';
 import { RaceResultService } from '../scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
@@ -267,7 +267,7 @@ export interface SportEventServices {
 export function createMatchResultService(
   ports: Pick<EventPorts, 'contests' | 'scopeLocks' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
   /** What follows each result and score (#1946), contests going live included (#2914). */
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectResults'>,
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   /** The event's derived facts, written with a root admin's result or cancel (#3111). */
@@ -283,7 +283,6 @@ export function createMatchResultService(
     games: ports.sportEventRoundMatchGames,
     domainEvents,
     scopeLocks: ports.scopeLocks,
-    eventResults: new EventResults({ domainEvents, sportEvents: ports.sportEvents }),
     derivations,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,

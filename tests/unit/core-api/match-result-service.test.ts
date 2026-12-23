@@ -54,7 +54,7 @@ const BRACKET_ENTRIES: TestEntryPoints<SportEventBracketService> = { loadBracket
  * A test's result service: the event's lock never contended, and the feed's results raised by the
  * real results step (#3113) over the test's own domain events, so what they record is what follows.
  */
-type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLocks' | 'eventResults' | 'derivations'> & {
+type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLocks' | 'derivations'> & {
   domainEvents: MatchResultServiceDeps['domainEvents'] & Pick<DomainEvents, 'collectResults'>;
   /** The results step a test reads; one over the test's domain events when it reads none. */
   eventResults?: TestEventResults;
@@ -63,7 +63,7 @@ type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLoc
 };
 const resultService = ({ eventResults, derivations, ...deps }: ResultServiceDeps) => {
   const results = eventResults ?? testEventResults(deps.domainEvents);
-  return calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, eventResults: results, derivations: derivations ?? recordingDerivations(undefined, { results }), ...deps }), RESULT_ENTRIES);
+  return calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, derivations: derivations ?? recordingDerivations(undefined, { results }), ...deps }), RESULT_ENTRIES);
 };
 type BracketServiceDeps = ConstructorParameters<typeof SportEventBracketService>[0];
 const bracketService = (deps: Omit<BracketServiceDeps, 'derivations'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), ...deps }), BRACKET_ENTRIES);
@@ -400,11 +400,11 @@ describe('MatchResultService.recordResult', () => {
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(settlement.decided(event.id, 'match-1')).toHaveLength(1);
     expect(applyResult).toHaveBeenCalledWith(expect.objectContaining({ jobs: [settleGameJob(event.id, 'match-1', FED)] }));
-    // The decided game's rebuild comes with the event's new results version (#3113), in the same unit of work.
-    expect(settlement.eventResults.jobs).toEqual([[eventRebuildJob(event.id, FED), remindersRecheckJob(event.id, FED), eventLiveStandingsJob(event.id, FED)]]);
-    expect(settlement.queued).toHaveBeenCalledTimes(2);
+    // The match decided is the feed's batch's to raise, with the event's new results version (#3113).
+    expect(settlement.decided(event.id, 'match-1')).toHaveLength(0);
+    expect(settlement.eventResults.jobs).toEqual([]);
+    expect(settlement.queued).toHaveBeenCalledTimes(1);
     expect(applyResult.mock.invocationCallOrder[0]).toBeLessThan(expectDefined(settlement.queued.mock.invocationCallOrder[0]));
   });
 
@@ -930,8 +930,8 @@ describe('MatchResultService.saveSideLine', () => {
 
     await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7, 3, 7] });
 
-    // Decided twice: by its result, then by the periods saved after it.
-    expect(settlement.decided(event.id, 'game-1')).toHaveLength(2);
+    // Decided again by the periods saved after its result (the fed result's decision is its batch's to raise, #3113).
+    expect(settlement.decided(event.id, 'game-1')).toHaveLength(1);
     expect(saveGamePeriodScores).toHaveBeenLastCalledWith({ ...sidePeriods(2, [7, 3, 7]), source: TEST_DATA_SOURCE }, [settleGameJob(event.id, 'game-1', ADMIN)]);
     expect(settlement.eventResults.jobs.at(-1)).toEqual([eventRebuildJob(event.id, ADMIN), remindersRecheckJob(event.id, ADMIN), eventLiveStandingsJob(event.id, ADMIN)]);
     expect(settlement.queued).toHaveBeenCalledTimes(2);
@@ -1300,17 +1300,17 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     return { service, domainEvents };
   }
 
-  it('writes the rebuild job with a result, after the game\'s settling job, with the event\'s new results version, and wakes both once the result is written (#3113)', async () => {
+  it('writes the game\'s settling job with a fed result and leaves its rebuild and new results version to the batch\'s derivation, waking the runner once the result is written (#3113)', async () => {
     const { store, event } = await setup();
     const { service, domainEvents } = rebuilding(store);
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    expect(store.backgroundJobs).toEqual([settleGameJob(event.id, 'match-1', FED), eventRebuildJob(event.id, FED), remindersRecheckJob(event.id, FED), eventLiveStandingsJob(event.id, FED)]);
-    expect(domainEvents.changedSportEventIds).toEqual([event.id]);
+    expect(store.backgroundJobs).toEqual([settleGameJob(event.id, 'match-1', FED)]);
+    expect(domainEvents.changedSportEventIds).toEqual([]);
   });
 
-  it('writes the rebuild job with a result and with a cancelled game', async () => {
+  it('writes the settling job with a fed result, and the rebuild job too with a cancelled game', async () => {
     const context = await setup();
     const { service, domainEvents } = rebuilding(context.store);
     await service.recordResult(context.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
@@ -1319,8 +1319,8 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     await weekly.service.cancelMatch(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
-    expect(context.store.backgroundJobs).toEqual([settleGameJob(context.event.id, 'match-1', FED), eventRebuildJob(context.event.id, FED), remindersRecheckJob(context.event.id, FED), eventLiveStandingsJob(context.event.id, FED)]);
-    expect(domainEvents.changedSportEventIds).toEqual([context.event.id]);
+    expect(context.store.backgroundJobs).toEqual([settleGameJob(context.event.id, 'match-1', FED)]);
+    expect(domainEvents.changedSportEventIds).toEqual([]);
     expect(games.store.backgroundJobs).toEqual([settleGameJob(games.event.id, 'game-1', ADMIN), eventRebuildJob(games.event.id, ADMIN), remindersRecheckJob(games.event.id, ADMIN), eventLiveStandingsJob(games.event.id, ADMIN)]);
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });

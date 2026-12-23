@@ -314,8 +314,8 @@ describe('writeGameScores', () => {
     expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 'g2', disposition: 'UPDATED' })]);
     expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'liveScore.game.refused' }), expect.any(String));
     // Its Game is out of CANCELLED, which its slot's lock reads: the derivation works its locks out again.
-    // The result path records its own results (#3113): the batch raises none for it.
-    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], results: [] }]);
+    // The match its final decided is raised with the batch's results (#3113).
+    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm2', decidedAt: NOW }] }]);
   });
 
   it('reports no cancelled Game for a final on a game that was never cancelled, so its derivation reads no locks', async () => {
@@ -323,7 +323,7 @@ describe('writeGameScores', () => {
 
     const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
 
-    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [] }]);
+    expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm2', decidedAt: NOW }] }]);
   });
 
   it('links a game no match is linked to yet to the match its two teams play, in either order, and records its final or live score', async () => {
@@ -666,7 +666,7 @@ describe('writeGameScores', () => {
       // and the batch reports the event's games changed and decided, so the publisher dates, locks,
       // chooses tiebreaker games for and moves its slots again (#3117).
       expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }]]);
-      expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
+      expect(result.changed).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }, { sportEventId: EVENT_ID, wrote: [EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED], results: [{ type: DomainEventType.GAME_DECIDED, sportEventId: EVENT_ID, sportEventRoundMatchId: 'm1', decidedAt: NOW }, { type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: EVENT_ID }] }]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.
       expect(scoresOf(applySync).map(([, status, sides]) => [status, sides])).toEqual([

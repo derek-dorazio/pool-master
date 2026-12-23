@@ -664,13 +664,13 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
   return {
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
-    matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
+    matchResults: calledVia(services.matchResults, { recordResult: inFieldSyncUnit }),
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
     // A seat write runs in its route's unit of work, and a seated field follows its seats in the
     // field sync's: both take the event's lock before they read the field (#3501).
-    seats: eachCallAsWriteRoute(calledVia(services.seats, { followLoadedBracket: inFieldSyncUnit }), ['setSeasonSlotSeats']),
+    seats: eachCallAsWriteRoute(calledVia(services.seats, { followLoadedBracket: inFieldSyncUnit }), ['setSeasonSlotSeats', 'setPlayInLinks']),
     field: calledVia(services.field, { followSeats: inFieldSyncUnit }),
   };
 }

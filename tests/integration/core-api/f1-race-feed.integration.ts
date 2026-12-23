@@ -1,3 +1,4 @@
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
@@ -219,7 +220,8 @@ describe('Formula 1 race results from the feed (#2045)', () => {
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_CODE);
 
-    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED] }]);
+    // Its results are the publisher's derivation's to record, with the event's new results version (#3113).
+    expect(outcome.changed).toEqual([{ sportEventId: event.id, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }] }]);
     // What the score publisher runs once the batch is written.
     await integrationEventDerivations().afterWrite([event.id], []);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });

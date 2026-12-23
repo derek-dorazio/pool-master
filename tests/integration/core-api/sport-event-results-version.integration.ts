@@ -2,11 +2,11 @@
  * An event's results version (#3113): one more on every write that changes the event's results,
  * written in the writer's own unit of work with its board rebuild, and taken under the event's
  * lock, so two writers of one event's results come one after the other with a version each.
- * Each writer of a match's results is run here as its route or job runs it; the other writers'
- * tests sit with their own (game player scores, slot tiebreakers, settlement, pick voids, the
- * field sync, test series games, the stroke-play and race results).
+ * A root admin's writers of a match's results are run here as their routes run them; the feed's
+ * batch of results, and the other writers, are tested with their own (game scores, player scores,
+ * slot tiebreakers, settlement, pick voids, the field sync, test series games, golf and races).
  */
-import { TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, PeriodKind, SportEventStatus, matchPlaceOf } from '@poolmaster/shared/domain';
@@ -15,7 +15,7 @@ import { createMatchResultService } from '../../../packages/core-api/src/modules
 import { expectDefined } from '../../support/expect-defined';
 import { testDomainEvents } from '../../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
 import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { seedFootballWeek } from '../list-route-seeds';
@@ -29,11 +29,11 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-/** The app's match result writer: the feed's results as its sync job records them, a root admin's through their routes. */
+/** The app's match result writer, as a root admin's routes call it. */
 function matchResults() {
   return calledVia(
     createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()),
-    { recordResult: viaJobUnit, enterResult: viaRootAdminWriteRoute, cancelMatch: viaRootAdminWriteRoute, saveSideLine: viaRootAdminWriteRoute },
+    { enterResult: viaRootAdminWriteRoute, cancelMatch: viaRootAdminWriteRoute, saveSideLine: viaRootAdminWriteRoute },
   );
 }
 
@@ -77,19 +77,6 @@ describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
 });
 
 describe('a match\'s results writers give its event a new results version (#3113)', () => {
-  it('moves the version once with a result the feed records, with the board rebuild in the same unit of work, and not again when the feed sends the same result on its next tick [run-twice]', async () => {
-    const { event, game } = await week();
-    const since = await resultsVersionsSince([event.id]);
-    const moved = async () => (await since())[0];
-
-    await matchResults().recordResult(event.id, matchPlaceOf(game), homeWins, FED_FACTS);
-    expect(await moved()).toBe(1);
-    expect(await rebuildJobs(event.id)).toBe(1);
-
-    await matchResults().recordResult(event.id, matchPlaceOf(game), homeWins, FED_FACTS);
-    expect(await moved()).toBe(1);
-  });
-
   it('moves the version with a root admin\'s result, again with a corrected score, and not with the same result entered again', async () => {
     const { event, game } = await week();
     const since = await resultsVersionsSince([event.id]);

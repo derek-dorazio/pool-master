@@ -6,6 +6,7 @@ import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
+import { resultsVersionsSince } from '../results-version';
 import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
@@ -679,14 +680,15 @@ describe('game scores from a provider', () => {
     await publish(externalId, [{ ...live('g1', 'Duke', 'Houston', 0, 0), state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null }]);
 
     // Pinned: the event's own reads, then one read of the matches, one of the sides, one of the
-    // team mappings, and one update per live game and per side's score, with no result path and no
-    // rebuild; then, since matches went live, the event's one derivation (#3111): its statuses,
+    // team mappings, and one update per live game and per side's score, with no result path; then, since matches went live, the event's one derivation (#3111): its statuses,
     // which read the event once more and stop there: this event's automatic lifecycle is off, so its
     // slot and its status hold. A match going live moves no lock (only a Game cancelled does, #3117),
-    // so no lock is read, and no job is written.
+    // so no lock is read. The live scores are results a board reads: the event's new results
+    // version and its rebuild, one write each for the batch (#3113).
     expect(statementCounts(statements)).toEqual([
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
+      ['INSERT background_jobs', 1],
       // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
       ['SELECT admin_overrides', 1],
       ['SELECT participant_provider_mappings', 1],
@@ -730,6 +732,7 @@ describe('game scores from a provider', () => {
       ['UPDATE sport_event_round_match_games', 4],
       // The matches going live, in one statement for the status they share (#2831).
       ['UPDATE sport_event_round_matches', 1],
+      ['UPDATE sport_events', 1],
     ]);
     const [first, second] = await viewsOf(matches, event.id);
     expect(first).toMatchObject({ status: MatchStatus.POSTPONED, homeScore: null, awayScore: null });
@@ -832,6 +835,25 @@ describe('game scores from a provider', () => {
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
 
+  it('gives the event a new results version with a batch of finals, with its board rebuild, and none with the same finals sent again on the next tick [run-twice] (#3113)', async () => {
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Version League ${randomUUID().slice(0, 8)}`);
+    const finals = [
+      { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
+      { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 80, awayScore: 70 },
+    ];
+    const since = await resultsVersionsSince([event.id]);
+
+    await publish(externalId, finals, { sportEventId: event.id });
+    const [batch] = await since();
+    const rebuilds = await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, sportEventId: event.id } });
+    await publish(externalId, finals, { sportEventId: event.id });
+
+    // Its results once for the batch, and once more with the event status the finals moved.
+    expect(batch).toBeGreaterThan(0);
+    expect(rebuilds).toBe(1);
+    expect(await since()).toEqual([batch]);
+  });
+
   it('reads the event\'s matches, sides and team mappings once for a batch of finals, pays only the result path for each, and derives the event once for the batch', async () => {
     // A league of its own, so its test slot keeps no periods: a seeded slot that takes squares would hold a final with none (#2476).
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Batch League ${randomUUID().slice(0, 8)}`);
@@ -842,8 +864,9 @@ describe('game scores from a provider', () => {
     ], { sportEventId: event.id }));
 
     // Pinned: a new statement here is a new cost on every sync of a live bracket. Each final writes
-    // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result;
-    // the batch then derives the event once (#3111), not once per final: its slots' tiebreaker
+    // its game's settling job in one insert with its result; the batch then derives the event once
+    // (#3111), not once per final, and records the finals' results once for the batch with the
+    // event's new results version and its boards' rebuild (#3113): its slots' tiebreaker
     // games worked out again in the same unit (#3117), reading the event's bracket once, then its
     // statuses. A final moves no lock (only a Game cancelled does), so no lock is read.
     expect(statementCounts(statements)).toEqual([
@@ -851,7 +874,8 @@ describe('game scores from a provider', () => {
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
       // Each final's jobs with its result, and the jobs the tiebreaker games' write carries.
-      ['INSERT background_jobs', 3],
+      // Each final's settling job, the derivation's, and the results step's rebuild (#3113).
+      ['INSERT background_jobs', 4],
       ['INSERT sport_event_participant_standings', 2],
       // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
       ['SELECT admin_overrides', 1],
@@ -882,7 +906,8 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_slots', 8],
       // The event's lock, taken before the batch reads its standing overrides (#3501), and its reads.
       // One more: the tiebreaker step locks the batch's events before it reads their slots (#3555).
-      ['SELECT sport_events', 6],
+      // And each result takes the event's lock again before it reads its match (#3113): the same lock.
+      ['SELECT sport_events', 8],
       ['SELECT sport_league_competition_slots', 8],
       ['SELECT sport_league_competitions', 4],
       ['SELECT sport_league_phases', 3],
@@ -903,6 +928,8 @@ describe('game scores from a provider', () => {
       ['UPDATE sport_event_round_matches', 2],
       // The slots' tiebreaker games, in one write.
       ['UPDATE sport_event_slots', 1],
+      // The event's status the batch moved, and its one new results version for the batch (#3113).
+      ['UPDATE sport_events', 2],
     ]);
   });
 });

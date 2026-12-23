@@ -34,7 +34,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import { EventWrite, type EventDerivations, type EventResults } from '../../events/event-derivations';
+import { EventWrite, type EventDerivations } from '../../events/event-derivations';
 import type {
   BracketStandingWrite,
   GameSideScoreWrite,
@@ -134,12 +134,6 @@ export interface MatchResultServiceDeps {
    * one after the other, each with its own results version.
    */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
-  /**
-   * The results step for the feed's results (#3113): a result the feed's batch records is decided,
-   * with its new results version, in the batch's unit of work. An admin's writes give theirs to
-   * `derivations` with the statuses they move.
-   */
-  eventResults: Pick<EventResults, 'record'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /**
@@ -364,9 +358,9 @@ export class MatchResultService {
     // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
     await this.lockEvent(sportEventId);
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
-    const { after, decided } = await this.writeResult(sportEvent, bracket, match, place, input, facts);
-    await this.deps.eventResults.record([], decided);
-    return after;
+    // The match decided is the batch's to raise (#3113): the publisher's derivation records it, with
+    // the event's new results version, once for the batch (`writeGameScores` reports it).
+    return (await this.writeResult(sportEvent, bracket, match, place, input, facts)).after;
   }
 
   /** The event's lock, before any read a write is decided on (#3113). */

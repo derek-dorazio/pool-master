@@ -5,7 +5,7 @@ import { adaptersOver } from '../support/adapters-over';
 import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
 import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
-import { integrationAdapters, integrationSyncFindings, asRootAdminRequest, viaRootAdminWriteRoute, viaJobUnit } from './helpers';
+import { integrationAdapters, integrationSyncFindings, viaRootAdminWriteRoute, viaJobUnit } from './helpers';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -77,5 +77,5 @@ export interface EnteredGolfRound {
  */
 export async function enterGolfRound(sportEventId: string, roundNumber: number, rounds: readonly EnteredGolfRound[]): Promise<void> {
   const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaJobUnit });
-  await asRootAdminRequest(() => scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status }))));
+  await scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status })));
 }

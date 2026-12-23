@@ -15,7 +15,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { recordingDerivations } from '../../support/event-derivations';
 import { FED_FACTS } from '../../support/fed-facts';
-import { testEventResults } from '../../support/event-results';
 
 const AS_OF = new Date('2030-07-18T20:00:00.000Z');
 // The semifinals are round 1, the third-place match round 2, the final round 3.
@@ -70,7 +69,7 @@ async function setup() {
   }), viaAdmin());
   const { matches: loaded } = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
   event.status = SportEventStatus.IN_PROGRESS;
-  const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, eventResults: testEventResults(), ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResult: viaJobHandler });
+  const results = calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResult: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => results.recordResult(event.id, { roundNumber, matchNumber }, {
     winnerSideNumber,
     sides: [{ sideNumber: 1, score: winnerSideNumber === 1 ? 2 : 1 }, { sideNumber: 2, score: winnerSideNumber === 2 ? 2 : 1 }],
