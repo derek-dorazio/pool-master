@@ -81,6 +81,22 @@ export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, st
   return { refused: null, kind: fedInFull ? AdminOverrideKind.CORRECTION : AdminOverrideKind.FILL, supersedes: null, replaced };
 }
 
+/**
+ * What else a root admin's edit sends beside the correctable facts its entry takes (#3285): the one
+ * rule of an edit whose facts are all sent as held. Such an edit is refused with 409
+ * ADMIN_OVERRIDE_SAME_AS_FEED only when it sends nothing else; beside another field's change, the
+ * held facts are left out and the edit goes on.
+ */
+export interface AdminEditBeside {
+  /** Whether the edit also sends a field that is not one of the entry's facts. */
+  sendsOtherFields: boolean;
+}
+
+/** Whether an edit whose entry changes `changedFacts` of its facts is refused as changing nothing: see `AdminEditBeside`. */
+export function editChangesNothing(changedFacts: number, beside: AdminEditBeside): boolean {
+  return changedFacts === 0 && !beside.sendsOtherFields;
+}
+
 export interface AdminOverrideEntriesDeps {
   overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin'>;
   /** The scope's lock an entry takes before it reads the fact (#3501), through the one scope-lock port (#3555). */

@@ -11,7 +11,7 @@
  */
 import type { AdminOverrideRepository, SportEventFactValues, SportEventRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, EventNameSetBy, eventNameSourceOf, unheldFactsWriteOf, type EventNameSource, type FactSource, type SportEvent } from '@poolmaster/shared/domain';
-import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, editChangesNothing, type AdminEditBeside, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
 import { SportEventError } from './errors';
@@ -61,13 +61,13 @@ export class EventFactEntries {
    * locked first, before what it holds or which override stands on it is read: the events sync's
    * write of the event waits for the entry, or the entry for it. A fact sent as it stands is not
    * entered, and needs no note. 404 EVENT_NOT_FOUND; on an event the sync keeps, 409
-   * ADMIN_OVERRIDE_SAME_AS_FEED when every fact sent is the one the event holds (as a participant's
-   * entry refuses it), 409
+   * ADMIN_OVERRIDE_SAME_AS_FEED when every fact sent is the one the event holds and the edit sends
+   * nothing else (`editChangesNothing`, as a participant's entry refuses it), 409
    * EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a changed name the
    * feed does not set, 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue, and 422
    * ADMIN_OVERRIDE_NOTE_REQUIRED for a change without a note.
    */
-  async enter(sportEventId: string, entry: EventFactEntry, admin: EventFactAdmin): Promise<void> {
+  async enter(sportEventId: string, entry: EventFactEntry, admin: EventFactAdmin, beside: AdminEditBeside): Promise<void> {
     // An edit of neither fact takes no lock and enters nothing.
     if (entry.name === undefined && entry.venue === undefined) return;
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE], { sportEventId });
@@ -84,7 +84,8 @@ export class EventFactEntries {
       return;
     }
     const sent = enteredOf(sportEventId, event, entry, nameSource);
-    if (sent.length === 0) throw new SportEventError(`Sport event ${sportEventId} already holds every name and venue sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (editChangesNothing(sent.length, beside)) throw new SportEventError(`Sport event ${sportEventId} already holds every name and venue sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (sent.length === 0) return;
     if (admin.note === null) throw new SportEventError('A correction of an event\'s name or venue needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
     const standing = await this.deps.overrides.standingOverridesOf(sent.map(({ fact }) => ({ fact, subjectId: sportEventId })));

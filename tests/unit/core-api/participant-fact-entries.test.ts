@@ -52,11 +52,14 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
   return { service, locked, opened, closed, writeFacts, standingOverridesOf };
 }
 
+/** An edit that sends only the participant's own facts. */
+const ALONE = { sendsOtherFields: false };
+
 describe('a root admin\'s entry of a participant\'s own facts', () => {
   it('locks the participant\'s row first, writes every fact sent in one write, a name part sent alone keeping the others, and records a correction of each with the admin\'s note', async () => {
     const { service, locked, opened, writeFacts } = setup();
 
-    await service.enter('participant-1', { lastName: 'Højgaard', status: ParticipantStatus.INACTIVE }, ADMIN);
+    await service.enter('participant-1', { lastName: 'Højgaard', status: ParticipantStatus.INACTIVE }, ADMIN, ALONE);
 
     expect(locked).toEqual([{ kind: AdminOverrideLockScope.PARTICIPANT, participantIds: ['participant-1'] }]);
     expect(writeFacts.mock.calls.map(([write]) => [write.participantId, write.values, write.enterableFacts.source])).toEqual([
@@ -72,7 +75,7 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
     const standingName = { ...standingOverrideOn('participant-1', factAt(AdminOverrideFact.PARTICIPANT_NAME)), id: 'name-1', kind: AdminOverrideKind.CORRECTION };
     const { service, opened, closed } = setup({ standing: [standingName], stored: buildParticipant({ id: 'participant-1', name: FED.name, firstName: 'Nicolai', lastName: 'Hojgaard', status: ParticipantStatus.ACTIVE }) });
 
-    await service.enter('participant-1', { name: 'Nicolai Højgaard', nationality: 'DEN' }, ADMIN);
+    await service.enter('participant-1', { name: 'Nicolai Højgaard', nationality: 'DEN' }, ADMIN, ALONE);
 
     expect(opened.map(({ subject, kind }) => [subject.fact, kind])).toEqual([[AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideKind.CORRECTION], [AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideKind.FILL]]);
     expect(closed.mock.calls).toEqual([['name-1', expect.objectContaining({ reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: 'admin-1', closedAt: AT })]]);
@@ -81,24 +84,32 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
   it('enters only the facts that differ, refusing with 409 when every fact sent is the one held, writing nothing', async () => {
     const { service, opened, writeFacts } = setup();
 
-    await service.enter('participant-1', { nationality: 'DEN', status: ParticipantStatus.SUSPENDED }, ADMIN);
-    const refused = service.enter('participant-1', { name: FED.name, nationality: 'DEN' }, ADMIN);
+    await service.enter('participant-1', { nationality: 'DEN', status: ParticipantStatus.SUSPENDED }, ADMIN, ALONE);
+    const refused = service.enter('participant-1', { name: FED.name, nationality: 'DEN' }, ADMIN, ALONE);
 
     await expect(refused).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
     expect(opened.map(({ subject }) => subject.fact)).toEqual([AdminOverrideFact.PARTICIPANT_STATUS]);
     expect(writeFacts.mock.calls.map(([write]) => write.values)).toEqual([{ status: ParticipantStatus.SUSPENDED }]);
   });
 
+  it('leaves out facts sent as held, with no note and no refusal, when the edit also changes another field such as the short name', async () => {
+    const { service, opened, writeFacts } = setup();
+
+    await service.enter('participant-1', { name: FED.name }, { userId: 'admin-1', note: null }, { sendsOtherFields: true });
+
+    expect([opened, writeFacts.mock.calls]).toEqual([[], []]);
+  });
+
   it('refuses an entry without a note with 422 and a missing participant with 404, and takes no lock for an edit of no fact', async () => {
     const { service, locked, writeFacts } = setup();
     const missing = setup({ stored: null });
 
-    await service.enter('participant-1', {}, ADMIN);
-    const noNote = service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null });
+    await service.enter('participant-1', {}, ADMIN, ALONE);
+    const noNote = service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null }, ALONE);
 
     await expect(noNote).rejects.toBeInstanceOf(ParticipantFactEntryError);
-    await expect(service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
-    await expect(missing.service.enter('participant-gone', { nationality: 'SWE' }, ADMIN)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(missing.service.enter('participant-gone', { nationality: 'SWE' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(locked).toHaveLength(2);
     expect(writeFacts).not.toHaveBeenCalled();
   });
@@ -106,7 +117,7 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
   it('writes a participant added by hand as sent, with no note and no override, as the admin\'s own and not a correction', async () => {
     const { service, locked, opened, writeFacts } = setup({ byHand: true });
 
-    await service.enter('participant-1', { name: 'Nicolai Højgaard', lastName: 'Højgaard', nationality: 'DEN' }, { userId: 'admin-1', note: null });
+    await service.enter('participant-1', { name: 'Nicolai Højgaard', lastName: 'Højgaard', nationality: 'DEN' }, { userId: 'admin-1', note: null }, ALONE);
 
     expect(locked).toHaveLength(1);
     expect(writeFacts.mock.calls.map(([write]) => [write.values, write.enterableFacts.source])).toEqual([

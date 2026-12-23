@@ -1154,7 +1154,7 @@ export class SportEventService {
     // The event's own name and venue go through their one entry (#3285): on an event its league's
     // sync keeps, a correction held over the feed, with the admin's note.
     const { name, venue, ...rest } = updates;
-    await this.deps.eventFacts.enter(sportEventId, { ...(name !== undefined && name !== null && { name }), ...(venue !== undefined && { venue }) }, admin);
+    await this.deps.eventFacts.enter(sportEventId, { ...(name !== undefined && name !== null && { name }), ...(venue !== undefined && { venue }) }, admin, { sendsOtherFields: Object.keys(rest).length > 0 });
     if (Object.keys(rest).length === 0) return this.requireAdminSummary(sportEventId);
     return this.applyEventUpdate(sportEventId, rest, { membersToldRecently: false });
   }
