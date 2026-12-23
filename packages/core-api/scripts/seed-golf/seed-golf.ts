@@ -555,11 +555,13 @@ class Loader {
         },
       }), `Make the test data provider's ${setup.providerLeagueCode}`)).league.id;
     if (rosterSync === null) {
-      // Every sync the provider league offers (a league's other syncs need its events provider):
-      // that maps the sport league to the provider league, and the identity mappings written next
-      // name the positions the roster sync needs, which is then turned on too.
+      // The events sync first (a league's other syncs need its events provider): that maps the
+      // sport league to the provider league, and the identity mappings written next name the
+      // positions the roster sync needs, which is then turned on too. No other sync: a test event
+      // takes a fact by hand only where no provider feeds it (`takesHandTestData`, #3290 P1c), and
+      // this loader enters the field, bracket and scores by hand.
       const sportLeagueId = siteLeague.id;
-      await must(selectSyncProviders({ client, path: { sportLeagueId }, body: { providerLeagueId } }), `Sync ${league.name} from test data`);
+      await must(selectSyncProviders({ client, path: { sportLeagueId }, body: { providerLeagueId, syncKinds: [ProviderSyncKind.EVENTS] } }), `Sync ${league.name}'s events from test data`);
       await must(writeSportLeagueProviderIdentityMappings({ client, path: { sportLeagueId } }), `Write ${league.name}'s test data identity mappings`);
       await must(selectSyncProviders({ client, path: { sportLeagueId }, body: { providerLeagueId, syncKinds: [ProviderSyncKind.ROSTER] } }), `Sync ${league.name}'s roster from test data`);
     }

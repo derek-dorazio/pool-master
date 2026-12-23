@@ -933,15 +933,14 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null> {
-    // One joined statement: whether the event covers a test slot, and its league's sync rows,
-    // which the event takes as `eventSyncRowsOf` says. No slot `_count`, which groups the whole
-    // slot table and joins the groups back (#2253).
-    const row = await this.prisma.sportEvent.findUnique({
-      relationLoadStrategy: 'join',
-      where: { id: sportEventId },
-      select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } } },
-    });
-    return row === null ? null : handEntryStateOfRow(row);
+    // One joined statement answers both: the event row, remembered for the request's later point
+    // reads of it (the write behind the entry reads the event again), and whether it covers a test
+    // slot with its league's sync rows, which the event takes as `eventSyncRowsOf` says. No slot
+    // `_count`, which groups the whole slot table and joins the groups back (#2253).
+    const row = await this.prisma.sportEvent.findUnique({ relationLoadStrategy: 'join', where: { id: sportEventId }, include: SPORT_EVENT_INCLUDE });
+    if (row === null) return null;
+    await memoizedReadMany(this.prisma, ReadMemoKey.sportEvent, [sportEventId], () => Promise.resolve([toSportEvent(row)]));
+    return handEntryStateOfRow(row);
   }
 
   async findNameShape(sportEventId: string): Promise<EventNameShape | null> {
