@@ -216,6 +216,10 @@ of sport carries:
 - **A race**: each field entry's made-up `oddsToWin` and real `raceResult`, in grid or post
   order; a dead heat repeats a place and skips the next.
 
+Outside golf, a field may leave `oddsToWin` out for every entry, never for only some: a file
+gathered from a feed that sends no odds, as the bowls file is, states none (#3290). Tiers and
+prices follow the field's order either way.
+
 Give each player the provider's feed id wherever the provider serves it today (*Feed ids*
 above); never guess one. Validate the file with the unit tests in `tests/unit/core-api/` before
 pushing.
@@ -418,6 +422,17 @@ like any file. Because its envelope says `testData`:
   them as not pickable in the test event; their lines still load on the team they played for.
 
 Test a contest on it as for the NFL seed above. Running it again tops it up as above.
+
+## Bowl games test data
+
+`american-football-2025-ncaa-bowls-test.json` holds the 2025-26 FBS bowl games as they were
+played: the 35 bowls outside the College Football Playoff, from the LA Bowl on December 13, 2025
+to the Duke's Mayo and Holiday Bowls on January 2, 2026, as one event on NCAA Men's Football's
+BOWLS slot. Pairings, kickoffs, home and away sides, neutral sites, each quarter's score and the
+finals are from ESPN's scoreboard, cross-checked against Wikipedia (every score agrees). It states
+no odds, rosters or box scores (#3290). It is loaded only as its document set,
+`packages/test-data-documents/sets/american-football-2025-ncaa-bowls/ncaamf`, which shares the
+`test-ncaamf` provider league with the College Football Playoff's set.
 
 ## Seeded NBA and WNBA playoffs
 

@@ -167,7 +167,11 @@ const FieldEntrySchema = z.object({
    * of the seat its match's winner is linked to (the event's `playInLinks`).
    */
   playIn: z.object({ matchNumber: z.number().int().min(1), sideNumber: z.number().int().min(1).max(2) }).strict().optional(),
-  // Test data only (RESULTS):
+  /**
+   * Test data only (RESULTS): made-up odds to win, stored on the field row. A non-golf field
+   * states them for every entry or for none (a set gathered from a feed, which sends no odds,
+   * #3290); tiers and prices follow the field's order either way.
+   */
   oddsToWin: z.number().positive().optional(),
   /** Strokes per round played. A withdrawal's last entry is the partial round. */
   rounds: z.array(z.number().int().positive()).optional(),
@@ -591,7 +595,9 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
         }
         if (entry.raceResult !== undefined) problems.push(`${where}: ${entry.player} carries raceResult, which only a race's test seed has.`);
       } else {
-        if (entry.oddsToWin === undefined) problems.push(`${where}: ${entry.player} needs oddsToWin in test data.`);
+        if (entry.oddsToWin === undefined && event.field.some((other) => other.oddsToWin !== undefined)) {
+          problems.push(`${where}: ${entry.player} needs oddsToWin in test data, as the rest of its field has them.`);
+        }
         const golfOnly = GOLF_ONLY_FIELD_KEYS.filter((key) => entry[key] !== undefined);
         if (golfOnly.length > 0) problems.push(`${where}: ${entry.player} carries ${golfOnly.join(', ')}, which only a golf test seed has.`);
         if (results === SeedResults.FINISHING_ORDER && entry.raceResult === undefined) problems.push(`${where}: ${entry.player} needs raceResult in test data.`);

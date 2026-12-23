@@ -579,7 +579,7 @@ describe('sport data bracket', () => {
     expect(problemsOf(file).join(' ')).toMatch(/ending/);
   });
 
-  it('refuses a bracket test seed without odds, with golf\'s stroke rounds, or without its bracket', () => {
+  it('refuses a bracket test seed with odds on only part of its field, with golf\'s stroke rounds, or without its bracket', () => {
     const file = bracketTestSeed();
     const field = file.sportLeagues[0].events[0].field;
     delete field[0].oddsToWin;
@@ -589,9 +589,16 @@ describe('sport data bracket', () => {
     expect(problemsOf(file)).toEqual([
       'A bracket sport\'s test seed needs BRACKET: its results are the bracket\'s match results.',
       'NCAA Men, Tournament: has a bracket, but the scope\'s contents leave out BRACKET.',
-      'NCAA Men, Tournament: ncaa-duke needs oddsToWin in test data.',
+      'NCAA Men, Tournament: ncaa-duke needs oddsToWin in test data, as the rest of its field has them.',
       'NCAA Men, Tournament: ncaa-vermont carries rounds, which only a golf test seed has.',
     ]);
+  });
+
+  it('takes a bracket test seed whose field states no odds at all, as a set gathered from a feed that sends none', () => {
+    const file = bracketTestSeed();
+    for (const entry of file.sportLeagues[0].events[0].field) delete entry.oddsToWin;
+
+    expect(problemsOf(file)).toEqual([]);
   });
 
   it('refuses a test seed\'s period scores out of order or on a match with no result, leaving the period count to the game\'s slot on the server', () => {
