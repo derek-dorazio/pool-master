@@ -388,10 +388,20 @@ export const ContestEntryPlaceDtoSchema = z.object({
 }).describe('One entry\'s place in a live contest, the same place its leaderboard shows (#1565).');
 export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;
 
+const MyContestEntryDtoSchema = z.object({
+  entry: ContestEntryDtoSchema.describe('The entry, drafts included. Without `participants`: its picks are on `getContestEntry`.'),
+  place: ContestEntryPlaceDtoSchema.nullable().describe('Its place as its ACTIVE contest\'s leaderboard stands, read from the same stored board the leaderboard answers from (#1565). Null for an entry the board does not rank: one in an OPEN contest, one not yet scored, any in a contest whose picks are not revealed yet, and any in a squares contest, whose grid has no places until it settles.'),
+}).describe('One of the requester\'s entries in a current contest, with its place.');
+
+const MyContestEntriesInContestDtoSchema = z.object({
+  contestId: z.string().describe('The contest (ContestDto.id).'),
+  entries: z.array(MyContestEntryDtoSchema).describe('The requester\'s own squad\'s entries in it, in entry-number order.'),
+  bestPlace: ContestEntryPlaceDtoSchema.nullable().describe('The best of those entries\' places, the lowest position (the first in entry order where two share it), which league home and the Contests page show for the contest (#3317). Null where none of them is ranked.'),
+}).describe('The requester\'s entries in one of the league\'s current contests.');
+
 export const MyContestEntriesResponseSchema = z.object({
-  entries: z.array(ContestEntryDtoSchema).describe('The requester\'s own squad\'s entries, drafts included, in each of the league\'s OPEN and ACTIVE contests, in entry-number order within a contest. Without `participants`: an entry\'s picks are on `getContestEntry`. Empty without an active squad in the league.'),
-  places: z.array(ContestEntryPlaceDtoSchema).describe('The place of each of `entries` that its ACTIVE contest\'s leaderboard ranks, read from the same stored board the leaderboard answers from (#1565), so a list of contests needs no leaderboard read per contest. An entry with no place is left out: one in an OPEN contest, one not yet scored, any in a contest whose picks are not revealed yet, and any in a squares contest, whose grid has no places until it settles.'),
-}).describe('The requester\'s own entries across a league\'s current contests (#1197), with each live entry\'s place (#1565).');
+  contests: z.array(MyContestEntriesInContestDtoSchema).describe('Each of the league\'s OPEN and ACTIVE contests the requester\'s own squad has an entry in, drafts included, in the league\'s contest order, with its entries and best place (#3317), so a list of contests needs no leaderboard read per contest and a client groups and ranks nothing. Empty without an active squad in the league.'),
+}).describe('The requester\'s own entries across a league\'s current contests (#1197), by contest, with each live entry\'s place (#1565).');
 export type MyContestEntriesResponse = z.infer<typeof MyContestEntriesResponseSchema>;
 
 export const ContestEntryDeletionResponseSchema = z.object({
@@ -429,6 +439,8 @@ registerSchema('ContestFinishedYearsResponse', ContestFinishedYearsResponseSchem
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);
 registerSchema('ContestEntryDetailResponse', ContestEntryDetailResponseSchema);
 registerSchema('ContestEntryPlaceDto', ContestEntryPlaceDtoSchema);
+registerSchema('MyContestEntryDto', MyContestEntryDtoSchema);
+registerSchema('MyContestEntriesInContestDto', MyContestEntriesInContestDtoSchema);
 registerSchema('MyContestEntriesResponse', MyContestEntriesResponseSchema);
 registerSchema('ContestEntryListResponse', ContestEntryListResponseSchema);
 registerSchema('ContestEntryDeletionResponse', ContestEntryDeletionResponseSchema);

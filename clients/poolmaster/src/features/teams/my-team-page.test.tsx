@@ -19,7 +19,7 @@ import {
   updateLeagueSquadData,
 } from '@/features/leagues/test/fixtures';
 import { getTeamIconOption } from './team-icon-catalog';
-import { buildContest, buildContestEntry, buildContestSportEvent } from '@/features/contests/test/contest-admin-fixtures';
+import { buildContest, buildContestEntry, buildContestSportEvent, myContestEntriesData } from '@/features/contests/test/contest-admin-fixtures';
 import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear, buildChampionshipCalendar, buildRecurringSportLeagues } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { getLeagueByCodeQueryKey, getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api';
@@ -172,7 +172,7 @@ function primeTeam({
   getSquadRecurringContestsMock.mockResolvedValue(apiSuccess({ sportLeagues: [] }));
   listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [] }));
   listContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
-  listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: [], places: [] }));
+  listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([])));
   listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
 }
 
@@ -293,13 +293,10 @@ describe('My team › Your entries', () => {
     primeTeam();
     // In the API's order: Open, then Live.
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
-      entries: [
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
         buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1' }),
-      ],
-      places: [{ entryId: 'entry-live', position: 3, displayPosition: '3' }],
-    }));
+      ], [{ entryId: 'entry-live', position: 3, displayPosition: '3' }])));
 
     renderTeamRoutes();
 
@@ -321,10 +318,7 @@ describe('My team › Your entries', () => {
     primeTeam();
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
-      entries: [buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] })],
-      places: [{ entryId: 'entry-live', position: 3, displayPosition: '3' }],
-    }));
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] })], [{ entryId: 'entry-live', position: 3, displayPosition: '3' }])));
 
     renderTeamRoutes();
 
@@ -338,16 +332,13 @@ describe('My team › Your entries', () => {
     const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
     const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const }];
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
-      entries: [
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
         buildContestEntry({ id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', slots: draft }),
         buildContestEntry({ id: 'entry-out', contestId: 'contest-live', name: 'Sharks 2', slots: draft }),
-      ],
-      places: [
+      ], [
         { entryId: 'entry-in', position: 1, tied: false, displayPosition: '1', isOut: false },
         { entryId: 'entry-out', position: 9, tied: false, displayPosition: '9', isOut: true },
-      ],
-    }));
+      ])));
 
     renderTeamRoutes();
 
@@ -360,13 +351,10 @@ describe('My team › Your entries', () => {
     primeTeam();
     // In the API's order: Open, then Live.
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
-      entries: [
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
         buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 2' }),
-      ],
-      places: [],
-    }));
+      ])));
 
     renderTeamRoutes();
 
