@@ -2037,6 +2037,17 @@ export const ProviderSyncFindingKind = {
    */
   EVENT_LISTED_FOR_FINISHED_SLOT: 'EVENT_LISTED_FOR_FINISHED_SLOT',
   /**
+   * A best-of series whose Games, as the feed states them, do not fit it (#3656): more decided games
+   * than it can have (more than its length, or a side past the wins it takes), in play or decided,
+   * or a decided series they leave with no winner. WARNING, about the feed (domain-model-conventions
+   * §17: a mismatch is raised, not bridged): nothing is written to the series, which keeps what it
+   * has. Subject: the league, the event and our series match (seriesMatch, with its length);
+   * reasonCount is its Games the feed gives a winner. Raised by the score sync where it counts the
+   * series (`seriesStandingOf`), and resolved only by a run that counts that match's Games and finds
+   * them fitting again; a root admin can also correct a Game through the side's line.
+   */
+  SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
