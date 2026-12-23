@@ -33,6 +33,8 @@ import {
   type BackgroundJobOutcome,
   type LockAdjustRefusal,
   type LockClearRefusal,
+  type LockProfile,
+  type LockProfileChangeConsequence,
   type LockSetRefusal,
   type LockTime,
   type StartWithPrecision,
@@ -63,13 +65,20 @@ export interface AdminLockOptions {
   clear: { refusal: LockClearRefusal | null; consequence: AdminLockConsequence | null };
 }
 
+/** What a sport league's new lock profile moves (`LockTimeService.lockProfileChange`). */
+export interface LockProfileChange {
+  /** The events to work out again, in id order. */
+  sportEventIds: string[];
+  consequence: LockProfileChangeConsequence;
+}
+
 /** Who moved a lock by hand, for the log. */
 export interface AdminLockActor {
   userId: string;
 }
 
 export interface LockTimeServiceDeps {
-  seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'writeLocks'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'findUnfinishedEventLocks' | 'writeLocks'>;
   /** The events' row locks every lock writer takes before its read (#3080). */
   locks: Pick<ScopeLocks, 'lock' | 'lockEach'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
@@ -121,6 +130,23 @@ export class LockTimeService {
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
     return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now) };
+  }
+
+  /**
+   * What naming `profile` as a sport league's lock profile moves (#3080), from one read of its
+   * unfinished events, by the one rule a refresh takes (`locksToWrite` under the new profile): the
+   * events with a lock it moves, which the change refreshes by job, and its consequence counted
+   * from the same read. A read: it takes no lock and writes nothing.
+   */
+  async lockProfileChange(sportLeagueId: string, profile: LockProfile): Promise<LockProfileChange> {
+    const now = this.deps.now();
+    const moved = (await this.deps.seasons.findUnfinishedEventLocks(sportLeagueId))
+      .map((event) => ({ event, writes: locksToWrite({ ...event, profile }, now) }))
+      .filter(({ writes }) => writes.slots.length + writes.games.length > 0);
+    return {
+      sportEventIds: moved.map(({ event }) => event.sportEventId),
+      consequence: { events: moved.length, adminLocksMovedEarlier: moved.reduce((count, move) => count + adminLocksMoved(move), 0) },
+    };
   }
 
   /**
@@ -274,6 +300,15 @@ function sameLock(a: LockTime | null, b: LockTime): boolean {
 }
 
 /** What an event's lock writes say (#3440): each lock written beside the one it replaced, read from the locks the writes were worked out from. */
+/** How many of the event's hand-set locks the move writes over: each gives way to an earlier lock from a fed start. */
+function adminLocksMoved({ event, writes }: EventLockMove): number {
+  const slotLocks = new Map(event.slots.map((slot) => [slot.seasonSlotId, slot.lock] as const));
+  const gameLocks = new Map(event.slots.flatMap((slot) => slot.games.map((game) => [game.gameId, game.lock] as const)));
+  const wasAdmin = (lock: LockTime | null | undefined) => lock?.lockSource === LockSource.ADMIN;
+  return writes.slots.filter(({ seasonSlotId }) => wasAdmin(slotLocks.get(seasonSlotId))).length
+    + writes.games.filter(({ gameId }) => wasAdmin(gameLocks.get(gameId))).length;
+}
+
 function locksMovedEvent(event: EventLocks, writes: Omit<LockWrites, 'jobs'>): ContestLocksMoved {
   const slotLock = new Map(event.slots.map((slot) => [slot.seasonSlotId, slot.lock?.locksAt ?? null]));
   const gameLock = new Map(event.slots.flatMap((slot) => slot.games.map((game) => [game.gameId, game.lock?.locksAt ?? null] as const)));

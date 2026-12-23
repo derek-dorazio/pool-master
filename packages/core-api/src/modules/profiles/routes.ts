@@ -14,6 +14,7 @@ import type {
   PlatformPricingProfileResponse,
   PlatformPricingProfileWriteRequest,
   PlatformRatingProfileListResponse,
+  PlatformLockProfileListResponse,
   PlatformScoringProfileListResponse,
   PlatformTierProfileListResponse,
   PlatformTierProfileResponse,
@@ -25,9 +26,10 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { toPlatformChampionshipProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import { toPlatformChampionshipProfileDto, toPlatformLockProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
 import type { PlatformChampionshipSettingsProfileService } from '../championship/platform-profile-service';
 import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
+import type { PlatformLockProfileService } from '../events/lock-profile-service';
 import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
 import { AccessRole } from '../../plugins/route-access';
@@ -201,6 +203,30 @@ export function platformRatingProfilesModule(fastify: FastifyInstance, opts: Pla
     },
     handler: async (): Promise<PlatformRatingProfileListResponse> => ({
       platformRatingProfiles: (await platformRatingProfiles.list()).map(toPlatformRatingProfileDto),
+    }),
+  });
+}
+
+export interface PlatformLockProfilesModuleOptions {
+  platformLockProfiles: PlatformLockProfileService;
+}
+
+/** Lock profiles (#3077, #3080): read only, since a migration seeds them and nothing edits one. */
+export function platformLockProfilesModule(fastify: FastifyInstance, opts: PlatformLockProfilesModuleOptions): void {
+  void fastify.register(schemaComponentsPlugin);
+  const { platformLockProfiles } = opts;
+
+  fastify.get('/', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Lock profiles'],
+      summary: 'List lock profiles',
+      description: 'Every lock profile, by code, each with its numbers and how many sport leagues lock by it: the choices for a sport league\'s lock profile. A migration seeds them and nothing edits them. Root admin only.',
+      operationId: 'listPlatformLockProfiles',
+      response: { 200: schemaRef('PlatformLockProfileListResponse'), ...errors(401, 403) },
+    },
+    handler: async (): Promise<PlatformLockProfileListResponse> => ({
+      platformLockProfiles: (await platformLockProfiles.list()).map(toPlatformLockProfileDto),
     }),
   });
 }

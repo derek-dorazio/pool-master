@@ -283,6 +283,8 @@ export type {
   EventSyncedLeague,
   ProviderLeaguePace,
   SportLeagueEdit,
+  PlatformLockProfileRepository,
+  PlatformLockProfileSummary,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
   SportLeagueFeedSource,

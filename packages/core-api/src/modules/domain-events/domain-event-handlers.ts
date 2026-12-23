@@ -39,7 +39,7 @@ import {
   timeOpenedContestGoLiveHandler,
 } from '../events/event-contests-job-requests';
 import { valueSyncedFieldHandler } from '../events/value-synced-field-job';
-import { refreshBracketWrittenLocksHandler } from '../events/lock-time-job';
+import { refreshBracketWrittenLocksHandler, refreshLockProfileLocksHandler } from '../events/lock-time-job';
 import { refreshBracketWrittenSlotDatesHandler } from '../events/season-slot-dates-job';
 import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
@@ -118,6 +118,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
   // A correction to a settled slot re-settles it by itself a quiet window later (#3060).
   [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],
+  // A sport league's new lock profile works out again the locks of its events still ahead (#3080).
+  [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED]: [refreshLockProfileLocksHandler],
   // A root admin's new Season has its slate read at once (#1995).
   [DomainEventType.SPORT_LEAGUE_SEASON_CREATED]: [syncCreatedSeasonHandler],
   // A Season stated complete can crown its all-slots cups, whose last slot may have finished first (#2644).

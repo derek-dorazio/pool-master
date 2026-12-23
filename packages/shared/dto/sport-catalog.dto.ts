@@ -63,7 +63,7 @@ import { STRANDED_CLUTCH_CARDS_NAMED } from '../domain/clutch-card';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
-import { SeasonScheduleCompleteConsequenceDtoSchema, SeasonScheduleEntryConsequenceDtoSchema } from './admin-consequence.dto';
+import { LockProfileChangeConsequenceDtoSchema, SeasonScheduleCompleteConsequenceDtoSchema, SeasonScheduleEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -125,6 +125,7 @@ export const SportLeagueDtoSchema = z.object({
   platformScoringProfileId: z.uuid().nullable().describe('The scoring profile the sport league names (PlatformScoringProfileDto): each player\'s Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.'),
   playerPlatformTierProfileId: z.uuid().nullable().describe('The tier profile the sport league\'s player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.'),
   platformRatingProfileId: z.uuid().nullable().describe('The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team\'s latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.'),
+  platformLockProfileId: z.uuid().describe('The lock profile the sport league names (PlatformLockProfileDto, #3077): when its slots\' and Games\' entries and picks close, from their fed starts.'),
   noun: z.enum(SportLeagueNoun).nullable().describe('What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport\'s noun. Set with the league\'s reference data, never by a request.'),
   participantType: z.enum(ParticipantType).describe('Who competes in the sport league\'s events: teams or individuals. Set when the league is created, never changed.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the sport league\'s events are scored. Set when the league is created, never changed.'),
@@ -159,6 +160,12 @@ export const SportLeagueResponseSchema = z.object({
 }).describe('One sport league.');
 export type SportLeagueResponse = z.infer<typeof SportLeagueResponseSchema>;
 
+export const UpdateSportLeagueResponseSchema = z.object({
+  sportLeague: SportLeagueDtoSchema,
+  lockProfileChange: LockProfileChangeConsequenceDtoSchema.nullable().describe('What the save\'s new lock profile moves (#3080); null unless it named another lock profile.'),
+}).describe('The sport league as the save left it, and what it set off.');
+export type UpdateSportLeagueResponse = z.infer<typeof UpdateSportLeagueResponseSchema>;
+
 export const UpdateSportLeagueRequestSchema = z.object({
   name: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
@@ -168,6 +175,7 @@ export const UpdateSportLeagueRequestSchema = z.object({
   playerPlatformTierProfileId: z.uuid().nullable().optional().describe('Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. A player set built already is kept; the next one is laid out by the new profile.'),
   platformRatingProfileId: z.uuid().nullable().optional().describe('Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.'),
   platformPricingProfileId: z.uuid().optional().describe('Names another pricing profile. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist. A field already priced keeps its values; a field never priced is priced with the new profile.'),
+  platformLockProfileId: z.uuid().optional().describe('Names another lock profile (#3080). 404 PLATFORM_LOCK_PROFILE_NOT_FOUND for one that does not exist. A lock already passed stays; the locks of each event of the league with a lock still ahead, or none yet, are worked out again by the new profile by job, by the one lock rule: a lock a root admin set stays unless the new profile makes its start\'s lock earlier, and then the earlier one wins and members are told. The answer\'s lockProfileChange says how many events and hand-set locks that reaches.'),
 }).describe('Changes to a sport league; omitted fields are left alone.');
 export type UpdateSportLeagueRequest = z.infer<typeof UpdateSportLeagueRequestSchema>;
 
@@ -830,6 +838,7 @@ registerSchema('SyncProvidersResponse', SyncProvidersResponseSchema);
 registerSchema('SportLeagueListQuery', SportLeagueListQuerySchema);
 registerSchema('SportLeagueListResponse', SportLeagueListResponseSchema);
 registerSchema('SportLeagueResponse', SportLeagueResponseSchema);
+registerSchema('UpdateSportLeagueResponse', UpdateSportLeagueResponseSchema);
 registerSchema('UpdateSportLeagueRequest', UpdateSportLeagueRequestSchema);
 registerSchema('SportLeagueOverviewDto', SportLeagueOverviewDtoSchema);
 registerSchema('SportLeagueOverviewListResponse', SportLeagueOverviewListResponseSchema);

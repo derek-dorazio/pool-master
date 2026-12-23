@@ -223,6 +223,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SETTLED_SLOT_CORRECTED: [
         'resettle-corrected-slot',
       ],
+      SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [
+        'refresh-lock-profile-locks',
+      ],
       SPORT_LEAGUE_SEASON_CREATED: [
         'sync-created-season',
       ],
@@ -324,6 +327,22 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     for (const status of [SportEventStatus.COMPLETED, SportEventStatus.CANCELLED]) {
       expect(follow.when?.(fieldSynced(status))).toBe(false);
     }
+  });
+});
+
+describe('SPORT_LEAGUE_LOCK_PROFILE_CHANGED handlers (#3080)', () => {
+  const [refresh] = DOMAIN_EVENT_HANDLERS.SPORT_LEAGUE_LOCK_PROFILE_CHANGED;
+  const changed = (sportEventIds: readonly string[]) => ({ type: DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, sportLeagueId: 'league-1', fromPlatformLockProfileId: 'standard', toPlatformLockProfileId: 'early-start', sportEventIds } as const);
+
+  it('queues one lock refresh for each event the new profile moves, by id only, each held to one waiting per event, and none for a change that moves no event', async () => {
+    const context = { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD };
+
+    const jobs = await refresh.jobs(changed(['event-1', 'event-2']), context);
+    expect(jobs.map(({ type, payload, dedupeKey }) => ({ type, payload, dedupeKey }))).toEqual([
+      { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'event-1' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:event-1` },
+      { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'event-2' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:event-2` },
+    ]);
+    expect(await refresh.jobs(changed([]), context)).toEqual([]);
   });
 });
 
@@ -538,7 +557,7 @@ describe('Rescheduled slot handlers (#2689)', () => {
 });
 
 describe('Status derivations are not follow-ups (#3111)', () => {
-  it('no write queues a derived fact of its event but a root admin\'s bracket write, whose slot dates, locks and tiebreaker games alone still follow by job; every other writer derives them and every status in its own unit of work (#3111)', () => {
+  it('no write queues a derived fact of its event but a root admin\'s bracket write, whose slot dates, locks and tiebreaker games alone still follow by job, and a sport league\'s new lock profile, whose events\' locks follow by job, one per event (#3080); every event writer derives them and every status in its own unit of work (#3111)', () => {
     const derivedJobs: ReadonlySet<string> = new Set([
       BackgroundJobType.REFRESH_SEASON_SLOT_DATES, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS,
     ]);
@@ -547,6 +566,7 @@ describe('Status derivations are not follow-ups (#3111)', () => {
       [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SEASON_SLOT_DATES],
       [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_EVENT_LOCKS],
       [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
+      [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, BackgroundJobType.REFRESH_EVENT_LOCKS],
     ]);
   });
 });
@@ -982,6 +1002,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
       '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
+      '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `SEASON_SCHEDULE_STATE_CHANGED` | `crown-season-cups` | `CROWN_DUE_CUPS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
@@ -992,7 +1013,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

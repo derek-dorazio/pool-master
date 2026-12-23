@@ -117,6 +117,11 @@ export const DomainEventType = {
    * change is written.
    */
   SETTLED_SLOT_CORRECTED: 'SETTLED_SLOT_CORRECTED',
+  /**
+   * A root admin named another lock profile for a sport league (#3080): the locks of its events
+   * with a lock still ahead, or none yet, are worked out again by the new profile.
+   */
+  SPORT_LEAGUE_LOCK_PROFILE_CHANGED: 'SPORT_LEAGUE_LOCK_PROFILE_CHANGED',
   /** A root admin added a sport league's next Season (#1995): its slate is to be read. */
   SPORT_LEAGUE_SEASON_CREATED: 'SPORT_LEAGUE_SEASON_CREATED',
   /**
@@ -384,6 +389,20 @@ export interface SportLeagueSeasonCreated {
   syncStart: ProviderSyncStart;
 }
 
+export interface SportLeagueLockProfileChanged {
+  type: typeof DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED;
+  sportLeagueId: string;
+  /** The lock profiles (`PlatformLockProfile`) before and after. */
+  fromPlatformLockProfileId: string;
+  toPlatformLockProfileId: string;
+  /**
+   * The league's events the change can move a lock of: those with a lock still ahead or none yet,
+   * read once by the writer (`LockTimeService.lockProfileChange`), which answers its consequence
+   * from the same read.
+   */
+  sportEventIds: readonly string[];
+}
+
 export interface SeasonScheduleStateChanged {
   type: typeof DomainEventType.SEASON_SCHEDULE_STATE_CHANGED;
   sportLeagueId: string;
@@ -409,7 +428,7 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;
