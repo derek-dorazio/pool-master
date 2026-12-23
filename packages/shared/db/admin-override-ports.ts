@@ -62,6 +62,18 @@ export interface AdminOverrideAdminClose {
 }
 
 /** A root admin's decision to keep a correction over the feed value it was held against. */
+/** One override a root admin releases, with the value it held when it closed (null for none). */
+export interface AdminOverrideHeldClose {
+  overrideId: string;
+  closedValue: AdminOverrideStoredValue | null;
+}
+
+/** One correction a root admin keeps, with the feed value it is kept against. */
+export interface AdminOverrideHeldKeep {
+  overrideId: string;
+  keptAgainstFeedValue: AdminOverrideStoredValue;
+}
+
 export interface AdminOverrideKeep {
   keptByUserId: string;
   keptAt: Date;
@@ -137,8 +149,21 @@ export interface AdminOverrideRepository {
   findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */
   open(entry: AdminOverrideEntry): Promise<StandingAdminOverride>;
-  /** Keeps an OPEN correction over the feed; false when it no longer stood OPEN. */
-  keepOverFeed(overrideId: string, keep: AdminOverrideKeep): Promise<boolean>;
   /** Closes a standing override in a root admin's name; false when it no longer stood. */
   closeByAdmin(overrideId: string, close: AdminOverrideAdminClose): Promise<boolean>;
+  /**
+   * Closes each of a row's standing overrides as a root admin released it (#3284 slices 7+8),
+   * each carrying the value it held: what Remove does for one override or a row's together.
+   * Answers the ids it closed, in the order given; one that no longer stood is left out. Each value
+   * is its own, so this is one guarded write per override, bounded by the facts of one subject
+   * (`ADMIN_OVERRIDE_FACT_SUBJECTS`, four at most) until one statement can write different values.
+   */
+  closeEachReleased(closes: readonly AdminOverrideHeldClose[], close: Omit<AdminOverrideAdminClose, 'reason' | 'closedValue'>): Promise<string[]>;
+  /**
+   * Keeps each of a row's OPEN corrections over the feed value it is kept against (#3284 slices
+   * 7+8), with one note: what Keep does for one override or a row's together. Answers the ids it
+   * kept, in the order given; one no longer OPEN is left out. One guarded write per override, each
+   * its own feed value, bounded as `closeEachReleased` is.
+   */
+  keepEachOverFeed(keeps: readonly AdminOverrideHeldKeep[], keep: Omit<AdminOverrideKeep, 'keptAgainstFeedValue'>): Promise<string[]>;
 }

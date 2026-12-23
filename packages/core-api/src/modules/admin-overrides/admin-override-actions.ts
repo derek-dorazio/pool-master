@@ -9,13 +9,12 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, SlotStatusState, SportEventRepository, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, SlotStatusState, SportEventRepository, SportEventSyncState, SubjectAdminOverride } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   adminOverrideFactsOfSubject,
   adminOverrideSubjectRefOf,
   adminOverrideKeyOf,
-  AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideRemoval,
@@ -43,7 +42,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
-import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers } from './admin-override-offers';
+import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
 import { eachFactRead } from './each-fact-read';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
@@ -320,7 +319,7 @@ export interface AdminOverrideTogetherResult {
 }
 
 export interface AdminOverrideActionsDeps {
-  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'subjectOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'subjectOverrides' | 'open' | 'keepEachOverFeed' | 'closeEachReleased'>;
   /** The scope's lock an action takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   facts: StoredFactAccesses;
@@ -439,9 +438,12 @@ export class AdminOverrideActions {
    */
   private async applyRemovals(decided: ReadonlyArray<Offered<typeof ProviderSyncFindingAction.REMOVE_OVERRIDE>>, admin: { userId: string; email: string }): Promise<AdminOverrideActionResult[]> {
     const at = this.deps.now();
+    // The row's overrides close in one call, each with the value it held; any no longer standing refuses the whole action.
+    const closed = new Set(await this.deps.overrides.closeEachReleased(decided.map(({ override, value }) => ({ overrideId: override.id, closedValue: value })), { closedByUserId: admin.userId, closedAt: at }));
+    const notClosed = decided.find(({ override }) => !closed.has(override.id));
+    if (notClosed !== undefined) throw notOffered(notClosed.override, ProviderSyncFindingAction.REMOVE_OVERRIDE);
     const synced = new Map<string, Set<EventSyncKind>>();
-    for (const { override, value, consequence } of decided) {
-      await this.closeRemoved(override, value, admin.userId, at);
+    for (const { override, consequence } of decided) {
       const fact = storedFactAccessOf(this.deps.facts, override);
       const syncs = () => {
         const { returns } = feedOf(fact, override);
@@ -486,33 +488,15 @@ export class AdminOverrideActions {
     });
   }
 
-  /**
-   * Closes one removed override as released, carrying the value it held: a guarded write of its own
-   * row, since each override of a row closes with its own value. A row's removal calls it once per
-   * value, bounded by the facts of its subject (`ADMIN_OVERRIDE_FACT_SUBJECTS`), four at most.
-   * 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when it no longer stands.
-   */
-  private async closeRemoved(override: AdminOverrideRecord, value: AdminOverrideStoredValue | null, userId: string, at: Date): Promise<void> {
-    const closed = await this.deps.overrides.closeByAdmin(override.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: userId, closedAt: at, closedValue: value });
-    if (!closed) throw notOffered(override, ProviderSyncFindingAction.REMOVE_OVERRIDE);
-  }
-
-  /**
-   * Keeps one correction over the feed value it is kept against: a guarded write of its own row,
-   * since each is kept against its own feed value; bounded per row as `closeRemoved` is. 409
-   * ADMIN_OVERRIDE_ACTION_NOT_OFFERED unless it is still an open correction the feed disagrees with.
-   */
-  private async keepOne(override: AdminOverrideRecord, keptAgainst: AdminOverrideStoredValue, admin: { userId: string; note: string }, at: Date): Promise<void> {
-    const kept = await this.deps.overrides.keepOverFeed(override.id, { keptByUserId: admin.userId, keptAt: at, keptNote: admin.note, keptAgainstFeedValue: keptAgainst });
-    if (!kept) throw notOffered(override, ProviderSyncFindingAction.KEEP_OVERRIDE);
-  }
-
   /** Keeps each correction over the feed value its KEEP_OVERRIDE consequence names: the one keep, for one override or a row's together. */
   private async applyKeeps(decided: ReadonlyArray<Offered<typeof ProviderSyncFindingAction.KEEP_OVERRIDE>>, admin: { userId: string; note: string }): Promise<AdminOverrideActionResult[]> {
     const at = this.deps.now();
+    // The row's corrections are kept in one call, each against its own feed value; any no longer open refuses the whole action.
+    const kept = new Set(await this.deps.overrides.keepEachOverFeed(decided.map(({ override, consequence }) => ({ overrideId: override.id, keptAgainstFeedValue: consequence.keptAgainst })), { keptByUserId: admin.userId, keptAt: at, keptNote: admin.note }));
+    const notKept = decided.find(({ override }) => !kept.has(override.id));
+    if (notKept !== undefined) throw notOffered(notKept.override, ProviderSyncFindingAction.KEEP_OVERRIDE);
     const results: AdminOverrideActionResult[] = [];
     for (const { override, consequence } of decided) {
-      await this.keepOne(override, consequence.keptAgainst, admin, at);
       await this.deps.findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, override.id, admin.userId);
       this.deps.logger?.info({ adminOverrideId: override.id, fact: override.fact, userId: admin.userId }, 'A root admin kept a correction over the feed');
       results.push(resultOf(override, consequence, null));
@@ -610,7 +594,7 @@ export class AdminOverrideActions {
    * an entry of it is refused by), and queues the sync too while it would run. Null where the event
    * can no longer be synced and nothing is written: Remove is then not offered.
    */
-  private async removalOf(override: AdminOverrideRecord, automaticResettle: AutomaticResettle | null): Promise<AdminOverrideRemovalConsequence | null> {
+  private async removalOf(override: AdminOverrideRecord, automaticResettle: AutomaticResettle | null, syncChecks: EventSyncChecks): Promise<AdminOverrideRemovalConsequence | null> {
     const action = ProviderSyncFindingAction.REMOVE_OVERRIDE;
     if (override.kind === AdminOverrideKind.FILL) return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle };
     const { feed } = storedFactAccessOf(this.deps.facts, override);
@@ -620,11 +604,9 @@ export class AdminOverrideActions {
     let providerCode: ProviderCode | null;
     switch (returns.by) {
       case AdminOverrideFeedReturn.EVENT_SYNC: {
-        const sportEventId = returns.sportEventIdOf(override);
-        const event = await this.deps.events.findSyncState(sportEventId);
-        if (event === null) return null;
-        // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
-        const syncs = (await this.deps.sync.eventSyncCheckOf({ ...event, id: sportEventId }, returns.syncKinds)).runs;
+        const checked = await syncChecks.of(returns.sportEventIdOf(override), returns.syncKinds);
+        if (checked === null) return null;
+        const { event, syncs } = checked;
         // Nothing held out: a fact the row always holds goes back to its unstated value (#3510).
         const unstated = override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, feed.unstatedValue) : null;
         if (unstated !== null) return { action, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: unstated, syncQueued: syncs, automaticResettle };
@@ -674,10 +656,16 @@ export class AdminOverrideActions {
       const state = await storedFactAccessOf(this.deps.facts, override).read(override);
       // A replaced fill offers something only while nobody has answered its finding yet.
       const open = fillReplacedOpen ?? (isReplacedFill(override) && await this.deps.findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id));
+      // The settled slot is read from the bracket the override's own read already holds.
       read.push({ override, value: state.value, fillReplacedOpen: open, settledSlot: state.settledSlot });
     }
-    // The settled slot is read from the bracket each read already holds.
+    return this.viewsFrom(read);
+  }
+
+  /** Each override's offers and their consequences, from what was read of it: the one rule a single override's read and a row's share. */
+  private async viewsFrom(read: readonly OverrideOfferInput[]): Promise<AdminOverrideView[]> {
     const offers = await this.deps.offers.offeredOf(read);
+    const syncChecks = new EventSyncChecks(this.deps);
     const resettles = new Map<string, AutomaticResettle>();
     const views: AdminOverrideView[] = [];
     for (const { override, value } of read) {
@@ -691,7 +679,7 @@ export class AdminOverrideActions {
       const changes = settledSlot !== null && offer.actions.some((action) => VALUE_CHANGING_ACTIONS.has(action));
       if (changes && !resettles.has(settledSlot.seasonSlotId)) resettles.set(settledSlot.seasonSlotId, (await this.deps.resettles.automaticResettleOf(settledSlot)).automaticResettle);
       const automaticResettle = changes ? resettles.get(settledSlot.seasonSlotId) ?? null : null;
-      const removal = offer.actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? await this.removalOf(override, automaticResettle) : null;
+      const removal = offer.actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? await this.removalOf(override, automaticResettle, syncChecks) : null;
       const fact = storedFactAccessOf(this.deps.facts, override);
       const consequences = offer.actions.flatMap((action): AdminOverrideConsequence[] => {
         switch (action) {
@@ -753,4 +741,29 @@ function offeredIn<Action extends AdminOverrideAction>(view: AdminOverrideView, 
   }
   if (consequence === undefined) throw notOffered(override, action);
   return { override, value, consequence };
+}
+
+/**
+ * Each event's sync state, and whether its sync of a set of kinds would run, read once for every
+ * override of one read that asks (#3284 slices 7+8): a row's values on one event share them.
+ */
+class EventSyncChecks {
+  private readonly states = new Map<string, Promise<SportEventSyncState | null>>();
+  private readonly checks = new Map<string, Array<{ kinds: readonly EventSyncKind[]; runs: Promise<boolean> }>>();
+
+  constructor(private readonly deps: Pick<AdminOverrideActionsDeps, 'events' | 'sync'>) {}
+
+  /** The event's sync state and whether its sync of these kinds runs now (the one answer Sync now refuses by, #3502); null for no such event. */
+  async of(sportEventId: string, kinds: readonly EventSyncKind[]): Promise<{ event: SportEventSyncState; syncs: boolean } | null> {
+    const state = this.states.get(sportEventId) ?? this.deps.events.findSyncState(sportEventId);
+    this.states.set(sportEventId, state);
+    const event = await state;
+    if (event === null) return null;
+    const asked = this.checks.get(sportEventId) ?? [];
+    this.checks.set(sportEventId, asked);
+    const same = asked.find((each) => each.kinds.length === kinds.length && each.kinds.every((kind) => kinds.includes(kind)));
+    const runs = same?.runs ?? this.deps.sync.eventSyncCheckOf({ ...event, id: sportEventId }, kinds).then((check) => check.runs);
+    if (same === undefined) asked.push({ kinds, runs });
+    return { event, syncs: await runs };
+  }
 }

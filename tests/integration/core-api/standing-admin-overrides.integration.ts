@@ -120,7 +120,7 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
     const fieldRow = await fieldRowOf(tour.event);
     const ranked = await open(admin.id, rankingOf(fieldRow.id), AdminOverrideKind.CORRECTION, new Date('2027-04-03T18:00:00Z'));
     const closed = await open(admin.id, kickoffOf(second.gameId), AdminOverrideKind.FILL, new Date('2027-03-01T12:00:00Z'));
-    await overrides().keepOverFeed(kept.id, { keptByUserId: admin.id, keptAt: new Date('2027-04-04T12:00:00Z'), keptNote: 'The league confirmed it', keptAgainstFeedValue: [] });
+    await overrides().keepEachOverFeed([{ overrideId: kept.id, keptAgainstFeedValue: [] }], { keptByUserId: admin.id, keptAt: new Date('2027-04-04T12:00:00Z'), keptNote: 'The league confirmed it' });
     await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: new Date('2027-03-02T12:00:00Z'), closedValue: null });
     const tourLeagueId = tour.event.sportLeagueId;
     const latest = await findingOf(correction.id, tourLeagueId, tour.event.id, ProviderSyncFindingStatus.OPEN, new Date('2027-04-06T12:00:00Z'));
@@ -182,6 +182,49 @@ describe('PrismaAdminOverrideRepository.subjectOverrides (#3284 slices 7+8)', ()
 
   it('reads none for a row nothing stands on', async () => {
     await expect(overrides().subjectOverrides({ subject: AdminOverrideSubject.GAME_SIDE, subjectId: randomUUID() })).resolves.toEqual([]);
+  });
+});
+
+describe('PrismaAdminOverrideRepository.closeEachReleased and keepEachOverFeed (#3284 slices 7+8)', () => {
+  /** A field row, the subject with the most facts, holding a correction of each of its four. */
+  async function fieldRowWithFourCorrections() {
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const { event } = await eventWithGames(1);
+    const fieldRow = await fieldRowOf(event);
+    const facts = [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS] as const;
+    const opened = [];
+    for (const fact of facts) opened.push(await open(admin.id, { fact, subjectId: fieldRow.id }, AdminOverrideKind.CORRECTION, new Date('2027-04-01T12:00:00Z')));
+    return { admin, ids: opened.map(({ id }) => id) };
+  }
+
+  it('closes each of a row\'s standing overrides as released with the value it held, one guarded write per value, and leaves out one that no longer stood', async () => {
+    const { admin, ids } = await fieldRowWithFourCorrections();
+    const [gone, ...standing] = ids;
+    await overrides().closeByAdmin(expectDefined(gone, 'the first'), { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: new Date(), closedValue: null });
+    const closedAt = new Date('2027-04-02T12:00:00Z');
+
+    const { result, statements } = await recordStatements(() => asWriteRoute(() => overrides().closeEachReleased(ids.map((overrideId, index) => ({ overrideId, closedValue: index + 1 })), { closedByUserId: admin.id, closedAt })));
+
+    expect(result).toEqual(standing);
+    // In the route's one unit, no statement for the row and one per value: four for a field row, the subject with the most facts.
+    expect(statements.filter(({ sql }) => sql.startsWith('UPDATE'))).toHaveLength(ids.length);
+    expect(statements.filter(({ sql }) => sql.startsWith('SELECT') && !sql.includes('set_config'))).toEqual([]);
+    const rows = await getPrisma().adminOverride.findMany({ where: { id: { in: standing } }, select: { id: true, status: true, closeReason: true, closedValue: true, closedAt: true } });
+    expect(standing.map((id) => rows.find((row) => row.id === id))).toEqual(standing.map((id, index) => ({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedValue: index + 2, closedAt })));
+  });
+
+  it('keeps each of a row\'s open corrections over its own feed value with one note, one guarded write per value, and leaves out one no longer open', async () => {
+    const { admin, ids } = await fieldRowWithFourCorrections();
+    const [gone, ...open] = ids;
+    await overrides().closeByAdmin(expectDefined(gone, 'the first'), { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: new Date(), closedValue: null });
+
+    const { result, statements } = await recordStatements(() => asWriteRoute(() => overrides().keepEachOverFeed(ids.map((overrideId, index) => ({ overrideId, keptAgainstFeedValue: index + 10 })), { keptByUserId: admin.id, keptAt: new Date(), keptNote: 'The tour confirmed them.' })));
+
+    expect(result).toEqual(open);
+    expect(statements.filter(({ sql }) => sql.startsWith('UPDATE'))).toHaveLength(ids.length);
+    expect(statements.filter(({ sql }) => sql.startsWith('SELECT') && !sql.includes('set_config'))).toEqual([]);
+    const rows = await getPrisma().adminOverride.findMany({ where: { id: { in: open } }, select: { id: true, status: true, keptNote: true, keptAgainstFeedValue: true } });
+    expect(open.map((id) => rows.find((row) => row.id === id))).toEqual(open.map((id, index) => ({ id, status: AdminOverrideStatus.KEPT_OVER_FEED, keptNote: 'The tour confirmed them.', keptAgainstFeedValue: index + 11 })));
   });
 });
 

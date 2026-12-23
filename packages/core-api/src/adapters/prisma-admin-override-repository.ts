@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldClose, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks, SubjectAdminOverride } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -450,12 +450,26 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     return toStanding(await openAdminOverride(this.prisma, entry));
   }
 
-  async keepOverFeed(overrideId: string, keep: AdminOverrideKeep): Promise<boolean> {
-    return moveStatus(this.prisma, overrideId, KEEP, { ...keep, keptAgainstFeedValue: toJsonValue(keep.keptAgainstFeedValue) });
-  }
-
   async closeByAdmin(overrideId: string, { reason, closedByUserId, closedAt, closedValue }: AdminOverrideAdminClose): Promise<boolean> {
     return moveStatus(this.prisma, overrideId, CLOSE, { closeReason: reason, closedByUserId, closedAt, closedValue: storedOrNull(closedValue) });
+  }
+
+  async closeEachReleased(closes: readonly AdminOverrideHeldClose[], { closedByUserId, closedAt }: Omit<AdminOverrideAdminClose, 'reason' | 'closedValue'>): Promise<string[]> {
+    const closed: string[] = [];
+    // One guarded write per override, each its own closed value: a row's, four at most (waits on #2834).
+    for (const { overrideId, closedValue } of closes) {
+      if (await moveStatus(this.prisma, overrideId, CLOSE, { closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId, closedAt, closedValue: storedOrNull(closedValue) })) closed.push(overrideId);
+    }
+    return closed;
+  }
+
+  async keepEachOverFeed(keeps: readonly AdminOverrideHeldKeep[], keep: Omit<AdminOverrideKeep, 'keptAgainstFeedValue'>): Promise<string[]> {
+    const kept: string[] = [];
+    // One guarded write per correction, each kept against its own feed value: a row's, four at most (waits on #2834).
+    for (const { overrideId, keptAgainstFeedValue } of keeps) {
+      if (await moveStatus(this.prisma, overrideId, KEEP, { ...keep, keptAgainstFeedValue: toJsonValue(keptAgainstFeedValue) })) kept.push(overrideId);
+    }
+    return kept;
   }
 }
 

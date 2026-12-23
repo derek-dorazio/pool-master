@@ -146,8 +146,9 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       standingOverrides: () => Promise.resolve(state.listed ?? []),
       subjectOverrides: () => Promise.resolve(state.subjectRow ?? []),
       open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
-      keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
-      closeByAdmin: (id, close) => { calls.push(['closeByAdmin', id, close.reason, close.closedValue]); return Promise.resolve(true); },
+      // One call for the row; each value logged as the guarded write it is, under the move it makes.
+      keepEachOverFeed: (keeps, keep) => { for (const each of keeps) calls.push(['keepOverFeed', each.overrideId, each.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(keeps.map(({ overrideId }) => overrideId)); },
+      closeEachReleased: (closes) => { for (const each of closes) calls.push(['closeByAdmin', each.overrideId, AdminOverrideCloseReason.RELEASED_BY_ADMIN, each.closedValue]); return Promise.resolve(closes.map(({ overrideId }) => overrideId)); },
     },
     scopeLocks: { lock: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); } },
     facts,

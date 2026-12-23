@@ -1566,11 +1566,12 @@ describe('period scores from the feed (#2476)', () => {
       describe('a side\'s periods and final as one row', () => {
         const FEED_FINAL = [[3, 4], [7, 6], [14, 7], [6, 10]] as const;
         // Pinned: one override's own read, and the row read of a side's two. The row reads its overrides
-        // and their findings once and each settled slot's Re-settle once; each value adds its own fact's
-        // read (the side's bracket), its event's sync state and its offers. A side has two facts, so a
-        // side's row costs at most this.
+        // and their findings once, each settled slot's Re-settle once and each event's sync state once;
+        // each value adds its own fact's read (the side's bracket) and the settled slot a change of it
+        // leaves. A row holds one value of each fact of its subject, so asking each fact for its values
+        // in one read is one read per value all the same. A side has two facts, so a side's row costs at most this.
         const ONE_VALUE_READ_STATEMENTS = 42;
-        const ROW_READ_STATEMENTS = 74;
+        const ROW_READ_STATEMENTS = 72;
         /** A settled squares Game whose home side holds two corrections, its periods and its final, each with the feed's value held out and flagged. */
         async function sideWithTwoCorrections() {
           const played = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
@@ -2477,20 +2478,20 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(getPrisma().providerSyncFinding.create({ data: { ...row, providerValue: 'another' } })).rejects.toThrow(/provider_sync_findings_one_per_override|Unique constraint/);
   });
 
-  it('[leaves-others] keepOverFeed keeps an open correction with who, when, why and the feed value decided against, leaves another override as it was, and answers false for one already kept or closed', async () => {
+  it('[leaves-others] keepEachOverFeed keeps an open correction with who, when, why and the feed value decided against, leaves another override as it was, and leaves out of its answer one already kept or closed', async () => {
     const { admin, first } = await gamesWithSides();
     const mine = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
     const other = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
     const otherBefore = await rowOf(other.id);
-    const keep = { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'The league confirmed the change', keptAgainstFeedValue: FEED_PERIODS };
+    const keep = { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'The league confirmed the change' };
 
-    await expect(overrides().keepOverFeed(mine.id, keep)).resolves.toBe(true);
+    await expect(overrides().keepEachOverFeed([{ overrideId: mine.id, keptAgainstFeedValue: FEED_PERIODS }], keep)).resolves.toEqual([mine.id]);
 
-    await expect(rowOf(mine.id)).resolves.toMatchObject({ status: AdminOverrideStatus.KEPT_OVER_FEED, ...keep });
+    await expect(rowOf(mine.id)).resolves.toMatchObject({ status: AdminOverrideStatus.KEPT_OVER_FEED, ...keep, keptAgainstFeedValue: FEED_PERIODS });
     await expect(rowOf(other.id)).resolves.toEqual(otherBefore);
-    await expect(overrides().keepOverFeed(mine.id, { ...keep, keptNote: 'Again' })).resolves.toBe(false);
+    await expect(overrides().keepEachOverFeed([{ overrideId: mine.id, keptAgainstFeedValue: FEED_PERIODS }], { ...keep, keptNote: 'Again' })).resolves.toEqual([]);
     await overrides().closeByAdmin(other.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
-    await expect(overrides().keepOverFeed(other.id, keep)).resolves.toBe(false);
+    await expect(overrides().keepEachOverFeed([{ overrideId: other.id, keptAgainstFeedValue: FEED_PERIODS }], keep)).resolves.toEqual([]);
     await expect(rowOf(mine.id)).resolves.toMatchObject({ keptNote: 'The league confirmed the change' });
   });
 
@@ -2498,7 +2499,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const { admin, first } = await gamesWithSides();
     const mine = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
     const other = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
-    await overrides().keepOverFeed(mine.id, { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    await overrides().keepEachOverFeed([{ overrideId: mine.id, keptAgainstFeedValue: FEED_PERIODS }], { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'Kept' });
     const otherBefore = await rowOf(other.id);
     const close = { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: FEED_PERIODS };
 
@@ -2514,7 +2515,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const { admin, first, second } = await gamesWithSides();
     const [held, kept, agreed, untouched] = await Promise.all([...first.sideResultIds, ...second.sideResultIds].map((sideResultId) => overrides().open(entryBy(admin.id, periodsOf(sideResultId)))));
     const [heldId, keptId, agreedId, untouchedId] = [expectDefined(held, 'held').id, expectDefined(kept, 'kept').id, expectDefined(agreed, 'agreed').id, expectDefined(untouched, 'untouched').id];
-    await overrides().keepOverFeed(keptId, { keptByUserId: admin.id, keptAt: ENTERED_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    await overrides().keepEachOverFeed([{ overrideId: keptId, keptAgainstFeedValue: FEED_PERIODS }], { keptByUserId: admin.id, keptAt: ENTERED_AT, keptNote: 'Kept' });
     const untouchedBefore = await rowOf(untouchedId);
     const newer = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }];
 
