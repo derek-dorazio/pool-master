@@ -193,6 +193,7 @@ export class InMemoryGamePicks {
         entry: row,
         participant: expectDefined(this.participants.get(row.participantId)),
         valuation: null,
+        handValues: { tierOverrideId: null, priceOverrideId: null },
         standing: null,
         rounds: [],
         fieldResults: [],

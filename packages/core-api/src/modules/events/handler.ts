@@ -5,6 +5,8 @@ import type {
   AddSportEventParticipantsResponse,
   AutoAssignSportEventPricesRequest,
   SportEventPricePreviewQuery,
+  SportEventTiersReplacePreviewQuery,
+  SportEventTiersReplacePreviewResponse,
   SportEventPricePreviewResponse,
   AutoAssignSportEventTiersRequest,
   CreateSportEventRequest,
@@ -338,8 +340,16 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SportEventTierListResponse> => {
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
-      await tiers.replaceTiers({ sportEventId: eventId, seasonSlotId, ...request.body });
+      await tiers.replaceTiers({ sportEventId: eventId, seasonSlotId, tiers: request.body.tiers, admin: { userId: rootAdminUserId(request) } });
       return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
+    },
+
+    previewEventSlotTiersReplace: async (
+      request: FastifyRequest<SlotParams & { Querystring: SportEventTiersReplacePreviewQuery }>,
+    ): Promise<SportEventTiersReplacePreviewResponse> => {
+      const { eventId, seasonSlotId } = request.params;
+      const droppedHandPlacements = await tiers.replaceTiersConsequence({ sportEventId: eventId, seasonSlotId, tierKeys: request.query.tierKeys });
+      return { droppedHandPlacements: droppedHandPlacements.map(({ sportEventParticipantId, tierKey }) => ({ sportEventParticipantId, tierKey })) };
     },
 
     autoAssignEventSlotTiers: async (
@@ -356,7 +366,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
       await requireEvent(eventId);
-      await tiers.replaceTierAssignments({ sportEventId: eventId, seasonSlotId, assignments: request.body.assignments });
+      await tiers.replaceTierAssignments({ sportEventId: eventId, seasonSlotId, assignments: request.body.assignments, admin: { userId: rootAdminUserId(request), note: request.body.note } });
       return fieldResponse(eventId, seasonSlotId);
     },
 

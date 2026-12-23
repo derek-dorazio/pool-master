@@ -7,19 +7,19 @@
  */
 
 import type { BackgroundJobStarter } from './background-jobs';
-import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type ProviderCode } from '@poolmaster/contract';
+import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type FactCalculation, type ProviderCode } from '@poolmaster/contract';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };
 
 /** The column of an override that holds its subject's id, one per kind of row an override hangs on. */
-type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId' | 'sportLeagueSeasonId' | 'participantId';
+type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMatchGameSideResultId' | 'sportEventParticipantId' | 'sportLeagueSeasonId' | 'participantId' | 'sportEventSlotParticipantValuationId';
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
  * scores, its final score and a competitor's round of stroke play by that side's result in the Game, a field row's ranking, seed, odds and status by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a participant's name,
- * nationality and status by the participant (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
+ * nationality and status by the participant (#3285), a field row's tier and price in a slot's tier set by its valuation in that set (#3287). The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
  */
 export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
@@ -35,6 +35,8 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.PARTICIPANT_NAME]: AdminOverrideSubject.PARTICIPANT,
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: AdminOverrideSubject.PARTICIPANT,
   [AdminOverrideFact.PARTICIPANT_STATUS]: AdminOverrideSubject.PARTICIPANT,
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: AdminOverrideSubject.SLOT_VALUATION,
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: AdminOverrideSubject.SLOT_VALUATION,
   [AdminOverrideFact.GAME_STATUS]: AdminOverrideSubject.GAME,
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubject };
 
@@ -45,6 +47,7 @@ const ADMIN_OVERRIDE_SUBJECT_KEYS = {
   [AdminOverrideSubject.FIELD_ROW]: 'sportEventParticipantId',
   [AdminOverrideSubject.SEASON]: 'sportLeagueSeasonId',
   [AdminOverrideSubject.PARTICIPANT]: 'participantId',
+  [AdminOverrideSubject.SLOT_VALUATION]: 'sportEventSlotParticipantValuationId',
 } as const satisfies { readonly [Subject in AdminOverrideSubject]: AdminOverrideSubjectKey };
 
 /** The column that holds the id of an override's subject of this kind. */
@@ -77,6 +80,8 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.PARTICIPANT_NAME: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.PARTICIPANT_NATIONALITY: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.PARTICIPANT_STATUS: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.SLOT_VALUATION_TIER: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.SLOT_VALUATION_PRICE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_STATUS: return { fact: override.fact, subjectId: override.subjectId };
   }
 }
@@ -92,7 +97,12 @@ export type AdminOverrideEventLocation =
   /** A fact of one side's result in a Game (its period scores): keyed by the side result, linked by its Game and side. */
   | { subject: typeof AdminOverrideSubject.GAME_SIDE; sportEventId: string; gameId: string; sideNumber: number }
   /** A fact of one row of an event's field. */
-  | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string };
+  | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string }
+  /**
+   * A fact of a field row's valuation in one slot's tier set (its tier, its price, #3287): keyed by
+   * the valuation, linked by its field row and the Season slot whose set it is in.
+   */
+  | { subject: typeof AdminOverrideSubject.SLOT_VALUATION; sportEventId: string; sportEventParticipantId: string; seasonSlotId: string; valuationId: string };
 
 /** Where an override's value is when its subject is a Season (#2644): in no event. */
 export type AdminOverrideSeasonLocation = { subject: typeof AdminOverrideSubject.SEASON; sportLeagueId: string; sportLeagueSeasonId: string };
@@ -170,7 +180,7 @@ interface StandingAdminOverrideFields {
   id: string;
   kind: AdminOverrideKind;
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
-  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts, the Season for a Season's, the participant for a participant's. */
+  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts, the Season for a Season's, the participant for a participant's, the valuation for a tier or price. */
   subjectId: string;
   enteredByUserId: string | null;
   enteredAt: Date;
@@ -217,11 +227,13 @@ export type AdminOverrideSyncEffect =
 
 /**
  * Who writes a fact a root admin may also enter: the one required argument of such a fact's
- * writer, so a write that does not say who it is does not compile. A feed's write is decided
- * against the standing override (`decideAutoWrite`); an admin's write opens or replaces one.
+ * writer, so a write that does not say who it is does not compile. A feed's write and a
+ * calculation's (SYSTEM, #3287: the tiering and pricing of a field) are decided against the
+ * standing override (`decideAutoWrite`); an admin's write opens or replaces one.
  */
 export type FactSource =
   | { kind: 'FEED'; providerCode: ProviderCode }
+  | { kind: 'SYSTEM'; calculation: FactCalculation }
   | { kind: 'ADMIN'; userId: string; note: string }
   | UnfedFactSource
   | TestDataFactSource;
@@ -250,17 +262,36 @@ export interface TestDataFactSource {
   userId: string;
 }
 
+/** The sources an automatic writer writes as, whose writes are decided against the standing overrides: a feed and a calculation. */
+export type AutomaticFactSource = Extract<FactSource, { kind: 'FEED' | 'SYSTEM' }>;
+
 /**
  * The enterable facts one write command carries: who writes them, when, and what the write does
- * to the standing overrides of the values it reached. Only a feed's write has effects: an admin's
- * entry opens and closes overrides through the override repository in the same unit of work.
+ * to the standing overrides of the values it reached. Only an automatic write (a feed's, a
+ * calculation's) has effects: an admin's entry opens and closes overrides through the override
+ * repository in the same unit of work.
  */
 export type EnterableFactsWrite =
-  | { source: Extract<FactSource, { kind: 'FEED' }>; at: Date; overrideEffects: readonly AdminOverrideSyncEffect[] }
-  | { source: Exclude<FactSource, { kind: 'FEED' }>; at: Date; overrideEffects: readonly [] };
+  | { source: AutomaticFactSource; at: Date; overrideEffects: readonly AdminOverrideSyncEffect[] }
+  | { source: Exclude<FactSource, AutomaticFactSource>; at: Date; overrideEffects: readonly [] };
 
 /** A feed's source: the provider whose value is written. */
 export type FeedFactSource = Extract<FactSource, { kind: 'FEED' }>;
+
+/** A calculation's source: which calculation wrote the value (#3287). */
+export type SystemFactSource = Extract<FactSource, { kind: 'SYSTEM' }>;
+
+/** A source that writes by hand (a root admin, a test event's writer): its write meets no override it did not open itself. */
+export type HandFactSource = Exclude<FactSource, AutomaticFactSource>;
+
+/** An automatic write's command: a feed's or a calculation's, with what it does to the overrides it reached. */
+export type AutomaticFactsWrite = Extract<EnterableFactsWrite, { source: AutomaticFactSource }>;
+
+/** A feed's write command: the provider's values, with what they do to the overrides they reached. */
+export type FedFactsWrite = { source: FeedFactSource; at: Date; overrideEffects: readonly AdminOverrideSyncEffect[] };
+
+/** A calculation's write command (#3287): the values it worked out, with what they do to the overrides they reached. */
+export type CalculatedFactsWrite = { source: SystemFactSource; at: Date; overrideEffects: readonly AdminOverrideSyncEffect[] };
 
 /**
  * A write of enterable facts that meets no standing override, so has no effect on one: a root
@@ -268,5 +299,5 @@ export type FeedFactSource = Extract<FactSource, { kind: 'FEED' }>;
  * removed correction held out (#3502), written once the override has closed.
  */
 export function unheldFactsWriteOf(source: FactSource, at: Date): EnterableFactsWrite {
-  return source.kind === 'FEED' ? { source, at, overrideEffects: [] } : { source, at, overrideEffects: [] };
+  return source.kind === 'FEED' || source.kind === 'SYSTEM' ? { source, at, overrideEffects: [] } : { source, at, overrideEffects: [] };
 }

@@ -2,7 +2,7 @@ import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import {
   setEventParticipantStatus,
   updateEventParticipants,
@@ -40,6 +40,7 @@ import {
   participantValuesOf,
   participantEditLabel,
   type ParticipantEditable,
+  setsTierOrPrice,
   type ParticipantValues,
 } from './event-participant-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
@@ -91,17 +92,21 @@ export function EventParticipantDialog({
   const current = participantValuesOf(entry, tiers);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
+  const editing = useWatch({ control: form.control }) as ParticipantValues;
+  // A tier or price set by hand is an admin override (#3287), which says why off a test event.
+  const valuationNoteRequired = noteRequired && setsTierOrPrice(editing, current, editable);
   const invalidates = fieldWriteKeys(event.id);
 
-  // The dialog edits the rank and seed only on a test event, which needs no note (#3286).
-  const patchField = async (patch: EventFieldPatch) => {
-    await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch], note: null } });
+  // The dialog edits the rank and seed only on a test event, which needs no note (#3286); a tier
+  // or price set by hand off a test event carries the note typed for it (#3287).
+  const patchField = async (patch: EventFieldPatch, note: string | null) => {
+    await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch], note } });
   };
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: ParticipantValues) => {
       const patch = participantCorrection(values, current, entry, editable);
-      if (patch !== null) await patchField(patch);
+      if (patch !== null) await patchField(patch, noteRequired && setsTierOrPrice(values, current, editable) ? values.note : null);
     },
     invalidates,
     onSuccess: () => dialog.saved(),
@@ -153,7 +158,7 @@ export function EventParticipantDialog({
       <DetailEditModal
         editLabel={participantEditLabel(editable)}
         {...modal}
-        canSave={form.formState.isValid && form.formState.isDirty}
+        canSave={form.formState.isValid && form.formState.isDirty && (!valuationNoteRequired || formText().parse(editing.note) !== '')}
         errorFallback="We could not save these corrections."
         facts={facts}
         factsTitle="Details"
@@ -182,16 +187,21 @@ export function EventParticipantDialog({
         <div className="grid gap-4">
           {editable.tierAndPrice ? (
             <>
-              <FormField help="A manual tier stops automatic tiering for this event." label="Tier">
+              <FormField help="A tier set here holds against automatic tiering until its override is removed." label="Tier">
                 <Select data-testid={`${testId}-edit-tier`} {...form.register('tierKey')}>
                   {current.tierKey === '' ? <option value="">Untiered</option> : null}
                   {tiers.map((tier) => <option key={tier.id} value={tier.tierKey}>{tierLabel(tier.tierNumber)}</option>)}
                 </Select>
               </FormField>
-              <FormField error={form.formState.errors.price?.message} help="A manual price stops automatic pricing for this event." label="Price">
+              <FormField error={form.formState.errors.price?.message} help="A price set here holds against automatic pricing until its override is removed." label="Price">
                 <Input data-testid={`${testId}-edit-price`} inputMode="numeric" {...form.register('price')} />
               </FormField>
             </>
+          ) : null}
+          {valuationNoteRequired ? (
+            <FormField label="Why set this by hand">
+              <Textarea data-testid={`${testId}-edit-note`} rows={3} {...form.register('note')} />
+            </FormField>
           ) : null}
           {editable.orderValues ? (
             <>

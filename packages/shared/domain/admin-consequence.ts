@@ -152,6 +152,8 @@ export interface QueuedResettle {
  */
 export type AdminOverrideRemovalConsequence =
   | { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE; removal: typeof AdminOverrideRemoval.CLEARS_VALUE; automaticResettle: AutomaticResettle | null }
+  /** A calculated value (a tier, a price, #3287): the calculation runs again for the row in the removal. */
+  | { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE; removal: typeof AdminOverrideRemoval.RECALCULATES; automaticResettle: AutomaticResettle | null }
   | {
     action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
     removal: typeof AdminOverrideRemoval.SYNCS_FEED;

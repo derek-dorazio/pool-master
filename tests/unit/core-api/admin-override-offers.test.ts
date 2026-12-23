@@ -148,6 +148,9 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
       [AdminOverrideFact.PARTICIPANT_STATUS]: reading('participant status', ParticipantStatus.ACTIVE, false),
+      // A tier and a price settle nothing either: a released event's are locked.
+      [AdminOverrideFact.SLOT_VALUATION_TIER]: reading('tier', 'TIER_1', false),
+      [AdminOverrideFact.SLOT_VALUATION_PRICE]: reading('price', 900, false),
       // A game's status settles its slot's contests, as a final does.
       [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true, true),
     }),

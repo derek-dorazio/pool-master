@@ -50,6 +50,9 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     },
     open: async (opening: (typeof opened)[number]) => { opened.push({ subject: opening.subject, kind: opening.kind, note: opening.note }); return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
+    // A Game's status enters one fact at a time: no batch of entries.
+    openMany: async () => { throw new Error('A Game entry opens one override at a time.'); },
+    closeManyByAdmin: async () => { throw new Error('A Game entry closes one override at a time.'); },
   };
   const statusEntry = calledVia(new GameStatusEntry({
     sportEvents: { isTestEvent: async () => isTest },

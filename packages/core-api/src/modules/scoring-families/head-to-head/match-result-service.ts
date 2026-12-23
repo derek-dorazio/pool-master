@@ -82,6 +82,8 @@ import {
   playsKnockoutRounds,
   itemAt,
   unheldFactsWriteOf,
+  type HandFactSource,
+  type FedFactsWrite,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
@@ -314,7 +316,7 @@ export class MatchResultService {
    * `recordResult`, which takes them on a cancelled game too: the provider is the source of truth
    * (domain-model-concepts §4 *Not in the model*), so a final it sends after cancelling the game reverses the cancellation.
    */
-  async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
+  async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, source: HandFactSource): Promise<SportEventRoundMatch[]> {
     return this.enterWithFacts(sportEventId, place, input, unheldFactsWriteOf(source, this.deps.now()));
   }
 
@@ -346,7 +348,7 @@ export class MatchResultService {
    * rounds of games takes the result (#3278), any other draft answers 409 SPORT_EVENT_NOT_RELEASED, as
    * the admin's entry does, and an event past its correction window 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
-  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>): Promise<SportEventRoundMatch[]> {
+  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
     return this.writeResult(sportEvent, bracket, match, place, input, facts);
   }
@@ -534,7 +536,7 @@ export class MatchResultService {
    * row, a period of regulation past the slot's count, or a period sent twice; 409
    * GAME_NOT_UNDER_WAY for a final on a Game not yet played. Returns the bracket.
    */
-  async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
+  async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: HandFactSource): Promise<SportEventRoundMatch[]> {
     // A root admin's entry takes what the feed would (`eventTakesScores`, #3284): never past the event's correction window.
     this.requireTakesScores(await this.requireBracketEvent(sportEventId));
     const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);

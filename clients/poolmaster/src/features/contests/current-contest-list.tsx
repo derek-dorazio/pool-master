@@ -19,7 +19,7 @@ import { describeContestNextStep, type ContestNextStep } from './my-contest-entr
 import { contestScheduleChipStatus } from './schedule-changes';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
-import type { MyContestEntries } from './use-contest-entries';
+import { myContestEntriesOf, type MyContestEntries } from './use-contest-entries';
 
 /**
  * League Home's More contests (#1763): current contests, entered or not, one row shape for every
@@ -46,7 +46,7 @@ export function CurrentContestList({
   focusContestId?: string | null;
   hasTeam: boolean;
   leagueCode: string;
-  myEntries: Pick<MyContestEntries, 'bestPlaceByContestId' | 'entriesByContestId' | 'placeByEntryId' | 'state'>;
+  myEntries: Pick<MyContestEntries, 'contests' | 'state'>;
   testIdPrefix: string;
 }) {
   if (!contests.length) {
@@ -57,20 +57,18 @@ export function CurrentContestList({
     <SectionRows testId={`${testIdPrefix}-list`}>
       {contests.map((contest) => {
         const testId = `${testIdPrefix}-${contest.id}`;
-        const entries = myEntries.entriesByContestId.get(contest.id);
+        const mine = myContestEntriesOf(myEntries.contests, contest.id);
         const step = describeContestNextStep({
-          bestPlace: myEntries.bestPlaceByContestId.get(contest.id),
           contest,
           entriesState: myEntries.state,
           hasTeam,
           leagueCode,
-          myEntries: entries,
-          placeByEntryId: myEntries.placeByEntryId,
+          mine,
         });
         return (
           <SectionRow
             actions={renderActions(step, contest, leagueCode, canExpand, testId)}
-            facts={<ContestStatusLine contest={contest} myEntryCount={entries?.length ?? 0} step={step} testId={`${testId}-status`} />}
+            facts={<ContestStatusLine contest={contest} myEntryCount={mine?.entries.length ?? 0} step={step} testId={`${testId}-status`} />}
             isHighlighted={contest.id === focusContestId}
             key={contest.id}
             name={contest.name}

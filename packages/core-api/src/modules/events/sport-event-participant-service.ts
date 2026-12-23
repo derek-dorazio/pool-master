@@ -55,6 +55,7 @@ import {
   TierSetKind,
   onlyOne,
   unheldFactsWriteOf,
+  type HandFactSource,
 } from '@poolmaster/shared/domain';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -66,7 +67,8 @@ import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecis
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
 import { handEntryNeedsNote, handFactSourceOf } from './test-data-source';
-import { rowsHeldByOverrides } from '../admin-overrides/held-rows';
+import { VALUATION_FACTS } from './valuation-overrides';
+import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
@@ -128,16 +130,16 @@ function patchOf(entries: readonly Pick<FieldValueEntry, 'column' | 'entered'>[]
 const STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS];
 
 /** Who writes by hand: a root admin with a note on a synced event, or a test event's own write. */
-type HandSource = Exclude<FactSource, { kind: 'FEED' }>;
+type HandSource = HandFactSource;
 
 export interface SportEventParticipantServiceDeps {
   sportEvents: SportEventRepository;
   /** The standing overrides of the field rows an edit changes, read once per edit (#3286). */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'standingOverridesOn'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf'>;
   /** Raises the warning on an override whose field row the seats drop and the field keeps (#3499). */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags'>;
   /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
-  entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
+  entries: Pick<AdminOverrideEntries, 'record' | 'recordMany' | 'lockFor'>;
   field: SportEventParticipantRepository;
   participants: ParticipantRepository;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -167,6 +169,16 @@ export type { EventFieldReads } from './event-field-reader';
 
 /** Where a tier move in a field save lands in the slot's set. */
 type TierMove = { sportEventSlotTierId: string; tierOrderIndex: number };
+
+/** A price or tier a grid save changes on one row (#3287): what the row held, and what was entered. */
+type ValuationChange =
+  | { fact: typeof AdminOverrideFact.SLOT_VALUATION_PRICE; rowId: string; valuationId: string | null; stored: number | null; entered: number | null }
+  | { fact: typeof AdminOverrideFact.SLOT_VALUATION_TIER; rowId: string; valuationId: string | null; stored: string | null; entered: string };
+
+/** A row's valuation the save just wrote: a miss is a broken write. */
+function missingValuation(rowId: string): never {
+  throw new Error(`Field row ${rowId} has no valuation after its price or tier was written.`);
+}
 
 /**
  * Owns an event's field: the one read of field rows every screen uses, and a root admin's field
@@ -268,7 +280,7 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<SportEventParticipantView[]> {
     // The event's lock first, before any row is read (#3501): the field sync's write waits for the save, or the save for it.
-    const lock = await this.deps.entries.lockFor(Object.values(FIELD_ROW_NUMBER_FACTS), { sportEventId });
+    const lock = await this.deps.entries.lockFor([...Object.values(FIELD_ROW_NUMBER_FACTS), ...VALUATION_FACTS], { sportEventId });
     const event = await this.requireEvent(sportEventId);
     const valued = await this.valuedSlot(event, updates);
     const field = await this.deps.field.findBySportEvent(sportEventId);
@@ -315,8 +327,10 @@ export class SportEventParticipantService implements EventFieldReads {
     }));
     const changed = [...changedOf.values()].flat();
     // Every value is checked before anything is written: the save stands or falls whole.
-    const source = changed.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
+    const valuationChanges = valued === null ? [] : await this.valuationChanges(valued, updates);
+    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
     const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
+    const enteredValuations = source?.kind === 'ADMIN' ? await this.decideValuationEntries(valuationChanges) : [];
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
     const rebuild = await this.rebuild(sportEventId);
     const at = this.deps.now();
@@ -335,7 +349,12 @@ export class SportEventParticipantService implements EventFieldReads {
     rebuild.queued();
     if (source?.kind === 'ADMIN') {
       for (const { entry, decision } of entered) await this.deps.entries.record(lock, { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
-      this.deps.logger?.info({ sportEventId, entered: entered.length }, 'A root admin filled in field values the feed does not state; the feed\'s first values replace them');
+      if (valued !== null && enteredValuations.length > 0) {
+        // A row valued for the first time has its valuation only now: its overrides are keyed by it.
+        const valuationIdOf = new Map((await this.deps.valuations.findBySlot(valued.id, TierSetKind.FIELD)).map((valuation) => [valuation.sportEventParticipantId, valuation.id]));
+        await this.deps.entries.recordMany(lock, enteredValuations.map(({ change, decision }) => ({ subject: { fact: change.fact, subjectId: valuationIdOf.get(change.rowId) ?? missingValuation(change.rowId) }, decision })), source, at);
+      }
+      this.deps.logger?.info({ sportEventId, entered: entered.length, valuationsHeldByHand: enteredValuations.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers and prices held against the calculation');
     }
     return this.listEventParticipants(sportEventId);
   }
@@ -346,6 +365,46 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<HandSource> {
     return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value entered on a synced event needs a note saying why.');
+  }
+
+  /**
+   * Each price and tier the save changes in the slot's set (#3287): a price that differs from the
+   * row's, a move to another tier. A value sent unchanged is not a change.
+   */
+  private async valuationChanges(slot: SportEventTierSlot, updates: readonly FieldEntryUpdate[]): Promise<ValuationChange[]> {
+    const [tiers, valuations] = await Promise.all([this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD)]);
+    const keyOf = new Map(tiers.map((tier) => [tier.id, tier.tierKey]));
+    const storedOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation]));
+    return updates.flatMap(({ sportEventParticipantId: rowId, price, tierKey }): ValuationChange[] => {
+      const stored = storedOf.get(rowId);
+      const storedKey = stored?.sportEventSlotTierId == null ? null : keyOf.get(stored.sportEventSlotTierId) ?? null;
+      return [
+        ...(price === undefined || price === (stored?.price ?? null) ? [] : [{ fact: AdminOverrideFact.SLOT_VALUATION_PRICE, rowId, valuationId: stored?.id ?? null, stored: stored?.price ?? null, entered: price } as const]),
+        ...(tierKey === undefined || tierKey === storedKey ? [] : [{ fact: AdminOverrideFact.SLOT_VALUATION_TIER, rowId, valuationId: stored?.id ?? null, stored: storedKey, entered: tierKey } as const]),
+      ];
+    });
+  }
+
+  /**
+   * Each price and tier change of a grid save, decided as an admin's entry against the override
+   * that stands on it (#3287). A price is cleared by removing its override, not by saving none (409
+   * ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
+   */
+  private async decideValuationEntries(changes: readonly ValuationChange[]): Promise<Array<{ change: ValuationChange; decision: Extract<AdminEntryDecision, { refused: null }> }>> {
+    const valuationIds = changes.flatMap(({ valuationId }) => (valuationId === null ? [] : [valuationId]));
+    const standing = valuationIds.length === 0 ? [] : await this.deps.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, valuationIds);
+    return changes.map((change) => {
+      const held = standing.find((override) => override.fact === change.fact && override.subjectId === change.valuationId) ?? null;
+      if (change.fact === AdminOverrideFact.SLOT_VALUATION_PRICE && change.entered === null) {
+        throw new SportEventError(`Field row ${change.rowId}'s price is calculated or entered: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+      }
+      const decision = change.fact === AdminOverrideFact.SLOT_VALUATION_PRICE
+        ? decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[change.fact], held, change.stored, change.entered as number, null)
+        : decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[change.fact], held, change.stored, change.entered, null);
+      // The save enters only values that change, and an admin may always set a tier or a price.
+      if (decision.refused !== null) throw new Error(`Field row ${change.rowId}'s ${change.fact} was refused as ${decision.refused}.`);
+      return { change, decision };
+    });
   }
 
   /**
@@ -592,7 +651,7 @@ export class SportEventParticipantService implements EventFieldReads {
     // Every unseated row's overrides, a row a pick or a match side also holds among them, so the admin
     // hears the seats dropped a team they overrode whatever else keeps the row. Read in the unit of
     // work that writes the removals, so an override entered after it is never deleted with its row.
-    const byOverrides = await rowsHeldByOverrides(this.deps.overrides, AdminOverrideSubject.FIELD_ROW, unseatedIds);
+    const byOverrides = await fieldRowsHeldByOverrides(this.deps.overrides, sportEventId, unseatedIds);
     const toRemove = unseated.filter((entry) => !held.has(entry.id) && !byOverrides.held.has(entry.id));
     // The event, read once for whichever step below needs it.
     let event: SportEvent | null = null;

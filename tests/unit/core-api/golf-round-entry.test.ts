@@ -52,6 +52,9 @@ function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, k
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => null,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.STROKE_PLAY_ROUND) }); },
     closeByAdmin: async (_id: string, _close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => true,
+    // A round is entered one at a time, so the many-value writes are never asked.
+    openMany: async () => { throw new Error('A round entry opens one override'); },
+    closeManyByAdmin: async () => { throw new Error('A round entry closes no overrides together'); },
   };
   const golfRoundEntry = new GolfRoundEntry({
     sportEvents: { isTestEvent: async () => isTest },
