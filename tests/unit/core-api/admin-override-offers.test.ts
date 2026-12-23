@@ -97,9 +97,15 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
   enteredKickoffs?: readonly string[];
 } = {}) {
   const reads: string[] = [];
-  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Fact> => ({
+  /** A fact's reads; `endsRemoval` for a fact whose removal is not offered once its slot settled (a game's cancellation). */
+  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean, endsRemoval = false): AdminOverrideFactReads<Value, Fact> => ({
     readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
     settledSlotsOf: (asked) => { reads.push(`${name} settled`); return Promise.resolve(new Map(asked.map(({ id }) => [id, settles && state.settled !== undefined ? SETTLED_SLOT : null] as const))); },
+    removalsEndedOf: (asked, settled) => {
+      if (!endsRemoval) return Promise.resolve(new Set<string>());
+      reads.push(`${name} removals ended`);
+      return Promise.resolve(new Set(asked.filter(({ id }) => (settled.get(id) ?? null) !== null).map(({ id }) => id)));
+    },
   });
   const offers = new AdminOverrideOffers({
     overrides: {
@@ -143,7 +149,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
       [AdminOverrideFact.PARTICIPANT_STATUS]: reading('participant status', ParticipantStatus.ACTIVE, false),
       // A game's status settles its slot's contests, as a final does.
-      [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true),
+      [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true, true),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {
@@ -280,7 +286,7 @@ describe('AdminOverrideOffers, a closed championship year', () => {
     expect(unsettled.reads).not.toContain('countCandidatesOfSlots');
   });
 
-  it('offers no Remove for a game\'s cancellation once its slot settled, in an open year too, since putting the game back then would mislead, keeping Keep; Remove stands while no slot is settled (#3284)', async () => {
+  it('offers no Remove where the fact says removing can no longer undo the entry (a cancellation once its slot settled), in an open year too, keeping Keep; Remove stands while it can (#3284)', async () => {
     const cancelled = record({ fact: AdminOverrideFact.GAME_STATUS, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, heldFeedValue: GAME_STATUS.toStored(MatchStatus.COMPLETED) });
     const settled = offersOver([cancelled], { settled: { yearClosed: false } });
     const unsettled = offersOver([cancelled]);

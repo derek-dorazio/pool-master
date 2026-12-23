@@ -122,6 +122,8 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   const access = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, returns: AdminOverrideFeedReturnOf<Fact> | null, unstatedValue: Value | null = null, syncLeavesCorrectedValue = false): AdminOverrideFactAccess<Value, Fact> => ({
     read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
     settledSlotsOf: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.settled === undefined ? null : SETTLED_SLOT] as const))),
+    // These cases end no removal: the offers' own cases decide one that does.
+    removalsEndedOf: () => Promise.resolve(new Set<string>()),
     readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
     feed: returns === null ? null : { returns, write: (_override, written, source) => { calls.push([`${name}.feedWrite`, written, source]); return Promise.resolve(); }, unstatedValue, syncLeavesCorrectedValue },
@@ -371,6 +373,34 @@ describe('AdminOverrideActions', () => {
     expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
     await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
     expect(calls).toEqual([]);
+  });
+
+  describe('removing a game\'s cancellation, which the score sync never moves back by itself (#3284)', () => {
+    const cancellation = (heldFeedValue: AdminOverrideStoredValue | null) => record({
+      fact: AdminOverrideFact.GAME_STATUS, subjectId: 'game-1', where: GAME_ONE, heldFeedValue, heldFeedValueAt: heldFeedValue === null ? null : HELD_AT,
+    });
+
+    it('puts the game back on the schedule and queues the scores sync while the sync runs, whatever the feed held out', async () => {
+      const { actions, calls } = setup(cancellation(MatchStatus.COMPLETED), { gameStatus: MatchStatus.CANCELLED });
+
+      const view = await actions.get('override-1');
+      await actions.remove('override-1', ADMIN);
+
+      expect(view.consequences.find(({ action }) => action === ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: MatchStatus.SCHEDULED, syncQueued: true });
+      expect(calls.filter(([call]) => call === 'game status.write')).toEqual([['game status.write', MatchStatus.SCHEDULED]]);
+    });
+
+    it('offers no Remove, and refuses it 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED writing nothing, where the sync cannot run to follow it, held feed status or none: neither would be the feed\'s again', async () => {
+      for (const held of [MatchStatus.COMPLETED, null]) {
+        const { actions, calls } = setup(cancellation(held), { gameStatus: MatchStatus.CANCELLED, event: EventSyncState.PAST_WINDOW });
+
+        const view = await actions.get('override-1');
+
+        expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+        expect(calls.filter(([call]) => call.startsWith('game status.') && call !== 'game status.readValues')).toEqual([]);
+      }
+    });
   });
 
   describe('removing a correction of a participant\'s own fact, which no run can be queued for (#3285)', () => {

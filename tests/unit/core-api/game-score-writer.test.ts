@@ -881,7 +881,7 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
 
   describe('a game a root admin cancelled (#3284)', () => {
     /** A root admin's correction of the first match's Game 1 status to cancelled. */
-    const cancellation = standingOverrideOn('m1-g1', { id: 'status-1', fact: AdminOverrideFact.GAME_STATUS, kind: AdminOverrideKind.CORRECTION, subjectId: 'm1-g1' });
+    const cancellation = standingOverrideOn('m1-g1', { id: 'status-1', fact: AdminOverrideFact.GAME_STATUS, kind: AdminOverrideKind.CORRECTION, subjectId: 'm1-g1', where: { subject: AdminOverrideSubject.GAME, sportEventId: OVERRIDE_EVENT_ID, gameId: 'm1-g1' } });
     const effectsOf = (applySync: ReturnType<typeof writer>['applySync']) => applySync.mock.calls.flatMap(([sync]) => sync.enterableFacts?.overrideEffects ?? []);
 
     it('holds a cancelled game against the feed\'s final: no result or score is written for it, the feed\'s status is held out and flagged, and its row says held', async () => {

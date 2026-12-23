@@ -84,6 +84,12 @@ export interface AdminOverrideFactReads<Value, Fact extends AdminOverrideFact> {
    * by itself (#3060), by override id: null where no contest has settled on it.
    */
   settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+  /**
+   * The overrides whose removal could no longer undo what the entry did, given the settled slot each
+   * leaves behind (#3284): Remove is then not offered, so it never claims to put back what stays
+   * ended. None for a fact whose removal a re-settle counts like any change.
+   */
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /**
@@ -146,7 +152,8 @@ export interface AdminOverrideFeedAccess<Value, Fact extends AdminOverrideFact> 
    * Whether the fact's sync leaves the value a correction wrote in place even once the correction
    * is gone (#3284: a cancelled game, which the score sync never moves back on its own). Removing
    * such a correction while the sync runs writes the unstated value first, and the queued sync
-   * writes the feed's from there; true needs an unstated value.
+   * writes the feed's from there; true needs an unstated value. While the sync cannot run, Remove
+   * is not offered: neither the unstated value nor a held one would be the feed's again.
    */
   syncLeavesCorrectedValue: boolean;
 }
@@ -164,6 +171,7 @@ export interface StoredFactReads<Fact extends AdminOverrideFact> {
   equal: (override: Pick<AdminOverrideRecord, 'id'>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
   readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
   settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+  removalsEndedOf: (overrides: readonly AdminOverrideWhere<Fact>[], settled: ReadonlyMap<string, SlotStatusState | null>) => Promise<ReadonlySet<string>>;
 }
 
 /** Every fact's stored-form reads, by fact. */
@@ -196,6 +204,7 @@ function storedFactRead<Value, Fact extends AdminOverrideFact>(policy: AdminOver
     equal: (override, a, b) => policy.equal(policy.fromStored(a, override.id), policy.fromStored(b, override.id)),
     readValues: async (overrides) => new Map([...await reads.readValues(overrides)].map(([id, value]) => [id, value === null ? null : policy.toStored(value)] as const)),
     settledSlotsOf: (overrides) => reads.settledSlotsOf(overrides),
+    removalsEndedOf: (overrides, settled) => reads.removalsEndedOf(overrides, settled),
   };
 }
 
@@ -486,10 +495,11 @@ export class AdminOverrideActions {
         if (event === null) return null;
         // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
         const syncs = (await this.deps.sync.eventSyncCheckOf({ ...event, id: sportEventId }, returns.syncKinds)).runs;
-        // Nothing held out: a fact the row always holds goes back to its unstated value (#3510). A fact
-        // its sync never moves back on its own (a cancelled game) goes back to it too, and the sync writes the feed's from there (#3284).
-        const restoresFirst = syncs && feed.syncLeavesCorrectedValue;
-        const unstated = override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, feed.unstatedValue) : restoresFirst ? feed.unstatedValue : null;
+        // A fact its sync never moves back on its own (a cancelled game, #3284) is put back only with
+        // the sync to follow: it goes back to its unstated value, and the sync writes the feed's from there.
+        if (feed.syncLeavesCorrectedValue && !syncs) return null;
+        // Nothing held out: a fact the row always holds goes back to its unstated value (#3510).
+        const unstated = feed.syncLeavesCorrectedValue ? feed.unstatedValue : override.heldFeedValue === null ? valueRemovalWrites(STORED_AS_IS, override, feed.unstatedValue) : null;
         if (unstated !== null) return { action, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: unstated, syncQueued: syncs, automaticResettle };
         if (syncs) return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
         providerCode = eventFeedRef(event, returns.syncKinds[0])?.providerCode ?? null;

@@ -39,6 +39,7 @@ import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } fro
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { squaresGameCreate } from '../../support/squares-game-row';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
@@ -406,6 +407,27 @@ describe('REOPEN_VOIDED_ENTRY_WEEKS job', () => {
 describe('a root admin\'s cancellation of a synced game (#3284)', () => {
   const NOTE = 'The league called it off for weather.';
 
+  /**
+   * Turns the week's scores sync on, with its provider running here: the week's id at the provider,
+   * and the league's mapping to the provider's NFL selected for its syncs, as its settings Save does.
+   */
+  // The week is the seeded league's, so its sync provider is put back to none after each test:
+  // a later file counting the provider's synced leagues must not see this one's.
+  const syncedLeagueIds = new Set<string>();
+  afterEach(async () => {
+    for (const sportLeagueId of syncedLeagueIds) await selectSyncProvider(getPrisma(), sportLeagueId, null);
+    syncedLeagueIds.clear();
+  });
+
+  async function syncTheWeek(sportEventId: string) {
+    getProviderRegistry().register(fakeSportDataProvider({ providerCode: PROVIDER }));
+    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
+    syncedLeagueIds.add(sportLeagueId);
+    await mapEventToProvider(getPrisma(), sportEventId, { providerCode: PROVIDER, externalId: `week-${sportEventId}` }, 'nfl');
+    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId, providerLeague: { code: 'nfl', provider: { code: PROVIDER } } }, select: { id: true } });
+    await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
+  }
+
   /** A synced week with a pick'em pool on it, a root admin, and what a test reads of Game 1's status, overrides and findings. */
   async function cancellableWeek() {
     const week = await providerWeek(WEEK_1);
@@ -429,7 +451,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
       where: { sportEventId: week.event.id, adminOverrideId: { not: null } }, select: { kind: true, status: true, seenCount: true },
     })).map((row) => [row.kind, row.status, row.seenCount] as const);
     const onlyOverrideId = async () => (await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameId: gameId }, select: { id: true }, orderBy: { enteredAt: 'desc' } })).id;
-    return { week, played: expectDefined(played), contest, admin, gameId, enter, feedSays, statusOf, overrides, findings, onlyOverrideId };
+    return { week, played: expectDefined(played), contest, admin, gameId, cancelledMatchId: expectDefined(cancelled).id, enter, feedSays, statusOf, overrides, findings, onlyOverrideId };
   }
 
   it('cancels the game as the root admin\'s CORRECTION with the note, answering the pool and pick it reaches; the same status again is refused 409, a played status 422, and no note 422', async () => {
@@ -477,12 +499,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     const { week, admin, enter, feedSays, statusOf, overrides, onlyOverrideId } = await cancellableWeek();
     expect((await enter()).statusCode).toBe(200);
     await feedSays(ProviderGameState.FINAL, [24, 17]);
-    getProviderRegistry().register(fakeSportDataProvider({ providerCode: PROVIDER }));
-    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { sportLeagueId: true } });
-    // The week's id at the provider, and the league's mapping to the provider's NFL selected for its syncs, as its settings Save does: a removed correction queues that sync.
-    await mapEventToProvider(getPrisma(), week.event.id, { providerCode: PROVIDER, externalId: `week-${week.event.id}` }, 'nfl');
-    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId, providerLeague: { code: 'nfl', provider: { code: PROVIDER } } }, select: { id: true } });
-    await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
+    await syncTheWeek(week.event.id);
     const overrideId = await onlyOverrideId();
     const before = (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
 
@@ -498,15 +515,39 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
     expect(await statusOf()).toBe(MatchStatus.COMPLETED);
   });
 
-  it('removes a cancellation the feed has said nothing against by putting the game back to scheduled, for the feed\'s next sync to score', async () => {
+  it('offers no Remove once the cancellation ended a squares contest on the game, and refuses it 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, keeping the game cancelled: putting it back would not reopen the contest', async () => {
+    const { week, admin, enter, statusOf, overrides, onlyOverrideId, cancelledMatchId } = await cancellableWeek();
+    expect((await enter()).statusCode).toBe(200);
+    // The sync would run, so only the ended contest keeps Remove back.
+    await syncTheWeek(week.event.id);
+    // The cancellation's settling job ended the game's squares contest Final with no scores (set-up: the contest row as that job leaves it).
+    const league = await getPrisma().league.create({ data: { cupName: 'Test Cup', leagueCode: `GSC${week.event.id.slice(0, 8).toUpperCase()}`, name: `Cancelled squares ${week.event.id.slice(0, 8)}`, iconKey: 'TROPHY' } });
+    await getPrisma().contest.create({
+      data: {
+        leagueId: league.id, ...(await contestOnEvents(getPrisma(), [week.event.id])), squaresGame: await squaresGameCreate(getPrisma(), cancelledMatchId),
+        name: 'Squares on the cancelled game', status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES,
+      },
+    });
+    const overrideId = await onlyOverrideId();
+
+    const view = (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers })).json<AdminOverrideResponse>().adminOverride;
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+
+    expect(view.actions.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+    expect([removed.statusCode, removed.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+    expect(await statusOf()).toBe(MatchStatus.CANCELLED);
+    expect((await overrides()).map(({ status }) => status)).toEqual([AdminOverrideStatus.OPEN]);
+  });
+
+  it('offers no Remove of a cancellation where the feed\'s scores sync cannot run to follow it, and refuses it 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, keeping the game cancelled: a game put back with no feed to score it would mislead', async () => {
     const { admin, enter, statusOf, overrides, onlyOverrideId } = await cancellableWeek();
     expect((await enter()).statusCode).toBe(200);
     const overrideId = await onlyOverrideId();
 
     const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/removal`, headers: { authorization: `Bearer ${admin.accessToken}` } });
 
-    expect(removed.statusCode).toBe(200);
-    expect(await statusOf()).toBe(MatchStatus.SCHEDULED);
-    expect((await overrides()).map(({ status, closeReason }) => [status, closeReason])).toEqual([[AdminOverrideStatus.CLOSED, 'RELEASED_BY_ADMIN']]);
+    expect([removed.statusCode, removed.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+    expect(await statusOf()).toBe(MatchStatus.CANCELLED);
+    expect((await overrides()).map(({ status }) => status)).toEqual([AdminOverrideStatus.OPEN]);
   });
 });

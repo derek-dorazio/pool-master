@@ -123,7 +123,7 @@ export class AdminOverrideOffers {
    * with; a fill the feed replaced, while its finding is open, Put back (only for a fact an admin
    * may correct, while nothing stands on the value and the value differs) and Acknowledge. An action
    * that changes the value is left out when its settled slot's year is closed (#3346), and Remove
-   * once the slot settled for a fact whose policy ends its removal there (#3284). A fixed
+   * where the fact says removing could no longer undo what the entry did (`removalsEndedOf`, #3284). A fixed
    * number of reads however many: the standing overrides of the replaced fills' subjects in one, the
    * settled slots in a few per fact asked, and the closed years in a few.
    */
@@ -140,12 +140,16 @@ export class AdminOverrideOffers {
     for (const [id, slot] of await eachFactRead(asked, (fact, ofFact) => this.deps.facts[fact].settledSlotsOf(ofFact))) settled.set(id, slot);
     const slots = [...settled.values()].filter((slot): slot is SlotStatusState => slot !== null);
     const closed = await yearClosedSlotsOf(this.deps.resettles, slots.filter((slot, index) => slots.findIndex((each) => each.seasonSlotId === slot.seasonSlotId) === index));
+    // The overrides whose removal could no longer undo what the entry did (a cancelled game that ended a contest, #3284), one read per fact asked.
+    const removing = offered.flatMap(({ override, actions }) => (actions.includes(ProviderSyncFindingAction.REMOVE_OVERRIDE) ? [override] : []));
+    const ended = await eachFactRead(removing, async (fact, ofFact) => {
+      const ids = await this.deps.facts[fact].removalsEndedOf(ofFact, settled);
+      return new Map(ofFact.map(({ id }) => [id, ids.has(id)] as const));
+    });
     return new Map(offered.map(({ override, actions }): [string, OverrideOffer] => {
       const settledSlot = settled.get(override.id) ?? null;
       const yearClosed = settledSlot !== null && closed.has(settledSlot.seasonSlotId);
-      // A fact whose removal a settled slot never counted (a cancelled game) is kept once its slot settled (#3284).
-      const removalEnded = settledSlot !== null && ADMIN_OVERRIDE_FACT_POLICIES[override.fact].removalEndsAtSettlement;
-      const open = removalEnded ? actions.filter((action) => action !== ProviderSyncFindingAction.REMOVE_OVERRIDE) : actions;
+      const open = ended.get(override.id) === true ? actions.filter((action) => action !== ProviderSyncFindingAction.REMOVE_OVERRIDE) : actions;
       return [override.id, { actions: yearClosed ? open.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : open, yearClosed, settledSlot }];
     }));
   }

@@ -109,12 +109,6 @@ export interface AdminOverrideFactPolicy<Value> {
    * standing overrides in, under that lock.
    */
   lockScope: AdminOverrideLockScope;
-  /**
-   * Whether removing a standing override is no longer offered once the slot its value is in has
-   * settled (#3284): true for a fact whose removal would bring back a value the settled contests
-   * never counted (a cancelled game put back on the schedule), so a settled slot keeps it.
-   */
-  removalEndsAtSettlement: boolean;
   /** Whether the value is a full one: a feed's value that is less (a day with no time) leaves a fill standing. */
   isFull(value: Value): boolean;
   /** The one equality: the feed's value against the stored one, and against the one an admin kept theirs over. */
@@ -153,7 +147,6 @@ const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
   // The event sync writes a Game's kickoff with its schedule.
   syncKinds: [ProviderSyncKind.EVENTS],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
-  removalEndsAtSettlement: false,
   isFull: (value) => value.precision === StartPrecision.DATE_TIME,
   // The same instant at another precision is another value: a day is not that day's midnight kickoff.
   equal: (a, b) => a.at.getTime() === b.at.getTime() && a.precision === b.precision,
@@ -166,7 +159,6 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   // The score sync writes a side's period scores.
   syncKinds: [ProviderSyncKind.SCORES],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
-  removalEndsAtSettlement: false,
   isFull: (value) => value.length > 0,
   // The whole set agrees or it does not: the same periods, each with the same points.
   equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
@@ -179,7 +171,6 @@ const sideScore: AdminOverrideFactPolicy<SideFinalScore> = {
   // The score sync writes a side's score in each Game, and a single game's final through its result.
   syncKinds: [ProviderSyncKind.SCORES],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
-  removalEndsAtSettlement: false,
   // Any score the feed states is the whole value.
   isFull: () => true,
   // The same score with the same shoot-out: a final with kicks is another value than one without.
@@ -201,7 +192,6 @@ const strokePlayRound: AdminOverrideFactPolicy<StrokePlayRound> = {
   // The score sync writes each competitor's rounds of a FIELD event.
   syncKinds: [ProviderSyncKind.SCORES],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
-  removalEndsAtSettlement: false,
   // A round still being played is less than the whole round: a fill stands until the feed's round has ended.
   isFull: (value) => value.status !== null,
   equal: (a, b) => a.strokes === b.strokes && a.scoreToPar === b.scoreToPar && a.thru === b.thru && a.status === b.status,
@@ -218,7 +208,6 @@ function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): Adm
     policy: AdminOverridePolicy.FILL,
     syncKinds: [ProviderSyncKind.FIELD],
     lockScope: AdminOverrideLockScope.SPORT_EVENT,
-    removalEndsAtSettlement: false,
     isFull: () => true,
     equal: (a, b) => a === b,
     toStored: (value) => value,
@@ -231,7 +220,6 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   policy: AdminOverridePolicy.CORRECT,
   syncKinds: [ProviderSyncKind.FIELD],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
-  removalEndsAtSettlement: false,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,
@@ -247,7 +235,6 @@ const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
   policy: AdminOverridePolicy.FILL,
   syncKinds: [ProviderSyncKind.EVENTS],
   lockScope: AdminOverrideLockScope.SEASON,
-  removalEndsAtSettlement: false,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,
@@ -268,7 +255,6 @@ function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equ
     policy: AdminOverridePolicy.CORRECT,
     syncKinds: PARTICIPANT_SYNC_KINDS,
     lockScope: AdminOverrideLockScope.PARTICIPANT,
-    removalEndsAtSettlement: false,
     isFull: () => true,
     ...codec,
   };
@@ -286,7 +272,6 @@ const gameStatus: AdminOverrideFactPolicy<MatchStatus> = {
   syncKinds: [ProviderSyncKind.SCORES],
   lockScope: AdminOverrideLockScope.SPORT_EVENT,
   // A cancelled game its settled slot counted for nothing stays cancelled: putting it back on the schedule would reopen nothing.
-  removalEndsAtSettlement: true,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,

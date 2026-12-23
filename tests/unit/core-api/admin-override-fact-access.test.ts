@@ -5,6 +5,7 @@ import {
   AdminOverrideKind,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  ContestStatus,
   GameSideStatus,
   gameNumbered,
   MatchStatus,
@@ -409,6 +410,19 @@ describe('a Game\'s status, for the override actions (#3284)', () => {
 
     expect(writeGameStatus.mock.calls).toEqual([[EVENT_ID, one.where.gameId, MatchStatus.SCHEDULED], [EVENT_ID, one.where.gameId, MatchStatus.CANCELLED]]);
     await expect(status.write(one, null, ADMIN, AT)).rejects.toThrow(/asked to clear it/);
+  });
+
+  it('ends the removal of a cancellation once it ended a squares contest on the game, read from the contest rows in one read, or once its slot settled; a game with neither keeps Remove', async () => {
+    const { accesses, atGameStatus, squaresOn } = setup();
+    const status = accesses[AdminOverrideFact.GAME_STATUS];
+    const onGameTwo = atGameStatus('game-2', { id: 'override-2' });
+
+    const ended = await status.removalsEndedOf([atGameStatus(), onGameTwo], new Map([['override-1', null], ['override-2', null]]));
+    const settled = await status.removalsEndedOf([onGameTwo], new Map([['override-2', SETTLED_SLOT]]));
+
+    expect([...ended]).toEqual(['override-1']);
+    expect([...settled]).toEqual(['override-2']);
+    expect(squaresOn.mock.calls[0]).toEqual([[atGameStatus().where.gameId, 'game-2'], [ContestStatus.COMPLETED]]);
   });
 
   it('comes back by the event\'s scores sync, which never moves a cancelled game back itself, so a removal first puts the game back on the schedule', () => {
