@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { planShards } = require('../tests/support/duration-sequencer.cjs');
+const { planShards } = require('../tests/support/duration-plan.cjs');
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DURATIONS_PATH = 'tests/support/test-file-durations.json';

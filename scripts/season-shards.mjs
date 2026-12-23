@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { shardCountWithin, readDurations } = require('../tests/support/duration-sequencer.cjs');
+const { shardCountWithin, readDurations } = require('../tests/support/duration-plan.cjs');
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // About as long as the slowest functional shard's tests, so the season jobs don't lengthen a run.

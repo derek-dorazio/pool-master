@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { combineSamples, parseJobLog, projectShards, shardCounts } from './update-test-durations.mjs';
 
 const require = createRequire(import.meta.url);
-const { planShards } = require('../tests/support/duration-sequencer.cjs');
+const { planShards } = require('../tests/support/duration-plan.cjs');
 import { seasonFiles, seasonShards } from './season-shards.mjs';
 
 describe('planShards (tests/support/duration-sequencer.cjs)', () => {

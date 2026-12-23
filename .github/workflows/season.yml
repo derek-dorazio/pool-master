@@ -47,8 +47,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # No `npm ci`: the plan (tests/support/duration-plan.cjs) needs only Node. Two lines, so a
+      # failed plan fails the step rather than leaving an empty matrix that runs no row.
       - id: plan
-        run: echo "shards=$(node scripts/season-shards.mjs)" >> "$GITHUB_OUTPUT"
+        run: |
+          shards=$(node scripts/season-shards.mjs)
+          echo "season shards: $shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
   season:
     name: season-rows (${{ matrix.shard }}/${{ strategy.job-total }})
