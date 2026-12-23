@@ -6,7 +6,7 @@ import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import type { LiveScoreResult, SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import { zGolfRoundEntryResponse } from '@poolmaster/contract/sdk/schemas';
-import {
+import { asJobUnit,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -34,7 +34,7 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps));
+const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(() => asJobUnit(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps)));
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { enterGolfRound, writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';

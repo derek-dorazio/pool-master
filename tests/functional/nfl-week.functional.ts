@@ -1,17 +1,13 @@
-import { deleteTestSportLeagues, LEVEL_TEST_DEFINITION_KEY, withTestDefinition } from '../support/test-slots';
+import { deleteTestSportLeagues } from '../support/test-slots';
 import {
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
   enterGameStatus,
-  createParticipant,
   getEventBracket,
   listEventParticipants,
   listEvents,
   listSportLeagues,
-  loadEventBracket,
-  recordEventMatchResult,
   getEvent,
   releaseEvent,
   updateEvent,
@@ -24,7 +20,7 @@ import {
 import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -37,13 +33,13 @@ import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { EVERY_GAME_PLAYED, oneEventOf } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { bracketMatch, resultBody, withHomeAwayRead } from '../support/match-requests';
-import { setFieldRows } from './field-rows';
+import { withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
 import { deleteRunParticipants } from './season-seats';
 import { MatchSide } from '../support/match-sides';
-import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
+import { DOUBLING_KNOCKOUT_SCORING } from '../support/scoring-configuration';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { committedEventLeague, deleteTestDataLeagues, headToHeadSeason, loadedEventId, sendCommittedSet, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 
 // An NFL regular-season week end to end over HTTP (#715). The week is its own event of one round,
 // its field the eight teams playing, and its four games link nowhere: they form no bracket, even
@@ -113,60 +109,39 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const a = admin.client;
 
     // --- A league and a week of three games -----------------------------------------------------
-    const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.FOOTBALL, name: `Week League ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    // The week is played on a test definition whose games can end level, as a regular season's can (#2046).
-    await withTestDefinition(getFunctionalPrisma(), sportLeagueId, LEVEL_TEST_DEFINITION_KEY);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const event = await createTestEvent({
-      client: a,
-      body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Week 1 ${RUN}`, startDate: '2099-09-10T17:00:00.000Z', rounds: 1, autoLifecycleEnabled: false },
+    // Loaded as test data documents into a league of the test's own, on a week definition whose
+    // games can end level, as a regular season's can (#2046), listed by a setup that scores by
+    // knockout round points, as football's own tiered setups do.
+    const weekLeague = await testDataLeague(db, { sport: Sport.FOOTBALL, name: `Week League ${RUN}` });
+    const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: weekLeague.sportLeagueId, seasonIds: [weekLeague.seasonId], weekNumber: 1, canEndTied: true, scoring: DOUBLING_KNOCKOUT_SCORING });
+    const calendar = testDataCalendar();
+    // Bills-Jets, Chiefs-Raiders, Packers-Bears, Eagles-Giants: the home team first, every game linking nowhere.
+    const week = weekOfGames({
+      externalId: `week-1-${RUN}`,
+      name: `Week 1 ${RUN}`,
+      slotKey,
+      teams: TEAMS,
+      kickoffs: [calendar.at(0, 17), calendar.at(0, 17, 5), calendar.at(0, 20, 25), calendar.at(1, 0, 20)],
     });
-    const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
-    created.sportEventIds.add(eventId);
-    expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds } })).data.added).toBe(TEAMS.length);
-    // Release asks every event for its roster setup too: seeds, tiers and prices.
-    expect((await setFieldRows({
-      client: a,
-      path: { eventId },
-      body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, seedNumber: index + 1 })) },
-    })).response?.status).toBe(200);
+    const season = headToHeadSeason(weekLeague, calendar, { teams: TEAMS.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [week] });
+    const gameOf = (matchNumber: number) => ({ eventExternalId: week.externalId, gameExternalId: weekGameKey(week.externalId, matchNumber) });
+    await season.load(a);
+    const eventId = await loadedEventId(a, weekLeague, week.externalId);
+    // The suite moves the week's status by hand.
+    expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+    // Release asks every event for its roster setup too: tiers and prices.
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-    const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-    const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
+    expect((await listEventParticipants({ client: a, path: { eventId } })).data.participants).toHaveLength(TEAMS.length);
 
-    // Bills-Jets, Chiefs-Raiders, Packers-Bears, Eagles-Giants: the home team first, every game linking nowhere.
-    const kickoffs = ['2099-09-10T17:00:00.000Z', '2099-09-10T17:00:00.000Z', '2099-09-10T20:25:00.000Z', '2099-09-11T00:20:00.000Z'];
-    const loaded = await loadEventBracket({
-      throwOnError: false,
-      client: a,
-      path: { eventId },
-      body: {
-        matches: [0, 1, 2, 3].map((index) => bracketMatch({
-          matchNumber: index + 1,
-          roundNumber: 1,
-          homeSportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2])),
-          awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
-          isNeutralSite: false,
-          scheduledDate: expectDefined(kickoffs[index]),
-          advancesTo: null,
-        })),
-      },
-    });
-    expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
-    expect(expectMatchesSchema(SportEventBracketResponseSchema, loaded.data).matches.map(withHomeAwayRead).map((game) => [game.matchNumber, game.advancesToMatchId])).toEqual([[1, null], [2, null], [3, null], [4, null]]);
-    /** Calls off game `matchNumber` by its Game 1, a single game's one Game. */
+    const bracketOf = async () => expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const loaded = await bracketOf();
+    expect(loaded.map(withHomeAwayRead).map((game) => [game.matchNumber, game.advancesToMatchId])).toEqual([[1, null], [2, null], [3, null], [4, null]]);
+    /** Calls off game `matchNumber` by its Game 1, a single game's one Game: on a fed game, a root admin's override with its note. */
     const cancelGame = (matchNumber: number) => {
-      const match = expectDefined(expectDefined(loaded.data).matches.find((each) => each.matchNumber === matchNumber), `game ${String(matchNumber)}`);
+      const match = expectDefined(loaded.find((each) => each.matchNumber === matchNumber), `game ${String(matchNumber)}`);
       const gameId = expectDefined(match.games.find((each) => each.gameNumber === 1), `game ${String(matchNumber)}'s Game 1`).id;
-      return enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId }, body: { status: MatchStatus.CANCELLED, note: null } });
+      return enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId }, body: { status: MatchStatus.CANCELLED, note: 'Called off for this week.' } });
     };
 
     // --- Released, a game is cancelled one by one; a draft's games are edited freely -----------
@@ -207,20 +182,15 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
 
     // --- The other three games are played, and the week completes -------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    const billsWin = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 1 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 20 }) });
-    expect([billsWin.error, billsWin.response?.status]).toEqual([undefined, 200]);
+    await season.play(a, [{ ...gameOf(1), final: { homeScore: 27, awayScore: 20 } }]);
     // A game of a week can end in a tie (#792): no winner, and both scores, level. Corrected here
     // to the Raiders' win.
-    expectFunctionalError(
-      await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: null, homeScore: 17, awayScore: 24 }) }),
-      { status: 422, code: 'MATCH_RESULT_INVALID' },
-    );
-    const tie = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: null, homeScore: 20, awayScore: 20 }) });
-    expect(expectMatchesSchema(SportEventBracketResponseSchema, tie.data).matches.map(withHomeAwayRead).filter((game) => game.matchNumber === 2)
+    await season.play(a, [{ ...gameOf(2), final: { homeScore: 20, awayScore: 20 } }]);
+    expect((await bracketOf()).map(withHomeAwayRead).filter((game) => game.matchNumber === 2)
       .map((game) => [game.status, game.winnerSide, game.homeScore, game.awayScore])).toEqual([[MatchStatus.COMPLETED, null, 20, 20]]);
-    expect((await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber: 2 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 17, awayScore: 24 }) })).response?.status).toBe(200);
-    const packersWin = await recordEventMatchResult({ client: a, path: { eventId, roundNumber: 1, matchNumber: 3 }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 10 }) });
-    expect(expectMatchesSchema(SportEventBracketResponseSchema, packersWin.data).matches.map(withHomeAwayRead).map((game) => [game.matchNumber, game.status, game.winnerSide]))
+    await season.play(a, [{ ...gameOf(2), final: { homeScore: 17, awayScore: 24 } }]);
+    await season.play(a, [{ ...gameOf(3), final: { homeScore: 31, awayScore: 10 } }]);
+    expect((await bracketOf()).map(withHomeAwayRead).map((game) => [game.matchNumber, game.status, game.winnerSide]))
       .toEqual([[1, MatchStatus.COMPLETED, MatchSide.HOME], [2, MatchStatus.COMPLETED, MatchSide.AWAY], [3, MatchStatus.COMPLETED, MatchSide.HOME], [4, MatchStatus.CANCELLED, null]]);
     // A played game is not cancelled.
     expectFunctionalError(await cancelGame(1), { status: 409, code: 'MATCH_ALREADY_PLAYED' });

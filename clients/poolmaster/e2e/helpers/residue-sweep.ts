@@ -111,14 +111,19 @@ export async function sweepE2eResidue(api: APIRequestContext, headers: AuthHeade
   });
 
   await remove('players (listing)', async () => {
-    const list = await expectOk(api.get('/api/v1/participants', { headers, params: { q: E2E_NAME_PREFIX } }), 'search players');
-    const { participants } = (await list.json()) as { participants: { id: string; name: string }[] };
-    // A run's players left after its test slots: test participants made before any slot was.
-    for (const player of participants.filter((candidate) => due(runIdOfName(candidate.name)))) {
-      await remove(`player "${player.name}"`, async () => {
-        await expectOk(api.delete(`/api/v1/participants/${player.id}`, { headers }), `delete player ${player.name}`);
-        log(`player "${player.name}" removed`);
-      }, report.players, player.name);
+    const leagues = await expectOk(api.get('/api/v1/sport-leagues', { headers }), 'list sport leagues');
+    const { sportLeagues } = (await leagues.json()) as { sportLeagues: { id: string; name: string }[] };
+    // The catalog is listed one sport league at a time.
+    for (const sportLeague of sportLeagues) {
+      const list = await expectOk(api.get('/api/v1/participants', { headers, params: { sportLeagueId: sportLeague.id } }), `list the players of "${sportLeague.name}"`);
+      const { participants } = (await list.json()) as { participants: { id: string; name: string }[] };
+      // A run's players left after its test slots: test participants made before any slot was.
+      for (const player of participants.filter((candidate) => candidate.name.startsWith(E2E_NAME_PREFIX) && due(runIdOfName(candidate.name)))) {
+        await remove(`player "${player.name}"`, async () => {
+          await expectOk(api.delete(`/api/v1/participants/${player.id}`, { headers }), `delete player ${player.name}`);
+          log(`player "${player.name}" removed`);
+        }, report.players, player.name);
+      }
     }
   });
 
