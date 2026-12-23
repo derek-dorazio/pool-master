@@ -1,0 +1,59 @@
+{
+  "provenance": "NWSL, 2025: the whole season of soccer-2025-nwsl-playoffs-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-10-21\",\"gatheredBy\":\"load-sport-data, the 2025 NWSL playoffs as played, from Wikipedia's season page: the top eight of the regular season on a fixed bracket, the higher seed hosting each quarterfinal and semifinal, and the championship at a neutral site (PayPal Park, San Jose). Every match's score is after extra time, with its shoot-out, and its half-time score from the goal minutes. Kickoffs are the page's Eastern and Pacific times. Seeds and rankings are the regular-season table. ESPN's scoreboards agree on the quarterfinals of 9 November and on the championship. Odds to win are made up by seed.\",\"sources\":[{\"name\":\"2025 NWSL season (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025_National_Women%27s_Soccer_League_season\"},{\"name\":\"ESPN NWSL scoreboard, 20251109\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20251109\"},{\"name\":\"ESPN NWSL scoreboard, 20251122\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20251122\"}]}",
+  "sportLeagueUrlSegment": "nwsl",
+  "providerLeague": {
+    "code": "test-nwsl",
+    "name": "NWSL test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2025-11-08T03:00:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2025-11-08T19:00:00.000Z"
+    },
+    {
+      "file": "05-field.json",
+      "dueAt": "2025-11-09T19:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2025-11-09T19:30:00.000Z"
+    },
+    {
+      "file": "07-field.json",
+      "dueAt": "2025-11-09T22:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2025-11-09T22:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-11-15T19:00:00.000Z"
+    },
+    {
+      "file": "10-field.json",
+      "dueAt": "2025-11-16T22:00:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2025-11-16T22:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2025-11-23T03:00:00.000Z"
+    }
+  ]
+}

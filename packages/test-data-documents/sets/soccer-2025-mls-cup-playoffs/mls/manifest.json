@@ -1,0 +1,123 @@
+{
+  "provenance": "MLS, 2025: the whole season of soccer-2025-mls-cup-playoffs-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-10-21\",\"gatheredBy\":\"load-sport-data, the 2025 MLS Cup playoffs as played, from Wikipedia's playoffs page: a fixed bracket of nine seeds a conference, the 8 and 9 seeds meeting in the wild card round for the 1 seed's place. Round one is a best-of-three series, one match here: its score is games won (a drawn game went straight to penalties, and its shoot-out winner took the game), scheduled at game 1, and its home side is team 1, the higher seed, who hosted games 1 and 3. Every other round is one game hosted by the higher seed, MLS Cup included, its score after extra time with its shoot-out, and its half-time score from the goal minutes; a series has none. Kickoffs are the page's local times. Seeds are the conference seeds; rankings are the overall table (Real Salt Lake 19th). ESPN's scoreboards agree on the conference semifinals, conference finals and MLS Cup, and on Vancouver's shoot-out over LAFC; ESPN lists Philadelphia v New York City at 00:45Z, and the file keeps the page's 7:30 pm EST. Odds to win are made up by ranking.\",\"sources\":[{\"name\":\"2025 MLS Cup playoffs (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025_MLS_Cup_playoffs\"},{\"name\":\"2025 Major League Soccer season (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season\"},{\"name\":\"ESPN MLS scoreboard, 20251122\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251122\"},{\"name\":\"ESPN MLS scoreboard, 20251123\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251123\"},{\"name\":\"ESPN MLS scoreboard, 20251129\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251129\"},{\"name\":\"ESPN MLS scoreboard, 20251206\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251206\"}]}",
+  "sportLeagueUrlSegment": "mls",
+  "providerLeague": {
+    "code": "test-mls",
+    "name": "MLS test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-field.json",
+      "dueAt": "2025-10-23T02:30:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2025-10-23T02:30:00.000Z"
+    },
+    {
+      "file": "05-field.json",
+      "dueAt": "2025-10-23T04:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2025-10-23T04:30:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2025-10-25T02:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2025-10-26T23:30:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-10-27T01:30:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2025-10-27T03:30:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2025-10-28T00:45:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2025-10-28T00:45:00.000Z"
+    },
+    {
+      "file": "13-field.json",
+      "dueAt": "2025-10-28T03:00:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2025-10-28T03:00:00.000Z"
+    },
+    {
+      "file": "15-field.json",
+      "dueAt": "2025-10-29T00:45:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2025-10-29T00:45:00.000Z"
+    },
+    {
+      "file": "17-field.json",
+      "dueAt": "2025-10-30T04:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2025-10-30T04:30:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2025-11-23T04:30:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2025-11-24T00:00:00.000Z"
+    },
+    {
+      "file": "21-field.json",
+      "dueAt": "2025-11-24T02:30:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2025-11-24T02:30:00.000Z"
+    },
+    {
+      "file": "23-field.json",
+      "dueAt": "2025-11-25T05:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2025-11-25T05:00:00.000Z"
+    },
+    {
+      "file": "25-scores.json",
+      "dueAt": "2025-11-30T01:00:00.000Z"
+    },
+    {
+      "file": "26-field.json",
+      "dueAt": "2025-11-30T04:00:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2025-11-30T04:00:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2025-12-06T21:30:00.000Z"
+    }
+  ]
+}

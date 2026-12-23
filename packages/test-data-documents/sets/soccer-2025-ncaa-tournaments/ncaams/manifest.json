@@ -1,0 +1,219 @@
+{
+  "provenance": "NCAA Men's Soccer, 2025: the whole season of soccer-2025-ncaa-tournaments-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-10-21\",\"gatheredBy\":\"load-sport-data, the 2025 NCAA Division I men's and women's soccer tournaments as played: every game's pairing, home side, score after overtime, shoot-out and kickoff from ESPN's daily scoreboards, with seeds from ESPN, cross-checked against Wikipedia's tournament pages. The men's field is 48, its 16 national seeds starting in the second round, named on the home side of their game; the women's is 64, four brackets of eight seeds each, named for their 1 seed as Wikipedia names them. Unseeded teams share the seed after the last (17 for the men, 9 for the women), so an upset bonus counts against them. Rounds before the College Cup are hosted by the higher seed (or the home side ESPN lists); the semifinals and final are neutral (WakeMed Soccer Park for the men, CPKC Stadium for the women). Half-time scores are left out: the pages' goal lists do not give them reliably. Rankings are seed order, then name. Odds to win are made up by ranking.\",\"sources\":[{\"name\":\"2025 NCAA Division I men's soccer tournament (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025_NCAA_Division_I_men%27s_soccer_tournament\"},{\"name\":\"2025 NCAA Division I women's soccer tournament (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025_NCAA_Division_I_women%27s_soccer_tournament\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251120\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251120\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251123\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251123\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251129\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251129\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251130\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251130\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251205\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251205\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251206\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251206\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251212\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251212\"},{\"name\":\"ESPN NCAA men's soccer scoreboard, 20251215\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.m.1/scoreboard?dates=20251215\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251114\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251114\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251115\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251115\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251120\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251120\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251121\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251121\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251123\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251123\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251124\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251124\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251128\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251128\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251129\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251129\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251205\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251205\"},{\"name\":\"ESPN NCAA women's soccer scoreboard, 20251208\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/usa.ncaa.w.1/scoreboard?dates=20251208\"}]}",
+  "sportLeagueUrlSegment": "ncaams",
+  "providerLeague": {
+    "code": "test-ncaams",
+    "name": "NCAA Men's Soccer test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-field.json",
+      "dueAt": "2025-11-20T20:00:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2025-11-20T20:00:00.000Z"
+    },
+    {
+      "file": "05-field.json",
+      "dueAt": "2025-11-21T00:00:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2025-11-21T00:00:00.000Z"
+    },
+    {
+      "file": "07-field.json",
+      "dueAt": "2025-11-21T01:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2025-11-21T01:00:00.000Z"
+    },
+    {
+      "file": "09-field.json",
+      "dueAt": "2025-11-21T02:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2025-11-21T02:00:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2025-11-21T02:15:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2025-11-21T02:15:00.000Z"
+    },
+    {
+      "file": "13-field.json",
+      "dueAt": "2025-11-21T03:00:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2025-11-21T03:00:00.000Z"
+    },
+    {
+      "file": "15-field.json",
+      "dueAt": "2025-11-21T04:00:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2025-11-21T04:00:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2025-11-23T19:00:00.000Z"
+    },
+    {
+      "file": "18-field.json",
+      "dueAt": "2025-11-23T20:00:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2025-11-23T20:00:00.000Z"
+    },
+    {
+      "file": "20-field.json",
+      "dueAt": "2025-11-23T21:00:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2025-11-23T21:00:00.000Z"
+    },
+    {
+      "file": "22-field.json",
+      "dueAt": "2025-11-23T23:00:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2025-11-23T23:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2025-11-24T00:00:00.000Z"
+    },
+    {
+      "file": "25-scores.json",
+      "dueAt": "2025-11-24T00:55:00.000Z"
+    },
+    {
+      "file": "26-field.json",
+      "dueAt": "2025-11-24T01:00:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2025-11-24T01:00:00.000Z"
+    },
+    {
+      "file": "28-field.json",
+      "dueAt": "2025-11-24T02:30:00.000Z"
+    },
+    {
+      "file": "29-scores.json",
+      "dueAt": "2025-11-24T02:30:00.000Z"
+    },
+    {
+      "file": "30-field.json",
+      "dueAt": "2025-11-24T03:00:00.000Z"
+    },
+    {
+      "file": "31-scores.json",
+      "dueAt": "2025-11-24T03:00:00.000Z"
+    },
+    {
+      "file": "32-field.json",
+      "dueAt": "2025-11-24T04:00:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2025-11-24T04:00:00.000Z"
+    },
+    {
+      "file": "34-scores.json",
+      "dueAt": "2025-11-29T20:00:00.000Z"
+    },
+    {
+      "file": "35-scores.json",
+      "dueAt": "2025-11-30T00:00:00.000Z"
+    },
+    {
+      "file": "36-scores.json",
+      "dueAt": "2025-11-30T05:00:00.000Z"
+    },
+    {
+      "file": "37-field.json",
+      "dueAt": "2025-11-30T20:00:00.000Z"
+    },
+    {
+      "file": "38-scores.json",
+      "dueAt": "2025-11-30T20:00:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2025-11-30T23:00:00.000Z"
+    },
+    {
+      "file": "40-field.json",
+      "dueAt": "2025-12-01T01:00:00.000Z"
+    },
+    {
+      "file": "41-scores.json",
+      "dueAt": "2025-12-01T01:00:00.000Z"
+    },
+    {
+      "file": "42-field.json",
+      "dueAt": "2025-12-01T03:00:00.000Z"
+    },
+    {
+      "file": "43-scores.json",
+      "dueAt": "2025-12-01T03:00:00.000Z"
+    },
+    {
+      "file": "44-scores.json",
+      "dueAt": "2025-12-06T05:00:00.000Z"
+    },
+    {
+      "file": "45-field.json",
+      "dueAt": "2025-12-06T20:00:00.000Z"
+    },
+    {
+      "file": "46-scores.json",
+      "dueAt": "2025-12-06T20:00:00.000Z"
+    },
+    {
+      "file": "47-field.json",
+      "dueAt": "2025-12-06T22:00:00.000Z"
+    },
+    {
+      "file": "48-scores.json",
+      "dueAt": "2025-12-06T22:00:00.000Z"
+    },
+    {
+      "file": "49-scores.json",
+      "dueAt": "2025-12-13T01:00:00.000Z"
+    },
+    {
+      "file": "50-field.json",
+      "dueAt": "2025-12-13T03:30:00.000Z"
+    },
+    {
+      "file": "51-scores.json",
+      "dueAt": "2025-12-13T03:30:00.000Z"
+    },
+    {
+      "file": "52-scores.json",
+      "dueAt": "2025-12-16T02:00:00.000Z"
+    }
+  ]
+}

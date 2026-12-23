@@ -1,0 +1,59 @@
+{
+  "provenance": "Copa América, 2024: the whole season of soccer-2024-copa-america-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-10-21\",\"gatheredBy\":\"load-sport-data, the 2024 Copa América knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are the knockout teams' order in the FIFA ranking at the start of the knockouts (the 20 June 2024 men's ranking, as Transfermarkt lists it). Quarter-finals level after 90 minutes went straight to penalties, without extra time. The final kicked off 82 minutes late. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.\",\"sources\":[{\"name\":\"2024 Copa América knockout stage (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2024_Copa_Am%C3%A9rica_knockout_stage\"},{\"name\":\"2024 Copa América (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2024_Copa_Am%C3%A9rica\"},{\"name\":\"FIFA world ranking of 20 June 2024 (Transfermarkt)\",\"url\":\"https://www.transfermarkt.com/statistik/weltrangliste/statistik/stat/datum/2024-06-20\"},{\"name\":\"ESPN Copa América scoreboard, 20240704\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/conmebol.america/scoreboard?dates=20240704\"},{\"name\":\"ESPN Copa América scoreboard, 20240705\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/conmebol.america/scoreboard?dates=20240705\"},{\"name\":\"ESPN Copa América scoreboard, 20240706\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/conmebol.america/scoreboard?dates=20240706\"},{\"name\":\"ESPN Copa América scoreboard, 20240714\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/conmebol.america/scoreboard?dates=20240714\"}]}",
+  "sportLeagueUrlSegment": "copa-america",
+  "providerLeague": {
+    "code": "test-copa-america",
+    "name": "Copa América test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2024-07-05T03:00:00.000Z"
+    },
+    {
+      "file": "04-field.json",
+      "dueAt": "2024-07-06T03:00:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2024-07-06T03:00:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2024-07-07T00:00:00.000Z"
+    },
+    {
+      "file": "07-field.json",
+      "dueAt": "2024-07-07T03:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2024-07-07T03:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2024-07-10T02:00:00.000Z"
+    },
+    {
+      "file": "10-field.json",
+      "dueAt": "2024-07-11T02:00:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2024-07-11T02:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2024-07-15T03:22:00.000Z"
+    }
+  ]
+}
