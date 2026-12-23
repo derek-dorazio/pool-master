@@ -453,6 +453,41 @@ describe('SportEventService.importProviderSeason', () => {
     const { created } = await service.importProviderSeason(importOf(sportLeague, [draw]));
 
     expect(created.map(({ event }) => event.roundCount)).toEqual([7]);
+    // Each round starts with the slot until its games date it, never one a day.
+    const rounds = await store.roundRepo().findBySportEvent(expectDefined(created.at(0)).event.id);
+    expect(new Set(rounds.map((round) => round.scheduledDate.toISOString()))).toEqual(new Set([draw.startDate.toISOString()]));
+  });
+
+  it('gives each event of a provider event split by slot one round, since the round count its feed states is for no one of them (#3653)', async () => {
+    const { store, service, sportLeague } = setup();
+    const start = new Date('2027-04-18T17:00:00.000Z');
+    const weeks = { ...providerEvent('season-2027', 'Season', null, start, start), rounds: 3, providerSlots: [playOf('w1', start, start), playOf('w2', new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000), new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000))] };
+    for (const slotId of slotsFor(store, sportLeague, [{ providerSlots: [weeks.providerSlots[0]] }, { providerSlots: [weeks.providerSlots[1]] }])) store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
+
+    const { created, skipped } = await service.importProviderSeason(importOf(sportLeague, [weeks]));
+
+    expect(skipped).toEqual([]);
+    expect(created.map(({ event }) => event.roundCount)).toEqual([1, 1]);
+  });
+
+  it('makes no event across several head-to-head slots whose feed states a round count other than its slot count, skipping it as ROUND_COUNT_MISMATCH with the count stated and the slots (#3653)', async () => {
+    const { store, service, sportLeague } = setup();
+    const start = new Date('2027-04-18T17:00:00.000Z');
+    const playoffs = { ...providerEvent('playoffs-2027', 'Playoffs', null, start, start), rounds: 3 };
+    const twoRounds = { ...playoffs, providerSlots: [playOf('r1', start, start), playOf('r2', new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000), new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000))] };
+    // One competition whose slots make one event, a round in each: a postseason.
+    store.competitionNames.set('playoffs-competition', 'Playoffs');
+    store.competitionGroupings.set('playoffs-competition', EventGrouping.ONE_EVENT);
+    for (const slotId of slotsFor(store, sportLeague, [{ providerSlots: [twoRounds.providerSlots[0]] }, { providerSlots: [twoRounds.providerSlots[1]] }])) {
+      store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
+      store.slotCompetitions.set(slotId, 'playoffs-competition');
+    }
+
+    const imported = await service.importProviderSeason(importOf(sportLeague, [twoRounds]));
+
+    expect(imported.created).toEqual([]);
+    expect(imported.skipped).toEqual([{ externalId: 'playoffs-2027', name: 'Playoffs', reason: 'ROUND_COUNT_MISMATCH' }]);
+    expect(imported.roundCountMismatches).toEqual([{ externalId: 'playoffs-2027', name: 'Playoffs', stated: 3, slots: 2 }]);
   });
 
   it('makes no event from a Season\'s slate whose games reach a competition with no name and carry no play name, skipping it as NO_EVENT_NAME and reporting its slot as unnamed, and names one by its competition once it has one (#2442)', async () => {
@@ -1200,6 +1235,47 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
   });
 
+  describe('a round count its feed states for an event it already made (#3653)', () => {
+    const restated = (rounds: number) => ({ ...listed, rounds });
+    /** The event's one Season slot, of the field slot definition its rounds were made in, as the read of its slots gives it. */
+    const onItsSlot = (store: InMemorySportEvents, sportLeague: SportLeague, eventId: string) => {
+      store.addTestSlot(sportLeague, listed.startDate, { isTestData: false, slotDefinitionId: 'test-field-slot-definition', endsAt: listedEnd });
+      store.slotsByEvent.set(eventId, [expectDefined(store.seasonSlots.at(-1))]);
+    };
+    const roundsOf = async (store: InMemorySportEvents, eventId: string) => (await store.roundRepo().findBySportEvent(eventId)).map((round) => [round.roundNumber, round.scheduledDate.toISOString()]);
+
+    it('adds the rounds its feed now states to an event not yet started, numbered on and dated a day apart as its rounds were made, and says so', async () => {
+      const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
+      onItsSlot(store, sportLeague, eventId);
+
+      const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(5)] });
+
+      expect(roundCounts).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', name: 'Alpha Open', outcome: 'ADDED', stated: 5, held: 4 }]);
+      expect((await roundsOf(store, eventId)).at(-1)).toEqual([5, new Date(listed.startDate.getTime() + 4 * DAY).toISOString()]);
+      expect(await roundsOf(store, eventId)).toHaveLength(5);
+    });
+
+    it('keeps every round of an event its feed now gives fewer, calling it a mismatch, never removing one', async () => {
+      const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
+      onItsSlot(store, sportLeague, eventId);
+
+      const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(3)] });
+
+      expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'MISMATCH', stated: 3, held: 4 })]);
+      expect(await roundsOf(store, eventId)).toHaveLength(4);
+    });
+
+    it('adds no round to an event that has started, calling the larger count a mismatch', async () => {
+      const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.IN_PROGRESS);
+      onItsSlot(store, sportLeague, eventId);
+
+      const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(5)] });
+
+      expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'MISMATCH', stated: 5, held: 4 })]);
+      expect(await roundsOf(store, eventId)).toHaveLength(4);
+    });
+  });
+
   it('names an event whose held-back start the feed left where it was, telling nobody itself; its job tells members once, from the start they were last told (#1735, #3150)', async () => {
     const notice = recordingSportEventChangedNotice();
     const { service, store, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
@@ -1208,7 +1284,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     const kept = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [listed] });
 
-    expect(kept).toEqual({ changes: [], unchanged: [{ sportEventId: eventId, externalId: 'pga-2026-a', name: 'Alpha Open' }], settledStartEventIds: [eventId] });
+    expect(kept).toEqual({ changes: [], unchanged: [{ sportEventId: eventId, externalId: 'pga-2026-a', name: 'Alpha Open' }], settledStartEventIds: [eventId], roundCounts: [{ sportEventId: eventId, externalId: 'pga-2026-a', name: 'Alpha Open', outcome: 'AGREES', stated: 4, held: 4 }] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
     // The job answers the change email's job (#3152); the runner writes it with the outcome.

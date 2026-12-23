@@ -10,7 +10,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRoundCreate, SportEventRoundRepository, SportEventRoundSchedule } from '@poolmaster/shared/db';
-import { NO_ROUND_RESULTS, roundProgressOf, type RoundProgress, type SportEventRound, soleItem } from '@poolmaster/shared/domain';
+import { MatchFormat, NO_ROUND_RESULTS, SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -95,6 +95,19 @@ export class SportEventRoundService {
     );
   }
 
+  /**
+   * Adds the rounds a feed now states to events that have not started (#3653, `statedRoundCountOf`),
+   * every event's in one insert: numbered on from each event's last round.
+   */
+  async addRounds(additions: ReadonlyArray<{ sportEventId: string; rounds: ReadonlyArray<Omit<SportEventRoundCreate, 'sportEventId'>> }>): Promise<void> {
+    if (additions.length === 0) return;
+    await this.deps.rounds.createMany(additions.flatMap(({ sportEventId, rounds }) => rounds.map((round) => ({ sportEventId, ...round }))));
+    this.deps.logger?.info(
+      { sportEventIds: additions.map(({ sportEventId }) => sportEventId), roundNumbers: additions.map(({ rounds }) => rounds.map((round) => round.roundNumber)) },
+      'Added the rounds a feed now states to events not yet started',
+    );
+  }
+
   /** Moves every round, start and end, by `shiftMs`: the event's start date moved and its schedule moves with it. */
   async shiftSchedule(sportEventId: string, shiftMs: number): Promise<SportEventRound[]> {
     const existing = await this.deps.rounds.findBySportEvent(sportEventId);
@@ -126,6 +139,53 @@ export class SportEventRoundService {
     );
     return this.deps.rounds.findBySportEvent(sportEventId);
   }
+}
+
+/**
+ * The rounds of a head-to-head event played in one slot (#3653): each at the slot's start, a fact
+ * the model holds, until its first game is placed and dates it (`dateRoundsByKickoff`); never one a
+ * day, which would be a made-up date.
+ */
+export function slotRoundSchedule(rounds: number, slotStart: Date, from = 1): SportEventRoundSchedule[] {
+  return Array.from({ length: rounds - from + 1 }, (_, index) => ({ roundNumber: from + index, scheduledDate: slotStart }));
+}
+
+/**
+ * Whether a feed's stated round count fits an event's slots (#2355, #3653): an event across several
+ * head-to-head slots plays a round in each, so a count stated for it is its slot count or a mismatch.
+ * Any other event plays the rounds its feed states.
+ */
+export function statedRoundsFitSlots(slots: ReadonlyArray<{ matchFormat: MatchFormat }>, stated: number | undefined): boolean {
+  return stated === undefined || slots.length < 2 || !slots.every((slot) => slot.matchFormat === MatchFormat.HEAD_TO_HEAD) || stated === slots.length;
+}
+
+/**
+ * What a feed's round count does to an event that already has its rounds (#3653), one rule for
+ * every event: the same count agrees; more rounds on an event in one slot that has not started are
+ * added there (`ADD`, numbered on from the last, dated as its rounds were made); anything else (a
+ * count the slots do not fit, fewer rounds than it holds, more once it has started) is a mismatch,
+ * raised and never reconciled. A shortened event keeps its extra rounds: a known limit.
+ */
+export type StatedRoundCount =
+  | { kind: 'AGREES' }
+  | { kind: 'ADD'; rounds: Array<Omit<SportEventRoundCreate, 'sportEventId'>> }
+  | { kind: 'MISMATCH'; stated: number; held: number };
+
+export function statedRoundCountOf(
+  event: { roundCount: number; startDate: Date; status: SportEventStatus; slots: ReadonlyArray<{ seasonSlotId: string; startsAt: Date | null; matchFormat: MatchFormat }> },
+  stated: number,
+  now: Date,
+): StatedRoundCount {
+  const held = event.roundCount;
+  if (!statedRoundsFitSlots(event.slots, stated)) return { kind: 'MISMATCH', stated, held };
+  if (stated === held) return { kind: 'AGREES' };
+  const onlySlot = soleItem(event.slots);
+  const started = (event.status !== SportEventStatus.DRAFT && event.status !== SportEventStatus.SCHEDULED) || now.getTime() >= event.startDate.getTime();
+  if (stated < held || onlySlot === undefined || started) return { kind: 'MISMATCH', stated, held };
+  const schedule = onlySlot.matchFormat === MatchFormat.HEAD_TO_HEAD
+    ? slotRoundSchedule(stated, onlySlot.startsAt ?? event.startDate, held + 1)
+    : dailyRoundSchedule(stated, event.startDate).slice(held);
+  return { kind: 'ADD', rounds: schedule.map((round) => ({ ...round, seasonSlotId: onlySlot.seasonSlotId })) };
 }
 
 /** The default schedule: rounds 1..`rounds` a day apart from `startDate`. */

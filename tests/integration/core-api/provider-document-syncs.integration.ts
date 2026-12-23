@@ -787,6 +787,31 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_UNPLACED: ProviderSyncFindingStatus.RESOLVED });
   });
 
+  it('adds the rounds a later EVENTS document states before the draw starts, and raises EVENT_ROUNDS_MISMATCH for one stating fewer, keeping every round, until a document agrees again', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const documents = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+    const withRounds = (rounds: number) => ({ ...documents.events, events: documents.events.events.map((event) => ({ ...event, rounds })) });
+    const roundsHeld = async () => getPrisma().sportEventRound.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } });
+    const mismatch = async () => (await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH }, select: { status: true, reasonCount: true, providerValue: true, sportEventId: true } }));
+
+    await load(documents.events, admin.headers);
+    expect(await roundsHeld()).toBe(2);
+
+    await load(withRounds(3), admin.headers);
+    expect(await roundsHeld()).toBe(3);
+    expect(await mismatch()).toEqual([]);
+
+    await load(withRounds(2), admin.headers);
+    expect(await roundsHeld()).toBe(3);
+    const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    expect(await mismatch()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, reasonCount: 2, providerValue: externalId, sportEventId: event.id }]);
+
+    await load(withRounds(3), admin.headers);
+    expect(await mismatch()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+
   it('refuses the slate for a round the slot does not have, loading no game and keeping the field, with GAMES_NOT_SYNCED', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const externalId = `draw-${randomUUID().slice(0, 8)}`;

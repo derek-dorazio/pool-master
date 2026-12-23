@@ -1822,6 +1822,7 @@ export const ProviderSyncFindingKind = {
    * never created, and its finding stays open as a WARNING.
    */
   EVENT_ROUNDS_UNLISTED: 'EVENT_ROUNDS_UNLISTED',
+  EVENT_ROUNDS_MISMATCH: 'EVENT_ROUNDS_MISMATCH',
   /**
    * A Season slot a contest open or live covers is past its end with no Game in it (#2383): the
    * feed never filled it, so its contests cannot settle. WARNING, raised by the sync tick once per

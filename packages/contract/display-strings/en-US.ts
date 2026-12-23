@@ -548,6 +548,7 @@ export const enUS = {
       GAME_MATCH_AMBIGUOUS: 'Two games fit one match',
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
+      EVENT_ROUNDS_MISMATCH: 'Event rounds differ from the feed',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
       CHAMPION_UNDETERMINED: 'Champion undetermined',
       CHAMPION_CHANGED: 'Champion changed',
