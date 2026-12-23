@@ -53,6 +53,7 @@ import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGame
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { ensureChampionshipYear } from './prisma-championship-year-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import { copyEventPlayInLinks, copyPlayInLinks } from './prisma-play-in-link-copy';
 
 /** A Season slot not finished yet: neither completed nor cancelled (`isSlotStatusSettled`). */
 const UNFINISHED_SLOT_STATUSES = Object.values(SeasonSlotStatus).filter((status) => !isSlotStatusSettled(status));
@@ -941,6 +942,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction(async (tx) => {
       for (const statement of this.syncedSlotsStatements(tx, input)) await statement;
+      // A test event's play-in links join the slots it takes (#3693).
+      await copyEventPlayInLinks(tx, input.eventSlots.map((row) => row.sportEventId));
       // The new starts change the standing start fills they reached in the same transaction (#3498).
       await applyAdminOverrideSyncEffects(tx, input.startFills.effects, input.startFills.at);
     }));
@@ -1028,61 +1031,6 @@ async function copyBracketSeats(
     }))),
   });
   await copyPlayInLinks(tx, seasonSlots);
-}
-
-/**
- * Copies the definition's play-in links (#2369) into the Season once both ends exist: the play-in
- * slot a link starts from and, for a seat target, the main-round Season seat copied from the
- * definition seat it names. A link waits for whichever end is made second, so either slot may be
- * made first; a link already copied is skipped by its source key.
- */
-async function copyPlayInLinks(
-  tx: RepositoryTransactionClient,
-  seasonSlots: ReadonlyArray<{ sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string }>,
-): Promise<void> {
-  const definitionSlotIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueCompetitionSlotId))];
-  const links = await tx.sportLeagueCompetitionPlayInLink.findMany({
-    where: { OR: [{ slotId: { in: definitionSlotIds } }, { toSeat: { sportLeagueCompetitionSlotId: { in: definitionSlotIds } } }] },
-    select: { id: true, slotId: true, matchNumber: true, outcome: true, toDefinitionSeatId: true, toMatchNumber: true, toSideNumber: true },
-  });
-  if (links.length === 0) return;
-  const seasonCompetitionIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
-  const targetSeatIds = links.flatMap((link) => (link.toDefinitionSeatId === null ? [] : [link.toDefinitionSeatId]));
-  const [sourceSlots, targetSeats] = await Promise.all([
-    tx.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, sportLeagueCompetitionSlotId: { in: [...new Set(links.map((link) => link.slotId))] } },
-      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, label: true },
-    }),
-    targetSeatIds.length === 0
-      ? Promise.resolve([])
-      : tx.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
-        where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, definitionSeatId: { in: targetSeatIds } },
-        select: { id: true, definitionSeatId: true, sportLeagueSeasonCompetitionId: true, seasonSlot: { select: { isTestData: true, label: true } } },
-      }),
-  ]);
-  // A test event's slots are one bracket of their own (#3693): a test play-in slot links only to the
-  // seats of its own event's test slots, by their shared label, and a real slot only to real seats.
-  const sameBracket = (source: { isTestData: boolean; label: string | null }, target: { isTestData: boolean; label: string | null }) => (
-    source.isTestData === target.isTestData && (!source.isTestData || source.label === target.label)
-  );
-  const data = sourceSlots.flatMap((source) => links.filter((link) => link.slotId === source.sportLeagueCompetitionSlotId).flatMap((link) => {
-    const toSeat = link.toDefinitionSeatId === null
-      ? null
-      : targetSeats.find((seat) => seat.definitionSeatId === link.toDefinitionSeatId && seat.sportLeagueSeasonCompetitionId === source.sportLeagueSeasonCompetitionId && sameBracket(source, seat.seasonSlot));
-    // The main-round slot is not made yet: its seat's link is copied when it is.
-    if (toSeat === undefined) return [];
-    return [{
-      sportLeagueSeasonCompetitionId: source.sportLeagueSeasonCompetitionId,
-      seasonSlotId: source.id,
-      matchNumber: link.matchNumber,
-      outcome: link.outcome,
-      toSeasonSeatId: toSeat?.id ?? null,
-      toMatchNumber: link.toMatchNumber,
-      toSideNumber: link.toSideNumber,
-      definitionLinkId: link.id,
-    }];
-  }));
-  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
 }
 
 /** Rows grouped by the lock each moves to (its time and source), with their ids: one write per group. */

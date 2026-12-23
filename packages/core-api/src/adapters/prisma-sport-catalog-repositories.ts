@@ -15,6 +15,7 @@ import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDue
 import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
+import { copyEventPlayInLinks } from './prisma-play-in-link-copy';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
 import { createFieldRows, createFieldRowsAndReturn, updateFieldRow, updateFieldRowsWhere } from './sport-event-participant-status';
 import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, readSeasonDateWindow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -736,7 +737,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueSeasonId: input.sportLeagueSeasonId,
         sportLeagueSeasonCompetitionSlotId,
       })));
-      if (slots.length > 0) await tx.sportEventSlot.createMany({ data: slots });
+      if (slots.length > 0) {
+        await tx.sportEventSlot.createMany({ data: slots });
+        // A test event's play-in links join the slots it takes (#3693).
+        await copyEventPlayInLinks(tx, ids);
+      }
     });
     const rows = await this.prisma.sportEvent.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...ids] } }, include: SPORT_EVENT_INCLUDE });
     const rowById = new Map(rows.map((row) => [row.id, row]));
