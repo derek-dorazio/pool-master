@@ -1,14 +1,8 @@
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { passMatchKickoff } from '../support/clock-passes';
-import { PrismaSportEventRoundMatchRepository } from '../../packages/core-api/src/adapters';
-import { readMatchById, singleGameResult } from '../support/match-rows';
 import {
   acceptInvitation,
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getContest,
@@ -16,15 +10,14 @@ import {
   getEventBracket,
   getGamePicks,
   getPickEmLeaderboard,
-  listEventParticipants,
-  loadEventBracket,
   openContest,
-  recordEventMatchResult,
   getEvent,
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
+  updateEvent,
 } from '@poolmaster/contract/sdk';
+import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
 import {
   ContestEntryStatus,
   ContestStatus,
@@ -40,7 +33,7 @@ import {
   SportEventBracketResponseSchema,
   type PickEmLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -54,11 +47,10 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { bracketMatch, dtoSideTeam, resultBody } from '../support/match-requests';
-import { setFieldRows } from './field-rows';
+import { dtoSideTeam } from '../support/match-requests';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames, type TestDataLeague, type TestHeadToHeadSeason } from '../support/test-data-league';
 import { tierSetSlotPath } from './tier-set-slot';
-import { MatchSide } from '../support/match-sides';
 
 // A two-week confidence pick'em season end to end over HTTP (#717). An admin releases two weeks,
 // each an eight-team basketball event whose four first-round games are the week (its later
@@ -82,11 +74,7 @@ import { MatchSide } from '../support/match-sides';
 const RUN = `pick-em-season-${Date.now()}`;
 const TEAMS = ['Duke', 'Vermont', 'Houston', 'Texas', 'Purdue', 'Akron', 'Baylor', 'Colgate'];
 
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-};
+const created = { sportEventIds: new Set<string>() };
 
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
@@ -94,20 +82,8 @@ async function cleanup(): Promise<void> {
   if (eventIds.length) {
     await db.contestEntryRoundMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
     await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-  if (created.sportLeagueIds.size) {
-    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
-  }
+  await deleteTestDataLeagues(db);
 }
 
 afterAll(async () => {
@@ -119,49 +95,15 @@ afterAll(async () => {
 type Client = Awaited<ReturnType<typeof buildRegisteredUser>>['client'];
 type Side = 'home' | 'away';
 
-/**
- * A released week: an eight-team event on `sportLeagueId` whose first-round games 1 to 4 kick off
- * at `kickoffs` (game 4 last): the week is those four games, with no later round loaded.
- */
-async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly string[], name: string, kickoffs: readonly [string, string, string, string]) {
-  const event = await createTestEvent({
-    client: a,
-    body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `${name} ${RUN}`, startDate: kickoffs[0], rounds: 1, autoLifecycleEnabled: false },
-  });
-  const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
+/** The loaded week released, with what the test picks and plays its games by. */
+async function releasedWeek(a: Client, league: TestDataLeague, season: TestHeadToHeadSeason, week: HeadToHeadEvent) {
+  const eventId = await loadedEventId(a, league, week.externalId);
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [...teamIds] } })).data.added).toBe(TEAMS.length);
-  // Release asks every event for its roster setup too: seeds, tiers and prices.
-  expect((await setFieldRows({
-    client: a,
-    path: { eventId },
-    body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${RUN}`, seedNumber: index + 1 })) },
-  })).response?.status).toBe(200);
+  // The admin holds the week's automatic lifecycle, so it starts and completes by status, as the test moves it.
+  expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+  // Release asks every event for its roster setup too: tiers and prices.
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-  const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-  const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
-
-  // Round 1's games 1-4: Duke-Vermont, Houston-Texas, Purdue-Akron, Baylor-Colgate. The helpers
-  // below name a game by its number in round 1.
-  const firstRound = [0, 1, 2, 3].map((index) => (bracketMatch({
-    matchNumber: index + 1,
-    roundNumber: 1,
-    homeSportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2])),
-    awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
-    isNeutralSite: true,
-    scheduledDate: kickoffs[index] ?? null,
-    advancesTo: null,
-  })));
-  const loaded = await loadEventBracket({
-    throwOnError: false,
-    client: a,
-    path: { eventId },
-    body: {
-      matches: firstRound,
-    },
-  });
-  expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
@@ -173,13 +115,10 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
     confidence,
   });
-  /** The admin enters game `matchNumber`'s result, once it has kicked off: `side` wins it, by `winnerScore` to `loserScore`. */
+  /** The feed states game `matchNumber` final: `side` wins it, by `winnerScore` to `loserScore`; level scores are a tie. */
   const result = async (matchNumber: number, side: Side, winnerScore = 70, loserScore = 60) => {
-    await passMatchKickoff(getFunctionalPrisma(), eventId, game(matchNumber).id);
-    const winnerSide = side === 'home' ? MatchSide.HOME : MatchSide.AWAY;
     const [homeScore, awayScore] = side === 'home' ? [winnerScore, loserScore] : [loserScore, winnerScore];
-    const recorded = await recordEventMatchResult({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: resultBody({ winnerSide, homeScore, awayScore }) });
-    expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
+    await season.play(a, [{ eventExternalId: week.externalId, gameExternalId: weekGameKey(week.externalId, matchNumber), final: { homeScore, awayScore } }]);
   };
   return { eventId, gameId: (matchNumber: number) => game(matchNumber).id, pick, result };
 }
@@ -198,22 +137,18 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     const a = admin.client;
 
     // --- Two released weeks of four games -----------------------------------------------------
-    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Season Conference ${RUN}` });
-    const sportLeagueId = conference.id;
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const week1 = await releasedWeek(a, sportLeagueId, teamIds, 'Season Week 1', [
-      '2099-09-10T17:00:00.000Z', '2099-09-10T20:00:00.000Z', '2099-09-11T17:00:00.000Z', '2099-09-12T00:15:00.000Z',
-    ]);
-    const week2 = await releasedWeek(a, sportLeagueId, teamIds, 'Season Week 2', [
-      '2099-09-17T17:00:00.000Z', '2099-09-17T20:00:00.000Z', '2099-09-18T17:00:00.000Z', '2099-09-19T00:15:00.000Z',
-    ]);
+    const conference = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `Season Conference ${RUN}` });
+    const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: conference.sportLeagueId, seasonIds: [conference.seasonId], canEndTied: true });
+    const calendar = testDataCalendar();
+    // Each week's games 1 to 4: Duke-Vermont, Houston-Texas, Purdue-Akron, Baylor-Colgate, the home team first, game 4 the last to kick off.
+    const described = [
+      weekOfGames({ externalId: 'Season Week 1', name: `Season Week 1 ${RUN}`, slotKey, teams: TEAMS, kickoffs: [calendar.at(0, 17), calendar.at(0, 20), calendar.at(1, 17), calendar.at(2, 0, 15)] }),
+      weekOfGames({ externalId: 'Season Week 2', name: `Season Week 2 ${RUN}`, slotKey, teams: TEAMS, kickoffs: [calendar.at(7, 17), calendar.at(7, 20), calendar.at(8, 17), calendar.at(9, 0, 15)] }),
+    ] as const;
+    const season = headToHeadSeason(conference, calendar, { teams: TEAMS.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: described });
+    await season.load(a);
+    const week1 = await releasedWeek(a, conference, season, described[0]);
+    const week2 = await releasedWeek(a, conference, season, described[1]);
 
     // --- A confidence pick'em contest over both weeks, entered by three teams ------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Season Commissioner', leagueName: `Season Pool ${RUN}` });
@@ -391,9 +326,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     // records a draw in a knockout), so neither pick on it scores; Purdue wins game 3; Colgate
     // wins game 4, 60 to 50, a total of 110.
     await week2.result(1, 'home');
-    const matches = new PrismaSportEventRoundMatchRepository(db);
-    await passMatchKickoff(db, week2.eventId, week2.gameId(2));
-    await matches.applyResult({ result: singleGameResult(expectDefined(await readMatchById(db, matches, week2.gameId(2))), { winnerSideNumber: null, scores: [75, 75] }), sideFills: [], standings: [] });
+    await week2.result(2, 'home', 75, 75);
     await week2.result(3, 'home');
     await week2.result(4, 'away', 60, 50);
     // Alice: Duke 1 + Purdue 3. Bob: Duke 4 + Colgate 2. Cara's draft week scores nothing.
