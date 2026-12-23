@@ -23,6 +23,7 @@ import {
   Sport,
   SportLeagueSetupCheckKey,
   StartPrecision,
+  PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import {
   IngestionScheduleConfigSchema,
@@ -537,7 +538,7 @@ async function seedLeaguePositions(positions: number) {
   for (let index = 0; index < positions; index += 1) {
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: sportLeague.id, code: `P${String(index)}`, displayOrder: index + 1, isFieldEligible: index % 2 === 0 } });
     await prisma.sportLeaguePositionProviderMapping.createMany({
-      data: ['A', 'B'].map((letter) => ({ sportLeagueId: sportLeague.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: `${letter}${String(index)}` })),
+      data: ['A', 'B'].map((letter) => ({ sportLeagueId: sportLeague.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: `${letter}${String(index)}` })),
     });
   }
   return { sportLeagueId: sportLeague.id, rootAdmin: await createTestUser({ isRootAdmin: true }) };

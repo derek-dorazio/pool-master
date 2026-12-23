@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { SportLeaguePositionListResponseSchema } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -52,7 +52,7 @@ describe('the migration that makes play a league fact', () => {
     }
   });
 
-  it('seeds the NFL\'s seven positions in display order, only QB, RB, WR and TE field-eligible, each with its BALLDONTLIE code on the NFL\'s mapping', async () => {
+  it('seeds the NFL\'s eight positions in display order, only QB, RB, WR and TE field-eligible, each with its BALLDONTLIE code on the NFL\'s mapping', async () => {
     const positions = await getPrisma().sportLeaguePosition.findMany({
       where: { sportLeagueId: NFL_SPORT_LEAGUE_ID },
       orderBy: { displayOrder: 'asc' },
@@ -60,7 +60,7 @@ describe('the migration that makes play a league fact', () => {
     });
 
     expect(positions.map((position) => [position.code, position.isFieldEligible])).toEqual([
-      ['QB', true], ['RB', true], ['WR', true], ['TE', true], ['FB', false], ['K', false], ['P', false],
+      ['QB', true], ['RB', true], ['WR', true], ['TE', true], ['FB', false], ['K', false], ['P', false], ['LB', false],
     ]);
     for (const position of positions) {
       expect(position.providerCodes.map((code) => [code.providerCode, code.sportLeagueProviderMapping.providerLeague.code])).toEqual([[position.code, 'nfl']]);
@@ -99,7 +99,7 @@ describe('the Clutch Card positions migration (#2030, 26.4)', () => {
       where: { position: { sportLeague: { urlSegment: { in: ['nba', 'nhl'] } } } },
       select: { providerCode: true, position: { select: { code: true, sportLeague: { select: { urlSegment: true } } } } },
     });
-    const positionOf = new Map(codes.map((code) => [`${code.position.sportLeague.urlSegment}:${code.providerCode}`, code.position.code]));
+    const positionOf = new Map(codes.map((code) => [`${code.position?.sportLeague.urlSegment}:${code.providerCode}`, code.position?.code]));
 
     expect(['nba:G-F', 'nba:F-G', 'nba:F-C', 'nba:C-F', 'nhl:L', 'nhl:R'].map((key) => positionOf.get(key))).toEqual(['G', 'F', 'F', 'C', 'LW', 'RW']);
   });
@@ -141,7 +141,7 @@ describe('what the position tables refuse', () => {
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: own.league.id, code: 'GOLFER', displayOrder: 1, isFieldEligible: true } });
 
     await expect(prisma.sportLeaguePositionProviderMapping.create({
-      data: { sportLeagueId: own.league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: other.mappingId, providerCode: 'G' },
+      data: { sportLeagueId: own.league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: other.mappingId, providerCode: 'G' },
     })).rejects.toThrow(/sport_league_position_provider_mappings_provider_mapping_fkey/);
   });
 
@@ -151,7 +151,7 @@ describe('what the position tables refuse', () => {
     const golfer = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'GOLFER', displayOrder: 1, isFieldEligible: true } });
     const caddie = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'CADDIE', displayOrder: 2, isFieldEligible: false } });
     const code = (sportLeaguePositionId: string, providerCode: string) => prisma.sportLeaguePositionProviderMapping.create({
-      data: { sportLeagueId: league.id, sportLeaguePositionId, sportLeagueProviderMappingId: mappingId, providerCode },
+      data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId, sportLeagueProviderMappingId: mappingId, providerCode },
     });
     await code(golfer.id, 'G');
     await code(golfer.id, 'PRO');
@@ -166,7 +166,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/positions', () => {
 
     expect(response.statusCode).toBe(200);
     const { positions } = SportLeaguePositionListResponseSchema.parse(response.json());
-    expect(positions.map((position) => position.code)).toEqual(['QB', 'RB', 'WR', 'TE', 'FB', 'K', 'P']);
+    expect(positions.map((position) => position.code)).toEqual(['QB', 'RB', 'WR', 'TE', 'FB', 'K', 'P', 'LB']);
     expect(positions[0]).toEqual({
       id: expect.any(String),
       code: 'QB',
