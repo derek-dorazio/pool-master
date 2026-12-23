@@ -3206,8 +3206,20 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS",
-      "now": 4,
+      "key": "REASSIGN_TARGET_TIER_NOT_FOUND",
+      "now": 0,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "reassignOrphansTo",
+      "now": 0,
+      "reason": "retired by #3287"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "strandedCount",
+      "now": 0,
       "reason": "retired by #3287"
     },
     {

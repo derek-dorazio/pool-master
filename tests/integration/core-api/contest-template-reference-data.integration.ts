@@ -1706,6 +1706,7 @@ function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[
     entry,
     participant,
     valuation: null,
+    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
     rounds: [],
     fieldResults: [],

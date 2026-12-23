@@ -47,7 +47,7 @@ describe('the lock scope of override facts', () => {
 describe('AdminOverrideEntries.record under its lock', () => {
   it('refuses to record an entry of a fact the lock was not taken for, opening nothing', async () => {
     const open = jest.fn();
-    const entries = new AdminOverrideEntries({ overrides: { open, closeByAdmin: jest.fn() }, scopeLocks: { lock: async () => undefined } });
+    const entries = new AdminOverrideEntries({ overrides: { open, openMany: jest.fn(), closeByAdmin: jest.fn(), closeManyByAdmin: jest.fn() }, scopeLocks: { lock: async () => undefined } });
     const lock = await entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId: 'event-1' });
 
     await expect(entries.record(lock, { fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: 'side-result-1' }, { refused: null, kind: AdminOverrideKind.FILL, supersedes: null, replaced: null }, { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' }, new Date()))

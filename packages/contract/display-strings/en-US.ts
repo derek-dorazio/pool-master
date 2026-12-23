@@ -449,6 +449,8 @@ export const enUS = {
       PARTICIPANT_NAME: 'Name',
       PARTICIPANT_NATIONALITY: 'Nationality',
       PARTICIPANT_STATUS: 'Status',
+      SLOT_VALUATION_TIER: 'Tier',
+      SLOT_VALUATION_PRICE: 'Price',
     },
     AdminOverrideSubject: {
       GAME: 'Game',
@@ -456,6 +458,7 @@ export const enUS = {
       FIELD_ROW: 'Event Field row',
       SEASON: 'Season',
       PARTICIPANT: 'Participant',
+      SLOT_VALUATION: 'Tier and price',
     },
     AdminOverrideKind: {
       FILL: 'Fill',
@@ -478,6 +481,11 @@ export const enUS = {
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
       FEEDS_NEXT_WRITE: 'Waits for the feed\'s next write',
       WRITES_UNSTATED_VALUE: 'Puts the starting value back',
+      RECALCULATES: 'Calculates it again',
+    },
+    FactCalculation: {
+      FIELD_TIERING: 'Calculated tiers',
+      FIELD_PRICING: 'Calculated prices',
     },
     AdminEntryReach: {
       SETTLED_RESULT: 'A result',
@@ -795,7 +803,6 @@ export const enUS = {
       AUTO_SEED: 'Auto seed',
       AUTO_RANKING: 'Auto ranking',
       AUTO_RATING: 'Auto rating',
-      MANUAL: 'Manual',
     },
     TierSetKind: {
       FIELD: 'Team tiers',
@@ -1712,7 +1719,6 @@ export const enUS = {
     RACE_RESULT_POSITIONS_INVALID: 'The finishing places do not form a finishing order: they run 1, 2, 3 ..., and only a dead heat repeats a place, skipping the next (1, 2, 2, 4).',
     RACE_RESULT_ROWS_INVALID: 'Some result rows do not name one runner on the field.',
     RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
-    REASSIGN_TARGET_TIER_NOT_FOUND: 'Choose a tier that is in the new list.',
     ROOT_ADMIN_ACCESS_REQUIRED: 'Root-admin access is required.',
     ROUND_BEYOND_SCHEDULE: 'That round is beyond the event\'s schedule.',
     ROUND_NOT_FOUND: 'Round not found.',
@@ -1828,7 +1834,6 @@ export const enUS = {
     TIEBREAKER_GAME_NOT_IN_SLOT: 'That game is not played in this slot.',
     TIEBREAKER_GAME_STARTED: 'The tiebreaker game has started, so it can no longer be changed.',
     TIER_MISSING: 'A participant has no tier yet.',
-    TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS: 'Removing these tiers leaves participants without one. Choose a tier to move them to.',
     TIER_SIZE_NOT_FOR_RANGES: 'This league places the field in tiers by ranges, so a tier size cannot be set.',
     TIME_ZONE_UNKNOWN: 'That time zone is not known.',
     UNKNOWN_TIER_KEY: 'That tier is not known.',
