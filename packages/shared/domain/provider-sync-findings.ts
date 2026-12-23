@@ -231,6 +231,8 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   // No action until the screen ticket (#3504) gives them one.
   [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: [],
   [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: [],
+  // The admin's move stands (a finished slot is final): it resolves when the feed stops listing an event there, or is waived.
+  [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: [],
 };
 
 /**
@@ -356,6 +358,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   // The Season whose schedule is unstated (#2644).
   [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: ['sportLeagueSeasonId'],
   [ProviderSyncFindingKind.SLOT_NOT_PLAYED]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT]: ['seasonSlotId'],
 };
 
 /**

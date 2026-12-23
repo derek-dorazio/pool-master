@@ -379,7 +379,9 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   Matches with `seasonSlotStatusOf`: one completion rule per scoring family (every Match decided
   for matches and races; the feed's final call for stroke play, whose last round is not known in
   advance). COMPLETED and CANCELLED are final; nothing reopens them on its own. A slot that moves
-  raises `SEASON_SLOT_STATUS_CHANGED`.
+  raises `SEASON_SLOT_STATUS_CHANGED`. A finished slot no event plays takes no event either
+  (`takesAnEvent`, #3505): the events import makes none on it and raises
+  `EVENT_LISTED_FOR_FINISHED_SLOT` instead.
 - **Season slot → event** is the `followEvents` step of `SlotStatusService.refreshSlots`, which
   moves the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of
   an event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; its release

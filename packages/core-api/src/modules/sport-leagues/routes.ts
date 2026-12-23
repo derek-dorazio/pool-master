@@ -459,7 +459,8 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'List the status moves of a Season slot no event plays',
       description: 'The statuses a root admin may set a real Season slot no event plays to now (setSeasonSlotStatus), each with its consequence, for the confirm (#2644): '
         + 'a slot the import made no event for (its provider event had started when the league was synced, or no contest template lists it) stays SCHEDULED for good, and holds every cup covering it. '
-        + 'COMPLETED or CANCELLED only, since nothing starts a slot no event plays; none once it is COMPLETED or CANCELLED. Each says the contests its finish settles and the leagues they are in. '
+        + 'COMPLETED or CANCELLED only, since nothing starts a slot no event plays; none once it is COMPLETED or CANCELLED. Each says the contests its finish settles and the leagues they are in, and whether an event may still be made for the slot (eventMayStillBeMade). '
+        + 'A finished slot takes no event (#3505): while eventMayStillBeMade is true (its Season\'s schedule is not stated complete), the feed may still list an event for it, and such an event is then not played: the events sync skips it as SLOT_FINISHED and raises EVENT_LISTED_FOR_FINISHED_SLOT on the slot. '
         + 'The same function as listEventSlotStatusMoves, told no event plays it. Changes nothing. '
         + '404 SEASON_SLOT_NOT_FOUND for a slot not of the league\'s Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (listEventSlotStatusMoves is its way in). Root admin only.',
       operationId: 'listSeasonSlotStatusMoves',
@@ -477,7 +478,8 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'Complete or cancel a Season slot no event plays',
       description: 'A root admin completes or cancels a real Season slot no event plays (#2644), as the league played it or not: to one of listSeasonSlotStatusMoves. '
         + 'The slot keeps who set it and when; its Season competition follows in the same request, its contests settle and the cups it finishes crown, as when an event\'s slot finishes; its SLOT_NOT_PLAYED finding resolves. '
-        + 'The answer is what the move did, the consequence listSeasonSlotStatusMoves offered for it. COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. '
+        + 'The answer is what the move did, the consequence listSeasonSlotStatusMoves offered for it. No move takes the slot out of COMPLETED or CANCELLED, and its contests settle as it stands; the slot\'s play is final only once eventMayStillBeMade is false. '
+        + 'A finished slot takes no event (#3505): while eventMayStillBeMade is true (its Season\'s schedule is not stated complete), the feed may still list an event for it, and such an event is then not played: the events sync skips it as SLOT_FINISHED and raises EVENT_LISTED_FOR_FINISHED_SLOT on the slot. Setting the status it already has changes nothing. '
         + '404 SEASON_SLOT_NOT_FOUND for a slot not of the league\'s Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (setEventSlotStatus is its way in), '
         + 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not offered, or when the slot moved elsewhere while this ran. Root admin only.',
       operationId: 'setSeasonSlotStatus',

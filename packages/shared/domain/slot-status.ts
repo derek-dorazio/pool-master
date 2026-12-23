@@ -96,6 +96,16 @@ export const NOT_OVER_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = Object
   .filter((status) => !isSlotStatusSettled(status));
 
 /**
+ * Whether a Season slot can take an event (#3505): no event plays it and it is not finished. A
+ * COMPLETED or CANCELLED slot is final (`SEASON_SLOT_STATUS_MOVES` names no move out of either), so
+ * an event the feed lists for one later is never made on it: the events sync raises
+ * EVENT_LISTED_FOR_FINISHED_SLOT instead. The one rule for every place the import picks a free slot.
+ */
+export function takesAnEvent(slot: { readonly sportEventId: string | null; readonly status: SeasonSlotStatus }): boolean {
+  return slot.sportEventId === null && !isSlotStatusSettled(slot.status);
+}
+
+/**
  * Whether a finished slot counts toward a contest (#743, 18.A): a COMPLETED one. A CANCELLED slot
  * writes no standings and adds nothing to any total.
  */

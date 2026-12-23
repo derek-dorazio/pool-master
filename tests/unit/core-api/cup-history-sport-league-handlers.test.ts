@@ -323,7 +323,7 @@ describe('sport league handlers', () => {
     read: jest.fn((..._args: unknown[]) => Promise.resolve({ scheduleState: null, adminOverrideId: null, completeConsequence: consequence })),
     enterComplete: jest.fn((..._args: unknown[]) => Promise.resolve({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'ov-9', entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...consequence } })),
   } satisfies Partial<SeasonScheduleStateService>;
-  const cancelled = { toStatus: SeasonSlotStatus.CANCELLED, settles: { contests: 1, leagues: 1 }, finishes: { contests: 0, leagues: 0 }, eventBecomes: null, undoable: false } as const;
+  const cancelled = { toStatus: SeasonSlotStatus.CANCELLED, settles: { contests: 1, leagues: 1 }, finishes: { contests: 0, leagues: 0 }, eventMayStillBeMade: true, eventBecomes: null, undoable: false } as const;
   const slotStatuses = {
     unplayedSlotMoves: jest.fn((..._args: unknown[]) => Promise.resolve([cancelled])),
     setUnplayedSlotStatus: jest.fn((..._args: unknown[]) => Promise.resolve({ changedCount: 1, consequence: cancelled })),

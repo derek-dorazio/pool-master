@@ -2,7 +2,7 @@
  * The port for Season slot status (#2013): what the slot status refresh reads of each slot of an
  * event and its Matches, and its one guarded write.
  */
-import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus, SeasonSlotStatusMove } from '../domain';
+import type { BackgroundJobRequest, MatchStatus, SeasonScheduleState, SeasonSlotStatus, SeasonSlotStatusMove } from '../domain';
 
 /** One slot of an event as its status is computed from it. */
 export interface SlotStatusState {
@@ -35,6 +35,8 @@ export interface SeasonSlotStatusState {
   isTestData: boolean;
   /** The event that plays it; null while none does. */
   sportEventId: string | null;
+  /** Its Season's schedule state (#2644, `isSeasonScheduleComplete`): whether an event may still be made for a slot none plays (#3505). */
+  seasonScheduleState: SeasonScheduleState | null;
 }
 
 /** A root admin who set a slot's status by hand (#2013), and when. */

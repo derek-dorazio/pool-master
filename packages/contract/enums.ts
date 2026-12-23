@@ -1999,11 +1999,20 @@ export const ProviderSyncFindingKind = {
    * event for it (the provider's event had started when the league was synced, or no template lists
    * it), so nothing moves its status and every cup covering it waits for good. WARNING, one per
    * slot, raised by the findings check under the league's events provider. A slot an active contest
-   * covers is SLOT_HAS_NO_GAMES instead, and a slot with no dates is not raised. A root admin's
-   * status move for the slot resolves it in that write; the check resolves it once an event takes
-   * the slot.
+   * covers is SLOT_HAS_NO_GAMES instead. A slot with no dates is raised only once its Season's
+   * schedule is stated COMPLETE and no slot an event plays is still to finish (#3505), since until
+   * then an event may still arrive for it. A root admin's status move for the slot resolves it in
+   * that write; the check resolves it once an event takes the slot.
    */
   SLOT_NOT_PLAYED: 'SLOT_NOT_PLAYED',
+  /**
+   * The feed lists an event for a Season slot a root admin already completed or cancelled, which no
+   * event plays (#3505). A finished slot is final, so the import makes no event on it (the provider
+   * event is skipped as SLOT_FINISHED) and its contests stay as the admin's move left them. WARNING,
+   * one per slot, raised by the events sync under the league's events provider; the sync resolves it
+   * once the feed no longer lists an event there, and otherwise a root admin waives it.
+   */
+  EVENT_LISTED_FOR_FINISHED_SLOT: 'EVENT_LISTED_FOR_FINISHED_SLOT',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
