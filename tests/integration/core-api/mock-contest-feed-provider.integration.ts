@@ -57,7 +57,7 @@ import {
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { forgetKeptLeaderboard, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
 import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -471,7 +471,7 @@ async function createGolfLivePick(entryId: string, sportEventParticipantId: stri
 /** The board as a viewer's next poll reads it, after scores the test wrote without a write that tells (#1435). */
 async function readGolfLeaderboard(contestId: string, headers: Record<string, string>) {
   passReadCacheTtl();
-  await forgetStoredLeaderboards(getPrisma());
+  await forgetKeptLeaderboard(getPrisma(), contestId);
   const response = await getApp().inject({
     method: 'GET',
     url: `/api/v1/contests/${contestId}/leaderboard`,
