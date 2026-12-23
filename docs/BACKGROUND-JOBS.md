@@ -124,7 +124,7 @@ so on purpose.
 | `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |
 | `LEAGUE_CHAMPIONSHIP_YEAR_CLOSED` | `send-year-in-review` | `YEAR_IN_REVIEW_EMAILS` |
 | `LEAGUE_MEMBER_JOINED` | `tell-member-joined` | `LEAGUE_MEMBER_JOINED_EMAIL` |
-| `LEAGUE_MEMBER_JOINED` | `welcome-joiner` | `undefined` |
+| `LEAGUE_MEMBER_JOINED` | `welcome-joiner` | `LEAGUE_JOIN_SUCCESS_EMAIL` |
 <!-- domain-event-handlers:end -->
 
 Adding a follow-up to a change: a handler beside its job's builder in the module that owns the
