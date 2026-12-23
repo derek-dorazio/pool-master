@@ -1,4 +1,5 @@
 import { SportStat } from '@poolmaster/contract';
+import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import { headToHeadDocuments, type HeadToHeadSeason } from '@poolmaster/test-data-documents/writer';
 
 // A four-team bracket: two semifinals on one day, the second a best-of-two pair of games, and the
@@ -85,5 +86,29 @@ describe('a head-to-head Season as documents', () => {
     ]);
     expect(scores.games[0]?.periodScores).toEqual([{ kind: 'REGULAR', periodNumber: 1, home: 14, away: 10 }, { kind: 'REGULAR', periodNumber: 2, home: 16, away: 10 }]);
     expect(scores.games[2]).toMatchObject({ gameNumber: 2, homeTeamExternalId: 't-3', awayTeamExternalId: 't-2' });
+  });
+});
+
+describe('a head-to-head week with a game called off', () => {
+  const week = headToHeadDocuments({
+    ...season,
+    roster: [],
+    boxScores: [],
+    events: [{
+      externalId: 'week-1', name: 'Week 1', slotKeys: ['WEEK_1'], startDay: '2025-09-06', endDay: '2025-09-06',
+      field: [{ externalId: 't-1' }, { externalId: 't-2' }, { externalId: 't-3' }, { externalId: 't-4' }],
+      matches: [
+        { slotKey: 'WEEK_1', games: [{ externalId: 'w1', gameNumber: 1, startsAt: '2025-09-06T12:00:00.000Z', homeTeam: 't-1', awayTeam: 't-2', cancelled: true }] },
+        { slotKey: 'WEEK_1', games: [{ externalId: 'w2', gameNumber: 1, startsAt: '2025-09-06T15:00:00.000Z', homeTeam: 't-3', awayTeam: 't-4', final: { homeScore: 2, awayScore: 1 } }] },
+      ],
+    }],
+  });
+
+  it('states the called-off game CANCELLED with no score from its start on, as the feed does, and keeps stating it beside the games played after it', () => {
+    expect(week.map(({ document, dueAt }) => [document.kind, dueAt])).toEqual([['EVENTS', null], ['FIELD', null], ['SCORES', '2025-09-06T12:00:00.000Z'], ['SCORES', '2025-09-06T17:30:00.000Z']]);
+    const last = week.at(-1)?.document;
+    if (last?.kind !== 'SCORES' || last.scores.category !== 'GAME') throw new Error('Not a game SCORES document');
+    expect(last.scores.games.map((game) => [game.providerGameId, game.state, game.homeScore, game.awayScore])).toEqual([['w1', 'CANCELLED', null, null], ['w2', 'FINAL', 2, 1]]);
+    expect(week.filter(({ document }) => !zProviderDocument.safeParse(document).success)).toEqual([]);
   });
 });

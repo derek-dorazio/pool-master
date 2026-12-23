@@ -76,7 +76,7 @@ function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEven
     throw new Error(`${event.name}: ${String(withoutGames.length)} series give a result and no games (${withoutGames.map((match) => matchKey(match.roundNumber, match.matchNumber)).join(', ')}): add their games to the file first`);
   }
   const sides = placedSides(league, event, field);
-  const matches = (event.matches ?? []).filter((match) => match.cancelled !== true).map((match): HeadToHeadMatch => {
+  const matches = (event.matches ?? []).map((match): HeadToHeadMatch => {
     const slotKey = slotKeys.at(match.roundNumber - 1);
     if (slotKey === undefined) throw new Error(`${event.name}: round ${String(match.roundNumber)} has no slot key`);
     const [one, two] = sides.get(matchKey(match.roundNumber, match.matchNumber)) ?? [null, null];
@@ -125,7 +125,8 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
     startsAt: new Date(match.scheduledAt).toISOString(),
     homeTeam: teamOn(home),
     awayTeam: teamOn(3 - home),
-    ...(homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore), ...shootoutOf(match, home) } }),
+    ...(match.cancelled === true && { cancelled: true as const }),
+    ...(match.cancelled !== true && homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore), ...shootoutOf(match, home) } }),
   }];
 }
 

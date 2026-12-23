@@ -9,7 +9,7 @@
  * league's teams), its roster where the description has one, then per event the FIELD document a
  * game feed states: the event's teams with their seeds and every game whose two teams are known,
  * stated again each time a game's teams become known (a later round once the earlier one is
- * played). Each moment a game ends brings a SCORES document stating every game played so far, the
+ * played). Each moment a game ends (or a called-off game was to start) brings a SCORES document stating every game settled so far, the
  * way a game feed restates a postseason, and a BOX_SCORES document with every box score so far.
  */
 import { PeriodKind, ProviderGameState, type SportStat } from '@poolmaster/contract';
@@ -55,6 +55,8 @@ export type HeadToHeadGame = {
   readonly awayTeam: string | null;
   /** Left out for a game not played. */
   readonly final?: HeadToHeadFinal;
+  /** A game called off and never played, as the feed states it once its start has passed: it has no final. */
+  readonly cancelled?: true;
 };
 
 export type HeadToHeadMatch = {
@@ -246,14 +248,16 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
 
 /** At each moment one of the event's games ends: its scores so far, and its box scores so far where it has any. */
 function playedDocuments(season: HeadToHeadSeason, event: HeadToHeadEvent): Written[] {
-  const played = gamesOf(event).filter((game) => game.final !== undefined && hasTeams(game));
-  const moments = [...new Set(played.map((game) => endOf(season, game)))].sort();
+  // A game called off is stated from its start on, the way a feed states a game it will not play.
+  const settledAt = (game: HeadToHeadGame) => (game.cancelled === true ? game.startsAt : endOf(season, game));
+  const played = gamesOf(event).filter((game) => (game.final !== undefined || game.cancelled === true) && hasTeams(game));
+  const moments = [...new Set(played.map(settledAt))].sort();
   const boxScores = season.boxScores ?? [];
   return moments.flatMap((moment) => {
-    const done = played.filter((game) => endOf(season, game) <= moment);
+    const done = played.filter((game) => settledAt(game) <= moment);
     const doneIds = new Set(done.map((game) => game.externalId));
     const lines = boxScores.filter((line) => doneIds.has(line.gameExternalId));
-    const endsNow = new Set(done.filter((game) => endOf(season, game) === moment).map((game) => game.externalId));
+    const endsNow = new Set(done.filter((game) => settledAt(game) === moment).map((game) => game.externalId));
     return [
       { document: scoresDocument(season.source, event, done), dueAt: moment },
       ...(lines.some((line) => endsNow.has(line.gameExternalId)) ? [{ document: boxScoresDocument(season.source, event, lines), dueAt: moment }] : []),
@@ -270,13 +274,15 @@ function scoresDocument(source: DocumentSource, event: HeadToHeadEvent, games: r
     scores: {
       category: 'GAME',
       games: games.map((game) => {
+        const teams = { homeTeamExternalId: game.homeTeam ?? '', awayTeamExternalId: game.awayTeam ?? '', scheduledAt: game.startsAt };
+        if (game.cancelled === true) {
+          return { providerGameId: game.externalId, ...(game.gameNumber > 1 && { gameNumber: game.gameNumber }), ...teams, state: ProviderGameState.CANCELLED, homeScore: null, awayScore: null };
+        }
         const final = game.final as HeadToHeadFinal;
         return {
           providerGameId: game.externalId,
           ...(game.gameNumber > 1 && { gameNumber: game.gameNumber }),
-          homeTeamExternalId: game.homeTeam ?? '',
-          awayTeamExternalId: game.awayTeam ?? '',
-          scheduledAt: game.startsAt,
+          ...teams,
           state: ProviderGameState.FINAL,
           homeScore: final.homeScore,
           awayScore: final.awayScore,
