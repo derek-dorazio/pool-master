@@ -574,7 +574,7 @@ each test type says how to write it.
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one, and every write that picks rows by a filter has a `[leaves-others]` test (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
 | Route integration | Route test (`app.inject`; §6, §10) | A route's auth, validation, typed refusals and league scoping, against stored rows. Gate: every refusal code and finding kind is asserted by a route or FAPI test (`rules:check:untested-rules`). The route table test (`tests/integration/core-api/route-table.integration.ts`) runs every route in the generated API: another league's id is refused with a typed 403 or 404, every write to an inactive league is refused, a caller with no session gets 401 and one without the role a route's gate asks for gets 403, each writing nothing, a malformed id in a route path answers 400 before the route runs, and every create sent twice at once writes what one send writes, never answering 500; a new route is in it automatically, and only an entry with its reason in `tests/integration/route-table-exceptions.ts` leaves it out. An entry for an open defect names its ticket and keeps the route in the check, which must still fail, so the fix fails the suite until the entry is deleted | Every branch of the logic behind it (unit) | adds or changes a route | CI shards, real DB |
-| Route integration | Query scaling test (§9B) | A read holding an array costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array | CI shards, real DB |
+| Route integration | Query scaling test (§9B) | A read holding an array, or a call taking a list, costs the same statements at 2 rows and 20 | What the rows say | adds or changes a GET whose response holds an array, or a route, service method or job that takes a list or returns one | CI shards, real DB |
 | Route integration | Job test (§6, §8A) | A job does its work against stored rows, is harmless run twice, and handles data that arrives late. Gate: every job type has a `[run-twice]` test (`rules:check:job-repeat-tests`) | Every branch of the handler's logic (unit) | adds or changes a job type | CI shards, real DB |
 | Contract | Contract verification (§4) | Live request and response shapes against the shared DTO schemas, on representative endpoints | Behaviour | adds or changes a DTO or a route's shape | CI, real DB |
 | FAPI | Functional API flow (`tests/functional`; §6 *Backend Functional API Tests*) | A user flow through the generated SDK over real HTTP | Exhaustive branches or query cases; a real league's own reference rows against played data (a season row: a committed set never loads into a real league in the shared functional database, §9A) | adds or changes a user flow, or a step of one | CI shards, real DB |
@@ -1377,6 +1377,10 @@ A read that queries once per row passes every other test, because tests seed a h
 a handful of extra queries costs nothing measurable. A scaling test counts SQL statements instead of
 timing them, so it catches the per-row read at any data size.
 
+**What these tests are for.** They catch a query per row (N+1): the statement count must be the
+same for a small set as for a large one. The number itself matters only as a ceiling, and an exact
+match of it is no goal (owner's decision, 2026-12-23).
+
 - **Required for** every GET route whose response holds an array, at the top or anywhere inside:
   lists, and detail reads that embed one (a contest with its events, a setting with its history).
   It lands in the slice that adds the route.
@@ -1387,17 +1391,26 @@ timing them, so it catches the per-row read at any data size.
   `app.inject`, and `rowsShown` says how many of them the response shows. The helper reads a seed of
   2 and one of 20 and fails if the statement count differs, listing the statements whose count
   changed.
+- **Anything that takes a list or returns one.** A route, service method or job that takes a
+  list (ids, rows to write, events to sync) or returns one, and is not a GET the line above
+  covers, gets the same comparison with `expectSameStatementCount` from the same file: `seed(rows)`
+  builds the list, `call` sends it, `rowsShown` says how many of its items the call handled. It
+  lands in the slice that adds or changes the code; review holds it (`review-triggers.md` §5 *Reviewing for performance cost*),
+  with no scanner and no sweep of code that is not being changed.
+- **The sizes are 2 and 20.** Equal counts for both is the whole test: no tolerance. The small
+  set is 2 and not 1 because code may rightly treat one item apart from many (a point read for
+  one id, a batch read for several), which would show as a difference that is not growth.
 - **A list whose length code fixes** (one row per plan, per email category, per settings group)
   cannot grow from 2 to 20, and must still cost the same few statements however many rows it
   has. It takes `expectFixedQueries` instead: `route`, `call`, `fixedBy` naming what fixes the
-  length, `rowsShown`, and `statements`, the exact count the read sends. A per-row read added later
-  breaks the pin. The helper refuses a response showing fewer than two of the items that could each
+  length, `rowsShown`, and `statements`, the most statements the read may send. A per-row read
+  added later goes over it. The helper refuses a response showing fewer than two of the items that could each
   cost a query, since one item costs the same either way. Never use it for a list a user or a sync
   can grow.
 - **The event leaderboard is also pinned at full size.** Twenty rows hide reads that cost per
   round or per side, and a real field is far larger than twenty. The one event leaderboard
   read and its score write are pinned at the largest realistic field, today a 150-competitor,
-  4-round `FIELD` event (a golf tournament), to an exact statement count: the standings come
+  4-round `FIELD` event (a golf tournament), to a statement count as its ceiling: the standings come
   from one query and every round's Game side result scores from one event-wide query, and a
   score update is a batch upsert, not a write per competitor. It lands with the slice that
   builds the read on Game side results and Standing.
@@ -1410,6 +1423,18 @@ timing them, so it catches the per-row read at any data size.
   spec. It has no exemption list: every list route has its case.
 - A count that grows is a defect: fix the read (§3 *Defect Verification Protocol*), never loosen the
   case.
+- **A pinned count is a ceiling.** A test that states how many statements a call sends states
+  the most it may send: more fails, fewer passes, so a change that removes reads edits no test.
+  `expectCountsWithin(statementCounts(statements), ceilings)` from
+  `tests/integration/statement-log.ts` holds a tally by table (a table no ceiling names fails, which
+  is what catches a new read; a write a ceiling names must still run), `expectAtMostStatements` a
+  total, and `expectFixedQueries` a fixed list. Do not write `toEqual` against a tally by table, whatever its numbers, or `toHaveLength`
+  against a total of three or more. Three kinds of count stay exact: a count of none (no read
+  of a table, no write when nothing changed), a count of one or two for one named table or one
+  whole call (`statementsOn`, or a total) that says a row is read once, and the equal counts of
+  a small and a large run. Lowering a ceiling when a count drops is
+  welcome and not required. Raising one is a line in the PR's description with the reason
+  (`review-triggers.md` §5 *Reviewing for performance cost*).
 - **One counter per layer.** An integration test that counts queries counts SQL statements with
   `recordStatements` from `tests/integration/statement-log.ts`, whether or not it is a scaling
   case; `statementsOn` and `statementCounts` there name what each statement did to which table, and

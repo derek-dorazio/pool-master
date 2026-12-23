@@ -141,6 +141,16 @@ export function toFeedSyncProviders(row: FeedSyncProvidersRow): SportLeagueSyncK
 }
 
 /**
+ * The league's sync rows as one event takes them (`eventSyncRowsOf`), as the provider each kind
+ * reads: an event's `kindSyncProviders`, for a read that selects the event's league sync rows
+ * (`SYNC_PROVIDER_SELECT`) and `NAMED_AT_OUR_KEYS_COUNT` beside its own columns rather than the
+ * whole event (#3706).
+ */
+export function eventKindSyncProvidersOf(league: SyncProviderRow, testEvent: boolean, count: Parameters<typeof nameableAtOurKeys>[0]): EventKindSyncProvider[] {
+  return kindSyncProvidersOf(eventSyncRowsOf(league, testEvent, nameableAtOurKeys(count)));
+}
+
+/**
  * The mapping row a kind's sync reads, as the league's sync rows were selected; null when that kind
  * is not synced. Asks `syncProviderOf`, the one kind lookup (#3288).
  */

@@ -67,7 +67,7 @@ import {
   type PlatformPricingProfile,
   type PlatformTierProfile,
   TierSpread,
-  SportEventParticipantStatus,
+  isInField,
   itemAt,
   hasSlotLeftToStart,
   SportEventStatus,
@@ -77,7 +77,7 @@ import {
   type HandFactSource,
   AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
-import { SportEventError } from './errors';
+import { notInFieldError, SportEventError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -629,6 +629,10 @@ export class SportEventTierService {
     const storedKeyOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation.sportEventSlotTierId === null ? null : keyOf.get(valuation.sportEventSlotTierId) ?? null]));
     // Only a row moved to another tier is an entry: one left in its tier is skipped, not refused.
     const moved = input.assignments.filter((assignment) => storedKeyOf.get(assignment.sportEventParticipantId) !== assignment.tierKey);
+    // A row out of the field keeps the tier it held when it left; it is moved by no one (#3708).
+    const outOfField = new Set(field.filter((entry) => !isInField(entry)).map((entry) => entry.id));
+    const movedOut = moved.filter((assignment) => outOfField.has(assignment.sportEventParticipantId)).map((assignment) => assignment.sportEventParticipantId);
+    if (movedOut.length > 0) throw notInFieldError(input.sportEventId, movedOut);
     const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, [AdminOverrideFact.SLOT_VALUATION_TIER], input.admin, 'Moving a participant to another tier needs a note saying why.');
     const entered = source?.kind === 'ADMIN' ? await this.decideTierEntries(slot, moved, storedKeyOf, valuations) : [];
 
@@ -949,7 +953,7 @@ export class SportEventTierService {
   /** The field a slot's set covers: its active rows, less those `knockedOut` before the slot (`knockedOutEntering`). */
   private async activeField(sportEventId: string, knockedOut: ReadonlySet<string>) {
     return (await this.deps.field.findBySportEvent(sportEventId))
-      .filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE && !knockedOut.has(entry.id))
+      .filter((entry) => isInField(entry) && !knockedOut.has(entry.id))
       // A full tie keeps this order, so the result never depends on how the rows were read.
       .sort((left, right) => left.participantId.localeCompare(right.participantId));
   }

@@ -32,7 +32,8 @@ export async function dayOnlySlotsDueInBand(prisma: Pick<RepositoryClient, 'spor
     orderBy: { id: 'asc' },
   });
   // A synced slot is judged by its own timing, so the event the started rule takes for a test slot is never read.
-  const noEvent = { status: SportEventStatus.SCHEDULED, startDate: null };
+  // The rows are real slots, whose own dates start them: no event timing or syncs are read.
+  const noEvent = { status: SportEventStatus.SCHEDULED, startDate: null, kindSyncProviders: [] };
   return rows.filter((row) => isSeasonSlotDue(row, noEvent, row.season.sportLeague.timeZone, now)).map((row) => row.id);
 }
 

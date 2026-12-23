@@ -14,3 +14,11 @@ export class SportEventError extends Error {
     this.name = 'SportEventError';
   }
 }
+
+/**
+ * 409 FIELD_ROW_NOT_IN_FIELD (#3708): a hand tier move or price set on field rows out of the field
+ * (`isInField`). Such a row keeps what it held when it left, and there is nothing to place.
+ */
+export function notInFieldError(sportEventId: string, rowIds: readonly string[]): SportEventError {
+  return new SportEventError(`Out of sport event ${sportEventId}'s field, so not placed by hand: ${rowIds.join(', ')}.`, 'FIELD_ROW_NOT_IN_FIELD', 409);
+}

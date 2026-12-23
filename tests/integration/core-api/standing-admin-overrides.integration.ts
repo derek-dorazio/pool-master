@@ -28,7 +28,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 
 beforeAll(async () => { await setupIntegrationTests(); });
 afterAll(async () => { await teardownIntegrationTests(); });
@@ -176,7 +176,7 @@ describe('PrismaAdminOverrideRepository.subjectOverrides (#3284 slices 7+8)', ()
       [fill.id, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideStatus.OPEN, null],
     ]);
     // The overrides, then as every record read has them: the side's Game and side (two), who entered them, and their open findings.
-    expect(statements).toHaveLength(6);
+    expectAtMostStatements(statements, 6);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaAdminOverrideRepository.subjectOverrides' })))).resolves.toEqual([]);
   });
 

@@ -1,4 +1,5 @@
-import { SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/contract';
+import { type ProviderSyncKind, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/contract';
+import { SLOT_START_SYNC_KINDS, takesHandTestData } from './hand-entry';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 import { dayOnlyDay } from './lock-time';
 
@@ -77,6 +78,26 @@ export interface SeasonSlotStartTiming {
 }
 
 /**
+ * An event as the slot start rules read it: its own timing, and the provider each kind it takes is
+ * synced from (a test event only the kinds loaded as documents for it, #3290).
+ */
+export interface SlotEventTiming {
+  status: SportEventStatus;
+  startDate: Date | string | null;
+  kindSyncProviders: readonly { syncKind: ProviderSyncKind }[];
+}
+
+/**
+ * Whether a Season slot's dates are a root admin's (#3706): a test slot whose event no provider
+ * feeds its start, by the one "is this fact fed" rule (`takesHandTestData`). Its event was made by
+ * hand and a root admin moves it, so the slot goes by its event's timing. A test slot loaded as
+ * documents is fed, and is dated and started as any fed slot.
+ */
+export function isSlotDatedByHand(slot: Pick<SeasonSlotStartTiming, 'isTestData'>, event: Pick<SlotEventTiming, 'kindSyncProviders'>): boolean {
+  return takesHandTestData({ testEvent: slot.isTestData, fedKinds: event.kindSyncProviders.map((each) => each.syncKind) }, SLOT_START_SYNC_KINDS);
+}
+
+/**
  * The slot statuses that say a slot with a day-only start has started (#3097): its Matches are
  * under way or over. A day with no time is a missing time (Derek 12-22, #3260), so the day alone
  * never starts a slot; until a time arrives from the feed or a root admin, its play does.
@@ -92,16 +113,17 @@ export const DAY_ONLY_SLOT_STARTED_STATUSES: readonly SeasonSlotStatus[] = [Seas
  * posted start yet is not scheduled, so it has not. A posted start that is a day only (#3097) is a
  * missing time: the day never starts the slot; it has started once its play is under way or over
  * (`DAY_ONLY_SLOT_STARTED_STATUSES`), until a time arrives. The feed keeps `startsAt` current while a game
- * moves before it starts. A test slot is never scheduled by the sync and a root admin moves its
- * event by hand, so it goes by its event's timing. The reads that pick rows by it use the same rule
+ * moves before it starts. A test slot whose dates are a root admin's (`isSlotDatedByHand`) goes by
+ * its event's timing, which they move by hand; one loaded as documents is fed and starts as any fed
+ * slot (#3706). The reads that pick rows by it use the same rule
  * as Prisma filters (`prisma-season-slot-started.ts`).
  */
 export function hasSeasonSlotStarted(
   slot: SeasonSlotStartTiming,
-  event: { status: SportEventStatus; startDate: Date | string | null },
+  event: SlotEventTiming,
   now: Date,
 ): boolean {
-  if (slot.isTestData) return hasSportEventStarted(event, now);
+  if (isSlotDatedByHand(slot, event)) return hasSportEventStarted(event, now);
   if (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null) return false;
   // A day-only start is a missing time (#3097): only the slot's own play starts it.
   if (slot.startsAtPrecision === StartPrecision.DATE) return DAY_ONLY_SLOT_STARTED_STATUSES.includes(slot.status);
@@ -176,16 +198,16 @@ export function hasSeasonSlotEnded(slot: { endsAt: Date | null; endsAtPrecision:
  * (`hasSeasonSlotStarted`), or, not cancelled, its due time (`seasonSlotDueAt`) has come. The readers
  * that ask when play is expected rather than whether it is under way read it: the next slot to start,
  * the slot whose start webhook or sync is due, the slot in progress for an overdue load, and the slots
- * whose games should be placed. A test slot goes by its event's timing, as the started rule does.
+ * whose games should be placed. A slot dated by hand goes by its event's timing, as the started rule does.
  */
 export function isSeasonSlotDue(
   slot: SeasonSlotStartTiming,
-  event: { status: SportEventStatus; startDate: Date | string | null },
+  event: SlotEventTiming,
   timeZone: string,
   now: Date,
 ): boolean {
   if (hasSeasonSlotStarted(slot, event, now)) return true;
-  if (slot.isTestData || slot.status === SeasonSlotStatus.CANCELLED) return false;
+  if (isSlotDatedByHand(slot, event) || slot.status === SeasonSlotStatus.CANCELLED) return false;
   const dueAt = seasonSlotDueAt(slot, timeZone);
   return dueAt !== null && dueAt.getTime() <= now.getTime();
 }

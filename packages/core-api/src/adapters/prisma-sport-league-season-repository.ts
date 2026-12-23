@@ -37,8 +37,8 @@ import type {
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
-import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
+import { eventKindSyncProvidersOf, kindMappingIdOf, kindMappingOf, kindSyncSelect, NAMED_AT_OUR_KEYS_COUNT, SYNC_PROVIDER_SELECT } from './prisma-sync-provider';
+import { EventGrouping, vendorPlace, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, isSlotDatedByHand, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -53,6 +53,7 @@ import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGame
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { ensureChampionshipYear } from './prisma-championship-year-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import { copyEventPlayInLinks, copyPlayInLinks } from './prisma-play-in-link-copy';
 import { syncMayWrite } from './prisma-synced-event';
 
 /** A Season slot not finished yet: neither completed nor cancelled (`isSlotStatusSettled`). */
@@ -810,7 +811,14 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         id: true, sportLeagueId: true, sportLeagueSeasonId: true, isTestData: true, status: true,
         startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true,
         // A Game moved to another is not placed here: the slot's start follows the Games it holds.
-        eventSlot: { select: { sportEventId: true, _count: { select: { games: { where: { movedToGameId: null } } } } } },
+        // Its event's league syncs and whether our keys name it: whether a test slot's start is fed (#3706).
+        eventSlot: {
+          select: {
+            sportEventId: true,
+            _count: { select: { games: { where: { movedToGameId: null } } } },
+            sportEvent: { select: { sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } }, _count: NAMED_AT_OUR_KEYS_COUNT } },
+          },
+        },
       },
       orderBy: { id: 'asc' },
       relationLoadStrategy: 'join',
@@ -819,7 +827,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       seasonSlotId: row.id,
       sportLeagueId: row.sportLeagueId,
       sportLeagueSeasonId: row.sportLeagueSeasonId,
-      isTestData: row.isTestData,
+      // A slot no event plays yet is fed by nothing.
+      datedByHand: isSlotDatedByHand(row, {
+        kindSyncProviders: row.eventSlot === null ? [] : eventKindSyncProvidersOf(row.eventSlot.sportEvent.sportLeagueSeason.sportLeague, row.isTestData, row.eventSlot.sportEvent._count),
+      }),
       status: row.status,
       start: row.startsAt === null || row.startsAtPrecision === null ? null : { at: row.startsAt, precision: row.startsAtPrecision },
       end: row.endsAt === null || row.endsAtPrecision === null ? null : { at: row.endsAt, precision: row.endsAtPrecision },
@@ -944,6 +955,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction(async (tx) => {
       for (const statement of this.syncedSlotsStatements(tx, input)) await statement;
+      // A test event's play-in links join the slots it takes (#3693).
+      await copyEventPlayInLinks(tx, input.eventSlots.map((row) => row.sportEventId));
       // The new starts change the standing start fills they reached in the same transaction (#3498).
       await applyAdminOverrideSyncEffects(tx, input.startFills.effects, input.startFills.at);
     }));
@@ -1031,56 +1044,6 @@ async function copyBracketSeats(
     }))),
   });
   await copyPlayInLinks(tx, seasonSlots);
-}
-
-/**
- * Copies the definition's play-in links (#2369) into the Season once both ends exist: the play-in
- * slot a link starts from and, for a seat target, the main-round Season seat copied from the
- * definition seat it names. A link waits for whichever end is made second, so either slot may be
- * made first; a link already copied is skipped by its source key.
- */
-async function copyPlayInLinks(
-  tx: RepositoryTransactionClient,
-  seasonSlots: ReadonlyArray<{ sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string }>,
-): Promise<void> {
-  const definitionSlotIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueCompetitionSlotId))];
-  const links = await tx.sportLeagueCompetitionPlayInLink.findMany({
-    where: { OR: [{ slotId: { in: definitionSlotIds } }, { toSeat: { sportLeagueCompetitionSlotId: { in: definitionSlotIds } } }] },
-    select: { id: true, slotId: true, matchNumber: true, outcome: true, toDefinitionSeatId: true, toMatchNumber: true, toSideNumber: true },
-  });
-  if (links.length === 0) return;
-  const seasonCompetitionIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
-  const targetSeatIds = links.flatMap((link) => (link.toDefinitionSeatId === null ? [] : [link.toDefinitionSeatId]));
-  const [sourceSlots, targetSeats] = await Promise.all([
-    tx.sportLeagueSeasonCompetitionSlot.findMany({
-      where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, sportLeagueCompetitionSlotId: { in: [...new Set(links.map((link) => link.slotId))] } },
-      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true },
-    }),
-    targetSeatIds.length === 0
-      ? Promise.resolve([])
-      : tx.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
-        where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, definitionSeatId: { in: targetSeatIds } },
-        select: { id: true, definitionSeatId: true, sportLeagueSeasonCompetitionId: true },
-      }),
-  ]);
-  const data = sourceSlots.flatMap((source) => links.filter((link) => link.slotId === source.sportLeagueCompetitionSlotId).flatMap((link) => {
-    const toSeat = link.toDefinitionSeatId === null
-      ? null
-      : targetSeats.find((seat) => seat.definitionSeatId === link.toDefinitionSeatId && seat.sportLeagueSeasonCompetitionId === source.sportLeagueSeasonCompetitionId);
-    // The main-round slot is not made yet: its seat's link is copied when it is.
-    if (toSeat === undefined) return [];
-    return [{
-      sportLeagueSeasonCompetitionId: source.sportLeagueSeasonCompetitionId,
-      seasonSlotId: source.id,
-      matchNumber: link.matchNumber,
-      outcome: link.outcome,
-      toSeasonSeatId: toSeat?.id ?? null,
-      toMatchNumber: link.toMatchNumber,
-      toSideNumber: link.toSideNumber,
-      definitionLinkId: link.id,
-    }];
-  }));
-  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
 }
 
 /** Rows grouped by the lock each moves to (its time and source), with their ids: one write per group. */

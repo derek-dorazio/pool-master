@@ -40,7 +40,7 @@ import { AdminOverrideLockScope, type ProviderCode,
   ParticipantStandingStatus,
   type GameSideStatus as GameSideStatusValue,
   type SportEvent,
-  SportEventParticipantStatus,
+  isInField,
   sessionRounds,
   itemAt,
   SyncWriteSubject } from '@poolmaster/shared/domain';
@@ -250,7 +250,7 @@ export class RaceResultService {
     }
     // An official result leaves no active runner without one, and no finisher without a place.
     if (input.isOfficial && (
-      field.some((entry) => entry.status === SportEventParticipantStatus.ACTIVE && !merged.has(entry.id))
+      field.some((entry) => isInField(entry) && !merged.has(entry.id))
       || [...merged.values()].some((values) => values.resultStatus === GameSideStatus.FINISHED && values.finishPosition === null)
     )) {
       orderErrors.push(RaceResultOrderError.FIELD_INCOMPLETE);
