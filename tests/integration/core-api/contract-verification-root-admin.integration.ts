@@ -131,7 +131,7 @@ import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { LeagueStatus, EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -361,8 +361,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
   });
   backgroundJobs.runWith({
-    SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
+    SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
+    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
   });
 

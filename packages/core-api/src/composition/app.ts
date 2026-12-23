@@ -94,7 +94,6 @@ import { ProviderNotificationService } from '../modules/ingestion/provider-notif
 import { GamePlayerScoreService } from '../modules/player-scores/game-player-score-service';
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
@@ -929,6 +928,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now,
     feeds: new EventFeedSync(registry, ingestionCallbacks, now, app.log),
     syncRunLedger: providerSyncRunLedger,
+    runMarks: fetchingJobRunMarks,
     registry,
     schedule: ingestionConfigService,
     logger: app.log,
@@ -980,8 +980,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // Every job type's handler (#3004): the caller builds the runner that runs them.
   const jobHandlers: BackgroundJobHandlers = {
-    SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
+    SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
+    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),

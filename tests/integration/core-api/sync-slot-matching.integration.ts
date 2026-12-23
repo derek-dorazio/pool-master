@@ -1,3 +1,4 @@
+import { fetchThenWrite } from '../../support/fetch-then-write';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
@@ -2201,7 +2202,7 @@ describe('the sync jobs run twice over the same feed', () => {
         onEventDetail: (detail, scope) => write.write(detail, scope),
         onLiveScores: () => Promise.reject(new Error('a field job reads no live scores')),
       }, { findings: integrationSyncFindings(getAppPrisma()) });
-      return (sportEventId: string, jobId = randomUUID(), attempt = 1) => jobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { jobId, attempt, trigger: JobTrigger.SCHEDULE });
+      return (sportEventId: string, jobId = randomUUID(), attempt = 1) => fetchThenWrite(jobs.fetchField({ of: EventSyncOf.OWN_RUN, sportEventId }, { jobId, attempt, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork());
     }
     const kickoffsOf = async (sportEventId: string) => (await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId }, select: { scheduledDate: true }, orderBy: { scheduledDate: 'asc' } })).map((match) => match.scheduledDate);
     const gamesNotSynced = (sportEventId: string) => getPrisma().providerSyncFinding.findMany({ where: { sportEventId, kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED }, select: { status: true } });
@@ -2234,14 +2235,26 @@ describe('the sync jobs run twice over the same feed', () => {
       await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId } })).resolves.toBe(1);
     });
 
-    it('writes neither the field nor its games when writing the games throws, and fails the sync\'s run so the next sync writes both', async () => {
+    it('writes neither the field nor its games when writing the games throws, failing the job and its sync run so the next try writes both', async () => {
       const { sportEventId, externalId } = await syncedWeek();
       const { providerGames } = integrationSportEventServices(getAppPrisma());
       const run = fieldSync([weekFiveDetail(externalId)], {
         providerGames: { syncGames: async (input) => { await providerGames.syncGames(input); throw new Error('The connection dropped after the games were written'); } },
       });
 
-      await run(sportEventId);
+      await expect(run(sportEventId)).rejects.toThrow('The connection dropped after the games were written');
+
+      await expect(lastRunStatus(sportEventId)).resolves.toBe(ProviderSyncRunStatus.FAILED);
+      await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(0);
+      await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(0);
+      await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId } })).resolves.toBe(0);
+    });
+
+    it('keeps no field row, game or valuation job when the run cannot be marked COMPLETED, the job\'s last write, and leaves the run FAILED', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const run = fieldSync([weekFiveDetail(externalId)]);
+
+      await expect(whileTableRefuses(getPrisma(), 'provider_sync_runs', 'UPDATE', () => run(sportEventId), 'NEW.status = \'COMPLETED\'')).rejects.toThrow('test refuses UPDATE on provider_sync_runs');
 
       await expect(lastRunStatus(sportEventId)).resolves.toBe(ProviderSyncRunStatus.FAILED);
       await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId } })).resolves.toBe(0);
