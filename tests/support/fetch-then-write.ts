@@ -6,6 +6,7 @@ import type { UnitOfWork } from '@poolmaster/shared/db';
 import { ProviderSyncKind, type EventSyncKind } from '@poolmaster/shared/domain';
 import type { EventFeedSync, EventSyncRequest, IngestionJobRecord } from '../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
+import type { FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 
 /** Where the write step runs: nowhere in particular for a test over fakes, the job's unit of work over a database. */
@@ -64,4 +65,27 @@ export async function runEventFeeds(sync: Pick<EventFeedSync, 'runEventSync' | '
     jobs.push('failed' in fetched ? fetched.failed : await unitOfWork.run(fetched.write));
   }
   return jobs;
+}
+
+/**
+ * An `InParts` job's parts run as the runner runs them (#3005): each part's fetch, then its write in
+ * `unitOfWork`; a failed part is kept and the rest still run; then the closing write, told which
+ * failed. With any failed, the closing write runs in a unit of its own and the first failure is
+ * thrown, so the job fails as that error would fail it. For a test about what the job does; the
+ * runner's own handling of parts (leases, logging) is proved in background-job-runner.test.ts.
+ */
+export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer> {
+  const plan = await planning;
+  const failed: FailedJobPart[] = [];
+  for (const part of plan.parts) {
+    try {
+      const write = part.fetch === undefined ? part.write : await part.fetch();
+      await unitOfWork.run(write);
+    } catch (error) {
+      failed.push({ name: part.name, error });
+    }
+  }
+  if (failed.length === 0) return unitOfWork.run(() => plan.close(failed));
+  await unitOfWork.run(() => plan.close(failed));
+  throw failed[0].error;
 }

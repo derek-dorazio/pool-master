@@ -596,10 +596,13 @@ export class FetchingJobRunMarks {
     await this.unitOfWork.run(() => this.ledger.failInterruptedRuns([syncRun]));
   }
 
-  /** Starts the job's run, first failing the run an earlier try left IN_PROGRESS (#1828). */
-  async start(start: JobRunStart, job: { jobId: string; attempt: number }): Promise<MarkedRun> {
+  /**
+   * Starts the job's run, first failing the run an earlier try left IN_PROGRESS (#1828). A job on
+   * its own clock names when its run started; otherwise the ledger's clock does.
+   */
+  async start(start: JobRunStart, job: { jobId: string; attempt: number; startedAt?: Date }, progress?: ProviderSyncRunOutcome): Promise<MarkedRun> {
     if (job.attempt > 1) await this.unitOfWork.run(() => this.ledger.failInterruptedRunsOfJob(job.jobId));
-    const { run, startedAt } = await this.unitOfWork.run(() => this.ledger.startRunOfJob(start, job));
+    const { run, startedAt } = await this.unitOfWork.run(() => this.ledger.startRunOfJob(start, job, progress));
     return {
       run,
       startedAt,

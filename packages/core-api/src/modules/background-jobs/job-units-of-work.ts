@@ -10,7 +10,7 @@ import { BackgroundJobType } from '@poolmaster/shared/domain';
 export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: false,
   [BackgroundJobType.SYNC_EVENT_SCORES]: true,
-  [BackgroundJobType.SYNC_LEAGUE_EVENTS]: true,
+  [BackgroundJobType.SYNC_LEAGUE_EVENTS]: false,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: false,
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: false,
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: false,
