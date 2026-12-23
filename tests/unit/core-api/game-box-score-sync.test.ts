@@ -6,6 +6,7 @@ import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/mod
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { eventsReadBy } from '../../support/event-read-id';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 
@@ -54,6 +55,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     // The scoring a change runs is the writer's own test's subject.
     scores: { scoreGames: (input) => Promise.resolve({ gamesScored: input.sportEventRoundMatchGameIds.length, rowsWritten: 0 }) },
     unitOfWork: passThroughUnitOfWork,
+    ...UNCONTENDED_SCOPE_LOCKS,
     boxScoreSource: {
       listBoxScores: (sportLeagueId, _eventReadId, ids) => {
         asked.push(ids);

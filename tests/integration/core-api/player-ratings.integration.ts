@@ -520,7 +520,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     ...integrationBoxScoreScoring(getAppPrisma()),
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
-  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => endJobAnswer(() => fetchThenWrite(answering.fetch(...args))) };
+  const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => endJobAnswer(() => fetchThenWrite(answering.fetch(...args), new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK))) };
   const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() }), viaJobHandler);
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),

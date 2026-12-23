@@ -2,19 +2,25 @@
  * Test support for jobs that fetch, then write (#3005): the two steps run back to back, as the
  * runner runs them, for a test that is about what the job does and not about the split.
  */
+import type { UnitOfWork } from '@poolmaster/shared/db';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 
-/** A job's fetch, then the write it answers. */
-export async function fetchThenWrite(fetching: Promise<() => Promise<BackgroundJobAnswer>>): Promise<BackgroundJobAnswer> {
-  return (await fetching)();
+/** Where the write step runs: nowhere in particular for a test over fakes, the job's unit of work over a database. */
+type WriteUnit = Pick<UnitOfWork, 'run'>;
+const NO_UNIT: WriteUnit = { run: (work) => work() };
+
+/** A job's fetch, then the write it answers, in `unitOfWork` as the runner runs it in the job's. */
+export async function fetchThenWrite(fetching: Promise<() => Promise<BackgroundJobAnswer>>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer> {
+  const write = await fetching;
+  return unitOfWork.run(write);
 }
 
 type SyncGames = (sportLeagueId: string, sportEventId: string, sportEventRoundMatchGameIds: readonly string[]) => Promise<GameBoxScoreSyncResult>;
 
-/** `sync` with a `syncGames` that reads, then writes. */
-export function readingThenWriting<Sync extends Pick<GameBoxScoreSync, 'read' | 'write'>>(sync: Sync): Sync & { syncGames: SyncGames } {
-  return Object.assign(sync, { syncGames: async (...args: Parameters<SyncGames>) => sync.write(await sync.read(...args)) });
+/** `sync` with a `syncGames` that reads, then writes in `unitOfWork`. */
+export function readingThenWriting<Sync extends Pick<GameBoxScoreSync, 'read' | 'write'>>(sync: Sync, unitOfWork: WriteUnit = NO_UNIT): Sync & { syncGames: SyncGames } {
+  return Object.assign(sync, { syncGames: async (...args: Parameters<SyncGames>) => { const read = await sync.read(...args); return unitOfWork.run(() => sync.write(read)); } });
 }
 
 /**

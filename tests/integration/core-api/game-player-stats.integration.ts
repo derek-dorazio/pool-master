@@ -6,6 +6,7 @@ import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-wo
  * and the sync's statement count. Only the provider is stood in for. No mocks of the database.
  */
 import { readingThenWriting } from '../../support/fetch-then-write';
+import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -137,7 +138,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings,
     ...integrationBoxScoreScoring(getAppPrisma()),
-  })), viaJobHandler);
+  }), new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK)), viaJobHandler);
   return { sync, findings };
 }
 
@@ -409,7 +410,7 @@ describe('a provider plan with no player stats (#2686)', () => {
       stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       findings: integrationSyncFindings(),
       ...integrationBoxScoreScoring(getAppPrisma()),
-    })), viaJobHandler);
+    }), new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK)), viaJobHandler);
     const findings = () => getPrisma().providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId: league.id },
       select: { status: true, severity: true, sportEventId: true },
@@ -926,6 +927,14 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     await run(() => getPrisma().sportEventRoundMatchGame.updateMany({ where: { id: { in: gameIds } }, data: { status: 'COMPLETED', completedAt: FINAL_AT } }));
 
     expect(await markedFinal(gameIds)).toEqual(read);
+  });
+
+  it('waits for the event\'s lock before the write reads its Games, so a Game fact another writer is changing is read as that writer leaves it', async () => {
+    const { gameIds, sportEventId, run } = await finalWeek(() => [passing(291), receiving]);
+
+    await expect(waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), sportEventId), () => run())).resolves.toMatchObject({ changedCount: 2 });
+
+    expect(await markedFinal(gameIds)).toEqual([gameIds[0], gameIds[2]].sort());
   });
 
   it('[run-twice] a second read of the same box scores rewrites no stat row and scores and marks nothing again', async () => {

@@ -872,6 +872,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
+    scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
     scores: gamePlayerScores,
     unitOfWork: jobUnitOfWork,

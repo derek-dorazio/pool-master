@@ -117,7 +117,7 @@ import { type PredictionService } from '../../packages/core-api/src/modules/sele
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSettingsRepository, UserRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, ScopeLocks, UserRepository } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -622,9 +622,10 @@ export function integrationSeasonCompetitionStatuses(
  * The box score writer's scoring as index.ts wires it (#3118): the one scorer of players' Game
  * points, run in the stat write's unit of work.
  */
-export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork } {
+export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork; scopeLocks: ScopeLocks } {
   const ports = integrationAdapters(prisma);
   return {
+    scopeLocks: ports.scopeLocks,
     scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, domainEvents }),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   };

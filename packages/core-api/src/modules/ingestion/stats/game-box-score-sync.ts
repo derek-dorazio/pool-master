@@ -12,9 +12,9 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -26,6 +26,8 @@ export interface GameBoxScoreSyncOptions {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
+  /** The event's lock, taken by the write before it reads the Games it decides on: score writers and an admin's corrections write those Game facts under it. */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfProvider' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
   /** The one scorer of players' Game points, run in the write's unit of work (#3118). */
   scores: GamePlayerStatWriterOptions['scores'];
@@ -43,6 +45,8 @@ export type GameBoxScoreRead =
       planHasStats: true;
       provider: ProviderRowRef;
       sportLeagueId: string;
+      /** The Games' event, whose lock the write takes. */
+      sportEventId: string;
       /** The Games asked for, by id: the write reads them again, as they stand when it runs. */
       sportEventRoundMatchGameIds: readonly string[];
       lines: ProviderPlayerGameStats[];
@@ -93,7 +97,7 @@ export class GameBoxScoreSync {
     const eventReadId = await this.eventReadIdOf(sportEventId);
     try {
       const lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
-      return { planHasStats: true, provider, sportLeagueId, sportEventRoundMatchGameIds, lines, readStartedAt };
+      return { planHasStats: true, provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, readStartedAt };
     } catch (error) {
       if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_REFUSED') return { planHasStats: false, provider, sportLeagueId };
       throw error;
@@ -103,7 +107,7 @@ export class GameBoxScoreSync {
   /**
    * Writes what `read` answered, in the caller's unit of work: the stat rows, their scores and the
    * findings land together or not at all. `read` hands over the provider's answer and ids only;
-   * every row of ours the write decides on is read here. A plan without stats raises its one finding; lines
+   * every row of ours the write decides on is read here, after the event's lock. A plan without stats raises its one finding; lines
    * resolve it.
    */
   async write(read: GameBoxScoreRead): Promise<GameBoxScoreSyncResult> {
@@ -111,9 +115,12 @@ export class GameBoxScoreSync {
       await this.raisePlanHasNoStats(read.provider, read.sportLeagueId);
       return { planHasStats: false };
     }
-    const { provider, sportLeagueId, sportEventRoundMatchGameIds, lines, readStartedAt } = read;
-    // The Games as they stand now, not as the fetch saw them: one may have gone final, been settled
-    // or lost its provider id since, and the write decides on each of those.
+    const { provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, readStartedAt } = read;
+    // The Games as they stand now, not as the fetch saw them: one may have gone final, had its
+    // final cleared by a correction or lost its provider id since, and the write decides on each of
+    // those. Their writers hold the event's lock, so the Games are read after it and stay as read
+    // until this unit of work ends. It comes before the per-Game stat lock the stat write takes.
+    await this.options.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: provider.code, sportEventRoundMatchGameIds });
     await this.options.findings.resolveOfLeagueOfProvider(provider, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const written = await this.writer.write({ sportLeagueId, providerCode: provider.code, providerRowId: provider.id, games, lines, readStartedAt });
