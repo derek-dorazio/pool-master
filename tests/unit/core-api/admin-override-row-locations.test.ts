@@ -1,4 +1,4 @@
-import { ADMIN_OVERRIDE_FACT_SUBJECTS, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, adminOverrideSubjectKeyOf } from '@poolmaster/shared/domain';
+import { ADMIN_OVERRIDE_FACT_SUBJECTS, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, adminOverrideSubjectKeyOf, SportStat } from '@poolmaster/shared/domain';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaScopeLocks } from '../../../packages/core-api/src/adapters/prisma-scope-locks';
 import { asPrismaClient } from '../../support/prisma-double';
@@ -10,6 +10,7 @@ const ENTERED_AT = new Date('2026-12-20T12:00:00.000Z');
 const SUBJECT_ROWS: { readonly [Subject in AdminOverrideSubject]: Record<string, unknown> } = {
   [AdminOverrideSubject.GAME]: { sportEventRoundMatchGameId: 'game-1', game: { sportEventId: 'event-1' } },
   [AdminOverrideSubject.GAME_SIDE]: { sportEventRoundMatchGameSideResultId: 'side-result-1', sideResult: { sportEventRoundMatchGameId: 'game-1', game: { sportEventId: 'event-1' }, side: { sideNumber: 2 } } },
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: { sportEventRoundMatchGamePlayerStatId: 'stat-row-1', playerStat: { sportEventRoundMatchGameId: 'game-1', participantId: 'participant-1', stat: SportStat.POINTS, game: { sportEventId: 'event-1' } } },
   [AdminOverrideSubject.FIELD_ROW]: { sportEventParticipantId: 'row-1', fieldRow: { sportEventId: 'event-1' } },
   [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: 'season-1', sportLeagueSeason: { sportLeagueId: 'league-1' } },
   [AdminOverrideSubject.SEASON_SLOT]: { seasonSlotId: 'slot-1', seasonSlot: { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } },
@@ -22,6 +23,7 @@ const SUBJECT_ROWS: { readonly [Subject in AdminOverrideSubject]: Record<string,
 const SUBJECT_WHERES = {
   [AdminOverrideSubject.GAME]: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' },
   [AdminOverrideSubject.GAME_SIDE]: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 2 },
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: 'event-1', gameId: 'game-1', participantId: 'participant-1', stat: SportStat.POINTS },
   [AdminOverrideSubject.FIELD_ROW]: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'row-1' },
   [AdminOverrideSubject.SEASON]: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' },
   [AdminOverrideSubject.SEASON_SLOT]: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' },

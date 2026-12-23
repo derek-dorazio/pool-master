@@ -388,10 +388,12 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     [AdminOverrideFact.RACE_RESULT]: {
       readValues: async (overrides) => new Map((await overriddenRoundResultsOf(deps, overrides)).map(({ id, result }) => [id, raceResultOfSide(result)] as const)),
       settledSlotsOf: (overrides) => settledSlotsOfRounds(deps, overrides),
+      removalsEndedOf: removalNeverEnds,
     },
     [AdminOverrideFact.GAME_PLAYER_STAT]: {
       readValues: (overrides) => statValuesOf(deps, overrides),
       settledSlotsOf: (overrides) => settledSlotsOfChanges(deps, overrides, (match) => statChangeOf(match.sportEventId)(match)),
+      removalsEndedOf: removalNeverEnds,
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowReads(deps, numberOf('ranking')),
     [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowReads(deps, numberOf('seedNumber')),
@@ -401,6 +403,7 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
       readValues: (overrides) => overriddenPlacesOf(deps, overrides),
       // An event's place settles nothing: contests score their entries' picks on results, and the place is shown beside them.
       settledSlotsOf: settlesNothing,
+      removalsEndedOf: removalNeverEnds,
     },
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: {
       readValues: async (overrides) => {
@@ -639,6 +642,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       // A removed correction brings the feed's result back with the event's score sync, or as the result the correction held out.
       afterRemoval: {
         kind: 'FEED',
+        syncLeavesCorrectedValue: false,
         returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES], sportEventIdOf: ({ where }) => where.sportEventId },
         write: async ({ where }, result, source, at) => deps.raceResults.correctResult(where.sportEventId, where, result, source, at),
         // A runner's result can be empty: a removal the feed holds nothing against clears it.
@@ -657,6 +661,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       // correction writes the feed's value it held out now, or the box score sync's next write of the stat brings it.
       afterRemoval: {
         kind: 'FEED',
+        syncLeavesCorrectedValue: false,
         returns: { by: AdminOverrideFeedReturn.NEXT_FEED_WRITE, selectedProviderOf: ({ where }) => deps.boxScoreStats.boxScoreProviderOf(where.sportEventId) },
         write: ({ where }, value, source) => deps.boxScoreStats.writeStat(where, value, source),
         // A player's stat can be absent: a removal the feed holds nothing against leaves it to the sync.
@@ -698,6 +703,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       // A removed correction brings the feed's place back with the event's score sync, or as the place the correction held out.
       afterRemoval: {
         kind: 'FEED',
+        syncLeavesCorrectedValue: false,
         returns: { by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES], sportEventIdOf: ({ where }) => where.sportEventId },
         write: ({ where }, place, source, at) => deps.strokePlay.writePlace(where.sportEventId, where.sportEventParticipantId, place, source, at),
         // A field row can be unplaced: a removed correction holding no feed value leaves it to the score sync.
