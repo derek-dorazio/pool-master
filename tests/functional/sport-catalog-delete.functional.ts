@@ -8,7 +8,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedRaces } from './released-race';
+import { loadedRaces } from './loaded-race';
 
 // #1400 — a root admin deletes a sport league (a tour) or a participant (a player) that nothing
 // uses any more, and is refused while something still does. The e2e teardown could only make

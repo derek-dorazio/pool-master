@@ -12,7 +12,7 @@ import {
   seedContestFixture,
 } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
-import { RACE_DRIVERS, loadedRaces, releaseRace } from './released-race';
+import { RACE_DRIVERS, loadedRaces, releaseRace } from './loaded-race';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { deleteRunParticipants } from './season-seats';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';

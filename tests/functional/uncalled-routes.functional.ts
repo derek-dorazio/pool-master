@@ -9,7 +9,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
-import { loadedRaces, releaseRace } from './released-race';
+import { loadedRaces, releaseRace } from './loaded-race';
 import { tierSetSlotPath } from './tier-set-slot';
 import { standardPricingFor } from './standard-pricing';
 

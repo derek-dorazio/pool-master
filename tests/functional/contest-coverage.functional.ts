@@ -6,7 +6,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedRaces, releaseRace } from './released-race';
+import { loadedRaces, releaseRace } from './loaded-race';
 
 // A contest's event and starting slot change only while it is in Set up (#2014): a commissioner
 // who built a draft on the wrong race moves it to the right one, and the contest then covers that

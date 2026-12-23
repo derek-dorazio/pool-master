@@ -17,7 +17,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedRaces, releaseRace } from './released-race';
+import { loadedRaces, releaseRace } from './loaded-race';
 import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
 import { ensureChampionshipYears } from '../support/championship-years';
 

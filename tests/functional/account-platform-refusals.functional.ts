@@ -23,7 +23,7 @@ import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedRaces } from './released-race';
+import { loadedRaces } from './loaded-race';
 
 // Account, billing and platform refusals no API test asserted (#2687): each request is refused
 // with its own code and changes nothing. Every test names the rule it proves.

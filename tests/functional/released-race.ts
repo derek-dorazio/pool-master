@@ -1,50 +1,54 @@
-import { getEvent, autoAssignEventSlotPrices, autoAssignEventSlotTiers, releaseEvent, updateEvent, type Client } from '@poolmaster/contract/sdk';
-import type { PrismaClient } from '@prisma/client';
-import { Sport } from '@poolmaster/shared/domain';
+import { getEvent, addEventParticipants, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createParticipant, releaseEvent, type Client } from '@poolmaster/contract/sdk';
+import { createTestEvent } from './builders';
+import { setFieldRows } from './field-rows';
 import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
-import { raceSeason, type DescribedRunner, type TestRaceSeason } from '../support/test-data-races';
-import { testDataLeague } from '../support/test-data-league';
+import { expectDefined } from '../support/expect-defined';
+import { RACE_DRIVERS } from './loaded-race';
 
-/** A race's six drivers, by surname: the field a described race ranks in this order. */
-export const RACE_DRIVERS = ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott', 'Hamlin'] as const;
+export { RACE_DRIVERS };
 
-/** The six drivers as a race's documents name them: each by surname, loaded with `suffix` after it. */
-export function raceDrivers(suffix: string): DescribedRunner[] {
-  return RACE_DRIVERS.map((driver) => ({ externalId: driver, name: `${driver} ${suffix}` }));
+/** The six drivers in `sportLeagueId`, each named with `suffix`, made through the API. Answers their ids in `RACE_DRIVERS` order. */
+export async function raceDrivers(client: Client, sportLeagueId: string, suffix: string): Promise<string[]> {
+  const ids: string[] = [];
+  for (const driver of RACE_DRIVERS) {
+    const participant = await createParticipant({ client, body: { sportLeagueId, participantType: 'INDIVIDUAL', name: `${driver} ${suffix}` } });
+    ids.push(expectDefined(participant.data, `driver ${driver}`).participant.id);
+  }
+  return ids;
 }
 
 /**
- * Races of a league of the test's own (auto racing unless `sport` names another finish-position
- * sport), each with `field` on it (the six drivers, `raceDrivers`, unless given), loaded as test
- * data documents a few days ahead, `day` days after the first. Answers the Season and each race's
- * event id, in the order given.
+ * A released test race of the drivers (`raceDrivers`, named with the same `suffix`), as a root
+ * admin sets one up through the API: ranked in `RACE_DRIVERS` order, one driver a tier, and priced
+ * by the Standard profile under `salaryCap` (its 50,000 unless given). Answers the event's id.
  */
-export async function loadedRaces(
-  client: Client,
-  database: PrismaClient,
-  input: { leagueName: string; suffix: string; races: ReadonlyArray<{ externalId: string; name: string; day: number }>; sport?: Sport; field?: readonly DescribedRunner[] },
-): Promise<{ season: TestRaceSeason; eventIds: string[] }> {
-  const league = await testDataLeague(database, { sport: input.sport ?? Sport.AUTO_RACING, name: input.leagueName });
-  const field = input.field ?? raceDrivers(input.suffix);
-  const season = await raceSeason(database, league, input.races.map((race) => ({ ...race, field })));
-  await season.load(client);
-  const eventIds: string[] = [];
-  for (const race of input.races) eventIds.push(await season.eventIdOf(client, race.externalId));
-  return { season, eventIds };
-}
-
-/**
- * Releases a loaded race as a root admin sets one up through the API: its automatic lifecycle
- * held (the suite moves its status by hand), one driver a tier, and priced by the Standard
- * profile under `salaryCap` (its 50,000 unless given).
- */
-export async function releaseRace(client: Client, eventId: string, salaryCap?: number): Promise<void> {
-  expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+export async function releasedRace(client: Client, race: {
+  sportLeagueId: string;
+  championshipYear: number;
+  name: string;
+  startDate: string;
+  driverIds: readonly string[];
+  suffix: string;
+  salaryCap?: number;
+}): Promise<string> {
+  const made = await createTestEvent({
+    client,
+    body: { sportLeagueId: race.sportLeagueId, championshipYear: race.championshipYear, name: race.name, startDate: race.startDate, autoLifecycleEnabled: false },
+  });
+  const eventId = expectDefined(made.data, `race ${race.name}`).event.id;
+  expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...race.driverIds] } })).data.added).toBe(RACE_DRIVERS.length);
+  const upload = await setFieldRows({
+    client,
+    path: { eventId },
+    body: { rows: RACE_DRIVERS.map((driver, index) => ({ playerName: `${driver} ${race.suffix}`, ranking: index + 1 })) },
+  });
+  expect(upload.response?.status).toBe(200);
   const slotPath = await tierSetSlotPath(client, eventId);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
   const pricing = await standardPricingFor(client);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(salaryCap !== undefined && { salaryCap }) } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(race.salaryCap !== undefined && { salaryCap: race.salaryCap }) } })).response?.status).toBe(200);
   await releaseEvent({ client, path: { eventId } });
   expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+  return eventId;
 }

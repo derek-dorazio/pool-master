@@ -7,7 +7,7 @@ import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedRaces, releaseRace } from './released-race';
+import { loadedRaces, releaseRace } from './loaded-race';
 
 // A commissioner's offerings (#2020): each of a league's active templates with the Season slots a
 // contest made from it would cover now. Create contest sends an offering's template, event and
