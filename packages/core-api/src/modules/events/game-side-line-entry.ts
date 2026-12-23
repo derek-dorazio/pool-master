@@ -24,7 +24,7 @@ const PERIOD_SCORES = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD
 const SIDE_SCORE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 
 export interface GameSideLineEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<MatchResultService, 'saveSideLine'>;
   /** The bracket as it stands before the entry: what the side's values were. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -55,7 +55,7 @@ export class GameSideLineEntry {
    */
   async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: SettledResultEntryConsequence | null }> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], admin, 'A line entered on a synced game needs a note saying why.');
     if (source.kind === 'TEST_DATA') return { matches: await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source), entry: null };
 
     // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.

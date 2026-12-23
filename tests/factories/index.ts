@@ -411,7 +411,7 @@ export function buildBracketLeaderboard(overrides: Partial<BracketLeaderboardRes
 
 /** A straight-up pick'em contest's leaderboard with no weeks and no entries. */
 export function buildPickEmLeaderboard(overrides: Partial<PickEmLeaderboardResponse> = {}): PickEmLeaderboardResponse {
-  return { contestId: 'contest-1', currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], currentWeekGames: [], ...overrides };
+  return { contestId: 'contest-1', currentWeekId: null, currentWeekLive: false, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], currentWeekGames: [], ...overrides };
 }
 
 /** A survivor contest's leaderboard with no weeks and no entries. */

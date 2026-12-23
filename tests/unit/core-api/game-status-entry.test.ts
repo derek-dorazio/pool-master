@@ -7,6 +7,7 @@ import {
   ContestStatus,
   gameNumbered,
   MatchStatus,
+  ProviderSyncKind,
   type AdminOverrideKey,
   type AdminOverrideScope,
   type AdminOverrideStoredValue,
@@ -55,7 +56,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     closeManyByAdmin: async () => { throw new Error('A Game entry closes one override at a time.'); },
   };
   const statusEntry = calledVia(new GameStatusEntry({
-    sportEvents: { isTestEvent: async () => isTest },
+    sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.SCORES] }) },
     results: { enterGameStatus },
     matches: { findBySportEvent: async () => bracket },
     predictions: { countStandingOnMatch },

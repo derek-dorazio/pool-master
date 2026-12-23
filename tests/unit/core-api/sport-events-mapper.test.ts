@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind, ProviderCode, ProviderSyncKind, ProviderSyncStart, StartPrecision } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -231,9 +231,10 @@ describe('SportEvent admin facts on the wire', () => {
     });
   });
 
-  it('answers the sync kinds the event can run now: an in-play synced event its field and scores, a test event, which no provider syncs, none', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderCode: ProviderCode.BALLDONTLIE }), 0), new Date()).syncKinds).toEqual(['FIELD', 'SCORES']);
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderCode: undefined, providerMappings: [] }), 0), new Date()).syncKinds).toEqual([]);
+  it('answers the sync kinds the event can run now: an in-play event synced for its field and scores both, and an event no provider syncs, such as a test event of a fed league, none', () => {
+    const kindSyncProviders = [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES].map((syncKind) => ({ syncKind, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED }));
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders }), 0), new Date()).syncKinds).toEqual(['FIELD', 'SCORES']);
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderCode: undefined, providerMappings: [], kindSyncProviders: [] }), 0), new Date()).syncKinds).toEqual([]);
   });
 
 });

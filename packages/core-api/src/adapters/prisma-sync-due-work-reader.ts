@@ -10,12 +10,12 @@ import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
-import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
+import { eventOfSyncedLeagues, REAL_EVENT } from './prisma-synced-event';
 import { dayOnlySlotsDueInBand, dayOnlySlotsEndedInBand, seasonSlotDueWhere, seasonSlotInProgressWhere, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import { SLOT_END_SELECT, slotEndsByOf, UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 import type { RepositoryClient } from '../core/repository-client';
 
-/** An event of one of the leagues that their provider syncs (#2338). */
+/** A real event of one of the leagues that their provider syncs (#2338): the tick never pulls a test event. */
 function syncedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWhereInput {
   return eventOfSyncedLeagues(leagues.map((league) => league.sportLeagueId));
 }
@@ -62,7 +62,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
           // Once for the read, not in each league's branch below: inside an OR, Postgres cannot
           // check it against each event's own slots, so it hashed every Season slot once per
           // league (#2840).
-          { eventSlot: { sportEvent: NOT_TEST_EVENT } },
+          { eventSlot: { sportEvent: REAL_EVENT } },
           {
             // Each league with its own correction window.
             OR: input.leagues.map((league) => ({
@@ -204,7 +204,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     const events = await this.prisma.sportEvent.findMany({
       relationLoadStrategy: 'join',
       where: {
-        ...NOT_TEST_EVENT,
+        ...REAL_EVENT,
         status: SportEventStatus.COMPLETED,
         // A timed end by its instant; a day-only end (#3570) by the widest its day's end can fall
         // after its stored day in any zone, narrowed to the event's own zone below.

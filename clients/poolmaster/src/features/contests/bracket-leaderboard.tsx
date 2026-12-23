@@ -10,11 +10,11 @@ import { contestScoreUnit } from './contest-sport';
 import { settledNote, entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
-import { useLeaderboardFallback } from './use-leaderboard-fallback';
+import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
 import { useContestLeague } from './use-contest-league';
 import { useBracketLeaderboardQuery } from './use-contest-leaderboard';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
-import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
+import { useMyEntriesFilter } from './use-my-entries-filter';
 
 /** The prefix of the board's test ids. */
 const TEST_ID = 'bracket-leaderboard';
@@ -112,15 +112,17 @@ function bracketColumns({
  */
 export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
   const contestId = contest.id;
-  const leaderboardQuery = useBracketLeaderboardQuery(contestId, contest.status);
-  const { leagueCode, viewer } = useContestLeague(contest.leagueId);
-  const fallback = useLeaderboardFallback(leaderboardQuery, { action: 'bracketLeaderboard.load.failed', contestId });
-  const [openEntryId, setOpenEntryId] = useState<string | null>(null);
   const myEntriesFilter = useMyEntriesFilter();
+  // The whole board heads the page; the rows are the API's answer to My entries (#3173).
+  const leaderboardQuery = useBracketLeaderboardQuery(contestId, contest.status);
+  const shownQuery = useBracketLeaderboardQuery(contestId, contest.status, { mine: myEntriesFilter.isOn });
+  const { leagueCode, viewer } = useContestLeague(contest.leagueId);
+  const fallback = useLeaderboardFallback(bothReads(leaderboardQuery, shownQuery), { action: 'bracketLeaderboard.load.failed', contestId });
+  const [openEntryId, setOpenEntryId] = useState<string | null>(null);
   const linkedEntry = useLinkedEntry();
   const landOn = useLandOnEntry();
 
-  if (fallback || !leaderboardQuery.data) {
+  if (fallback || !leaderboardQuery.data || !shownQuery.data) {
     return fallback;
   }
 
@@ -129,7 +131,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
   // The row is read from the board each poll, so the dialog's line moves with the results.
   const openRow = board.entries.find((entry) => entry.entryId === openEntryId) ?? null;
   // #1762 — an entry a link names opens in the dialog, once, when the board shows it.
-  const shownEntries = narrowToMyEntries(board.entries, isMySquadsEntry(mySquadId), myEntriesFilter.isOn).rows;
+  const shownEntries = shownQuery.data.entries;
   const linkedRow = shownEntries.find((entry) => entry.entryId === linkedEntry.entryId);
   landOn(linkedRow?.entryId ?? null, () => setOpenEntryId(linkedRow?.entryId ?? null));
 
@@ -161,8 +163,8 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
       <ScoreboardGrid
         trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.points} testId="bracket-leaderboard-my-best" />}
         columns={bracketColumns({ contestId, leagueCode, leagueId: contest.leagueId, mySquadId, onOpen: (row) => setOpenEntryId(row.entryId) })}
-        data={board.entries}
-        isMine={isMySquadsEntry(mySquadId)}
+        data={shownEntries}
+        hasMine={board.entries.some(isMySquadsEntry(mySquadId))}
         emptyMessage={displayString('page.contests.boardNoBrackets')}
         rowTestIdPrefix="bracket-leaderboard-row"
         tableTestId="bracket-leaderboard-table"

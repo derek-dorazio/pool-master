@@ -207,14 +207,19 @@ describe('Bracket contest leaderboard', () => {
     expect(screen.getByTestId('address')).toHaveTextContent(/^\|REPLACE$/);
   });
 
-  it('opens no dialog for a linked entry My entries hides, or one the board doesn\'t hold', async () => {
+  it('asks the API for the viewer\'s entries with My entries on, shows the rows it answers, and opens no dialog for a linked entry they leave out', async () => {
     primeMocks();
-    getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
+    const board = bracketLeaderboardFixture();
+    // The API's answer to My entries (#3173): the viewer's entry-1 alone; its narrowing has its own tests.
+    getBracketLeaderboardMock.mockImplementation((options: unknown) => Promise.resolve({
+      data: JSON.stringify(options).includes('"mine"') ? { ...board, entries: board.entries.filter((entry) => entry.entryId === 'entry-1') } : board,
+    }));
     renderLeaderboard('?mine=1&entry=entry-2');
 
-    // Once the viewer's league has loaded, My entries narrows the board to theirs.
     expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
+    expect(await screen.findByTestId('bracket-leaderboard-row-entry-1')).toBeInTheDocument();
     expect(screen.queryByTestId('bracket-leaderboard-row-entry-2')).not.toBeInTheDocument();
+    expect(JSON.stringify(getBracketLeaderboardMock.mock.calls)).toContain('"mine":"true"');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(getGamePicksMock).not.toHaveBeenCalled();
   });

@@ -88,8 +88,8 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_participant_standings', 1],
   // The tiebreaker step's read of the bracket names each side's entrant.
   ['SELECT sport_event_participants', 1],
-  // The result's read of its sides' feed ids, and the derivation's event read (#3111).
-  ['SELECT sport_event_provider_mappings', 2],
+  // No read of the event's provider ids of its own: every event read joins them into its own
+  // statement (#3290).
   // The match is read with its sides, Games, side results and their periods (#2046); the writer
   // reads the sides and side results it writes once more, and the outcome its sides again; the
   // tiebreaker step reads the event's Games and Matches once.
@@ -100,33 +100,30 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // The result's own read, the tiebreaker step's read, and the derivation's read of the event's
   // slots with their Matches' statuses.
   ['SELECT sport_event_round_matches', 3],
-  // The result's own round read, the event read counting its Round rows (#2008), and the
-  // derivation's event, tiebreaker and slot reads.
-  ['SELECT sport_event_rounds', 5],
-  // The slot definitions the event plays, read with it (#2010), the slot the game's round is
-  // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
-  ['SELECT sport_event_slots', 5],
-  // The result's event read, and the derivation's (#3117); the result writer's lock on the event
-  // before its first write (#3113), which the tiebreaker step reads its slots under, taking none again.
+  // The result's own round read and the derivation's tiebreaker and slot reads; the event reads
+  // join their Round rows into their own statement (#2008, #3290).
+  ['SELECT sport_event_rounds', 3],
+  // The slot the game's round is played in, read with the games (#2006), and the derivation's
+  // tiebreaker and slot reads; the event reads join their slots (#2010, #3290).
+  ['SELECT sport_event_slots', 3],
+  // The guard's hand-entry state (#3290: one joined statement reading the whole event, which the
+  // result's event read takes from the request's memo), the derivation's (#3117), and the result
+  // writer's lock on the event before its first write (#3113), which the tiebreaker step reads its
+  // slots under, taking none again.
   ['SELECT sport_events', 3],
-  // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
-  // definition, the definition's competition and that competition's phase are read once each
-  // (#2153: the competition is one more nested read). The games' round slot and its definition
-  // are one more read each (#2006). The derivation's reads reach them again.
-  ['SELECT sport_league_competition_slots', 4],
-  ['SELECT sport_league_competitions', 2],
-  ['SELECT sport_league_phases', 2],
+  // The event covers a test slot, as every event an admin scores does (#2074): the event reads join
+  // its slot, the slot's definition, its competition and phase (#2153, #3290). The games' round slot
+  // and its definition are one more read each (#2006), and the derivation's reads reach them again.
+  ['SELECT sport_league_competition_slots', 2],
   // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
   ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-  ['SELECT sport_league_season_competition_slots', 5],
+  ['SELECT sport_league_season_competition_slots', 3],
   // The event's sport (#2042): an event keeps no copy, so its read reaches it through the event's
-  // Season and league, one statement per level without relation joins. Constant, and kept (#2089):
-  // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
-  // source. The derivation's steps read the Season and league again.
-  ['SELECT sport_league_seasons', 3],
-  ['SELECT sport_league_sync_providers', 3], // each league read reads its per-kind sync providers (#3288)
-  ['SELECT sport_leagues', 3],
-  ['SELECT sports', 2],
+  // Season and league, joined into the event's statement (#3290). The derivation's steps read the
+  // Season and league again, with the league's per-kind sync providers (#3288).
+  ['SELECT sport_league_seasons', 1],
+  ['SELECT sport_league_sync_providers', 1],
+  ['SELECT sport_leagues', 1],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE sport_event_round_match_game_side_results', 2],
@@ -159,31 +156,21 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT contests', 2],
   ['SELECT leagues', 2],
   ['SELECT sport_event_participants', 1],
-  ['SELECT sport_event_provider_mappings', 2],
   ['SELECT sport_event_round_match_sides', 1],
   // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
   ['SELECT sport_event_round_matches', 2],
-  ['SELECT sport_event_rounds', 4], // each read of the event counts its Round rows (#2008)
-  // The slot definitions the event plays, read with it (#2010).
-  ['SELECT sport_event_slots', 4],
-  // The event read, the derivation's, and the event's row lock the slot move takes before it reads the slot (#3080).
+  ['SELECT sport_event_rounds', 2], // the slot route's and the derivation's; the event reads join their Round rows (#2008, #3290)
+  // The slot route's and the derivation's; the event reads join the slots the event plays (#2010, #3290).
+  ['SELECT sport_event_slots', 2],
+  // The event read, the derivation's, and the event's row lock the slot move takes before it reads
+  // the slot (#3080). Each event read joins its provider ids, slots, slot definitions and their
+  // places in play, Season, league, its sync providers and sport into its own statement (#3290).
   ['SELECT sport_events', 3],
-  // The event's round is played in its slot (#2006), so its event reads take the slot's definition
-  // and its place in play.
-  ['SELECT sport_league_competition_slots', 3],
-  ['SELECT sport_league_competitions', 2],
-  ['SELECT sport_league_phases', 2],
-  ['SELECT sport_league_season_competition_slots', 4], // the event reads' (#2006); the event plays no FINAL, so none is looked for (#3111)
+  ['SELECT sport_league_competition_slots', 1], // the slot route's read of the slot's definition (#2006)
+  ['SELECT sport_league_season_competition_slots', 2], // the event reads' (#2006); the event plays no FINAL, so none is looked for (#3111)
   // The slot's competition, read once by the competition step and once by its phase's read of its competitions (#3111).
   ['SELECT sport_league_season_competitions', 2],
   ['SELECT sport_league_season_phases', 2],
-  // The event's sport through its Season and league, once for the slot's event and once for the
-  // event following it (#2042): one statement per level, constant, and kept for the reason the game
-  // result's pin gives (#2089).
-  ['SELECT sport_league_seasons', 2],
-  ['SELECT sport_league_sync_providers', 2], // each league read reads its per-kind sync providers (#3288)
-  ['SELECT sport_leagues', 2],
-  ['SELECT sports', 2],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
   ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE provider_sync_findings', 1],
@@ -282,17 +269,17 @@ describe('Joining a league by invitation (#1355)', () => {
     const { squadId } = await getPrisma().squadMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId: joiner.user.id } } });
     expect([pointReads(statements, 'users', joiner.user.id), pointReads(statements, 'squads', squadId)]).toEqual([1, 0]);
     expect(requestCounts(statements)).toEqual([
-      // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
+      // The joined notice and the joiner's welcome are two jobs queued in one insert, in the join's own
+      // transaction; what each reads (recipients, the team's name, open contests) is read when it runs (#3446, #3646).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squads', 1],
-      ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
       ['SELECT league_memberships', 1],
       ['SELECT leagues', 3], // two of them the league's row lock: taken before the membership read (#2948), and again by the membership writer (#3503)
-      ['SELECT squad_memberships', 2],
-      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
+      ['SELECT squad_memberships', 1],
+      ['SELECT squads', 1], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
       ['SELECT users', 2], // one of them the unit of work's hold on the joiner's account (#3580)
       ['UPDATE league_invitations', 1],
     ]);
@@ -461,10 +448,9 @@ describe('Opening a contest (#1355)', () => {
       // The field once for the opening checks and once for the reply's tiers; the opened email counts
       // the tiers from their rows alone, so it reads no field (#3437).
       ['SELECT sport_event_participants', 2],
-      ['SELECT sport_event_provider_mappings', 1],
-      // The event read counts its Round rows (#2008). A contest read no longer reads its covered
-      // slots' rounds: their definitions' places put an event's slots in play order (#2287).
-      ['SELECT sport_event_rounds', 1],
+      // The event read joins its provider ids and counts its Round rows in its own statement
+      // (#2008, #3290). A contest read no longer reads its covered slots' rounds: their
+      // definitions' places put an event's slots in play order (#2287).
       ['SELECT sport_event_slot_participant_valuations', 2], // one more: the rules check's grouped count of each tier's size (#2107)
       ['SELECT sport_event_slot_tiers', 2], // the rules check and the reply share one read of the tiers (#2107)
       // The slot definitions the event plays, read with it (#2010), and one read of both events'
@@ -472,26 +458,26 @@ describe('Opening a contest (#1355)', () => {
       // request's later steps (#2044); a fixed number however many events the contest covers. The
       // contest's events come from its covered Season slots' event slots (#2014), two reads more,
       // and the events read with them, two fewer.
-      ['SELECT sport_event_slots', 4],
+      ['SELECT sport_event_slots', 3],
       ['SELECT sport_events', 2], // one more: the tier slots' read takes their event's status, which keeps a released event's built set (#2248)
       // The covered slots' definitions and their competitions, read with each contest read
       // (#2014 part B), two reads more each.
-      ['SELECT sport_league_competition_slots', 4],
-      ['SELECT sport_league_competitions', 3],
+      ['SELECT sport_league_competition_slots', 3],
+      ['SELECT sport_league_competitions', 2],
       // Each contest read's covered slots' phases, their place in play (#2287), in place of their rounds.
-      ['SELECT sport_league_phases', 3],
+      ['SELECT sport_league_phases', 2],
       // Each event's Season seats, which give a seated field its seeds (10h.2c.5), remembered per
       // event for the request: one read, for the event whose tiers the reply reads, however often
       // its field is read.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 4], // with the covered slots, and the tier slots'
+      ['SELECT sport_league_season_competition_slots', 3], // with the covered slots, and the tier slots'
       // A contest's and its events' sport through each one's Season and league (#2042, #2004):
       // one statement per level for each read that carries a sport, never one per event.
       // Constant, and kept for the reason the game result's pin gives (#2089).
-      ['SELECT sport_league_seasons', 3],
-      ['SELECT sport_league_sync_providers', 2], // each league read reads its per-kind sync providers (#3288)
-      ['SELECT sport_leagues', 4],
-      ['SELECT sports', 3],
+      ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
+      ['SELECT sport_leagues', 3],
+      ['SELECT sports', 2],
       ['SELECT squads', 1], // the league's teams yet to enter the now open contest (#3437)
       ['SELECT users', 2], // one of them the unit of work's hold on the commissioner's account (#3580)
       ['UPDATE contests', 1],
@@ -870,31 +856,30 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The contests' league, read with them: an inactive league's contests take no changes (#2692);
   // and the consequence's leagues, two bounded counts (#3300).
   ['SELECT leagues', 3],
-  // Each read of an event takes its provider ids, Round rows, slots and Season: the event, and
-  // the contests' other events, to tell which contests the cancellation leaves a week to play.
-  ['SELECT sport_event_provider_mappings', 3],
-  // Those event reads' Round rows, and the event's slots read once with their rounds' Matches'
-  // statuses in one read (#2013, #2371), which the slot route checks the slot against. The
-  // contests' covered slots are put in play order by their definitions' places, read with the
-  // phases below, not by their rounds (#2287).
-  ['SELECT sport_event_rounds', 5],
-  // The slot definitions the events play, read with them (#2010), and the slots its contests cover (#2014).
-  ['SELECT sport_event_slots', 6],
+  // Each read of an event (the event, and the contests' other events, to tell which contests the
+  // cancellation leaves a week to play) joins its provider ids, Round rows, slots, their
+  // definitions and places in play, Season, league and sport into its own statement (#3290). The
+  // event's slots are read once more with their rounds' Matches' statuses (#2013, #2371), which
+  // the slot route checks the slot against. The contests' covered slots are put in play order by
+  // their definitions' places, read with the phases below, not by their rounds (#2287).
+  ['SELECT sport_event_rounds', 2],
+  // The slot route's, and the slots its contests cover (#2014).
+  ['SELECT sport_event_slots', 3],
   // The event reads, and the event's row lock the slot move takes before it reads the slot (#3080).
   ['SELECT sport_events', 4],
-  // Each event's slot takes its definition and its place in play (#2006), and the contests' covered
-  // slots take theirs, read together for every contest (#2014 part B).
-  ['SELECT sport_league_competition_slots', 5],
-  ['SELECT sport_league_competitions', 4],
-  ['SELECT sport_league_phases', 4], // one more: the contests' covered slots' phases, their place in play (#2287)
-  ['SELECT sport_league_season_competition_slots', 6], // the event reads' and the contests' Season slots
+  // The slot route's slot definition (#2006), and the contests' covered slots', read together for
+  // every contest (#2014 part B).
+  ['SELECT sport_league_competition_slots', 2],
+  ['SELECT sport_league_competitions', 1],
+  ['SELECT sport_league_phases', 1], // one more: the contests' covered slots' phases, their place in play (#2287)
+  ['SELECT sport_league_season_competition_slots', 3], // the event reads' and the contests' Season slots
   // The cancelled slot's competition and its phase, read in the request (#3111); neither moves here.
   ['SELECT sport_league_season_competitions', 1],
   ['SELECT sport_league_season_phases', 1],
-  ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
-  ['SELECT sport_league_sync_providers', 3], // each league read reads its per-kind sync providers (#3288)
-  ['SELECT sport_leagues', 4],
-  ['SELECT sports', 4],
+  // The contests' sport through their Season and league (#2042, #2004).
+  ['SELECT sport_league_seasons', 1],
+  ['SELECT sport_leagues', 1],
+  ['SELECT sports', 1],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
   ['SELECT users', 1], // the unit of work's hold on its actor's account, its first lock (#3580)
   ['UPDATE provider_sync_findings', 1],

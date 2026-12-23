@@ -192,6 +192,7 @@ import { settleContestJobHandler } from '../modules/contests/settle-slot-job-req
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
+import { joinWelcomeJobHandler } from '../modules/leagues/join-welcome-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from '../modules/notifications/entry-reminders-job-handler';
@@ -701,7 +702,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     email,
     domainEvents,
     appBaseUrl,
-    logger: app.log,
   });
   const contestExpansionService = new ContestExpansionService({
     contests: adapters.contests,
@@ -921,7 +921,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     documents: adapters.providerDocuments,
     failedJobs: adapters.backgroundJobs,
     findings: syncFindings,
-    logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = buildEventSyncJobs(adapters, {
@@ -970,6 +969,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerRemap = new ProviderRemapService({
     identity: providerIdentityMappings,
     providerLeagues: sportEventServices.sportLeagues,
+    scopeLocks: adapters.scopeLocks,
     now: now,
     remap: adapters.providerRemap,
     sportLeagues: adapters.sportLeagues,
@@ -1009,13 +1009,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
     SYNC_LEAGUE_ROSTER: { fetch: (payload, context) => leagueRosterSync.fetch(payload, context) },
     SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
-    CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
+    CHECK_PROVIDER_FINDINGS: { parts: (payload) => providerFindingsCheck.parts(payload) },
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
-    REMAP_PROVIDER: (payload) => providerRemap.run(payload),
+    REMAP_PROVIDER: { parts: (payload) => providerRemap.parts(payload) },
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
@@ -1023,6 +1023,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
+    LEAGUE_JOIN_SUCCESS_EMAIL: joinWelcomeJobHandler(invitationService),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, now),
     LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, now),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, now),

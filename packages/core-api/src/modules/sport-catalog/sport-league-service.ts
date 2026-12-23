@@ -312,8 +312,9 @@ export class SportLeagueService {
     if (sportLeague.currentSeasonId === null) {
       throw new SportCatalogError(`${sportLeague.name} has no current Season.`, 'SPORT_LEAGUE_HAS_NO_SEASON', 422);
     }
-    if (input.endsAt !== null && input.endsAt.getTime() <= input.startsAt.getTime()) {
-      throw new SportCatalogError('A test slot must end after it starts.', 'TEST_SLOT_ENDS_BEFORE_START', 422);
+    // A slot of one game ends when it starts, as the model allows a synced one to (#3290).
+    if (input.endsAt !== null && input.endsAt.getTime() < input.startsAt.getTime()) {
+      throw new SportCatalogError('A test slot must not end before it starts.', 'TEST_SLOT_ENDS_BEFORE_START', 422);
     }
     const created = await this.deps.seasons.createTestSlot({ ...input, sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId });
     if (created.outcome === 'LABEL_TAKEN') {

@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import {
+  EventGrouping,
   GameSideStatus,
   HomeAway,
   MatchEnding,
@@ -20,6 +21,7 @@ import {
   Sport,
   scoresDueSince,
   StartPrecision,
+  vendorPlace,
   type EnterableFactsWrite,
 } from '@poolmaster/shared/domain';
 import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
@@ -492,6 +494,25 @@ describeRepositoryContract<SportEventsWorld>(
           { id: eventSlot.id, event, startsAt: at(7), status: SeasonSlotStatus.IN_PROGRESS },
           { id: free, event: null, startsAt: at(14), status: SeasonSlotStatus.SCHEDULED },
         ].sort((left, right) => byText(left.id, right.id)));
+      });
+    });
+
+    describe('SportLeagueSeasonRepository.findTestSyncSlots', () => {
+      it('answers the Season\'s test slots by id, each placed by its own id alone and an event of its own, for a provider naming our keys, and none for a provider naming its own (#3290)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        await w.slot(league, at(14));
+        const first = await w.slot(league, at(21), { testSlot: true });
+        const second = await w.slot(league, at(28), { testSlot: true });
+        const ours = await w.providerMapping(league, { namesOurKeys: true });
+        const theirs = await w.providerMapping(league, { namesOurKeys: false });
+
+        const slots = await w.seasonSlots.findTestSyncSlots(league.seasonId, ours);
+
+        expect(slots.map((slot) => ({ id: slot.seasonSlotId, place: slot.providerPlace, grouping: slot.eventGrouping, window: slot.window, week: slot.calendarWeek, linked: slot.linkedCode, event: slot.sportEventId }))).toEqual([first, second].sort((left, right) => byText(left, right)).map((id) => (
+          { id, place: vendorPlace(id), grouping: EventGrouping.EVENT_PER_SLOT, window: null, week: null, linked: null, event: null }
+        )));
+        expect(await w.seasonSlots.findTestSyncSlots(league.seasonId, theirs)).toEqual([]);
       });
     });
 

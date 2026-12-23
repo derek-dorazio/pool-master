@@ -26,7 +26,7 @@ const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 const UNENDED_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] as const;
 
 export interface GameStatusEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<MatchResultService, 'enterGameStatus'>;
   /** The bracket as it stands before the entry: what the game's status was. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -57,7 +57,7 @@ export class GameStatusEntry {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
       throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
     }
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A status entered on a synced game needs a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.GAME_STATUS], admin, 'A status entered on a synced game needs a note saying why.');
     if (source.kind === 'TEST_DATA') {
       const match = await this.requireMatch(sportEventId, gameId);
       // A test game already in the status reaches nothing again.

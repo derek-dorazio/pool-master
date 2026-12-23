@@ -1,0 +1,178 @@
+{
+  "provenance": "UEFA Champions League, 2026: the whole season of soccer-2026-uefa-champions-league-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-23\",\"gatheredBy\":\"load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed. Box scores (#2031): the final's goals, assists and shots on target (UEFA's attempts on target) are UEFA's own match statistics, cross-checked against ESPN's box score, which agrees on every line but one, where UEFA's record is kept: ESPN gives Leandro Trossard an assist for Kai Havertz's goal and UEFA none. Shoot-out kicks count for nothing, and a player with none of the three has no line. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE Champions League teams and players endpoints on 2026-12-04 and matched by name (Inter Milan is Internazionale there, Qarabağ, Bodø/Glimt and Monaco are matched by their BALLDONTLIE names); nationalities from UEFA's line-ups. Series Games (#2031): each semifinal's second leg, its kickoff, home side and score, from ESPN's scoreboard, which agrees with UEFA's record of both legs; each tie's result is the aggregate. The semifinal box scores, both legs, are UEFA's own match statistics on the same terms as the final's: ESPN agrees on every line but two, where UEFA's record is kept (Joshua Kimmich's shots on target in the first leg in Paris, UEFA 0 and ESPN 1, and Julián Alvarez's in the first leg in Madrid, UEFA 3 and ESPN 2; Leandro Trossard's assist in the second leg in London is UEFA's). Each player's goals add up to every leg's score. Their roster players' BALLDONTLIE ids were read from the same endpoint for Bayern Munich and Atlético Madrid on 2026-12-04, each matched by name within the player's club. Each match's games added on 2026-12-23 by fetch-missing-games.mjs (#3290) from the sources below marked \\\"games\\\", checked against each match's result already in the file.\",\"sources\":[{\"name\":\"2025-26 UEFA Champions League knockout phase (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_UEFA_Champions_League_knockout_phase\"},{\"name\":\"2025-26 UEFA Champions League league phase (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_UEFA_Champions_League_league_phase\"},{\"name\":\"ESPN Champions League scoreboard, 20260217\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard?dates=20260217\"},{\"name\":\"ESPN Champions League scoreboard, 20260530\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard?dates=20260530\"},{\"name\":\"UEFA, Paris Saint-Germain v Arsenal final player statistics\",\"url\":\"https://matchstats.uefa.com/v2/player-statistics/2047742\"},{\"name\":\"UEFA, the five matches' line-ups (matchday squads, positions and nationalities; one per match id, as for the final)\",\"url\":\"https://match.uefa.com/v5/matches/2047742/lineups\"},{\"name\":\"ESPN, Paris Saint-Germain v Arsenal final box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862897\"},{\"name\":\"BALLDONTLIE Champions League teams and players\",\"url\":\"https://api.balldontlie.io/ucl/v1/players\"},{\"name\":\"UEFA, Paris Saint-Germain v Bayern Munich semifinal first leg player statistics\",\"url\":\"https://matchstats.uefa.com/v2/player-statistics/2048072\"},{\"name\":\"UEFA, Atlético Madrid v Arsenal semifinal first leg player statistics\",\"url\":\"https://matchstats.uefa.com/v2/player-statistics/2048071\"},{\"name\":\"UEFA, Arsenal v Atlético Madrid semifinal second leg player statistics\",\"url\":\"https://matchstats.uefa.com/v2/player-statistics/2048074\"},{\"name\":\"UEFA, Bayern Munich v Paris Saint-Germain semifinal second leg player statistics\",\"url\":\"https://matchstats.uefa.com/v2/player-statistics/2048073\"},{\"name\":\"UEFA, 2025-26 Champions League player rankings by goals, assists and attempts on target (league phase to final, paged by offset)\",\"url\":\"https://compstats.uefa.com/v1/player-ranking?competitionId=1&limit=300&offset=0&optionalFields=PLAYER%2CTEAM&order=DESC&phase=TOURNAMENT&seasonYear=2026&stats=goals%2Cassists%2Cattempts_on_target\"},{\"name\":\"ESPN, Paris Saint-Germain v Bayern Munich semifinal first leg box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862893\"},{\"name\":\"ESPN, Atlético Madrid v Arsenal semifinal first leg box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862894\"},{\"name\":\"ESPN, Arsenal v Atlético Madrid semifinal second leg box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862896\"},{\"name\":\"ESPN, Bayern Munich v Paris Saint-Germain semifinal second leg box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862895\"},{\"name\":\"games (Wikipedia revision 1382293433)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_UEFA_Champions_League_knockout_phase\"}]}",
+  "sportLeagueUrlSegment": "ucl",
+  "providerLeague": {
+    "code": "test-ucl",
+    "name": "UEFA Champions League test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-roster.json"
+    },
+    {
+      "file": "03-field.json"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2026-02-17T19:45:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2026-02-17T22:00:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2026-02-17T22:15:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2026-02-18T19:45:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2026-02-18T22:00:00.000Z"
+    },
+    {
+      "file": "09-field.json",
+      "dueAt": "2026-02-24T19:45:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2026-02-24T19:45:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2026-02-24T22:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2026-02-24T22:00:00.000Z"
+    },
+    {
+      "file": "13-field.json",
+      "dueAt": "2026-02-25T19:45:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2026-02-25T19:45:00.000Z"
+    },
+    {
+      "file": "15-field.json",
+      "dueAt": "2026-02-25T22:00:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2026-02-25T22:00:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2026-03-10T19:45:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2026-03-10T22:00:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2026-03-11T19:45:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2026-03-11T22:00:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2026-03-17T19:45:00.000Z"
+    },
+    {
+      "file": "22-field.json",
+      "dueAt": "2026-03-17T22:00:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2026-03-17T22:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2026-03-18T19:45:00.000Z"
+    },
+    {
+      "file": "25-field.json",
+      "dueAt": "2026-03-18T22:00:00.000Z"
+    },
+    {
+      "file": "26-scores.json",
+      "dueAt": "2026-03-18T22:00:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2026-04-07T21:00:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2026-04-08T21:00:00.000Z"
+    },
+    {
+      "file": "29-scores.json",
+      "dueAt": "2026-04-14T21:00:00.000Z"
+    },
+    {
+      "file": "30-field.json",
+      "dueAt": "2026-04-15T21:00:00.000Z"
+    },
+    {
+      "file": "31-scores.json",
+      "dueAt": "2026-04-15T21:00:00.000Z"
+    },
+    {
+      "file": "32-scores.json",
+      "dueAt": "2026-04-28T21:00:00.000Z"
+    },
+    {
+      "file": "33-box-scores.json",
+      "dueAt": "2026-04-28T21:00:00.000Z"
+    },
+    {
+      "file": "34-scores.json",
+      "dueAt": "2026-04-29T21:00:00.000Z"
+    },
+    {
+      "file": "35-box-scores.json",
+      "dueAt": "2026-04-29T21:00:00.000Z"
+    },
+    {
+      "file": "36-scores.json",
+      "dueAt": "2026-05-05T21:00:00.000Z"
+    },
+    {
+      "file": "37-box-scores.json",
+      "dueAt": "2026-05-05T21:00:00.000Z"
+    },
+    {
+      "file": "38-field.json",
+      "dueAt": "2026-05-06T21:00:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2026-05-06T21:00:00.000Z"
+    },
+    {
+      "file": "40-box-scores.json",
+      "dueAt": "2026-05-06T21:00:00.000Z"
+    },
+    {
+      "file": "41-scores.json",
+      "dueAt": "2026-05-30T18:00:00.000Z"
+    },
+    {
+      "file": "42-box-scores.json",
+      "dueAt": "2026-05-30T18:00:00.000Z"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminEntryReach, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminEntryReach, AdminOverrideFact, ProviderSyncKind, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
@@ -34,7 +34,7 @@ function fedRound(): FieldSideResult {
 }
 
 /** The entry over an event that is a test event or not, with Ana's round 1 stored or none yet. */
-function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, keepsRounds = true }: { isTest?: boolean; stored?: boolean; consequence?: SettledResultEntryConsequence; keepsRounds?: boolean } = {}) {
+function entry({ isTest = false, fed = !isTest, stored = true, consequence = NOTHING_SETTLED, keepsRounds = true }: { isTest?: boolean; fed?: boolean; stored?: boolean; consequence?: SettledResultEntryConsequence; keepsRounds?: boolean } = {}) {
   const settled = recordingEntryConsequences(consequence);
   const results: FieldSideResult[] = stored ? [fedRound()] : [];
   const updateRoundScore = jest.fn(async (_eventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, _source: Exclude<FactSource, { kind: 'FEED' }>) => {
@@ -57,7 +57,7 @@ function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, k
     closeManyByAdmin: async () => { throw new Error('A round entry closes no overrides together'); },
   };
   const golfRoundEntry = new GolfRoundEntry({
-    sportEvents: { isTestEvent: async () => isTest },
+    sportEvents: { findHandEntryState: async () => ({ testEvent: isTest, fedKinds: fed ? [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] : [] }) },
     rounds: {
       updateRoundScore,
       requireGolfScoredEvent: async () => {
@@ -109,6 +109,16 @@ describe('GolfRoundEntry', () => {
 
     expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69 }, expect.objectContaining({ kind: 'TEST_DATA' }));
     expect(opened).toEqual([]);
+  });
+
+  it('opens an override for a round entered on a test event whose scores are loaded as documents, as on any fed event, and refuses it without a note (#3290)', async () => {
+    const { golfRoundEntry, updateRoundScore, opened } = entry({ isTest: true, fed: true });
+
+    await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE });
+
+    expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, expect.objectContaining({ kind: 'ADMIN', note: NOTE }));
+    expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: 'side-result-1' }, kind: AdminOverrideKind.CORRECTION, note: NOTE })]);
   });
 
   it('asks the settled-slot step about the round\'s own Season slot before it writes, and answers what the entry did (#3284)', async () => {
