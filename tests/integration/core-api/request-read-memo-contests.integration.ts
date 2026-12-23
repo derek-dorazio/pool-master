@@ -5,12 +5,10 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
-  SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestRepository,
-  PrismaMembershipTransaction,
   PrismaSportEventRepository,
   PrismaSportLeagueRepository,
   PrismaSquadMembershipRepository,
@@ -22,7 +20,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache, asWriteRoute } from '../helpers';
+  teardownIntegrationTests, asWriteRoute } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -172,24 +170,5 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     });
 
     expect(after).toEqual({ contest: null, configuration: null });
-  });
-
-  it('forgets a team membership read during a membership transaction once the transaction commits', async () => {
-    const { user, league, squad } = await seed();
-    const { squadMemberships } = repos();
-    const { seat: membership } = await asWriteRoute(() => squadMemberships.create({
-      squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
-    }));
-
-    const after = await runWithReadMemo(async () => {
-      await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (txRepos) => {
-        await txRepos.squadMemberships.inactivate(membership);
-        // Outside the transaction, so it sees the row as it was before the write.
-        await squadMemberships.findByLeagueAndUser(league.id, user.id);
-      });
-      return squadMemberships.findByLeagueAndUser(league.id, user.id);
-    });
-
-    expect(after?.status).toBe(SquadMembershipStatus.INACTIVE);
   });
 });

@@ -1,6 +1,5 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import type { MembershipRepositories } from '@poolmaster/shared/db';
 import {
   ContestStatus,
   LeagueMembershipStatus,
@@ -14,13 +13,10 @@ import {
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaSquadMembershipRepository,
-  PrismaMembershipTransaction,
   PrismaSquadOwnerInvitationRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
-  PrismaLeagueJoinTransaction,
   PrismaChampionshipProfileRepository,
-  PrismaLeagueCupSettingsTransaction,
   PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
@@ -70,11 +66,10 @@ function leagueService() {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-    joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+    squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
     championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
-      cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
     contests: integrationAdapters().contests,
   });
 }
@@ -88,7 +83,6 @@ function ownerInvitationService() {
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     domainEvents: testDomainEvents(),
-    membershipTransaction: new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',
   });
@@ -217,81 +211,6 @@ describe('Team-owner invitations', () => {
     }));
     await expect(ownerInvitationService().getInvitationPreview('no-such-code'))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
-  });
-});
-
-describe('PrismaMembershipTransaction', () => {
-  /** A member who owns a team alone, with one pending co-owner invitation on it. */
-  async function memberWithTeamAndInvitation() {
-    const prisma = getPrisma();
-    const { league, commissioner } = await createLeague('Membership Tx');
-    const member = (await createTestUser({ displayName: `Member ${randomUUID().slice(0, 8)}` })).user;
-    const membership = await prisma.leagueMembership.create({
-      data: { leagueId: league.id, userId: member.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE },
-    });
-    const squad = await prisma.squad.create({
-      data: { leagueId: league.id, name: `Tx Team ${randomUUID().slice(0, 8)}`, createdBy: member.id },
-    });
-    const squadMembership = await prisma.squadMembership.create({
-      data: { leagueId: league.id, squadId: squad.id, userId: member.id, status: SquadMembershipStatus.ACTIVE },
-    });
-    const invitation = await prisma.squadOwnerInvitation.create({
-      data: {
-        leagueId: league.id,
-        squadId: squad.id,
-        email: `owner-${randomUUID().slice(0, 8)}@integration.test`,
-        inviteCode: `LSQ-${randomUUID()}`,
-        invitedBy: commissioner.id,
-      },
-    });
-    return { membership, squad, squadMembership, invitation };
-  }
-
-  /** Ends the membership, the team ownership, the team and its invitation, all through `repos`. */
-  async function endEverything(repos: MembershipRepositories, seeded: Awaited<ReturnType<typeof memberWithTeamAndInvitation>>) {
-    await repos.leagueMemberships.inactivate(seeded.membership);
-    await repos.squadMemberships.inactivate(seeded.squadMembership);
-    await repos.squads.inactivateIfOwnerless(seeded.squad.id);
-    await repos.squadOwnerInvitations.revokePending(seeded.invitation.id);
-  }
-
-  async function stored(seeded: Awaited<ReturnType<typeof memberWithTeamAndInvitation>>) {
-    const prisma = getPrisma();
-    return {
-      membership: (await prisma.leagueMembership.findUniqueOrThrow({ where: { id: seeded.membership.id } })).status,
-      squadMembership: (await prisma.squadMembership.findUniqueOrThrow({ where: { id: seeded.squadMembership.id } })).status,
-      squadStatus: (await prisma.squad.findUniqueOrThrow({ where: { id: seeded.squad.id } })).status,
-      invitation: (await prisma.squadOwnerInvitation.findUniqueOrThrow({ where: { id: seeded.invitation.id } })).status,
-    };
-  }
-
-  it('commits writes to all four membership tables when the work resolves', async () => {
-    const seeded = await memberWithTeamAndInvitation();
-
-    await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run((repos) => endEverything(repos, seeded));
-
-    expect(await stored(seeded)).toEqual({
-      membership: LeagueMembershipStatus.INACTIVE,
-      squadMembership: SquadMembershipStatus.INACTIVE,
-      squadStatus: SquadStatus.INACTIVE,
-      invitation: SquadOwnerInvitationStatus.REVOKED,
-    });
-  });
-
-  it('rolls back every write in all four tables when the work throws after making them', async () => {
-    const seeded = await memberWithTeamAndInvitation();
-
-    await expect(new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (repos) => {
-      await endEverything(repos, seeded);
-      throw new Error('fails after the last write');
-    })).rejects.toThrow('fails after the last write');
-
-    expect(await stored(seeded)).toEqual({
-      membership: LeagueMembershipStatus.ACTIVE,
-      squadMembership: SquadMembershipStatus.ACTIVE,
-      squadStatus: SquadStatus.ACTIVE,
-      invitation: SquadOwnerInvitationStatus.PENDING,
-    });
   });
 });
 

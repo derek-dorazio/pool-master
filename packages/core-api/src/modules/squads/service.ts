@@ -3,11 +3,12 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryStandingRepository,
   LeagueMembershipRepository,
-  MembershipTransaction,
+  SquadOwnerInvitationRepository,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
+import type { Squad } from '@poolmaster/shared/domain';
 import {
   isActiveSquad,
   LeagueMembershipStatus,
@@ -55,7 +56,7 @@ export interface SquadServiceDeps {
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
   standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
-  membershipTransaction: MembershipTransaction;
+  squadOwnerInvitations: SquadOwnerInvitationRepository;
   logger?: FastifyBaseLogger;
 }
 
@@ -66,7 +67,7 @@ export class SquadService {
   private readonly leagueMembershipRepo: LeagueMembershipRepository;
   private readonly users: UserRepository;
   private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
-  private readonly membershipTransaction: MembershipTransaction;
+  private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
 
@@ -77,7 +78,7 @@ export class SquadService {
     this.leagueMembershipRepo = deps.leagueMemberships;
     this.users = deps.users;
     this.standings = deps.standings;
-    this.membershipTransaction = deps.membershipTransaction;
+    this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
 
@@ -121,10 +122,10 @@ export class SquadService {
     // key when taken (below, #3151); the default name must not be able to block them, so a taken
     // default name moves to the next one (#3158).
     const requestedName = input.name?.trim();
-    // One transaction (#2628): a failed owner write, such as a double submit's second insert,
-    // leaves no team behind with no owner holding its name.
-    const squad = await this.membershipTransaction.run(async (repos) => {
-      const createNamed = (name: string) => repos.squads.create({
+    // One unit of work (#2628), the request's: a failed owner write, such as a double submit's
+    // second insert, leaves no team behind with no owner holding its name.
+    const createSeated = async (): Promise<Squad> => {
+      const createNamed = (name: string) => this.squadRepo.create({
         leagueId,
         createdBy: userId,
         name,
@@ -138,11 +139,12 @@ export class SquadService {
         now: this.now(),
         existingSeat: null,
         ifTeamInactive: 'ACTIVATE',
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
+        squadRepo: this.squadRepo,
+        squadMembershipRepo: this.squadMembershipRepo,
       });
       return created;
-    }).catch((error: unknown) => {
+    };
+    const squad = await createSeated().catch((error: unknown) => {
       // The name is taken, by an earlier team or one sent at the same moment, or the member's one
       // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
@@ -218,43 +220,41 @@ export class SquadService {
       return this.getSquadDetails(leagueId, squadId);
     }
 
-    // One transaction, so the team, every owner's memberships and its invitations end together.
-    // Sequential: an interactive transaction runs one statement at a time.
-    await this.membershipTransaction.run(async (repos) => {
-      // The owners are read behind the league's row lock, which every co-owner invitation takes
-      // too: an owner seated just before is ended with the rest, and one invited just after waits
-      // and finds the team inactive (#3024).
-      await repos.leagueMemberships.lockLeague(leagueId);
-      const activeMemberships = await repos.squadMemberships.findBySquad(squadId);
-      // Ending the team ends every owner's league membership, so it must not take the league's
-      // last active commissioner with it (#218).
-      await requireCommissionerLeft({
+    // The team, every owner's memberships and its invitations end together, in the request's one
+    // unit of work. Sequential: a transaction runs one statement at a time.
+    // The owners are read behind the league's row lock, which every co-owner invitation takes
+    // too: an owner seated just before is ended with the rest, and one invited just after waits
+    // and finds the team inactive (#3024).
+    await this.leagueMembershipRepo.lockLeague(leagueId);
+    const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
+    // Ending the team ends every owner's league membership, so it must not take the league's
+    // last active commissioner with it (#218).
+    await requireCommissionerLeft({
+      leagueId,
+      leavingUserIds: activeMemberships.map((owner) => owner.userId),
+      leagueMemberships: this.leagueMembershipRepo,
+      logger: this.logger,
+    });
+    for (const membership of activeMemberships) {
+      await inactivateLeagueMemberUnit({
         leagueId,
-        leavingUserIds: activeMemberships.map((owner) => owner.userId),
-        leagueMemberships: repos.leagueMemberships,
+        userId: membership.userId,
+        membershipRepo: this.leagueMembershipRepo,
+        squadRepo: this.squadRepo,
+        squadMembershipRepo: this.squadMembershipRepo,
+        whenLastOwnerLeaves: 'INACTIVATE_TEAM',
         logger: this.logger,
       });
-      for (const membership of activeMemberships) {
-        await inactivateLeagueMemberUnit({
-          leagueId,
-          userId: membership.userId,
-          membershipRepo: repos.leagueMemberships,
-          squadRepo: repos.squads,
-          squadMembershipRepo: repos.squadMemberships,
-          whenLastOwnerLeaves: 'INACTIVATE_TEAM',
-          logger: this.logger,
-        });
-      }
+    }
 
-      // Also a team with no owner left to end: one handed on and not yet accepted.
-      await repos.squads.inactivateIfOwnerless(squadId);
+    // Also a team with no owner left to end: one handed on and not yet accepted.
+    await this.squadRepo.inactivateIfOwnerless(squadId);
 
-      await revokePendingOwnerInvitations({
-        leagueId,
-        squadId,
-        ownerInvitationRepo: repos.squadOwnerInvitations,
-        logger: this.logger,
-      });
+    await revokePendingOwnerInvitations({
+      leagueId,
+      squadId,
+      ownerInvitationRepo: this.ownerInvitationRepo,
+      logger: this.logger,
     });
 
     const squadDto = await this.getSquadDetails(leagueId, squadId);
@@ -314,22 +314,20 @@ export class SquadService {
      * That unit no longer touches the user's account, so the invitee can still sign in and
      * accept a re-invitation — which restores their original squad, contest history intact.
      */
-    await this.membershipTransaction.run(async (repos) => {
-      await requireCommissionerLeft({
-        leagueId,
-        leavingUserIds: [targetUserId],
-        leagueMemberships: repos.leagueMemberships,
-        logger: this.logger,
-      });
-      return inactivateLeagueMemberUnit({
-        leagueId,
-        userId: targetUserId,
-        membershipRepo: repos.leagueMemberships,
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
-        whenLastOwnerLeaves: 'INACTIVATE_TEAM',
-        logger: this.logger,
-      });
+    await requireCommissionerLeft({
+      leagueId,
+      leavingUserIds: [targetUserId],
+      leagueMemberships: this.leagueMembershipRepo,
+      logger: this.logger,
+    });
+    await inactivateLeagueMemberUnit({
+      leagueId,
+      userId: targetUserId,
+      membershipRepo: this.leagueMembershipRepo,
+      squadRepo: this.squadRepo,
+      squadMembershipRepo: this.squadMembershipRepo,
+      whenLastOwnerLeaves: 'INACTIVATE_TEAM',
+      logger: this.logger,
     });
 
     const updated = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);

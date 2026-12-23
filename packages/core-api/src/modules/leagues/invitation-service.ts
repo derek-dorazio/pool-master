@@ -6,12 +6,11 @@ import type { Clock } from '../../core/clock';
 import type {
   ContestRepository,
   EmailMessageState,
-  InvitationEmailTransaction,
   LeagueInvitationRepository,
-  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
   SquadMembershipRepository,
+  SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
@@ -133,21 +132,16 @@ export interface InvitationServiceDeps {
   invitations: LeagueInvitationRepository;
   memberships: LeagueMembershipRepository;
   leagues: LeagueRepository;
-  /** Writes a joiner's membership, team and the invitation's use together (#2405). */
-  joins: LeagueJoinTransaction;
+  /** A joiner's team and seat, written with their membership and the invitation's use (#2405). */
+  squads: SquadRepository;
   users: UserRepository;
   /** The league's open contests, listed in the welcome email. */
   contests: Pick<ContestRepository, 'findOpenByLeague'>;
-  /** A join's follow-ups (#3446): its commissioners' at-once email, queued in the join's transaction. */
+  /** A join's follow-ups (#3446): its commissioners' at-once email, written with the membership that joins. */
   domainEvents: Pick<DomainEvents, 'collectEach'>;
-  /** The joiner's team, named in the welcome email. */
-  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>;
+  /** The joiner's seat on their team, and that team's name for the welcome email. */
+  squadMemberships: SquadMembershipRepository;
   email: EmailService;
-  /**
-   * Writes new email invitations and their invite emails together (#1357), so the two are never
-   * written apart.
-   */
-  invitationEmails: InvitationEmailTransaction;
   logger?: FastifyBaseLogger;
   appBaseUrl?: string;
 }
@@ -250,8 +244,8 @@ export class InvitationService {
   }
 
   /**
-   * Writes the paste's invitations and queues their invite emails in one batch (#1173), in one
-   * transaction (#1357): when the emails cannot be written, neither are the invitations, so the
+   * Writes the paste's invitations and queues their invite emails in one batch (#1173), in the
+   * request's one unit of work (#1357): when the emails cannot be written, neither are the invitations, so the
    * same paste again invites everyone instead of skipping them as pending. Answers each email's
    * status, in order.
    */
@@ -259,18 +253,8 @@ export class InvitationService {
     invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[],
     invites: readonly LeagueInvitationEmail[],
   ): Promise<{ created: LeagueInvitation[]; emailStates: (EmailMessageState | null)[] }> {
-    const writes = this.deps.invitationEmails;
-    let created: LeagueInvitation[] = [];
-    const states = await this.deps.email.sendMany('LEAGUE_MEMBER_INVITE', invites.map((invite) => this.inviteEmail(invite)), (records) =>
-      writes.run(async ({ invitations: invitationWrites, emails }) => {
-        created = await invitationWrites.createMany(invitations);
-        return emails.recordMany(records);
-      }));
-    // sendMany writes through `record` whenever it has inputs; if it ever returned early instead,
-    // the invitations would be missing with no error, so that fails here.
-    if (created.length !== invitations.length) {
-      throw new Error(`Wrote ${created.length} of ${invitations.length} email invitations: their emails were not recorded`);
-    }
+    const created = await this.deps.invitations.createMany(invitations);
+    const states = await this.deps.email.sendMany('LEAGUE_MEMBER_INVITE', invites.map((invite) => this.inviteEmail(invite)));
     return { created, emailStates: states.map(({ status, skipReason }) => ({ status, skipReason })) };
   }
 
@@ -510,7 +494,7 @@ export class InvitationService {
 
   /**
    * Accepts an invitation by code, creating or reactivating a MEMBER membership. The joiner's
-   * chosen team name and icon, when sent, are written in the same transaction as the join (#3131):
+   * chosen team name and icon, when sent, are written in the same unit of work as the join (#3131):
    * a name another team holds refuses the whole join, so it never half-succeeds.
    */
   async acceptInvitation(
@@ -561,81 +545,78 @@ export class InvitationService {
       throw new InvitationInvalidError('League no longer exists', 'LEAGUE_NOT_FOUND');
     }
     this.requireActiveLeague(league, 'accept');
-    // Read outside the transaction, so the request's read of the joiner is shared (#2405).
     const joiner = await this.deps.users.findById(userId);
-    // One transaction (#2405): the membership, the team and the use land together, and the use is
-    // counted by the database, so a failed team step counts nothing and a link's last use goes to
-    // one taker. The welcome email follows the commit, never a join that rolled back; the
-    // commissioners' joined notice is a job the join writes in its own transaction (#3446).
+    // One unit of work (#2405), the request's: the membership, the team and the use land together,
+    // and the use is counted by the database, so a failed team step counts nothing and a link's
+    // last use goes to one taker. The welcome email is queued in it too, so none is sent for a join
+    // that rolled back; the commissioners' joined notice is a job the membership write queues (#3446).
     const followUps = await this.deps.domainEvents.collectEach([{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId: invitation.leagueId, userId }], (event) => event.userId);
-    const { membership, used } = await this.deps.joins.run(async (repos) => {
-      // The league's row lock first, then the membership read behind it (#2948): of two joins of
-      // one person sent at once (a link twice, or a link and a co-owner invitation, which takes
-      // the same lock), the second waits here and finds them a member, as a join sent again
-      // afterwards does, instead of reactivating a former member twice. Fresh, not the task's
-      // membership cache (#1438): a member who left on another task moments ago may rejoin.
-      await repos.leagueMemberships.lockLeague(invitation.leagueId);
-      const existingMembership = await repos.leagueMemberships.findByLeagueAndUser(
-        invitation.leagueId,
-        userId,
-        { fresh: true },
+    // The league's row lock first, then the membership read behind it (#2948): of two joins of
+    // one person sent at once (a link twice, or a link and a co-owner invitation, which takes
+    // the same lock), the second waits here and finds them a member, as a join sent again
+    // afterwards does, instead of reactivating a former member twice. Fresh, not the task's
+    // membership cache (#1438): a member who left on another task moments ago may rejoin.
+    await this.deps.memberships.lockLeague(invitation.leagueId);
+    const existingMembership = await this.deps.memberships.findByLeagueAndUser(
+      invitation.leagueId,
+      userId,
+      { fresh: true },
+    );
+    if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
+      this.logger?.warn({
+        action: 'leagueInvitation.accept.alreadyMember',
+        data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
+      }, 'Cannot accept invitation for existing active member');
+      throw new InvitationInvalidError(
+        'You are already a member of this league',
+        'LEAGUE_ALREADY_MEMBER',
       );
-      if (existingMembership?.status === LeagueMembershipStatus.ACTIVE) {
-        this.logger?.warn({
-          action: 'leagueInvitation.accept.alreadyMember',
-          data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
-        }, 'Cannot accept invitation for existing active member');
-        throw new InvitationInvalidError(
-          'You are already a member of this league',
-          'LEAGUE_ALREADY_MEMBER',
-        );
-      }
-      // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
-      const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: now } : null;
-      const used = await repos.leagueInvitations.recordUse(invitation, acceptance);
-      if (!used) {
-        // Another request settled it since the read above: a revoke, or the uses it had left
-        // taken (its last use also marks it ACCEPTED, which is still "used up" to this caller) (#2981).
-        const current = await repos.leagueInvitations.findById(invitation.id);
-        const settled = current?.status === InvitationStatus.REVOKED || !current
-          ? InvitationRefusal.REVOKED
-          : InvitationRefusal.EXHAUSTED;
-        this.logger?.warn({
-          action: 'leagueInvitation.accept.settledMeanwhile',
-          data: { userId, invitationId: invitation.id, refusal: settled },
-        }, 'Cannot accept invitation another request settled');
-        throw refusedInvitationError(settled);
-      }
-      const membership = existingMembership
-        ? await repos.leagueMemberships.rejoinAsMember(existingMembership, now) ?? alreadyMemberError()
-        : await repos.leagueMemberships.create({
-            leagueId: invitation.leagueId,
-            userId,
-            role: LeagueRole.MEMBER,
-            joinedAt: now,
-          });
-      const squad = await ensureDefaultSquadForLeagueMember({
-        now: now,
-        leagueId: invitation.leagueId,
-        userId,
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
-        owner: joiner,
-        chosen: { name: chosenName, iconKey: team.iconKey },
-        logger: this.logger,
+    }
+    // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
+    const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: now } : null;
+    const used = await this.deps.invitations.recordUse(invitation, acceptance);
+    if (!used) {
+      // Another request settled it since the read above: a revoke, or the uses it had left
+      // taken (its last use also marks it ACCEPTED, which is still "used up" to this caller) (#2981).
+      const current = await this.deps.invitations.findById(invitation.id);
+      const settled = current?.status === InvitationStatus.REVOKED || !current
+        ? InvitationRefusal.REVOKED
+        : InvitationRefusal.EXHAUSTED;
+      this.logger?.warn({
+        action: 'leagueInvitation.accept.settledMeanwhile',
+        data: { userId, invitationId: invitation.id, refusal: settled },
+      }, 'Cannot accept invitation another request settled');
+      throw refusedInvitationError(settled);
+    }
+    const joinJobs = followUps.jobsFor([userId]);
+    const membership = existingMembership
+      ? await this.deps.memberships.rejoinAsMember(existingMembership, now, joinJobs) ?? alreadyMemberError()
+      : await this.deps.memberships.create({
+          leagueId: invitation.leagueId,
+          userId,
+          role: LeagueRole.MEMBER,
+          joinedAt: now,
+        }, joinJobs);
+    const squad = await ensureDefaultSquadForLeagueMember({
+      now: now,
+      leagueId: invitation.leagueId,
+      userId,
+      squadRepo: this.deps.squads,
+      squadMembershipRepo: this.deps.squadMemberships,
+      owner: joiner,
+      chosen: { name: chosenName, iconKey: team.iconKey },
+      logger: this.logger,
+    });
+    // A team made just now already carries the choice; one reused or reactivated is edited here.
+    const renames = chosenName !== undefined && chosenName !== squad.name;
+    const changesIcon = team.iconKey !== undefined && team.iconKey !== squad.iconKey;
+    if (renames || changesIcon) {
+      // A taken name is refused here and rolls back the join itself (#3131).
+      await editSquadDetails(this.deps.squads, squad.id, {
+        ...(renames ? { name: chosenName } : {}),
+        ...(changesIcon ? { iconKey: team.iconKey } : {}),
       });
-      // A team made just now already carries the choice; one reused or reactivated is edited here.
-      const renames = chosenName !== undefined && chosenName !== squad.name;
-      const changesIcon = team.iconKey !== undefined && team.iconKey !== squad.iconKey;
-      if (renames || changesIcon) {
-        // Refused inside the transaction, so a taken name rolls back the join itself (#3131).
-        await editSquadDetails(repos.squads, squad.id, {
-          ...(renames ? { name: chosenName } : {}),
-          ...(changesIcon ? { iconKey: team.iconKey } : {}),
-        });
-      }
-      return { membership, used };
-    }, ({ membership: joined }) => followUps.jobsFor([joined.userId]));
+    }
     followUps.queued();
     await this.deliverLeagueJoinSuccessEmail({
       invitationId: invitation.id,

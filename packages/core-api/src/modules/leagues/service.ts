@@ -7,11 +7,11 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   ChampionshipProfileRepository,
   ContestRepository,
-  LeagueCupSettingsTransaction,
-  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
   PointsProfileRepository,
+  SquadMembershipRepository,
+  SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
@@ -92,13 +92,12 @@ export interface LeagueServiceDeps {
   membershipCache: LeagueMembershipCache;
   leagues: LeagueRepository;
   memberships: LeagueMembershipRepository;
-  /** Writes a new league, its commissioner and their team together (#2405). */
-  joins: LeagueJoinTransaction;
+  /** A new league's first team and its owner's seat, written with the league and its commissioner (#2405). */
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
   users: UserRepository;
-  pointsProfiles: Pick<PointsProfileRepository, 'findForLeague' | 'deleteUnlessUsed'>;
+  pointsProfiles: Pick<PointsProfileRepository, 'findForLeague' | 'deleteUnlessUsed' | 'findOrCreateForLeague'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
-  /** Makes the league's own custom points profile with the league row naming it (#2035). */
-  cupSettings: LeagueCupSettingsTransaction;
   contests: Pick<ContestRepository, 'countActiveByLeagues'>;
   logger?: FastifyBaseLogger;
 }
@@ -143,40 +142,37 @@ export class LeagueService {
     // #202 — `input.createdBy` is not written to the League. It is the userId that
     // becomes the first COMMISSIONER membership below, which is the authoritative
     // record of who runs the league (§12).
-    // Read outside the transaction, so the request's read of the creator is shared (#2405).
     const creator = await this.deps.users.findById(input.createdBy);
     // One moment for every row the create writes (rules/architecture-rules.md §5 *One clock*).
     const now = this.deps.now();
-    // One transaction (#2405): a creator whose team cannot be made leaves no league behind.
-    const { league, membership } = await this.deps.joins.run(async (repos) => {
-      const league = await repos.leagues.create({
-        leagueCode: input.leagueCode,
-        name: input.name,
-        description: input.description?.trim() || undefined,
-        iconKey: LeagueIconKey.TROPHY,
-        // The championship's name until the commissioner renames it (#863).
-        cupName: `${input.name} Cup`,
-      });
-      const membership = await repos.leagueMemberships.create({
-        leagueId: league.id,
-        userId: input.createdBy,
-        role: LeagueRole.COMMISSIONER,
-        joinedAt: now,
-      });
-      await ensureDefaultSquadForLeagueMember({
-        now,
-        leagueId: league.id,
-        userId: input.createdBy,
-        squadRepo: repos.squads,
-        squadMembershipRepo: repos.squadMemberships,
-        owner: creator,
-        logger: this.logger,
-      });
-      return { league, membership };
+    // The league, its commissioner and their team are one unit of work (#2405), the request's: a
+    // creator whose team cannot be made leaves no league behind.
+    const league = await this.deps.leagues.create({
+      leagueCode: input.leagueCode,
+      name: input.name,
+      description: input.description?.trim() || undefined,
+      iconKey: LeagueIconKey.TROPHY,
+      // The championship's name until the commissioner renames it (#863).
+      cupName: `${input.name} Cup`,
     }).catch((error: unknown) => {
       // A create sent at the same moment passed the check above too and took the code first (#2869).
       if (takenKeyOf(error) === UniqueKey.LEAGUE_CODE) throw new LeagueCodeConflictError(input.leagueCode);
       throw error;
+    });
+    const membership = await this.deps.memberships.create({
+      leagueId: league.id,
+      userId: input.createdBy,
+      role: LeagueRole.COMMISSIONER,
+      joinedAt: now,
+    });
+    await ensureDefaultSquadForLeagueMember({
+      now,
+      leagueId: league.id,
+      userId: input.createdBy,
+      squadRepo: this.deps.squads,
+      squadMembershipRepo: this.deps.squadMemberships,
+      owner: creator,
+      logger: this.logger,
     });
 
     this.logger?.info({
@@ -429,19 +425,19 @@ export class LeagueService {
       throw new LeagueOperationError('That championship profile does not exist.', 'CHAMPIONSHIP_PROFILE_NOT_FOUND', 422);
     }
 
-    // Custom points become the league's own profile in the transaction that points the league at it,
-    // so a failed league write leaves no profile behind.
-    const updatedLeague = await this.deps.cupSettings.run(async (repos) => repos.leagues.replaceCupSettings(leagueId, {
+    // Custom points become the league's own profile in the unit of work that points the league at
+    // it (#2035), so a failed league write leaves no profile behind.
+    const updatedLeague = await this.deps.leagues.replaceCupSettings(leagueId, {
       cupName: updates.cupName.trim(),
       platformPointsProfileId: 'customPoints' in picked
-        ? (await repos.pointsProfiles.findOrCreateForLeague(leagueId, picked.customPoints)).id
+        ? (await this.deps.pointsProfiles.findOrCreateForLeague(leagueId, picked.customPoints)).id
         : picked.platformPointsProfileId,
       platformChampionshipProfileId: updates.platformChampionshipProfileId,
       hallOfLameVisible: updates.hallOfLameVisible,
-    }));
+    });
     const pointsProfileId = updatedLeague.platformPointsProfileId;
     // The league's own profile it just stopped naming: gone unless a crowned cup or closed year froze
-    // it. After the commit: a delete a foreign key refuses would abort the transaction it ran in.
+    // it. After the league write, which no longer names it; a delete a foreign key refuses undoes only itself.
     if (league.platformPointsProfileId !== pointsProfileId) {
       const stillNamedBy = await this.deps.pointsProfiles.deleteUnlessUsed(league.platformPointsProfileId);
       this.logger?.debug({

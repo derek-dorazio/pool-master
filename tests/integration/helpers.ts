@@ -117,7 +117,7 @@ import { type PredictionService } from '../../packages/core-api/src/modules/sele
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
-import type { EmailChangeTransaction, ProviderSettingsRepository, UserRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, UserRepository } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -287,7 +287,6 @@ export interface IntegrationAccountWiring {
   now: () => Date;
   /** The email-change undo service's own clock, for a test that moves only the undo's time. */
   undoNow: () => Date;
-  emailChanges: EmailChangeTransaction;
   users: UserRepository;
   logger: FastifyBaseLogger;
 }
@@ -297,7 +296,7 @@ export function integrationAccountServices(prisma: PrismaClient, wiring: Pick<In
   const adapters = integrationAdapters(prisma);
   const now = wiring.now ?? (() => new Date());
   return buildAccountServices(
-    { ...adapters, users: wiring.users ?? adapters.users, emailChangeTransaction: wiring.emailChanges ?? adapters.emailChangeTransaction },
+    { ...adapters, users: wiring.users ?? adapters.users },
     { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, ...(wiring.logger && { logger: wiring.logger }) },
   );
 }
