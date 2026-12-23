@@ -22,6 +22,19 @@ import { unexercised } from './unexercised';
 /** A time before every start test data posts, so no lock has passed when the job runs. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');
 
+/**
+ * The seeds' lock refreshes, run one after another. Each opens a unit of work of its own, so a
+ * test that seeds many events at once (a query scaling test's twenty) would otherwise open as many
+ * transactions at once, each waiting on the small test pool for the connections the others hold.
+ */
+let seedRefreshes: Promise<unknown> = Promise.resolve();
+
+function oneSeedAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const run = seedRefreshes.then(work, work);
+  seedRefreshes = run.catch(() => undefined);
+  return run;
+}
+
 /** Test data's locks are inputs to the test, not a change it watches: no follow-up jobs. */
 const SEEDING_QUEUES_NO_FOLLOW_UPS = { collectAll: async () => NO_JOBS_FOR_WRITE };
 
@@ -34,7 +47,7 @@ export async function refreshEventLockRows(prisma: PrismaClient | Prisma.Transac
   const domainEvents = followUps === 'queued' ? testDomainEvents() : SEEDING_QUEUES_NO_FOLLOW_UPS;
   const service = buildLockTimeService(adaptersOver(prisma), { domainEvents, toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now });
   // The lock-time job runs it, in the job's unit of work, where it takes the events' row locks (#3080).
-  await viaJobHandler(() => unitOfWork(prisma, () => service.refreshEventLocks(sportEventIds), JOB_UNIT_OF_WORK));
+  await oneSeedAtATime(() => viaJobHandler(() => unitOfWork(prisma, () => service.refreshEventLocks(sportEventIds), JOB_UNIT_OF_WORK)));
 }
 
 /** The earliest lock of the event's Season slots, as the job wrote it: when entries on a contest of the event close. */
