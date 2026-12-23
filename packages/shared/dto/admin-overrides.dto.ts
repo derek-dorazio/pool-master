@@ -84,6 +84,14 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.PARTICIPANT_STATUS),
     status: z.enum(ParticipantStatus).describe('The participant\'s status in its sport league.'),
   }).describe('A participant\'s status in its sport league (#3285).'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.SLOT_VALUATION_TIER),
+    tierKey: z.string().describe('The key of the tier the field row is in, in its slot\'s tier set (SportEventTierDto tierKey).'),
+  }).describe('A field row\'s tier in one slot\'s tier set.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.SLOT_VALUATION_PRICE),
+    price: z.number().describe('The field row\'s price in one slot\'s tier set.'),
+  }).describe('A field row\'s price in one slot\'s tier set.'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 
@@ -108,6 +116,13 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       ...event,
       gameId: z.uuid().describe('The Game whose fact it is.'),
     }).describe('A Game\'s own fact: its kickoff.'),
+    // A slot valuation's branch before the field row's: its fields are a superset of the row's.
+    z.object({
+      subject: z.literal(AdminOverrideSubject.SLOT_VALUATION),
+      ...event,
+      sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose tier or price it is.'),
+      seasonSlotId: z.uuid().describe('The Season slot whose tier set the value is in.'),
+    }).describe('A fact of one field row in one slot\'s tier set: its tier or its price.'),
     z.object({
       subject: z.literal(AdminOverrideSubject.FIELD_ROW),
       ...event,
@@ -177,6 +192,11 @@ const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
     removal: z.literal(AdminOverrideRemoval.FEEDS_NEXT_WRITE).describe('A correction of a fact no sync can be queued for (a participant\'s name, nationality or status), with no feed value held: the value stays until the feed\'s next write of it, by a sync selected for the league. No time is known.'),
     automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.'),
+  }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
+    removal: z.literal(AdminOverrideRemoval.RECALCULATES).describe('A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written.'),
+    automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.'),
   }),
 ]).describe('What removing the override does, by how the feed\'s value comes back.');
 

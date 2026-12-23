@@ -293,6 +293,8 @@ export type {
   SeasonSlateScope,
   SportRepository,
   TierAssignment,
+  HandTierPlacement,
+  ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
   PlatformTierProfileWrite,
 } from './sport-catalog-ports';
@@ -377,7 +379,7 @@ export type {
   RatingWrite,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotCandidatesAsked } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldClose, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, SubjectAdminOverride } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentEventTarget,

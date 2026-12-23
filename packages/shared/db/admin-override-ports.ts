@@ -61,19 +61,13 @@ export interface AdminOverrideAdminClose {
   closedValue: AdminOverrideStoredValue | null;
 }
 
-/** A root admin's decision to keep a correction over the feed value it was held against. */
-/** One override a root admin releases, with the value it held when it closed (null for none). */
-export interface AdminOverrideHeldClose {
-  overrideId: string;
-  closedValue: AdminOverrideStoredValue | null;
-}
-
 /** One correction a root admin keeps, with the feed value it is kept against. */
 export interface AdminOverrideHeldKeep {
   overrideId: string;
   keptAgainstFeedValue: AdminOverrideStoredValue;
 }
 
+/** A root admin's decision to keep a correction over the feed value it was held against. */
 export interface AdminOverrideKeep {
   keptByUserId: string;
   keptAt: Date;
@@ -87,6 +81,13 @@ export interface AdminOverrideKeep {
  * own writes. A sync's effect on an override (`AdminOverrideSyncEffect`) is not here: it rides the
  * fact writer's own command, so it is written in that write's transaction.
  */
+/** A standing hand placement in a slot's tier set (#3287): its override, its field row and the key of the tier it holds the row in. */
+export interface StandingTierPlacement {
+  overrideId: string;
+  sportEventParticipantId: string;
+  tierKey: string;
+}
+
 export interface AdminOverrideRepository {
   /**
    * The standing overrides of these facts on these Games and on their sides: one read for a whole
@@ -110,6 +111,18 @@ export interface AdminOverrideRepository {
    * removes rows.
    */
   standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing overrides of the tiers and prices of these field rows of one event, in every
+   * slot's set (#3287): what a writer asks, beside `standingOverridesOn` the rows themselves, before
+   * it removes field rows. One read however many rows, by the valuations' (event, field row) index.
+   */
+  standingOverridesOnValuationsOf(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing hand placements of one slot's tier set (#3287): each standing tier override whose
+   * valuation is in a tier, with its field row and that tier's key. What a tier list save asks to
+   * learn which placements a dropped tier ends, in one read.
+   */
+  standingTierPlacementsIn(sportEventId: string, sportEventSlotId: string): Promise<StandingTierPlacement[]>;
   /**
    * Every override, of any status, of these Games or of a side of one (#3500): what a bracket
    * reload asks before it removes matches, since a closed override still offers its actions and
@@ -149,21 +162,24 @@ export interface AdminOverrideRepository {
   findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */
   open(entry: AdminOverrideEntry): Promise<StandingAdminOverride>;
+  /** Opens new overrides in one statement (#3287: one save's hand placements). The database refuses a second standing one for a fact and subject. */
+  openMany(entries: readonly AdminOverrideEntry[]): Promise<void>;
   /** Closes a standing override in a root admin's name; false when it no longer stood. */
   closeByAdmin(overrideId: string, close: AdminOverrideAdminClose): Promise<boolean>;
   /**
-   * Closes each of a row's standing overrides as a root admin released it (#3284 slices 7+8),
-   * each carrying the value it held: what Remove does for one override or a row's together.
-   * Answers the ids it closed, in the order given; one that no longer stood is left out. Each value
-   * is its own, so this is one guarded write per override, bounded by the facts of one subject
-   * (`ADMIN_OVERRIDE_FACT_SUBJECTS`, four at most) until one statement can write different values.
+   * Closes standing overrides in a root admin's name, each with its own close: a row's overrides
+   * Remove releases (#3284 slices 7+8), or one save's superseded hand placements (#3287). Answers
+   * the ids it closed, in the order given; one that no longer stood is left as it is and out of the
+   * answer. Each value is its own, so this is one guarded write per override, bounded by the facts
+   * of one subject (`ADMIN_OVERRIDE_FACT_SUBJECTS`, four at most) or a save's few superseded
+   * placements, until one statement can write different values (#2834).
    */
-  closeEachReleased(closes: readonly AdminOverrideHeldClose[], close: Omit<AdminOverrideAdminClose, 'reason' | 'closedValue'>): Promise<string[]>;
+  closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<string[]>;
   /**
    * Keeps each of a row's OPEN corrections over the feed value it is kept against (#3284 slices
    * 7+8), with one note: what Keep does for one override or a row's together. Answers the ids it
    * kept, in the order given; one no longer OPEN is left out. One guarded write per override, each
-   * its own feed value, bounded as `closeEachReleased` is.
+   * its own feed value, bounded as `closeManyByAdmin` is.
    */
   keepEachOverFeed(keeps: readonly AdminOverrideHeldKeep[], keep: Omit<AdminOverrideKeep, 'keptAgainstFeedValue'>): Promise<string[]>;
 }

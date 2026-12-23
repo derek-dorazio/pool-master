@@ -14,6 +14,7 @@ import { draftGolfEvent } from '../draft-golf-event';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
+import { tierSetSlot } from '../../support/event-tier-sets';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
 beforeAll(() => setupIntegrationTests());
@@ -117,6 +118,37 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toEqual([{
       fact: AdminOverrideFact.FIELD_ROW_STATUS, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, closeReason: null, enteredByUserId: admin.user.id, note: 'He withdrew before the first round.', heldFeedValue: null,
     }]);
+  });
+});
+
+describe('a root admin\'s hand tier on a synced event, held against the tiering calculation (#3287)', () => {
+  it('holds a tier set in the grid with a CORRECTION on the row\'s valuation, and on its removal closes it and tiers the row again by the calculation', async () => {
+    const { admin, eventId, entryId } = await syncedField();
+    const tierSet = await tierSetSlot(getPrisma(), eventId);
+    const tierKeys = (await getPrisma().sportEventSlotTier.findMany({ where: { sportEventSlotId: tierSet.id }, orderBy: { tierNumber: 'asc' }, select: { tierKey: true } })).map((tier) => tier.tierKey);
+    const [firstTier, lastTier] = [expectDefined(tierKeys[0]), expectDefined(tierKeys.at(-1))];
+    expect(firstTier).not.toBe(lastTier);
+    const tierKeyOfRow = async () => {
+      const valuation = await getPrisma().sportEventSlotParticipantValuation.findFirstOrThrow({ where: { sportEventParticipantId: entryId }, select: { tier: { select: { tierKey: true } }, tierAssignedSource: true } });
+      return { tierKey: valuation.tier?.tierKey ?? null, source: valuation.tierAssignedSource };
+    };
+
+    const saved = await saveRows(admin, eventId, 'The tour seeded him in the second group.', [{ sportEventParticipantId: entryId, tierKey: lastTier }]);
+
+    expect(saved.statusCode).toBe(200);
+    await expect(tierKeyOfRow()).resolves.toMatchObject({ tierKey: lastTier });
+    const [held] = await getPrisma().adminOverride.findMany({ where: { fact: AdminOverrideFact.SLOT_VALUATION_TIER, status: AdminOverrideStatus.OPEN }, select: { id: true, kind: true, note: true, enteredByUserId: true } });
+    expect(held).toMatchObject({ kind: AdminOverrideKind.CORRECTION, note: 'The tour seeded him in the second group.', enteredByUserId: admin.user.id });
+    const offered = await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${expectDefined(held).id}`, headers: admin.headers });
+    expect(offered.json<AdminOverrideResponse>().adminOverride.actions).toEqual(expect.arrayContaining([expect.objectContaining({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.RECALCULATES })]));
+
+    const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${expectDefined(held).id}/removal`, headers: admin.headers, payload: {} });
+
+    expect(removed.statusCode).toBe(200);
+    // The only golfer of the field: the calculation's first tier, with its basis.
+    await expect(tierKeyOfRow()).resolves.toEqual({ tierKey: firstTier, source: expect.stringMatching(/^AUTO_/) });
+    await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: expectDefined(held).id }, select: { status: true, closeReason: true, closedValue: true } }))
+      .resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedValue: lastTier });
   });
 });
 

@@ -90,6 +90,7 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   40: '41af6fba19e40aa2b29c8e42273ff73cc73d20d37ce8b6a4f2b74c6755a6bf8c',
   // #3140: the pick'em board sends its current week's games (currentWeekGames), with teams and results.
   41: 'bd656d1395afaf65270de2aa8871b4bd36f916eba41adf24ba3a514aca44c972',
+  42: '2e0468babbfb962cc1dcbe5261509e8abfeb57013656106f1424d9a01edf345a',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

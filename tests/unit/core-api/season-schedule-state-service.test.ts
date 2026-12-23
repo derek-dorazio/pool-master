@@ -70,6 +70,8 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
       return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_WHERE });
     },
     closeByAdmin: async () => true,
+    openMany: async () => undefined,
+    closeManyByAdmin: async () => [],
   };
   const service = calledVia(new SeasonScheduleStateService({
     seasons,

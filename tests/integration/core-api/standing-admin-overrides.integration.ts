@@ -185,7 +185,7 @@ describe('PrismaAdminOverrideRepository.subjectOverrides (#3284 slices 7+8)', ()
   });
 });
 
-describe('PrismaAdminOverrideRepository.closeEachReleased and keepEachOverFeed (#3284 slices 7+8)', () => {
+describe('PrismaAdminOverrideRepository.closeManyByAdmin and keepEachOverFeed (#3284 slices 7+8)', () => {
   /** A field row, the subject with the most facts, holding a correction of each of its four. */
   async function fieldRowWithFourCorrections() {
     const admin = (await createTestUser({ isRootAdmin: true })).user;
@@ -203,7 +203,7 @@ describe('PrismaAdminOverrideRepository.closeEachReleased and keepEachOverFeed (
     await overrides().closeByAdmin(expectDefined(gone, 'the first'), { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: new Date(), closedValue: null });
     const closedAt = new Date('2027-04-02T12:00:00Z');
 
-    const { result, statements } = await recordStatements(() => asWriteRoute(() => overrides().closeEachReleased(ids.map((overrideId, index) => ({ overrideId, closedValue: index + 1 })), { closedByUserId: admin.id, closedAt })));
+    const { result, statements } = await recordStatements(() => asWriteRoute(() => overrides().closeManyByAdmin(ids.map((overrideId, index) => ({ overrideId, close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt, closedValue: index + 1 } })))));
 
     expect(result).toEqual(standing);
     // In the route's one unit, no statement for the row and one per value: four for a field row, the subject with the most facts.
