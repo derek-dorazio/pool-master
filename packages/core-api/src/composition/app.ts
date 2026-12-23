@@ -959,6 +959,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerRemap = new ProviderRemapService({
     identity: providerIdentityMappings,
     providerLeagues: sportEventServices.sportLeagues,
+    scopeLocks: adapters.scopeLocks,
     now: now,
     remap: adapters.providerRemap,
     sportLeagues: adapters.sportLeagues,
@@ -1004,7 +1005,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
-    REMAP_PROVIDER: (payload) => providerRemap.run(payload),
+    REMAP_PROVIDER: { fetch: (payload) => providerRemap.fetch(payload) },
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),

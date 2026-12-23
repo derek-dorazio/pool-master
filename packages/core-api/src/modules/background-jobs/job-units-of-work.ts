@@ -43,7 +43,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: false,
   [BackgroundJobType.CROWN_DUE_CUPS]: false,
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: false,
-  [BackgroundJobType.REMAP_PROVIDER]: true,
+  [BackgroundJobType.REMAP_PROVIDER]: false,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: false,

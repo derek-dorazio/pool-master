@@ -52,7 +52,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
             scheduledDate: true,
             scheduledDatePrecision: true,
             providerMappings: { ...atTarget, select: { externalId: true } },
-            match: { select: { scheduledDate: true, scheduledDatePrecision: true, sportEvent: { select: { sportLeagueSeason: { select: { providerMappings: { ...atTarget, select: { providerSeasonId: true } } } } } } } },
+            match: { select: { scheduledDate: true, scheduledDatePrecision: true, sportEventId: true, sportEvent: { select: { sportLeagueSeason: { select: { providerMappings: { ...atTarget, select: { providerSeasonId: true } } } } } } } },
           },
         },
       },
@@ -60,6 +60,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     });
     return rows.flatMap((row) => (row.game === null ? [] : [{
       adminOverrideId: row.id,
+      sportEventId: row.game.match.sportEventId,
       kickoff: gameKickoffWithPrecisionOf(row.game, row.game.match),
       externalIdAtTarget: row.game.providerMappings[0]?.externalId ?? null,
       providerSeasonIdAtTarget: row.game.match.sportEvent.sportLeagueSeason.providerMappings[0]?.providerSeasonId ?? null,

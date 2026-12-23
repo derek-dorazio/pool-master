@@ -999,7 +999,8 @@ dedupe key `CHECK_PROVIDER_FINDINGS:<providerCode>`, so a tick before the job ru
 The job (`ProviderFindingsCheck` in `ingestion/findings/provider-findings-check.ts`) reads every
 league synced from the provider when it runs, the same set its resolves cover, and raises and resolves the clock-driven
 findings below (overdue, postponed with no date, covered slot with no Games, quiet live scores, plan
-with no player stats) under each league's feed. A slow findings write never delays the syncs the
+with no player stats) under each league's feed. Each check is a part of the job (#3005), committed in
+a unit of work of its own, so one check that fails is undone alone. A slow findings write never delays the syncs the
 tick queues, and one that fails shows as a FAILED job on Activity; the next tick queues a fresh one,
 so a check that keeps failing leaves one FAILED row per provider each minute: one problem.
 A run that opens and resolves nothing leaves no row.
