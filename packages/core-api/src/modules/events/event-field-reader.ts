@@ -70,8 +70,8 @@ export class EventFieldReader implements EventFieldReads {
    * The same field, as viewers poll it (#1163): the copy this container keeps under the event's
    * results version (#3114), else read now and kept. Every contest on the event shares it, and a
    * results write on any task gives the next poll a new key, so the field's scores move with the
-   * board's. What moves no version (a name, a valuation, a hand-set tier) is bounded by the cache's
-   * TTL. A write through the events routes or ingestion forgets it on this container at once.
+   * board's. Only what moves no version (participant facts, the valuation, hand values) waits on the
+   * cache's TTL (#3688). A write through the events routes or ingestion forgets it on this container at once.
    */
   async listCachedEventParticipants(sportEventId: string): Promise<SportEventParticipantView[]> {
     const [version] = await this.deps.sportEvents.findResultsVersions([sportEventId]);
