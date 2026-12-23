@@ -1428,10 +1428,11 @@ match of it is no goal (owner's decision, 2026-12-23).
   `expectCountsWithin(statementCounts(statements), ceilings)` from
   `tests/integration/statement-log.ts` holds a tally by table (a table no ceiling names fails, which
   is what catches a new read; a write a ceiling names must still run), `expectAtMostStatements` a
-  total, and `expectFixedQueries` a fixed list. Do not write `toEqual` or `toHaveLength` against
-  a tally or a total of three or more. Three kinds of count stay exact: a count of none (no read
-  of a table, no write when nothing changed), a count of one or two that says a row is read once,
-  and the equal counts of a small and a large run. Lowering a ceiling when a count drops is
+  total, and `expectFixedQueries` a fixed list. Do not write `toEqual` against a tally by table, whatever its numbers, or `toHaveLength`
+  against a total of three or more. Three kinds of count stay exact: a count of none (no read
+  of a table, no write when nothing changed), a count of one or two for one named table or one
+  whole call (`statementsOn`, or a total) that says a row is read once, and the equal counts of
+  a small and a large run. Lowering a ceiling when a count drops is
   welcome and not required. Raising one is a line in the PR's description with the reason
   (`review-triggers.md` §5 *Reviewing for performance cost*).
 - **One counter per layer.** An integration test that counts queries counts SQL statements with
