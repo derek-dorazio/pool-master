@@ -1,0 +1,26 @@
+{
+  "fetchedAt": "2026-12-23T21:31:48.882Z",
+  "results": [
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251024-20251111&limit=200",
+      "rendered": false,
+      "status": "HTTP_ERROR",
+      "httpStatus": 400,
+      "file": "01-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/2025_MLS_Cup_playoffs",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260110-20260119&seasontype=3&limit=100",
+      "rendered": false,
+      "status": "HTTP_ERROR",
+      "httpStatus": 400,
+      "file": "03-site.api.espn.com.txt"
+    }
+  ]
+}

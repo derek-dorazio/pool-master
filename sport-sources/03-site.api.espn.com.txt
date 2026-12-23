@@ -1,0 +1,6 @@
+Source: https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260110-20260119&seasontype=3&limit=100
+Final URL: https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260110-20260119&seasontype=3&limit=100
+HTTP 400
+Fetched: 2026-12-23T21:31:48.881Z
+
+{"code":400,"message":"Failed to get events endpoint."}
