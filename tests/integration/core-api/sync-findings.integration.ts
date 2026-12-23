@@ -34,7 +34,7 @@ import {
   SportLeagueOverviewListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { syncRunOutcome } from '../../support/sync-run-payload';
@@ -44,8 +44,7 @@ import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/
 import { ProviderRateLimitWatch } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
-import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationOverrideOffers, integrationParticipantService } from '../helpers';
 import { BACKGROUND_JOB_MAX_ATTEMPTS } from '../../../packages/core-api/src/modules/background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -639,7 +638,7 @@ describe('the startup webhook check', () => {
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       offers: integrationOverrideOffers(getPrisma()),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+      participants: integrationParticipantService(getPrisma(), testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
@@ -668,7 +667,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       offers: integrationOverrideOffers(getPrisma()),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+      participants: integrationParticipantService(getPrisma(), testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
@@ -700,7 +699,7 @@ describe('the rate-limit finding', () => {
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         offers: integrationOverrideOffers(getPrisma()),
         providers,
-        participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+        participants: integrationParticipantService(getPrisma(), testDomainEvents()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(clock),
       }),
@@ -1024,7 +1023,7 @@ describe('the failed sync finding (#2092)', () => {
       repository: new PrismaProviderSyncFindingRepository(prisma),
       offers: integrationOverrideOffers(prisma),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
+      participants: integrationParticipantService(prisma, testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     });
@@ -1077,7 +1076,7 @@ describe('the failed sync finding (#2092)', () => {
       repository: new PrismaProviderSyncFindingRepository(prisma),
       offers: integrationOverrideOffers(prisma),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
+      participants: integrationParticipantService(prisma, testDomainEvents()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
       now: () => NOW,
     }));

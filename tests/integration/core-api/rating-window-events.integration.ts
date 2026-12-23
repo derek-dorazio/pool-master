@@ -33,7 +33,7 @@ import {
   teardownIntegrationTests,
   endJobAnswer, providerRowIdOf,
   integrationAdapters,
-  integrationEventDerivations } from '../helpers';
+  integrationEventDerivations, integrationJobUnitOfWork } from '../helpers';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -100,6 +100,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     ratingWindow: { windowSlotsNeeded: async () => [named] },
     slotStatuses: integrationSlotStatuses(prisma),
     seasonTeams: integrationSeasonTeams(prisma),
+    unitOfWork: integrationJobUnitOfWork(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), () => new Date(), undefined, integrationSyncFindings(prisma)),

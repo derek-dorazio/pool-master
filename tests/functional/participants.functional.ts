@@ -22,6 +22,14 @@ const createdParticipantIds: string[] = [];
 const createdSportLeagueIds: string[] = [];
 
 /** A golf tour of the run's own, which each participant here belongs to (#1853). */
+/** A golf league of the test's own, synced from BALLDONTLIE's PGA TOUR: a participant made with a feed id is one a feed writes. */
+async function syncedGolfTourId(): Promise<string> {
+  const { id } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `FAPI Synced Tour ${randomUUID()}` });
+  createdSportLeagueIds.push(id);
+  await syncLeagueTo(getFunctionalPrisma(), id, 'pga');
+  return id;
+}
+
 async function golfTourId(): Promise<string> {
   const database = getFunctionalPrisma();
   const sport = await database.sport.upsert({
@@ -36,6 +44,8 @@ async function golfTourId(): Promise<string> {
 
 afterEach(async () => {
   const database = getFunctionalPrisma();
+  // A participant's overrides of its own facts restrict its delete (#3285): they go first.
+  await database.adminOverride.deleteMany({ where: { participant: { OR: [{ id: { in: createdParticipantIds } }, { sportLeagueId: { in: createdSportLeagueIds } }] } } });
   await database.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: createdSportLeagueIds } } });
   await database.participant.deleteMany({ where: { OR: [{ id: { in: createdParticipantIds.splice(0) } }, { sportLeagueId: { in: createdSportLeagueIds } }] } });
   await deleteTestSportLeagues(database, createdSportLeagueIds.splice(0));
@@ -75,8 +85,8 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().participant.count({ where: { name: 'Should Not Exist' } })).resolves.toBe(0);
   });
 
-  it('lets a root admin create and then update a participant', async () => {
-    const sportLeagueId = await golfTourId();
+  it('lets a root admin create a participant with its feed id, then correct its name with a note, opening a standing correction in the admin\'s name (#3285)', async () => {
+    const sportLeagueId = await syncedGolfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Write Root Admin' });
     await promoteToRootAdmin(admin);
     const name = `FAPI Created ${randomUUID()}`;
@@ -84,7 +94,7 @@ describe('SDK Functional: Participants', () => {
     const created = await createParticipant({
       throwOnError: false,
       client: admin.client,
-      body: { sportLeagueId, name, participantType: 'INDIVIDUAL' },
+      body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` },
     });
     expect(created.response?.status).toBe(201);
     const participantId = created.data?.participant.id as string;
@@ -95,10 +105,29 @@ describe('SDK Functional: Participants', () => {
       throwOnError: false,
       client: admin.client,
       path: { id: participantId },
-      body: { name: `${name} (renamed)` },
+      body: { name: `${name} (renamed)`, note: 'The tour spells it so.' },
     });
     expect(updated.response?.status).toBe(200);
     expect(updated.data?.participant.name).toBe(`${name} (renamed)`);
+    await expect(getFunctionalPrisma().adminOverride.findMany({ where: { participantId }, select: { fact: true, kind: true, status: true, enteredByUserId: true, note: true } })).resolves.toEqual([
+      { fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', status: 'OPEN', enteredByUserId: admin.userId, note: 'The tour spells it so.' },
+    ]);
+  });
+
+  it('refuses a root admin\'s correction of a fed participant\'s name, nationality or status with no note with 422, and one that changes nothing with 409, writing nothing either time (#3285)', async () => {
+    const sportLeagueId = await syncedGolfTourId();
+    const admin = await buildRegisteredUser({ displayName: 'Participant Correction Root Admin' });
+    await promoteToRootAdmin(admin);
+    const name = `FAPI Correct ${randomUUID()}`;
+    const created = await createParticipant({ client: admin.client, body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` } });
+    const participantId = created.data.participant.id;
+    createdParticipantIds.push(participantId);
+    const update = (body: { name?: string; nationality?: string; status?: 'ACTIVE' | 'INACTIVE'; note?: string }) => updateParticipant({ throwOnError: false, client: admin.client, path: { id: participantId }, body });
+
+    expectFunctionalError(await update({ nationality: 'USA' }), { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    expectFunctionalError(await update({ name, status: 'ACTIVE', note: 'No change.' }), { status: 409, code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
+    await expect(getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, nationality: true, status: true } })).resolves.toEqual({ name, nationality: null, status: 'ACTIVE' });
+    await expect(getFunctionalPrisma().adminOverride.count({ where: { participantId } })).resolves.toBe(0);
   });
 
   it('in a provider-synced league, creates a participant with the feed id or as test data, refuses one with neither with 409, and removes a test slot with 204, keeping a test participant on no field', async () => {

@@ -4,7 +4,7 @@
  */
 
 import type { PositionProviderCodeMeaning } from '@poolmaster/contract';
-import type { BackgroundJobRequest, ProviderCode } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, ProviderCode } from '../domain';
 
 /**
  * A provider's position code for a league, as its provider mapping states it (#3602): a code
@@ -51,8 +51,10 @@ export interface RosterWrite {
   providerId: string;
   /** Players the feed names for the first time: each a new individual participant of the league with its mapping. */
   newPlayers: ReadonlyArray<{ participantId: string; externalId: string; name: string }>;
-  /** Players the feed now names differently. */
+  /** Players the feed now names differently, whose name no standing override holds out (#3285). */
   renamedPlayers: ReadonlyArray<{ participantId: string; name: string }>;
+  /** The feed's write of the players' names, and what it did to the standing overrides of them (#3285). */
+  enterableFacts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
   /** Roster rows the Season has none of yet, for players it now lists: written together, however many. */
   newRows: ReadonlyArray<RosterRowWrite>;
   /** The Season's rows of players now on another team or at another position (trades: few). */
