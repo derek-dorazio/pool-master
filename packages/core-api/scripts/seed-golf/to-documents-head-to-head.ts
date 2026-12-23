@@ -43,11 +43,11 @@ export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: strin
   const conferenceOf = new Map(league.players.map((team) => [team.key, team.conference ?? null]));
   return league.events.filter((event) => inWindow(event.startDate) && event.roundSlotKeys !== undefined).map((event) => ({
     eventExternalId: event.key,
-    seats: event.field.map((entry, index) => ({
+    seats: event.field.map((entry) => ({
       teamExternalId: entry.player,
       seedGroupCode: entry.seedGroup ?? null,
       conferenceCode: conferenceOf.get(entry.player) ?? null,
-      seed: entry.playIn !== undefined ? null : entry.seed === undefined ? index + 1 : entry.seed,
+      seed: seatSeedOf(event, entry),
       playIn: entry.playIn ?? null,
     })),
     seedGroupNames: Object.entries(event.seedGroupNames ?? {}).map(([seedGroupCode, name]) => ({ seedGroupCode, name })),
@@ -55,7 +55,20 @@ export function headToHeadSeatsOf(league: SportDataLeague, inWindow: (day: strin
   }));
 }
 
-/** The provider's id the documents give a game: made once here, opaque to the API. */
+/**
+ * A team's seat seed, only as the file states it: null for a play-in seat, or where the file says
+ * the seat has no seed line. A seated team the file gives neither is refused, never numbered.
+ */
+function seatSeedOf(event: SportDataEvent, entry: SportDataEvent['field'][number]): number | null {
+  if (entry.playIn !== undefined) return null;
+  if (entry.seed === undefined) throw new Error(`${event.name}: ${entry.player} has a bracket seat and the file gives it neither a seed nor a play-in`);
+  return entry.seed;
+}
+
+/**
+ * The provider's id the documents give a game: made once here and opaque. Nothing ever parses it,
+ * here or in the API; a game is found by it whole, as a feed's id is.
+ */
 function gameId(event: SportDataEvent, roundNumber: number, matchNumber: number, gameNumber: number): string {
   return `${event.key}-r${String(roundNumber)}-m${String(matchNumber)}-g${String(gameNumber)}`;
 }
@@ -63,10 +76,9 @@ function gameId(event: SportDataEvent, roundNumber: number, matchNumber: number,
 function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEvent {
   const slotKeys = event.roundSlotKeys ?? (event.slotKey === undefined ? [] : [event.slotKey]);
   if (slotKeys.length === 0) throw new Error(`${event.name} names no slot`);
-  const field: HeadToHeadFieldTeam[] = event.field.map((entry, index) => ({
+  const field: HeadToHeadFieldTeam[] = event.field.map((entry) => ({
     externalId: entry.player,
     ...(entry.ranking !== undefined && { ranking: entry.ranking }),
-    ...(entry.seed !== null && { seed: entry.seed ?? index + 1 }),
     ...(entry.oddsToWin !== undefined && { oddsToWin: entry.oddsToWin }),
   }));
   const series = (event.matches ?? []).some((match) => (match.games ?? []).length > 0);
@@ -75,7 +87,7 @@ function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEven
     // A series' result is the count of its games' winners: a game feed states every game, so a series the file gives only a result for cannot be written.
     throw new Error(`${event.name}: ${String(withoutGames.length)} series give a result and no games (${withoutGames.map((match) => matchKey(match.roundNumber, match.matchNumber)).join(', ')}): add their games to the file first`);
   }
-  const sides = placedSides(league, event, field);
+  const sides = placedSides(league, event);
   const matches = (event.matches ?? []).map((match): HeadToHeadMatch => {
     const slotKey = slotKeys.at(match.roundNumber - 1);
     if (slotKey === undefined) throw new Error(`${event.name}: round ${String(match.roundNumber)} has no slot key`);
@@ -126,7 +138,7 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
     homeTeam: teamOn(home),
     awayTeam: teamOn(3 - home),
     ...(match.cancelled === true && { cancelled: true as const }),
-    ...(match.cancelled !== true && homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home, homeScore, awayScore), ...shootoutOf(match, home) } }),
+    ...(match.cancelled !== true && homeScore !== null && awayScore !== null && { final: { homeScore, awayScore, ...periodsOf(match, home), ...shootoutOf(match, home) } }),
   }];
 }
 
@@ -137,13 +149,16 @@ function shootoutOf(match: SportDataMatch, home: number) {
   return homeShootout === undefined || awayShootout === undefined ? {} : { shootout: { home: homeShootout, away: awayShootout } };
 }
 
-/** The file gives each side's score at the end of each period but the last; a feed states each period's own points. */
-function periodsOf(match: SportDataMatch, home: number, homeScore: number, awayScore: number) {
-  if (match.periodScores === undefined || match.periodScores.length === 0) return {};
-  const at = (period: SportDataMatch['periodScores'] & object, index: number, side: number) => period.at(index)?.sides.find((each) => each.sideNumber === side)?.score ?? 0;
-  const ends = match.periodScores;
-  const totals = [...ends.map((_end, index) => ({ home: at(ends, index, home), away: at(ends, index, 3 - home) })), { home: homeScore, away: awayScore }];
-  return { periods: totals.map((total, index) => ({ home: total.home - (totals[index - 1]?.home ?? 0), away: total.away - (totals[index - 1]?.away ?? 0) })) };
+/**
+ * Each period's own points, from the file's score at the end of each period but the last. The
+ * last period is left out: the file leaves it to the result, which holds any overtime too, so it
+ * cannot be told apart from an overtime period. The old loader enters the same periods.
+ */
+function periodsOf(match: SportDataMatch, home: number) {
+  const ends = match.periodScores ?? [];
+  if (ends.length === 0) return {};
+  const at = (index: number, side: number) => ends.at(index)?.sides.find((each) => each.sideNumber === side)?.score ?? 0;
+  return { periods: ends.map((_end, index) => ({ home: at(index, home) - (index === 0 ? 0 : at(index - 1, home)), away: at(index, 3 - home) - (index === 0 ? 0 : at(index - 1, 3 - home)) })) };
 }
 
 /**
@@ -151,10 +166,11 @@ function periodsOf(match: SportDataMatch, home: number, homeScore: number, awayS
  * file moves on to it, or, in a round whose winners are placed by seed (no match of it says where
  * its winner goes), the seeds still in of the match's seed group, best against worst.
  */
-function placedSides(league: SportDataLeague, event: SportDataEvent, field: readonly HeadToHeadFieldTeam[]): Sides {
+function placedSides(league: SportDataLeague, event: SportDataEvent): Sides {
   const matches = [...(event.matches ?? [])].sort((a, b) => a.roundNumber - b.roundNumber || a.matchNumber - b.matchNumber);
   const sides: Sides = new Map(matches.map((match) => [matchKey(match.roundNumber, match.matchNumber), [match.sides[0].player, match.sides[1].player]]));
-  const seedOf = new Map(field.map((team) => [team.externalId, team.seed ?? Number.MAX_SAFE_INTEGER]));
+  // A reseeded round reads the seeds the file states, the ones the seats carry.
+  const seedOf = new Map(event.field.map((entry) => [entry.player, entry.seed ?? Number.MAX_SAFE_INTEGER]));
   const conferenceOf = new Map(league.players.map((team) => [team.key, team.conference]));
   const lastRound = Math.max(0, ...matches.map((match) => match.roundNumber));
   const winnerOf = (match: SportDataMatch) => {

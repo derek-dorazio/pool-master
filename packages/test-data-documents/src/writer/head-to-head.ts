@@ -7,7 +7,7 @@
  *
  * A Season comes as one EVENTS document (its events, each round a place by its slot key, and the
  * league's teams), its roster where the description has one, then per event the FIELD document a
- * game feed states: the event's teams with their seeds and every game whose two teams are known,
+ * game feed states: the event's teams and every game whose two teams are known,
  * stated again each time a game's teams become known (a later round once the earlier one is
  * played). Each moment a game ends (or a called-off game was to start) brings a SCORES document stating every game settled so far, the
  * way a game feed restates a postseason, and a BOX_SCORES document with every box score so far.
@@ -26,10 +26,14 @@ export type HeadToHeadTeam = {
   readonly conferenceCode?: string;
 };
 
+/**
+ * A team in an event's field as a game feed states it. No seed: the game feeds of these leagues
+ * send none, so a postseason's seeds come from its seats (the set's seats.json, keyed through the
+ * seat routes), the one writer of a seed.
+ */
 export type HeadToHeadFieldTeam = {
   readonly externalId: string;
   readonly ranking?: number;
-  readonly seed?: number;
   readonly oddsToWin?: number;
 };
 
@@ -37,7 +41,10 @@ export type HeadToHeadFieldTeam = {
 export type HeadToHeadFinal = {
   readonly homeScore: number;
   readonly awayScore: number;
-  /** Each regular period's points, home and away, in order, where the description has them. */
+  /**
+   * Each regular period's points, home and away, from period 1, where the description has them.
+   * It may stop short of the last period: a period whose points could include overtime is left out.
+   */
   readonly periods?: readonly { readonly home: number; readonly away: number }[];
   /** A game level after extra time and settled by a shoot-out: each team's shoot-out score, apart from the score. */
   readonly shootout?: { readonly home: number; readonly away: number };
@@ -226,7 +233,6 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
         name: teamOf(team.externalId).name,
         ...(teamOf(team.externalId).abbreviation !== undefined && { abbreviation: teamOf(team.externalId).abbreviation }),
         ...(team.ranking !== undefined && { ranking: team.ranking }),
-        ...(team.seed !== undefined && { seed: team.seed }),
         ...(team.oddsToWin !== undefined && { odds: { toWin: team.oddsToWin, eventExternalId: event.externalId } }),
       })),
       games: event.matches.filter(listed).map((match) => {
