@@ -36,6 +36,10 @@ faults.
   (`rules/workflow-rules.md` §1 *Search the decision record before asking*).
 - Get the whole diff and the file list. Check the branch is based on a recent main; a review
   of a stale base misses conflicts with work that just landed.
+- A contract change is read in the route schema and DTO diff. The OpenAPI spec and the SDK are
+  built from them and are not in the diff (`rules/architecture-rules.md` §2 *Contract Output Is
+  Built, Never Committed*). When you want the spec's own diff, check the branch out and run
+  `npm run api:diff`: it prints the built spec against the base's, and gates nothing.
 
 ## Step 2 — the general pass
 

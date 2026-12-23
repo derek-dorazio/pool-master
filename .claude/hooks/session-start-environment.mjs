@@ -41,6 +41,11 @@
  * re-applies this branch's migrations. That database holds nothing but test
  * data, and a count of rows would call the old history ready (217 >= 2).
  *
+ * The contract output (packages/contract/generated, built from the route schemas
+ * and never committed) needs no step here: `npm ci` ends with the root `prepare`,
+ * which builds it, and every root build, typecheck, lint and test script runs the
+ * cached build first, so a branch that changes a route rebuilds it on first use.
+ *
  * Not built here: @poolmaster/shared. Its `types` point at source, so lint and
  * both unit suites never need dist/; the turbo typecheck task builds it through
  * ^build; and scripts/run-service-functional-api.mjs builds it before the

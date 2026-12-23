@@ -70,11 +70,22 @@ export interface UserPreferencesWrite {
   colorScheme?: ColorScheme | null;
 }
 
+/** Why a write route holds its signed-in actor's account row (#3580). */
+export type ActorHold = 'WRITE' | 'DELETE_OWN_ACCOUNT';
+
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
   /** The users with these ids, in one read (#1196); an id with no user is left out. */
   findByIds(ids: readonly string[]): Promise<User[]>;
   findByEmail(email: string): Promise<User | null>;
+  /**
+   * Holds the signed-in actor's account row for the rest of the open unit of work (#3580): for a
+   * write, so the account's delete waits until the unit ends; for the account's own delete, as
+   * strongly as the delete holds it, after the active root admins' rows as every delete takes
+   * them, so the delete is the first to lock the row. Answers false
+   * when the account is gone: the write route that asked refuses the request before it writes.
+   */
+  holdActor(id: string, purpose: ActorHold): Promise<boolean>;
 
   /** The active root admins, who get the platform's own notices (#1313). */
   findActiveRootAdmins(): Promise<User[]>;

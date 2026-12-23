@@ -67,7 +67,7 @@ For a true model change, in order:
 3. DTOs (`packages/shared/dto/`)
 4. Mappers
 5. Routes
-6. `npm run api:refresh` / `api:validate`
+6. `npm run api:refresh` / `api:validate` (the output is built, never committed)
 7. Frontend consumers of the changed SDK types
 8. Tests at every layer the change crossed
 

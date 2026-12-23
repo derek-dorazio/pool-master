@@ -19,6 +19,8 @@ import {
   type SportLeagueParticipantOverview,
   type SportLeagueProviderMapping,
   type SportLeagueSeasonDetail,
+  type SportLeagueSeasonList,
+  type SeasonSlotEventWithCounts,
   type SportLeagueSeasonSlot,
   type SportLeagueConference,
   type SportLeaguePosition,
@@ -57,6 +59,7 @@ import type {
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
   SyncProviderChangeDto,
+  SeasonSlotEventDto,
   SeasonScheduleStateResponse,
   SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
@@ -384,11 +387,19 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
   };
 }
 
-/** One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the domain gave them; whether a slot takes a test event as of `now`. */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date): SportLeagueSeasonDto {
+/**
+ * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
+ * domain gave them; whether a slot takes a test event as of `now`; each slot's covering event and
+ * findings count from the Season list's `counts` (#3409).
+ */
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
-      const slots = competition.slots.map((slot) => ({
+      const slots = competition.slots.map((read) => {
+        // A covering event gone since the Seasons were read leaves the slot free (the service logs it).
+        const event = coveringEvent(counts.events, read.sportEventId);
+        const slot = { ...read, sportEventId: event?.id ?? null };
+        return {
         ...mapSportLeagueSeasonSlotToDto(slot),
         sportEventId: slot.sportEventId,
         takesTestEvent: testEventSlotRefusal(slot, season.isCurrent, now) === null,
@@ -397,7 +408,10 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: 
         // The one rule (#1924), for the Seasons the sync reads.
         needsDates: season.readBySync && slotNeedsDates(slot),
         bracketSeatCount: slot.bracketSeatCount,
-      }));
+        event: event === null ? null : toSeasonSlotEventDto(event),
+        openFindingCount: counts.openFindingsBySlot.get(slot.id) ?? 0,
+        };
+      });
       return {
         id: competition.id,
         sportLeagueCompetitionId: competition.sportLeagueCompetitionId,
@@ -508,5 +522,23 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     overrides: change.overrides.map(({ adminOverrideId, fact, named, outcome, newProviderValue }) => ({
       adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(named), outcome, newProviderValue,
     })),
+  };
+}
+
+/** The covering event the Season list read for `sportEventId`; null for a free slot, and for one whose event was deleted between the list's reads. */
+function coveringEvent(events: SportLeagueSeasonList['events'], sportEventId: string | null): SeasonSlotEventWithCounts | null {
+  return sportEventId === null ? null : events.get(sportEventId) ?? null;
+}
+
+
+function toSeasonSlotEventDto(event: SeasonSlotEventWithCounts): SeasonSlotEventDto {
+  return {
+    id: event.id,
+    name: event.name.name,
+    weekName: event.name.weekName,
+    status: event.status,
+    autoReleaseOutcome: event.autoReleaseOutcome,
+    contestCount: event.contestCount,
+    openFindingCount: event.openFindingCount,
   };
 }
