@@ -101,7 +101,7 @@ import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repositor
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
-import { FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderCodeOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
+import { FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeysMappingsOf, syncRowsOfKind, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderCodeOf, syncProviderNameOf, eventSyncRowsOf, type SyncProviderRow, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -479,9 +479,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
     const names = await eventNamesOf(this.prisma, rows);
     return rows.map((row) => {
-      // Its league's sync provider syncs it unless it is a test event (#2338).
-      const synced = !isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
-      return { id: row.id, ...eventNameIn(names, row.id), sportLeagueId: row.sportLeagueSeason.sportLeagueId, providerCode: synced ? syncProviderCodeOf(row.sportLeagueSeason.sportLeague, ProviderSyncKind.EVENTS) : null };
+      const syncs = eventSyncRowsOf(row.sportLeagueSeason.sportLeague, isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot)));
+      return { id: row.id, ...eventNameIn(names, row.id), sportLeagueId: row.sportLeagueSeason.sportLeagueId, providerCode: syncProviderCodeOf(syncs, ProviderSyncKind.EVENTS) };
     });
   }
 
@@ -2228,9 +2227,9 @@ const SPORT_EVENT_INCLUDE = {
 /** The league a sync state is read from: its sync providers and correction window, the one row every sync-provider reader takes. */
 type SyncStateLeague = Parameters<typeof syncProviderCodeOf>[0] & { timeZone: string };
 
-/** A test event is no provider's to sync (#2338), whether or not its league is synced. */
-function isSyncedEvent(row: { slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean } }> }): boolean {
-  return !isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
+/** The league's sync rows as the event takes them (`eventSyncRowsOf`): a test event only those loaded as documents. */
+function eventSyncsOf<Row extends SyncProviderRow>(row: { slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean } }>; sportLeagueSeason: { sportLeague: Row } }): Row {
+  return eventSyncRowsOf(row.sportLeagueSeason.sportLeague, isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot)));
 }
 
 /** Whether an event's syncs can run, and the provider each reads: the one mapping the whole event's read and `findSyncState` share. */
@@ -2242,16 +2241,15 @@ function eventSyncStateOf(row: {
   slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean; definition: SportEventSyncState['slotDefinitions'][number] } }>;
   sportLeagueSeason: { sportLeague: SyncStateLeague };
 }): SportEventSyncState {
-  const synced = isSyncedEvent(row);
-  const { sportLeague } = row.sportLeagueSeason;
-  const syncProviderCode = synced ? syncProviderCodeOf(sportLeague, ProviderSyncKind.EVENTS) : null;
-  const syncCorrectionHours = synced ? syncCorrectionHoursOf(sportLeague) : null;
+  const sportLeague = eventSyncsOf(row);
+  const syncProviderCode = syncProviderCodeOf(sportLeague, ProviderSyncKind.EVENTS);
+  const syncCorrectionHours = syncCorrectionHoursOf(sportLeague);
   return {
     status: row.status,
     ...endOf(row, sportLeague.timeZone),
     providerMappings: row.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, providerName: mapping.provider.name, externalId: mapping.externalId })),
     ...(syncProviderCode !== null && { syncProviderCode }),
-    kindSyncProviders: synced ? kindSyncProvidersOf(sportLeague) : [],
+    kindSyncProviders: kindSyncProvidersOf(sportLeague),
     ...(syncCorrectionHours !== null && { syncCorrectionHours }),
     slotDefinitions: row.slots.map(({ seasonSlot: { definition } }) => ({ slotKind: definition.slotKind, matchFormat: definition.matchFormat })),
   };
@@ -2264,7 +2262,7 @@ function endOf(row: { endDate: Date | null; endDatePrecision: StartPrecision | n
 }
 
 function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_EVENT_INCLUDE }>): SportEvent {
-  const syncProviderName = isSyncedEvent(row) ? syncProviderNameOf(row.sportLeagueSeason.sportLeague, ProviderSyncKind.EVENTS) : null;
+  const syncProviderName = syncProviderNameOf(eventSyncsOf(row), ProviderSyncKind.EVENTS);
   return {
     id: row.id,
     ...eventSyncStateOf(row),

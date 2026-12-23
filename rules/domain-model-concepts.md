@@ -280,9 +280,14 @@ ready checks pass, within its league's window before the start.
   league's published sources and which the same sync jobs read (`architecture-rules.md` §2
   *Provider and Adapter Registry Discipline*). There is no admin-authored path for a live
   league. A switched-off league returns only through its own return ticket (`workflow-rules.md`
-  §1 *One global solution, never one sport's*). An event an admin makes has no provider mapping
-  and is a test event, on a labelled test slot, on QA and test environments only: production
-  holds no test data (`architecture-rules.md` §2 *Provider and Adapter Registry Discipline*).
+  §1 *One global solution, never one sport's*). A test event is on a labelled test slot, on QA
+  and test environments only: production holds no test data (`architecture-rules.md` §2
+  *Provider and Adapter Registry Discipline*). It is made by hand, with no provider mapping, or
+  loaded as documents (#3290; Derek, 2026-12-17, #3260: test events load through the normal load).
+  Two rules hold it. A sync of a kind writes it only when the league's sync of that kind reads a
+  provider that names our own keys, whose documents name the test slot by its id; a vendor's feed
+  never reaches one. And it never counts as real play: ratings, cups, a championship year,
+  Upcoming starts and the findings about real play leave it out.
 - **Every provider key lives in a `…ProviderMapping` table**, by inclusion only, and the
   provider itself is a table, so its settings are rows rather than environment config.
 - **The retired sync paths stay retired.** Scheduled event lists, scheduled results, the

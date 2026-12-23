@@ -1,7 +1,7 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -23,6 +23,10 @@ import { moveEventStatus } from '../../support/sport-event-status';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { rowLocksOver } from '../../support/lock-code';
+import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
+import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
+import { PrismaCupRepository } from '../../../packages/core-api/src/adapters/prisma-cup-repository';
+import { PrismaChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-championship-year-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { deleteFieldRowsAndOverrides } from '../../support/override-held-deletes';
 import {
@@ -265,6 +269,74 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
 
     expect(await fieldSize()).toBe(GOLFERS.length);
     expect(await findingsOf(league.sportLeagueId)).toEqual({ 'SYNC_FAILED FIELD': ProviderSyncFindingStatus.RESOLVED });
+  });
+
+  it('place an event on the test slot a document of a provider naming our keys names by its id, leaving its definition\'s synced slot free, and take its FIELD and SCORES documents while it still counts as no real play (Upcoming starts, ratings, cups, the championship year); a vendor\'s feed naming the same id reaches no test slot, and its own place fills the synced slot alone (#3290)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    /** A test slot of the definition its synced Season slot plays, made through the root admin's route. */
+    const testSlotOf = async (sportLeagueId: string, seasonSlotId: string) => {
+      const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
+      const made = await post(`/api/v1/sport-leagues/${sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', startsAt: new Date(Date.now() + 10 * DAY).toISOString(), endsAt: new Date(Date.now() + 13 * DAY).toISOString() }, admin.headers);
+      expect(made.statusCode).toBe(201);
+      return made.json<{ slot: { id: string } }>().slot.id;
+    };
+    const eventsOn = async (seasonSlotIds: readonly string[]) => Object.fromEntries(await Promise.all(seasonSlotIds.map(async (id) => [id, (await prisma.sportEventSlot.findFirst({ where: { sportLeagueSeasonCompetitionSlotId: id }, select: { sportEventId: true } }))?.sportEventId ?? null] as const)));
+
+    const providerLeague = await documentLeague(admin.headers);
+    const fromDocuments = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const [documentsSynced] = await syncSlotsFor(prisma, { sportLeagueId: fromDocuments.sportLeagueId, sportLeagueProviderMappingId: fromDocuments.sportLeagueProviderMappingId, place: vendor('the-open'), seasonIds: [fromDocuments.sportLeagueSeasonId] });
+    const documentsTest = await testSlotOf(fromDocuments.sportLeagueId, expectDefined(documentsSynced, 'the synced slot'));
+
+    const onTestSlot = tournamentDocuments(providerLeague.code, `open-${randomUUID().slice(0, 8)}`, documentsTest);
+    await load(onTestSlot.events, admin.headers);
+
+    const onDocumentSlots = await eventsOn([expectDefined(documentsSynced, 'the synced slot'), documentsTest]);
+    const testEventId = expectDefined(onDocumentSlots[documentsTest] ?? undefined, 'the test event');
+    expect(onDocumentSlots[expectDefined(documentsSynced, 'the synced slot')]).toBeNull();
+
+    // Its FIELD and SCORES documents reach it through the same load, as they do a synced event.
+    await load(onTestSlot.field, admin.headers);
+    await prisma.sportEvent.update({ where: { id: testEventId }, data: { status: SportEventStatus.SCHEDULED } });
+    await load(onTestSlot.scores, admin.headers);
+
+    const testEventLeft = await leftIn(fromDocuments.sportLeagueId);
+    expect(testEventLeft.field.map((row) => row.participant.name)).toEqual([...GOLFERS]);
+    expect(testEventLeft.scores.map((row) => [row.name, row.score, row.scoreToPar])).toEqual([['Ada Stone', 70, -2], ['Bea Lake', 72, 0]]);
+
+    // Its scores loaded, it still counts as no real play: Upcoming starts, ratings, cups and the championship year leave it out.
+    const upcoming = await new PrismaUpcomingStartsReader(getAppPrisma()).findUpcomingStarts({ from: new Date(), to: new Date(Date.now() + 30 * DAY) });
+    expect(upcoming.map((slot) => slot.seasonSlotId)).not.toContain(documentsTest);
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: documentsTest }, data: { status: SeasonSlotStatus.COMPLETED } });
+    await expect(new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findAsOfSeasonSlotId(fromDocuments.sportLeagueId)).resolves.toBeNull();
+    const { championshipYear } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: fromDocuments.sportLeagueSeasonId }, select: { championshipYear: true } });
+    const realSlots = await prisma.sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueSeasonId: fromDocuments.sportLeagueSeasonId, isTestData: false } });
+    const cupSeasons = await new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findSeasons([{ sportLeagueId: fromDocuments.sportLeagueId, championshipYear }]);
+    expect(cupSeasons.map((season) => season.slots.length)).toEqual([realSlots]);
+    const settling = (await new PrismaChampionshipYearRepository(getAppPrisma()).readSettleSeasons([championshipYear])).get(championshipYear) ?? [];
+    expect(settling.find((season) => season.sportLeagueId === fromDocuments.sportLeagueId)?.slotCount).toBe(realSlots);
+
+    const fromVendor = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    const [vendorSynced] = await syncSlotsFor(prisma, { sportLeagueId: fromVendor.sportLeagueId, sportLeagueProviderMappingId: fromVendor.sportLeagueProviderMappingId, place: vendor('the-open'), seasonIds: [fromVendor.sportLeagueSeasonId] });
+    const vendorTest = await testSlotOf(fromVendor.sportLeagueId, expectDefined(vendorSynced, 'the vendor\'s synced slot'));
+    /** The tournament as the vendor's feed answers it, placed by `placeCode`. */
+    const fedAt = (externalId: string, placeCode: string) => {
+      const parsed = ProviderDocumentSchema.parse(tournamentDocuments(VENDOR_LEAGUE_CODE, externalId, placeCode).events);
+      if (parsed.kind !== 'EVENTS') throw new Error('An EVENTS document reads as one');
+      return parsed.events.map((event) => ({ ...event, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, providerLeagueCode: VENDOR_LEAGUE_CODE }));
+    };
+    getProviderRegistry().register(fakeSportDataProvider({
+      providerCode: ProviderCode.BALLDONTLIE,
+      getUpcomingEvents: () => Promise.resolve([...fedAt('open-by-id', vendorTest), ...fedAt('open-by-place', 'the-open')]),
+    }));
+
+    const synced = await runningEveryBackgroundJob(() => post(`/api/v1/ingestion/sport-leagues/${fromVendor.sportLeagueId}/events-sync`, {}, admin.headers));
+    expect(synced.statusCode).toBe(202);
+
+    const onVendorSlots = await eventsOn([expectDefined(vendorSynced, 'the vendor\'s synced slot'), vendorTest]);
+    expect(onVendorSlots[vendorTest]).toBeNull();
+    expect(onVendorSlots[expectDefined(vendorSynced, 'the vendor\'s synced slot')]).toEqual(expect.any(String));
+    expect(await findingsOf(fromVendor.sportLeagueId)).toEqual({ [`SLOT_VALUE_UNMAPPED ${vendorTest}`]: ProviderSyncFindingStatus.OPEN });
   });
 
   it('raise the unmapped-value finding for a slot definition with no mapping row and make no event; the identity mapping action writes the row and resolves it, and the next load makes the event', async () => {

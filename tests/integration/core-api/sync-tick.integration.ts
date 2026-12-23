@@ -7,7 +7,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -826,6 +826,31 @@ describe('one sync tick', () => {
     expect(queued).toHaveLength(4);
     // The jobs just queued pace the next tick: none is due again yet, and the findings check still waiting holds its provider's.
     await expect(tick().tick()).resolves.toBe(0);
+  });
+
+  it("queues no field or scores sync for a test event, though it is next and in play and its league's field and scores read a provider that names our keys: the tick pulls feeds, and a test event takes only the documents loaded for it (#3290)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    // Its field and scores are loaded as documents; its events sync is still pulled, so the tick names the league.
+    const documents = await prisma.providerLeague.create({
+      data: { provider: { connect: { code: ProviderCode.POOLMASTER } }, code: `tick-docs-${randomUUID().slice(0, 8)}`, name: 'Tick documents', sport: { connect: { sport: Sport.GOLF } }, webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 24 * 60, typicalGameMinutes: TYPICAL_GAME_MINUTES, statCorrectionHours: STAT_CORRECTION_HOURS },
+    });
+    madeProviderLeagueIds.push(documents.id);
+    const documentsMapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.sportLeagueId, providerLeagueId: documents.id }, select: { id: true } });
+    await prisma.sportLeagueSyncProvider.updateMany({ where: { sportLeagueId: league.sportLeagueId, syncKind: { in: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] } }, data: { sportLeagueProviderMappingId: documentsMapping.id } });
+    const next = await linkedEventStarting(league, at(24 * HOUR));
+    const live = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: { in: [next.id, live.id] } } }, data: { isTestData: true, label: 'a test slot' } });
+
+    await tick().tick();
+
+    const queued = await prisma.backgroundJob.findMany({ select: { type: true, sportEventId: true } });
+    expect(queued).toEqual(expect.arrayContaining([
+      { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportEventId: null },
+      { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, sportEventId: null },
+    ]));
+    expect(queued.filter((job) => job.sportEventId !== null)).toEqual([]);
   });
 
   it("queues one box score job per event naming its player-pick contest's Games in play, and none for a league offering no player-pick contest", async () => {

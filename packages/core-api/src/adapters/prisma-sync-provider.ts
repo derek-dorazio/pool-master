@@ -14,7 +14,7 @@ export const SELECTED_MAPPING_SELECT = {
   id: true,
   providerLeagueId: true,
   providerLeague: {
-    select: { id: true, code: true, name: true, statCorrectionHours: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, hasPlayerStats: true, syncStart: true } } },
+    select: { id: true, code: true, name: true, statCorrectionHours: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, hasPlayerStats: true, syncStart: true, namesOurKeys: true } } },
   },
 } satisfies Prisma.SportLeagueProviderMappingSelect;
 
@@ -154,6 +154,17 @@ export function syncMappingRowOf<MappingRow>(
 /** The provider league a kind's sync reads, with its provider; null when that kind is not synced. */
 function syncProviderLeagueOf(row: SyncProviderRow, kind: ProviderSyncKind): SelectedMappingRow['providerLeague'] | null {
   return syncMappingRowOf(row, kind)?.providerLeague ?? null;
+}
+
+/**
+ * A league's sync rows as one of its events takes them (#3290; the 12-17 decision on #3260): a
+ * real event every kind its league syncs, a test event only the kinds whose provider names our own
+ * keys (`Provider.namesOurKeys`), which loads it as documents. The one place an event read decides
+ * which of its league's syncs reach it; the database form of the same rule is `syncMayWrite`.
+ */
+export function eventSyncRowsOf<Row extends SyncProviderRow>(row: Row, testEvent: boolean): Row {
+  if (!testEvent) return row;
+  return { ...row, syncProviders: row.syncProviders.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys) };
 }
 
 /** The provider id a kind's synced facts carry; null when that kind is not synced. */

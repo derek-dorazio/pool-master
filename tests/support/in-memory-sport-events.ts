@@ -357,13 +357,45 @@ export class InMemorySportEvents {
   readonly slotMatchFormats = new Map<string, MatchFormat>();
   /** Season slots whose event placed a Game with a kickoff in them (#2689): the sync's plays no longer date them. */
   readonly slotsDatedByGames = new Set<string>();
+  /** Provider mappings whose provider names our own keys (`Provider.namesOurKeys`): the only ones whose sync reaches test slots (#3290). */
+  readonly mappingsNamingOurKeys = new Set<string>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStartTargets'> {
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStartTargets'> {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
       findSessionTypes: unexercised('SportLeagueSeasonRepository.findSessionTypes'),
       findScoredFormats: async (sportLeagueProviderMappingId) => [...(this.scoredFormatsByMapping.get(sportLeagueProviderMappingId) ?? [])],
+      // As the adapter: placed by their own id alone, each an event of its own, and only for a provider naming our keys.
+      findTestSyncSlots: async (sportLeagueSeasonId, sportLeagueProviderMappingId) => (this.mappingsNamingOurKeys.has(sportLeagueProviderMappingId) ? this.seasonSlots : [])
+        .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && slot.isTestData)
+        .sort((left, right) => compareText(left.id, right.id))
+        .map((slot) => ({
+          seasonSlotId: slot.id,
+          slotDefinitionId: slot.slotDefinitionId,
+          key: slot.key,
+          slotKind: slot.slotKind,
+          slotName: slot.name,
+          providerPlace: vendorPlace(slot.id),
+          linkedCode: null,
+          coveredByTemplate: this.templateCoveredSlotIds.has(slot.id) || this.templateCoveredDefinitionIds.has(slot.slotDefinitionId),
+          datedByGames: this.slotsDatedByGames.has(slot.id),
+          sportEventId: ownerOf(slot.id),
+          seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
+          competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
+          eventGrouping: EventGrouping.EVENT_PER_SLOT,
+          restOfPhase: false,
+          startsAt: slot.startsAt,
+          startsAtPrecision: slot.startsAtPrecision,
+          endsAt: slot.endsAt, endsAtPrecision: slot.endsAt === null ? null : StartPrecision.DATE_TIME,
+          status: slot.status,
+          matchFormat: this.slotMatchFormats.get(slot.id) ?? (slot.slotKind === SlotKind.TOURNAMENT ? MatchFormat.FIELD : MatchFormat.HEAD_TO_HEAD),
+          placedByWindow: false,
+          window: null,
+          conferenceTeams: null,
+          confirmedGameIds: new Set<string>(),
+          calendarWeek: null,
+        })),
       findSyncSlots: async (sportLeagueSeasonId) => this.seasonSlots
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && !slot.isTestData)
         // By id, as the adapter reads them.

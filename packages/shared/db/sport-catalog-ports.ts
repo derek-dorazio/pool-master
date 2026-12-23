@@ -1581,6 +1581,13 @@ export interface SportLeagueSeasonRepository {
    */
   findSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
   /**
+   * The Season's test slots as its events sync reads them (#3290), only where the provider mapping's
+   * provider names our own keys (`Provider.namesOurKeys`): each is placed by its own id, which the
+   * provider's document names it by, and by nothing else, as an event of its own. Empty for any
+   * other provider, whose feed never reaches a test slot. One read.
+   */
+  findTestSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
+  /**
    * The NAME_PATTERN mappings of a league's provider mapping (#2011): each normalized tournament
    * name and the slot definition it places a tournament on. Empty for a league that matches no
    * tournament by name. One read.

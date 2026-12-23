@@ -16,12 +16,12 @@ import {
 import { eventNameIn, eventNamesOf } from './event-names';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 import { placesByConfirmedGames, placesByWindow } from './slot-placement';
-import { NOT_TEST_EVENT, SYNCED_LEAGUE } from './prisma-synced-event';
+import { REAL_EVENT, SYNCED_LEAGUE } from './prisma-synced-event';
 import type { RepositoryClient } from '../core/repository-client';
 import { kindMappingIdOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** An event a provider syncs: of a synced league, and no test event. */
-const SYNCED_EVENT: Prisma.SportEventWhereInput = { sportLeague: SYNCED_LEAGUE, ...NOT_TEST_EVENT };
+const SYNCED_EVENT: Prisma.SportEventWhereInput = { sportLeague: SYNCED_LEAGUE, ...REAL_EVENT };
 
 const GAME_SELECT = {
   id: true,

@@ -466,7 +466,7 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
@@ -673,10 +673,12 @@ export class SportEventService {
     const now = this.now();
     const listsSessions = input.providerEvents.some((providerEvent) => providerEvent.sessions !== undefined);
     const namesFormats = input.providerEvents.some((providerEvent) => providerEvent.format !== undefined);
-    const [linkedEvents, seasonSlots, namePatterns, sessionTypes, scoredFormats] = await Promise.all([
+    const [linkedEvents, seasonSlots, testSlots, namePatterns, sessionTypes, scoredFormats] = await Promise.all([
       // Only an id that names one of our events is looked up: a slate's events are found by their slots (#2338).
       this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
       this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
+      // A provider naming our own keys reaches the test slots its documents name by id (#3290); any other reaches none.
+      this.deps.seasons.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       this.deps.seasons.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
       listsSessions ? this.deps.seasons.findSessionTypes(input.sportLeagueProviderMappingId) : [],
@@ -687,7 +689,9 @@ export class SportEventService {
     const ratingSlotIds = input.ratingSlotIds ?? new Set<string>();
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
-    const slots = named.slots;
+    // Names and bracket seats place only synced slots: a test slot is reached by its own id alone.
+    const syncedSlots = named.slots;
+    const slots = [...syncedSlots, ...testSlots];
     // A day-only slot's start from its provider's first timed start (#2781): asked only for the
     // field window's slots not yet due. The slot's dates are written below, by the one writer.
     const codes = input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now);
@@ -696,7 +700,7 @@ export class SportEventService {
       ...providerEvent,
       providerSlots: providerEvent.providerSlots.map((play) => withTimedStart(play, timed)),
     }));
-    const providerEvents = await this.placeByBracket({ ...input, providerEvents: timedEvents }, slots);
+    const providerEvents = await this.placeByBracket({ ...input, providerEvents: timedEvents }, syncedSlots);
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
     for (const event of linkedEvents) {
