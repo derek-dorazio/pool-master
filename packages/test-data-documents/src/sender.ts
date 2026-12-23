@@ -1,0 +1,242 @@
+/**
+ * The sender (#3290): loads a document set into a running PoolMaster through its API as a root
+ * admin, and nothing else. It sets the league up the way the docs page's set-up table does
+ * (docs/PROVIDER-DOCUMENT-LOADING.md), moves each document's dates by one offset, and loads the
+ * documents in order. It never changes a provider a league's sync already selects: a league whose
+ * sync of a kind reads another provider takes none of that kind, and the run says so.
+ *
+ * Runs are repeatable. The offset is chosen once, at the first load of the set's EVENTS document,
+ * and read back from that loaded document on every later run; a document equal to the one last
+ * loaded for its sync is not sent again; a SCORES document waits until its moment has passed.
+ */
+import {
+  addSportLeagueSeasonProviderId,
+  createProviderLeague,
+  createTestDataProvider,
+  getNewestProviderDocument,
+  listActivity,
+  listEvents,
+  listProviders,
+  listSportLeagues,
+  listSportLeagueSeasons,
+  loadProviderDocument,
+  selectSyncProviders,
+  updateSportLeague,
+  writeSportLeagueProviderIdentityMappings,
+  type Client,
+} from '@poolmaster/contract/sdk';
+import type { DocumentSet } from './document-set';
+import type { DocumentKind, DocumentOf, TestDataDocument } from './documents';
+import { offsetBetween, shiftedDocument, WEEK_MS, weeksFrom, type WeekOffset } from './shift';
+
+export const SendOutcome = {
+  /** Loaded through the load route. */
+  LOADED: 'LOADED',
+  /** Equal to the document last loaded for its sync: not sent. */
+  UNCHANGED: 'UNCHANGED',
+  /** Its moment has not passed yet. */
+  NOT_DUE: 'NOT_DUE',
+  /**
+   * A later document of the same sync and event is due too: it restates everything this one
+   * states, so only the later one is sent, and a run never sends an event's scores backwards.
+   */
+  SUPERSEDED: 'SUPERSEDED',
+  /** Its event is still a draft: scores load once it is released. */
+  WAITS_FOR_RELEASE: 'WAITS_FOR_RELEASE',
+  /** The league's sync of the kind reads another provider, which the sender never changes. */
+  OTHER_PROVIDER: 'OTHER_PROVIDER',
+} as const;
+export type SendOutcome = (typeof SendOutcome)[keyof typeof SendOutcome];
+
+export type SendRow = { readonly file: string; readonly kind: DocumentKind; readonly outcome: SendOutcome; readonly detail: string };
+
+export type SendOptions = {
+  readonly client: Client;
+  /** The moment the due checks and the first load's move are worked out from. */
+  readonly now: () => Date;
+  /** How far ahead of now the set's first event starts on its first load. */
+  readonly firstStartAfterMs: number;
+  /** How long to wait for the jobs a load queued before the next load. */
+  readonly jobsTimeoutMs?: number;
+};
+
+type Kinds = ReadonlySet<DocumentKind>;
+
+/** Sends the set; answers one row per document. A refused load stops the run with the API's answer. */
+export async function sendDocumentSet(set: DocumentSet, options: SendOptions): Promise<SendRow[]> {
+  const { client } = options;
+  const { manifest } = set;
+  const league = await sportLeagueAt(client, manifest.sportLeagueUrlSegment);
+  const providerLeagueId = await testDataProviderLeague(client, manifest, league.sport);
+  const kinds: Kinds = new Set(set.documents.map(({ document }) => document.kind));
+  const taken = new Set<DocumentKind>();
+  const others = new Map<DocumentKind, string>();
+  for (const kind of kinds) {
+    const selected = league.syncProviders.find((row) => row.syncKind === kind)?.mapping;
+    if (selected === undefined) continue;
+    if (selected.providerLeagueId === providerLeagueId) taken.add(kind);
+    else others.set(kind, selected.providerLeagueName);
+  }
+  const unselected = [...kinds].filter((kind) => !taken.has(kind) && !others.has(kind));
+  if (unselected.length > 0) {
+    await must(selectSyncProviders({ client, path: { sportLeagueId: league.id }, body: { providerLeagueId, syncKinds: unselected } }), `Sync ${league.name}'s ${unselected.join(', ')} from test data`);
+    await must(writeSportLeagueProviderIdentityMappings({ client, path: { sportLeagueId: league.id } }), `Write ${league.name}'s identity mappings`);
+  }
+  const events = set.documents.find(({ document }) => document.kind === 'EVENTS')?.document as DocumentOf<'EVENTS'> | undefined;
+  const seasonId = events === undefined || others.has('EVENTS') ? null : await currentSeasonProviderId(client, league, providerLeagueId, events.providerSeasonId);
+  if (!league.isActive && !others.has('EVENTS')) {
+    await must(updateSportLeague({ client, path: { sportLeagueId: league.id }, body: { isActive: true } }), `Switch ${league.name} on`);
+  }
+  const offset = await offsetOf(client, league.id, events, options);
+
+  const movedDueAt = (dueAt: string | null) => (dueAt === null ? null : Date.parse(dueAt) + offset.weeks * WEEK_MS);
+  const isDue = (dueAt: string | null) => { const at = movedDueAt(dueAt); return at === null || at <= options.now().getTime(); };
+  const rows: SendRow[] = [];
+  for (const [index, { file, dueAt, document: committed }] of set.documents.entries()) {
+    const { kind } = committed;
+    const other = others.get(kind);
+    if (other !== undefined) {
+      rows.push({ file, kind, outcome: SendOutcome.OTHER_PROVIDER, detail: `${league.name}'s ${kind} sync reads ${other}; the sender changes no provider a league already selects` });
+      continue;
+    }
+    if (!isDue(dueAt)) {
+      rows.push({ file, kind, outcome: SendOutcome.NOT_DUE, detail: `due ${new Date(movedDueAt(dueAt) ?? 0).toISOString()}` });
+      continue;
+    }
+    const later = set.documents.slice(index + 1).find((each) => each.document.kind === kind && sameScope(each.document, committed) && isDue(each.dueAt));
+    if (later !== undefined) {
+      rows.push({ file, kind, outcome: SendOutcome.SUPERSEDED, detail: `${later.file} is due too and states all of it` });
+      continue;
+    }
+    const document = forSeason(shiftedDocument(committed, offset), seasonId);
+    const event = await eventOf(client, league.id, document);
+    if (event === undefined && 'eventReadId' in document && kind !== 'FIELD') {
+      throw new Error(`${file}: no event of ${league.name} is read by "${document.eventReadId}"; load its EVENTS and FIELD documents first`);
+    }
+    if ((kind === 'SCORES' || kind === 'BOX_SCORES') && event?.status === 'DRAFT') {
+      rows.push({ file, kind, outcome: SendOutcome.WAITS_FOR_RELEASE, detail: `${event.name ?? document.kind} is a draft` });
+      continue;
+    }
+    const newest = await newestLoaded(client, league.id, kind, event?.id);
+    if (newest !== null && sameDocument(newest, document)) {
+      rows.push({ file, kind, outcome: SendOutcome.UNCHANGED, detail: 'equal to the document last loaded for its sync' });
+      continue;
+    }
+    // Activity is read by the clock the jobs run on, whatever moment the run's due checks take as now.
+    const since = new Date(Date.now() - CLOCK_SKEW_MARGIN_MS);
+    const loaded = await must(loadProviderDocument({ client, body: document }), `Load ${file}`);
+    await awaitJobsIdle(client, since, options.jobsTimeoutMs ?? 300_000);
+    rows.push({ file, kind, outcome: SendOutcome.LOADED, detail: `${String(loaded.syncsQueued)} syncs queued` });
+  }
+  return rows;
+}
+
+/** How far the loader reads Activity back from its own clock, for a server whose clock runs behind it. */
+const CLOCK_SKEW_MARGIN_MS = 60_000;
+
+type League = Awaited<ReturnType<typeof sportLeagueAt>>;
+
+async function sportLeagueAt(client: Client, urlSegment: string) {
+  const { sportLeagues } = await must(listSportLeagues({ client }), 'List the sport leagues');
+  const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
+  if (league === undefined) throw new Error(`No sport league has the URL segment "${urlSegment}"`);
+  return league;
+}
+
+/** The test data provider's league the set names, made where it is missing. */
+async function testDataProviderLeague(client: Client, manifest: DocumentSet['manifest'], sport: League['sport']): Promise<string> {
+  const { providerId } = await must(createTestDataProvider({ client }), 'Make the test data provider');
+  const settings = (await must(listProviders({ client }), 'List the providers')).providers.map((each) => each.settings).find((each) => each.id === providerId);
+  const existing = settings?.leagues.find((each) => each.code === manifest.providerLeague.code);
+  if (existing !== undefined) return existing.id;
+  const { league } = await must(createProviderLeague({ client, path: { providerId }, body: { ...manifest.providerLeague, sport } }), `Make the test data provider's league ${manifest.providerLeague.code}`);
+  return league.id;
+}
+
+/**
+ * The id the league's current Season has at the provider league: the documents' own, given to it
+ * where it has none yet. A provider that names our keys may already name the Season by its own
+ * id (selecting the provider gives it one), and the documents then load under that id.
+ */
+async function currentSeasonProviderId(client: Client, league: League, providerLeagueId: string, providerSeasonId: string): Promise<string> {
+  if (league.currentSeasonId === null) throw new Error(`${league.name} has no current Season to load the documents into`);
+  const { seasons } = await must(listSportLeagueSeasons({ client, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`);
+  const named = seasons.find((each) => each.id === league.currentSeasonId)?.providerMappings.find((each) => each.providerLeagueId === providerLeagueId);
+  if (named !== undefined) return named.providerSeasonId;
+  await must(addSportLeagueSeasonProviderId({ client, path: { sportLeagueId: league.id, sportLeagueSeasonId: league.currentSeasonId }, body: { providerLeagueId, providerSeasonId } }), `Give ${league.name}'s current Season the id ${providerSeasonId}`);
+  return providerSeasonId;
+}
+
+/** The document for the league's current Season: a Season-wide document names it by its id at the provider league. */
+function forSeason(document: TestDataDocument, providerSeasonId: string | null): TestDataDocument {
+  return providerSeasonId !== null && 'providerSeasonId' in document ? { ...document, providerSeasonId } : document;
+}
+
+/**
+ * The set's offset: read back from its EVENTS document as last loaded, or, on the first load,
+ * the whole weeks that start its first event `firstStartAfterMs` from now.
+ */
+async function offsetOf(client: Client, sportLeagueId: string, events: DocumentOf<'EVENTS'> | undefined, options: SendOptions): Promise<WeekOffset> {
+  if (events === undefined) throw new Error('A document set starts with its EVENTS document');
+  const [first] = [...events.events].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
+  if (first === undefined) throw new Error('The set\'s EVENTS document has no event');
+  const loaded = await newestLoaded(client, sportLeagueId, 'EVENTS', undefined);
+  const same = loaded?.kind === 'EVENTS' ? loaded.events.find((each) => each.externalId === first.externalId) : undefined;
+  if (same !== undefined) return offsetBetween(first.startDate, same.startDate);
+  return weeksFrom(new Date(first.startDate), new Date(options.now().getTime() + options.firstStartAfterMs));
+}
+
+/** The event a FIELD, SCORES or BOX_SCORES document is read for, found by the test data provider's id for it. */
+async function eventOf(client: Client, sportLeagueId: string, document: TestDataDocument) {
+  if (!('eventReadId' in document)) return undefined;
+  const { events } = await must(listEvents({ client, query: { sportLeagueId } }), 'List the league\'s events');
+  return events.find((event) => event.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === document.eventReadId));
+}
+
+async function newestLoaded(client: Client, sportLeagueId: string, kind: DocumentKind, sportEventId: string | undefined): Promise<TestDataDocument | null> {
+  const eventKind = kind === 'FIELD' || kind === 'SCORES' || kind === 'BOX_SCORES';
+  if (eventKind && sportEventId === undefined) return null;
+  const { data, response } = await getNewestProviderDocument({ client, throwOnError: false, query: { sportLeagueId, kind, ...(eventKind && { sportEventId }) } });
+  if (response?.status === 404) return null;
+  if (data === undefined) throw new Error(`Read the last loaded ${kind} document: HTTP ${String(response?.status)}`);
+  return data;
+}
+
+/** Whether two documents of one kind are for the same Season or event. */
+function sameScope(a: TestDataDocument, b: TestDataDocument): boolean {
+  if ('eventReadId' in a && 'eventReadId' in b) return a.eventReadId === b.eventReadId;
+  if ('providerSeasonId' in a && 'providerSeasonId' in b) return a.providerSeasonId === b.providerSeasonId;
+  return false;
+}
+
+/** Equal as the API stores them: the same keys and values, whatever their order. */
+function sameDocument(a: unknown, b: unknown): boolean {
+  return canonical(a) === canonical(b);
+}
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    return `{${Object.entries(value).filter(([, each]) => each !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+async function awaitJobsIdle(client: Client, since: Date, timeoutMs: number): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const { jobs } = await must(listActivity({ client, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
+    const failed = jobs.filter((job) => job.status === 'FAILED');
+    if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
+    const waiting = jobs.filter((job) => job.status === 'RUNNING' || (job.status === 'QUEUED' && Date.parse(job.runAt) <= Date.now()));
+    if (waiting.length === 0) return;
+    if (Date.now() - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/** The answer's data, or an error naming what was asked and the API's answer. */
+async function must<T>(call: Promise<{ data?: T; error?: unknown; response?: Response }>, what: string): Promise<T> {
+  const { data, error, response } = await call;
+  if (data === undefined) throw new Error(`${what}: HTTP ${String(response?.status)} ${JSON.stringify(error)}`);
+  return data;
+}
