@@ -8,7 +8,7 @@ import { BackgroundJobType } from '@poolmaster/shared/domain';
  * commit together in one unit of work. Exhaustive over the type, so a new type must say which.
  */
 export const JOB_COMMITS_EACH_WRITE = {
-  [BackgroundJobType.SYNC_EVENT_FIELD]: true,
+  [BackgroundJobType.SYNC_EVENT_FIELD]: false,
   [BackgroundJobType.SYNC_EVENT_SCORES]: true,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: false,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: false,

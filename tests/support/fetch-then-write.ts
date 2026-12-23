@@ -3,6 +3,8 @@
  * runner runs them, for a test that is about what the job does and not about the split.
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
+import { ProviderSyncKind, type EventSyncKind } from '@poolmaster/shared/domain';
+import type { EventFeedSync, EventSyncRequest, IngestionJobRecord } from '../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
 import type { FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -42,6 +44,27 @@ export function boxScoresAnswering(answer: SyncGames): Pick<GameBoxScoreSync, 'r
       return Promise.resolve(answered);
     },
   };
+}
+
+type EventFeedRun = EventSyncRequest & { kinds: readonly EventSyncKind[] };
+
+/**
+ * An event's feeds of the kinds named, one after another, as their jobs run them: the field feed's
+ * read and then its write (in `unitOfWork`), the scores feed whole. A field read the provider
+ * failed answers its FAILED record, and a field write that throws rejects, as the job's would.
+ */
+export async function runEventFeeds(sync: Pick<EventFeedSync, 'runEventSync' | 'fetchEventField'>, request: EventFeedRun, unitOfWork: WriteUnit = NO_UNIT): Promise<IngestionJobRecord[]> {
+  const { kinds, ...event } = request;
+  const jobs: IngestionJobRecord[] = [];
+  for (const kind of new Set(kinds)) {
+    if (kind !== ProviderSyncKind.FIELD) {
+      jobs.push(...await sync.runEventSync(event));
+      continue;
+    }
+    const fetched = await sync.fetchEventField(event.sport, event.providerCode, event.eventId, event.sportEventId, event.scope);
+    jobs.push('failed' in fetched ? fetched.failed : await unitOfWork.run(fetched.write));
+  }
+  return jobs;
 }
 
 /**

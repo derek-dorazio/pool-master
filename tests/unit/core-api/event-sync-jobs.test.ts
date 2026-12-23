@@ -5,12 +5,14 @@
  * in-memory tables, with the event's feed the one stand-in.
  */
 
+import { fetchThenWrite } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import {
   BackgroundJobStatus,
   BackgroundJobType,
   JobTrigger,
   ProviderCode,
+  IngestionJobStatus,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
@@ -24,12 +26,12 @@ import {
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { memoizedRead, ReadMemoKey, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
-import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
+import type { EventSyncRequest, IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { EventSyncJobs } from '../../../packages/core-api/src/modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
@@ -78,9 +80,13 @@ function setup(options: {
   running?: boolean;
   syncRuns?: InMemorySyncRuns;
   feedScope?: ProviderEventScope | null;
+  /** The field job's write, where a test has it fail. */
+  fieldWrite?: () => Promise<IngestionJobRecord>;
 } = {}) {
   const runs = options.syncRuns ?? inMemorySyncRuns();
   const runEventSync = options.runEventSync ?? jest.fn().mockResolvedValue([COMPLETED_FEED]);
+  // The scripted feed as the field's read asks it: by kind, which the scores feed's request does not name.
+  const fieldFeed: (request: EventSyncRequest & { kinds: ProviderSyncKind[] }) => Promise<IngestionJobRecord[]> = runEventSync;
   const registry = registryWith(options.running === false ? null : fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
   const sportEvents = fakeSportEventRepo({
     findById: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
@@ -93,9 +99,17 @@ function setup(options: {
   const eventSyncJobs = new EventSyncJobs({
     now: () => new Date(),
     sportEvents,
-    feeds: { runEventSync },
+    // The field feed's read and write over the same scripted feed: its read answers the record, its write hands it back.
+    feeds: {
+      runEventSync,
+      fetchEventField: async (sport, providerCode, eventId, sportEventId, scope) => {
+        const [job] = await fieldFeed({ sport, providerCode, eventId, sportEventId, scope, kinds: [ProviderSyncKind.FIELD] });
+        return job.status === IngestionJobStatus.FAILED ? { failed: job } : { write: options.fieldWrite ?? (() => Promise.resolve(job)) };
+      },
+    },
     syncRuns: runs,
     syncRunLedger: ledger,
+    runMarks: new FetchingJobRunMarks(ledger, passThroughUnitOfWork),
     registry,
     schedule: { getConfig: () => Promise.resolve({ ...defaults, SCORES: { ...defaults.SCORES, enabled: options.scoresOn ?? true } }) },
     logger: fakeLogger(),
@@ -118,8 +132,8 @@ function setup(options: {
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({
-      SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
-      SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
+      SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
+      SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
     }),
     logger: fakeLogger(),
   });
@@ -153,10 +167,12 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     expect(runEventSync).not.toHaveBeenCalled();
     await runner.drain();
 
-    expect(runEventSync.mock.calls).toEqual([
+    // The two jobs run side by side, so which feed is asked first is not fixed.
+    expect(runEventSync.mock.calls).toHaveLength(2);
+    expect(runEventSync.mock.calls).toEqual(expect.arrayContaining([
       [{ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] }],
-      [{ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.SCORES] }],
-    ]);
+      [{ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null) }],
+    ]));
     expect(runs.jobs.rows.map((job) => job.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.SUCCEEDED]);
     // The job that ran each run is named on it, so Activity opens a job's runs.
     expect(submitted.syncRuns.map((run) => runs.rows.find((row) => row.id === run.id)?.backgroundJobId)).toEqual(runs.jobs.rows.map((job) => job.id));
@@ -164,7 +180,8 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
   });
 
   it('records a failed feed on its run and finishes the job, and the other kind\'s job still runs its feed', async () => {
-    const runEventSync = jest.fn().mockRejectedValueOnce(new Error('field feed exploded')).mockResolvedValueOnce([COMPLETED_FEED]);
+    // The two jobs run side by side, so the feed is scripted by kind, not by which asks first: the field's read names its kind.
+    const runEventSync = jest.fn((request: { kinds?: unknown }) => (request.kinds === undefined ? Promise.resolve([COMPLETED_FEED]) : Promise.reject(new Error('field feed exploded'))));
     const { runs, ingestion, runner } = setup({ runEventSync });
 
     await ingestion.syncSportEvent(EVENT_ID, [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES], 'admin-1', 'a@x.test');
@@ -196,7 +213,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
     const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, { ...firstTry, attempt: 2 });
+    await eventSyncJobs.runScores({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, { ...firstTry, attempt: 2 });
 
     expect(runEventSync).not.toHaveBeenCalled();
     const interrupted = runs.rows.find((run) => run.id === started.id);
@@ -210,7 +227,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
     const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, firstTry);
+    await eventSyncJobs.runScores({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, firstTry);
 
     expect(runEventSync).not.toHaveBeenCalled();
     expect(runs.rows.find((run) => run.id === started.id)?.status).toBe(ProviderSyncRunStatus.IN_PROGRESS);
@@ -219,7 +236,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
   it('runs no feed for a run that is no longer stored', async () => {
     const { runEventSync, eventSyncJobs } = setup();
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: '00000000-0000-4000-8000-000000000009' }, firstTry))
+    await expect(eventSyncJobs.runScores({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: '00000000-0000-4000-8000-000000000009' }, firstTry))
       .resolves.toEqual({ changedCount: 0 });
     expect(runEventSync).not.toHaveBeenCalled();
   });
@@ -239,10 +256,10 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const failing = await storedRun(runs, ProviderSyncRunStatus.SUBMITTED);
     const payload = { of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: failing.id };
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, payload, firstTry)).rejects.toThrow(`The outcome of sync run ${failing.id} could not be recorded`);
+    await expect(eventSyncJobs.runScores(payload, firstTry)).rejects.toThrow(`The outcome of sync run ${failing.id} could not be recorded`);
     expect(runs.rows.find((run) => run.id === failing.id)?.status).toBe(ProviderSyncRunStatus.IN_PROGRESS);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, payload, { ...firstTry, attempt: 2 });
+    await eventSyncJobs.runScores(payload, { ...firstTry, attempt: 2 });
 
     expect(runs.rows.find((run) => run.id === failing.id)?.status).toBe(ProviderSyncRunStatus.FAILED);
     expect(runEventSync).toHaveBeenCalledTimes(1);
@@ -274,7 +291,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   it('records a run of its own, as the schedule\'s, naming the event, its sport league and the job, and syncs the event\'s feed of its kind', async () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE }))
+    await expect(fetchThenWrite(eventSyncJobs.fetchField({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE })))
       .resolves.toEqual({ changedCount: 0 });
 
     expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] });
@@ -288,15 +305,15 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const feedScope = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, gameExternalIds: [], weeks: [], windows: [] };
     const { runEventSync, eventSyncJobs } = setup({ feedScope });
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });
+    await eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });
 
-    expect(runEventSync).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, scope: feedScope, kinds: [ProviderSyncKind.SCORES] }));
+    expect(runEventSync).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, scope: feedScope }));
   });
 
   it('records a webhook\'s job as the webhook\'s', async () => {
     const { runs, eventSyncJobs } = setup();
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.WEBHOOK });
+    await eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.WEBHOOK });
 
     expect(runs.rows).toEqual([expect.objectContaining({ trigger: JobTrigger.WEBHOOK, backgroundJobId: 'job-8' })]);
   });
@@ -305,8 +322,8 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const stopped = setup({ running: false });
     const scoresOff = setup({ scoresOn: false });
 
-    await stopped.eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
-    await scoresOff.eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.WEBHOOK });
+    await fetchThenWrite(stopped.eventSyncJobs.fetchField({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE }));
+    await scoresOff.eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.WEBHOOK });
 
     expect([...stopped.runs.rows, ...scoresOff.runs.rows]).toEqual([]);
     expect(stopped.runEventSync).not.toHaveBeenCalled();
@@ -316,7 +333,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   it('syncs nothing and records no run for an event with no feed scope, though its feed\'s provider has an adapter built: its league no longer syncs from that provider, so no row says the provider is switched on', async () => {
     const { runs, runEventSync, eventSyncJobs } = setup({ feedScope: null });
 
-    await eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
+    await fetchThenWrite(eventSyncJobs.fetchField({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE }));
 
     expect(runs.rows).toEqual([]);
     expect(runEventSync).not.toHaveBeenCalled();
@@ -325,7 +342,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   it('still syncs a field while live score syncs are off: the field sync has no switch (#2086)', async () => {
     const { runEventSync, eventSyncJobs } = setup({ scoresOn: false });
 
-    await eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
+    await fetchThenWrite(eventSyncJobs.fetchField({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE }));
 
     expect(runEventSync).toHaveBeenCalledTimes(1);
   });
@@ -336,10 +353,10 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const { runs, eventSyncJobs, checkRunOutcome } = setup({ runEventSync });
     const job = { jobId: 'job-10', attempt: 1, trigger: JobTrigger.SCHEDULE };
 
-    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, job)).rejects.toBe(refusal);
+    await expect(eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, job)).rejects.toBe(refusal);
     expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, backgroundJobId: 'job-10' })]);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, job);
+    await eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, job);
 
     expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, backgroundJobId: 'job-10' })]);
     expect(checkRunOutcome.mock.calls.map(([, status]) => status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
@@ -352,7 +369,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
       backgroundJobId: 'job-9', status: ProviderSyncRunStatus.IN_PROGRESS, startedAt: new Date(), completedAt: null, ...syncRunOutcome(),
     });
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-9', attempt: 2, trigger: JobTrigger.SCHEDULE });
+    await eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-9', attempt: 2, trigger: JobTrigger.SCHEDULE });
 
     expect(runs.rows.map((run) => [run.id === left.id, run.status])).toEqual([
       [true, ProviderSyncRunStatus.FAILED],
@@ -362,13 +379,105 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   });
 });
 
+describe('the event field job, which fetches, then writes (#3005)', () => {
+  const FAILED_FEED: IngestionJobRecord = { ...COMPLETED_FEED, status: 'FAILED', errors: 1, errorLog: [{ error: 'the provider answered 500', at: new Date('2026-05-30T12:00:01.000Z') }] };
+  const scheduled = { jobId: 'job-20', attempt: 1, trigger: JobTrigger.SCHEDULE };
+  const own = { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID } as const;
+
+  it('finishes the job with nothing written and its run FAILED when the provider\'s read fails', async () => {
+    const { runs, eventSyncJobs, checkRunOutcome } = setup({ runEventSync: jest.fn().mockResolvedValue([FAILED_FEED]) });
+
+    await expect(fetchThenWrite(eventSyncJobs.fetchField(own, scheduled))).resolves.toEqual({ changedCount: 0 });
+
+    expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, backgroundJobId: 'job-20' })]);
+    expect(checkRunOutcome.mock.calls.map(([, status]) => status)).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
+  it('fails the job and leaves its run FAILED when the write throws, so the next try writes the field', async () => {
+    const dropped = new Error('The connection dropped mid-write');
+    const { runs, eventSyncJobs } = setup({ fieldWrite: () => Promise.reject(dropped) });
+
+    await expect(fetchThenWrite(eventSyncJobs.fetchField(own, scheduled))).rejects.toBe(dropped);
+
+    expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, errorMessage: expect.stringContaining('The connection dropped mid-write') })]);
+  });
+
+  it('fails a Sync now\'s job for good when its write throws, since its FAILED run is not run again', async () => {
+    const { runs, eventSyncJobs } = setup({ fieldWrite: () => Promise.reject(new Error('The connection dropped mid-write')) });
+    const submitted = await storedRun(runs, ProviderSyncRunStatus.SUBMITTED, ProviderSyncKind.FIELD);
+
+    await expect(fetchThenWrite(eventSyncJobs.fetchField({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: submitted.id }, firstTry)))
+      .rejects.toBeInstanceOf(PermanentBackgroundJobError);
+
+    expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
+  it('fails the job with its run FAILED when the read throws for a job\'s own run, and ends a Sync now\'s job there', async () => {
+    const exploded = new Error('field feed exploded');
+    const ownRun = setup({ runEventSync: jest.fn().mockRejectedValue(exploded) });
+    const syncNow = setup({ runEventSync: jest.fn().mockRejectedValue(exploded) });
+    const submitted = await storedRun(syncNow.runs, ProviderSyncRunStatus.SUBMITTED, ProviderSyncKind.FIELD);
+
+    await expect(ownRun.eventSyncJobs.fetchField(own, scheduled)).rejects.toBe(exploded);
+    await expect(fetchThenWrite(syncNow.eventSyncJobs.fetchField({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: submitted.id }, firstTry))).resolves.toEqual({ changedCount: 0 });
+
+    expect(ownRun.runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
+    expect(syncNow.runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
+  it('runs on its next try the run a try the provider turned away left SUBMITTED, recording no second run', async () => {
+    const refusal = new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(Date.now() + 60_000), 'still 429 after every retry');
+    const { runs, eventSyncJobs } = setup({ runEventSync: jest.fn().mockRejectedValueOnce(refusal).mockResolvedValue([COMPLETED_FEED]) });
+
+    await expect(eventSyncJobs.fetchField(own, scheduled)).rejects.toBe(refusal);
+    expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, backgroundJobId: 'job-20' })]);
+
+    await fetchThenWrite(eventSyncJobs.fetchField(own, scheduled));
+
+    expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, backgroundJobId: 'job-20' })]);
+  });
+
+  it('on a retry, marks the run an earlier try of the job left IN_PROGRESS FAILED as interrupted, then records and runs a new one', async () => {
+    const { runs, runEventSync, eventSyncJobs } = setup();
+    const left = await runs.create({
+      ...SCHEDULED_SCORES_RUN, kind: ProviderSyncKind.FIELD, providerCode: ProviderCode.BALLDONTLIE, sportEventId: EVENT_ID, sportLeagueId: 'pga-tour',
+      backgroundJobId: 'job-20', status: ProviderSyncRunStatus.IN_PROGRESS, startedAt: new Date(), completedAt: null, ...syncRunOutcome(),
+    });
+
+    await fetchThenWrite(eventSyncJobs.fetchField(own, { ...scheduled, attempt: 2 }));
+
+    expect(runs.rows.map((run) => [run.id === left.id, run.status, run.outcomeCode === ProviderSyncRunOutcomeCode.INTERRUPTED])).toEqual([
+      [true, ProviderSyncRunStatus.FAILED, true],
+      [false, ProviderSyncRunStatus.COMPLETED, false],
+    ]);
+    expect(runEventSync).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs no feed for a Sync now run a retry finds IN_PROGRESS, marking it interrupted, nor for one a first try finds already started or gone', async () => {
+    const { runs, runEventSync, eventSyncJobs } = setup();
+    const interrupted = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS, ProviderSyncKind.FIELD);
+    const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS, ProviderSyncKind.FIELD);
+    const submittedRun = (syncRunId: string) => ({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId }) as const;
+
+    await fetchThenWrite(eventSyncJobs.fetchField(submittedRun(interrupted.id), { ...firstTry, attempt: 2 }));
+    await fetchThenWrite(eventSyncJobs.fetchField(submittedRun(started.id), firstTry));
+    await fetchThenWrite(eventSyncJobs.fetchField(submittedRun('00000000-0000-4000-8000-000000000009'), firstTry));
+
+    expect(runEventSync).not.toHaveBeenCalled();
+    expect(runs.rows.map((run) => [run.status, run.outcomeCode === ProviderSyncRunOutcomeCode.INTERRUPTED])).toEqual([
+      [ProviderSyncRunStatus.FAILED, true],
+      [ProviderSyncRunStatus.IN_PROGRESS, false],
+    ]);
+  });
+});
+
 describe('an event sync job whose event cannot be synced', () => {
   it('fails for good when the event is gone, or has no id at its league\'s provider any more, calling no provider', async () => {
     const gone = setup({ event: null });
     const unlinked = setup({ event: linkedEvent({ providerMappings: [] }) });
 
-    await expect(gone.eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
-    await expect(unlinked.eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(gone.eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    await expect(unlinked.eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect(gone.runEventSync).not.toHaveBeenCalled();
     expect(unlinked.runEventSync).not.toHaveBeenCalled();
   });
