@@ -360,6 +360,7 @@ export class AdminOverrideActions {
         break;
       case AdminOverrideRemoval.FEEDS_NEXT_WRITE:
         // Nothing is written or queued: the admin's value stays until the feed's next write of the fact, which meets no override now.
+        break;
       case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
         // The removal's own write, in the admin's name; a feed that states the fact then writes its value by the queued sync.
         await fact.write(override, consequence.valueBecomes, { kind: 'ADMIN', userId: admin.userId, note: override.note }, at);

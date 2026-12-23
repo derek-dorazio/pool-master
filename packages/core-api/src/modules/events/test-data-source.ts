@@ -39,7 +39,7 @@ export async function handFactSourceOf(
   sportEventId: string,
   admin: { userId: string; note: string | null },
   noNoteMessage: string,
-): Promise<Exclude<FactSource, { kind: 'FEED' }>> {
+): Promise<Extract<FactSource, { kind: 'ADMIN' | 'TEST_DATA' }>> {
   const testData = testDataSourceOf(await isTestEventOf(sportEvents, sportEventId), admin.userId);
   if (testData !== null) return testData;
   if (admin.note === null) throw new SportEventError(noNoteMessage, 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);

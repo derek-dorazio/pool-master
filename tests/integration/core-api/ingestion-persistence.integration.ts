@@ -23,7 +23,6 @@ import { feedScopeOf, keyedSlotDefinitionId, linkedProviderEvent, providerEventW
 const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { holdSportEventLock, holdTransaction, waitUntilBlockedBy, waitsBehind } from '../contest-lock';
-import { expectDefined } from '../../support/expect-defined';
 import { expectSameStatementCount } from '../query-scaling';
 import { timed } from '../../support/timed-starts';
 import { eventRows } from '../leaves-others';

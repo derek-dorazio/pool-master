@@ -117,9 +117,9 @@ function sameAsHeld(each: Entered): boolean {
 /** One fact's entry decided by the one admin-entry decision, against its standing override. */
 function decide(each: Entered, standing: Parameters<typeof decideAdminEntry>[1]): AdminEntryDecision {
   switch (each.fact) {
-    case AdminOverrideFact.PARTICIPANT_NAME: return decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing, each.stored, each.entered);
-    case AdminOverrideFact.PARTICIPANT_NATIONALITY: return decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing, each.stored, each.entered);
-    case AdminOverrideFact.PARTICIPANT_STATUS: return decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing, each.stored, each.entered);
+    case AdminOverrideFact.PARTICIPANT_NAME: return decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing, each.stored, each.entered, null);
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY: return decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing, each.stored, each.entered, null);
+    case AdminOverrideFact.PARTICIPANT_STATUS: return decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[each.fact], standing, each.stored, each.entered, null);
   }
 }
 
