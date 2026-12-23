@@ -33,11 +33,12 @@ describe('fieldRowsHeldByOverrides', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('fails naming an override of a Game or a Season, which a read of field rows never answers', async () => {
+  it('fails naming an override of a Game, a Season or a participant, which a read of field rows never answers', async () => {
     const asRead = (at: AdminOverrideFactAt, id: string) => fieldRowsHeldByOverrides({ standingOverridesOn: async () => [standingOverrideOn('x', { id, ...at })], standingOverridesOnValuationsOf: async () => [] }, 'event-1', ['field-row-1']);
 
     await expect(asRead(factAt(AdminOverrideFact.GAME_KICKOFF), 'kickoff')).rejects.toThrow('Admin override kickoff is of a Game, read as a field row\'s.');
     await expect(asRead(factAt(AdminOverrideFact.SEASON_SCHEDULE_STATE), 'season')).rejects.toThrow('Admin override season is of a Season, read as a field row\'s.');
+    await expect(asRead(factAt(AdminOverrideFact.PARTICIPANT_NAME), 'participant')).rejects.toThrow('Admin override participant is of a participant, read as a field row\'s.');
   });
 });
 
@@ -65,5 +66,11 @@ describe('gamesHeldByOverrides', () => {
     const stray = recordAt('season', factAt(AdminOverrideFact.SEASON_SCHEDULE_STATE));
 
     await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override season is of a Season, read as a Game\'s.');
+  });
+
+  it('fails naming an override of a participant, which a read of Games never answers', async () => {
+    const stray = recordAt('participant', factAt(AdminOverrideFact.PARTICIPANT_STATUS));
+
+    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override participant is of a participant, read as a Game\'s.');
   });
 });
