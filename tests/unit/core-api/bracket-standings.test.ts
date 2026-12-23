@@ -423,6 +423,14 @@ describe('ContestService.getBracketLeaderboard', () => {
       .toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' });
   });
 
+  it('fails the leaderboard with the read\'s own error when the bracket\'s games cannot be read, never as a scoring refusal', async () => {
+    const context = setup();
+    const lost = new Error('the bracket\'s games could not be read');
+    context.deps.matches.findBySportEvent = () => Promise.reject(lost);
+
+    expect(await refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id))).toBe(lost);
+  });
+
   it('answers the live standings once the event is under way: points, most possible, correct picks, tiebreakers and each entry\'s champion pick', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);

@@ -911,9 +911,7 @@ export class ContestService {
    */
   private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(head: ContestHead, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
     const read = await this.leaderboards.get({ contestId: head.id, kind, shownSlot });
-    const board = boardOfKind(read.board.stored, kind);
-    if (!board) throw new Error(`Contest ${head.id} computed a ${read.board.stored.kind} board for a ${kind} read`);
-    return { etag: read.etag, board };
+    return { etag: read.etag, board: boardOfKind(head.id, read.board.stored, kind) };
   }
 
   /** One board as the cache computes it: the contest read afresh, after the key (#3114). */
@@ -2442,7 +2440,6 @@ function toSettledStanding(standing: {
   };
 }
 
-/** The stored board when it is of `kind`, else null. */
 /**
  * A board's rows as a live board reads them: a survivor board says which entries are out, the one
  * `survivorRun` the board, the standings and the reminders share; on every other board none is.
@@ -2451,8 +2448,9 @@ function liveBoardRowsOf(board: StoredBoards[LeaderboardKind]): LiveBoardRow[] {
   return board.entries.map((row) => ({ ...row, isOut: 'alive' in row && !row.alive }));
 }
 
-function boardOfKind<K extends LeaderboardKind>(stored: StoredLeaderboard, kind: K): StoredBoardOf<K> | null {
-  if (stored.kind !== kind) return null;
+/** The computed board of `kind`: the cache computes each subject's own kind, so another kind is a fault. */
+function boardOfKind<K extends LeaderboardKind>(contestId: string, stored: StoredLeaderboard, kind: K): StoredBoardOf<K> {
+  if (stored.kind !== kind) throw new Error(`Contest ${contestId} computed a ${stored.kind} board for a ${kind} read`);
   // The tag names the board's kind, so a match is that kind's board.
   return stored.board as StoredBoardOf<K>;
 }
