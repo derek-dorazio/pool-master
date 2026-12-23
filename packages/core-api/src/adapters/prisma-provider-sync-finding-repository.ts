@@ -46,7 +46,7 @@ const FINDING_INCLUDE = {
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
   cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
-  adminOverride: { select: { id: true, fact: true, sportEventId: true, seasonSlotId: true, participantId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchGameSideResultId: true, sportEventParticipantId: true, sportLeagueSeasonId: true, sportEventSlotParticipantValuationId: true } },
+  adminOverride: { select: { id: true, fact: true, sportEventId: true, seasonSlotId: true, participantId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchGameSideResultId: true, sportEventParticipantId: true, sportLeagueSeasonId: true, sportEventSlotParticipantValuationId: true, sportEventRoundMatchGamePlayerStatId: true } },
   sportLeagueCompetition: { select: { id: true, code: true, name: true } },
   sportLeagueSeason: { select: { id: true, name: true } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
