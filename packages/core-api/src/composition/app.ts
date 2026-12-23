@@ -692,7 +692,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     email,
     domainEvents,
     appBaseUrl,
-    logger: app.log,
   });
   const contestExpansionService = new ContestExpansionService({
     contests: adapters.contests,

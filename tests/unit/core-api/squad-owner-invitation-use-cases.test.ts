@@ -20,9 +20,7 @@ import {
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { emailServiceInto } from '../../support/email-service';
-import { fakeLogger } from '../../support/fake-logger';
 import type { EmailService } from '../../../packages/core-api/src/modules/email';
-import type { FastifyBaseLogger } from 'fastify';
 import { expectDefined } from '../../support/expect-defined';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
@@ -49,7 +47,6 @@ interface League3 {
   email: EmailService;
   /** Each membership the service told the commissioners had joined the league (#903 B6). */
   toldJoined: () => Array<{ leagueId: string; userId: string }>;
-  logger: jest.Mocked<FastifyBaseLogger>;
 }
 
 /** A league with a commissioner on their own team and one member who owns a team alone. */
@@ -62,7 +59,6 @@ function leagueWithTwoTeams(): League3 {
   const { squad: ownerSquad } = world.addMember({ league, user: owner });
   const outbox = inMemoryEmailMessages();
   const email = emailServiceInto(outbox);
-  const logger = fakeLogger();
   const service = calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: world.ownerInvitations,
     leagueMemberships: world.memberships,
@@ -73,13 +69,12 @@ function leagueWithTwoTeams(): League3 {
     email,
     domainEvents: testDomainEvents(),
     appBaseUrl: 'https://app.example.test/',
-    logger,
   }), viaMemberRequest);
   /** The joins the commissioners are told of at once: the at-once email jobs the joins queued (#3446). */
   const toldJoined = () => world.queuedJobs
     .filter((job) => job.type === BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL)
     .map((job) => MemberJoinedAtOnceJobPayloadSchema.parse(job.payload));
-  return { world, league, commissioner, commissionerSquad, owner, ownerSquad, service, outbox, email, toldJoined, logger };
+  return { world, league, commissioner, commissionerSquad, owner, ownerSquad, service, outbox, email, toldJoined };
 }
 
 function seedOwnerInvitation(

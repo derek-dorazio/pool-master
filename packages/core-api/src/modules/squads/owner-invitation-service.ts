@@ -1,5 +1,4 @@
 import type { Clock } from '../../core/clock';
-import type { FastifyBaseLogger } from 'fastify';
 import type {
   LeagueMembershipRepository,
   LeagueRepository,
@@ -82,7 +81,6 @@ export interface SquadOwnerInvitationServiceDeps {
   /** A join's follow-ups (#3446): its commissioners' at-once email, written with the membership that joins. */
   domainEvents: Pick<DomainEvents, 'collectEach'>;
   appBaseUrl: string;
-  logger?: FastifyBaseLogger;
 }
 
 /**
@@ -99,7 +97,6 @@ export class SquadOwnerInvitationService {
   private readonly email: Pick<EmailService, 'send'>;
   private readonly domainEvents: Pick<DomainEvents, 'collectEach'>;
   private readonly appBaseUrl: string;
-  private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
 
   constructor(deps: SquadOwnerInvitationServiceDeps) {
@@ -113,7 +110,6 @@ export class SquadOwnerInvitationService {
     this.email = deps.email;
     this.domainEvents = deps.domainEvents;
     this.appBaseUrl = deps.appBaseUrl;
-    this.logger = deps.logger;
   }
 
   /** The league's co-owner invitations the actor sees: every team's, or an owner their own team's. */
