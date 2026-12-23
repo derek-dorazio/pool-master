@@ -47,7 +47,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { createClient, createConfig, getVersion, loginUser, type Client } from '@poolmaster/contract/sdk';
-import { fetchWaitingOutRateLimit } from './rate-limited-fetch';
+import { fetchWaitingOutRateLimit } from '@poolmaster/test-data-documents';
 import { formatLoadReport, LoadAction, LoadMode, type LoadRow, LoadSubject, withoutRepeatedRows } from './load-report';
 import { catchUpTestEvents, loadSportData, selectTestSeedEventsOnSite } from './seed-golf';
 import { errorMessage } from '../../src/core/error-message';
