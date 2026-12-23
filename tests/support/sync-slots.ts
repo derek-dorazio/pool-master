@@ -106,8 +106,9 @@ export async function unmappedSlotFor(
    * `weekNumber` makes it a WEEK definition of that week, as `syncSlotsFor` does; by default a
    * TOURNAMENT. `canEndTied` makes its games ones that can end level, as a regular season's can.
    * `key` gives it another league's definition's key, for a league that copies that definition.
+   * `scoring` is how the template that lists it scores, where a suite's contests need other than the fixture's.
    */
-  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number; canEndTied?: boolean; key?: string },
+  input: { sportLeagueId: string; seasonIds: readonly string[]; weekNumber?: number; canEndTied?: boolean; key?: string; scoring?: ContestScoring },
 ): Promise<{ definitionId: string; key: string }> {
   const { definitionId } = await slotDefinitionFor(prisma, { ...input, mapping: null });
   const { key } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true } });
