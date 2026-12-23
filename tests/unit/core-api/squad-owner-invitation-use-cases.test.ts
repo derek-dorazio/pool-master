@@ -399,26 +399,16 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     expect(email.text).not.toMatch(/co-owner|other owners/);
   });
 
-  it('keeps the invitation and logs the failure when the email cannot be queued', async () => {
+  it('throws the outbox failure to the caller when the invitation email cannot be written, so its unit of work rolls the invitation back', async () => {
     const setup = leagueWithTwoTeams();
     jest.spyOn(setup.email, 'send').mockRejectedValue(new Error('outbox unavailable'));
 
-    const invitation = await setup.service.inviteOwner({
+    await expect(setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
       actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
-    });
-
-    expect(invitation.status).toBe(SquadOwnerInvitationStatus.PENDING);
-    expect(setup.world.tables.ownerInvitations.where(() => true).map((row) => row.email)).toEqual(['pat@example.com']);
-    expect(setup.logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'squadOwnerInvitation.email.failed',
-        data: expect.objectContaining({ invitationId: invitation.id, error: 'outbox unavailable' }),
-      }),
-      'Failed to queue the co-owner email',
-    );
+    })).rejects.toThrow('outbox unavailable');
   });
 
   it('sends nothing when seating an existing account fails part way', async () => {

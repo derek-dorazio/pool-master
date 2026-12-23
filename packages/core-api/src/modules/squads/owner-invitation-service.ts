@@ -39,7 +39,6 @@ import {
   type EmailService,
 } from '../email';
 import { DomainEventType, type DomainEvents, type JobsForBatchWrite } from '../domain-events';
-import { errorMessage } from '../../core/error-message';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { SquadActorRole, type SquadActor } from './squad-actor';
@@ -286,10 +285,11 @@ export class SquadOwnerInvitationService {
   }
 
   /**
-   * Tells the invitee, once the invitation is committed: an address with no account gets the
+   * Tells the invitee, in the invitation's own unit of work: an address with no account gets the
    * invitation to accept (B4), and an account seated on the squad straight away is told it was
-   * added (B5). The invitation stands if the email can't be queued, and the invite link on the
-   * squad's owners panel still works, so a failure is logged rather than thrown.
+   * added (B5). The email is a row in the same transaction, so a failure throws and the invitation
+   * rolls back with it, and the inviter is told (#3646): on Postgres a failed write inside the
+   * transaction aborts it, so catching one would answer success for an invitation never saved.
    */
   private async emailInvitee(
     invitation: SquadOwnerInvitation,
@@ -297,61 +297,50 @@ export class SquadOwnerInvitationService {
     actorUserId: string,
     addedUser: User | null,
   ): Promise<void> {
-    try {
-      const [league, inviter, owners] = await Promise.all([
-        this.leagues.findById(invitation.leagueId),
-        this.users.findById(actorUserId),
-        this.squadMembershipRepo.findBySquad(squad.id),
-      ]);
-      if (!league || !inviter) {
-        throw new Error(league ? `Inviter not found: ${actorUserId}` : `League not found: ${invitation.leagueId}`);
-      }
-      const emailLeague = { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan };
-      const inviterName = formatPersonName(inviter);
-      // Replacing a squad's sole owner leaves the invitee as its only owner, not a co-owner.
-      const soleOwner = owners.every((owner) => owner.userId === addedUser?.id);
-      if (addedUser) {
-        await this.email.send('SQUAD_OWNER_ADDED', {
-          to: emailRecipientOf(addedUser),
-          about: { kind: EmailSubjectKind.OWNER_INVITATION, squadOwnerInvitationId: invitation.id },
-          league: emailLeague,
-          data: {
-            userName: formatPersonName(addedUser),
-            inviterName,
-            squadName: squad.name,
-            leagueName: league.name,
-            leagueCode: league.leagueCode,
-            leagueHomeUrl: buildLeagueHomeUrl(this.appBaseUrl, league.leagueCode),
-            soleOwner,
-          },
-        });
-        return;
-      }
-      await this.email.send('SQUAD_OWNER_INVITE', {
-        to: { email: invitation.email },
-        about: { kind: EmailSubjectKind.OWNER_INVITATION_CODE, squadOwnerInvitationId: invitation.id, inviteCode: invitation.inviteCode },
+    const [league, inviter, owners] = await Promise.all([
+      this.leagues.findById(invitation.leagueId),
+      this.users.findById(actorUserId),
+      this.squadMembershipRepo.findBySquad(squad.id),
+    ]);
+    if (!league || !inviter) {
+      throw new Error(league ? `Inviter not found: ${actorUserId}` : `League not found: ${invitation.leagueId}`);
+    }
+    const emailLeague = { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan };
+    const inviterName = formatPersonName(inviter);
+    // Replacing a squad's sole owner leaves the invitee as its only owner, not a co-owner.
+    const soleOwner = owners.every((owner) => owner.userId === addedUser?.id);
+    if (addedUser) {
+      await this.email.send('SQUAD_OWNER_ADDED', {
+        to: emailRecipientOf(addedUser),
+        about: { kind: EmailSubjectKind.OWNER_INVITATION, squadOwnerInvitationId: invitation.id },
         league: emailLeague,
         data: {
-          recipientEmail: invitation.email,
+          userName: formatPersonName(addedUser),
           inviterName,
           squadName: squad.name,
           leagueName: league.name,
           leagueCode: league.leagueCode,
-          inviteUrl: buildSquadOwnerInviteUrl(this.appBaseUrl, invitation.inviteCode),
-          expiresAt: invitation.expiresAt,
+          leagueHomeUrl: buildLeagueHomeUrl(this.appBaseUrl, league.leagueCode),
           soleOwner,
         },
       });
-    } catch (error) {
-      this.logger?.error({
-        action: 'squadOwnerInvitation.email.failed',
-        data: {
-          invitationId: invitation.id,
-          leagueId: invitation.leagueId,
-          error: errorMessage(error),
-        },
-      }, 'Failed to queue the co-owner email');
+      return;
     }
+    await this.email.send('SQUAD_OWNER_INVITE', {
+      to: { email: invitation.email },
+      about: { kind: EmailSubjectKind.OWNER_INVITATION_CODE, squadOwnerInvitationId: invitation.id, inviteCode: invitation.inviteCode },
+      league: emailLeague,
+      data: {
+        recipientEmail: invitation.email,
+        inviterName,
+        squadName: squad.name,
+        leagueName: league.name,
+        leagueCode: league.leagueCode,
+        inviteUrl: buildSquadOwnerInviteUrl(this.appBaseUrl, invitation.inviteCode),
+        expiresAt: invitation.expiresAt,
+        soleOwner,
+      },
+    });
   }
 
   /** Revokes a pending invitation; its route's gate admitted the actor to its team (A7, #2410). */

@@ -1,12 +1,15 @@
 /**
- * The welcome email a league join sends the joiner (#3646) is a job of its own, queued in the
- * join's unit of work: an outbox write that fails cannot fail the join, nor is the email lost.
- * Through the real accept route, against real Postgres.
+ * An email a write request sends is never written inside its unit of work behind a catch (#3646):
+ * on Postgres a refused outbox write aborts the transaction, so a caught failure answers success
+ * for a change that never committed. A league join's welcome is a job of its own, queued with the
+ * join, so the join commits and the job sends it; a co-owner invitation's email and the password
+ * changed email are the change's own, so a refused write refuses the change. Through the real
+ * routes, against real Postgres.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { LeagueContextResponse } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope, LeagueContextResponse, SquadListResponse } from '@poolmaster/shared/dto';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -68,5 +71,40 @@ describe('the welcome email a league join sends the joiner', () => {
 
     expect(copies).toEqual([expect.objectContaining({ status: 'SUCCEEDED' })]);
     await expect(welcomes(leagueId)).resolves.toBe(1);
+  });
+});
+
+describe('an email that is the change\'s own', () => {
+  it('refuses a co-owner invitation whose email write the database refuses with a server error, saving no invitation, so the inviter knows to try again', async () => {
+    const commissioner = await createTestUser({ displayName: 'Invite Commissioner' });
+    const created = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload('Invite League') });
+    expect(created.statusCode).toBe(201);
+    const leagueId = created.json<LeagueContextResponse>().league.id;
+    const squads = await getApp().inject({ method: 'GET', url: API_ROUTES.squads.list(leagueId), headers: commissioner.headers });
+    const squadId = squads.json<SquadListResponse>().squads[0].id;
+    const email = `refused-${randomUUID().slice(0, 8)}@integration.test`;
+
+    const invited = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', () =>
+      getApp().inject({ method: 'POST', url: API_ROUTES.squads.createOwnerInvitation(leagueId, squadId), headers: commissioner.headers, payload: { email } }), "NEW.template_key = 'SQUAD_OWNER_INVITE'");
+
+    expect(invited.statusCode).toBe(500);
+    await expect(getPrisma().squadOwnerInvitation.count({ where: { leagueId, email } })).resolves.toBe(0);
+  });
+
+  it('refuses a password change whose changed email write the database refuses with a server error, leaving the old password in place', async () => {
+    const user = await createTestUser({ displayName: 'Password Changer' });
+    const change = () => getApp().inject({
+      method: 'POST',
+      url: API_ROUTES.users.password('me'),
+      headers: user.headers,
+      payload: { currentPassword: 'TestPass123', newPassword: 'UpdatedPassword123!', confirmNewPassword: 'UpdatedPassword123!' },
+    });
+
+    const refused = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', change, "NEW.template_key = 'PASSWORD_CHANGED'");
+
+    expect(refused.statusCode).toBe(500);
+    expect(refused.json<ErrorEnvelope>().error).toBeDefined();
+    const retried = await change();
+    expect(retried.statusCode).toBe(200);
   });
 });

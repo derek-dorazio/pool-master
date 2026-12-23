@@ -486,8 +486,8 @@ invited them, the squad, the league and its code, the expiry and an Accept invit
 `/team-invite/:code`. An account that is seated on the squad straight away is told it was added
 (`SQUAD_OWNER_ADDED`), with an Open league button, and gets no invitation. Both come from the
 league. A replacement for a squad's only owner is invited to own it, or told they now own it,
-with no mention of other owners. A failure to queue either is logged and never undoes the
-invitation, whose link the squad's owners panel still shows.
+with no mention of other owners. Either is written in the invitation's own transaction, so a
+failure to write it refuses the invitation with a server error and saves nothing (#3646).
 
 Contest entry confirmation emails ("Entry submitted") are receipts, queued when a member
 submits an entry (#481), not when its picks or tiebreaker are saved. They go to every active
@@ -534,8 +534,9 @@ signs in without a password, or the hourly limit), and the account's sessions en
 link is used.
 
 Password changed emails (#848) are queued after a reset by link and after a person changes their
-own password, once the password write commits. Like the reset,
-they have no switch in EMAIL_CONFIG. A failure to queue one is logged and never undoes the change.
+own password, in the same transaction as the password write, and sent once it commits. Like the
+reset, they have no switch in EMAIL_CONFIG. A delivery that fails never undoes the change; a failure
+to write one to the outbox refuses the change with a server error, leaving the old password (#3646).
 
 Email changed emails (`EMAIL_CHANGED`, #903 A5) go to the account's **old** address whenever its
 email changes, by its owner or by a root admin, in the same transaction as the change and its
