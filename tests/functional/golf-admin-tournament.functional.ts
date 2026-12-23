@@ -229,6 +229,8 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(gridStatus.response?.status).toBe(400);
     for (const row of [expectDefined(firstOut), expectDefined(secondOut)]) {
       const offered = await listEventParticipantStatusMoves({ client: c, path: { eventId, sportEventParticipantId: row.id } });
+      // A test event's move is its own write: no note is asked for, and none is sent.
+      expect(offered.data.noteRequired).toBe(false);
       const withdrawal = offered.data.moves.find((move) => move.toStatus === 'WITHDRAWN');
       const wd = await setEventParticipantStatus({ client: c, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus: 'WITHDRAWN', note: null } });
       expect(wd.data.consequence).toEqual(withdrawal);

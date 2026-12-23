@@ -134,6 +134,13 @@ const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
+    removal: z.literal(AdminOverrideRemoval.WRITES_UNSTATED_VALUE).describe('A correction holding out no feed value, of a fact a row always holds (a field row\'s status): the fact\'s unstated value is written now, the one the row is created with.'),
+    valueBecomes: AdminOverrideValueDtoSchema.describe('The value written now: the fact\'s unstated value.'),
+    syncQueued: z.boolean().describe('Whether the feed\'s sync of the event is queued too, as the event can still be synced: a feed that states the fact then writes its value.'),
+    automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value.'),
+  }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
     removal: z.literal(AdminOverrideRemoval.SYNCS_FEED).describe('A correction whose event\'s sync would run now: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
     feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against the correction; null where no sync has held a value out.'),
     automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle that follows once the feed\'s sync writes its value. Null where no contest has settled on the value.'),

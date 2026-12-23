@@ -17,7 +17,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, CupRepository, SeasonScheduleStateFacts, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { SeasonScheduleCompleteConsequence, SeasonScheduleEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
@@ -96,10 +96,13 @@ export class SeasonScheduleStateService {
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId });
     const season = await this.requireSeason(sportLeagueId, sportLeagueSeasonId);
     const decision = entryOf(await this.standingOf(sportLeagueSeasonId), season);
-    if (decision.refused === AdminEntryRefusal.FEED_STATES_IT) {
-      throw new SportCatalogError(`The feed states ${season.name}'s schedule is not complete: change it through the feed's document.`, 'SEASON_SCHEDULE_STATE_FED', 409);
+    if (decision.refused !== null) {
+      throw refusalError(decision.refused, {
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new SportCatalogError(`The feed states ${season.name}'s schedule is not complete: change it through the feed's document.`, 'SEASON_SCHEDULE_STATE_FED', 409),
+        [AdminEntryRefusal.SAME_VALUE]: () => new SportCatalogError(`${season.name}'s schedule is complete already.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportCatalogError(`${season.name}'s schedule entered is what removing its standing entry writes: remove the entry instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+      });
     }
-    if (decision.refused !== null) throw new SportCatalogError(`${season.name}'s schedule is complete already.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
     const consequence = await this.consequenceOf(sportLeagueSeasonId, season);
     const at = this.deps.now();
     await this.write({ sportLeagueId, sportLeagueSeasonId }, season.scheduleState, SeasonScheduleState.COMPLETE, source, at);
@@ -183,5 +186,5 @@ export class SeasonScheduleStateService {
 
 /** Whether a root admin's COMPLETE is taken now, by the one decision of every admin entry (`decideAdminEntry`). */
 function entryOf(standing: StandingAdminOverride | null, season: Pick<NonNullable<SeasonScheduleStateFacts['season']>, 'scheduleState'>): AdminEntryDecision {
-  return decideAdminEntry(SCHEDULE_STATE, standing, season.scheduleState, SeasonScheduleState.COMPLETE);
+  return decideAdminEntry(SCHEDULE_STATE, standing, season.scheduleState, SeasonScheduleState.COMPLETE, null);
 }

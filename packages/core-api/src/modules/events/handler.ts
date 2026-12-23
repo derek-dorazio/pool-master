@@ -80,7 +80,7 @@ import type { SeasonSlotWindowService } from './season-slot-window-service';
 import type { EventFieldCache } from './event-field-cache';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse, SportEventPlayerFieldQuery } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, toSeasonSlotWindowResponse } from '../../mappers/sport-catalog.mapper';
+import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, mapUpcomingSportEventToDto, toSeasonSlotWindowResponse } from '../../mappers/sport-catalog.mapper';
 
 type EventParams = { Params: { eventId: string } };
 /** An event and one Season slot it is played in, whose tier set a slot route reads or writes (#2044). */
@@ -118,7 +118,7 @@ export interface EventHandlerDeps {
   services: SportEventServices;
   ingestion: IngestionService;
   /** The Event page's header and sync rows (#1889), by the League page's rules. */
-  eventOverviews: Pick<SportLeaguePageService, 'getEventOverview' | 'listEventPlayerField'>;
+  eventOverviews: Pick<SportLeaguePageService, 'getEventOverview' | 'listEventPlayerField' | 'listUpcomingEvents'>;
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
@@ -180,11 +180,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { query } = request;
       const asOf = now();
       const events = (rootAdmin ? await sportEvents.listEventsForAdmin(query) : await sportEvents.listReleasedEvents(query)).map((summary) => mapSportEventToDto(summary, asOf));
+      // A sport's list also names what is coming up but not yet open (#3458), for Create contest.
+      const upcoming = query.sport === undefined ? [] : (await eventOverviews.listUpcomingEvents(query.sport)).map(mapUpcomingSportEventToDto);
       logger.info({
         action: 'events.route.list.success',
-        data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length },
+        data: { count: events.length, contestEligibleCount: events.filter((event) => event.contestEligible).length, upcomingCount: upcoming.length },
       }, 'Listed sport events');
-      return { events };
+      return { events, upcoming };
     },
 
     getEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
@@ -294,8 +296,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
     ): Promise<FieldRowStatusMovesResponse> => {
       const { eventId, sportEventParticipantId } = request.params;
-      const moves = await field.statusMoves(eventId, sportEventParticipantId);
-      return { sportEventParticipantId, moves: moves.map(toFieldRowStatusConsequenceDto) };
+      const { noteRequired, moves } = await field.statusMoves(eventId, sportEventParticipantId);
+      return { sportEventParticipantId, noteRequired, moves: moves.map(toFieldRowStatusConsequenceDto) };
     },
 
     /** A root admin moves one field row's status by hand (#3300); answers what the move did, and the field is read through its own route. */

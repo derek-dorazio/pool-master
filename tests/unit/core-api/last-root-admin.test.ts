@@ -65,10 +65,12 @@ function createUserWorld(seed: User[]) {
       rows.set(id, next);
       return { ...next };
     },
-    // The hold answers null once the account has left the statuses it may be deleted from (#3048).
-    holdForDelete: async (id, whileStatusIn) => (whileStatusIn.includes(expectDefined(rows.get(id)).status)
-      ? { leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }
-      : null),
+    // The hold answers STATUS_CHANGED once the account has left the statuses it may be deleted from (#3048), and GONE once it is deleted.
+    holdForDelete: async (id, whileStatusIn) => {
+      const row = rows.get(id);
+      if (row === undefined) return { outcome: 'GONE' };
+      return whileStatusIn.includes(row.status) ? { outcome: 'HELD', counts: { leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 } } : { outcome: 'STATUS_CHANGED' };
+    },
     deleteUserCascade: async (id) => {
       rows.delete(id);
     },

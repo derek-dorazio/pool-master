@@ -24,6 +24,12 @@ export const AdminEntryRefusal = {
   SAME_VALUE: 'SAME_VALUE',
   /** The feed states the full value of a fact an admin may only fill in (A4), or of one no admin writes. */
   FEED_STATES_IT: 'FEED_STATES_IT',
+  /**
+   * The value entered is the one removing the standing override would write (#3510,
+   * `valueRemovalWrites`): the feed's value it holds out, else the fact's unstated value. The way
+   * back is Remove, so no second override stacks on the first.
+   */
+  REMOVE_TO_RESTORE: 'REMOVE_TO_RESTORE',
 } as const;
 export type AdminEntryRefusal = (typeof AdminEntryRefusal)[keyof typeof AdminEntryRefusal];
 
@@ -39,12 +45,34 @@ export type AdminEntryDecision =
     replaced: AdminOverrideStoredValue | null;
   };
 
+/** The error each refusal answers, by one caller: a new refusal does not compile until every caller names its own. */
+export type AdminEntryRefusalErrors = { readonly [Refusal in AdminEntryRefusal]: () => Error };
+
+/** The error a refused entry answers, from the caller's own table of every refusal. */
+export function refusalError(refusal: AdminEntryRefusal, errors: AdminEntryRefusalErrors): Error {
+  return errors[refusal]();
+}
+
+/**
+ * What removing a standing override would write (#3510; rules/domain-model-conventions-rules.md §17
+ * *A fed value and an admin's override*): the feed's value the override holds out when it holds
+ * one, otherwise the fact's unstated value (`AdminOverrideFeedAccess.unstatedValue`), and null for
+ * a fact that can be empty, which a removal leaves to the feed. The one answer the Remove offer and
+ * the refusal of an entry of that value share; `codec` reads the held value in the caller's form.
+ */
+export function valueRemovalWrites<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'fromStored'>, standing: Pick<StandingAdminOverride, 'id' | 'heldFeedValue'>, unstated: Value | null): Value | null {
+  return standing.heldFeedValue === null ? unstated : codec.fromStored(standing.heldFeedValue, standing.id);
+}
+
 /**
  * Decides an admin's entry of one value: `stored` is what the fact holds now, the feed's unless an
- * override stands. Pure, and the same for every fact.
+ * override stands; `unstated` the fact's unstated value, null for a fact that can be empty. Pure,
+ * and the same for every fact.
  */
-export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, standing: StandingAdminOverride | null, stored: Value | null, entered: Value): AdminEntryDecision {
+export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, standing: StandingAdminOverride | null, stored: Value | null, entered: Value, unstated: Value | null): AdminEntryDecision {
   if (stored !== null && fact.equal(entered, stored)) return { refused: AdminEntryRefusal.SAME_VALUE };
+  const restored = standing === null ? null : valueRemovalWrites(fact, standing, unstated);
+  if (restored !== null && fact.equal(entered, restored)) return { refused: AdminEntryRefusal.REMOVE_TO_RESTORE };
   const replaced = stored === null ? null : fact.toStored(stored);
   // A newer entry on a fact an admin already holds keeps its kind: what the feed states has not changed.
   if (standing !== null) return { refused: null, kind: standing.kind, supersedes: standing, replaced };

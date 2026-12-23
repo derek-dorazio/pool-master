@@ -12,7 +12,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, SportEventRepository, SportEventRoundRepository } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../admin-overrides/fact-policies';
 import type { GolfRoundScorePatch, StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
@@ -85,8 +85,16 @@ export class GolfRoundEntry {
       status: patch.status !== undefined ? patch.status : stored?.status ?? null,
     };
     const standing = before === undefined ? null : await this.deps.overrides.standingOverride({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: before.sideResultId });
-    const decision = decideAdminEntry(STROKE_PLAY_ROUND, standing, stored, entered);
-    if (decision.refused !== null) throw new SportEventError('The golfer already holds that round: send only a round that changes.', 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    // A golfer's round can be empty: removing an override the feed holds nothing against clears it, so no value is unstated.
+    const decision = decideAdminEntry(STROKE_PLAY_ROUND, standing, stored, entered, null);
+    if (decision.refused !== null) {
+      throw refusalError(decision.refused, {
+        [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError('The golfer already holds that round: send only a round that changes.', 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError('The round entered is the feed\'s the standing correction holds out: remove the correction instead.', 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        // A golfer's round may always be corrected.
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error('The golfer\'s round was refused as fed in full, which a correctable fact never is.'),
+      });
+    }
     // The round's slot, as the round's write raises a settled change by: none for a round the
     // event does not have, which the write refuses (ROUND_BEYOND_SCHEDULE).
     const eventRound = (await this.deps.eventRounds.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber);

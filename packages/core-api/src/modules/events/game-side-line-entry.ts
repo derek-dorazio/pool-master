@@ -14,7 +14,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService, type SideLineWrite } from '../scoring-families/head-to-head/match-result-service';
@@ -69,10 +69,10 @@ export class GameSideLineEntry {
     // One read per value the line sends, two at most: one side of one Game, never a batch.
     const decided: DecidedValue[] = [];
     if (line.periodScores !== undefined) {
-      decided.push(refusedOrDecided(AdminOverrideFact.GAME_PERIOD_SCORES, decideAdminEntry(PERIOD_SCORES, await standingOf(AdminOverrideFact.GAME_PERIOD_SCORES), sidePeriodScoresOf(game, sideNumber), line.periodScores)));
+      decided.push(refusedOrDecided(AdminOverrideFact.GAME_PERIOD_SCORES, decideAdminEntry(PERIOD_SCORES, await standingOf(AdminOverrideFact.GAME_PERIOD_SCORES), sidePeriodScoresOf(game, sideNumber), line.periodScores, null)));
     }
     if (line.final !== undefined) {
-      decided.push(refusedOrDecided(AdminOverrideFact.GAME_SIDE_SCORE, decideAdminEntry(SIDE_SCORE, await standingOf(AdminOverrideFact.GAME_SIDE_SCORE), sideFinalScoreOf(game, sideNumber), line.final)));
+      decided.push(refusedOrDecided(AdminOverrideFact.GAME_SIDE_SCORE, decideAdminEntry(SIDE_SCORE, await standingOf(AdminOverrideFact.GAME_SIDE_SCORE), sideFinalScoreOf(game, sideNumber), line.final, null)));
     }
 
     // What the line's change leaves settled behind, by the writer's own rule for each value it sends.
@@ -98,8 +98,14 @@ export class GameSideLineEntry {
 
 /** The decision of one value, or the refusal of the whole line when the side already holds it. */
 function refusedOrDecided(fact: AdminOverrideFact, decision: AdminEntryDecision): DecidedValue {
+  const what = fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'set of period scores' : 'final score';
   if (decision.refused !== null) {
-    throw new SportEventError(`The side already holds that ${fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'set of period scores' : 'final score'}: send only the values that change.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    throw refusalError(decision.refused, {
+      [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`The side already holds that ${what}: send only the values that change.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
+      [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError(`The ${what} entered is the feed's the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+      // A side's scores may always be corrected.
+      [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`The side's ${what} was refused as fed in full, which a correctable fact never is.`),
+    });
   }
   return { fact, decision };
 }

@@ -88,6 +88,14 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
               {automaticResettleText(consequence.automaticResettle)}
             </>
           );
+        case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
+          return (
+            <>
+              Your correction is closed and <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.valueBecomes} /></Text>, the value it started with, is written now.
+              {consequence.syncQueued ? ' The feed is asked for this event too, and writes its own value if it sends one.' : ''}
+              {automaticResettleText(consequence.automaticResettle)}
+            </>
+          );
         default:
           return assertNever(consequence);
       }

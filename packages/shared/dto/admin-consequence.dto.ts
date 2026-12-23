@@ -163,6 +163,7 @@ export type FieldRowStatusConsequenceDto = z.infer<typeof FieldRowStatusConseque
 
 const FieldRowStatusMovesResponseSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto.id).'),
+  noteRequired: z.boolean().describe('Whether a move must carry a note saying why: true on every event but a test event, where a move is a root admin\'s correction of the fed status; setEventParticipantStatus refuses one without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED.'),
   moves: z.array(FieldRowStatusConsequenceDtoSchema).describe('One per status the row\'s status may move to, each with what the move does.'),
 }).describe('The status moves a root admin may make of a field row, for its confirm.');
 export type FieldRowStatusMovesResponse = z.infer<typeof FieldRowStatusMovesResponseSchema>;

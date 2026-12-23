@@ -920,6 +920,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return isTestEvent(row.slots.map((slot) => slot.seasonSlot));
   }
 
+  async coversTestSlot(sportEventId: string): Promise<boolean> {
+    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, ...COVERS_TEST_SLOT }, select: { id: true } });
+    return slot !== null;
+  }
+
   async findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>> {
     const onlyId = soleItem(sportEventIds);
     if (onlyId !== undefined) {

@@ -468,6 +468,7 @@ export const enUS = {
       CLEARS_VALUE: 'Clears the value',
       SYNCS_FEED: 'Syncs the feed',
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
+      WRITES_UNSTATED_VALUE: 'Puts the starting value back',
     },
     AdminEntryReach: {
       SETTLED_RESULT: 'A result',
@@ -1434,6 +1435,7 @@ export const enUS = {
     ADMIN_OVERRIDE_NOTE_REQUIRED: 'Add a note saying why you are entering this over the feed.',
     ADMIN_OVERRIDE_NOT_FOUND: 'That entry was not found.',
     ADMIN_OVERRIDE_REMOVE_TO_CLEAR: 'Remove the entry to clear its value.',
+    ADMIN_OVERRIDE_REMOVE_TO_RESTORE: 'That is the value removing your entry puts back. Remove the entry instead.',
     ADMIN_OVERRIDE_SAME_AS_FEED: 'The game already has that value.',
     ADMIN_OVERRIDE_YEAR_CLOSED: 'Every contest this result settled is in a championship year its league has closed, so the value can no longer be changed.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',

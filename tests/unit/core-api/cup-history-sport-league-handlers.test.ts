@@ -273,6 +273,7 @@ describe('sport league handlers', () => {
     reader: {
       readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false, readsBoxScores: false }),
       readEventPageFacts: () => Promise.resolve(null),
+      readUpcomingDrafts: () => Promise.resolve([]),
       readEventPlayerField: () => Promise.resolve(null),
       readPositions: (sportLeagueId) => known(sportLeagueId, [{
         id: 'pos1', code: 'QB', displayOrder: 1, isFieldEligible: true,
