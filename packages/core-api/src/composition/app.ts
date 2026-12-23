@@ -67,7 +67,7 @@ import { contestConfigTemplatesModule } from '../modules/contest-config-template
 import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
-import { EventDerivations } from '../modules/events/event-derivations';
+import { EventDerivations, EventResults } from '../modules/events/event-derivations';
 import { ChampionshipYearCloseService } from '../modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from '../modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
@@ -371,6 +371,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     domainEvents,
     logger: app.log,
   });
+  // The one raiser of result changes (#3113), the derivations' results step, held by the slot
+  // tiebreakers and the player scores too, which the derivations are built from or beside.
+  const eventResults = new EventResults({ domainEvents, sportEvents: adapters.sportEvents });
   const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
@@ -387,6 +390,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
     domainEvents,
+    eventResults,
     logger: app.log,
   });
   // A Provider that keeps rate limiting raises a finding on each league it syncs (#2038).
@@ -434,6 +438,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     tiebreakers: slotTiebreakers,
     slotStatuses,
     competitions: seasonCompetitionStatuses,
+    results: eventResults,
     scopeLocks: adapters.scopeLocks,
     unitOfWork: jobUnitOfWork,
   });
@@ -450,7 +455,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const gamePlayerScores = new GamePlayerScoreService({ now: now,
     scores: adapters.gamePlayerScores,
     stats: adapters.gamePlayerStats,
-    domainEvents,
+    scopeLocks: adapters.scopeLocks,
+    eventResults,
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(adapters, {

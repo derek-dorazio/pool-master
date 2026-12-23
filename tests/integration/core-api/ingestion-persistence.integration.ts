@@ -66,6 +66,7 @@ function feedIdOf(participant: { providerMappings: Array<{ externalId: string }>
   return participant.providerMappings[0]?.externalId;
 }
 
+import { resultsVersionsSince } from '../results-version';
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   const prisma = getPrisma();
@@ -138,6 +139,17 @@ describe('IngestionPersistence', () => {
     await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey } });
     await persistLinked(persistence, detail);
     await expect(rebuildJobs()).resolves.toBe(0);
+  });
+
+  it('moves the event\'s results version once with the field a sync changes, and not with a sync that changes nothing (#3113)', async () => {
+    const detail = await linkedField('integration-version-sync', 'ingestion-version-1');
+    const persistence = withRebuilds();
+    const moved = await resultsVersionsSince([await eventIdOf(detail.externalId)]);
+
+    await persistLinked(persistence, detail);
+    await expect(moved()).resolves.toEqual([1]);
+    await persistLinked(persistence, detail);
+    await expect(moved()).resolves.toEqual([1]);
   });
 
   it('leaves the seed a root admin\'s bracket seat gave a draft\'s team unchanged when a sync\'s feed sends that team none, and queues no rebuild for it', async () => {

@@ -12,6 +12,8 @@ import { refreshEventLockRows } from './lock-rows';
 import { timedPrecisionOf } from './timed-starts';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { recordingDerivations } from './event-derivations';
+import { calledVia } from './in-memory-background-jobs';
+import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 
 // Matches written straight to the database (#2046), for seeds below the repositories: each with
 // its two sides and its Game 1, and a decided one with its outcomes and Game 1's side scores.
@@ -150,8 +152,14 @@ export async function readMatchRow(prisma: PrismaClient, id: string) {
  * own), and a result on a settled slot raises no finding. `now` is when a result is recorded.
  */
 export function testMatchResults(prisma: PrismaClient, now?: Date): MatchResultService {
-  const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE };
-  return createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date());
+  const ignored = { collect: async () => NO_JOBS_FOR_WRITE, collectAll: async () => NO_JOBS_FOR_WRITE, collectResults: async () => NO_JOBS_FOR_WRITE };
+  // Each write in a unit of work of its own, as its route or job runs it: it takes the event's lock first (#3113).
+  return calledVia(createMatchResultService(adaptersOver(prisma), ignored, { raise: async () => undefined }, recordingDerivations(), () => now ?? new Date()), {
+    recordResult: inUnit, enterResult: inUnit, enterGameStatus: inUnit, writeGameStatus: inUnit, saveSideLine: inUnit, saveSideFinal: inUnit, saveSidePeriodScores: inUnit,
+  });
+  function inUnit<T>(work: () => Promise<T>): Promise<T> {
+    return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
+  }
 }
 
 /** Where the match of `id` sits in its event, for the result writer, which finds a match by its place. */

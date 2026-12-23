@@ -332,10 +332,11 @@ describe('Entering a race\'s finishing order (#1252)', () => {
       const result = (row: { id: string }, index: number): FieldSideWrite => ({
         sportEventParticipantId: row.id, position: index + 1, startPosition: null, status: GameSideStatus.FINISHED, score: null, scoreToPar: null, periodsCompleted: null,
       });
-      await repo.applyResults(event.id, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [result(expectDefined(field[0]), 8)] }], standings: [] });
+      await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [result(expectDefined(field[0]), 8)] }], standings: [] });
       const earlier = await getPrisma().sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventParticipantId: expectDefined(field[0]).id } });
 
-      await measure(() => repo.applyResults(event.id, {
+      const standingsBefore = await repo.findStandings(event.id);
+      await measure(() => repo.applyResults(event.id, { standingsBefore,
         writtenAt: new Date(),
         games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: field.map(result) }],
         standings: field.map((row, index) => ({ sportEventParticipantId: row.id, position: index + 1, displayPosition: `${index + 1}`, status: ParticipantStandingStatus.COMPLETE, asOf: AS_OF, total: null, scoreToPar: null })),
@@ -429,7 +430,7 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
       const { event, field } = await eventWithField(size);
       const repo = new PrismaFieldGameRepository(getAppPrisma());
       const first = expectDefined(field[0]);
-      await repo.applyResults(event.id, {
+      await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id),
         writtenAt: new Date(),
         games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ ...golferSide(first.id, 30), periodsCompleted: 9, status: null }] }],
         standings: [golferStanding(first.id, 0)],
@@ -437,7 +438,8 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
       const earlierSide = await getPrisma().sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventParticipantId: first.id } });
       const [earlierStanding] = await repo.findStandings(event.id);
 
-      await measure(() => repo.applyResults(event.id, {
+      const standingsBefore = await repo.findStandings(event.id);
+      await measure(() => repo.applyResults(event.id, { standingsBefore,
         writtenAt: new Date(),
         games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: field.map((row, index) => golferSide(row.id, 70 + index)) }],
         standings: field.map((row, index) => golferStanding(row.id, index)),
@@ -463,7 +465,8 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
       await prisma.sportEventRound.createMany({
         data: [2, 3, 4].map((roundNumber) => ({ sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date(Date.UTC(2026, 4, 6 + roundNumber)) })),
       });
-      const { statements } = await recordStatements(() => new PrismaFieldGameRepository(getAppPrisma()).applyResults(event.id, {
+      const standingsBefore = await new PrismaFieldGameRepository(getAppPrisma()).findStandings(event.id);
+      const { statements } = await recordStatements(() => new PrismaFieldGameRepository(getAppPrisma()).applyResults(event.id, { standingsBefore,
         writtenAt: new Date(),
         games: [1, 2, 3, 4].map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: field.map((row, index) => golferSide(row.id, 70 + index)) })),
         standings: field.map((row, index) => golferStanding(row.id, index)),
@@ -482,13 +485,13 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
     const { event, field } = await eventWithField(2, 2);
     const [golferA, golferB] = [expectDefined(field[0]), expectDefined(field[1])];
     const repo = new PrismaFieldGameRepository(prisma);
-    await repo.applyResults(event.id, {
+    await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id),
       writtenAt: new Date(),
       games: [1, 2].map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: [golferA, golferB].map((golfer) => golferSide(golfer.id, 69 + roundNumber)) })),
       standings: [],
     });
 
-    await repo.applyResults(event.id, {
+    await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id),
       writtenAt: new Date(),
       games: [
         { roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: [golferSide(golferA.id, 68)] },

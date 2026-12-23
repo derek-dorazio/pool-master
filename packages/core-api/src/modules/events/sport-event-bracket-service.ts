@@ -82,6 +82,7 @@ import {
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
 import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
+import type { EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
@@ -407,6 +408,8 @@ export interface SportEventBracketServiceDeps {
   contests: Pick<ContestRepository, 'recheckReminders'>;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** A bracket write's new results version (#3113). */
+  derivations: Pick<EventDerivations, 'afterResults'>;
   /** The event's lock rule, which each new Game's lock is worked out by before its insert (#3376). */
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLockRule'>;
   /**
@@ -500,6 +503,7 @@ export class SportEventBracketService {
     const rebuild = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
     await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs, held.bracket);
     rebuild.queued();
+    await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, matches: matches.length, kept: held.bracket.kept.length, droppedOverrides: held.bracket.droppedOverrideIds.length }, 'Loaded bracket');
     return { matches: await this.deps.matches.findBySportEvent(sportEventId), kept: held.bracket.kept };
   }
@@ -606,6 +610,7 @@ export class SportEventBracketService {
     const rebuild = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
     await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
+    await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: matches.length }, 'Added rounds to the bracket');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
@@ -656,6 +661,8 @@ export class SportEventBracketService {
    * game (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED).
    */
   async updateMatch(sportEventId: string, place: MatchPlace, edit: BracketMatchEdit): Promise<SportEventRoundMatch> {
+    // The event's row before the edit's first write: the edit ends by moving its results version (#3113).
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const match = bracket.find((candidate) => isAtPlace(candidate, place));
@@ -681,6 +688,7 @@ export class SportEventBracketService {
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.edit(match.id, toEdit(edit), now, rebuild.jobs);
     rebuild.queued();
+    await this.resultsChanged(sportEventId);
     // A squares grid closes at its game's start (#1170).
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
       await this.deps.contests.recheckReminders({ sportEventId }, now);
@@ -780,6 +788,8 @@ export class SportEventBracketService {
    * starts. Returns the bracket.
    */
   async setRoundMatchups(sportEventId: string, roundNumber: number, matchups: readonly RoundMatchup[]): Promise<SportEventRoundMatch[]> {
+    // The event's row before the round's first write: the write ends by moving its results version (#3113).
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const { bracket, seedOf, byes } = await this.requireReseededRound(sportEventId, roundNumber);
     const problems = findRoundMatchupProblems(bracket, roundNumber, matchups, seedOf, byes);
     if (problems.length > 0) {
@@ -794,6 +804,7 @@ export class SportEventBracketService {
       sides: matchup.sides,
     })), this.deps.now(), rebuild.jobs);
     rebuild.queued();
+    await this.resultsChanged(sportEventId);
     this.deps.logger?.info({ sportEventId, roundNumber, matches: matchups.length }, 'Placed a reseeded round');
     return this.deps.matches.findBySportEvent(sportEventId);
   }
@@ -905,20 +916,18 @@ export class SportEventBracketService {
     }
   }
 
-  /** The job rebuilding the event's boards, written with a bracket write that may change them (#1466, #1946). */
-  private rebuild(sportEventId: string): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
+  /** A bracket write can change what the event's boards show (#1466): a new version of its results (#3113). */
+  private async resultsChanged(sportEventId: string): Promise<void> {
+    await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
   }
 
   /**
-   * What a write loading, timing or pairing the event's games carries: the boards' rebuild, what
-   * follows a change to its games, and the job that works out its slots' dates, locks and
+   * What a write loading, timing or pairing the event's games carries: what follows a change to its games, and the job that works out its slots' dates, locks and
    * tiebreaker games (`SPORT_EVENT_BRACKET_WRITTEN`). Those are one value per round, each a write of
    * its own, so they follow by job (#2833); a new Game's lock comes with its insert (#3376).
    */
   private async gamesWrite(sportEventId: string): Promise<JobsForWrite> {
     return combineJobsForWrite(
-      await this.rebuild(sportEventId),
       await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId }),
       await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, sportEventId }),
     );

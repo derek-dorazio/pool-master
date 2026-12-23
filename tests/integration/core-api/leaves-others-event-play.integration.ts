@@ -166,10 +166,10 @@ describe('PrismaFieldGameRepository.applyResults', () => {
     const league = await w.sportLeague();
     const mine = await fieldEvent(w, league);
     const other = await fieldEvent(w, league);
-    await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.amy, 35)] }], standings: [] });
+    await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.amy, 35)] }], standings: [] });
     const before = await eventRows(other.event);
-    await w.fieldGames.applyResults(mine.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(mine.amy, 70)] }], standings: [] });
-    await w.fieldGames.applyResults(mine.event, { writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(mine.amy, 35)] }], standings: [], cancelUnfinished: true, feedFinalAt: at(9) });
+    await w.fieldGames.applyResults(mine.event, { standingsBefore: await w.fieldGames.findStandings(mine.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(mine.amy, 70)] }], standings: [] });
+    await w.fieldGames.applyResults(mine.event, { standingsBefore: await w.fieldGames.findStandings(mine.event), writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(mine.amy, 35)] }], standings: [], cancelUnfinished: true, feedFinalAt: at(9) });
     expect((await w.fieldGames.findResults(mine.event)).map((row) => [row.roundNumber, row.gameStatus])).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED]]);
     expect(await eventRows(other.event)).toEqual(before);
   });

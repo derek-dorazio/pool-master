@@ -106,8 +106,8 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // The slot definitions the event plays, read with it (#2010), the slot the game's round is
   // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
   ['SELECT sport_event_slots', 5],
-  // The result's event read, and the derivation's (#3117); and the tiebreaker step's lock on the
-  // event before it reads the slots (#3555).
+  // The result's event read, and the derivation's (#3117); the result writer's lock on the event
+  // before its first write (#3113), which the tiebreaker step reads its slots under, taking none again.
   ['SELECT sport_events', 3],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
@@ -135,8 +135,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['UPDATE sport_event_round_matches', 1],
   // The slots' tiebreaker games, in one write (#3117): no tiebreaker job waits.
   ['UPDATE sport_event_slots', 1],
-  // The event following its slot, in the request (#3111): no refresh job waits.
-  ['UPDATE sport_events', 1],
+  // The event following its slot, in the request (#3111): no refresh job waits; and the event's
+  // new results version, once for the request's results (#3113).
+  ['UPDATE sport_events', 2],
   // The slot the result completes, in the request (#3111). A test slot moves no competition, and
   // the event plays no FINAL, so no competition is read.
   ['UPDATE sport_league_season_competition_slots', 1],

@@ -590,6 +590,12 @@ export interface SportEventRepository {
    */
   coversTestSlot(sportEventId: string): Promise<boolean>;
   /**
+   * A new version of each event's results (#3113, `SportEvent.resultsVersion`, one more each), with
+   * the jobs that follow the result changes, in one unit of work: written only by the event
+   * derivations' results step. An id with no event moves nothing.
+   */
+  markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
    * that covers no slot. One read.

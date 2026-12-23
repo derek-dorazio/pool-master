@@ -23,7 +23,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminRequest } from './helpers';
+import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -202,7 +202,7 @@ export async function seasonPlayed(completedAt = new Date()) {
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 export function matchResults() {
   // A result as the feed's sync job records it; the rest as a root admin's routes call them (#3414).
-  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminRequest, { recordResult: viaJobHandler });
+  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminWriteRoute, { recordResult: viaJobUnit });
 }
 
 /**

@@ -3,7 +3,8 @@
  * provider's seeds through the one writer, a field sync that seats no team, the empty-seat and
  * unreadable-seat findings that follow, and the refusals.
  */
-import { testDomainEvents } from '../../support/domain-events';
+import { recordingDerivations } from '../../support/event-derivations';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { expect, jest } from '@jest/globals';
 import { buildSportEventParticipant } from '../../factories';
 import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
@@ -146,7 +147,7 @@ function harness(options: {
       },
       setPlayInLinks: (target, links, advances) => {
         linkWrites.push([target, [...links], [...advances]]);
-        return Promise.resolve();
+        return Promise.resolve(0);
       },
     },
     matches: { findBySportEvent: () => Promise.resolve([...(options.matches ?? [])]) },
@@ -178,7 +179,8 @@ function harness(options: {
         return Promise.resolve(0);
       },
     },
-    domainEvents: testDomainEvents(),
+    derivations: recordingDerivations(),
+    ...UNCONTENDED_SCOPE_LOCKS,
     unitOfWork: routeUnitOfWorkOverADouble(),
     providerSeeds: {
       listPlayoffSeeds: (sportLeagueId, providerSeasonId) => {

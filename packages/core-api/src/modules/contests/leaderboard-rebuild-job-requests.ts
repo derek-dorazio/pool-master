@@ -87,6 +87,17 @@ export const rebuildChangedResultsLeaderboardsHandler: DomainEventHandler<typeof
   jobs: (event, { queue }) => [rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.EVENT, event.sportEventId)],
 };
 
+/**
+ * A settle's frozen standings are what its event's boards show (#1973): the event's boards are
+ * rebuilt, as before the settle stopped raising the event's results (#3113). Retired with the
+ * rebuild job by #3114.
+ */
+export const rebuildFrozenStandingsLeaderboardsHandler: DomainEventHandler<typeof DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN> = {
+  key: 'rebuild-leaderboards-for-frozen-standings',
+  queues: [BackgroundJobType.REBUILD_LEADERBOARDS],
+  jobs: (event, { queue }) => [rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.EVENT, event.sportEventId)],
+};
+
 /** A decided game changes its event's boards, as any result does. */
 export const rebuildDecidedGameLeaderboardsHandler: DomainEventHandler<typeof DomainEventType.GAME_DECIDED> = {
   key: 'rebuild-leaderboards-for-decided-game',
