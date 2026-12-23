@@ -293,7 +293,7 @@ describe('a Season\'s SEASON_SCHEDULE_NOT_COMPLETE finding and a statement that 
 });
 
 describe('PrismaSlotStatusRepository.findSeasonSlot (#2644)', () => {
-  it('reads one Season slot by its id with its league, Season, competition and status, and the event that plays it or null; null for no such slot', async () => {
+  it('reads one Season slot by its id with its league, Season, competition and status, the event that plays it or null, and its Season\'s schedule state; null for no such slot', async () => {
     const prisma = getPrisma();
     const { sportLeagueId, sportLeagueSeasonId } = await seasonWithCup();
     const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 8, 1)), new Date(Date.UTC(YEAR, 8, 4)), false);
@@ -303,9 +303,11 @@ describe('PrismaSlotStatusRepository.findSeasonSlot (#2644)', () => {
     const competitionOf = async (id: string) => (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonCompetitionId: true } })).sportLeagueSeasonCompetitionId;
 
     await expect(slots.findSeasonSlot(unplayed)).resolves.toEqual({
-      seasonSlotId: unplayed, sportLeagueId, sportLeagueSeasonId, seasonCompetitionId: await competitionOf(unplayed), status: SeasonSlotStatus.SCHEDULED, isTestData: false, sportEventId: null,
+      seasonSlotId: unplayed, sportLeagueId, sportLeagueSeasonId, seasonCompetitionId: await competitionOf(unplayed), status: SeasonSlotStatus.SCHEDULED, isTestData: false, sportEventId: null, seasonScheduleState: null,
     });
     await expect(slots.findSeasonSlot(played)).resolves.toMatchObject({ seasonSlotId: played, sportEventId: event.id });
+    await prisma.sportLeagueSeason.update({ where: { id: sportLeagueSeasonId }, data: { scheduleState: SeasonScheduleState.COMPLETE } });
+    await expect(slots.findSeasonSlot(unplayed)).resolves.toMatchObject({ seasonSlotId: unplayed, seasonScheduleState: SeasonScheduleState.COMPLETE });
     await expect(slots.findSeasonSlot(randomUUID())).resolves.toBeNull();
   });
 });
@@ -325,8 +327,8 @@ describe('GET /api/v1/sport-leagues/:id/seasons/:id/slots/:id/status-moves (#264
         expect(moves.map((move) => move.toStatus)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
         return moves.length;
       },
-      // The slot with the event that plays it (two), then the contests and leagues a finish reaches, counted once for both moves (four).
-      statements: 6,
+      // The slot with the event that plays it and its Season's schedule state, joined (one, #3505), then the contests and leagues a finish reaches, counted once for both moves (four).
+      statements: 5,
     });
   });
 });

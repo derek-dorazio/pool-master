@@ -1,7 +1,7 @@
 import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ContestType, formatContestTypeName, type Sport, LeagueStatus } from '@poolmaster/contract';
+import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { useActiveContestTemplatesQuery } from '@/features/contests/use-active-contest-templates-query';
@@ -213,11 +213,9 @@ export function HowToPlayPage() {
   }, [catalogLoaded, requestedFormat]);
 
   // Create contest is for whoever runs an active league; only a signed-in viewer's are read.
-  const { leagues, commissionerLeagueIds } = useLeaguesQuery({ enabled: auth.isAuthenticated });
-  const createLeagues = useMemo(
-    () => (auth.isAuthenticated ? (leagues ?? []).filter((league) => league.status === LeagueStatus.ACTIVE && commissionerLeagueIds.has(league.id)) : []),
-    [auth.isAuthenticated, commissionerLeagueIds, leagues],
-  );
+  // The active leagues the viewer runs, as the API answers them (#3169).
+  const { runningLeagues } = useLeaguesQuery({ enabled: auth.isAuthenticated });
+  const createLeagues = useMemo(() => (auth.isAuthenticated ? runningLeagues ?? [] : []), [auth.isAuthenticated, runningLeagues]);
 
   const isError = templatesQuery.isError || sportLeaguesQuery.isError;
   useEffect(() => {

@@ -11,6 +11,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { BackgroundJobRepository } from '@poolmaster/shared/db';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -81,8 +82,23 @@ export const RESETTLE_GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
  * The key a slot's Re-settle job waits under: one per slot, which every later request joins, and
  * by which the one waiting is found (#3346).
  */
-export function resettleSlotContestsKey(seasonSlotId: string): string {
+function resettleSlotContestsKey(seasonSlotId: string): string {
   return `${BackgroundJobType.RESETTLE_SLOT_CONTESTS}:${seasonSlotId}`;
+}
+
+/**
+ * When each slot's Re-settle waiting to run is due, by Season slot id (#3346, #3088): the one job
+ * under the slot's key, a correction's or a root admin's. A slot with none waiting is absent. One
+ * read however many slots: what the Re-settle's own answers and the Findings page both read.
+ */
+export async function queuedResettlesOf(queued: Pick<BackgroundJobRepository, 'queuedRunAtOf'>, seasonSlotIds: readonly string[]): Promise<Map<string, Date>> {
+  const slotIds = [...new Set(seasonSlotIds)];
+  if (slotIds.length === 0) return new Map();
+  const dueAts = await queued.queuedRunAtOf(slotIds.map(resettleSlotContestsKey));
+  return new Map(slotIds.flatMap((seasonSlotId) => {
+    const dueAt = dueAts.get(resettleSlotContestsKey(seasonSlotId));
+    return dueAt === undefined ? [] : [[seasonSlotId, dueAt] as const];
+  }));
 }
 
 /**

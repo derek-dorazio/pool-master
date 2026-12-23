@@ -1,5 +1,5 @@
-import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, leagueRoleChanges, managesLeague, takesRoleChange } from '../../../packages/core-api/src/modules/leagues/league-manager';
+import { LeagueMembershipStatus, LeagueRole, LeagueStatus } from '@poolmaster/shared/domain';
+import { isActiveCommissioner, leagueListSets, leagueRoleChanges, managesLeague, takesRoleChange } from '../../../packages/core-api/src/modules/leagues/league-manager';
 
 describe('managesLeague', () => {
   const member = { isRootAdmin: false };
@@ -50,5 +50,33 @@ describe('takesRoleChange', () => {
     expect([takesRoleChange(member, LeagueRole.COMMISSIONER), takesRoleChange(member, LeagueRole.MEMBER)]).toEqual([true, false]);
     expect([takesRoleChange(commissioner, LeagueRole.MEMBER), takesRoleChange(commissioner, LeagueRole.COMMISSIONER)]).toEqual([true, false]);
     expect(takesRoleChange({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.MEMBER }, LeagueRole.COMMISSIONER)).toBe(false);
+  });
+});
+
+describe('leagueListSets (#3169)', () => {
+  const commissioner = { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER };
+  const member = { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER };
+  const row = (id: string, status: LeagueStatus, membership: { status: LeagueMembershipStatus; role: LeagueRole } | null) => ({ league: { id, status }, membership });
+
+  it('offers every active league, and an inactive one to its commissioner only, in the leagues\' order; the viewer runs the leagues they commission, the active ones listed apart', () => {
+    const sets = leagueListSets([
+      row('runs-active', LeagueStatus.ACTIVE, commissioner),
+      row('member-inactive', LeagueStatus.INACTIVE, member),
+      row('runs-inactive', LeagueStatus.INACTIVE, commissioner),
+      row('member-active', LeagueStatus.ACTIVE, member),
+    ]);
+
+    expect(sets).toEqual({
+      commissionerLeagueIds: ['runs-active', 'runs-inactive'],
+      offeredLeagueIds: ['runs-active', 'runs-inactive', 'member-active'],
+      runningLeagueIds: ['runs-active'],
+      runsOnlyInactiveLeagues: false,
+    });
+  });
+
+  it('says a viewer runs only inactive leagues when every league they commission is inactive, and not when they commission none', () => {
+    expect(leagueListSets([row('old', LeagueStatus.INACTIVE, commissioner), row('club', LeagueStatus.ACTIVE, member)]).runsOnlyInactiveLeagues).toBe(true);
+    expect(leagueListSets([row('club', LeagueStatus.ACTIVE, member)]).runsOnlyInactiveLeagues).toBe(false);
+    expect(leagueListSets([])).toEqual({ commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false });
   });
 });

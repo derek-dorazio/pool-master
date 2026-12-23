@@ -101,8 +101,8 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
 
   it.each<[AdminSlotStatusTarget, SlotStatusMoveConsequenceDto]>([
     [SeasonSlotStatus.IN_PROGRESS, { toStatus: SeasonSlotStatus.IN_PROGRESS, startsNow: true, goesLive: ONE, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false }],
-    [SeasonSlotStatus.COMPLETED, { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 2, matchesNotDecided: 2, settles: ONE, finishes: NONE, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false }],
-    [SeasonSlotStatus.CANCELLED, { toStatus: SeasonSlotStatus.CANCELLED, settles: ONE, finishes: NONE, eventBecomes: null, undoable: false }],
+    [SeasonSlotStatus.COMPLETED, { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 2, matchesNotDecided: 2, settles: ONE, finishes: NONE, eventMayStillBeMade: false, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false }],
+    [SeasonSlotStatus.CANCELLED, { toStatus: SeasonSlotStatus.CANCELLED, settles: ONE, finishes: NONE, eventMayStillBeMade: false, eventBecomes: null, undoable: false }],
   ])('the move to %s answers the consequence the read offered for it, on a test week of two games not played yet that one open two-week contest covers', async (toStatus, expected) => {
     const season = await seedSeasonOfTwoWeeks();
     const admin = await createTestUser({ displayName: 'Slot Consequence Admin', isRootAdmin: true });
@@ -132,7 +132,7 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
 
     const week1 = slotOf(season, season.week1);
     const first = await completed(week1);
-    expect(first).toEqual({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, settles: ONE, finishes: NONE, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false });
+    expect(first).toEqual({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, settles: ONE, finishes: NONE, eventMayStillBeMade: false, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false });
     expect((await move(admin, season.event.id, week1, SeasonSlotStatus.COMPLETED)).consequence).toEqual(first);
     await drainBackgroundJobs();
     expect(await settleJobs()).toBe(first.settles.contests);
@@ -141,7 +141,7 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
 
     const week2 = slotOf(season, season.week2);
     const last = await completed(week2);
-    expect(last).toEqual({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, settles: ONE, finishes: ONE, eventBecomes: SportEventStatus.COMPLETED, undoable: false });
+    expect(last).toEqual({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, settles: ONE, finishes: ONE, eventMayStillBeMade: false, eventBecomes: SportEventStatus.COMPLETED, undoable: false });
     const answered = await move(admin, season.event.id, week2, SeasonSlotStatus.COMPLETED);
     expect(answered.consequence).toEqual(last);
     expect(await eventStatus(admin, season.event.id)).toBe(SportEventStatus.COMPLETED);

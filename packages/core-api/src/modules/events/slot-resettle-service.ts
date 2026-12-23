@@ -46,7 +46,7 @@ import {
   closeResettledSlotFindingsJob,
   resettleContestJob,
   resettleSlotContestsJob,
-  resettleSlotContestsKey,
+  queuedResettlesOf,
   type CloseResettledSlotFindingsJobPayload,
   type ResettleContestJobPayload,
   type ResettleSlotContestsJobPayload,
@@ -58,7 +58,7 @@ export interface SlotResettleServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   resettles: ContestResettleRepository;
   /** The slot's waiting Re-settle job: when an automatic Re-settle is due (#3346). */
-  queued: Pick<BackgroundJobRepository, 'queuedRunAt'>;
+  queued: Pick<BackgroundJobRepository, 'queuedRunAtOf'>;
   /** The root admins told how a correction's Re-settle ended (#3060). */
   notices: Pick<SlotResettleNotices, 'tellRootAdmins'>;
   settlement: Pick<ContestSettlementService, 'resettleContest'>;
@@ -215,8 +215,8 @@ export class SlotResettleService {
    * key, a correction's or a root admin's; null when none waits. One read.
    */
   async queuedResettleOf(seasonSlotId: string): Promise<QueuedResettle | null> {
-    const dueAt = await this.deps.queued.queuedRunAt(resettleSlotContestsKey(seasonSlotId));
-    return dueAt === null ? null : { seasonSlotId, dueAt };
+    const dueAt = (await queuedResettlesOf(this.deps.queued, [seasonSlotId])).get(seasonSlotId);
+    return dueAt === undefined ? null : { seasonSlotId, dueAt };
   }
 
   /**

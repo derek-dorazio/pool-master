@@ -503,6 +503,9 @@ export class InMemoryContestWorld {
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
       findByLeague: async (leagueId, statuses) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)).sort(newestFirst),
+      findByLeagues: async (leagueIds, statuses) =>
+        [...this.contests.values()].filter((contest) => leagueIds.includes(contest.leagueId) && statuses.includes(contest.status))
+          .sort(oldestFirst),
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED

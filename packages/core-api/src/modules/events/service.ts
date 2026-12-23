@@ -61,6 +61,7 @@ import {
   ReleaseAttemptSkipReason,
   type ReleaseCheck,
   SeasonSlotStatus,
+  takesAnEvent,
   type ReleaseCheckKey,
   type Sport,
   type SportEvent,
@@ -236,7 +237,7 @@ export interface ProviderEventDetail {
  * a Season's slate whose games reach a competition with no name and plays the feed names none of
  * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 /**
@@ -312,6 +313,13 @@ export interface ProviderSeasonImport {
    * the slate's id: skipped as NO_EVENT_NAME, and raised as EVENT_NAME_MISSING.
    */
   unnamedSlots: Array<{ seasonSlotId: string; externalId: string }>;
+  /**
+   * The finished slots no event plays that a provider event would have taken (#3505), each once with
+   * the provider event's id: a finished slot is final, so no event is made on it (the provider event
+   * is skipped as SLOT_FINISHED when it takes nothing else), and each raises
+   * EVENT_LISTED_FOR_FINISHED_SLOT.
+   */
+  finishedSlotsListed: Array<{ seasonSlotId: string; externalId: string }>;
 }
 
 /** A covered event its feed no longer lists (#2431), by our id and the provider's, and whether it has started. */
@@ -664,7 +672,11 @@ export class SportEventService {
     const conflicted: ProviderSeasonImport['conflicted'] = [];
     const unnamedSlots: ProviderSeasonImport['unnamedSlots'] = [];
     /** Slots an event of this slate takes, so a second provider event cannot take one too. */
-    const taken = new Set(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.seasonSlotId])));
+    // A slot a root admin finished takes no event either (`takesAnEvent`, #3505).
+    const taken = new Set(slots.flatMap((slot) => (takesAnEvent(slot) ? [] : [slot.seasonSlotId])));
+    /** The finished slots no event plays: an event listed for one is reported, by slot. */
+    const finished = new Set(slots.flatMap((slot) => (slot.sportEventId === null && !takesAnEvent(slot) ? [slot.seasonSlotId] : [])));
+    const finishedSlotsListed = new Map<string, ProviderSeasonImport['finishedSlotsListed'][number]>();
     for (const providerEvent of providerEvents) {
       const { externalId, name } = providerEvent;
       const linkedIds = linkedIdsByExternalId.get(externalId) ?? [];
@@ -712,7 +724,13 @@ export class SportEventService {
       const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched)).flatMap((groupId) => {
         const linkedId = groupId === null ? undefined : linkedIn(groupId);
         const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        const finishedInGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId && finished.has(slot.seasonSlotId)).map(({ slot }) => slot);
+        const listFinished = () => {
+          for (const slot of finishedInGroup) if (!finishedSlotsListed.has(slot.seasonSlotId)) finishedSlotsListed.set(slot.seasonSlotId, { seasonSlotId: slot.seasonSlotId, externalId });
+        };
         if (linkedId !== undefined && groupId !== null) {
+          // The linked event would have taken them.
+          listFinished();
           groupsByEvent.set(linkedId, (groupsByEvent.get(linkedId) ?? new Set()).add(groupId));
           if (providerEvent.idKind === ProviderEventIdKind.SEASON_SLATE) slateEvents.set(linkedId, externalId);
           for (const { slot } of freeInGroup) {
@@ -723,7 +741,14 @@ export class SportEventService {
         }
         const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
-        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds) }];
+        const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds);
+        if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
+        // A finished slot is reported only where the event would have been made with it free: one
+        // whose start had passed, or that no template lists, was never to be made there (#3505).
+        const withFinished = [...freeSlots, ...finishedInGroup];
+        const reasonIfFree = unplayableReason(providerEvent, inGroup, withFinished, oneEventSlotsBeside(withFinished, slots, taken), now, ratingSlotIds);
+        if (reasonIfFree === null) listFinished();
+        return [{ plays: freeInGroup, reason: reason !== null && reasonIfFree === null ? 'SLOT_FINISHED' as const : reason }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
       const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);
@@ -850,7 +875,7 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
+    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots, finishedSlotsListed: [...finishedSlotsListed.values()] };
   }
 
   /**

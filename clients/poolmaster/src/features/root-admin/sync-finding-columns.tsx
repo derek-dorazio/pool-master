@@ -5,6 +5,7 @@ import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { sportLeagueFilterOptions } from './sport-league-filter-options';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingSubject } from './sync-finding-labels';
+import { ResettleQueuedAt } from './resettle-queued-at';
 
 const columnHelper = createColumnHelper<ProviderSyncFindingDto>();
 
@@ -64,6 +65,9 @@ export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
         <span className="flex flex-col">
           <span>{getValue() ?? '—'}</span>
           {reason === null ? null : <Text as="span" tone="muted">{reason}</Text>}
+          {row.original.resettleQueuedAt === null ? null : (
+            <Text as="span" tone="muted"><ResettleQueuedAt at={row.original.resettleQueuedAt} testId={`sync-finding-${row.original.id}-resettle-queued`} /></Text>
+          )}
         </span>
       );
     },
