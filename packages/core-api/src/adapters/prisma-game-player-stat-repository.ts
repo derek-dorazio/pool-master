@@ -12,7 +12,7 @@ import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repositor
 import { NOT_TEST_EVENT } from './prisma-synced-event';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
-import { STATED_STAT, statedStatsOf } from './prisma-stated-stats';
+import { statedStatsOf } from './prisma-stated-stats';
 
 /** A settled contest picking players: a change to the stats of a Game it covers is raised, not scored. */
 const SETTLED_PLAYER_PICK_CONTEST: Prisma.ContestWhereInput = { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, status: ContestStatus.COMPLETED };
@@ -152,9 +152,11 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
 
   async findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<StoredGamePlayerStatRow[]> {
     if (sportEventRoundMatchGameIds.length === 0) return [];
-    // Only the stated stats: a kept row with no value is a stat not stated, as no row is.
+    // Only the stated stats, by the one rule (`statedStatsOf`): a kept row with no value is a stat
+    // not stated, as no row is. The Games' kept rows are few, so they are read and left out here,
+    // where the rule also gives each row its stated value's type.
     return statedStatsOf(await this.prisma.sportEventRoundMatchGamePlayerStat.findMany({
-      where: { sportEventRoundMatchGameId: { in: [...sportEventRoundMatchGameIds] }, ...STATED_STAT },
+      where: { sportEventRoundMatchGameId: { in: [...sportEventRoundMatchGameIds] } },
       select: { id: true, sportEventRoundMatchId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchSideId: true, participantId: true, stat: true, value: true },
     }));
   }
