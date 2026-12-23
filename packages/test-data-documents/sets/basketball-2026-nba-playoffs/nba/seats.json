@@ -1,0 +1,121 @@
+[
+  {
+    "eventExternalId": "nba-playoffs-2026",
+    "seats": [
+      {
+        "teamExternalId": "nba-oklahoma-city-thunder",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-detroit-pistons",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-san-antonio-spurs",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-boston-celtics",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-denver-nuggets",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-new-york-knicks",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-los-angeles-lakers",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-cleveland-cavaliers",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-houston-rockets",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-toronto-raptors",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-minnesota-timberwolves",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-atlanta-hawks",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-philadelphia-76ers",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-portland-trail-blazers",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-orlando-magic",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nba-phoenix-suns",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 8,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

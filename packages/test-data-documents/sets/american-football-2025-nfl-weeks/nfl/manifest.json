@@ -1,0 +1,105 @@
+{
+  "provenance": "NFL, 2025: the whole season of american-football-2025-nfl-weeks-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-10-19\",\"gatheredBy\":\"load-sport-data, regular-season weeks 1 to 3 of the 2025 NFL season as played, each week its own event whose games form no bracket: kickoffs, home teams, neutral sites and scores from the ESPN scoreboard, cross-checked game by game against FixtureDownload. Teams in the 2025 playoffs keep the playoffs test file's ranking; the rest are ranked 15 to 32 by their final 2025 record from Wikipedia. Odds to win are made up from the ranking. Feed ids: each team's BALLDONTLIE id, read from the BALLDONTLIE NFL teams endpoint on 2026-12-05 and matched by full name.\",\"sources\":[{\"name\":\"ESPN NFL scoreboard, regular season week 1\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=1&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, regular season week 2\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=2&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, regular season week 3\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=3&dates=2025\"},{\"name\":\"FixtureDownload NFL 2025 fixtures and results\",\"url\":\"https://fixturedownload.com/feed/json/nfl-2025\"},{\"name\":\"2025 NFL season (Wikipedia), final standings\",\"url\":\"https://en.wikipedia.org/wiki/2025_NFL_season\"}]}",
+  "sportLeagueUrlSegment": "nfl",
+  "providerLeague": {
+    "code": "test-nfl",
+    "name": "NFL test data",
+    "quietAfterMinutes": 90,
+    "typicalGameMinutes": 210,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-field.json"
+    },
+    {
+      "file": "04-field.json"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2025-09-05T03:50:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2025-09-06T03:30:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2025-09-07T20:30:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2025-09-07T23:35:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-09-07T23:55:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2025-09-08T03:50:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2025-09-09T03:45:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2025-09-12T03:45:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2025-09-14T20:30:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2025-09-14T23:35:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2025-09-14T23:55:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2025-09-15T03:50:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2025-09-16T02:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2025-09-16T05:30:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2025-09-19T03:45:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2025-09-21T20:30:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2025-09-21T23:35:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2025-09-21T23:55:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2025-09-22T03:50:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2025-09-23T03:45:00.000Z"
+    }
+  ]
+}

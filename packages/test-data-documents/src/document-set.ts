@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { zProviderDocument } from '@poolmaster/contract/sdk/schemas';
 import type { TestDataDocument } from './documents';
+import { EventSeatsSchema, type EventSeats } from './set-seats';
 
 const IsoInstant = z.iso.datetime();
 
@@ -39,13 +40,16 @@ export type DocumentSet = {
   readonly manifest: DocumentSetManifest;
   /** In the manifest's order. */
   readonly documents: ReadonlyArray<{ readonly file: string; readonly dueAt: string | null; readonly document: TestDataDocument }>;
+  /** A seated postseason's seats, from the set's `seats.json`; none for a set without one. */
+  readonly seats: readonly EventSeats[];
 };
 
 /** A set read from its parsed manifest and its documents by file name; any document the contract would refuse fails here, before anything is sent. */
-export function documentSetOf(manifest: unknown, documentsByFile: ReadonlyMap<string, unknown>): DocumentSet {
+export function documentSetOf(manifest: unknown, documentsByFile: ReadonlyMap<string, unknown>, seats: unknown = []): DocumentSet {
   const parsed = ManifestSchema.parse(manifest);
   return {
     manifest: parsed,
+    seats: z.array(EventSeatsSchema).parse(seats),
     documents: parsed.documents.map(({ file, dueAt }) => {
       const raw = documentsByFile.get(file);
       if (raw === undefined) throw new Error(`The set's manifest names ${file}, which is not in the set`);

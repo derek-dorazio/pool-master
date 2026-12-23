@@ -1,0 +1,1 @@
+{"kind":"SCORES","shapeVersion":1,"providerCode":"TEST_DATA","providerLeagueCode":"test-nfl","eventReadId":"nfl-2025-week-3","scores":{"category":"GAME","games":[{"providerGameId":"nfl-2025-week-3-r1-m1-g1","homeTeamExternalId":"nfl-buffalo-bills","awayTeamExternalId":"nfl-miami-dolphins","scheduledAt":"2025-09-19T00:15:00.000Z","state":"FINAL","homeScore":31,"awayScore":21}]}}
