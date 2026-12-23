@@ -8,6 +8,7 @@ import type {
   AdminOverrideSubject,
   AdminOverrideKey,
   AdminOverrideNamedLocation,
+  AdminOverrideSubjectRef,
   BackgroundJobStarter,
   Sport,
   StandingAdminOverride,
@@ -35,6 +36,12 @@ export type ListedStandingAdminOverride = NamedStandingAdminOverride & {
   /** Its open finding (the feed disagrees with it); null while none is open. */
   openFindingId: string | null;
 };
+
+/** An override of one of our rows as the row's read has it, with its open finding (null while none is open). */
+export interface SubjectAdminOverride {
+  override: AdminOverrideRecord;
+  openFindingId: string | null;
+}
 
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */
 export interface AdminOverrideEntry {
@@ -115,6 +122,12 @@ export interface AdminOverrideRepository {
    * Findings page's replaced fills check Put back against. One read, however many; none for none.
    */
   standingOverridesOf(subjects: readonly AdminOverrideKey[]): Promise<StandingAdminOverride[]>;
+  /**
+   * Every override a root admin can act on of one of our rows (#3284 slices 7+8): its standing
+   * overrides, and its fills the feed replaced while their finding is open, oldest entry first,
+   * each with its open finding. One read.
+   */
+  subjectOverrides(row: AdminOverrideSubjectRef): Promise<SubjectAdminOverride[]>;
   /** One override by its id, standing or closed; null for no such override. */
   find(overrideId: string): Promise<AdminOverrideRecord | null>;
   /**

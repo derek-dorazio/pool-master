@@ -1193,6 +1193,7 @@ export const enUS = {
     FindingsRowSource: {
       SYNC_FINDING: 'Sync finding',
       FAILED_JOB: 'Failed job',
+      ADMIN_OVERRIDE_ROW: 'Entries over the feed',
     },
     ContestEventChangeKind: {
       RESCHEDULED: 'Rescheduled',
@@ -1448,6 +1449,8 @@ export const enUS = {
     ADMIN_OVERRIDE_NOT_FOUND: 'That entry was not found.',
     ADMIN_OVERRIDE_REMOVE_TO_CLEAR: 'Remove the entry to clear its value.',
     ADMIN_OVERRIDE_REMOVE_TO_RESTORE: 'That is the value removing your entry puts back. Remove the entry instead.',
+    ADMIN_OVERRIDE_ROW_CHANGED: 'Something on this row changed since you opened it. Reload to see where it stands.',
+    ADMIN_OVERRIDE_ROW_NOT_FOUND: 'Nothing on that row can be changed now.',
     ADMIN_OVERRIDE_SAME_AS_FEED: 'The game already has that value.',
     ADMIN_OVERRIDE_YEAR_CLOSED: 'Every contest this result settled is in a championship year its league has closed, so the value can no longer be changed.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',

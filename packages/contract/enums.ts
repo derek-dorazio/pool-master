@@ -3753,12 +3753,15 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
 export const FindingsRowSource = {
   SYNC_FINDING: 'SYNC_FINDING',
   FAILED_JOB: 'FAILED_JOB',
+  /** The sync findings about the overrides of one of our rows (#3284 slices 7+8): one row however many of its facts have findings. */
+  ADMIN_OVERRIDE_ROW: 'ADMIN_OVERRIDE_ROW',
 } as const;
 export type FindingsRowSource = (typeof FindingsRowSource)[keyof typeof FindingsRowSource];
 /** The order the values are declared in. */
 export const FindingsRowSourceOrder = explicitOrder<FindingsRowSource>({
   [FindingsRowSource.SYNC_FINDING]: 0,
   [FindingsRowSource.FAILED_JOB]: 1,
+  [FindingsRowSource.ADMIN_OVERRIDE_ROW]: 2,
 });
 
 /** Why an email was skipped rather than queued. */

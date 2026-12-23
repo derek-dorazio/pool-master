@@ -272,15 +272,20 @@ describe('toStandingAdminOverridesResponse', () => {
         value: null,
       };
     };
+    // Each override as the one standing override of its row: the list groups them (AdminOverrideActions.listStanding).
+    const rowOf = (view: ReturnType<typeof listed>) => ({ subject: { subject: view.override.where.subject, subjectId: view.override.subjectId }, overrides: [view] });
     const response = toStandingAdminOverridesResponse([
-      listed('kickoff', { fact: AdminOverrideFact.GAME_KICKOFF, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID } }),
-      listed('periods', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: SIDE_ONE }),
-      listed('ranking', { fact: AdminOverrideFact.FIELD_ROW_RANKING, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' } }),
-      listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } }),
-      listed('name', { fact: AdminOverrideFact.PARTICIPANT_NAME, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } }),
+      rowOf(listed('kickoff', { fact: AdminOverrideFact.GAME_KICKOFF, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID } })),
+      rowOf(listed('periods', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: SIDE_ONE })),
+      rowOf(listed('ranking', { fact: AdminOverrideFact.FIELD_ROW_RANKING, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' } })),
+      rowOf(listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } })),
+      rowOf(listed('name', { fact: AdminOverrideFact.PARTICIPANT_NAME, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } })),
     ]);
     const sportEvent = { id: EVENT_ID, ...sportEventName };
-    expect(response.standingOverrides.map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
+    expect(response.rows.map((row) => [row.subject, row.standingOverrides.length])).toEqual([
+      [AdminOverrideSubject.GAME, 1], [AdminOverrideSubject.GAME_SIDE, 1], [AdminOverrideSubject.FIELD_ROW, 1], [AdminOverrideSubject.SEASON, 1], [AdminOverrideSubject.PARTICIPANT, 1],
+    ]);
+    expect(response.rows.flatMap((row) => row.standingOverrides).map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
       ['kickoff', { subject: AdminOverrideSubject.GAME, sportEvent, gameId: GAME_ID }, null, null],
       ['periods', { subject: AdminOverrideSubject.GAME_SIDE, sportEvent, gameId: GAME_ID, sideNumber: 1 }, null, null],
       ['ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEvent, sportEventParticipantId: 'row-1' }, null, null],

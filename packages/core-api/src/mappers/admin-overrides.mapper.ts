@@ -1,8 +1,8 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
-import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
 import type { SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
-import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
+import type { AdminOverrideActionResult, AdminOverrideSubjectRowView, AdminOverrideTogetherResult, AdminOverrideView, StandingAdminOverrideRowView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
 
@@ -96,51 +96,75 @@ function toConsequenceDto(fact: AdminOverrideFact, overrideId: string, consequen
   }
 }
 
-export function toAdminOverrideResponse({ override, value, consequences, yearClosed }: AdminOverrideView): AdminOverrideResponse {
+export function toAdminOverrideResponse(view: AdminOverrideView): AdminOverrideResponse {
+  return { adminOverride: toAdminOverrideDto(view) };
+}
+
+/** One row a root admin reads and acts on together (#3284 slices 7+8): each value as its override's own read has it. */
+export function toAdminOverrideSubjectRowResponse(row: AdminOverrideSubjectRowView): AdminOverrideSubjectRowResponse {
+  return {
+    subject: row.subject.subject,
+    subjectId: row.subject.subjectId,
+    where: toAdminOverrideWhereDto(row.where),
+    values: row.values.map((view) => ({ ...toAdminOverrideDto(view), openFindingId: view.openFindingId })),
+    together: row.together.map(({ action, adminOverrideIds }) => ({ action, adminOverrideIds })),
+  };
+}
+
+export function toAdminOverrideTogetherResponse(result: AdminOverrideTogetherResult): AdminOverrideTogetherResponse {
+  return {
+    results: result.results.map(toAdminOverrideActionResponse),
+    resettlesQueued: result.resettlesQueued.map(toQueuedResettleDto),
+  };
+}
+
+function toAdminOverrideDto({ override, value, consequences, yearClosed }: AdminOverrideView): AdminOverrideResponse['adminOverride'] {
   const differing = override.fact === AdminOverrideFact.GAME_PERIOD_SCORES && value !== null && override.heldFeedValue !== null
     ? periodsThatDiffer(PERIOD_SCORES.fromStored(value, override.id), PERIOD_SCORES.fromStored(override.heldFeedValue, override.id))
     : [];
   return {
-    adminOverride: {
-      id: override.id,
-      fact: override.fact,
-      kind: override.kind,
-      status: override.status,
-      where: toAdminOverrideWhereDto(override.where),
-      note: override.note,
-      enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
-      enteredAt: override.enteredAt.toISOString(),
-      value: toNullableValueDto(override.fact, override.id, value),
-      heldFeedValue: toNullableValueDto(override.fact, override.id, override.heldFeedValue),
-      heldFeedValueAt: override.heldFeedValueAt?.toISOString() ?? null,
-      periodsDifferingFromFeed: differing,
-      keptAgainstFeedValue: toNullableValueDto(override.fact, override.id, override.keptAgainstFeedValue),
-      closeReason: override.closeReason,
-      closedValue: toNullableValueDto(override.fact, override.id, override.closedValue),
-      actions: consequences.map((consequence) => toConsequenceDto(override.fact, override.id, consequence)),
-      yearClosed,
-    },
+    id: override.id,
+    fact: override.fact,
+    kind: override.kind,
+    status: override.status,
+    where: toAdminOverrideWhereDto(override.where),
+    note: override.note,
+    enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
+    enteredAt: override.enteredAt.toISOString(),
+    value: toNullableValueDto(override.fact, override.id, value),
+    heldFeedValue: toNullableValueDto(override.fact, override.id, override.heldFeedValue),
+    heldFeedValueAt: override.heldFeedValueAt?.toISOString() ?? null,
+    periodsDifferingFromFeed: differing,
+    keptAgainstFeedValue: toNullableValueDto(override.fact, override.id, override.keptAgainstFeedValue),
+    closeReason: override.closeReason,
+    closedValue: toNullableValueDto(override.fact, override.id, override.closedValue),
+    actions: consequences.map((consequence) => toConsequenceDto(override.fact, override.id, consequence)),
+    yearClosed,
   };
 }
 
-export function toStandingAdminOverridesResponse(standing: readonly StandingAdminOverrideView[]): StandingAdminOverridesResponse {
+export function toStandingAdminOverridesResponse(rows: readonly StandingAdminOverrideRowView[]): StandingAdminOverridesResponse {
   return {
-    standingOverrides: standing.map(({ override, value }) => ({
-      id: override.id,
-      fact: override.fact,
-      kind: override.kind,
-      status: override.status,
-      sportLeague: override.sportLeague,
-      where: toAdminOverrideNamedWhereDto(override.named),
-      note: override.note,
-      enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
-      enteredAt: override.enteredAt.toISOString(),
-      value: toNullableValueDto(override.fact, override.id, value),
-      heldFeedValue: toNullableValueDto(override.fact, override.id, override.heldFeedValue),
-      heldFeedValueAt: override.heldFeedValueAt?.toISOString() ?? null,
-      keptAgainstFeedValue: toNullableValueDto(override.fact, override.id, override.keptAgainstFeedValue),
-      lastSyncRunId: override.lastSyncRunId,
-      openFindingId: override.openFindingId,
+    rows: rows.map(({ subject, overrides }) => ({
+      subject: subject.subject,
+      subjectId: subject.subjectId,
+      standingOverrides: overrides.map(({ override, value }) => ({
+        id: override.id,
+        fact: override.fact,
+        kind: override.kind,
+        status: override.status,
+        sportLeague: override.sportLeague,
+        where: toAdminOverrideNamedWhereDto(override.named),
+        note: override.note,
+        enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
+        enteredAt: override.enteredAt.toISOString(),
+        value: toNullableValueDto(override.fact, override.id, value),
+        heldFeedValue: toNullableValueDto(override.fact, override.id, override.heldFeedValue),
+        heldFeedValueAt: override.heldFeedValueAt?.toISOString() ?? null,
+        keptAgainstFeedValue: toNullableValueDto(override.fact, override.id, override.keptAgainstFeedValue),
+        lastSyncRunId: override.lastSyncRunId,
+        openFindingId: override.openFindingId,
+      })),
     })),
   };
 }
@@ -150,8 +174,12 @@ export function toAdminOverrideActionResponse(result: AdminOverrideActionResult)
     adminOverrideId: result.adminOverrideId,
     where: toAdminOverrideWhereDto(result.where),
     consequence: toConsequenceDto(result.fact, result.adminOverrideId, result.consequence),
-    resettleQueued: result.resettleQueued === null ? null : { seasonSlotId: result.resettleQueued.seasonSlotId, dueAt: result.resettleQueued.dueAt.toISOString() },
+    resettleQueued: result.resettleQueued === null ? null : toQueuedResettleDto(result.resettleQueued),
   };
+}
+
+function toQueuedResettleDto(queued: QueuedResettle): { seasonSlotId: string; dueAt: string } {
+  return { seasonSlotId: queued.seasonSlotId, dueAt: queued.dueAt.toISOString() };
 }
 
 /** Where an override's value is, its event or Season named by id. */

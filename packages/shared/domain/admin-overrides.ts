@@ -56,6 +56,70 @@ export function adminOverrideSubjectKeyOf(fact: AdminOverrideFact): AdminOverrid
   return adminOverrideSubjectColumnOf(ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
 }
 
+/**
+ * One of our rows that overrides hang on (#3284 slices 7+8): a Game side, a Game, a field row or a
+ * Season, by its id. Every override of a fact of that row is one row a root admin reads and acts
+ * on together (the grouped row of Findings and Overrides); findings stay one per fact.
+ */
+export interface AdminOverrideSubjectRef {
+  subject: AdminOverrideSubject;
+  subjectId: string;
+}
+
+/** The row an override hangs on: its fact's subject and the subject's id. */
+export function adminOverrideSubjectRefOf(override: { fact: AdminOverrideFact; subjectId: string }): AdminOverrideSubjectRef {
+  return { subject: ADMIN_OVERRIDE_FACT_SUBJECTS[override.fact], subjectId: override.subjectId };
+}
+
+/** The facts whose overrides hang on a row of this kind, in the facts' declared order; none for a kind no fact has. */
+export function adminOverrideFactsOfSubject(subject: AdminOverrideSubject): AdminOverrideFact[] {
+  return (Object.keys(ADMIN_OVERRIDE_FACT_SUBJECTS) as AdminOverrideFact[]).filter((fact) => ADMIN_OVERRIDE_FACT_SUBJECTS[fact] === subject);
+}
+
+/**
+ * Groups items by the row their override hangs on, in the order each row is first met: the one
+ * grouping the subject row reads, the Overrides list and the Findings list share, so a list and
+ * its count never group differently.
+ */
+export function groupByAdminOverrideSubject<Item>(items: readonly Item[], subjectOf: (item: Item) => AdminOverrideSubjectRef): Array<{ subject: AdminOverrideSubjectRef; items: [Item, ...Item[]] }> {
+  return groupInFirstMetOrder(items, subjectOf);
+}
+
+/**
+ * The Findings rows a list of findings makes (#3284 slices 7+8): every finding about an override
+ * joins the one row of the row its override hangs on, however many of that row's facts it has
+ * findings about, and any other finding is a row of its own, in the order each row is first met.
+ * The one function the Findings list and its count of what needs action share, so a row is
+ * counted once.
+ */
+export function groupFindingsIntoRows<Finding extends { adminOverride: { fact: AdminOverrideFact; subjectId: string } | null }>(findings: readonly Finding[]): Array<{ overrideRow: AdminOverrideSubjectRef | null; findings: [Finding, ...Finding[]] }> {
+  return groupInFirstMetOrder(findings, ({ adminOverride }): AdminOverrideSubjectRef | null => (adminOverride === null ? null : adminOverrideSubjectRefOf(adminOverride)))
+    .map(({ subject, items }) => ({ overrideRow: subject, findings: items }));
+}
+
+/** Groups items by row in the order each row is first met; an item with no row is a group of its own. */
+function groupInFirstMetOrder<Item, Ref extends AdminOverrideSubjectRef | null>(items: readonly Item[], subjectOf: (item: Item) => Ref): Array<{ subject: Ref; items: [Item, ...Item[]] }> {
+  const groups: Array<{ subject: Ref; items: [Item, ...Item[]] }> = [];
+  const bySubject = new Map<AdminOverrideSubject, Map<string, [Item, ...Item[]]>>();
+  for (const item of items) {
+    const subject = subjectOf(item);
+    if (subject === null) {
+      groups.push({ subject, items: [item] });
+      continue;
+    }
+    const ofKind = bySubject.get(subject.subject) ?? new Map<string, [Item, ...Item[]]>();
+    bySubject.set(subject.subject, ofKind);
+    const group = ofKind.get(subject.subjectId);
+    if (group !== undefined) group.push(item);
+    else {
+      const started: [Item, ...Item[]] = [item];
+      ofKind.set(subject.subjectId, started);
+      groups.push({ subject, items: started });
+    }
+  }
+  return groups;
+}
+
 /** One fact of one of our rows: what an override is about. */
 export type AdminOverrideKey = {
   [Fact in AdminOverrideFact]: { fact: Fact; subjectId: string };

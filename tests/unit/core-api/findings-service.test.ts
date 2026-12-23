@@ -5,6 +5,8 @@
  */
 import { expect } from '@jest/globals';
 import {
+  AdminOverrideFact,
+  AdminOverrideSubject,
   BackgroundJobStatus,
   BackgroundJobType,
   FindingsRowSource,
@@ -22,7 +24,7 @@ const NOW = new Date('2027-03-01T12:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
 
 function finding(id: string, severity: ProviderSyncFindingSeverity, lastSeenAt: Date, status: ProviderSyncFindingStatus = ProviderSyncFindingStatus.OPEN): ProviderSyncFindingView {
-  return { finding: { id, severity, status, lastSeenAt } as ProviderSyncFinding, actions: [], kickoffGame: null };
+  return { finding: { id, severity, status, lastSeenAt, adminOverride: null } as ProviderSyncFinding, actions: [], kickoffGame: null };
 }
 
 function failure(id: string, failedAt: Date, sportLeague: { id: string; name: string } | null): ActivityJob {
@@ -41,14 +43,41 @@ function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], c
   });
 }
 
+/** A finding about an override of a fact of one row. */
+function aboutOverride(id: string, severity: ProviderSyncFindingSeverity, lastSeenAt: Date, fact: AdminOverrideFact, subjectId: string, status: ProviderSyncFindingStatus = ProviderSyncFindingStatus.OPEN): ProviderSyncFindingView {
+  const view = finding(id, severity, lastSeenAt, status);
+  return { ...view, finding: { ...view.finding, adminOverride: { id: `override-${id}`, fact, subjectId } } };
+}
+
 describe('FindingsService', () => {
+  it('lists the findings about the overrides of one row as one row, however many of its facts have findings, at its most serious finding\'s severity and latest sighting, needing action while any does, and another row\'s apart (#3284 slices 7+8)', async () => {
+    const rows = await service([
+      aboutOverride('side-periods', ProviderSyncFindingSeverity.WARNING, minutesAgo(20), AdminOverrideFact.GAME_PERIOD_SCORES, 'side-1'),
+      finding('other', ProviderSyncFindingSeverity.WARNING, minutesAgo(10)),
+      aboutOverride('side-final', ProviderSyncFindingSeverity.INFO, minutesAgo(5), AdminOverrideFact.GAME_SIDE_SCORE, 'side-1'),
+      aboutOverride('other-side', ProviderSyncFindingSeverity.INFO, minutesAgo(1), AdminOverrideFact.GAME_SIDE_SCORE, 'side-2'),
+    ], []).list();
+
+    expect(rows.map((row) => [
+      row.source,
+      row.source === FindingsRowSource.ADMIN_OVERRIDE_ROW ? [row.overrideRow.subject, row.overrideRow.findings.map((view) => view.finding.id)] : row.source === FindingsRowSource.SYNC_FINDING ? row.finding.finding.id : null,
+      row.severity,
+      row.needsAction,
+      row.at,
+    ])).toEqual([
+      [FindingsRowSource.ADMIN_OVERRIDE_ROW, [{ subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'side-1' }, ['side-periods', 'side-final']], ProviderSyncFindingSeverity.WARNING, true, minutesAgo(5)],
+      [FindingsRowSource.SYNC_FINDING, 'other', ProviderSyncFindingSeverity.WARNING, true, minutesAgo(10)],
+      [FindingsRowSource.ADMIN_OVERRIDE_ROW, [{ subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'side-2' }, ['other-side']], ProviderSyncFindingSeverity.INFO, false, minutesAgo(1)],
+    ]);
+  });
+
   it('lists sync findings and failed jobs in one order: errors first, a failed job as an error needing action, then warnings and information, each most recently seen first', async () => {
     const rows = await service(
       [finding('warning', ProviderSyncFindingSeverity.WARNING, minutesAgo(1)), finding('old-error', ProviderSyncFindingSeverity.ERROR, minutesAgo(30)), finding('info', ProviderSyncFindingSeverity.INFO, minutesAgo(0))],
       [failure('job', minutesAgo(10), null)],
     ).list();
 
-    expect(rows.map((row) => [row.source, row.source === FindingsRowSource.FAILED_JOB ? row.failedJob.job.id : row.finding.finding.id, row.severity, row.needsAction])).toEqual([
+    expect(rows.map((row) => [row.source, row.source === FindingsRowSource.FAILED_JOB ? row.failedJob.job.id : row.source === FindingsRowSource.SYNC_FINDING ? row.finding.finding.id : null, row.severity, row.needsAction])).toEqual([
       [FindingsRowSource.FAILED_JOB, 'job', ProviderSyncFindingSeverity.ERROR, true],
       [FindingsRowSource.SYNC_FINDING, 'old-error', ProviderSyncFindingSeverity.ERROR, true],
       [FindingsRowSource.SYNC_FINDING, 'warning', ProviderSyncFindingSeverity.WARNING, true],

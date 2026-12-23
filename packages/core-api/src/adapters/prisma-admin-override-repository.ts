@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks, SubjectAdminOverride } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -33,6 +33,9 @@ import {
   type EventName,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
+  type AdminOverrideSubjectRef,
+  AdminOverrideCloseReason,
+  ProviderSyncFindingKind,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -412,6 +415,24 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       select: STANDING_SELECT,
     });
     return rows.map(toStanding);
+  }
+
+  /**
+   * Cases:
+   * - a row's standing override of each of its facts, oldest entry first, each with its open finding
+   * - a replaced fill of the row while its ADMIN_FILL_REPLACED finding is open
+   * - leaves-others: a closed override of the row with no open finding, and another row's standing override, are left out
+   */
+  async subjectOverrides(row: AdminOverrideSubjectRef): Promise<SubjectAdminOverride[]> {
+    const rows = await this.prisma.adminOverride.findMany({
+      where: {
+        [adminOverrideSubjectColumnOf(row.subject)]: row.subjectId,
+        OR: [STANDING, { status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, findings: { some: { kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.OPEN } } }],
+      },
+      select: { ...RECORD_SELECT, findings: { where: { status: ProviderSyncFindingStatus.OPEN }, select: { id: true }, orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }] } },
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ findings, ...record }) => ({ override: toRecord(record), openFindingId: findings[0]?.id ?? null }));
   }
 
   async findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]> {
