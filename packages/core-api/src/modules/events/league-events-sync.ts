@@ -440,10 +440,8 @@ export class LeagueEventsSync {
       isCurrent ? this.options.seasonSchedule.listLeagueTeams(sportLeagueId, season.providerSeasonId) : [],
       this.options.sportEvents.timedStartCodesOf({ timeZone, sportLeagueSeasonId: season.id, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId }),
     ]);
-    const weekPlays = weekGames === null ? [] : regularSeasonPlays(weekGames);
-    const games = [...slate.map((event) => ({ teams: event.teams ?? [] })), ...weekPlays.map((play) => ({ teams: play.teams ?? [] }))];
     const [regularSeason, timedStarts] = await Promise.all([
-      this.regularSeasonForTeams(sportLeagueId, provider.providerRowId, season, teams, games),
+      this.regularSeasonForTeams(sportLeagueId, provider.providerRowId, season, teams, seasonGamesOf(slate, weekGames)),
       codes.length === 0 ? [] : this.options.seasonSchedule.listTimedStarts(sportLeagueId, provider.providerCode, season.providerSeasonId, codes),
     ]);
     return { slate, weekGames, scheduleState, teams, regularSeason, timedStarts };
@@ -469,11 +467,7 @@ export class LeagueEventsSync {
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     { slate, weekGames, teams, regularSeason }: SeasonRead,
   ): Promise<SyncWriteDiagnostics> {
-    const weekPlays = weekGames === null ? [] : regularSeasonPlays(weekGames);
-    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRowOf(provider), season, teams, [
-      ...slate.map((event) => ({ teams: event.teams ?? [] })),
-      ...weekPlays.map((play) => ({ teams: play.teams ?? [] })),
-    ], regularSeason);
+    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRowOf(provider), season, teams, seasonGamesOf(slate, weekGames), regularSeason);
     return this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode: provider.providerCode, providerRowId: provider.providerRowId, playing });
   }
 
@@ -1136,4 +1130,10 @@ async function permanentWhereFinal<T>(read: Promise<T>): Promise<T> {
 /** The provider's own error behind a part's failure: the cause of one made permanent. */
 function sourceErrorOf(error: unknown): unknown {
   return error instanceof PermanentBackgroundJobError && error.cause !== undefined ? error.cause : error;
+}
+
+/** The teams of each game a Season's read names: its slate's, and a rating window week's regular-season plays (#2907). */
+function seasonGamesOf(slate: SeasonRead['slate'], weekGames: SeasonRead['weekGames']): Array<{ teams: readonly string[] }> {
+  const weekPlays = weekGames === null ? [] : regularSeasonPlays(weekGames);
+  return [...slate.map((event) => ({ teams: event.teams ?? [] })), ...weekPlays.map((play) => ({ teams: play.teams ?? [] }))];
 }

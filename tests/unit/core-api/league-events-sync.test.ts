@@ -634,6 +634,22 @@ describe('LeagueEventsSync', () => {
         expect(findings.resolveValuesOfProvider).toHaveBeenCalledWith(PROVIDER_ROW, { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId: nba.id, providerValues: ['2026'] });
       });
 
+      it('raises SEASON_TEAMS_UNSOURCED, writing no team, when the started Season\'s team rows were there at the read but are gone by the write, since no regular season was asked for (#3005)', async () => {
+        const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+        const own = seasonsOf();
+        const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+        const { sync, seasonSchedule, seasonTeams, findings } = build({ leagues: [nba], seasons, teams: [lakers, sonics], regularSeasonGames: [lakersGame] });
+        // Team rows when the provider is asked, so no regular season is read; gone by the write.
+        seasonTeams.hasSeasonTeams.mockResolvedValueOnce(true).mockResolvedValue(false);
+
+        await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+        expect(seasonSchedule.listRegularSeasonGames).not.toHaveBeenCalled();
+        const [[, currentScope]] = seasonTeams.persistSeasonTeams.mock.calls;
+        expect([...currentScope.playing]).toEqual([]);
+        expect(unsourced(findings)).toHaveLength(1);
+      });
+
       it('reads no regular season when the slate\'s games already name a listed team', async () => {
         const seasons = new Map<string, SyncableSportLeagueSeason[]>();
         const own = seasonsOf();
