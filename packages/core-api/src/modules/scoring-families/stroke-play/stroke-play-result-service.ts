@@ -141,8 +141,8 @@ export interface GolfRoundScorePatch {
 }
 
 export interface StrokePlayResultServiceDeps {
-  /** The event, and whether it is a test event: a test event's places are worked out from its results (`eventPlaceIsFed`). */
-  events: Pick<SportEventRepository, 'findById' | 'isTestEvent'>;
+  /** The event its scoring family is checked on. */
+  events: Pick<SportEventRepository, 'findById'>;
   rounds: SportEventRoundRepository;
   field: SportEventParticipantRepository;
   participants: ParticipantRepository;
@@ -357,8 +357,11 @@ export class StrokePlayResultService {
     // rounds read next, and the write. One read, however many golfers.
     // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
-    // against each (#3284). A feed's write is on a synced event; any other write asks the event.
-    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: feed === undefined && (await this.deps.events.isTestEvent(sportEventId)) === true });
+    // against each (#3284). Who writes says which event it is, with no read: the feed and a write
+    // back of the feed's value are on a synced event, a root admin's entry (ADMIN) on a real one; a
+    // test event's write is TEST_DATA, and an upload with neither (`applyRoundScores`) is the test
+    // event upload, which its route takes only for a test event.
+    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: feed === undefined && (direct === undefined || direct.source.kind === 'TEST_DATA') });
     const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
     const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
     const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);

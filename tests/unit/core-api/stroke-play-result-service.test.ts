@@ -277,14 +277,24 @@ describe('StrokePlayResultService — an override\'s round, named by its Game si
     return { ...fixture, at: { gameId: side.gameId, sideNumber: side.sideNumber } };
   }
 
-  it('writes the round whole on the golfer the side holds, and the standing and rank follow it', async () => {
+  it('writes the round whole on the golfer the side holds; the standing\'s totals follow it, and the places stand as stated, since a root admin\'s round on a real event states no place (#3284)', async () => {
     const { service, store, event, anaEntry, benEntry, at } = await withRoundOne();
 
     await service.correctRound(event.id, at, { strokes: 73, scoreToPar: 1, thru: 18, status: 'FINISHED' }, ADMIN_SOURCE, WHEN);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ score: 73, scoreToPar: 1, periodsCompleted: 18, status: 'FINISHED' })]);
-    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 1 }));
+    expect(standingOf(store, anaEntry.id)).toEqual(expect.objectContaining({ total: 73, scoreToPar: 1, position: 1 }));
+    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 2 }));
     expect(roundsOf(store, benEntry.id)).toEqual([expect.objectContaining({ score: 71 })]);
+  });
+
+  it('works the places out again from to par for a test event\'s round, whose places are never fed, telling the event by the write\'s source alone (#3284)', async () => {
+    const { service, store, event, anaEntry, benEntry, at } = await withRoundOne();
+
+    await service.correctRound(event.id, at, { strokes: 73, scoreToPar: 1, thru: 18, status: 'FINISHED' }, TEST_DATA_SOURCE, WHEN);
+
+    expect(standingOf(store, benEntry.id)).toEqual(expect.objectContaining({ position: 1 }));
+    expect(standingOf(store, anaEntry.id)).toEqual(expect.objectContaining({ position: 2, total: 73 }));
   });
 
   it('clears the round for a null round, keeping the side\'s row with no strokes, to par, holes or status', async () => {

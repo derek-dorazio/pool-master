@@ -63,7 +63,12 @@ test('a synced race weekend\'s roster contests are set up, picked, raced and set
     expect(drawWinners.length).toBeGreaterThan(0);
     for (const winner of drawWinners) expect(castLeague.members.map((member) => member.key)).toContain(winner);
   }
-  expect(await openFindings(run.admin)).toEqual([]);
+  // The row plays one weekend: the Season's other slots never get an event, so once the weekend
+  // has finished the root admin is asked whether the Season's schedule is complete (#2644), on the
+  // findings check's next run, which may or may not have come yet. It is not, and the row leaves it
+  // open, as the postseason rows do.
+  const askedAboutSchedule = (finding: { kind: string; sportLeagueSeason?: { id: string } | null }) => finding.kind === 'SEASON_SCHEDULE_NOT_COMPLETE' && finding.sportLeagueSeason?.id === league.seasonId;
+  expect((await openFindings(run.admin)).filter((finding) => !askedAboutSchedule(finding))).toEqual([]);
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);
   expect(run.vendor.failures).toEqual([]);
