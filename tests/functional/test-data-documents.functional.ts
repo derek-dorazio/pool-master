@@ -167,6 +167,28 @@ describe('SDK Functional: test data sent as documents', () => {
     expect(new Set(rows.map((row) => row.outcome))).toEqual(new Set([SendOutcome.OTHER_PROVIDER]));
     await expect(getFunctionalPrisma().providerDocument.count({ where: { providerLeague: { code: other.manifest.providerLeague.code } } })).resolves.toBe(0);
   });
+
+  it('with release, releases each event once its field is in, so its due scores load on the same run, and a later run leaves the released event alone', async () => {
+    const client = await rootAdmin();
+    const database = getFunctionalPrisma();
+    const { startDay, firstStartAfterMs, now } = lastSeasonDay(3 * DAY);
+    const { sportLeagueId, set } = await golfLeagueAndItsSet(startDay);
+    const sendAt = (at: () => Date) => sendDocumentSet(set, { client, now: at, firstStartAfterMs, jobsTimeoutMs: 30_000, release: true });
+
+    expect(outcomes(await sendAt(now))).toEqual([
+      ['EVENTS', SendOutcome.LOADED], ['FIELD', SendOutcome.LOADED], ['FIELD', SendOutcome.RELEASED],
+      ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE],
+    ]);
+    const stored = await database.sportEvent.findFirstOrThrow({ where: { sportLeagueId }, select: { status: true, startDate: true } });
+    expect(stored.status).toBe('SCHEDULED');
+
+    // A day and an hour in, round 1 is due: the event is already released, so its scores load.
+    const oneRoundIn = () => new Date(stored.startDate.getTime() + DAY + 60 * 60 * 1000);
+    expect(outcomes(await sendAt(oneRoundIn))).toEqual([
+      ['EVENTS', SendOutcome.UNCHANGED], ['FIELD', SendOutcome.UNCHANGED],
+      ['SCORES', SendOutcome.LOADED], ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE], ['SCORES', SendOutcome.NOT_DUE],
+    ]);
+  });
 });
 
 /** Releases a draft event as a root admin does: its field tiered one to a tier and priced by the Standard profile. */
