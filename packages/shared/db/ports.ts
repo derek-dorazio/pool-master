@@ -209,16 +209,16 @@ export interface UserRepository {
   deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void>;
 }
 
-/**
- * The league-scoped rows that block a hard delete of a user. There is no count of leagues
- * created: every league creator holds a COMMISSIONER membership, which `leagueCount` counts.
- */
 /** What holding an account for its delete found behind the lock (`holdForDelete`). */
 export type UserDeleteHold =
   | { outcome: 'HELD'; counts: UserDeleteDependencyCounts }
   | { outcome: 'GONE' }
   | { outcome: 'STATUS_CHANGED' };
 
+/**
+ * The league-scoped rows that block a hard delete of a user. There is no count of leagues
+ * created: every league creator holds a COMMISSIONER membership, which `leagueCount` counts.
+ */
 export interface UserDeleteDependencyCounts {
   leagueCount: number;
   squadMembershipCount: number;
