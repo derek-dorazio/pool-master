@@ -125,6 +125,7 @@ import {
 } from './leaderboard-snapshots';
 import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
+import { narrowedEntries } from './leaderboard-narrowing';
 import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
@@ -902,8 +903,18 @@ export class ContestService {
     contestId: string,
     requesterUserId: string,
     requestedSportEventId?: string,
+    narrowing: { mine?: boolean; search?: string } = {},
   ): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
+    const read = await this.rosterBoardOf(head, requestedSportEventId);
+    if (!narrowing.mine && (narrowing.search ?? '').trim() === '') return read;
+    // My entries (#3173) reads the viewer's team only when asked; the stored board stays whole.
+    const mineOf = narrowing.mine ? await this.findActiveSquadId(head.leagueId, requesterUserId) : undefined;
+    return { ...read, board: { ...read.board, entries: narrowedEntries(read.board.entries, { mineOf, search: narrowing.search }) } };
+  }
+
+  /** The roster board of the shown event: `sportEventId`, else the default board of the latest revealed one. */
+  private async rosterBoardOf(head: ContestHead, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     if (requestedSportEventId === undefined) return this.leaderboardSnapshotOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
     const shownSlot = firstCoveredSlotOfEvent(await this.contestOfHead(head), requestedSportEventId);

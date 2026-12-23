@@ -40,7 +40,7 @@ import { LeaderboardFrame, LeaderboardSection } from './leaderboard-kit';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
 import { MyEntriesToggle } from './my-entries-toggle';
-import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
+import { useMyEntriesFilter } from './use-my-entries-filter';
 import { EntryDetailsToggle } from './entry-details-toggle';
 import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
@@ -69,14 +69,6 @@ import { useEventRoundNames } from './use-bracket-round-label';
 
 /** An unscored cell. A participant with nothing posted is not a zero. */
 const NO_SCORE = '—';
-
-/** Whether an entry matches the "Find an entry" box: its entry name or its squad's name. */
-function matchesSearch(entry: LeaderboardEntryRow, search: string) {
-  const needle = search.trim().toLowerCase();
-  return !needle
-    || entry.entryName.toLowerCase().includes(needle)
-    || entry.squadName.toLowerCase().includes(needle);
-}
 
 /**
  * Position, name and total take fixed tracks (the name takes the slack); the family's columns
@@ -329,9 +321,19 @@ export function ContestLeaderboardPage() {
   const isPickEm = contestType === ContestType.PICK_EM;
   const isSurvivor = contestType === ContestType.SURVIVOR;
   const isSquares = contestType === ContestType.SQUARES;
+  const isRosterBoard = contestQuery.data !== undefined && !isBracket && !isPickEm && !isSurvivor && !isSquares;
+  // The whole board heads the page (its columns, the winners banner, whether the viewer has an
+  // entry to narrow to); the rows are the API's answer to My entries and the search (#3173). With
+  // neither asked, the two are one read.
   const leaderboardQuery = useContestLeaderboardQuery(contestId, contestQuery.data?.status, {
-    enabled: contestQuery.data !== undefined && !isBracket && !isPickEm && !isSurvivor && !isSquares,
+    enabled: isRosterBoard,
     sportEventId: requestedEventId,
+  });
+  const shownQuery = useContestLeaderboardQuery(contestId, contestQuery.data?.status, {
+    enabled: isRosterBoard,
+    sportEventId: requestedEventId,
+    mine: myEntriesFilter.isOn,
+    search,
   });
   const { leagueCode, viewer } = useContestLeague(contestQuery.data?.leagueId);
   // #389, #1739 — the viewer's own entries start open and everyone else's closed.
@@ -349,11 +351,11 @@ export function ContestLeaderboardPage() {
   // The board waits for its event's round names, so its round never shows as "Round N" first (#2200).
   const leaderboardFallback = useLeaderboardFallback(
     {
-      data: leaderboardQuery.data,
-      error: leaderboardQuery.error,
-      isError: leaderboardQuery.isError,
-      isLoading: leaderboardQuery.isLoading || rounds.isLoading,
-      refetch: leaderboardQuery.refetch,
+      data: leaderboardQuery.data && shownQuery.data,
+      error: leaderboardQuery.error ?? shownQuery.error,
+      isError: leaderboardQuery.isError || shownQuery.isError,
+      isLoading: leaderboardQuery.isLoading || shownQuery.isLoading || rounds.isLoading,
+      refetch: async () => (await Promise.all([leaderboardQuery.refetch(), shownQuery.refetch()]))[0],
     },
     { action: 'contestLeaderboard.load.failed', contestId },
   );
@@ -386,15 +388,20 @@ export function ContestLeaderboardPage() {
     );
   }
 
-  if (leaderboardFallback || !leaderboardQuery.data) {
+  if (leaderboardFallback || !leaderboardQuery.data || !shownQuery.data) {
     return leaderboardFallback;
   }
 
   const contest = contestQuery.data;
-  const view = buildLeaderboardView(leaderboardQuery.data, {
+  const viewOptions = {
     roundName,
-    formatStart: (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences),
-  }, { roundName });
+    formatStart: (startsAt: string) => formatDateTimeDisplay(startsAt, displayPreferences),
+  };
+  const view = buildLeaderboardView(leaderboardQuery.data, viewOptions, { roundName });
+  // A narrowed answer kept from another event while this one's loads shows no rows yet.
+  const shownEntries = shownQuery.data.sportEventId === leaderboardQuery.data.sportEventId
+    ? buildLeaderboardView(shownQuery.data, viewOptions, { roundName }).entries
+    : [];
   const participantNoun = sportVocabulary(leaderboardQuery.data).participant;
   const gridTemplateColumns = leaderboardGridColumns(view);
   const hasStatLines = view.entries.some((entry) => entry.picks.some((pick) => pick.statLine));
@@ -417,10 +424,10 @@ export function ContestLeaderboardPage() {
 
   const allEntryIds = view.entries.map((entry) => entry.entryId);
   const openEntryIds = allEntryIds.filter(openRows.isOpen);
-  // #1750 — "My entries" narrows the board to the viewer's own, each at its real place; search
-  // then works within them.
-  const myEntries = narrowToMyEntries(view.entries, isMySquadsEntry(mySquadId), myEntriesFilter.isOn);
-  const matchingEntries = myEntries.rows.filter((entry) => matchesSearch(entry, search));
+  // #1750 — the switch is offered when the whole board holds one of the viewer's entries; the API
+  // answers the entries My entries and the search keep, each at its real place (#3173).
+  const hasMine = view.entries.some(isMySquadsEntry(mySquadId));
+  const matchingEntries = shownEntries;
   const linkedIndex = matchingEntries.findIndex((entry) => entry.entryId === linkedEntry.entryId);
   landOn(linkedIndex >= 0 ? linkedEntry.entryId : null, () => {
     openRows.open(matchingEntries[linkedIndex].entryId);
@@ -470,9 +477,9 @@ export function ContestLeaderboardPage() {
                 type="search"
                 value={search}
               />
-              {myEntries.hasMine ? (
+              {hasMine ? (
                 <MyEntriesToggle
-                  checked={myEntries.showsMineOnly}
+                  checked={myEntriesFilter.isOn}
                   onCheckedChange={myEntriesFilter.setOn}
                 />
               ) : null}

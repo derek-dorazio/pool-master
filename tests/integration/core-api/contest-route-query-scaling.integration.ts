@@ -621,6 +621,16 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a roster contest's leaderboard narrowed to My entries and a search: the same statements for 2 entries as for 20 (#3173)", async () => {
+    // The commissioner holds no team, so My entries answers the whole board, and every team's name holds "team".
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/leaderboard',
+      seed: (entries) => seedRosterContest({ entries, events: 2 }),
+      call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard?mine=true&search=team`, commissioner),
+      rowsShown: (response) => okBody(response, ContestLeaderboardResponseSchema).entries.length,
+    });
+  });
+
   it("GET a roster contest's leaderboard: the same statements for 2 majors as for 20 (#1162)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/leaderboard',

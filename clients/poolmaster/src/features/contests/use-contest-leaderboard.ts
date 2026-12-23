@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ContestStatus } from '@poolmaster/contract';
 import {
   getBracketLeaderboardOptions,
@@ -43,17 +43,26 @@ function leaderboardCadence(contestId: string, status: ContestStatus | null | un
  * A contest's leaderboard (#112), polled on the contest board's cadence while the contest is
  * live, so standings move without a reload and stop at settlement. `sportEventId` picks which of
  * the contest's events its picks are shown for (#713); without it the server shows the latest
- * one whose picks are revealed.
+ * one whose picks are revealed. `mine` and `search` ask the API for only the viewer's entries and
+ * the entries a search matches (#3173), each at its place on the whole board; a read narrowed by
+ * either keeps showing its last answer while the next one loads, so typing a search never blanks
+ * the board.
  */
 export function useContestLeaderboardQuery(
   contestId: string,
   status: ContestStatus | null | undefined,
-  options: { enabled?: boolean; sportEventId?: string | null } = {},
+  options: { enabled?: boolean; sportEventId?: string | null; mine?: boolean; search?: string } = {},
 ) {
-  const sportEventId = options.sportEventId ?? undefined;
+  const query = {
+    ...(options.sportEventId ? { sportEventId: options.sportEventId } : {}),
+    ...(options.mine ? { mine: true } : {}),
+    ...(options.search?.trim() ? { search: options.search } : {}),
+  };
+  const isNarrowed = query.mine !== undefined || query.search !== undefined;
   return useQuery({
-    ...getContestLeaderboardOptions({ path: { contestId }, ...(sportEventId ? { query: { sportEventId } } : {}) }),
+    ...getContestLeaderboardOptions({ path: { contestId }, ...(Object.keys(query).length > 0 ? { query } : {}) }),
     ...leaderboardCadence(contestId, status, options.enabled),
+    ...(isNarrowed ? { placeholderData: keepPreviousData } : {}),
   });
 }
 

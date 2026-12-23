@@ -10,6 +10,7 @@ import {
   UpdateContestEntryRequestSchema,
   type ContestFinishedYearsResponse,
   type ContestListResponse,
+  type ContestLeaderboardQuery,
   type ListContestsQuery,
   type MyContestEntriesResponse,
   type ListSportLeaguesUsedQuery,
@@ -241,17 +242,18 @@ export function createContestHandlers(contestService: ContestService) {
   }
 
   async function getLeaderboard(
-    request: FastifyRequest<{ Params: { contestId: string }; Querystring: { sportEventId?: string } }>,
+    request: FastifyRequest<{ Params: { contestId: string }; Querystring: ContestLeaderboardQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
-    logger.debug({ contestId: request.params.contestId, userId }, 'contest leaderboard route start');
+    logger.debug({ contestId: request.params.contestId, userId, mine: request.query.mine === true, searched: Boolean(request.query.search) }, 'contest leaderboard route start');
     try {
       const snapshot = await contestService.getLeaderboard(
         request.params.contestId,
         userId,
         request.query.sportEventId,
+        { mine: request.query.mine, search: request.query.search },
       );
       logger.info({
         contestId: request.params.contestId,
