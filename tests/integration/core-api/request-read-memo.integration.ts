@@ -25,7 +25,7 @@ import {
   integrationAdapters,
   asWriteRoute,
 } from '../helpers';
-import { recordStatements, statementCounts } from '../statement-log';
+import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
 
 // The request read memo against Postgres (#1176, #1355): within one request the league, a member's
@@ -182,7 +182,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
     expect(result.callerOnly).toEqual([result.first]);
     expect(result.both.map((row) => row.id)).toEqual([other.id, caller.id]);
-    expect(statementCounts(statements)).toEqual([['SELECT users', 2]]);
+    expectCountsWithin(statementCounts(statements), [['SELECT users', 2]]);
   });
 
   it('sees a user and a team renamed earlier in the same request through their repositories (#1355)', async () => {

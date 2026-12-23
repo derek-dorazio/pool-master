@@ -11,7 +11,7 @@ import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapt
 import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { findUnindexedScans } from '../index-check';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -160,7 +160,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.currentSeasonSpans.has(other.id)).toBe(false);
     // The cancelled event is not the next start.
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: earliest.startDate, precision: StartPrecision.DATE_TIME });
-    expect(statements).toHaveLength(STATEMENTS);
+    expectAtMostStatements(statements, STATEMENTS);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
   });
 

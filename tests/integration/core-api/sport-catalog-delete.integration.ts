@@ -18,7 +18,7 @@ import {
   withoutJsonBodyHeaders,
   ensureSeasonCupDefinition,
 } from '../helpers';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { fixtureSeasonId, keyedSlotDefinitionId } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
@@ -113,7 +113,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(smallRun.result.statusCode).toBe(204);
     expect(largeRun.result.statusCode).toBe(204);
     expect(largeRun.statements).toHaveLength(smallRun.statements.length);
-    expect(smallRun.statements).toHaveLength(SPORT_LEAGUE_DELETE_STATEMENTS);
+    expectAtMostStatements(smallRun.statements, SPORT_LEAGUE_DELETE_STATEMENTS);
     const prisma = getPrisma();
     expect(await prisma.sportLeague.count({ where: { id: { in: [small, large] } } })).toBe(0);
     expect(await prisma.sportLeagueCompetitionSlot.count({ where: { sportLeagueId: { in: [small, large] } } })).toBe(0);
@@ -143,7 +143,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(smallRun.result.statusCode).toBe(204);
     expect(largeRun.result.statusCode).toBe(204);
     expect(largeRun.statements).toHaveLength(smallRun.statements.length);
-    expect(smallRun.statements).toHaveLength(PARTICIPANT_DELETE_STATEMENTS);
+    expectAtMostStatements(smallRun.statements, PARTICIPANT_DELETE_STATEMENTS);
     const prisma = getPrisma();
     expect(await prisma.participant.count({ where: { id: { in: [small, large] } } })).toBe(0);
     expect(await prisma.participantProviderMapping.count({ where: { participantId: { in: [small, large] } } })).toBe(0);

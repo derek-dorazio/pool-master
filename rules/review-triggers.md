@@ -205,7 +205,7 @@ Ordered roughly by how often they bite here.
 
 | Category | The question to ask the diff |
 |---|---|
-| **N+1** | Does anything run a query per row where a batch or `include` was available? `poolmaster/no-query-in-loop` catches the direct shape; look past it for a helper that queries, called per row (see below). |
+| **N+1** | Does anything run a query per row where a batch or `include` was available? `poolmaster/no-query-in-loop` catches the direct shape; look past it for a helper that queries, called per row (see below). New or changed code that takes a list or returns one has its scaling case, and a raised statement ceiling is disclosed with its reason (`testing-rules.md` §9B *Query Scaling Tests*). |
 | **INDEX** | Does a new `where` / `orderBy` shape have index support? A new filter column, sort, or composite ordering is the common miss. |
 | **BLOCKING** | Synchronous or slow work on a request path — file, network, crypto, or a large in-memory transform inside a handler. |
 | **PAYLOAD** | Did a list or detail response grow materially? Does a list endpoint have an upper bound on what it returns? |
@@ -560,7 +560,7 @@ every review of a ticketed slice also reads the ticket against the whole branch:
    also that the body is stale.
 2. **Each named test layer exists.** For each *Tests* line, a test at that layer covers the
    behaviour (`testing-rules.md` §2 *Each slice names its layers*). A list GET the slice adds
-   or changes has its pinned query-count case (`testing-rules.md` §9B *Query Scaling Tests*),
+   or changes has its query scaling case (`testing-rules.md` §9B *Query Scaling Tests*),
    and a defect fix shows its failing test first (`testing-rules.md` §3 *Defect Verification
    Protocol*). A missing layer is blocking. Coverage floors are CI's job, not the reviewer's.
 3. **Nothing retired is left.** For each name in the ticket's *Retires* section, search the
