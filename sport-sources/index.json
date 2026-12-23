@@ -1,117 +1,75 @@
 {
-  "fetchedAt": "2026-12-23T21:36:07.012Z",
+  "fetchedAt": "2026-12-23T21:47:31.074Z",
   "results": [
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251024",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772979",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "01-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251026",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772981",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "02-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251027",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772977",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "03-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251028",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772980",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "04-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251029",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772978",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "05-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251101",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772976",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "06-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251102",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772982",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "07-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251103",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772984",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "08-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251107",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772983",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "09-site.api.espn.com.txt"
     },
     {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251108",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772985",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "10-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard?dates=20251109",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "11-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260110",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "12-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260111",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "13-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260112",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "14-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260117",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "15-site.api.espn.com.txt"
-    },
-    {
-      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260118",
-      "rendered": false,
-      "status": "OK",
-      "httpStatus": 200,
-      "file": "16-site.api.espn.com.txt"
     }
   ]
 }
