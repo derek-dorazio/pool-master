@@ -524,6 +524,7 @@ export class StrokePlayResultService {
     }
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [],
+      standingsBefore: [standing],
       standings: [{
         sportEventParticipantId,
         status: standing.status,

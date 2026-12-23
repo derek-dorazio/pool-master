@@ -32,7 +32,7 @@ const ADMIN = { userId: 'admin-1', note: NOTE };
 
 /** Ana's standing as the feed stated it: shares third. */
 function fedStanding(place: Pick<FieldStanding, 'position' | 'displayPosition'> = { position: 3, displayPosition: 'T3' }): FieldStanding {
-  return { id: 'standing-1', sportEventParticipantId: ROW_ID, ...place, status: ParticipantStandingStatus.COMPLETE, asOf: NOW, total: 276, scoreToPar: -12 };
+  return { id: 'standing-1', sportEventParticipantId: ROW_ID, ...place, status: ParticipantStandingStatus.COMPLETE, asOf: NOW, total: 276, scoreToPar: -12, createdAt: NOW };
 }
 
 /** The entry over an event of a scoring family, a test event or not, with Ana's standing or none, and the place override that stands on it, if any. */

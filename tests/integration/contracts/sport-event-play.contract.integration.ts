@@ -447,8 +447,8 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob', 'Cat', 'Eve']);
         const other = await fieldEvent(w, league, ['Dan']);
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
-        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [], standings: [standing(other.rowOf('Dan'), 1)] });
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [], standingsBefore: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
+        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [], standingsBefore: [], standings: [standing(other.rowOf('Dan'), 1)] });
 
         const asked = await w.fieldGames.findStandingsOfRows([rowOf('Cat'), rowOf('Amy'), rowOf('Eve')]);
 

@@ -74,7 +74,7 @@ const golfSide = (sideNumber: number, values: Pick<FieldSideResult, 'score' | 's
 });
 /** Field row 1's standing: shares third. Row 2 has none. */
 const PLACE_STANDINGS: FieldStanding[] = [
-  { id: 'standing-1', sportEventParticipantId: 'field-row-1', position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.IN_PROGRESS, asOf: null, total: 140, scoreToPar: -4 },
+  { id: 'standing-1', sportEventParticipantId: 'field-row-1', position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.IN_PROGRESS, asOf: null, total: 140, scoreToPar: -4, createdAt: AT },
 ];
 const GOLF_ROUNDS: FieldSideResult[] = [
   golfSide(1, { score: 70, scoreToPar: -2, periodsCompleted: 18, status: GameSideStatus.FINISHED }),

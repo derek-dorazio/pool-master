@@ -36,7 +36,7 @@ import {
   endJobAnswer,
   integrationAdapters,
   integrationEventDerivations,
-  viaRootAdminWriteRoute, viaRootAdminRequest, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf } from '../helpers';
+  viaRootAdminWriteRoute, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';

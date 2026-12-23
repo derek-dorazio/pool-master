@@ -460,7 +460,7 @@ export class RaceResultService {
     const enterableFacts: EnterableFactsWrite = { source: { kind: 'FEED', providerCode }, at: asOf, overrideEffects: met.effects };
     if (games.length === 0 && met.effects.length > 0) {
       // Only what the write did to standing overrides: a feed that now agrees closes one, a value it differs on again is recorded.
-      await this.deps.fieldGames.applyResults(sportEventId, { games: [], standings: [], jobs: [], writtenAt: asOf, enterableFacts });
+      await this.deps.fieldGames.applyResults(sportEventId, { games: [], standings: [], standingsBefore: [], jobs: [], writtenAt: asOf, enterableFacts });
     }
     if (games.length > 0) {
       // The batch's unit of work holds the event's lock from here (#3113), before its first write,
@@ -541,6 +541,8 @@ export class RaceResultService {
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [{ roundNumber: side.roundNumber, status: side.gameStatus, completedAt: side.gameCompletedAt, sides: [write] }],
       standings,
+      // Read under the event's lock, as the session's other writes read them; none when no standing is rewritten.
+      standingsBefore: standings.length === 0 ? [] : await this.deps.fieldGames.findStandings(sportEventId),
       jobs: [],
       writtenAt: when,
       enterableFacts,
