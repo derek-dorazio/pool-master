@@ -6131,8 +6131,10 @@ model SportLeagueProviderMappingScoredFormat {
 
 /// A provider's session type a sport league's events play as Rounds (#2045, plan §3): BALLDONTLIE's
 /// F1 `Race`, so a Grand Prix's one Round is its race and its practice, qualifying and sprint are
-/// not synced. Inclusion only: a session of a type with no row is not played. A league whose feed
-/// lists no sessions (golf's rounds, a game's periods) has none. Set by migration.
+/// not synced. Inclusion only: a vendor's session of a type with no row is not played. A provider
+/// that names our own keys (`Provider.namesOurKeys`) needs no row: it sends only the sessions played,
+/// so every one it sends is a Round (#3290, `playedSessionsOf`). A league whose feed lists no
+/// sessions (golf's rounds, a game's periods) has none. Set by migration.
 /// Definitive for: which of a provider's session types a sport league plays as Rounds.
 model SportLeagueProviderSessionTypeMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -6964,7 +6966,10 @@ model SportLeagueSeasonCompetitionSlot {
   /// while the slot has no Game lock, no start and no window.
   /// Source: COMPUTED (`LockTimeService` from its Games' locks, its start or its window, and the league's lock profile) | ADMIN (#3080). Write: UPDATED.
   locksAt                        DateTime?               @map("locks_at") @db.Timestamptz
-  /// Where `locksAt` came from; set exactly when it is (database check).
+  /// Where `locksAt` came from; set exactly when it is (database check). ADMIN only when a root
+  /// admin set the slot's own lock (#3080): a Game's ADMIN lock comes up to its slot as START_TIME
+  /// (START_DATE for a Game whose kickoff is a day only), so the slot goes on following its Games,
+  /// and clearing the Game's lock moves the slot back (`slotShareOfGameLock`).
   /// Source: COMPUTED (`LockTimeService`) | ADMIN (#3080). Write: UPDATED.
   lockSource                     PrismaLockSource?       @map("lock_source")
   /// The dates a DATE_WINDOW slot's games are placed by (#2012): the schedule's own published dates

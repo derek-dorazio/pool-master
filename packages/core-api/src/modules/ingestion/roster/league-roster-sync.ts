@@ -25,6 +25,10 @@
  * left off until that finding is mapped, resolved or waived; one it names differently is renamed. A player the feed no longer lists keeps their
  * row and is never deleted: the row's `lastSeenAt` says when they were last listed.
  *
+ * The job fetches, then writes (#3005): the provider is read with no unit of work open, and the
+ * roster's rows, their findings and the run's COMPLETED are one unit of work with the job's
+ * outcome, in which the players' row locks are held (#3285), never across the read.
+ *
  * Each try records one ROSTER sync run, COMPLETED with what it wrote or FAILED with why. A league
  * the provider's plan refuses, or one no longer synced, fails the job at once; anything else is
  * tried again by the runner.
@@ -33,7 +37,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -44,18 +48,17 @@ import {
   ProviderSyncRunOutcomeCode,
   SyncWriteDisposition,
   SyncWriteSubject,
-  type BackgroundJobOutcome,
   type ProviderCode,
   type ProviderSyncRun,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../../core/error-message';
-import { PermanentBackgroundJobError, type BackgroundJobContext } from '../../background-jobs/background-job-runner';
+import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../../background-jobs/background-job-runner';
 import type { DomainEvents } from '../../domain-events/domain-events';
 import { DomainEventType } from '../../domain-events/domain-event';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import type { ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
+import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 
@@ -70,11 +73,11 @@ export interface LeagueRosterSyncOptions {
   /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
   adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
-  /** The roster's write, one unit of work after the provider's read (#3285): the players' row locks are held in it, never across the read. */
-  unitOfWork: Pick<UnitOfWork, 'run'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
-  /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
-  runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
+  /** Starts the job's run and fails it (#2617, #1828): the run's own marks, each committed at once, apart from the job's writes. */
+  runMarks: Pick<FetchingJobRunMarks, 'start'>;
+  /** Completes the run, in the job's unit of work. */
+  runLedger: Pick<ProviderSyncRunLedger, 'completeRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
   now: Clock;
@@ -109,9 +112,12 @@ export class LeagueRosterSync {
     this.now = options.now;
   }
 
-  /** The SYNC_LEAGUE_ROSTER job. */
-  async run(payload: SyncLeagueRosterJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
-    if (context.attempt > 1) await this.options.runLedger.failInterruptedRunsOfJob(context.jobId);
+  /**
+   * The SYNC_LEAGUE_ROSTER job's fetch (#3005): starts its run and reads the Season's roster from
+   * the provider, writing none of the job's rows. The write it answers is the roster's rows, their
+   * findings and the run's COMPLETED, in the job's unit of work with its outcome.
+   */
+  async fetch(payload: SyncLeagueRosterJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.ROSTER);
@@ -119,43 +125,59 @@ export class LeagueRosterSync {
     const seasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
     const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);
 
-    const { run, startedAt } = await this.options.runLedger.startRunOfJob({
+    const marked = await this.options.runMarks.start({
       providerCode: selected.providerCode,
       kind: ProviderSyncKind.ROSTER,
       trigger: context.trigger,
       sportLeagueId: sportLeague.id,
       sportEventId: null,
-    }, { jobId: context.jobId, startedAt: this.now() });
-
-    // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
-    if (current === undefined || current.providerSeasonId === null) {
-      await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, { counts: emptyCounts(), writeDiagnostics: emptySyncWriteDiagnostics() });
-      return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };
-    }
-
-    let written: RosterSyncWrite;
-    try {
-      const roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
-      written = await this.options.unitOfWork.run(() => this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster));
-    } catch (error) {
-      await this.options.runLedger.failRun(run, startedAt, error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
+    }, context);
+    const { run, startedAt } = marked;
+    const failed = async (error: unknown): Promise<void> => {
+      await marked.fail(error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
       this.options.logger?.error({
         action: 'ingestion.rosterSync.failed',
         data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, syncRunId: run.id, error: errorMessage(error) },
       }, 'A sport league\'s roster sync failed');
+    };
+
+    // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
+    if (current === undefined || current.providerSeasonId === null) {
+      return async () => {
+        await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, { counts: emptyCounts(), writeDiagnostics: emptySyncWriteDiagnostics() });
+        return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };
+      };
+    }
+
+    let roster: ProviderRosterPlayer[];
+    try {
+      roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
+    } catch (error) {
+      await failed(error);
       if (error instanceof ProviderSeasonScheduleError && PERMANENT_SOURCE_ERRORS.has(error.code)) {
         throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
       }
       throw error;
     }
-
-    await this.complete(run, startedAt, null, written);
-    const { counts, writeDiagnostics } = written;
-    this.options.logger?.info({
-      action: 'ingestion.rosterSync.completed',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, sportLeagueSeasonId: current.id, syncRunId: run.id, ...counts, written: writeDiagnostics.summary },
-    }, 'A sport league\'s roster sync finished');
-    return { changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, sportLeagueSeasonId: current.id, ...counts, written: writeDiagnostics.summary } };
+    // The write is handed the provider's roster and ids: every row of ours it decides on it reads itself.
+    const league = { sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id };
+    return async () => {
+      let written: RosterSyncWrite;
+      try {
+        written = await this.writeRoster(league, roster);
+        await this.complete(run, startedAt, null, written);
+      } catch (error) {
+        // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
+        await failed(error);
+        throw error;
+      }
+      const { counts, writeDiagnostics } = written;
+      this.options.logger?.info({
+        action: 'ingestion.rosterSync.completed',
+        data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, sportLeagueSeasonId: current.id, syncRunId: run.id, ...counts, written: writeDiagnostics.summary },
+      }, 'A sport league\'s roster sync finished');
+      return { changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, sportLeagueSeasonId: current.id, ...counts, written: writeDiagnostics.summary } };
+    };
   }
 
   /**

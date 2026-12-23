@@ -105,6 +105,14 @@ export class SlotTiebreakerService {
     // The events' rows first (#3555): a bracket load takes its event's before it reads and replaces
     // the Games, so a slot is never pointed at a Game the load is removing, nor the two deadlocked.
     await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    return this.refreshHeld(sportEventIds);
+  }
+
+  /**
+   * `refresh` for a caller that already holds the events' row locks in its unit of work: the event
+   * derivation, which takes them once for every step that needs them (#3080).
+   */
+  async refreshHeld(sportEventIds: readonly string[]): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
     const slots = await this.deps.slots.findBySportEvents(sportEventIds);
     const writes: RuleWrite[] = [];

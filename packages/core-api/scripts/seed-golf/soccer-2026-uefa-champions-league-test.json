@@ -19,8 +19,8 @@
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-12-04",
-    "gatheredBy": "load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed. Box scores (#2031): the final's goals, assists and shots on target (UEFA's attempts on target) are UEFA's own match statistics, cross-checked against ESPN's box score, which agrees on every line but one, where UEFA's record is kept: ESPN gives Leandro Trossard an assist for Kai Havertz's goal and UEFA none. Shoot-out kicks count for nothing, and a player with none of the three has no line. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE Champions League teams and players endpoints on 2026-12-04 and matched by name (Inter Milan is Internazionale there, Qarabağ, Bodø/Glimt and Monaco are matched by their BALLDONTLIE names); nationalities from UEFA's line-ups. Series Games (#2031): each semifinal's second leg, its kickoff, home side and score, from ESPN's scoreboard, which agrees with UEFA's record of both legs; each tie's result is the aggregate. The semifinal box scores, both legs, are UEFA's own match statistics on the same terms as the final's: ESPN agrees on every line but two, where UEFA's record is kept (Joshua Kimmich's shots on target in the first leg in Paris, UEFA 0 and ESPN 1, and Julián Alvarez's in the first leg in Madrid, UEFA 3 and ESPN 2; Leandro Trossard's assist in the second leg in London is UEFA's). Each player's goals add up to every leg's score. Their roster players' BALLDONTLIE ids were read from the same endpoint for Bayern Munich and Atlético Madrid on 2026-12-04, each matched by name within the player's club.",
+    "gatheredAt": "2026-12-23",
+    "gatheredBy": "load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed. Box scores (#2031): the final's goals, assists and shots on target (UEFA's attempts on target) are UEFA's own match statistics, cross-checked against ESPN's box score, which agrees on every line but one, where UEFA's record is kept: ESPN gives Leandro Trossard an assist for Kai Havertz's goal and UEFA none. Shoot-out kicks count for nothing, and a player with none of the three has no line. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE Champions League teams and players endpoints on 2026-12-04 and matched by name (Inter Milan is Internazionale there, Qarabağ, Bodø/Glimt and Monaco are matched by their BALLDONTLIE names); nationalities from UEFA's line-ups. Series Games (#2031): each semifinal's second leg, its kickoff, home side and score, from ESPN's scoreboard, which agrees with UEFA's record of both legs; each tie's result is the aggregate. The semifinal box scores, both legs, are UEFA's own match statistics on the same terms as the final's: ESPN agrees on every line but two, where UEFA's record is kept (Joshua Kimmich's shots on target in the first leg in Paris, UEFA 0 and ESPN 1, and Julián Alvarez's in the first leg in Madrid, UEFA 3 and ESPN 2; Leandro Trossard's assist in the second leg in London is UEFA's). Each player's goals add up to every leg's score. Their roster players' BALLDONTLIE ids were read from the same endpoint for Bayern Munich and Atlético Madrid on 2026-12-04, each matched by name within the player's club. Each match's games added on 2026-12-23 by fetch-missing-games.mjs (#3290) from the sources below marked \"games\", checked against each match's result already in the file.",
     "sources": [
       {
         "name": "2025-26 UEFA Champions League knockout phase (Wikipedia)",
@@ -89,6 +89,10 @@
       {
         "name": "ESPN, Bayern Munich v Paris Saint-Germain semifinal second leg box score",
         "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862895"
+      },
+      {
+        "name": "games (Wikipedia revision 1382293433)",
+        "url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_UEFA_Champions_League_knockout_phase"
       }
     ]
   },
@@ -552,7 +556,13 @@
       "events": [
         {
           "key": "uefa-champions-league-2025-26",
-          "roundSlotKeys": ["PLAY_IN", "ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "PLAY_IN",
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "UEFA Champions League",
           "startDate": "2026-02-17",
           "endDate": "2026-05-30",
@@ -565,145 +575,145 @@
               "player": "ucl-arsenal",
               "ranking": 1,
               "seed": 1,
-              "oddsToWin": 4.0
+              "oddsToWin": 4
             },
             {
               "player": "ucl-bayern-munich",
               "ranking": 2,
               "seed": 2,
-              "oddsToWin": 6.0
+              "oddsToWin": 6
             },
             {
               "player": "ucl-liverpool",
               "ranking": 3,
               "seed": 3,
-              "oddsToWin": 8.0
+              "oddsToWin": 8
             },
             {
               "player": "ucl-tottenham-hotspur",
               "ranking": 4,
               "seed": 4,
-              "oddsToWin": 10.0
+              "oddsToWin": 10
             },
             {
               "player": "ucl-barcelona",
               "ranking": 5,
               "seed": 5,
-              "oddsToWin": 12.0
+              "oddsToWin": 12
             },
             {
               "player": "ucl-chelsea",
               "ranking": 6,
               "seed": 6,
-              "oddsToWin": 14.0
+              "oddsToWin": 14
             },
             {
               "player": "ucl-sporting-cp",
               "ranking": 7,
               "seed": 7,
-              "oddsToWin": 16.0
+              "oddsToWin": 16
             },
             {
               "player": "ucl-manchester-city",
               "ranking": 8,
               "seed": 8,
-              "oddsToWin": 18.0
+              "oddsToWin": 18
             },
             {
               "player": "ucl-real-madrid",
               "ranking": 9,
               "seed": 9,
-              "oddsToWin": 20.0
+              "oddsToWin": 20
             },
             {
               "player": "ucl-inter-milan",
               "ranking": 10,
               "seed": 10,
-              "oddsToWin": 22.0
+              "oddsToWin": 22
             },
             {
               "player": "ucl-paris-saint-germain",
               "ranking": 11,
               "seed": 11,
-              "oddsToWin": 24.0
+              "oddsToWin": 24
             },
             {
               "player": "ucl-newcastle-united",
               "ranking": 12,
               "seed": 12,
-              "oddsToWin": 26.0
+              "oddsToWin": 26
             },
             {
               "player": "ucl-juventus",
               "ranking": 13,
               "seed": 13,
-              "oddsToWin": 28.0
+              "oddsToWin": 28
             },
             {
               "player": "ucl-atletico-madrid",
               "ranking": 14,
               "seed": 14,
-              "oddsToWin": 30.0
+              "oddsToWin": 30
             },
             {
               "player": "ucl-atalanta",
               "ranking": 15,
               "seed": 15,
-              "oddsToWin": 32.0
+              "oddsToWin": 32
             },
             {
               "player": "ucl-bayer-leverkusen",
               "ranking": 16,
               "seed": 16,
-              "oddsToWin": 34.0
+              "oddsToWin": 34
             },
             {
               "player": "ucl-borussia-dortmund",
               "ranking": 17,
               "seed": 17,
-              "oddsToWin": 36.0
+              "oddsToWin": 36
             },
             {
               "player": "ucl-olympiacos",
               "ranking": 18,
               "seed": 18,
-              "oddsToWin": 38.0
+              "oddsToWin": 38
             },
             {
               "player": "ucl-club-brugge",
               "ranking": 19,
               "seed": 19,
-              "oddsToWin": 40.0
+              "oddsToWin": 40
             },
             {
               "player": "ucl-galatasaray",
               "ranking": 20,
               "seed": 20,
-              "oddsToWin": 42.0
+              "oddsToWin": 42
             },
             {
               "player": "ucl-monaco",
               "ranking": 21,
               "seed": 21,
-              "oddsToWin": 44.0
+              "oddsToWin": 44
             },
             {
               "player": "ucl-qarabag",
               "ranking": 22,
               "seed": 22,
-              "oddsToWin": 46.0
+              "oddsToWin": 46
             },
             {
               "player": "ucl-bod-glimt",
               "ranking": 23,
               "seed": 23,
-              "oddsToWin": 48.0
+              "oddsToWin": 48
             },
             {
               "player": "ucl-benfica",
               "ranking": 24,
               "seed": 24,
-              "oddsToWin": 50.0
+              "oddsToWin": 50
             }
           ],
           "matches": [
@@ -741,7 +751,41 @@
                     "score": 4
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-17T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-25T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -777,7 +821,41 @@
                     "score": 7
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-17T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-25T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 3,
@@ -813,7 +891,41 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-17T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-25T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 4,
@@ -849,7 +961,41 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-17T20:15:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-25T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 5,
@@ -885,7 +1031,41 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-18T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-24T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 6,
@@ -921,7 +1101,41 @@
                     "score": 4
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-18T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-24T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 7,
@@ -957,7 +1171,41 @@
                     "score": 5
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-18T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-24T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 8,
@@ -993,7 +1241,41 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-02-18T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-02-24T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -1029,7 +1311,41 @@
                     "score": 8
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-11T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-17T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -1065,7 +1381,41 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-10T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-18T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 3,
@@ -1101,7 +1451,41 @@
                     "score": 5
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-11T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-17T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 4,
@@ -1137,7 +1521,41 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-10T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-18T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 5,
@@ -1173,7 +1591,41 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-10T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-18T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 6,
@@ -1209,7 +1661,41 @@
                     "score": 7
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-10T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-18T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 7,
@@ -1245,7 +1731,41 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-11T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-17T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 8,
@@ -1281,7 +1801,41 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-03-11T17:45:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-03-17T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -1317,7 +1871,41 @@
                     "score": 4
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-08T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-14T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -1353,7 +1941,41 @@
                     "score": 4
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-07T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-15T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 3,
@@ -1389,7 +2011,41 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-08T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-14T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 4,
@@ -1425,7 +2081,41 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-07T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-04-15T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,

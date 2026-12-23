@@ -1,0 +1,345 @@
+[
+  {
+    "eventExternalId": "ncaam-soccer-tournament-2025",
+    "seats": [
+      {
+        "teamExternalId": "ncaam-vermont",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-virginia",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-princeton",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-maryland",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-smu",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-indiana",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-georgetown",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-portland",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-san-diego",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-high-point",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-bryant",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 11,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-stanford",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-uconn",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-akron",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-nc-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-furman",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 16,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-clemson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-cleveland-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-cornell",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-denver",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-duke",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-elon",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-fairleigh-dickinson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-florida-atlantic",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-grand-canyon",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-hofstra",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-kansas-city",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-kentucky",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-lafayette",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-lindenwood",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-marshall",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-michigan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-north-carolina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-north-florida",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-notre-dame",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-oregon-state",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-saint-louis",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-seton-hall",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-siena",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-st-john-s",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-syracuse",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-uc-irvine",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-ucf",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-ucla",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-unc-greensboro",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-washington",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-west-virginia",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-western-michigan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

@@ -89,6 +89,9 @@ export function RootAdminStartingSoonPage() {
         return { label, testId, onSelect: () => setDialog({ kind: 'window', row }) };
       case StartWatchAction.CONFIRM_SLOT_GAMES:
         return { label, testId, onSelect: () => setDialog({ kind: 'games', row }) };
+      // The lock dialog (#3080) is front-end phase work: the API offers it, and the menu leaves it out until then.
+      case StartWatchAction.ADJUST_LOCK:
+        return null;
       case StartWatchAction.WAIVE_FINDING:
         return { label, testId, onSelect: () => setDialog({ kind: 'waive', row }) };
       case StartWatchAction.OPEN_EVENT:

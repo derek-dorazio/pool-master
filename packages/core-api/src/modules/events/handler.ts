@@ -69,13 +69,14 @@ import {
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
+import type { LockTimeService } from './lock-time-service';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toGameCancelledEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
-import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
+import { toAdminLockOptionsResponse, toLockMoveResponse, toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
 import type { JobStarter } from '../background-jobs/background-job-queue';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
@@ -131,6 +132,8 @@ export interface EventHandlerDeps {
   slotGames: Pick<SeasonSlotGamesService, 'slotGames' | 'setSlotGames'>;
   /** A root admin sets a Season slot's date window (#2149), from the published schedule. */
   slotWindows: Pick<SeasonSlotWindowService, 'setWindow'>;
+  /** A root admin sets a Season slot's or Game's lock by hand (#3080). */
+  lockTimes: Pick<LockTimeService, 'adminLockOptions' | 'setAdminLock' | 'clearAdminLock'>;
   /** A root admin re-settles a Season slot whose results were corrected after it completed (18.B). */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
   /** Starts the Re-settle's job (#3152); the service only builds it. */
@@ -146,7 +149,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -652,6 +655,48 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { periodScores, final, note } = request.body;
       const { matches, entry } = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
       return { matches: matches.map(mapSportEventRoundMatchToDto), entry: entry === null ? null : toSettledResultEntryDto(entry) };
+    },
+
+    getSeasonSlotLockOptions: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
+    ): Promise<AdminLockOptionsResponse> => {
+      const { eventId, seasonSlotId } = request.params;
+      return toAdminLockOptionsResponse(await lockTimes.adminLockOptions(eventId, { seasonSlotId }));
+    },
+
+    setSeasonSlotLock: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Body: SetLockRequest }>,
+    ): Promise<LockMoveResponse> => {
+      const { eventId, seasonSlotId } = request.params;
+      return toLockMoveResponse(eventId, await lockTimes.setAdminLock(eventId, { seasonSlotId }, new Date(request.body.locksAt), { userId: rootAdminUserId(request) }));
+    },
+
+    clearSeasonSlotLock: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
+    ): Promise<LockMoveResponse> => {
+      const { eventId, seasonSlotId } = request.params;
+      return toLockMoveResponse(eventId, await lockTimes.clearAdminLock(eventId, { seasonSlotId }, { userId: rootAdminUserId(request) }));
+    },
+
+    getGameLockOptions: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string } }>,
+    ): Promise<AdminLockOptionsResponse> => {
+      const { eventId, gameId } = request.params;
+      return toAdminLockOptionsResponse(await lockTimes.adminLockOptions(eventId, { gameId }));
+    },
+
+    setGameLock: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: SetLockRequest }>,
+    ): Promise<LockMoveResponse> => {
+      const { eventId, gameId } = request.params;
+      return toLockMoveResponse(eventId, await lockTimes.setAdminLock(eventId, { gameId }, new Date(request.body.locksAt), { userId: rootAdminUserId(request) }));
+    },
+
+    clearGameLock: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string } }>,
+    ): Promise<LockMoveResponse> => {
+      const { eventId, gameId } = request.params;
+      return toLockMoveResponse(eventId, await lockTimes.clearAdminLock(eventId, { gameId }, { userId: rootAdminUserId(request) }));
     },
 
     enterGameKickoff: async (

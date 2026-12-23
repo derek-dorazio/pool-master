@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { zAdminOverrideActionResponse, zAdminOverrideResponse, zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
+import { type BackgroundJobOutcome, AdminOverrideFact, AdminOverrideKind, JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { PrismaParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
@@ -23,8 +23,9 @@ import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants } from '../helpers';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { fetchThenWrite } from '../../support/fetch-then-write';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
 
 /** A roster write that met no standing override of a player's name (#3285). */
@@ -74,6 +75,8 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     checkRunOutcome: jest.fn(async () => undefined),
   };
   const syncRuns = inMemorySyncRuns();
+  const runLedger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined });
+  const jobUnit = integrationJobUnitOfWork(prisma);
   const sync = new LeagueRosterSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -82,10 +85,12 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     rosters: new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)),
     ...integrationRosterParticipants(prisma),
     findings,
-    runLedger: new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
+    runMarks: new FetchingJobRunMarks(runLedger, jobUnit),
+    runLedger,
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
   });
-  return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), findings, syncRuns };
+  // As the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work.
+  return { run: (sportLeagueId: string) => fetchThenWrite(sync.fetch({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), jobUnit) as Promise<BackgroundJobOutcome>, findings, syncRuns };
 }
 
 const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({

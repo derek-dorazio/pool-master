@@ -47,7 +47,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
     participants: store.participantRepo(), mappings: store.mappingRepo(),
     fieldGames: store.fieldGameRepo(),
     rounds: store.roundRepo(),
-    sessionTypes: { findEventSessionTypes: async () => playedSessionTypes },
+    sessionTypes: { findEventPlayedSessions: async () => ({ every: false, types: new Set(playedSessionTypes) }) },
     storesRaceResults: eventStoresRaceResults,
     domainEvents,
     now: () => NOW,
@@ -301,7 +301,7 @@ describe('RaceResultService — clock', () => {
       participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(),
       rounds: store.roundRepo(),
-      sessionTypes: { findEventSessionTypes: async () => playedSessionTypes },
+      sessionTypes: { findEventPlayedSessions: async () => ({ every: false, types: new Set(playedSessionTypes) }) },
       storesRaceResults: eventStoresRaceResults,
     }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
     const before = Date.now();
@@ -449,7 +449,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
     const service = calledVia(new RaceResultService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
-      fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventSessionTypes: async () => ['Race'] },
+      fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventPlayedSessions: async () => ({ every: false, types: new Set(['Race']) }) },
       storesRaceResults: eventStoresRaceResults,
     }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
     const before = Date.now();

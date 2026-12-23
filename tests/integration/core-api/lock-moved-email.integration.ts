@@ -5,7 +5,7 @@
  * window it cannot tell of.
  */
 import { randomUUID } from 'node:crypto';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, PickEmMode, PickWindowScope, SportEventStatus } from '@poolmaster/shared/domain';
 import { buildLockTimeService } from '../../../packages/core-api/src/composition/services';
@@ -17,7 +17,7 @@ import { createContestEmailJobs, createContestNotices } from '../../../packages/
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationTiers } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationAdapters, integrationEmailOutboxDeps, integrationTiers } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -46,7 +46,7 @@ function app() {
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   const emailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger });
   return {
-    locks: calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }), viaJobHandler),
+    locks: calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: notices, now: () => new Date() }), viaJobUnit),
     emailJobs,
     runner: jobs.runWith({ CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => emailJobs.contestEventChanged(payload, context) }),
     delivered: () => sender.drain(),
