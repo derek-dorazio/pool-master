@@ -9,7 +9,7 @@ sender share it and neither can reach the database through it.
 
 | Part | What it does |
 |---|---|
-| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts` first). It names no league: every value comes from the description. |
+| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts` first). It names no league: every value comes from the description. A writer states every value its family's real feed states, so test data runs the fed path (stroke play: each golfer's leaderboard place). |
 | `src/shift.ts` | Moves every instant of a document by a whole number of weeks. Which values are instants is read from the contract's schema of a load, never from a list of field names. |
 | `src/document-set.ts`, `src/read-set.ts` | A document set: a folder with a `manifest.json` (provenance, the sport league by URL segment, the provider league, the documents in load order, each SCORES document's due moment) and its documents. Any document the contract would refuse fails when the set is read. |
 | `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |
@@ -36,10 +36,12 @@ sender share it and neither can reach the database through it.
    - its moment has not passed (`NOT_DUE`);
    - a later document of the same sync and event is due too, which restates all of it
      (`SUPERSEDED`): a run never sends an event's scores backwards;
-   - its event is still a draft (`WAITS_FOR_RELEASE`);
    - it equals the document last loaded for its sync (`UNCHANGED`).
 
-   It waits for the jobs each load queues before the next.
+   A load the API answers with `PROVIDER_DOCUMENT_NOTHING_TO_SYNC` (its event takes no sync of
+   the kind now, such as scores for a draft) stores nothing and is recorded as `NOT_TAKEN_NOW`; a
+   later run sends it again. Whether an event takes a sync is the API's to say, never the sender's.
+   It waits for the league's jobs each load queues before the next, and no other league's.
 
 A run is safe to repeat and to resume after a run that stopped half way: what was loaded is not
 sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD

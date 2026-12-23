@@ -8,7 +8,8 @@
  *   node --import tsx packages/core-api/scripts/seed-golf/to-documents.ts <file> <out folder> \
  *     --league "<file league name>=<sport league URL segment>" [--league ...] \
  *     [--from YYYY-MM-DD] [--to YYYY-MM-DD] \
- *     --quiet-after-minutes N --typical-game-minutes N --stat-correction-hours N
+ *     --quiet-after-minutes N --typical-game-minutes N --stat-correction-hours N \
+ *     --holes-per-round N
  *
  * `--from` and `--to` keep only the events that start in that window, so the set fits in one
  * Season once moved; the window is written into the set's provenance.
@@ -30,6 +31,7 @@ const { values, positionals } = parseArgs({
     'quiet-after-minutes': { type: 'string' },
     'typical-game-minutes': { type: 'string' },
     'stat-correction-hours': { type: 'string' },
+    'holes-per-round': { type: 'string' },
   },
 });
 if (positionals.length !== 2) throw new Error('Usage: to-documents.ts <file> <out folder> --league "<name>=<url segment>" ...');
@@ -95,6 +97,7 @@ function strokePlayEvents(league: SportDataLeague): StrokePlayEvent[] {
   const players = new Map(league.players.map((player) => [player.key, player]));
   return league.events.filter((event) => inWindow(event.startDate)).map((event) => {
     if (event.roundsPar === null) throw new Error(`${event.name} needs its par`);
+    if (event.slotKey === undefined) throw new Error(`${event.name} needs the key of the slot it is played in`);
     return {
       externalId: event.key,
       name: event.name,
@@ -105,6 +108,7 @@ function strokePlayEvents(league: SportDataLeague): StrokePlayEvent[] {
       ...(event.location != null && { location: event.location }),
       rounds: event.rounds,
       par: event.roundsPar,
+      holesPerRound: wholeNumber('holes-per-round'),
       field: event.field.map((entry) => {
         const player = players.get(entry.player);
         if (player === undefined) throw new Error(`${event.name}: no player ${entry.player}`);

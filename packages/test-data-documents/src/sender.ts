@@ -42,8 +42,8 @@ export const SendOutcome = {
    * states, so only the later one is sent, and a run never sends an event's scores backwards.
    */
   SUPERSEDED: 'SUPERSEDED',
-  /** Its event is still a draft: scores load once it is released. */
-  WAITS_FOR_RELEASE: 'WAITS_FOR_RELEASE',
+  /** The API took no sync of it now (a draft event takes no scores until it is released), so it stored nothing; a later run sends it again. */
+  NOT_TAKEN_NOW: 'NOT_TAKEN_NOW',
   /** The league's sync of the kind reads another provider, which the sender never changes. */
   OTHER_PROVIDER: 'OTHER_PROVIDER',
 } as const;
@@ -119,22 +119,24 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
     }
     const document = forSeason(shiftedDocument(committed, offset), seasonId);
     const event = await eventOf(client, league.id, document);
-    if (event === undefined && 'eventReadId' in document && kind !== 'FIELD') {
-      throw new Error(`${file}: no event of ${league.name} is read by "${document.eventReadId}"; load its EVENTS and FIELD documents first`);
-    }
-    if ((kind === 'SCORES' || kind === 'BOX_SCORES') && event?.status === 'DRAFT') {
-      rows.push({ file, kind, outcome: SendOutcome.WAITS_FOR_RELEASE, detail: `${event.name ?? document.kind} is a draft` });
-      continue;
-    }
-    const newest = await newestLoaded(client, league.id, kind, event?.id);
+    // An event's document whose event is not made yet has nothing loaded before it.
+    const newest = 'eventReadId' in document && event === undefined ? null : await newestLoaded(client, league.id, kind, event?.id);
     if (newest !== null && sameDocument(newest, document)) {
       rows.push({ file, kind, outcome: SendOutcome.UNCHANGED, detail: 'equal to the document last loaded for its sync' });
       continue;
     }
     // Activity is read by the clock the jobs run on, whatever moment the run's due checks take as now.
     const since = new Date(Date.now() - CLOCK_SKEW_MARGIN_MS);
-    const loaded = await must(loadProviderDocument({ client, body: document }), `Load ${file}`);
-    await awaitJobsIdle(client, since, options.jobsTimeoutMs ?? 300_000);
+    const answer = await loadProviderDocument({ client, throwOnError: false, body: document });
+    // Whether an event takes a sync of the kind now is the API's to say (a draft takes no scores
+    // until it is released): a load it refuses for that stores nothing, and the run sends it again later.
+    const refused = answer.data === undefined ? errorOf(answer.error) : null;
+    if (refused?.code === 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC') {
+      rows.push({ file, kind, outcome: SendOutcome.NOT_TAKEN_NOW, detail: refused.message });
+      continue;
+    }
+    const loaded = await must(Promise.resolve(answer), `Load ${file}`);
+    await awaitJobsIdle(client, league.id, since, options.jobsTimeoutMs ?? 300_000);
     rows.push({ file, kind, outcome: SendOutcome.LOADED, detail: `${String(loaded.syncsQueued)} syncs queued` });
   }
   return rows;
@@ -214,10 +216,9 @@ async function eventOf(client: Client, sportLeagueId: string, document: TestData
   return events.find((event) => event.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === document.eventReadId));
 }
 
+/** The document last loaded for the league's sync of `kind`, of the event given for a document read for an event. */
 async function newestLoaded(client: Client, sportLeagueId: string, kind: DocumentKind, sportEventId: string | undefined): Promise<TestDataDocument | null> {
-  const eventKind = kind === 'FIELD' || kind === 'SCORES' || kind === 'BOX_SCORES';
-  if (eventKind && sportEventId === undefined) return null;
-  const { data, response } = await getNewestProviderDocument({ client, throwOnError: false, query: { sportLeagueId, kind, ...(eventKind && { sportEventId }) } });
+  const { data, response } = await getNewestProviderDocument({ client, throwOnError: false, query: { sportLeagueId, kind, ...(sportEventId !== undefined && { sportEventId }) } });
   if (response?.status === 404) return null;
   if (data === undefined) throw new Error(`Read the last loaded ${kind} document: HTTP ${String(response?.status)}`);
   return data;
@@ -242,10 +243,11 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
-async function awaitJobsIdle(client: Client, since: Date, timeoutMs: number): Promise<void> {
+/** Waits until the league's jobs since `since` have run: its own and its events', never another league's. */
+async function awaitJobsIdle(client: Client, sportLeagueId: string, since: Date, timeoutMs: number): Promise<void> {
   const started = Date.now();
   for (;;) {
-    const { jobs } = await must(listActivity({ client, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
+    const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), 'Read the league\'s Activity');
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
     const waiting = jobs.filter((job) => job.status === 'RUNNING' || (job.status === 'QUEUED' && Date.parse(job.runAt) <= Date.now()));
@@ -253,6 +255,14 @@ async function awaitJobsIdle(client: Client, since: Date, timeoutMs: number): Pr
     if (Date.now() - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
+}
+
+/** The API's error code and message, where its answer is one. */
+function errorOf(error: unknown): { code: string; message: string } | null {
+  if (typeof error !== 'object' || error === null || !('error' in error)) return null;
+  const inner = error.error;
+  if (typeof inner !== 'object' || inner === null || !('code' in inner) || typeof inner.code !== 'string') return null;
+  return { code: inner.code, message: 'message' in inner && typeof inner.message === 'string' ? inner.message : inner.code };
 }
 
 /** The answer's data, or an error naming what was asked and the API's answer. */

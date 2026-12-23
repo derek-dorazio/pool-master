@@ -5,7 +5,7 @@ const season = strokePlayDocuments({
   source: { providerCode: 'TEST_DATA', providerLeagueCode: 'test-tour' },
   providerSeasonId: '2025',
   events: [{
-    externalId: 'open', name: 'The Open', slotKey: 'THE_OPEN', startDay: '2025-07-17', endDay: '2025-07-20', rounds: 4, par: 71,
+    externalId: 'open', name: 'The Open', slotKey: 'THE_OPEN', startDay: '2025-07-17', endDay: '2025-07-20', rounds: 4, par: 71, holesPerRound: 18,
     field: [{ externalId: 'g-1', name: 'Ada Stone', rounds: [70, 70, 70, 70] }],
   }],
 });
