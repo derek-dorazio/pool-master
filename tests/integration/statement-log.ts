@@ -149,3 +149,46 @@ export function statementParams({ params }: RecordedStatement): unknown[] {
   const parsed: unknown = JSON.parse(params);
   return Array.isArray(parsed) ? parsed : [];
 }
+
+/** A statement target's verb is a write when it changes rows. */
+const WRITE_TARGET = /^(?:INSERT|UPDATE|DELETE) /;
+
+/**
+ * Fails when `counts` (from `statementCounts`) go over `ceilings`, each `[target, most]`: a target
+ * ran more statements than its ceiling, or a target no ceiling names ran at all. Fewer statements
+ * pass, so a read that gets cheaper breaks no test; the failure prints the whole tally, which is
+ * what to lower the ceilings to. A write a ceiling names must still run at least once: its line
+ * is also the test's word that the write happens, and a write that stops is not a saving.
+ * `rules/testing-rules.md` §9B *A pinned count is a ceiling*.
+ */
+export function expectCountsWithin(counts: ReadonlyArray<readonly [string, number]>, ceilings: ReadonlyArray<readonly [string, number]>): void {
+  const most = new Map(ceilings);
+  const ran = new Map(counts);
+  const over = counts
+    .filter(([target, count]) => count > (most.get(target) ?? 0))
+    .map(([target, count]) => (most.has(target)
+      ? `  ${target} ran ${count} times; its ceiling is ${most.get(target)}`
+      : `  ${target} ran ${count} times; no ceiling names it`));
+  const stopped = ceilings
+    .filter(([target, ceiling]) => WRITE_TARGET.test(target) && ceiling > 0 && !ran.has(target))
+    .map(([target]) => `  ${target} never ran; a ceiling names this write, so it must still happen`);
+  if (over.length + stopped.length > 0) {
+    throw new Error([
+      'The statements sent are outside their ceilings:',
+      ...over,
+      ...stopped,
+      'All statements sent:',
+      ...counts.map(([target, count]) => `  ['${target}', ${count}],`),
+    ].join('\n'));
+  }
+}
+
+/** Fails when the record holds more than `most` statements, listing them; fewer pass (§9B *A pinned count is a ceiling*). */
+export function expectAtMostStatements(statements: readonly RecordedStatement[], most: number): void {
+  if (statements.length > most) {
+    throw new Error([
+      `${statements.length} statements were sent; the ceiling is ${most}.`,
+      ...statements.map(({ sql }, index) => `  ${index + 1}. ${sql}`),
+    ].join('\n'));
+  }
+}

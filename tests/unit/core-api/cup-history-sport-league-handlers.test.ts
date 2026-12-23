@@ -293,7 +293,7 @@ describe('sport league handlers', () => {
       readEventFacts: (sportLeagueId) => known(sportLeagueId, {
         league: pageLeague,
         events: [{
-          id: 'e1', name: 'The Open', weekName: null, sportLeagueSeasonId: 'season-2026', startDate: AT, endDate: null, status: 'SCHEDULED' as const, isTestData: false, slots: [], releasedAt: null, lastReleaseCheck: null,
+          id: 'e1', name: 'The Open', weekName: null, sportLeagueSeasonId: 'season-2026', startDate: AT, endDate: null, status: 'SCHEDULED' as const, isTestData: false, slots: [], kindSyncProviders: [], releasedAt: null, lastReleaseCheck: null,
         }],
         fieldSizes: new Map(),
         latestRunsByEvent: new Map(),

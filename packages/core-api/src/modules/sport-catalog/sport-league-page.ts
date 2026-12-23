@@ -16,7 +16,7 @@ import type {
   SportLeaguePageRun,
 } from '@poolmaster/shared/db';
 import {
-  SportEventParticipantStatus,
+  isInField,
   AutoReleaseCheckOutcome,
   autoReleaseWindowOpensAt,
   nextSlotToStart,
@@ -370,7 +370,7 @@ export function buildSportEventOverview(
   const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD
     ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
     : [];
-  const active = facts.field.filter((row) => row.status === SportEventParticipantStatus.ACTIVE);
+  const active = facts.field.filter((row) => isInField(row));
   const decision = active.length === 0 ? null : fieldOrderDecision(active, league.tierSources);
   return {
     syncHealth: syncHealthOf({

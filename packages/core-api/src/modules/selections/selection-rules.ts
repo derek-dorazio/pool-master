@@ -13,7 +13,7 @@
 import {
   eventPlaysMatches,
   SelectionStatus,
-  SportEventParticipantStatus,
+  isInField,
   type Contest,
   type ContestEntry,
   type Participant,
@@ -129,7 +129,7 @@ export function buildSelectionParticipants(input: {
     .map((entry) => {
       const participant = input.participantsById.get(entry.participantId);
       const valuation = input.valuationBySportEventParticipantId.get(entry.id);
-      const isAvailable = entry.status === SportEventParticipantStatus.ACTIVE;
+      const isAvailable = isInField(entry);
 
       return {
         sportEventParticipantId: entry.id,

@@ -660,6 +660,22 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'countValuations' })))).resolves.toEqual([]);
   });
 
+  it('counts only the rows still in the field in a tier, leaving a withdrawn row out though it keeps its place in the tier (#3708)', async () => {
+    const { tiers, valuations, field } = repos();
+    const event = await createEvent('Withdrawn counted');
+    const [ana, ben] = await createParticipants(['Ana', 'Ben']);
+    await createTierRows(tiers, (await slotOf(event)).id, TIERS);
+    await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
+    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    const rows = await field.findBySportEvent(event.id);
+    await valuations.assignTiers(await slotOf(event), rows.map((row, index) => ({ sportEventParticipantId: row.id, sportEventSlotTierId: tier1.id, tierOrderIndex: index + 1 })));
+    // Ben withdraws after the tiers were placed.
+    await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId: event.id, participantId: ben.id }, data: { status: SportEventParticipantStatus.WITHDRAWN } });
+
+    await expect(tiers.countValuations([(await slotOf(event)).id], [TierSetKind.FIELD])).resolves.toEqual([{ sportEventSlotId: (await slotOf(event)).id, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier1.id, count: 1 }]);
+    expect((await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).map((row) => row.sportEventSlotTierId)).toEqual([tier1.id, tier1.id]);
+  });
+
   it('reads several slots\' tiers, each in tier order, and their valuations at once, leaving out slots not asked for', async () => {
     const { tiers, valuations, field } = repos();
     const [first, second, other] = [await createEvent('First'), await createEvent('Second'), await createEvent('Other')];

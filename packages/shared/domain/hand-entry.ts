@@ -21,3 +21,6 @@ export function takesHandTestData(state: HandEntryState, kinds: readonly Provide
 
 /** The kinds that make an event's own name and venue. */
 export const EVENT_FACT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.EVENTS];
+
+/** The kinds that feed a Season slot's start: the events sync's schedule (#3498, #3706). */
+export const SLOT_START_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.EVENTS];

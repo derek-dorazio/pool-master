@@ -5,7 +5,7 @@
  * `rounds` with its golf block; a race result under `race`.
  */
 
-import { latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
+import { isInField, latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
 import type { SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
@@ -71,6 +71,7 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
     // One FIELD result list holds either a golfer's rounds or a runner's race: a row scored in rounds has no race.
     race: rounds.length > 0 ? null : raceBlockOf(view),
     affiliatedWithSportLeague: view.affiliatedWithSportLeague,
+    inField: isInField(entry),
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
   };
