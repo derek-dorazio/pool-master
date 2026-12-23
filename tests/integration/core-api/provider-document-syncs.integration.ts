@@ -1,4 +1,6 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
+import { join } from 'node:path';
+import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
@@ -757,6 +759,26 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
   }
 
   const gamesFindings = async (sportLeagueId: string) => Object.fromEntries(Object.entries(await findingsOf(sportLeagueId)).filter(([key]) => key.startsWith('GAMES_')));
+
+  it('loads the committed US Open draw with its seven rounds in one slot, every match in the round it states and no games finding open', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const set = readDocumentSet(join(__dirname, '../../../packages/test-data-documents/sets/tennis-2026-us-open/atp'));
+    const providerLeague = await documentLeague(admin.headers, Sport.TENNIS);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER, Sport.TENNIS);
+    await syncSlotsFor(getPrisma(), { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('US_OPEN'), seasonIds: [league.sportLeagueSeasonId] });
+    // Moved by whole weeks to start within the test Season, as the sender moves a set, and sent as this league's provider.
+    const events = expectDefined(set.documents.find(({ document }) => document.kind === 'EVENTS'), 'the EVENTS document').document;
+    const offset = weeksFrom(new Date(events.kind === 'EVENTS' ? expectDefined(events.events.at(0), 'the draw').startDate : ''), new Date(Date.now() + 2 * DAY));
+    const sent = (document: TestDataDocument) => ({ ...shiftedDocument(document, offset), providerCode: ProviderCode.POOLMASTER, providerLeagueCode: providerLeague.code }) as ProviderDocumentWire;
+
+    for (const { document } of set.documents.filter((each) => each.document.kind === 'EVENTS' || each.document.kind === 'FIELD')) await load(sent(document), admin.headers);
+
+    const perRound = new Map<number, number>();
+    for (const [roundNumber] of await matchesLeftIn(league.sportLeagueId)) perRound.set(roundNumber, (perRound.get(roundNumber) ?? 0) + 1);
+    expect([...perRound]).toEqual([[1, 64], [2, 32], [3, 16], [4, 8], [5, 4], [6, 2], [7, 1]]);
+    expect(await getPrisma().sportEventRound.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } })).toBe(7);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({});
+  });
 
   it('places each loaded game in the round it states within the slot', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
