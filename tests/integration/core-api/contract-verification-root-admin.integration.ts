@@ -1526,6 +1526,8 @@ describe('Contract verification (root admin)', () => {
       expect(movesRes.statusCode).toBe(200);
       const moves = movesRes.json<FieldRowStatusMovesResponse>();
       expect(moves.moves.map((each) => each.toStatus)).toEqual(['WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED']);
+      // A test event's move is its own write, so it needs no note (#3510); the note sent is kept with it.
+      expect(moves.noteRequired).toBe(false);
       const withdrawRes = await getApp().inject({
         method: 'POST',
         url: `/api/v1/events/${eventId}/participants/${fieldRowId}/status`,

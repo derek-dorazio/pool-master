@@ -157,6 +157,20 @@ describe('AdminOverrideConfirm', () => {
   });
 
   it.each([
+    [true, true],
+    [false, false],
+  ])('says a removed status correction the feed holds nothing against writes the starting status now, naming it (sync queued: %s)', async (syncQueued, asksFeed) => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'FIELD_ROW_STATUS', kind: 'CORRECTION', where: { subject: 'FIELD_ROW', sportEventId: 'event-1', sportEventParticipantId: 'row-1' }, value: { fact: 'FIELD_ROW_STATUS', status: 'WITHDRAWN' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'WRITES_UNSTATED_VALUE' as const, valueBecomes: { fact: 'FIELD_ROW_STATUS' as const, status: 'ACTIVE' as const }, syncQueued, automaticResettle: null }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your correction is closed and Active, the value it started with, is written now.');
+    expect(consequence.textContent.includes('The feed is asked for this event too')).toBe(asksFeed);
+  });
+
+  it.each([
     [{ fact: 'FIELD_ROW_RANKING' as const, ranking: 7 }, { fact: 'FIELD_ROW_RANKING' as const, ranking: 3 }, 'Your value 7 is written back over the feed\'s 3 as a correction'],
     [{ fact: 'FIELD_ROW_SEED' as const, seedNumber: 4 }, { fact: 'FIELD_ROW_SEED' as const, seedNumber: 1 }, 'Your value 4 is written back over the feed\'s 1 as a correction'],
     [{ fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 25 }, { fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 40 }, 'Your value 25 is written back over the feed\'s 40 as a correction'],

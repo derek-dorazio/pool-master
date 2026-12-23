@@ -56,6 +56,8 @@ function toRemovalDto(fact: AdminOverrideFact, overrideId: string, consequence: 
       return { action: consequence.action, removal: consequence.removal, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle };
     case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
       return { action: consequence.action, removal: consequence.removal, feedValue: toValueDto(fact, overrideId, consequence.feedValue), feedValueAt: consequence.feedValueAt.toISOString(), automaticResettle };
+    case AdminOverrideRemoval.WRITES_UNSTATED_VALUE:
+      return { action: consequence.action, removal: consequence.removal, valueBecomes: toValueDto(fact, overrideId, consequence.valueBecomes), syncQueued: consequence.syncQueued, automaticResettle };
   }
 }
 

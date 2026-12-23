@@ -189,14 +189,15 @@ export interface UserRepository {
 
   /**
    * Takes the account's row `FOR UPDATE` for the rest of the unit of work, then answers how many
-   * league memberships, team memberships and created teams still name it, or null when the
-   * account no longer has one of `whileStatusIn`, read behind the lock (#3048, #3561). A join or a
+   * league memberships, team memberships and created teams still name it (HELD), read behind the
+   * lock (#3048, #3561); GONE when a delete that ran first already removed the account, and
+   * STATUS_CHANGED when it no longer has one of `whileStatusIn`. A join or a
    * seat inserts its row under a key-share lock on the account, which this lock waits for and
    * then blocks: an insert that ran first is counted here, and one that comes after waits for the
    * delete and then finds the account gone. Taken after the active root admins' lock, in the
    * order every account write takes them.
    */
-  holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteDependencyCounts | null>;
+  holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteHold>;
 
   /**
    * Deletes the user with their refresh tokens and password reset links. The caller holds the
@@ -207,6 +208,12 @@ export interface UserRepository {
    */
   deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void>;
 }
+
+/** What holding an account for its delete found behind the lock (`holdForDelete`). */
+export type UserDeleteHold =
+  | { outcome: 'HELD'; counts: UserDeleteDependencyCounts }
+  | { outcome: 'GONE' }
+  | { outcome: 'STATUS_CHANGED' };
 
 /**
  * The league-scoped rows that block a hard delete of a user. There is no count of leagues

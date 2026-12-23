@@ -1,3 +1,4 @@
+import { expectDefined } from '../../support/expect-defined';
 import { TEST_JOB_START, calledVia } from '../../support/in-memory-background-jobs';
 import { ownEventName } from '../../support/provider-own-event';
 import { FED_FIELD_FACTS } from '../../support/fed-facts';
@@ -963,6 +964,31 @@ describe('IngestionPersistence', () => {
 
       await expect(overrideOf(override.id)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED });
       await expect(flagged()).resolves.toBe(0);
+    });
+
+    it('holds a status correction across a field sync whose participant states no status: the row keeps the admin\'s status, the correction stays open holding nothing, flagging nothing', async () => {
+      const { persistence, detail, golfer, override, flagged } = await overriddenGolfer('integration-status-unstated', { status: SportEventParticipantStatus.WITHDRAWN }, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION);
+      const { externalId, providerCode, sport, name } = rankedGolfer(golfer);
+
+      // The feed lists the golfer and states no status, as BALLDONTLIE's PGA field does.
+      await persistLinked(persistence, { ...detail, participants: [{ externalId, providerCode, sport, name }] });
+
+      await expect(getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: await eventIdOf(detail.externalId) }, select: { status: true } })).resolves.toEqual({ status: SportEventParticipantStatus.WITHDRAWN });
+      await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, heldFeedValue: true } })).resolves.toEqual({ status: AdminOverrideStatus.OPEN, heldFeedValue: null });
+      await expect(flagged()).resolves.toBe(0);
+    });
+
+    it('writes a status the feed states after a status correction was removed, holding nothing, as no override stands any more', async () => {
+      const { persistence, detail, golfer, override } = await overriddenGolfer('integration-status-after-removal', { status: SportEventParticipantStatus.WITHDRAWN }, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION);
+      // Set-up: the root admin removed the correction, which wrote the unstated status back (field-row-admin-entries covers the route).
+      const sportEventId = await eventIdOf(detail.externalId);
+      expect(await integrationAdapters().adminOverrides.closeByAdmin(override.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: expectDefined(override.enteredByUserId, 'who entered it'), closedAt: new Date(), closedValue: SportEventParticipantStatus.WITHDRAWN })).toBe(true);
+      await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId }, data: { status: SportEventParticipantStatus.ACTIVE } });
+
+      await persistLinked(persistence, { ...detail, participants: [{ ...rankedGolfer(golfer), status: SportEventParticipantStatus.WITHDRAWN }] });
+
+      await expect(getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId }, select: { status: true } })).resolves.toEqual({ status: SportEventParticipantStatus.WITHDRAWN });
+      await expect(getPrisma().adminOverride.count({ where: { status: { not: AdminOverrideStatus.CLOSED }, sportEventParticipantId: override.subjectId } })).resolves.toBe(0);
     });
 
     // An admin's entry and the feed's write of the same event never interleave (#3501): the field

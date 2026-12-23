@@ -2,7 +2,7 @@
  * The root admin's League page (#1865): one sport league's syncs, events and participants, each
  * read whole and never paged.
  */
-import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
+import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason, StartPrecision } from '@poolmaster/contract';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
 import type { ProviderLoadExpectation } from './provider-settings';
 
@@ -65,6 +65,21 @@ export interface SportLeagueSyncs {
   /** Whether a provider some sync of the league reads names our keys, so the identity mapping action is offered (#3288). */
   offersIdentityMappings: boolean;
   syncs: SportLeagueSync[];
+}
+
+/**
+ * An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on
+ * league with a slot still to start. Create contest lists it, with its dates, when nothing of
+ * the sport is open yet.
+ */
+export interface UpcomingSportEvent extends EventNameFields {
+  id: string;
+  sportLeagueId: string;
+  /** Its next slot to start's start, as the Season slot states it (`nextSlotStart`). */
+  startsAt: Date;
+  startsAtPrecision: StartPrecision;
+  /** When set-up opens: its planned automatic release (`sportEventReleaseOf`); null when it is released by hand. */
+  setupOpensAt: Date | null;
 }
 
 /** One event on the League page's Events grid. */

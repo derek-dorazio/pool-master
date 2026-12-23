@@ -108,6 +108,7 @@ export class ProviderIdentityMappingService {
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: league.slots.map((slot) => slot.key),
       [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: league.conferences.map((conference) => conference.code),
       [ProviderSyncFindingKind.DIVISION_UNMAPPED]: league.divisions.map((division) => division.code),
+      [ProviderSyncFindingKind.POSITION_UNMAPPED]: league.positions.map((position) => position.code),
     };
     let resolved = 0;
     for (const kind of IDENTITY_MAPPED_VALUE_KINDS) {

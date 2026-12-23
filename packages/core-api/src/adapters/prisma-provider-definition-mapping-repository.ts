@@ -5,7 +5,7 @@
  */
 import { PrismaSlotProviderMatchType } from '@prisma/client';
 import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionMappingTarget } from '@poolmaster/shared/db';
-import { ProviderSyncKind, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { PositionProviderCodeMeaning, ProviderSyncKind, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { inSyncKindOrder } from './prisma-sync-provider';
 
@@ -74,7 +74,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       skipDuplicates: true,
     });
     const positions = await this.prisma.sportLeaguePositionProviderMapping.createMany({
-      data: under(rows.positions, (row, at) => ({ ...at, sportLeaguePositionId: row.positionId, providerCode: row.providerCode })),
+      data: under(rows.positions, (row, at) => ({ ...at, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: row.positionId, providerCode: row.providerCode })),
       skipDuplicates: true,
     });
     const conferences = await this.prisma.sportLeagueConferenceProviderMapping.createMany({

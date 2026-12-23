@@ -24,6 +24,14 @@ export const SPORT_EVENT_PARTICIPANT_STATUS_MOVES = {
   [SportEventParticipantStatus.DISQUALIFIED]: [SportEventParticipantStatus.ACTIVE, SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED],
 } as const satisfies StatusMoves<SportEventParticipantStatus>;
 
+/**
+ * A field row's unstated status (#3510): what a row is created with and holds while no feed and no
+ * root admin has said otherwise. Row creation writes it, and a removed status correction on a field
+ * whose feed states no status writes it back (rules/domain-model-conventions-rules.md §17 *A fed
+ * value and an admin's override*): the one name both read.
+ */
+export const SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS: SportEventParticipantStatus = SportEventParticipantStatus.ACTIVE;
+
 /** How one side's part in a FIELD Game ended. Written by `match-status.ts`, with its Game. */
 export const GAME_SIDE_STATUS_MOVES = {
   [GameSideStatus.FINISHED]: [GameSideStatus.DID_NOT_FINISH, GameSideStatus.DISQUALIFIED, GameSideStatus.DID_NOT_START],

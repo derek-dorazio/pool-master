@@ -13,6 +13,7 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   Sport,
+  PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
@@ -90,7 +91,7 @@ describe('SDK Functional: Provider switch', () => {
     // A kicker position the NFL league names and the College Football mapping does not: the data
     // check raises it as an ERROR.
     const kicker = await database.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'K', displayOrder: 1, isFieldEligible: true }, select: { id: true } });
-    await database.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: kicker.id, sportLeagueProviderMappingId: league.currentMappingId, providerCode: 'K' } });
+    await database.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: kicker.id, sportLeagueProviderMappingId: league.currentMappingId, providerCode: 'K' } });
 
     const queued = await queueProviderRemap({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
     expect(queued.response?.status).toBe(202);

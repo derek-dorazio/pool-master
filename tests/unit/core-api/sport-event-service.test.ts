@@ -1834,7 +1834,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         testSeriesGames: stubInstance(TestSeriesGameService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
-      eventOverviews: stubInstance(SportLeaguePageService, {}),
+      eventOverviews: stubInstance(SportLeaguePageService, { listUpcomingEvents: () => Promise.resolve([]) }),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(AdminSlotStatusService, {}),
       slotResettles: stubInstance(SlotResettleService, {}),

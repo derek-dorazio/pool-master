@@ -46,6 +46,9 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
+import { adaptersOver } from '../support/adapters-over';
+import { systemJobRequests } from '../support/failed-jobs';
+import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -279,12 +282,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     // The go-live job an earlier write asked for (opening the contest asks for one) can still be
     // waiting when the week starts: the start joins it rather than queueing another, and still
     // answers only once it has run, so the contest reads live.
-    await db.backgroundJob.create({
-      data: {
-        type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: week1.eventId }, sportEventId: week1.eventId,
-        dedupeKey: `ACTIVATE_EVENT_CONTESTS:${week1.eventId}`, runAt: new Date(Date.now() + 3_000), trigger: 'SCHEDULE',
-      },
-    });
+    await adaptersOver(db).backgroundJobs.enqueueReturning({ ...activateEventContestsJob(systemJobRequests(db), week1.eventId), runAt: new Date(Date.now() + 3_000) });
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     await week1.result(1, 'home');

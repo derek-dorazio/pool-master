@@ -19,6 +19,7 @@ import {
   areEventSeedsLocked,
   type MatchFormat,
   SportEventParticipantStatus,
+  SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
   ProviderSyncFindingKind,
   SyncWriteDisposition,
   SyncWriteSubject,
@@ -497,8 +498,8 @@ export class IngestionPersistence {
   }
 }
 
-/** A new field row's columns before any value is written: ACTIVE, and nothing else stated. */
-const NEW_FIELD_ROW = { status: SportEventParticipantStatus.ACTIVE, ranking: null, oddsToWin: null, seedNumber: null } as const;
+/** A new field row's columns before any value is written: the unstated status, and nothing else stated. */
+const NEW_FIELD_ROW = { status: SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, ranking: null, oddsToWin: null, seedNumber: null } as const;
 
 /** A new row's values: what the feed states. */
 function statedValuesOf(fed: FedFieldRowValues): FedFieldValues {
