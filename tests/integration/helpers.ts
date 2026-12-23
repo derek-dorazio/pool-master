@@ -101,7 +101,7 @@ import { createContestService, createContestSettlementService } from '../../pack
 import { type EventSyncJobs } from '../../packages/core-api/src/modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/src/modules/ingestion/core';
-import { type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { ProviderWebhookSwitch } from '../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../../packages/core-api/src/modules/ingestion/provider-lookup';
@@ -774,10 +774,12 @@ export function integrationEventSyncJobs(
 ): EventSyncJobs {
   const prisma = options.prisma ?? getAppPrisma();
   const adapters = integrationAdapters(prisma);
+  const syncRunLedger = buildProviderSyncRunLedger(adapters, { now: () => new Date(), ...(options.findings && { findings: options.findings }) });
   return buildEventSyncJobs(adapters, {
     now: () => new Date(),
     feeds: new EventFeedSync(registry, callbacks, () => new Date()),
-    syncRunLedger: buildProviderSyncRunLedger(adapters, { now: () => new Date(), ...(options.findings && { findings: options.findings }) }),
+    syncRunLedger,
+    runMarks: new FetchingJobRunMarks(syncRunLedger, integrationJobUnitOfWork(prisma)),
     registry,
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });
