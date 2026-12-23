@@ -143,7 +143,7 @@ async function golf() {
   });
 }
 
-/** A root admin, and `participants` golfers whose names all hold one search term no other participant has. */
+/** A root admin, and `participants` more golfers in the test participant league. */
 async function seedParticipantsFound(participants: number) {
   const prisma = getPrisma();
   const sport = await golf();
@@ -154,7 +154,7 @@ async function seedParticipantsFound(participants: number) {
       sportLeagueId, name: `${term} Golfer ${String(index)}`, participantType: 'INDIVIDUAL' as const, status: 'ACTIVE' as const,
     })),
   });
-  return { term, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+  return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /** A root admin, and one golfer bound to `mappings` provider identities, each from a provider of its own. */
@@ -651,11 +651,11 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET the participants a search finds: the same statements for 2 golfers as for 20', async () => {
+  it('GET a sport league\'s participants: the same statements for 2 golfers as for 20', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/participants/',
       seed: seedParticipantsFound,
-      call: ({ term, rootAdmin }) => get(`/api/v1/participants/?q=${term}`, rootAdmin),
+      call: ({ sportLeagueId, rootAdmin }) => get(`/api/v1/participants/?sportLeagueId=${sportLeagueId}`, rootAdmin),
       rowsShown: (response) => okBody(response, ParticipantListResponseSchema).participants.length,
     });
   });
