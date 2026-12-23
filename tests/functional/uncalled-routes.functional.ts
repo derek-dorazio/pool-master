@@ -1,41 +1,40 @@
-import { previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, type Client } from '@poolmaster/contract/sdk';
-import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
+import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { createMatchRow } from '../support/match-rows';
 import { deleteTestSportLeagues } from '../support/test-slots';
-import { deleteRunParticipants } from './season-seats';
-import { raceDrivers, releasedRace } from './released-race';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
+import { loadedRaces, releaseRace } from './released-race';
 import { tierSetSlotPath } from './tier-set-slot';
 import { standardPricingFor } from './standard-pricing';
 
 // Routes no API test called (#2687), each called once through the generated SDK with its answer
 // checked against its schema: a commissioner's pick screen previews, a root admin's field refresh
-// and price preview.
+// and price preview. The races and the week load as test data documents into leagues of the
+// test's own (#3290).
 
 const RUN = `uncalled-routes-${Date.now()}`;
 const YEAR = 2099;
-const created = { sportLeagueIds: new Set<string>(), sportEventIds: new Set<string>(), participantIds: new Set<string>() };
+const created = { sportLeagueIds: new Set<string>(), sportEventIds: new Set<string>() };
 
 afterAll(async () => {
   const db = getFunctionalPrisma();
   const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) await deleteRunParticipants(db, [...created.participantIds], { unfieldedOnly: false });
+  if (eventIds.length) await unlinkContestsFromSportEvents(db, eventIds);
   await cleanupFunctionalData();
-  if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
+  await deleteTestDataLeagues(db);
+  if (created.sportLeagueIds.size) {
+    const where = { sportEvent: { sportLeagueId: { in: [...created.sportLeagueIds] } } };
+    await db.sportEventRound.deleteMany({ where });
+    await db.sportEventSlotTier.deleteMany({ where: { slot: where } });
+    await db.sportEvent.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } } });
+    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
+  }
   await disconnectFunctionalPrisma();
 });
 
@@ -45,15 +44,14 @@ async function rootAdmin(): Promise<RegisteredUserContext> {
   return admin;
 }
 
+let races = 0;
+
 /** A released race of six drivers, one a tier and priced by the Standard profile. */
 async function pricedRace(client: Client): Promise<string> {
-  const sportLeagueId = await addRunSportLeague(Sport.AUTO_RACING, `Preview Series ${created.sportLeagueIds.size} ${RUN}`);
-  created.sportLeagueIds.add(sportLeagueId);
-  const suffix = `${created.sportLeagueIds.size} ${RUN}`;
-  const driverIds = await raceDrivers(client, sportLeagueId, suffix);
-  for (const id of driverIds) created.participantIds.add(id);
-  const eventId = await releasedRace(client, { sportLeagueId, championshipYear: YEAR, name: `Preview Race ${suffix}`, startDate: '2099-05-24T17:00:00.000Z', driverIds, suffix });
+  const suffix = `${String(++races)} ${RUN}`;
+  const { eventIds: [eventId] } = await loadedRaces(client, getFunctionalPrisma(), { leagueName: `Preview Series ${suffix}`, suffix, races: [{ externalId: 'preview-race', name: `Preview Race ${suffix}`, day: 0 }] });
   created.sportEventIds.add(eventId);
+  await releaseRace(client, eventId);
   return eventId;
 }
 
@@ -81,25 +79,24 @@ describe('A commissioner\'s pick screen previews (#2687)', () => {
 
   it('previews a pick\'em setup on a released week: its one game, the trial pick standing', async () => {
     const admin = await rootAdmin();
-    const sportLeagueId = await addRunSportLeague(Sport.FOOTBALL, `Preview League ${RUN}`);
-    created.sportLeagueIds.add(sportLeagueId);
-    const made = await createTestEvent({ client: admin.client, body: { sportLeagueId, championshipYear: YEAR, name: `Preview Week ${RUN}`, startDate: '2099-09-10T17:00:00.000Z', rounds: 1, autoLifecycleEnabled: false } });
-    const eventId = expectDefined(made.data).event.id;
-    created.sportEventIds.add(eventId);
     const db = getFunctionalPrisma();
-    const rows: string[] = [];
-    for (const team of ['Owls', 'Hawks']) {
-      const participant = await db.participant.create({ data: { sportLeagueId, name: `${team} ${RUN}`, participantType: 'TEAM' } });
-      created.participantIds.add(participant.id);
-      rows.push((await db.sportEventParticipant.create({ data: { sportEventId: eventId, participantId: participant.id } })).id);
-    }
-    await db.sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.SCHEDULED } });
-    const round = await db.sportEventRound.findFirstOrThrow({ where: { sportEventId: eventId }, select: { id: true, sportEventSlotId: true } });
-    await createMatchRow(db, {
-      sportEventId: eventId, sportEventRoundId: round.id, sportEventSlotId: expectDefined(round.sportEventSlotId), matchNumber: 1,
-      teams: [expectDefined(rows[0]), expectDefined(rows[1])], isNeutralSite: false, scheduledDate: new Date('2099-09-10T17:00:00.000Z'),
-    });
-    const match = await db.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventId }, select: { id: true } });
+    const conference = await testDataLeague(db, { sport: Sport.FOOTBALL, name: `Preview League ${RUN}` });
+    const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: conference.sportLeagueId, seasonIds: [conference.seasonId] });
+    const calendar = testDataCalendar();
+    const week = weekOfGames({ externalId: 'preview-week', name: `Preview Week ${RUN}`, slotKey, teams: ['Owls', 'Hawks'], kickoffs: [calendar.at(0, 17)] });
+    await headToHeadSeason(conference, calendar, { teams: ['Owls', 'Hawks'].map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [week] }).load(admin.client);
+    const eventId = await loadedEventId(admin.client, conference, week.externalId);
+    created.sportEventIds.add(eventId);
+    // Released as a root admin releases a week: its lifecycle held, set to two tiers on its Tiers card for its two teams, one team a tier, and priced.
+    expect((await updateEvent({ throwOnError: false, client: admin.client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+    const slotPath = await tierSetSlotPath(admin.client, eventId);
+    expect((await replaceEventSlotTiers({ throwOnError: false, client: admin.client, path: slotPath, body: { tiers: [1, 2].map((n) => ({ tierKey: `tier-${String(n)}`, tierNumber: n })) } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: admin.client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: admin.client, path: slotPath, body: await standardPricingFor(admin.client) })).response?.status).toBe(200);
+    await releaseEvent({ client: admin.client, path: { eventId } });
+    expect((await getEvent({ client: admin.client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
+    const match = await db.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventId }, select: { id: true, sides: { where: { sideNumber: 1 }, select: { sportEventParticipantId: true } } } });
+    const rows = [expectDefined(match.sides[0]?.sportEventParticipantId ?? undefined)];
     const { league, commissioner } = await buildLeagueWithCommissioner();
 
     const preview = await previewGamePicks({
