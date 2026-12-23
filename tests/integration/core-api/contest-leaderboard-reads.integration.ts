@@ -43,7 +43,7 @@ import { rowLocksOver } from '../../support/lock-code';
 import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
-import { eventLocksAt } from '../../support/lock-rows';
+import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
@@ -933,6 +933,43 @@ describe('Contest leaderboard snapshots (#1435)', () => {
         const shown = after.json<{ sportEventId: string; entries: { picks: { sportEventParticipantId: string }[] }[] }>();
         expect(shown.sportEventId).toBe(next.event.id);
         expect(shown.entries.flatMap((entry) => entry.picks.map((pick) => pick.sportEventParticipantId)).sort()).toEqual([pickOf(next, 0), pickOf(next, 1)].sort());
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('reveals the next event at a root admin\'s hand-set lock, with a new tag, when its start moved earlier under that lock and wrote no lock (#3706)', async () => {
+      const prisma = getPrisma();
+      const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+      const next = await createEvent('Next', -30 / (24 * 60), SportEventStatus.SCHEDULED, [-1, -4, 0, 0]);
+      const { contest, viewerHeaders, addEntry } = await golfContest([live, next]);
+      const pickOf = (event: typeof live, index: number) => expectDefined(event.field[index]?.id);
+      await addEntry('Entry 1', [
+        { eventId: live.event.id, fieldRowIds: [pickOf(live, 0), pickOf(live, 1)] },
+        { eventId: next.event.id, fieldRowIds: [pickOf(next, 0), pickOf(next, 1)] },
+      ]);
+      // A root admin locks the next event a minute from now (#3080), well ahead of its start.
+      const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: next.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      const admin = await createTestUser({ isRootAdmin: true });
+      const handLock = new Date(Date.now() + 60 * 1000);
+      const set = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${next.event.id}/slots/${seasonSlotId}/lock`, headers: admin.headers, payload: { locksAt: handLock.toISOString() } });
+      expect(set.statusCode).toBe(200);
+      // Its start then moves earlier, still after the hand-set lock: the lock writer keeps the root admin's lock, so no lock moves.
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(Date.now() + 10 * 60 * 1000) } });
+      await refreshEventLockRows(prisma, [next.event.id], new Date());
+      expect((await eventLocksAt(prisma, next.event.id)).getTime()).toBe(handLock.getTime());
+      const before = await poll(contest.id, viewerHeaders);
+      const etag = String(before.headers.etag);
+
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+      try {
+        jest.setSystemTime(handLock.getTime() + 60 * 1000);
+        const after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+
+        expect(before.json<{ sportEventId: string }>().sportEventId).toBe(live.event.id);
+        expect(after.statusCode).toBe(200);
+        expect(after.headers.etag).not.toBe(etag);
+        expect(after.json<{ sportEventId: string }>().sportEventId).toBe(next.event.id);
       } finally {
         jest.useRealTimers();
       }
