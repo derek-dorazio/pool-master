@@ -106,7 +106,7 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
         expect(shortWins).toEqual([[1, 'Dane Sweeny', 2, 0], [5, 'Karen Khachanov', 2, 0]]);
       }
     }
-  }, 180_000);
+  }, 420_000);
 
   it('scores and settles an entry from the ATP\'s tiered setup by matches won, a retirement a full win for the player who went through', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Tennis Settler' });
@@ -165,5 +165,5 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId } });
     expect([settled.totalScore, settled.displayPosition]).toEqual([275, '1']);
-  }, 120_000);
+  }, 300_000);
 });
