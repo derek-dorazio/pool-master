@@ -237,6 +237,22 @@ describe('events routes', () => {
       tiers: [{ tierKey: 'A', tierNumber: 1 }],
     };
 
+    it("refuses a tier size on an event of a league whose tier profile lays tiers out by ranges, with 422 TIER_SIZE_NOT_FOR_RANGES", async () => {
+      const prisma = getPrisma();
+      const admin = await createTestUser({ displayName: 'Range Tier Admin', isRootAdmin: true });
+      // The NFL's own tier profile is seed ranges (#2160); the draft is a test event of this test's own on it.
+      const nfl = await prisma.sportLeague.findFirstOrThrow({ where: { platformTierProfile: { type: 'RANGES' }, sport: { sport: Sport.FOOTBALL } }, select: { id: true } });
+      const { id: eventId } = await createSlottedEvent(prisma, {
+        ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: nfl.id })), name: 'Range Tier Open', status: 'DRAFT', slots: [{ startsAt: new Date('2099-04-20T15:00:00.000Z') }], isTestData: true,
+      });
+      try {
+        const sized = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(prisma, eventId, 'tiers/auto-assign'), headers: admin.headers, payload: { tierSize: 4 } });
+        expect([sized.statusCode, sized.json<{ error: { code: string } }>().error.code]).toEqual([422, 'TIER_SIZE_NOT_FOR_RANGES']);
+      } finally {
+        await prisma.sportEvent.delete({ where: { id: eventId } });
+      }
+    });
+
     it('releases a tiered draft for a root admin, clearing its held automatic check in the one write that releases it, then locks its tiers', async () => {
       const admin = await createTestUser({ displayName: 'Release Route Admin', isRootAdmin: true });
       const eventId = await seedDraftGolfEvent({ tiered: true });
