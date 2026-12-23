@@ -63,7 +63,7 @@ async function event(sportLeagueId: string, startsAt: Date) {
   const prisma = getPrisma();
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, 2026);
   // Its dates as the events service works them out from its slots' (one slot starting then).
-  return prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null }])) } });
+  return prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null, endsAtPrecision: null }])).startDate } });
 }
 
 async function participant(sportLeagueId: string, name: string, overrides: { isTestData?: boolean; participantType?: ParticipantType } = {}) {

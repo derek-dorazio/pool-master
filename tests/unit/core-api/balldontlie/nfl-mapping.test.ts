@@ -43,7 +43,7 @@ describe('NFL events', () => {
       providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       startDate: new Date('2026-11-26T17:30:00.000Z'),
-      endDate: new Date('2026-12-01T01:15:00.000Z'),
+      end: { at: new Date('2026-12-01T01:15:00.000Z'), precision: StartPrecision.DATE_TIME },
       providerSlots: [
         { place: reg(12), startsAt: new Date('2026-11-26T17:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-12-01T01:15:00.000Z') },
       ],

@@ -41,7 +41,7 @@ export function toF1Event(sport: Sport, event: F1Event & { start_date: string },
     venue: event.circuit?.name,
     location: location || undefined,
     startDate,
-    endDate,
+    end: { at: endDate, precision: StartPrecision.DATE_TIME },
     // Once the weekend is under way the grid cannot change.
     providerSlots: [{ place: vendorPlace(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }],
     sessions: sessions.map(toProviderSession),

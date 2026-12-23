@@ -70,7 +70,7 @@ async function event(sportLeagueId: string, { championshipYear, ...input }: { ch
   const prisma = getPrisma();
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, championshipYear);
   const created = await prisma.sportEvent.create({
-    data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...input },
+    data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId, name: `Event ${randomUUID().slice(0, 8)}`, ...input, ...(input.endDate === undefined ? {} : { endDatePrecision: StartPrecision.DATE_TIME }) },
   });
   const slotId = await linkTestSlot(prisma, created, false);
   const slotStatus: Record<NonNullable<typeof input.status>, SeasonSlotStatus> = { DRAFT: SeasonSlotStatus.SCHEDULED, SCHEDULED: SeasonSlotStatus.SCHEDULED, COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED };

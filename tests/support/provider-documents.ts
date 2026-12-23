@@ -17,7 +17,7 @@ export type SlateGameWire = NonNullable<WireOf<'FIELD'>['event']['games']>[numbe
 
 /** An own event as an EVENTS or FIELD document states it. */
 export function ownEventWire(externalId: string, name: string, startDate: string, endDate: string): WireOf<'EVENTS'>['events'][number] {
-  return { idKind: 'EVENT', externalId, name, startDate, endDate, providerSlots: [] };
+  return { idKind: 'EVENT', externalId, name, startDate, end: { at: endDate, precision: 'DATE_TIME' }, providerSlots: [] };
 }
 
 /** A Season's slate as an EVENTS or FIELD document states it. */

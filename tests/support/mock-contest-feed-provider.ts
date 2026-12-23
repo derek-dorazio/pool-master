@@ -1,4 +1,4 @@
-import { SportEventParticipantStatus, ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { SportEventParticipantStatus, ProviderCode, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
   DateRange,
@@ -399,7 +399,7 @@ function toSportEvent(
     location: [detail.event.venue?.city, detail.event.venue?.region].filter(Boolean).join(', ')
       || undefined,
     startDate: new Date(detail.event.schedule.startsAt),
-    endDate: detail.event.schedule.endsAt ? new Date(detail.event.schedule.endsAt) : undefined,
+    ...(detail.event.schedule.endsAt && { end: { at: new Date(detail.event.schedule.endsAt), precision: StartPrecision.DATE_TIME } }),
     providerSlots: [],
   };
 }

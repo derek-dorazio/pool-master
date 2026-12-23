@@ -1,5 +1,5 @@
 import { expectDefined } from '../../../support/expect-defined';
-import { Sport } from '../../../../packages/shared/domain';
+import { Sport, StartPrecision } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
 import { toWnbaPlayoffGame, toWnbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
@@ -99,7 +99,7 @@ describe('toWnbaPlayoffGame', () => {
       externalId: '2025',
       sport: Sport.BASKETBALL,
       startDate: new Date('2025-09-14T23:30:00.000Z'),
-      endDate: new Date('2025-10-09T23:30:00.000Z'),
+      end: { at: new Date('2025-10-09T23:30:00.000Z'), precision: StartPrecision.DATE_TIME },
     });
   });
 });

@@ -7,7 +7,8 @@ import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modu
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
-import { buildProviderMapping, buildSportLeague } from '../../factories';
+import { buildParticipant, buildProviderMapping, buildSportLeague } from '../../factories';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { mockFn } from '../../support/mock-fn';
 import { type ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
@@ -86,6 +87,8 @@ function build(options: {
   const findings = {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     raise: jest.fn(async (..._input: unknown[]) => undefined),
+    raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined),
+    resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     resolveOfProviderExceptValues: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: mockFn<ProviderSyncFindingService['checkRunOutcome']>(async () => undefined),
@@ -98,6 +101,12 @@ function build(options: {
     seasons: { findForSync: jest.fn(async () => seasons) },
     rosterSource: { listSeasonRoster },
     rosters,
+    // The players the roster already holds, as their rows hold them; no root admin's override stands on any.
+    participants: { findByIds: jest.fn(async (participantIds: readonly string[]) => [...(options.ids?.playerByExternalId ?? new Map<string, { participantId: string; name: string }>()).values()]
+      .filter((known) => participantIds.includes(known.participantId))
+      .map((known) => buildParticipant({ id: known.participantId, name: known.name }))) },
+    adminOverrides: { standingOverridesToWrite: jest.fn(async () => []) },
+    unitOfWork: passThroughUnitOfWork,
     findings,
     runLedger: new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     domainEvents: { collect },

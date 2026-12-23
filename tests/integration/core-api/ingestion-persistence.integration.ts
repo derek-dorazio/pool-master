@@ -16,13 +16,13 @@ import {
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type StandingAdminOverride, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, SyncWriteDisposition, type StandingAdminOverride, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { feedScopeOf, keyedSlotDefinitionId, linkedProviderEvent, providerEventWhere, putEventInSlot } from '../../support/event-edition';
 
 /** Persists a detail as its feed job does, for the event the test linked it to. */
 const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
-import { holdSportEventLock, waitsBehind } from '../contest-lock';
+import { holdSportEventLock, holdTransaction, waitUntilBlockedBy, waitsBehind } from '../contest-lock';
 import { expectSameStatementCount } from '../query-scaling';
 import { timed } from '../../support/timed-starts';
 import { eventRows } from '../leaves-others';
@@ -1008,6 +1008,112 @@ describe('IngestionPersistence', () => {
     });
   });
 
+  describe('a root admin\'s correction of a participant\'s own facts meets the field sync (#3285)', () => {
+    /** A golf event synced once with `golfers`, then the first golfer's name corrected by a root admin. */
+    async function correctedGolfer(externalId: string, golfers = 1) {
+      const prisma = getPrisma();
+      const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+      const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
+      const names = Array.from({ length: golfers }, (_, index) => `ingestion-${externalId}-${String(index)}`);
+      const detail = rankedFieldDetail(externalId, names.map((golfer) => rankedGolfer(golfer)));
+      await linkedProviderEvent(prisma, { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });
+      await persistLinked(persistence, detail);
+      const sportEventId = await eventIdOf(externalId);
+      const participantIds = (await prisma.sportEventParticipant.findMany({ where: { sportEventId }, select: { participantId: true }, orderBy: { participantId: 'asc' } })).map((row) => row.participantId);
+      const participantId = (await prisma.participantProviderMapping.findFirstOrThrow({ where: { externalId: names[0] }, select: { participantId: true } })).participantId;
+      const admin = (await createTestUser({ isRootAdmin: true })).user;
+      const correct = async (tx: Pick<typeof prisma, 'participant' | 'adminOverride'> = prisma) => {
+        await tx.participant.update({ where: { id: participantId }, data: { name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' } });
+        return tx.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-04-20T12:00:00.000Z'), note: 'The tour spells it so.' }, select: { id: true } });
+      };
+      const nameOf = () => prisma.participant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, firstName: true, lastName: true } });
+      const overrideOf = (id: string) => prisma.adminOverride.findUniqueOrThrow({ where: { id }, select: { status: true, closeReason: true, heldFeedValue: true } });
+      const flagged = (id: string) => prisma.providerSyncFinding.count({ where: { adminOverrideId: id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } });
+      return { persistence, detail, names, participantId, participantIds, correct, nameOf, overrideOf, flagged, admin };
+    }
+
+    // A removal that holds no feed name leaves the admin's name for the feed's next write (#3285):
+    // the correction closed as released, the field sync's next run meets no override and writes.
+    it('[by-sync] writes the feed\'s name over the admin\'s once the correction is removed holding no feed name, holding nothing', async () => {
+      const { persistence, detail, correct, nameOf, admin } = await correctedGolfer('integration-name-remove-next');
+      const override = await correct();
+      await getPrisma().adminOverride.update({ where: { id: override.id }, data: { status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: new Date(), closedValue: { name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' } } });
+
+      const run = await persistLinked(persistence, detail);
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Golfer ingestion-integration-name-remove-next-0', firstName: null, lastName: null });
+      expect(run.writeDiagnostics.rows.filter((row) => row.disposition === SyncWriteDisposition.HELD)).toEqual([]);
+    });
+
+    it('[by-sync] holds a name correction against the feed\'s name: the participant keeps the admin\'s name, the feed\'s is held on the open correction and flagged once', async () => {
+      const { persistence, detail, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-held');
+      const override = await correct();
+
+      await persistLinked(persistence, detail);
+      await persistLinked(persistence, detail);
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' });
+      await expect(overrideOf(override.id)).resolves.toEqual({ status: AdminOverrideStatus.OPEN, closeReason: null, heldFeedValue: { name: 'Golfer ingestion-integration-name-held-0', firstName: null, lastName: null } });
+      await expect(flagged(override.id)).resolves.toBe(1);
+    });
+
+    it('[by-sync] closes a name correction as agreed once the feed states the same name, first and last names included, flagging nothing', async () => {
+      const { persistence, detail, names, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-agrees');
+      const override = await correct();
+
+      await persistLinked(persistence, { ...detail, participants: [{ ...rankedGolfer(names[0]), name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' }] });
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' });
+      await expect(overrideOf(override.id)).resolves.toMatchObject({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED });
+      await expect(flagged(override.id)).resolves.toBe(0);
+    });
+
+    it('[by-sync] keeps holding a name correction whose first name alone the feed states differently', async () => {
+      const { persistence, detail, names, correct, nameOf, overrideOf } = await correctedGolfer('integration-name-part');
+      const override = await correct();
+
+      await persistLinked(persistence, { ...detail, participants: [{ ...rankedGolfer(names[0]), name: 'Corrected Golfer', firstName: 'Other', lastName: 'Golfer' }] });
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' });
+      await expect(overrideOf(override.id)).resolves.toMatchObject({ status: AdminOverrideStatus.OPEN, heldFeedValue: { name: 'Corrected Golfer', firstName: 'Other', lastName: 'Golfer' } });
+    });
+
+    // An admin's entry and the feed's write of the same participant never interleave (#3285): the
+    // field sync locks the participants it writes before it reads their overrides and values, so an
+    // entry committed after the fetch and before the write is read and obeyed, never written over.
+    it('[by-sync] waits while a root admin\'s entry holds the participant\'s row, then holds the correction that entry committed: the admin\'s name stays, the feed\'s is held and flagged', async () => {
+      const { persistence, detail, participantId, correct, nameOf, overrideOf, flagged } = await correctedGolfer('integration-name-locked');
+      const entry = holdTransaction<{ id: string }>(getPrisma(), async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "participants" WHERE id = ${participantId}::uuid FOR NO KEY UPDATE`;
+      });
+      const holderPid = await entry.ready;
+
+      const written = persistLinked(persistence, detail);
+      await waitUntilBlockedBy(getPrisma(), holderPid);
+      const override = await entry.release((tx) => correct(tx));
+      await written;
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Corrected Golfer', firstName: 'Corrected', lastName: 'Golfer' });
+      await expect(overrideOf(expectDefined(override, 'the entry\'s override').id)).resolves.toMatchObject({ status: AdminOverrideStatus.OPEN, closeReason: null });
+      await expect(flagged(expectDefined(override, 'the entry\'s override').id)).resolves.toBe(1);
+    });
+
+    it('[by-sync] lets two field syncs that write the same participants in opposite orders both finish, each locking them in id order', async () => {
+      const first = await correctedGolfer('integration-name-order-a', 3);
+      const prisma = getPrisma();
+      // A second event with the same golfers, listed the other way round.
+      const reversed = rankedFieldDetail('integration-name-order-b', [...first.names].reverse().map((golfer) => rankedGolfer(golfer)));
+      await linkedProviderEvent(prisma, { providerCode: reversed.providerCode, externalId: reversed.externalId, name: ownEventName(reversed), startDate: reversed.startDate });
+      await persistLinked(first.persistence, reversed);
+      const renamed = (detail: SportEventDetail, name: string) => ({ ...detail, participants: detail.participants.map((golfer) => ({ ...golfer, name: `${name} ${golfer.externalId}` })) });
+
+      await expect(Promise.all([persistLinked(first.persistence, renamed(first.detail, 'A')), persistLinked(first.persistence, renamed(reversed, 'B'))])).resolves.toHaveLength(2);
+      const names = await prisma.participant.findMany({ where: { id: { in: first.participantIds } }, select: { name: true } });
+      expect(names.every(({ name }) => name.startsWith('A ') || name.startsWith('B '))).toBe(true);
+    });
+  });
+
   describe('the field sync\'s writes leave another event\'s rows alone', () => {
     /** Two synced one-golfer fields: the write runs on A's, B's is the neighbour. */
     async function twoFields(write: string) {
@@ -1078,6 +1184,7 @@ describe('IngestionPersistence', () => {
           changed: [{ participantId: rowA.participantId, values: { name: 'Golfer renamed', firstName: null, lastName: null, nationality: null, abbreviation: null } }],
           seenMappingIds: mappingsOfA.map((mapping) => mapping.id),
           seenAt,
+          enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: seenAt, overrideEffects: [] },
         }));
 
         const [participantA, seenMappings] = await stored(rowA.participantId);

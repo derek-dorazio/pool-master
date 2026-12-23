@@ -26,7 +26,7 @@ import {
   eventDatesFromSlots,
   PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
-import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
@@ -38,7 +38,6 @@ import { ProviderRemapService } from '../../../packages/core-api/src/modules/ing
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import type { SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -52,7 +51,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationOverrideOffers, integrationAdapters } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationOverrideOffers, integrationAdapters, integrationParticipantService } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -120,7 +119,7 @@ function findingsService() {
     repository: new PrismaProviderSyncFindingRepository(prisma),
     offers: integrationOverrideOffers(prisma),
     providers: providerRowsReading([{ ...provider, leagues: [] }]),
-    participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
+    participants: integrationParticipantService(prisma, testDomainEvents()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
     now: () => NOW,
   });
@@ -444,7 +443,7 @@ async function mappedGame(league: Awaited<ReturnType<typeof footballLeague>>, ex
   const prisma = getPrisma();
   const startsAt = new Date('2026-09-13T17:00:00.000Z');
   const event = await prisma.sportEvent.create({
-    data: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: `Remap Week ${randomUUID().slice(0, 6)}`, ...expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null }])) },
+    data: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: `Remap Week ${randomUUID().slice(0, 6)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null, endsAtPrecision: null }])).startDate },
     select: { id: true, sportLeagueSeasonId: true, startDate: true },
   });
   await createRoundRows(prisma, new PrismaSportEventRoundRepository(prisma), event, [{ roundNumber: 1, scheduledDate: startsAt }]);

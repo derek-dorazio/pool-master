@@ -185,6 +185,26 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
     expect((await edit).contests.map((contest) => contest.name)).toEqual(['Created meanwhile']);
   });
 
+  // A feed's write of a participant's own facts locks that participant's row, not its league's
+  // (#3285): the league's row is the Clutch Card create's and the profile edit's alone.
+  it('lets a Clutch Card being created read its league while a feed\'s write holds one of the league\'s participants, without waiting on it (#3285)', async () => {
+    await setProviderPlayerStats(true);
+    const own = await league({ scoring: true, playerTiers: true });
+    const player = await getPrisma().participant.create({ data: { sportLeagueId: own, name: 'Held Player', participantType: 'INDIVIDUAL' }, select: { id: true } });
+    // The field sync's write step, holding the participant's row as it does and renaming it, in a transaction still open.
+    const feedWrite = holdTransaction(getAppPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "participants" WHERE id = ${player.id}::uuid FOR NO KEY UPDATE`;
+      await tx.participant.update({ where: { id: player.id }, data: { name: 'Renamed Player' } });
+    });
+    await feedWrite.ready;
+
+    try {
+      await expect(asWriteRoute(() => reader().holdOfferedScoringProfileId(own))).resolves.not.toBeNull();
+    } finally {
+      await feedWrite.release();
+    }
+  });
+
   it('makes a Clutch Card being created wait for an edit that clears a profile, then read the league as the edit left it', async () => {
     await setProviderPlayerStats(true);
     const own = await league({ scoring: true, playerTiers: true });

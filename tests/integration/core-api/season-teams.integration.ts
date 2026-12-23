@@ -10,7 +10,7 @@ import { ownEventName } from '../../support/provider-own-event';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writeSeasonTeams } from '../../../packages/core-api/src/modules/ingestion/persistence/season-teams';
@@ -577,6 +577,35 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
       { participantId: added.id, conferenceId: nfc.id, divisionId: nfc.divisions['EAST'] },
     ]);
     expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
+  });
+
+  it('[by-sync] holds a root admin\'s correction of a team\'s name against the name the teams list sends, flagging it with no event (#3285)', async () => {
+    const prisma = getPrisma();
+    const { seasonId, participantIds } = await conferenceLeague(1);
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    await prisma.participant.update({ where: { id: participantIds[0] }, data: { name: 'Corrected Team' } });
+    const override = await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: participantIds[0], kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'The club\'s own name.' }, select: { id: true } });
+    const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
+
+    await persistence(findings).persistSeasonTeams([feedTeam('1', 'AFC', 'EAST')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING });
+
+    await expect(prisma.participant.findUniqueOrThrow({ where: { id: participantIds[0] }, select: { name: true } })).resolves.toEqual({ name: 'Corrected Team' });
+    await expect(prisma.adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, heldFeedValue: true } })).resolves.toEqual({ status: 'OPEN', heldFeedValue: { name: 'Team 1', firstName: null, lastName: null } });
+    expect(findings.raiseOverrideFlags).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: null, flags: [expect.objectContaining({ overrideId: override.id })] }));
+  });
+
+  it('[by-sync] writes the teams list\'s name over a root admin\'s once the correction is removed holding no feed name, raising nothing for it (#3285)', async () => {
+    const prisma = getPrisma();
+    const { seasonId, participantIds } = await conferenceLeague(1);
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    await prisma.participant.update({ where: { id: participantIds[0] }, data: { name: 'Corrected Team' } });
+    await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: participantIds[0], kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'The club\'s own name.', status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN', closedByUserId: admin.id, closedAt: new Date('2026-10-02T12:00:00.000Z'), closedValue: { name: 'Corrected Team', firstName: null, lastName: null } } });
+    const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
+
+    await persistence(findings).persistSeasonTeams([feedTeam('1', 'AFC', 'EAST')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING });
+
+    await expect(prisma.participant.findUniqueOrThrow({ where: { id: participantIds[0] }, select: { name: true } })).resolves.toEqual({ name: 'Team 1' });
+    expect(findings.raiseOverrideFlags).not.toHaveBeenCalledWith(expect.objectContaining({ flags: expect.arrayContaining([expect.anything()]) }));
   });
 
   it('gives every club of a Premier League-style league its Season row with no conference, in the same statements for 2 clubs as for 20', async () => {

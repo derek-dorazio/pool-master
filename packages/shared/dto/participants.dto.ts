@@ -80,7 +80,8 @@ const UpdateParticipantRequestSchema = z.object({
   nationality: z.string().max(10).optional().describe('Participant nationality or country code.'),
   status: ParticipantStatusDtoSchema.optional().describe('Participant lifecycle or availability status.'),
   ranking: z.number().int().nullable().optional().describe('Rank in the sport league; null unranks.'),
-}).describe('Fields to change on a participant. Omitted fields keep their current values.');
+  note: z.string().trim().min(1).max(500).optional().describe('Why the name, nationality or status is corrected (#3285): required when any of them is sent, as each is a root admin\'s correction of the fed value, held over the feed until it agrees or the correction is removed.'),
+}).describe('Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin\'s correction (an AdminOverride) of what the feed writes, with the note saying why.');
 export type UpdateParticipantRequest = z.infer<typeof UpdateParticipantRequestSchema>;
 
 export const ParticipantProviderMappingDtoSchema = z.object({

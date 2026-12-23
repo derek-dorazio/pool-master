@@ -16,6 +16,8 @@ import type {
 } from '@poolmaster/shared/dto/participants.dto';
 import { mapParticipantProviderMappingToDto, mapParticipantToDto } from '../../mappers';
 import { sendError } from '../../core/error-handler';
+import { requireAuthUser } from '../../plugins/auth-guard';
+import { ParticipantFactEntryError } from './participant-fact-entries';
 import { isPlatformSearchTerm, PLATFORM_SEARCH_MIN_LENGTH } from '@poolmaster/shared/domain';
 
 /** The participant route handlers; each calls `ParticipantService`. */
@@ -235,7 +237,8 @@ export function createParticipantHandlers(participantService: ParticipantService
     );
 
     try {
-      const participant = await participantService.update(request.params.id, request.body);
+      const { note, ...edit } = request.body;
+      const participant = await participantService.update(request.params.id, edit, { userId: requireAuthUser(request).userId, note: note ?? null });
       logger.info(
         {
           action: 'participants.route.update.success',
@@ -247,6 +250,10 @@ export function createParticipantHandlers(participantService: ParticipantService
       );
       return reply.send({ participant: mapParticipantToDto(participant) });
     } catch (err) {
+      if (err instanceof ParticipantFactEntryError) {
+        logger.warn({ action: 'participants.route.update.refused', data: { participantId: request.params.id, code: err.code } }, 'A participant correction was refused');
+        return sendError(reply, err.statusCode, err.code, err.message);
+      }
       if (err instanceof ParticipantNotFoundError) {
         logger.warn(
           {
