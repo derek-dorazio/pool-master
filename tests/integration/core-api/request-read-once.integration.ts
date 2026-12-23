@@ -280,17 +280,17 @@ describe('Joining a league by invitation (#1355)', () => {
     const { squadId } = await getPrisma().squadMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId: joiner.user.id } } });
     expect([pointReads(statements, 'users', joiner.user.id), pointReads(statements, 'squads', squadId)]).toEqual([1, 0]);
     expect(requestCounts(statements)).toEqual([
-      // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
+      // The joined notice and the joiner's welcome are two jobs queued in one insert, in the join's own
+      // transaction; what each reads (recipients, the team's name, open contests) is read when it runs (#3446, #3646).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squads', 1],
-      ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
       ['SELECT league_memberships', 1],
       ['SELECT leagues', 3], // two of them the league's row lock: taken before the membership read (#2948), and again by the membership writer (#3503)
-      ['SELECT squad_memberships', 2],
-      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
+      ['SELECT squad_memberships', 1],
+      ['SELECT squads', 1], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
       ['SELECT users', 2], // one of them the unit of work's hold on the joiner's account (#3580)
       ['UPDATE league_invitations', 1],
     ]);
