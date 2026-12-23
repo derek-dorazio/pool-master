@@ -4403,7 +4403,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_SEED]: 5,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
-  [AdminOverrideFact.FIELD_ROW_PLACE]: 17,
+  [AdminOverrideFact.FIELD_ROW_PLACE]: 19,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
   [AdminOverrideFact.PARTICIPANT_NAME]: 9,
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 10,
