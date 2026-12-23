@@ -134,6 +134,21 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRoundRepository.countCalledOffRounds', () => {
+      it('counts each event\'s rounds whose FIELD Game is cancelled, not a round played or still to play, nor another event with none', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
+        const { event: other } = await fieldEvent(w, league, ['Bob']);
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), standings: [], games: [
+          { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] },
+          { roundNumber: 3, status: MatchStatus.CANCELLED, completedAt: null, sides: [] },
+        ] });
+
+        expect(await w.rounds.countCalledOffRounds([event, other])).toEqual(new Map([[event, 1]]));
+      });
+    });
+
     describe('SportEventRoundMatchRepository.replaceBracket', () => {
       it('loads each match with its sides and its Game 1, replacing the event\'s matches, and refuses a round the event lacks', async () => {
         const w = world();

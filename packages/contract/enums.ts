@@ -1830,12 +1830,13 @@ export const ProviderSyncFindingKind = {
   /**
    * A provider event whose feed states a round count our event cannot take (#3653): one across
    * several head-to-head slots, a round in each, stating another count (not made: skip reason
-   * ROUND_COUNT_MISMATCH), or one already made whose feed now states fewer rounds than it holds,
-   * or a new count once it has started (every round is kept; more rounds before its start are
-   * added instead, with no finding). WARNING. Subject: league, Provider and the provider's event
-   * id, and our event where one was made; `reasonCount` is the count stated. It resolves on the
-   * events sync that finds the counts agreeing or the rounds added, or with a full run that no
-   * longer sends the event. A shortened event keeps its extra rounds (#3679).
+   * ROUND_COUNT_MISMATCH), or one already made whose feed now states fewer rounds than it holds
+   * not called off (#3679), or a new count once it has started (every round is kept; more rounds
+   * before its start are added instead, with no finding). WARNING. Subject: league, Provider and
+   * the provider's event id, and our event where one was made; `reasonCount` is the count stated.
+   * It resolves on the events sync that finds the counts agreeing or the rounds added, or with a
+   * full run that no longer sends the event. A shortened event's lost round is called off by the
+   * feed naming it or by a root admin cancelling its Games, never picked from a count.
    */
   EVENT_ROUNDS_MISMATCH: 'EVENT_ROUNDS_MISMATCH',
   /**
@@ -2052,6 +2053,17 @@ export const ProviderSyncFindingKind = {
    * once the feed no longer lists an event there, and otherwise a root admin waives it.
    */
   EVENT_LISTED_FOR_FINISHED_SLOT: 'EVENT_LISTED_FOR_FINISHED_SLOT',
+  /**
+   * A best-of series whose Games, as the feed states them, do not fit it (#3656): more decided games
+   * than it can have (more than its length, or a side past the wins it takes), in play or decided,
+   * or a decided series they leave with no winner. WARNING, about the feed (domain-model-conventions
+   * §17: a mismatch is raised, not bridged): nothing is written to the series, which keeps what it
+   * has. Subject: the league, the event and our series match (seriesMatch, with its length);
+   * reasonCount is its Games the feed gives a winner. Raised by the score sync where it counts the
+   * series (`seriesStandingOf`), and resolved only by a run that counts that match's Games and finds
+   * them fitting again; a root admin can also correct a Game through the side's line.
+   */
+  SERIES_GAMES_DO_NOT_FIT: 'SERIES_GAMES_DO_NOT_FIT',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

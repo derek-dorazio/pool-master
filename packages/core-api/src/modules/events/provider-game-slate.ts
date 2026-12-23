@@ -191,7 +191,7 @@ export interface ProviderGameSlateDeps {
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   /** A postseason event's Season seats (#2182), which its bracket is built from. */
   seats: Pick<BracketSeatService, 'seatedBracket' | 'followLoadedBracket' | 'isSeatsFed'>;
-  bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
+  bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'setSpread' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
   /** Which Games' kickoffs a root admin entered (#3281): each Game's standing override, read once a sync. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
@@ -717,7 +717,7 @@ export class ProviderGameSlateService {
       const kept = spreads.get(match.roundNumber)?.get(pairKey(match));
       if (kept === undefined) continue;
       const spread = sideParticipantId(match, 1) === kept.sideOne ? kept.spread : 0 - kept.spread;
-      await this.deps.bracket.updateMatch(event.id, matchPlaceOf(match), { spread });
+      await this.deps.bracket.setSpread(event.id, matchPlaceOf(match), spread);
       carried.push(matchPlaceOf(match));
     }
     this.deps.logger?.info({ sportEventId: event.id, carried, dropped: [...spreads.values()].reduce((sum, round) => sum + round.size, 0) - carried.length }, 'Carried an admin\'s spreads onto a synced draft\'s rebuilt matches');

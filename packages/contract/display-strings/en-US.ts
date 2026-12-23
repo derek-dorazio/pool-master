@@ -577,6 +577,7 @@ export const enUS = {
       SEASON_SCHEDULE_NOT_COMPLETE: 'Season schedule not stated complete',
       SLOT_NOT_PLAYED: 'Slot no event plays',
       EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
+      SERIES_GAMES_DO_NOT_FIT: 'Series games that do not fit the series',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
@@ -2059,6 +2060,9 @@ export const enUS = {
     // Weeks of a season's pick'em and survivor.
     week: 'Week',
     weekNumber: 'Week {{n}}',
+    // A series match a finding is about (#3656): its round, its number, its length and the Games the feed gives a winner.
+    seriesMatch: 'Round {{round}}, match {{match}}, best of {{games}}',
+    seriesMatchGamesWon: 'Round {{round}}, match {{match}}, best of {{games}}: {{won}} games won',
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',

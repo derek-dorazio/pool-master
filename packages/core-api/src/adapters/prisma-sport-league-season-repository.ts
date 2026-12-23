@@ -53,6 +53,7 @@ import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGame
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { ensureChampionshipYear } from './prisma-championship-year-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import { syncMayWrite } from './prisma-synced-event';
 
 /** A Season slot not finished yet: neither completed nor cancelled (`isSlotStatusSettled`). */
 const UNFINISHED_SLOT_STATUSES = Object.values(SeasonSlotStatus).filter((status) => !isSlotStatusSettled(status));
@@ -837,8 +838,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventSlot.findMany({
-      // A test slot's dates are a root admin's (#2689).
-      where: { sportEventId: { in: [...sportEventIds] }, seasonSlot: { isTestData: false } },
+      // A slot's start is the events sync's fact: a test slot follows its Games only when its event
+      // is fed by documents, as any fed slot does; one made by hand keeps the dates a root admin set
+      // with it (#2689, #3706), by the one "is this fact fed" rule (`syncMayWrite`).
+      where: { sportEventId: { in: [...sportEventIds] }, sportEvent: syncMayWrite(ProviderSyncKind.EVENTS) },
       select: {
         sportEventId: true,
         seasonSlot: { select: { id: true, startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true, status: true } },
