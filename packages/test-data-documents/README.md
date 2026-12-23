@@ -14,6 +14,7 @@ sender share it and neither can reach the database through it.
 | `src/document-set.ts`, `src/read-set.ts` | A document set: a folder with a `manifest.json` (provenance, the sport league by URL segment, the provider league, the documents in load order, each SCORES document's due moment) and its documents. Any document the contract would refuse fails when the set is read. |
 | `src/set-seats.ts`, `src/seats.ts` | A set's optional `seats.json`: each seated postseason's teams by seed group and seed, or by play-in match and side, its seed groups' names and its play-in links. A game feed sends no seeds, so the sender keys them in through the root admin's seat routes, as the set-bracket-seeds skill does. |
 | `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |
+| `src/play.ts` | Playing a loaded set ahead of real time: `playedThrough` restates each game that starts by a moment as kicked off just past, in each FIELD and SCORES document that states it, so its score loads through the scores sync as a feed's would. It is the one function that restates a start: suites and the browser stack call it, never a clock or a kickoff route. `loadedOffsetOf` (in the sender) reads back the move the set's first load chose. |
 | `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates. |
 
 ## How the sender runs
@@ -47,6 +48,10 @@ sender share it and neither can reach the database through it.
    the kind now, such as scores for a draft) stores nothing and is recorded as `NOT_TAKEN_NOW`; a
    later run sends it again. Whether an event takes a sync is the API's to say, never the sender's.
    It waits for the league's jobs each load queues before the next, and no other league's.
+7. With `release`, once an event's FIELD document is in (loaded now or before), it releases the
+   event through the Release route while it is a draft (`RELEASED`), and leaves a released event
+   alone; the field sync has already tiered and priced the field. Off by default: a site's root
+   admin may release by hand.
 
 A run is safe to repeat and to resume after a run that stopped half way: what was loaded is not
 sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD
