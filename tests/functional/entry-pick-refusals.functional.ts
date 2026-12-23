@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { SquadStatus } from '@poolmaster/shared/domain';
-import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listContestConfigTemplates, listEventParticipants, listSportLeagues, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listEventParticipants, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
@@ -12,7 +12,8 @@ import {
   seedContestFixture,
 } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
-import { RACE_DRIVERS, raceDrivers, releasedRace } from './released-race';
+import { RACE_DRIVERS, loadedRaces, releaseRace } from './released-race';
+import { deleteTestDataLeagues } from '../support/test-data-league';
 import { deleteRunParticipants } from './season-seats';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { entrySlotPath } from '../support/entry-slots';
@@ -33,6 +34,8 @@ const RUN = `entry-refusals-${Date.now()}`;
 const YEAR = 2099;
 
 const created = {
+  /** The races loaded as test data documents: their leagues take them away (`deleteTestDataLeagues`). */
+  loadedEventIds: new Set<string>(),
   sportEventIds: new Set<string>(),
   participantIds: new Set<string>(),
   sportLeagueIds: new Set<string>(),
@@ -40,6 +43,7 @@ const created = {
 
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
+  await unlinkContestsFromSportEvents(db, [...created.loadedEventIds]);
   const eventIds = [...created.sportEventIds];
   if (eventIds.length) {
     await unlinkContestsFromSportEvents(db, eventIds);
@@ -61,6 +65,7 @@ async function cleanup(): Promise<void> {
 afterAll(async () => {
   await cleanupFunctionalData();
   await cleanup();
+  await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
@@ -130,36 +135,25 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const admin = await buildRegisteredUser({ displayName: 'Room Steward' });
     await promoteToRootAdmin(admin);
     a = admin.client;
-    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
-    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
-    const driverIds = await raceDrivers(a, nascar.id, RUN);
-    for (const id of driverIds) created.participantIds.add(id);
+    // The races load as test data documents into a series of the test's own (#3290), each released by the root admin.
+    const names = { first: 'Harbour 400', second: 'Valley 500', unpriced: 'Ridge 300', emptied: 'Canyon 200', wrongRoom: 'Bayou 350', entryHere: 'Delta 400', entryThere: 'Prairie 450', notADraw: 'Summit 250', emptyDraw: 'Coast 300' };
+    const keys = Object.keys(names) as Array<keyof typeof names>;
+    const { season, eventIds } = await loadedRaces(a, getFunctionalPrisma(), {
+      leagueName: `Room Series ${RUN}`, suffix: RUN, races: keys.map((key, day) => ({ externalId: key, name: `${names[key]} ${RUN}`, day })),
+    });
+    races = Object.fromEntries(keys.map((key, index) => [key, expectDefined(eventIds[index])])) as typeof races;
+    for (const eventId of eventIds) await releaseRace(a, eventId);
     driverRowsOf = async (eventId: string) => {
       const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
       return RACE_DRIVERS.map((driver) => expectDefined(field.find((row) => row.participant.name === `${driver} ${RUN}`), driver).id);
     };
-    const race = (name: string, startDate: string) => releasedRace(a, {
-      sportLeagueId: nascar.id, championshipYear: YEAR, name: `${name} ${RUN}`, startDate, driverIds, suffix: RUN,
-    });
-    races = {
-      first: await race('Harbour 400', '2099-05-03T19:30:00.000Z'),
-      second: await race('Valley 500', '2099-05-10T19:30:00.000Z'),
-      unpriced: await race('Ridge 300', '2099-05-17T19:30:00.000Z'),
-      emptied: await race('Canyon 200', '2099-05-24T19:30:00.000Z'),
-      wrongRoom: await race('Bayou 350', '2099-05-31T19:30:00.000Z'),
-      entryHere: await race('Delta 400', '2099-06-07T19:30:00.000Z'),
-      entryThere: await race('Prairie 450', '2099-06-14T19:30:00.000Z'),
-      notADraw: await race('Summit 250', '2099-06-21T19:30:00.000Z'),
-      emptyDraw: await race('Coast 300', '2099-06-28T19:30:00.000Z'),
-    };
-    // A late entrant added to a released race's field: its prices were set and locked at release,
-    // so nobody can buy him.
-    const lateEntrant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `Late ${RUN}` } });
-    lateEntrantId = expectDefined(lateEntrant.data, 'late entrant').participant.id;
-    created.participantIds.add(lateEntrantId);
-    const added = await addEventParticipants({ throwOnError: false, client: a, path: { eventId: races.unpriced }, body: { participantIds: [lateEntrantId] } });
-    expect([added.error, added.data?.added]).toEqual([undefined, 1]);
-    for (const id of Object.values(races)) created.sportEventIds.add(id);
+    // A late entrant the feed adds to a released race's field: its prices were set and locked at
+    // release, so nobody can buy him.
+    await season.restateField(a, 'unpriced', [{ externalId: 'Late', name: `Late ${RUN}` }]);
+    const lateRow = expectDefined(expectDefined((await listEventParticipants({ client: a, path: { eventId: races.unpriced } })).data).participants
+      .find((row) => row.participant.name === `Late ${RUN}`), 'the late entrant');
+    lateEntrantId = lateRow.participant.id;
+    for (const id of Object.values(races)) created.loadedEventIds.add(id);
 
     const built = await buildLeagueWithCommissioner({ displayName: 'Room Chief', leagueName: `Room Row ${RUN}` });
     commissioner = built.commissioner.client;
@@ -172,9 +166,9 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const invitation = await createSquadOwnerInvitation({ throwOnError: false, client: alice.client, path: { id: leagueId, squadId: aliceSquad.id }, body: { email: bob.email } });
     expect(expectDefined(invitation.data, `co-owner invite: ${JSON.stringify(invitation.error)}`).invitation.status).toBe('ACCEPTED');
 
-    const listed = expectDefined((await listContestConfigTemplates({ client: commissioner, query: { sportLeagueId: nascar.id } })).data).templates;
-    const defaultOf = (contestType: ContestType) => expectDefined(listed.find((template) => template.isDefault && template.contestType === contestType), `NASCAR's default ${contestType}`).id;
-    templates = { tiered: defaultOf(ContestType.TIERED), budget: defaultOf(ContestType.BUDGET_PICK), draw: defaultOf(ContestType.RANDOM_DRAW) };
+    // The series' contest types as a migration gives a new league: copies of a seeded series' listing its races.
+    const allRaces = Object.values(races);
+    templates = { tiered: await contestTemplateFor(allRaces, ContestType.TIERED), budget: await contestTemplateFor(allRaces, ContestType.BUDGET_PICK), draw: await contestTemplateFor(allRaces, ContestType.RANDOM_DRAW) };
   });
 
   const tieredOn = (sportEventId: string, name: string): CreateBody => ({ name: `${name} ${RUN}`, sportEventIds: [sportEventId], contestType: ContestType.TIERED, templateId: templates.tiered });
@@ -222,7 +216,8 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.second, 'Withdrawn'));
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
     const withdrawn = expectDefined((await driverRowsOf(races.second)).at(-1));
-    const saved = await setEventParticipantStatus({ throwOnError: false, client: a, path: { eventId: races.second, sportEventParticipantId: withdrawn }, body: { toStatus: 'WITHDRAWN', note: null } });
+    // A root admin's status on a fed field row is an override of the feed's, so it carries a note.
+    const saved = await setEventParticipantStatus({ throwOnError: false, client: a, path: { eventId: races.second, sportEventParticipantId: withdrawn }, body: { toStatus: 'WITHDRAWN', note: 'Withdrawn after the contest opened.' } });
     expect(saved.response?.status).toBe(200);
 
     expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: withdrawn } }), { status: 400, code: 'PARTICIPANT_UNAVAILABLE' });
