@@ -854,6 +854,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // Each synced league's roster for its current Season (#2025), queued by the sync tick.
+  // The started and failed marks of a run whose job fetches, then writes (#3005).
+  const fetchingJobRunMarks = new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork);
   const leagueRosterSync = new LeagueRosterSync({
     now: now,
     sportLeagues: adapters.sportLeagues,
@@ -862,8 +864,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     rosters: adapters.sportLeagueRosters,
     participants: adapters.participants,
     adminOverrides: adapters.adminOverrides,
-    unitOfWork: jobUnitOfWork,
     findings: syncFindings,
+    runMarks: fetchingJobRunMarks,
     runLedger: providerSyncRunLedger,
     domainEvents,
     logger: app.log,
@@ -884,7 +886,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const eventBoxScoreSync = new EventBoxScoreSync({
     sportLeagues: adapters.sportLeagues,
     boxScores: gameBoxScoreSync,
-    runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),
+    runMarks: fetchingJobRunMarks,
     runLedger: providerSyncRunLedger,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
@@ -997,7 +999,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
-    SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
+    SYNC_LEAGUE_ROSTER: { fetch: (payload, context) => leagueRosterSync.fetch(payload, context) },
     SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
