@@ -786,6 +786,9 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_ODDS_TO_WIN
   FIELD_ROW_STATUS
   SEASON_SCHEDULE_STATE
+  PARTICIPANT_NAME
+  PARTICIPANT_NATIONALITY
+  PARTICIPANT_STATUS
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -3144,7 +3147,8 @@ model Participant {
   /// No sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   ranking         Int?
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Held by a root admin's override of PARTICIPANT_NAME while one stands (#3285), with firstName and lastName.
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NAME). Write: SYNCED.
   name            String
   /// Source: COPY (SportLeague.participantType, or PLAYER for a roster player). Write: ONCE.
   participantType PrismaParticipantType @map("participant_type")
@@ -3152,20 +3156,22 @@ model Participant {
   updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
   // Enriched profile fields (Plan 05)
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NAME). Write: SYNCED.
   firstName    String?                 @map("first_name")
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NAME). Write: SYNCED.
   lastName     String?                 @map("last_name")
   /// No sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   shortName    String?                 @map("short_name") @db.VarChar(100)
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Held by a root admin's override of PARTICIPANT_NATIONALITY while one stands (#3285).
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NATIONALITY). Write: SYNCED.
   nationality  String?                 @db.VarChar(10)
   /// A team's abbreviation as its feed sends it (KC, LAL), for compact screens (#2025). Null for a
   /// player and for a team its feed gives none. A player's team and position are their roster row's.
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   abbreviation String?                 @db.VarChar(10)
-  /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (participant edit). Write: SYNCED.
+  /// Held by a root admin's override of PARTICIPANT_STATUS while one stands (#3285).
+  /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (override PARTICIPANT_STATUS). Write: SYNCED.
   status       PrismaParticipantStatus @default(ACTIVE)
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
@@ -3186,6 +3192,8 @@ model Participant {
   gameScores             SportEventRoundMatchGamePlayerScore[]
   pollRanks              SportLeagueSeasonCompetitionSlotPollRank[]
   providerSyncFindings   ProviderSyncFinding[]
+  /// A root admin's overrides of its name, nationality and status (#3285).
+  adminOverrides         AdminOverride[]
 
   /// The target of the composite keys that keep a participant's rows in its own league.
   @@unique([sportLeagueId, id])
@@ -7489,6 +7497,9 @@ model AdminOverride {
   /// The first subject that is in no event.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId                  String?                         @map("sport_league_season_id") @db.Uuid
+  /// The participant whose own fact this is (#3285): its name, nationality or status; set exactly for the PARTICIPANT_ facts.
+  /// Source: FK (Participant). Write: ONCE.
+  participantId                        String?                         @map("participant_id") @db.Uuid
   /// Null only once that user's row is deleted.
   /// Source: FK (User). Write: ONCE.
   enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
@@ -7546,6 +7557,8 @@ model AdminOverride {
   fieldRow          SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   /// Restrict (#2644): a Season's delete removes its overrides first, as a named step.
   sportLeagueSeason SportLeagueSeason?                  @relation(fields: [sportLeagueSeasonId], references: [id], onDelete: Restrict)
+  /// Restrict (#3285): a participant's delete removes its overrides first, as a named step.
+  participant       Participant?                        @relation(fields: [participantId], references: [id], onDelete: Restrict)
   enteredBy         User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy            User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy          User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
@@ -7559,6 +7572,8 @@ model AdminOverride {
   @@index([sportEventParticipantId, fact])
   /// A Season's overrides (#2644); the migration adds the partial unique index of its one standing row per fact.
   @@index([sportLeagueSeasonId, fact])
+  /// A participant's overrides (#3285); the migration adds the partial unique index of its one standing row per fact.
+  @@index([participantId, fact])
   /// Each user key has an index, so deleting a user never scans this table to clear it.
   @@index([enteredByUserId])
   @@index([keptByUserId])

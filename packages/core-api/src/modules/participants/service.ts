@@ -17,6 +17,7 @@ import type {
 import { ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import type { ParticipantFactAdmin, ParticipantFactEntries } from './participant-fact-entries';
 
 // --- Input DTOs ---
 
@@ -60,6 +61,8 @@ export class ParticipantService {
     /** What follows a mapping (#2069): the mapped feed id's unmapped participant finding resolves. */
     private readonly domainEvents: Pick<DomainEvents, 'collect'>,
     private readonly now: Clock,
+    /** A root admin's correction of a participant's name, nationality or status (#3285): an override of the fed value, never a write over it. */
+    private readonly factEntries: Pick<ParticipantFactEntries, 'enter'>,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -149,7 +152,12 @@ export class ParticipantService {
     return created;
   }
 
-  async update(id: string, input: UpdateParticipantInput): Promise<Participant> {
+  /**
+   * A root admin's edit (#3285): the participant's short name and ranking are written as sent; its
+   * name, nationality and status are entered as corrections of the fed values
+   * (`ParticipantFactEntries.enter`, with its refusals), each an `AdminOverride` with the admin's note.
+   */
+  async update(id: string, input: UpdateParticipantInput, admin: ParticipantFactAdmin): Promise<Participant> {
     this.logger?.debug(
       {
         action: 'participants.update.start',
@@ -176,7 +184,9 @@ export class ParticipantService {
     }
 
     try {
-      const participant = await this.participantRepo.edit(id, input);
+      const { shortName, ranking, ...facts } = input;
+      await this.factEntries.enter(id, facts, admin);
+      const participant = await this.participantRepo.edit(id, { ...(shortName !== undefined && { shortName }), ...(ranking !== undefined && { ranking }) });
       this.logger?.info(
         {
           action: 'participants.update.success',

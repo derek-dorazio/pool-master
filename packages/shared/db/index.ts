@@ -123,6 +123,9 @@ export type {
   LeagueCupSettings,
   SquadDetailsEdit,
   ParticipantEdit,
+  ParticipantFactValues,
+  ParticipantFactsWrite,
+  FedParticipantChange,
 } from './ports';
 export type {
   PlatformRuntimeConfigRepository,

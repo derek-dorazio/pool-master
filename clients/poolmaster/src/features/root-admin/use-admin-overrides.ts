@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { AdminOverrideSubject, assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import {
   acknowledgeAdminOverrideReplaced,
@@ -6,6 +6,7 @@ import {
   getAdminOverrideQueryKey,
   getEventBracketQueryKey,
   getSportLeagueSeasonScheduleStateQueryKey,
+  listEventParticipantsQueryKey,
   keepAdminOverride,
   putBackAdminOverrideValue,
   removeAdminOverride,
@@ -18,6 +19,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { syncFindingReads } from './sync-finding-reads';
 import { sportLeagueOverviewReads } from './use-sport-league-overviews';
 import { upcomingStartReads } from './use-upcoming-starts';
+import { leagueParticipantOverviewReads } from './use-sport-league-page';
 
 /** An action a root admin takes on an override, by the code the API names it with. */
 export type AdminOverrideAction = AdminOverrideConsequenceDto['action'];
@@ -54,21 +56,26 @@ export function useAdminOverrideAction(overrideId: string, action: AdminOverride
       ...syncFindingReads(),
       ...sportLeagueOverviewReads(),
       ...upcomingStartReads(),
-      placeReadsOf(answer.where),
+      ...placeReadsOf(answer.where),
     ],
     onSuccess: options.onSuccess,
   });
 }
 
-/** The read that shows the value an action changed: the event's games, or the Season's stated schedule. */
-function placeReadsOf(where: AdminOverrideWhereDto) {
+/**
+ * The reads that show the value an action changed: the event's games, the Season's stated
+ * schedule, or a participant's league list and every event field, where its name shows.
+ */
+function placeReadsOf(where: AdminOverrideWhereDto): QueryKey[] {
   switch (where.subject) {
     case AdminOverrideSubject.GAME:
     case AdminOverrideSubject.GAME_SIDE:
     case AdminOverrideSubject.FIELD_ROW:
-      return readsOf(getEventBracketQueryKey, { path: { eventId: where.sportEventId } });
+      return [readsOf(getEventBracketQueryKey, { path: { eventId: where.sportEventId } })];
     case AdminOverrideSubject.SEASON:
-      return readsOf(getSportLeagueSeasonScheduleStateQueryKey, { path: { sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId } });
+      return [readsOf(getSportLeagueSeasonScheduleStateQueryKey, { path: { sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId } })];
+    case AdminOverrideSubject.PARTICIPANT:
+      return [...leagueParticipantOverviewReads(where.sportLeagueId), readsOf(listEventParticipantsQueryKey)];
     default:
       return assertNever(where);
   }
