@@ -1507,6 +1507,22 @@ actions, each a route under `/api/v1/admin-overrides/:overrideId` (root admin on
 - **Acknowledge** (`acknowledgeAdminOverrideReplaced`): the `ADMIN_FILL_REPLACED` finding resolves
   and the feed's value stays.
 
+**One row of overrides (#3284 slices 7+8).** The overrides of one of our rows (a Game side's
+periods and final, a Game's kickoff, a field row's facts, a Season's, a participant's) are read and
+acted on as one row, the same for every kind of row: the row is the subject its facts' overrides
+hang on (`ADMIN_OVERRIDE_FACT_SUBJECTS`). `getAdminOverrideSubjectRow`
+(`GET /api/v1/admin-overrides/subjects/:subject/:subjectId`) answers each override of the row
+that offers something now, as `getAdminOverride` has it with its open finding, and for Remove and
+Keep the ids each takes together. `removeAdminOverrideSubjectRow` and `keepAdminOverrideSubjectRow`
+send those ids back and act on all of them or none: under the row's scope lock the set is worked out
+again, and a set that changed since the read (the feed came to agree with one, another admin acted)
+is 409 `ADMIN_OVERRIDE_ROW_CHANGED` with nothing changed. Each value is removed or kept as the single
+action does it, by the same code; the row queues one Sync now per event and one automatic Re-settle
+per settled slot. `listStandingAdminOverrides` answers one row per subject, and `listFindings` shows
+the findings about one row's overrides as one `ADMIN_OVERRIDE_ROW` row, which
+`countProviderSyncFindings` counts once: both group with `groupFindingsIntoRows`.
+`listProviderSyncFindings` stays one per finding.
+
 An action the override does not offer now is 409 `ADMIN_OVERRIDE_ACTION_NOT_OFFERED`. A period
 change on a Game whose slot has already settled raises `RESULT_CHANGED_AFTER_SETTLEMENT` as any
 other correction does, and the consequence says so (`resettles`).

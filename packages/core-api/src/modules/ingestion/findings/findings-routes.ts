@@ -28,7 +28,7 @@ export function findingsModule(fastify: FastifyInstance, opts: FindingsModuleOpt
     schema: {
       tags: ['Ingestion'],
       summary: 'List Findings',
-      description: 'Every Findings row in one order (#3309): errors first, then warnings, then information only, each most recently seen first. A row is a sync finding with the actions it offers (as listProviderSyncFindings has it), or a background job of a type whose failure needs a root admin that failed for good and is still open, as its Activity row with Retry (retryActivityJob) and Close (closeActivityJob). A failed job leaves once it is run again, once a newer job of the same type and subject succeeds, or once it is closed. countProviderSyncFindings counts the rows marked needsAction. Nothing pages it.',
+      description: 'Every Findings row in one order (#3309): errors first, then warnings, then information only, each most recently seen first. A row is a sync finding with the actions it offers (as listProviderSyncFindings has it); the findings about the overrides of one Game side, Game, field row or Season, as one row however many of its facts have findings (#3284 slices 7+8), which getAdminOverrideSubjectRow reads and its Remove and Keep act on together; or a background job of a type whose failure needs a root admin that failed for good and is still open, as its Activity row with Retry (retryActivityJob) and Close (closeActivityJob). A failed job leaves once it is run again, once a newer job of the same type and subject succeeds, or once it is closed. countProviderSyncFindings counts the rows marked needsAction. Nothing pages it.',
       operationId: 'listFindings',
       response: { 200: schemaRef('FindingsListResponse'), 401: envelope, 403: envelope, 429: envelope },
     },

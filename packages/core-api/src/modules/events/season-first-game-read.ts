@@ -49,21 +49,43 @@ interface SeasonFirstGameReadDeps {
 /** What one read did for one competition. */
 type FirstGameReadOutcome = 'RECORDED' | 'WAITING' | 'NOT_FOUND';
 
+/**
+ * What the provider answered for one competition still without a first game (#3005): the games of
+ * the first week that holds any, WAITING, or NONE. The write decides on it.
+ */
+export interface FirstGameRead {
+  competition: FirstGameCompetition;
+  found: ProviderRegularSeasonGame[] | 'WAITING' | 'NONE';
+}
+
+/**
+ * The read fetches, then writes (#3005): `read` asks the provider, with no unit of work open, for
+ * each competition still without its first game, and `write` records each in the events sync's
+ * unit of work.
+ */
 export class SeasonFirstGameRead {
   constructor(private readonly deps: SeasonFirstGameReadDeps) {}
 
-  /** Reads the first game of each of the league's competitions still without one. */
-  async readFirstGames(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameReadOutcome[]> {
+  /** Asks the provider for the first game of each of the league's competitions still without one. Writes nothing. */
+  async read(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameRead[]> {
     const competitions = await this.deps.seasons.findCompetitionsAwaitingFirstGame(sportLeagueId, sportLeagueProviderMappingId);
-    const outcomes: FirstGameReadOutcome[] = [];
+    const reads: FirstGameRead[] = [];
     for (const competition of competitions) {
-      outcomes.push(await this.readFirstGame(sportLeagueId, competition));
+      reads.push({ competition, found: await this.firstWeekWithGames(sportLeagueId, competition) });
+    }
+    return reads;
+  }
+
+  /** Records what `read` found: each competition's first game once it is completed, or its finding. */
+  async write(sportLeagueId: string, reads: readonly FirstGameRead[]): Promise<FirstGameReadOutcome[]> {
+    const outcomes: FirstGameReadOutcome[] = [];
+    for (const { competition, found } of reads) {
+      outcomes.push(await this.writeFirstGame(sportLeagueId, competition, found));
     }
     return outcomes;
   }
 
-  private async readFirstGame(sportLeagueId: string, competition: FirstGameCompetition): Promise<FirstGameReadOutcome> {
-    const found = await this.firstWeekWithGames(sportLeagueId, competition);
+  private async writeFirstGame(sportLeagueId: string, competition: FirstGameCompetition, found: FirstGameRead['found']): Promise<FirstGameReadOutcome> {
     const subject = { kind: ProviderSyncFindingKind.FIRST_GAME_NOT_FOUND, seasonSlotId: competition.weekOneSeasonSlotId };
     if (found === 'WAITING') return 'WAITING';
     if (found === 'NONE') {

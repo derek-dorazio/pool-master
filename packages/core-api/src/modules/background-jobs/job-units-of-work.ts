@@ -8,11 +8,11 @@ import { BackgroundJobType } from '@poolmaster/shared/domain';
  * commit together in one unit of work. Exhaustive over the type, so a new type must say which.
  */
 export const JOB_COMMITS_EACH_WRITE = {
-  [BackgroundJobType.SYNC_EVENT_FIELD]: true,
+  [BackgroundJobType.SYNC_EVENT_FIELD]: false,
   [BackgroundJobType.SYNC_EVENT_SCORES]: true,
-  [BackgroundJobType.SYNC_LEAGUE_EVENTS]: true,
-  [BackgroundJobType.SYNC_LEAGUE_ROSTER]: true,
-  [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: true,
+  [BackgroundJobType.SYNC_LEAGUE_EVENTS]: false,
+  [BackgroundJobType.SYNC_LEAGUE_ROSTER]: false,
+  [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: false,
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: false,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: false,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: false,
@@ -39,7 +39,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: false,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: false,
   [BackgroundJobType.RATE_LEAGUE_PLAYERS]: false,
-  [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: true,
+  [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: false,
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: false,
   [BackgroundJobType.CROWN_DUE_CUPS]: false,
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: false,

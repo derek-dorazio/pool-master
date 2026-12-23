@@ -160,9 +160,9 @@ describe('SlotTiebreakerService.refresh', () => {
     const one = await week();
     const two = await week();
 
-    // The changed events come back in no set order: they are a set.
-    const changed = await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id]);
-    expect({ ...changed, changedEventIds: [...changed.changedEventIds].sort() }).toEqual({ changedCount: 2, replacedCount: 0, changedEventIds: [one.event.id, two.event.id].sort() });
+    // The changed events in no set order: the writes land in the order their slots were read.
+    const refreshed = await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id]);
+    expect({ ...refreshed, changedEventIds: [...refreshed.changedEventIds].sort() }).toEqual({ changedCount: 2, replacedCount: 0, changedEventIds: [one.event.id, two.event.id].sort() });
 
     expect(await storedTiebreaker(one.slot.id)).toBe(one.gameOf(2));
     expect(await storedTiebreaker(two.slot.id)).toBe(two.gameOf(2));

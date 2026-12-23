@@ -41,6 +41,7 @@ import { AWAY_SIDE, HOME_SIDE, homeAwayOf, MatchSide } from '../../support/match
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { sideLineBody } from '../../support/match-requests';
+import { zAdminOverrideSubjectRowResponse, zAdminOverrideTogetherResponse, zFindingsListResponse, zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/schemas';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
@@ -48,7 +49,7 @@ import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core
 import { applyAdminOverrideSyncEffects } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { Prisma } from '@prisma/client';
-import { adminOverrideSubjectKeyOf, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideKey, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
+import { adminOverrideSubjectKeyOf, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, FindingsRowSource, type AdminOverrideKey, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart, withTestJobStart, viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -774,7 +775,7 @@ describe('game scores from a provider', () => {
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
       const job = await queuedScoresJob(event.id);
-      return eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      return eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
     };
     const statuses = async () => (await viewsOf(matches, event.id)).map((view) => view.status);
     const before = await statuses();
@@ -810,7 +811,7 @@ describe('game scores from a provider', () => {
         onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
       const job = await queuedScoresJob(event.id);
-      return eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+      return eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
     };
     const quiet = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, sportEventId: event.id }, select: { status: true } });
 
@@ -852,7 +853,7 @@ describe('game scores from a provider', () => {
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
     const job = await queuedScoresJob(event.id);
 
-    await eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+    await eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
 
     expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
   });
@@ -927,9 +928,9 @@ describe('game scores from a provider', () => {
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
       ['SELECT sport_event_slots', 8],
       // The event's lock, taken before the batch reads its standing overrides (#3501), and its reads.
-      // One more: the tiebreaker step locks the batch's events before it reads their slots (#3555).
-      // And each result takes the event's lock again before it reads its match (#3113): the same lock.
-      ['SELECT sport_events', 8],
+      // Each result takes the event's lock again before it reads its match (#3113): the same lock.
+      // The tiebreaker step takes none: the batch's writer of results holds it (#3113).
+      ['SELECT sport_events', 7],
       ['SELECT sport_league_competition_slots', 8],
       ['SELECT sport_league_competitions', 4],
       ['SELECT sport_league_phases', 3],
@@ -1609,6 +1610,140 @@ describe('period scores from the feed (#2476)', () => {
         expect(queued).toEqual([{ runAt: new Date(expectDefined(answer.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
       });
 
+      // One side's results as one row a root admin reads and acts on together (#3284 slices 7+8).
+      describe('a side\'s periods and final as one row', () => {
+        const FEED_FINAL = [[3, 4], [7, 6], [14, 7], [6, 10]] as const;
+        // Pinned: one override's own read, and the row read of a side's two. The row reads its overrides
+        // and their findings once, each settled slot's Re-settle once and each event's sync state once;
+        // each value adds its own fact's read (the side's bracket) and the settled slot a change of it
+        // leaves. A row holds one value of each fact of its subject, so asking each fact for its values
+        // in one read is one read per value all the same. A side has two facts, so a side's row costs at most this.
+        const ONE_VALUE_READ_STATEMENTS = 42;
+        const ROW_READ_STATEMENTS = 72;
+        /** A settled squares Game whose home side holds two corrections, its periods and its final, each with the feed's value held out and flagged. */
+        async function sideWithTwoCorrections() {
+          const played = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
+          const { event, externalId, teamId, matches, admin, gameOneId } = played;
+          const contestId = await drawnSquaresOnGameOne(event.id, matches);
+          const line = await getApp().inject({
+            method: 'PUT', url: `/api/v1/events/${event.id}/games/${gameOneId}/sides/${String(HOME_SIDE)}/line`, headers: admin.headers, payload: sideLineBody({ periods: ADMIN_HOME, final: { score: 26 }, note: NOTE }),
+          });
+          expect(line.statusCode).toBe(200);
+          await publish(externalId, [finalWith(teamId, quartersOf(FEED_FINAL))]);
+          await drainBackgroundJobs();
+          const side = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { game: { id: gameOneId }, side: { sideNumber: HOME_SIDE } }, select: { id: true } });
+          const corrections = await getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameSideResultId: side.id, status: AdminOverrideStatus.OPEN }, select: { id: true, fact: true }, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] });
+          expect(corrections.map(({ fact }) => fact).sort()).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
+          const rowUrl = `/api/v1/admin-overrides/subjects/${AdminOverrideSubject.GAME_SIDE}/${side.id}`;
+          const readRow = async () => getApp().inject({ method: 'GET', url: rowUrl, headers: admin.headers });
+          const together = (action: 'removal' | 'keep', adminOverrideIds: readonly string[], note?: string) => getApp().inject({
+            method: 'POST', url: `${rowUrl}/${action}`, headers: admin.headers, payload: { adminOverrideIds, ...(note === undefined ? {} : { note }) },
+          });
+          return { ...played, contestId, sideResultId: side.id, correctionIds: corrections.map(({ id }) => id), readRow, together };
+        }
+        const openCorrections = (sideResultId: string) => getPrisma().adminOverride.count({ where: { sportEventRoundMatchGameSideResultId: sideResultId, status: AdminOverrideStatus.OPEN } });
+        const queuedResettles = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+
+        it('reads the side as one row of its two corrections, each with its open finding and what it offers, naming both for Remove and for Keep, in a fixed number of statements; the Findings list shows the row once and counts it once', async () => {
+          const { event, admin, sideResultId, correctionIds, readRow } = await sideWithTwoCorrections();
+          await syncItsLeague(event.sportLeagueId);
+
+          const res = await readRow();
+          const findings = zFindingsListResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers })).json()).rows;
+          const counts = zProviderSyncFindingCountsResponse.parse((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: admin.headers })).json());
+
+          expect(res.statusCode).toBe(200);
+          const row = zAdminOverrideSubjectRowResponse.parse(res.json());
+          expect([row.subject, row.subjectId]).toEqual([AdminOverrideSubject.GAME_SIDE, sideResultId]);
+          expect(row.where).toEqual({ subject: AdminOverrideSubject.GAME_SIDE, sportEventId: event.id, gameId: expect.any(String), sideNumber: HOME_SIDE });
+          expect(row.values.map((value) => [value.id, value.status, value.openFindingId !== null, value.actions.map(({ action }) => action)])).toEqual(correctionIds.map((id) => [id, AdminOverrideStatus.OPEN, true, [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE]]));
+          expect(row.together).toEqual([
+            { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, adminOverrideIds: correctionIds },
+            { action: ProviderSyncFindingAction.KEEP_OVERRIDE, adminOverrideIds: correctionIds },
+          ]);
+          await expectFixedQueries({
+            route: 'GET /api/v1/admin-overrides/subjects/{subject}/{subjectId}',
+            fixedBy: 'the facts of a row\'s subject (ADMIN_OVERRIDE_FACT_SUBJECTS): a Game side has two',
+            call: readRow,
+            rowsShown: (response) => zAdminOverrideSubjectRowResponse.parse(response.json()).values.length,
+            statements: ROW_READ_STATEMENTS,
+          });
+          const single = await recordStatements(() => getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${correctionIds[0] ?? ''}`, headers: admin.headers }));
+          expect(single.statements).toHaveLength(ONE_VALUE_READ_STATEMENTS);
+          const ofTheSide = findings.filter((each) => each.overrideRow?.subjectId === sideResultId || correctionIds.includes(each.finding?.adminOverride?.id ?? ''));
+          expect(ofTheSide.map((each) => [each.source, each.needsAction, each.overrideRow?.findings.map((finding) => finding.adminOverride?.id).sort()])).toEqual([[FindingsRowSource.ADMIN_OVERRIDE_ROW, true, [...correctionIds].sort()]]);
+          const leagueRows = findings.filter((each) => each.needsAction && (each.overrideRow?.findings[0] ?? each.finding)?.sportLeague.id === event.sportLeagueId).length;
+          expect(counts.sportLeagues.find((league) => league.sportLeagueId === event.sportLeagueId)?.count).toBe(leagueRows);
+        });
+
+        it('removes both corrections together on an event past its sync window by writing the feed\'s values they held, with one automatic Re-settle of the slot and no sync, resolving both findings', async () => {
+          const { event, matches, sideResultId, correctionIds, readRow, together, pointsOf, contestId } = await sideWithTwoCorrections();
+          await syncItsLeague(event.sportLeagueId);
+          await pastItsSyncWindow(event.id);
+          const seasonSlotId = await slotOfGameOne(event.id, matches);
+          const named = zAdminOverrideSubjectRowResponse.parse((await readRow()).json()).together.find(({ action }) => action === ProviderSyncFindingAction.REMOVE_OVERRIDE);
+
+          const removed = await together('removal', expectDefined(named, 'the row\'s Remove').adminOverrideIds);
+
+          await expect(squaresOutcome(contestId)).resolves.toMatchObject({ status: ContestStatus.COMPLETED });
+          expect(removed.statusCode).toBe(200);
+          const answer = zAdminOverrideTogetherResponse.parse(removed.json());
+          expect(answer.results.map(({ adminOverrideId, consequence }) => [adminOverrideId, consequence.action === ProviderSyncFindingAction.REMOVE_OVERRIDE ? consequence.removal : null])).toEqual(correctionIds.map((id) => [id, AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]));
+          expect(answer.resettlesQueued).toEqual([{ seasonSlotId, dueAt: expect.any(String) }]);
+          expect(await queuedResettles()).toEqual([{ runAt: new Date(expectDefined(answer.resettlesQueued[0], 'the Re-settle').dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
+          expect(await pointsOf(HOME_SIDE)).toEqual([3, 7, 14, 6]);
+          expect(await openCorrections(sideResultId)).toBe(0);
+          expect(await getPrisma().providerSyncFinding.count({ where: { adminOverrideId: { in: correctionIds }, status: ProviderSyncFindingStatus.OPEN } })).toBe(0);
+          expect(await scoreSyncsAsked(event.id)).toBe(0);
+        });
+
+        it('keeps both corrections over the feed together with one note, resolving both findings and queueing no Re-settle or sync', async () => {
+          const { event, sideResultId, correctionIds, together } = await sideWithTwoCorrections();
+          const before = await queuedResettles();
+
+          const kept = await together('keep', correctionIds, 'The official scoresheet.');
+
+          expect(kept.statusCode).toBe(200);
+          expect(zAdminOverrideTogetherResponse.parse(kept.json()).resettlesQueued).toEqual([]);
+          expect(await getPrisma().adminOverride.findMany({ where: { id: { in: correctionIds } }, select: { status: true, keptNote: true } })).toEqual([
+            { status: AdminOverrideStatus.KEPT_OVER_FEED, keptNote: 'The official scoresheet.' }, { status: AdminOverrideStatus.KEPT_OVER_FEED, keptNote: 'The official scoresheet.' },
+          ]);
+          expect(await getPrisma().providerSyncFinding.count({ where: { adminOverrideId: { in: correctionIds }, status: ProviderSyncFindingStatus.OPEN } })).toBe(0);
+          expect(await queuedResettles()).toEqual(before);
+          expect(await scoreSyncsAsked(event.id)).toBe(0);
+          expect(await openCorrections(sideResultId)).toBe(0);
+        });
+
+        it.each(['removal', 'keep'] as const)('refuses a %s together 409 ADMIN_OVERRIDE_ROW_CHANGED once the feed has come to agree with one of the values the read named, and changes nothing', async (action) => {
+          const { event, externalId, teamId, sideResultId, correctionIds, readRow, together, pointsOf } = await sideWithTwoCorrections();
+          await syncItsLeague(event.sportLeagueId);
+          const offered = action === 'removal' ? ProviderSyncFindingAction.REMOVE_OVERRIDE : ProviderSyncFindingAction.KEEP_OVERRIDE;
+          const named = zAdminOverrideSubjectRowResponse.parse((await readRow()).json()).together.find((each) => each.action === offered)?.adminOverrideIds;
+          expect(named).toEqual(correctionIds);
+          // Between the read and the action, the feed sends the admin's final: that correction closes as agreed.
+          await publish(externalId, [{ ...finalWith(teamId, quartersOf(FEED_FINAL)), homeScore: 26 }]);
+          await drainBackgroundJobs();
+          const pointsBefore = await pointsOf(HOME_SIDE);
+
+          const refused = await together(action, expectDefined(named, 'the named set'), action === 'keep' ? 'The official scoresheet.' : undefined);
+
+          expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_ROW_CHANGED']);
+          expect(await openCorrections(sideResultId)).toBe(1);
+          expect(await getPrisma().adminOverride.count({ where: { id: { in: correctionIds }, status: AdminOverrideStatus.KEPT_OVER_FEED } })).toBe(0);
+          expect(await pointsOf(HOME_SIDE)).toEqual(pointsBefore);
+          expect(await scoreSyncsAsked(event.id)).toBe(0);
+        });
+
+        it('answers 404 ADMIN_OVERRIDE_ROW_NOT_FOUND for a row with nothing to act on, and 400 for a kind of row that is not one', async () => {
+          const admin = await createTestUser({ isRootAdmin: true });
+          const missing = await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/subjects/${AdminOverrideSubject.GAME_SIDE}/${randomUUID()}`, headers: admin.headers });
+          const notAKind = await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/subjects/CONTEST/${randomUUID()}`, headers: admin.headers });
+
+          expect([missing.statusCode, missing.json<{ error: { code: string } }>().error.code]).toEqual([404, 'ADMIN_OVERRIDE_ROW_NOT_FOUND']);
+          expect(notAKind.statusCode).toBe(400);
+        });
+      });
+
       it('offers no Remove for a correction on an event past its sync window that holds no feed set, and refuses one 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, changing nothing (#3502)', async () => {
         const { event, admin, enter, pointsOf, overrides } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
         expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
@@ -2086,7 +2221,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       onLiveScores: (result, scope) => publishResult(result, scope),
     }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
     const jobId = randomUUID();
-    const run = (attempt: number) => eventSyncJobs.run(ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
+    const run = (attempt: number) => eventSyncJobs.runScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM });
 
     await run(1);
     const [first, second] = await viewsOf(matches, event.id);
@@ -2398,20 +2533,20 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(getPrisma().providerSyncFinding.create({ data: { ...row, providerValue: 'another' } })).rejects.toThrow(/provider_sync_findings_one_per_override|Unique constraint/);
   });
 
-  it('[leaves-others] keepOverFeed keeps an open correction with who, when, why and the feed value decided against, leaves another override as it was, and answers false for one already kept or closed', async () => {
+  it('[leaves-others] keepEachOverFeed keeps an open correction with who, when, why and the feed value decided against, leaves another override as it was, and leaves out of its answer one already kept or closed', async () => {
     const { admin, first } = await gamesWithSides();
     const mine = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
     const other = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
     const otherBefore = await rowOf(other.id);
-    const keep = { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'The league confirmed the change', keptAgainstFeedValue: FEED_PERIODS };
+    const keep = { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'The league confirmed the change' };
 
-    await expect(overrides().keepOverFeed(mine.id, keep)).resolves.toBe(true);
+    await expect(overrides().keepEachOverFeed([{ overrideId: mine.id, keptAgainstFeedValue: FEED_PERIODS }], keep)).resolves.toEqual([mine.id]);
 
-    await expect(rowOf(mine.id)).resolves.toMatchObject({ status: AdminOverrideStatus.KEPT_OVER_FEED, ...keep });
+    await expect(rowOf(mine.id)).resolves.toMatchObject({ status: AdminOverrideStatus.KEPT_OVER_FEED, ...keep, keptAgainstFeedValue: FEED_PERIODS });
     await expect(rowOf(other.id)).resolves.toEqual(otherBefore);
-    await expect(overrides().keepOverFeed(mine.id, { ...keep, keptNote: 'Again' })).resolves.toBe(false);
+    await expect(overrides().keepEachOverFeed([{ overrideId: mine.id, keptAgainstFeedValue: FEED_PERIODS }], { ...keep, keptNote: 'Again' })).resolves.toEqual([]);
     await overrides().closeByAdmin(other.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
-    await expect(overrides().keepOverFeed(other.id, keep)).resolves.toBe(false);
+    await expect(overrides().keepEachOverFeed([{ overrideId: other.id, keptAgainstFeedValue: FEED_PERIODS }], keep)).resolves.toEqual([]);
     await expect(rowOf(mine.id)).resolves.toMatchObject({ keptNote: 'The league confirmed the change' });
   });
 
@@ -2419,7 +2554,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const { admin, first } = await gamesWithSides();
     const mine = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[0], 'side result'))));
     const other = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(first.sideResultIds[1], 'side result'))));
-    await overrides().keepOverFeed(mine.id, { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    await overrides().keepEachOverFeed([{ overrideId: mine.id, keptAgainstFeedValue: FEED_PERIODS }], { keptByUserId: admin.id, keptAt: HELD_AT, keptNote: 'Kept' });
     const otherBefore = await rowOf(other.id);
     const close = { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: FEED_PERIODS };
 
@@ -2435,7 +2570,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     const { admin, first, second } = await gamesWithSides();
     const [held, kept, agreed, untouched] = await Promise.all([...first.sideResultIds, ...second.sideResultIds].map((sideResultId) => overrides().open(entryBy(admin.id, periodsOf(sideResultId)))));
     const [heldId, keptId, agreedId, untouchedId] = [expectDefined(held, 'held').id, expectDefined(kept, 'kept').id, expectDefined(agreed, 'agreed').id, expectDefined(untouched, 'untouched').id];
-    await overrides().keepOverFeed(keptId, { keptByUserId: admin.id, keptAt: ENTERED_AT, keptNote: 'Kept', keptAgainstFeedValue: FEED_PERIODS });
+    await overrides().keepEachOverFeed([{ overrideId: keptId, keptAgainstFeedValue: FEED_PERIODS }], { keptByUserId: admin.id, keptAt: ENTERED_AT, keptNote: 'Kept' });
     const untouchedBefore = await rowOf(untouchedId);
     const newer = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }];
 

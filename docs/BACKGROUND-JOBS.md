@@ -304,6 +304,20 @@ claim is held for another lease from now, fenced to this attempt, and `false` me
 has claimed the job, so the try stops (the league events sync renews before each year, since a
 provider's rate limit can hold one year's reads for minutes).
 
+A handler and its outcome are one unit of work (#3005): what it wrote and the jobs it answered
+commit with `SUCCEEDED`, or none of it stays. A handler that is a function runs whole inside that
+unit, so it calls no provider. A job that reads a provider registers `{ fetch }` instead
+(`FetchThenWrite`): the runner runs `fetch` with no unit of work open, where a write throws, and
+then runs the write `fetch` answered inside the unit, where a call out throws. `fetch` returns the
+write as a function holding the provider's answer and ids, so nothing fetched is stored between the
+two steps; the write reads again every row of ours it decides on. A job of several independent
+parts registers `{ parts }` (`InParts`): the runner runs each part's fetch and write in turn, each
+write in a unit of its own, then a closing write, and fails the job after the close when any part
+failed. The
+box score sync, the rating box score backfill, the roster sync and the event field sync run this way; the job types not yet split are
+`JOB_COMMITS_EACH_WRITE` (`job-units-of-work.ts`). The rule is `rules/architecture-rules.md` §5
+*What shares a transaction*.
+
 On shutdown a task stops claiming and gives its jobs in flight 10 seconds; anything still running
 is re-run once its lease ends.
 

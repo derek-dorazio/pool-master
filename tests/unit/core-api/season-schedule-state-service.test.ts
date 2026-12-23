@@ -71,7 +71,7 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
     },
     closeByAdmin: async () => true,
     openMany: async () => undefined,
-    closeManyByAdmin: async () => undefined,
+    closeManyByAdmin: async () => [],
   };
   const service = calledVia(new SeasonScheduleStateService({
     seasons,

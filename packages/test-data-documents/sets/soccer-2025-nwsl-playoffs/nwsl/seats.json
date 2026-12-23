@@ -1,0 +1,65 @@
+[
+  {
+    "eventExternalId": "nwsl-playoffs-2025",
+    "seats": [
+      {
+        "teamExternalId": "nwsl-kansas-city-current",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-washington-spirit",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-portland-thorns-fc",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-orlando-pride",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-seattle-reign-fc",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-san-diego-wave-fc",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-racing-louisville-fc",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nwsl-gotham-fc",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

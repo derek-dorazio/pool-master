@@ -48,7 +48,7 @@ const DAY_ONLY = upcomingGame({
   openFindings: [{ id: 'finding-day', kind: 'GAME_KICKOFF_MISSING', status: 'OPEN' }], actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'WAIVE_FINDING', 'OPEN_EVENT'],
 });
 /** A Game with a kickoff a root admin entered. */
-const ENTERED = upcomingGame({ id: 'game-entered', kickoffOverrideId: 'override-entered', actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'OPEN_EVENT'] });
+const ENTERED = upcomingGame({ id: 'game-entered', kickoffOverrideId: 'override-entered', actions: ['SYNC_SCHEDULE', 'ENTER_KICKOFF', 'ADJUST_LOCK', 'OPEN_EVENT'] });
 const SOON_SLOT = upcomingSlot({ seasonSlotId: 'slot-soon', watchState: 'STARTS_WITHIN_HOUR', minutesToStart: 39 });
 const BOWL = upcomingSlot({
   seasonSlotId: 'slot-bowl', name: 'Gator Bowl', slotKind: 'FINAL', weekNumber: null, startsAt: null, minutesToStart: null,
@@ -239,6 +239,13 @@ describe('RootAdminStartingSoonPage', () => {
     expect(await menuItems('game-late')).toEqual(['Sync scores', 'Waive finding']);
     expect(await menuItems('game-day')).toEqual(['Sync schedule', 'Enter kickoff', 'Waive finding', 'Open event ›']);
     expect(within(row('game-live')).queryByRole('button', { name: /^Actions for / })).not.toBeInTheDocument();
+  });
+
+  it('leaves Adjust lock out of a line\'s menu until its dialog is built, keeping the line\'s other actions in the API\'s order', async () => {
+    renderPage();
+
+    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
+    expect(await menuItems('game-entered')).toEqual(['Sync schedule', 'Enter kickoff', 'Open event ›']);
   });
 
   it('queues the event\'s live scores sync from Sync scores, and the league\'s events sync from Sync schedule', async () => {

@@ -453,7 +453,9 @@ describe('the automatic draw sweep queues one job per due board', () => {
 
   it('costs the same statements to sweep 2 due boards as 20: its two reads and one insert of the jobs', async () => {
     const statementsFor = async (boards: number) => {
-      await Promise.all(Array.from({ length: boards }, () => seedSquaresContest()));
+      // One board at a time: each seeds its locks in a unit of work of its own (#3080), and twenty at
+      // once would wait on each other for the test pool's connections.
+      for (let board = 0; board < boards; board += 1) await seedSquaresContest();
       const { statements } = await recordStatements(() => sweepAt().runSweep());
       // The boards are left behind, no longer due, so the next count sweeps only its own.
       await getPrisma().contest.updateMany({ where: { contestType: 'SQUARES' }, data: { status: 'COMPLETED' } });

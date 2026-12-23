@@ -96,8 +96,8 @@ export interface ProviderSyncFinding {
   seasonSlot: ProviderSyncFindingSeasonSlot | null;
   /** Our own cup it is about (#2036); null for kinds that name none. */
   cup: ProviderSyncFindingCup | null;
-  /** The root admin override it is about (#3281), and the fact that override is of; null for kinds that name none. */
-  adminOverride: { id: string; fact: AdminOverrideFact } | null;
+  /** The root admin override it is about (#3281), the fact that override is of and the id of the row it hangs on (#3284); null for kinds that name none. */
+  adminOverride: { id: string; fact: AdminOverrideFact; subjectId: string } | null;
   /** The competition it is about (a SEED_GROUP_UNMAPPED finding's, #3398); null for kinds that name none. */
   competition: ProviderSyncFindingCompetition | null;
   /** The Season it is about (a SEASON_SCHEDULE_NOT_COMPLETE finding's, #2644), by its name; null for kinds that name none. */

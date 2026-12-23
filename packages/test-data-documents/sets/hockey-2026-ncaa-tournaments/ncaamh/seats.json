@@ -1,0 +1,138 @@
+[
+  {
+    "eventExternalId": "ncaamh-tournament-2026",
+    "seats": [
+      {
+        "teamExternalId": "ncaamh-michigan-wolverines",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-north-dakota-fighting-hawks",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-michigan-state-spartans",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-western-michigan-broncos",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-denver-pioneers",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-dartmouth-big-green",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-providence-friars",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-minnesota-duluth-bulldogs",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-penn-state-nittany-lions",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-quinnipiac-bobcats",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-cornell-big-red",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-wisconsin-badgers",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-minnesota-state-mavericks",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-uconn-huskies",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-merrimack-warriors",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaamh-bentley-falcons",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [
+      {
+        "seedGroupCode": "REGION_1",
+        "name": "Loveland"
+      },
+      {
+        "seedGroupCode": "REGION_2",
+        "name": "Albany"
+      },
+      {
+        "seedGroupCode": "REGION_3",
+        "name": "Worcester"
+      },
+      {
+        "seedGroupCode": "REGION_4",
+        "name": "Sioux Falls"
+      }
+    ],
+    "playInLinks": []
+  }
+]

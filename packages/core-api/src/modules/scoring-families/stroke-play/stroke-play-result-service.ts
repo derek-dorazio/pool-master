@@ -417,6 +417,8 @@ export class StrokePlayResultService {
       await this.deps.fieldGames.applyResults(sportEventId, {
         games,
         standings: changedStandings,
+        // Read above under the event's lock: the write reads them no second time.
+        standingsBefore: standings,
         jobs: [],
         writtenAt: asOf,
         ...(feedFinal && { feedFinalAt: asOf }),

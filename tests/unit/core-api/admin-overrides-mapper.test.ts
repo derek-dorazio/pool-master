@@ -19,7 +19,7 @@ import {
   type AdminOverrideFactAt,
   type AdminOverrideLocation,
 } from '@poolmaster/shared/domain';
-import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse, toAdminOverrideSubjectRowResponse, toAdminOverrideTogetherResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
 import { namedAt, type OverrideFixture } from '../../support/standing-overrides';
 
 // A root admin's override as the API answers it (#3281): each stored value read by its fact's
@@ -275,6 +275,50 @@ describe('toAdminOverrideActionResponse', () => {
   });
 });
 
+describe('one row of overrides (#3284 slices 7+8)', () => {
+  const FINAL_ID = '66666666-6666-4666-8666-666666666666';
+  const periods = record();
+  const final = record({ id: FINAL_ID, fact: AdminOverrideFact.GAME_SIDE_SCORE, where: SIDE_ONE });
+
+  it('answers a row with its subject, where it is, each value as its own read has it with its open finding, and the overrides named for each together action', () => {
+    const response = toAdminOverrideSubjectRowResponse({
+      subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: periods.subjectId },
+      where: SIDE_ONE,
+      values: [
+        { override: periods, value: quarters(7), consequences: [], yearClosed: false, openFindingId: 'finding-1' },
+        { override: final, value: { score: 7, shootoutScore: null }, consequences: [], yearClosed: false, openFindingId: null },
+      ],
+      together: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, adminOverrideIds: [periods.id, FINAL_ID] }],
+    });
+
+    expect(response).toMatchObject({
+      subject: AdminOverrideSubject.GAME_SIDE,
+      subjectId: periods.subjectId,
+      where: SIDE_ONE,
+      together: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, adminOverrideIds: [periods.id, FINAL_ID] }],
+    });
+    expect(response.values.map(({ id, fact, openFindingId }) => ({ id, fact, openFindingId }))).toEqual([
+      { id: periods.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, openFindingId: 'finding-1' },
+      { id: FINAL_ID, fact: AdminOverrideFact.GAME_SIDE_SCORE, openFindingId: null },
+    ]);
+    expect(response.values[0]).toEqual({ ...toAdminOverrideResponse({ override: periods, value: quarters(7), consequences: [], yearClosed: false }).adminOverride, openFindingId: 'finding-1' });
+  });
+
+  it('answers acting on a row together with each override\'s result and each automatic Re-settle it left waiting', () => {
+    const removed = { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: null, automaticResettle: RESETTLE } as const;
+    const result = (adminOverrideId: string, fact: AdminOverrideFact) => ({ adminOverrideId, fact, where: SIDE_ONE, consequence: removed, resettleQueued: { seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE } });
+
+    const response = toAdminOverrideTogetherResponse({
+      results: [result(periods.id, AdminOverrideFact.GAME_PERIOD_SCORES), result(FINAL_ID, AdminOverrideFact.GAME_SIDE_SCORE)],
+      resettlesQueued: [{ seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE }],
+    });
+
+    expect(response.results.map(({ adminOverrideId }) => adminOverrideId)).toEqual([periods.id, FINAL_ID]);
+    expect(response.results[0]).toEqual(toAdminOverrideActionResponse(result(periods.id, AdminOverrideFact.GAME_PERIOD_SCORES)));
+    expect(response.resettlesQueued).toEqual([{ seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE.toISOString() }]);
+  });
+});
+
 describe('toAdminOverrideActionResponse, for a Season and a valuation', () => {
   it('answers the place to read again by the Season\'s league and id, and by a valuation\'s event, row and slot (#2644, #3287)', () => {
     const whereOf = (fact: AdminOverrideFact, where: AdminOverrideLocation) => toAdminOverrideActionResponse({
@@ -330,18 +374,23 @@ describe('toStandingAdminOverridesResponse', () => {
         value: null,
       };
     };
+    // Each override as the one standing override of its row: the list groups them (AdminOverrideActions.listStanding).
+    const rowOf = (view: ReturnType<typeof listed>) => ({ subject: { subject: view.override.where.subject, subjectId: view.override.subjectId }, overrides: [view] });
     const response = toStandingAdminOverridesResponse([
-      listed('kickoff', { fact: AdminOverrideFact.GAME_KICKOFF, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID } }),
-      listed('periods', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: SIDE_ONE }),
-      listed('ranking', { fact: AdminOverrideFact.FIELD_ROW_RANKING, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' } }),
-      listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } }),
-      listed('slot-start', { fact: AdminOverrideFact.SEASON_SLOT_START, where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' } }),
-      listed('name', { fact: AdminOverrideFact.PARTICIPANT_NAME, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } }),
-      listed('tier', { fact: AdminOverrideFact.SLOT_VALUATION_TIER, where: VALUATION_ONE }),
-      listed('venue', { fact: AdminOverrideFact.EVENT_VENUE, where: { subject: AdminOverrideSubject.EVENT, sportEventId: EVENT_ID, sportLeagueId: 'league-1' } }),
+      rowOf(listed('kickoff', { fact: AdminOverrideFact.GAME_KICKOFF, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID } })),
+      rowOf(listed('periods', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: SIDE_ONE })),
+      rowOf(listed('ranking', { fact: AdminOverrideFact.FIELD_ROW_RANKING, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' } })),
+      rowOf(listed('schedule', { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } })),
+      rowOf(listed('slot-start', { fact: AdminOverrideFact.SEASON_SLOT_START, where: { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' } })),
+      rowOf(listed('name', { fact: AdminOverrideFact.PARTICIPANT_NAME, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } })),
+      rowOf(listed('tier', { fact: AdminOverrideFact.SLOT_VALUATION_TIER, where: VALUATION_ONE })),
+      rowOf(listed('venue', { fact: AdminOverrideFact.EVENT_VENUE, where: { subject: AdminOverrideSubject.EVENT, sportEventId: EVENT_ID, sportLeagueId: 'league-1' } })),
     ]);
     const sportEvent = { id: EVENT_ID, ...sportEventName };
-    expect(response.standingOverrides.map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
+    expect(response.rows.map((row) => [row.subject, row.standingOverrides.length])).toEqual([
+      [AdminOverrideSubject.GAME, 1], [AdminOverrideSubject.GAME_SIDE, 1], [AdminOverrideSubject.FIELD_ROW, 1], [AdminOverrideSubject.SEASON, 1], [AdminOverrideSubject.SEASON_SLOT, 1], [AdminOverrideSubject.PARTICIPANT, 1], [AdminOverrideSubject.SLOT_VALUATION, 1], [AdminOverrideSubject.EVENT, 1],
+    ]);
+    expect(response.rows.flatMap((row) => row.standingOverrides).map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
       ['kickoff', { subject: AdminOverrideSubject.GAME, sportEvent, gameId: GAME_ID }, null, null],
       ['periods', { subject: AdminOverrideSubject.GAME_SIDE, sportEvent, gameId: GAME_ID, sideNumber: 1 }, null, null],
       ['ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEvent, sportEventParticipantId: 'row-1' }, null, null],

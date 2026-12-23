@@ -60,7 +60,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
     schema: {
       tags: ['Ingestion'],
       summary: 'Count sync findings that need an action',
-      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, and the background jobs that failed for good and need a root admin (#3309). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league counts in withoutSportLeague. One read.',
+      description: 'The Findings rows that need a root admin\'s action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, the findings about the overrides of one of our rows counted once as the one row listFindings shows them as (#3284 slices 7+8), and the background jobs that failed for good and need a root admin (#3309). The total is the Findings menu\'s count (#3308), and each sport league\'s share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league counts in withoutSportLeague. A fixed number of reads.',
       operationId: 'countProviderSyncFindings',
       response: { 200: schemaRef('ProviderSyncFindingCountsResponse'), ...errors() },
     },

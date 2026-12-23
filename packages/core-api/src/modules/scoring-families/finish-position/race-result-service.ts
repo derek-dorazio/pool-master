@@ -15,7 +15,7 @@
  * heat sharing a place), so every reader of the event's standings sees the finishing order.
  *
  * The feed's results (#2045, `persistSessionUpdatesForSportEvent`) take the same write: each
- * session of the league's session types is its Round (`sessionRounds`), its runners resolved to
+ * session its league plays (`playedSessionsOf`) is its Round (`sessionRounds`), its runners resolved to
  * the field through their provider mappings, and a race the feed reports as it is already stored
  * writes nothing.
  */
@@ -131,9 +131,9 @@ export interface RaceResultServiceDeps {
   /** The event's Rounds, which the feed's sessions are written to (#2045). */
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** The session types the event's league plays as Rounds: its session type provider mappings. */
-  sessionTypes: Pick<SportLeagueSeasonRepository, 'findEventSessionTypes'>;
+  sessionTypes: Pick<SportLeagueSeasonRepository, 'findEventPlayedSessions'>;
   /** The race's FIELD Game: its side results and status (#2008). */
-  fieldGames: Pick<FieldGameRepository, 'findResults' | 'applyResults'>;
+  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findStandings' | 'applyResults'>;
   /**
    * Whether an event of this sport keeps race results, by its sport's scoring family. Any other
    * event is refused rather than given rows its leaderboard never reads.
@@ -313,6 +313,8 @@ export class RaceResultService {
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [{ roundNumber: RACE_ROUND_NUMBER, status, completedAt: input.isOfficial ? asOf : null, sides }],
       standings,
+      // Read under the event's lock, taken above: what each standing's rewrite keeps.
+      standingsBefore: await this.deps.fieldGames.findStandings(sportEventId),
       jobs: [],
       writtenAt: asOf,
     });
@@ -326,7 +328,7 @@ export class RaceResultService {
   }
 
   /**
-   * The feed's results for the event (#2045): each session of `playedSessionTypes` is the Round
+   * The feed's results for the event (#2045): each session its league plays (`findEventPlayedSessions`) is the Round
    * `sessionRounds` numbers it, and a session for a Round the event does not have is skipped. Each
    * runner is resolved through its provider mapping to the event's field: one with no mapping is
    * skipped and answered in `unmappedExternalIds`, one mapped but not on the field is skipped and
@@ -339,8 +341,8 @@ export class RaceResultService {
     sessions: readonly RaceSessionUpdate[],
     providerCode: ProviderCode,
   ): Promise<RaceSessionPersistenceResult> {
-    const playedSessionTypes = new Set(await this.deps.sessionTypes.findEventSessionTypes(sportEventId));
-    const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessionTypes);
+    const playedSessions = await this.deps.sessionTypes.findEventPlayedSessions(sportEventId);
+    const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions);
     const updatesReturned = sessions.reduce((total, session) => total + session.runners.length, 0);
     if (played.length === 0) {
       return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], changed: [] };
@@ -428,7 +430,7 @@ export class RaceResultService {
       await this.deps.settledSlots.raiseIfSettled(sportEventId, eventRounds.filter((round) => changedRoundNumbers.has(round.roundNumber)).map((round) => round.slot.seasonSlotId));
       // A Game's status moved with its results: the publisher derives the slot's status after the
       // batch (#3111), so a race the feed calls final completes its slot.
-      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: [], writtenAt: asOf });
+      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, standingsBefore: await this.deps.fieldGames.findStandings(sportEventId), jobs: [], writtenAt: asOf });
     }
     return {
       updatesReturned,

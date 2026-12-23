@@ -209,7 +209,7 @@ describe('PrismaAdminOverrideRepository with a Season slot\'s start fill (#3498)
     const onSlot = await repository.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, [seasonSlotId]);
 
     const where = { subject: AdminOverrideSubject.SEASON_SLOT, sportLeagueId, sportLeagueSeasonId, seasonSlotId };
-    const entry = listed.standingOverrides.find((each) => each.id === adminOverrideId);
+    const entry = listed.rows.flatMap((row) => row.standingOverrides).find((each) => each.id === adminOverrideId);
     if (entry?.where.subject !== AdminOverrideSubject.SEASON_SLOT) throw new Error('the slot fill is not listed at its slot');
     expect([entry.fact, entry.where.sportLeagueSeason, entry.where.seasonSlot.id, entry.sportLeague.id]).toEqual([AdminOverrideFact.SEASON_SLOT_START, { id: sportLeagueSeasonId, name: seasonName }, seasonSlotId, sportLeagueId]);
     expect(ofLeague.map((each) => [each.id, each.where, each.named.subject === AdminOverrideSubject.SEASON_SLOT ? each.named.sportLeagueSeasonName : null])).toEqual([[adminOverrideId, where, seasonName]]);

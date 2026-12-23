@@ -17,13 +17,14 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
   };
   const service = new EventDerivations({
     dates: { refreshFromGames: step('dates', 1) },
-    locks: { refreshEventLocks: step('locks', 1) },
+    locks: { refreshHeldEventLocks: step('locks', 1) },
     tiebreakers: {
-      refresh: async (sportEventIds, options) => {
+      refreshHeld: async (sportEventIds, options) => {
         steps.push(`tiebreakers(${JSON.stringify(sportEventIds)}${options?.recordsResults === false ? '' : ', records'})`);
         return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged };
       },
     },
+    scopeLocks: { lockEach: async (_kind, ids) => { steps.push(`rowLocks(${JSON.stringify(ids)})`); } },
     slotStatuses: {
       refreshSlots: async (sportEventIds, held?: readonly SportEvent[], setByAdmin?: readonly SlotSetByAdmin[]) => {
         const heldIds = (held ?? []).map((event) => event.id);
@@ -82,12 +83,13 @@ describe('EventDerivations.afterWrite', () => {
     [EventWrite.MATCH_STATUS_MOVED, [], true],
     [EventWrite.GAMES_CANCELLED, ['locks'], true],
     [EventWrite.LIFECYCLE_RESUMED, [], false],
-  ])('a write that reports %s runs exactly %j before the statuses, and reads its FINAL competitions\' champion and gives the event a new results version: %s', async (wrote, before, result) => {
+  ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs and the write is no result (a writer of results holds it already), and reads its FINAL competitions\' champion and gives the event a new results version: %s', async (wrote, before, result) => {
     const { service, steps } = derivations();
 
     await service.afterWrite(['event-1'], [wrote]);
 
-    expect(steps).toEqual([...before.map((name) => `${name}(["event-1"])`), ...statuses(result), ...(result ? ['results(["event-1"], [])'] : [])]);
+    const rowLocks = !result && before.some((name: string) => name === 'locks' || name === 'tiebreakers') ? ['rowLocks(["event-1"])'] : [];
+    expect(steps).toEqual([...rowLocks, ...before.map((name) => `${name}(["event-1"])`), ...statuses(result), ...(result ? ['results(["event-1"], [])'] : [])]);
   });
 
   it('hands the results step the result changes a write made, after the statuses, with each event they reached', async () => {
@@ -131,11 +133,19 @@ describe('EventDerivations.afterWrite', () => {
     expect(steps).toEqual([]);
   });
 
-  it('runs each step once, in plan order, for a write that reports several changes, and the statuses last', async () => {
+  it('runs each step once, in plan order, for a write that reports several changes, taking no row lock of the event its writer of results holds already, and the statuses last', async () => {
     const { service, steps } = derivations();
 
     await expect(service.afterWrite(['event-1'], [EventWrite.GAME_DECIDED, EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CHANGED, EventWrite.GAME_DECIDED])).resolves.toMatchObject({ dates: 1, locks: 1, tiebreakers: 1 });
     expect(steps).toEqual(['dates(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', ...AFTER_A_RESULT, 'results(["event-1"], [])']);
+  });
+
+  it('takes the row lock only of the events whose write made no result change, since a writer of results holds its event\'s lock from before its first write (#3113)', async () => {
+    const { service, steps } = derivations();
+
+    await service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED], [], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: 'event-1' }]);
+
+    expect(steps.slice(0, 2)).toEqual(['rowLocks(["event-2"])', 'locks(["event-1","event-2"])']);
   });
 
   it('runs every step inside one unit of work, so they commit with the write or not at all', async () => {
@@ -155,7 +165,7 @@ describe('EventDerivations.afterWrite', () => {
 
     await service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED]);
 
-    expect(seen).toHaveLength(6);
+    expect(seen).toHaveLength(7);
     expect(seen.every(Boolean)).toBe(true);
   });
 
@@ -164,7 +174,7 @@ describe('EventDerivations.afterWrite', () => {
 
     await expect(service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED])).resolves.toMatchObject({ locks: 1, tiebreakers: 1, slotStatuses: 1 });
     expect(steps).toEqual([
-      'locks(["event-1","event-2"])', 'tiebreakers(["event-1","event-2"])',
+      'rowLocks(["event-1","event-2"])', 'locks(["event-1","event-2"])', 'tiebreakers(["event-1","event-2"])',
       'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions([], ["playoffs"])',
     ]);
   });
@@ -196,6 +206,7 @@ describe('EventDerivations.writeAndDerive', () => {
 
     expect(written).toEqual({ changed, games: 2 });
     expect(steps).toEqual([
+      // Both events' writers of results hold their row locks already, so the steps take none.
       'write', 'locks(["event-2"])', 'tiebreakers(["event-1"])',
       // Only event-1 had a result, so only its FINAL competitions are read for a champion.
       'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions(["event-1"], ["playoffs"])',
@@ -231,11 +242,12 @@ describe('EventDerivations.afterAdminSlotSet', () => {
     expect(steps).toEqual(['slots(["event-1"], held ["event-1"], set ["slot-1"])', 'event(["event-1"])', 'competitions(["event-1"], ["playoffs"])']);
   });
 
-  it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does', async () => {
+  it('works out the locks and tiebreaker games again first for a test slot started now, as a reschedule does, under the event\'s row lock its caller already holds, taken no second time (#3080)', async () => {
     const { service, steps } = derivations();
 
     await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: true });
 
     expect(steps.slice(0, 3)).toEqual(['locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
+    expect(steps.some((step) => step.startsWith('rowLocks'))).toBe(false);
   });
 });

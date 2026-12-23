@@ -1,7 +1,7 @@
 /**
  * Writes many field rows' standings in a fixed number of statements (#1252). Prisma has no
  * update of many rows to different values, and nothing points at a standing, so the standings
- * named are read, deleted, and inserted again with the change applied. Each keeps its id, its
+ * named, as read, are deleted, and inserted again with the change applied. Each keeps its id, its
  * creation time and every column the change leaves alone; a field row with no standing yet gets
  * one.
  */
@@ -15,6 +15,8 @@ type StandingColumns = Pick<
   'position' | 'displayPosition' | 'status' | 'asOf' | 'total' | 'scoreToPar'
 >;
 type StandingRow = Prisma.SportEventParticipantStandingGetPayload<object>;
+/** A standing as stored, with every column a rewrite keeps. */
+type StoredStanding = Pick<StandingRow, 'id' | 'sportEventParticipantId' | 'createdAt' | 'position' | 'displayPosition' | 'status' | 'asOf' | 'total' | 'scoreToPar'>;
 
 /** One field row's standing change: the columns it sets. */
 export interface StandingRewrite {
@@ -23,10 +25,12 @@ export interface StandingRewrite {
 }
 
 /**
- * Runs inside the caller's transaction: three statements at most, whatever the number of rows.
- * Answers each field row's standing as written, in the order first named.
+ * Runs inside the caller's transaction: two statements at most, whatever the number of rows.
+ * `stored` is the standings as the caller read them in this transaction, under the event's lock
+ * (any superset of those named): the rewrite keeps from them what each change leaves alone, and
+ * reads nothing. Answers each field row's standing as written, in the order first named.
  */
-export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[]): Promise<StandingRow[]> {
+export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[], stored: readonly StoredStanding[]): Promise<StandingRow[]> {
   // A row changed twice keeps the later change, as two upserts in a row would leave it.
   const rewriteById = new Map<string, StandingRewrite>();
   for (const rewrite of rewrites) {
@@ -37,9 +41,7 @@ export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites
     });
   }
   if (rewriteById.size === 0) return [];
-  const existing = await tx.sportEventParticipantStanding.findMany({
-    where: { sportEventParticipantId: { in: [...rewriteById.keys()] } },
-  });
+  const existing = stored.filter((row) => rewriteById.has(row.sportEventParticipantId));
   const existingById = new Map(existing.map((row) => [row.sportEventParticipantId, row]));
   if (existing.length > 0) {
     await tx.sportEventParticipantStanding.deleteMany({ where: { id: { in: existing.map((row) => row.id) } } });
@@ -73,4 +75,9 @@ export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites
     if (!row) throw new Error(`Standing ${id} was not written.`);
     return row;
   });
+}
+
+/** The stored standings of these field rows: what a rewrite keeps from, for a writer that has not read them. */
+export async function findStandingsOf(tx: RepositoryTransactionClient, sportEventParticipantIds: readonly string[]): Promise<StandingRow[]> {
+  return tx.sportEventParticipantStanding.findMany({ where: { sportEventParticipantId: { in: [...sportEventParticipantIds] } } });
 }

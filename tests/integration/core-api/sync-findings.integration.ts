@@ -451,7 +451,7 @@ describe('the sync findings table', () => {
     await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: slot } })).rejects.toThrow(/provider_sync_findings_season_slot_id_fkey/);
   });
 
-  it('counts the open findings of the severities asked per sport league, leaving out a resolved or waived one, another severity and a league with none of them', async () => {
+  it('counts the open findings about no override of the severities asked per sport league, leaving out a resolved or waived one, another severity and a league with none of them', async () => {
     const [league, otherLeague, infoOnlyLeague] = [await golfLeague(), await golfLeague(), await golfLeague()];
     const provider = await balldontlie();
     const { ERROR, WARNING, INFO } = ProviderSyncFindingSeverity;
@@ -467,7 +467,7 @@ describe('the sync findings table', () => {
     await getPrisma().providerSyncFinding.update({ where: { id: resolved.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
     await getPrisma().providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'expected' } });
     const ours = new Set([league.id, otherLeague.id, infoOnlyLeague.id]);
-    const countsOf = async (severities: ProviderSyncFindingSeverity[]) => (await repository().countOpenOfSeveritiesByLeague(severities)).filter((entry) => ours.has(entry.sportLeagueId));
+    const countsOf = async (severities: ProviderSyncFindingSeverity[]) => (await repository().countOpenNotAboutOverridesByLeague(severities)).filter((entry) => ours.has(entry.sportLeagueId));
 
     expect(await countsOf([ERROR, WARNING])).toEqual(expect.arrayContaining([{ sportLeagueId: league.id, count: 2 }, { sportLeagueId: otherLeague.id, count: 1 }]));
     expect(await countsOf([ERROR, WARNING])).toHaveLength(2);

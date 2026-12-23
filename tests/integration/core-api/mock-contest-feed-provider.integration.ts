@@ -1,3 +1,4 @@
+import { runEventFeeds } from '../../support/fetch-then-write';
 import { calledVia, viaAdmin, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ownEventName } from '../../support/provider-own-event';
@@ -41,6 +42,7 @@ import {
   integrationEventDerivations, providerRowIdOf,
   asRootAdminRequest,
   viaFieldSyncUnit,
+  integrationJobUnitOfWork,
 } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
@@ -753,7 +755,7 @@ describe('mock contest feed provider event-first verification', () => {
       jobs: backgroundJobs.queue,
     });
     const runner = backgroundJobs.runWith({
-      SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
+      SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
       // The tick also checks the provider's findings, which are not this test's (#2921).
       CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     });
@@ -896,8 +898,8 @@ describe('mock contest feed provider event-first verification', () => {
     });
     // Completing the event's slot queues the jobs that settle its contests (18.A); this runs them.
     const settleRunner = backgroundJobs.runWith({
-      SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
-      SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
+      SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
+      SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
       SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
       SETTLE_CONTEST: settleContestJobHandler(settlement),
     });
@@ -1096,14 +1098,14 @@ describe('mock contest feed provider event-first verification', () => {
     // event's field is loaded on demand.
     // The tournament is read by its own id under its league, whose provider row is switched on.
     const ownIdScope = feedScope('pga', null);
-    const [fieldJob] = await feeds.runEventSync({
+    const [fieldJob] = await runEventFeeds(feeds, {
       sport: Sport.GOLF,
       providerCode: ProviderCode.BALLDONTLIE,
       eventId: eventExternalId,
       sportEventId: linkedEvent.id,
       scope: ownIdScope,
       kinds: ['FIELD'],
-    });
+    }, integrationJobUnitOfWork());
 
     expect(fieldJob.status).toBe('COMPLETED');
     expect(getEventDetailsSpy).toHaveBeenCalledWith(eventExternalId, ownIdScope);

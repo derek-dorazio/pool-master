@@ -22,4 +22,16 @@ describe('the committed test data document sets', () => {
       }
     }
   });
+
+  it.each(setFolders)('%s seats only events its EVENTS document makes, and only teams among its league\'s teams', (folder) => {
+    const set = readDocumentSet(folder);
+    const events = set.documents.at(0)?.document;
+    if (events?.kind !== 'EVENTS') throw new Error('The first document is the EVENTS one');
+    const eventIds = new Set(events.events.map((event) => event.externalId));
+    const teamIds = new Set((events.leagueParticipants ?? []).map((team) => team.externalId));
+    for (const seated of set.seats) {
+      expect(eventIds.has(seated.eventExternalId)).toBe(true);
+      expect(seated.seats.filter((seat) => !teamIds.has(seat.teamExternalId))).toEqual([]);
+    }
+  });
 });

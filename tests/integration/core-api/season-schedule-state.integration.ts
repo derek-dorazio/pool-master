@@ -132,7 +132,7 @@ describe('GET and PUT /api/v1/sport-leagues/:id/seasons/:id/schedule-state (#264
     const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${entry.adminOverrideId}/removal`, headers: withoutJsonBodyHeaders(admin.headers) });
 
     const season = await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { name: true, scheduleState: true } });
-    expect(standing.standingOverrides.map(({ id, kind, where, value }) => [id, kind, where, value])).toEqual([
+    expect(standing.rows.flatMap((row) => row.standingOverrides).map(({ id, kind, where, value }) => [id, kind, where, value])).toEqual([
       [entry.adminOverrideId, AdminOverrideKind.FILL, { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: sportLeagueSeasonId, name: season.name } }, { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, scheduleState: SeasonScheduleState.COMPLETE }],
     ]);
     expect(removed.statusCode).toBe(200);

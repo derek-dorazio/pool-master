@@ -94,7 +94,6 @@ import { ProviderNotificationService } from '../modules/ingestion/provider-notif
 import { GamePlayerScoreService } from '../modules/player-scores/game-player-score-service';
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
@@ -137,6 +136,7 @@ import { SeasonFirstGameRead } from '../modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../modules/events/league-events-sync';
 import { LeagueRosterSync } from '../modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from '../modules/ingestion/stats/event-box-score-sync';
+import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-sync-run-ledger';
 import { GameBoxScoreSync } from '../modules/ingestion/stats/game-box-score-sync';
 import { activityModule } from '../modules/activity/routes';
 import { requestLimitPlugin } from '../plugins/request-limit';
@@ -383,7 +383,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
-  const lockTimes = buildLockTimeService(adapters, { domainEvents, logger: app.log, now });
+  const lockTimes = buildLockTimeService(adapters, { domainEvents, toldOfLockMove: contestNotices, logger: app.log, now });
   const slotTiebreakers = new SlotTiebreakerService({
     now: now,
     slots: adapters.slotTiebreakers,
@@ -439,6 +439,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     results: eventResults,
+    scopeLocks: adapters.scopeLocks,
     unitOfWork: jobUnitOfWork,
   });
   // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).
@@ -851,14 +852,17 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
-    unitOfWork: jobUnitOfWork,
+    scopeLocks: adapters.scopeLocks,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
+    runMarks: new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork),
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs,
     logger: app.log,
   });
   // Each synced league's roster for its current Season (#2025), queued by the sync tick.
+  // The started and failed marks of a run whose job fetches, then writes (#3005).
+  const fetchingJobRunMarks = new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork);
   const leagueRosterSync = new LeagueRosterSync({
     now: now,
     sportLeagues: adapters.sportLeagues,
@@ -867,8 +871,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     rosters: adapters.sportLeagueRosters,
     participants: adapters.participants,
     adminOverrides: adapters.adminOverrides,
-    unitOfWork: jobUnitOfWork,
     findings: syncFindings,
+    runMarks: fetchingJobRunMarks,
     runLedger: providerSyncRunLedger,
     domainEvents,
     logger: app.log,
@@ -880,6 +884,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
+    scopeLocks: adapters.scopeLocks,
     findings: syncFindings,
     scores: gamePlayerScores,
     unitOfWork: jobUnitOfWork,
@@ -888,6 +893,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const eventBoxScoreSync = new EventBoxScoreSync({
     sportLeagues: adapters.sportLeagues,
     boxScores: gameBoxScoreSync,
+    runMarks: fetchingJobRunMarks,
     runLedger: providerSyncRunLedger,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
@@ -922,6 +928,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now,
     feeds: new EventFeedSync(registry, ingestionCallbacks, now, app.log),
     syncRunLedger: providerSyncRunLedger,
+    runMarks: fetchingJobRunMarks,
     registry,
     schedule: ingestionConfigService,
     logger: app.log,
@@ -973,8 +980,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // Every job type's handler (#3004): the caller builds the runner that runs them.
   const jobHandlers: BackgroundJobHandlers = {
-    SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
+    SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
+    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),
@@ -987,7 +994,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
     REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler(),
-    SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
+    SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
     RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
     VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
@@ -1000,8 +1007,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
-    SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
-    SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
+    SYNC_LEAGUE_ROSTER: { fetch: (payload, context) => leagueRosterSync.fetch(payload, context) },
+    SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
     CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
@@ -1031,7 +1038,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       const result = await playerRatings.rateLeague(payload.sportLeagueId);
       return { changedCount: result.ratingsChanged, result: { ...result } };
     },
-    BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
+    BACKFILL_RATING_BOX_SCORES: { fetch: (payload, context) => ratingBoxScoreBackfill.fetch(payload, context) },
     BUILD_PLAYER_TIER_SETS: buildPlayerTierSetsJobHandler(playerTierSets),
   };
 
@@ -1141,6 +1148,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
+    lockTimes,
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
       derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),

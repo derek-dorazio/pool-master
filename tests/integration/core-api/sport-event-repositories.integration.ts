@@ -155,7 +155,7 @@ async function createPopulatedEvent() {
   const [entry] = await field.findBySportEvent(event.id);
   const [tier] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
   await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1 }]);
-  await fieldGames.applyResults(event.id, {
+  await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
     writtenAt: new Date(),
     games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(entry.id, 70, -2)] }],
     standings: [golferStanding(entry.id, 70, -2)],
@@ -810,7 +810,7 @@ describe('FIELD Game repository (#2008)', () => {
     const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id }, include: { match: true } });
     expect(game).toMatchObject({ gameNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, match: { matchNumber: 1, status: MatchStatus.COMPLETED } });
 
-    await fieldGames.applyResults(event.id, {
+    await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(entry.id, 69, -3)] }],
       standings: [],
@@ -829,7 +829,7 @@ describe('FIELD Game repository (#2008)', () => {
       data: { fact: AdminOverrideFact.GAME_SIDE_SCORE, kind: AdminOverrideKind.CORRECTION, note: 'The card was signed for 70', enteredAt: new Date(), sportEventRoundMatchGameSideResultId: held.id },
       select: { id: true },
     });
-    const rewrite = (score: number, scoreToPar: number) => fieldGames.applyResults(event.id, {
+    const rewrite = async (score: number, scoreToPar: number) => fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [{ ...golferSide(entry.id, score, scoreToPar), periodsCompleted: 17 }] }],
       standings: [],
@@ -854,7 +854,7 @@ describe('FIELD Game repository (#2008)', () => {
     await createFieldRows(field, event.id, [{ participantId: second.id, seedNumber: 2 }]);
     const secondEntry = expectDefined((await field.findBySportEvent(event.id)).find((row) => row.participantId === second.id));
 
-    await fieldGames.applyResults(event.id, {
+    await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [golferSide(secondEntry.id, 72, 0)] }],
       standings: [],
@@ -869,7 +869,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
 
-    await fieldGames.applyResults(event.id, {
+    await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [
         { roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ ...golferSide(entry.id, 33, -3), periodsCompleted: 9, status: null }] },
@@ -886,7 +886,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
 
-    await expect(fieldGames.applyResults(event.id, {
+    await expect(fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: null, sides: [golferSide(entry.id, 72, 0), golferSide(randomUUID(), 72, 0)] }],
       standings: [golferStanding(entry.id, 142, -2)],
@@ -909,7 +909,7 @@ describe('FIELD Game repository (#2008)', () => {
   it('answers the event\'s rounds, a round called off once its FIELD Match is CANCELLED, none before the call and none once the feed scores it again (#3359, #3523)', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
-    const round2 = (status: MatchStatus, cancelUnfinished = false) => fieldGames.applyResults(event.id, {
+    const round2 = async (status: MatchStatus, cancelUnfinished = false) => fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: 2, status, completedAt: null, sides: [{ ...golferSide(entry.id, 33, -3), periodsCompleted: 9, status: null }] }],
       standings: [],
@@ -928,26 +928,26 @@ describe('FIELD Game repository (#2008)', () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
 
-    await expect(fieldGames.applyResults(event.id, {
+    await expect(fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{ roundNumber: 7, status: MatchStatus.COMPLETED, completedAt: null, sides: [golferSide(entry.id, 72, 0)] }],
       standings: [],
     })).rejects.toThrow(`Sport event ${event.id} has no round 7 to hold its results.`);
   });
 
-  it('rewrites a standing with its totals and rank, keeping its id, and reads every standing of the event', async () => {
+  it('rewrites a standing with its totals and rank, keeping its id and when it was first written, and reads every standing of the event', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
     const [before] = await fieldGames.findStandings(event.id);
 
-    await fieldGames.applyResults(event.id, {
+    await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [],
       standings: [{ ...golferStanding(entry.id, 139, -5), status: ParticipantStandingStatus.ACTIVE, position: 1, displayPosition: '1' }],
     });
 
     await expect(fieldGames.findStandings(event.id)).resolves.toEqual([
-      { id: expectDefined(before).id, sportEventParticipantId: entry.id, position: 1, displayPosition: '1', status: ParticipantStandingStatus.ACTIVE, asOf: expect.any(Date), total: 139, scoreToPar: -5 },
+      { id: expectDefined(before).id, sportEventParticipantId: entry.id, position: 1, displayPosition: '1', status: ParticipantStandingStatus.ACTIVE, asOf: expect.any(Date), total: 139, scoreToPar: -5, createdAt: expectDefined(before).createdAt },
     ]);
   });
 });

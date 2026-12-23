@@ -107,8 +107,8 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
   ['SELECT sport_event_slots', 5],
   // The result's event read, and the derivation's (#3117); the result writer's lock on the event
-  // before its first write (#3113), and the tiebreaker step's before it reads the slots (#3555).
-  ['SELECT sport_events', 4],
+  // before its first write (#3113), which the tiebreaker step reads its slots under, taking none again.
+  ['SELECT sport_events', 3],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
   // (#2153: the competition is one more nested read). The games' round slot and its definition
@@ -167,7 +167,8 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_rounds', 4], // each read of the event counts its Round rows (#2008)
   // The slot definitions the event plays, read with it (#2010).
   ['SELECT sport_event_slots', 4],
-  ['SELECT sport_events', 2],
+  // The event read, the derivation's, and the event's row lock the slot move takes before it reads the slot (#3080).
+  ['SELECT sport_events', 3],
   // The event's round is played in its slot (#2006), so its event reads take the slot's definition
   // and its place in play.
   ['SELECT sport_league_competition_slots', 3],
@@ -873,7 +874,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_rounds', 5],
   // The slot definitions the events play, read with them (#2010), and the slots its contests cover (#2014).
   ['SELECT sport_event_slots', 6],
-  ['SELECT sport_events', 3],
+  // The event reads, and the event's row lock the slot move takes before it reads the slot (#3080).
+  ['SELECT sport_events', 4],
   // Each event's slot takes its definition and its place in play (#2006), and the contests' covered
   // slots take theirs, read together for every contest (#2014 part B).
   ['SELECT sport_league_competition_slots', 5],
