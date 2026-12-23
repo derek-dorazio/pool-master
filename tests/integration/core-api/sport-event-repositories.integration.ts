@@ -36,6 +36,7 @@ import {
 import { findUnindexedScans } from '../index-check';
 import { expectAtMostStatements, recordStatements, statementShape } from '../statement-log';
 import { createMatchRow } from '../../support/match-rows';
+import { expectSameStatementCount } from '../query-scaling';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { standardPricingIn } from '../../support/budget-pricing';
@@ -500,6 +501,26 @@ describe('SportEventParticipantRepository — the field', () => {
 
     expect(await field.countDistinctParticipants([week1.id, week2.id])).toBe(3);
     expect(await field.countDistinctParticipants([])).toBe(0);
+  });
+
+  it('reads several events\' fields as the provider\'s ids for their players in the same statements for 2 events as for 20, each event keyed to its own ids', async () => {
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const golfers = await createParticipants(Array.from({ length: rows }, (_, index) => `Feed Golfer ${index + 1} ${randomUUID()}`));
+        const eventIds: string[] = [];
+        for (const [index, golfer] of golfers.entries()) {
+          const event = await createEvent(`Feed Open ${index + 1}`);
+          eventIds.push(event.id);
+          await getPrisma().sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
+          await getPrisma().participantProviderMapping.create({
+            data: { participantId: golfer.id, sportLeagueId: golfer.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: `feed-${golfer.id}` },
+          });
+        }
+        return { eventIds, sportLeagueId: expectDefined(golfers[0]).sportLeagueId };
+      },
+      call: ({ eventIds, sportLeagueId }) => repos().events.findFieldFeedIds(ProviderCode.BALLDONTLIE, sportLeagueId, eventIds),
+      rowsShown: (fields) => [...fields.values()].filter((ids) => ids.size === 1).length,
+    });
   });
 
   it('reads events\' links by id, just the id, name, sport league and provider, in one statement that joins their slots, Seasons, leagues and events sync rows and asks whether a provider naming our keys can name each (#3288, #3290), leaving out an id with no event', async () => {
