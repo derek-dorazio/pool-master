@@ -318,6 +318,19 @@ The player stat lines of an event's games, each naming its game.
 }
 ```
 
+## Test data as documents
+
+Where an environment allows test data, last season's data is loaded the same way, through the
+`TEST_DATA` provider: each test data file is a committed document set, and a sender loads it through
+the same route as above, with its dates moved by a whole number of weeks so its events start soon.
+The sender never changes a provider a league's sync already selects: a league whose sync of a kind
+reads a licensed feed takes no test data of that kind. A league takes its events from its feed or
+from test data, never both at once (Derek, 2026-12-23, decisions log #3260): to test a fed league
+with loaded documents on QA, a root admin switches its syncs to the test data provider on the
+league's provider screen, and switches them back afterwards. The sets, the writer that builds them and
+how the sender runs are in
+[packages/test-data-documents/README.md](../packages/test-data-documents/README.md).
+
 ## Checking a league end to end on QA
 
 The routine a new league with no licensed feed is proven with on QA, by routes only. On QA it is
