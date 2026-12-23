@@ -13,12 +13,14 @@ import { integrationSettlementWiring,
   setupIntegrationTests,
   teardownIntegrationTests,
   endJobAnswer, integrationAdapters, asJobUnit,
-  viaRootAdminRequest,
+  viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
 import { enterGolfRound } from '../golf-rounds';
 import { recordingDerivations } from '../../support/event-derivations';
 import { finishSlotsAndSettle, finishSlotsAndSettleEach, type ContestSettleOutcomes } from '../finish-slots';
+import { holdSportEventLock } from '../contest-lock';
+import { resultsVersionsSince } from '../results-version';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
@@ -247,7 +249,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // #246 — the freeze. A late provider correction (Winner A's -7 becomes +10, which would
     // drop the winner's best-2 total to +1 and tie it with the runner-up) followed by the event
     // being settled again must not rewrite a COMPLETED contest's result.
-    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
       .updateRoundScore(event.id, 1, expectDefined(participants[0], 'winner').id, { strokes: 298, scoreToPar: 10 }, TEST_DATA_SOURCE);
     const second = await settleEventEach(service, event.id);
 
@@ -440,6 +442,20 @@ describe('settling a finished slot — query scaling (18.A)', () => {
     const [two, twenty] = [await seedEvent(1, 2), await seedEvent(1, 20)];
 
     expect(await settle(twenty)).toEqual(await settle(two));
+  });
+
+  it('settles two contests on one event at once while another writer holds the event\'s lock, and moves no results version: a settle is the contest\'s fact, not the event\'s (#3113)', async () => {
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+    const { event, contestIds } = await seedEvent(2, 1);
+    const moved = await resultsVersionsSince([event.id]);
+    const holder = holdSportEventLock(getPrisma(), event.id);
+    await holder.ready;
+
+    // Each contest's own settle job, both at once, as two runners would take them.
+    const settled = await Promise.all(contestIds.map((contestId) => asJobUnit(() => settlement.settleContest(contestId, { settleAt: EVENT_END })))).finally(() => holder.release());
+
+    expect(settled.map((summary) => summary.completed)).toEqual([true, true]);
+    await expect(moved()).resolves.toEqual([0]);
   });
 });
 

@@ -43,6 +43,8 @@ import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { testEventResults } from '../../support/event-results';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the bracket's first tip-off. */
@@ -101,7 +103,7 @@ function setup(options: {
   world.entries.set(aliceEntry.id, aliceEntry);
 
   let now = NOW;
-  const service = calledVia(new PredictionService({
+  const service = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
     polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),

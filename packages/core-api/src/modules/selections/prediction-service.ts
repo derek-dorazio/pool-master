@@ -73,6 +73,7 @@ import { LeagueStatus,
   type SeasonSlotPoll,
   MatchStatus,
   openingRoundNumber,
+  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -95,7 +96,9 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SquadMembershipRepository,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
+import type { EventResults } from '../events/event-derivations';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, matchPickLocksAt, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
@@ -140,7 +143,11 @@ export interface PredictionServiceDeps {
    * What follows a week submitted or sent back to draft (#1946), collected before the write and
    * written in its transaction: the contest's board rebuild among them (#1435, #1466).
    */
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectResults'>;
+  /** A pick void's new results version (#3113). */
+  eventResults: Pick<EventResults, 'record'>;
+  /** The event's row, taken before a void's first write (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -719,17 +726,17 @@ export class PredictionService {
     if (voids.length === 0) return { voidedCount: 0, contestCount: 0 };
     const contestIds = await this.deps.predictions.findContestsToVoid(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
     if (contestIds.length === 0) return { voidedCount: 0, contestCount: 0 };
-    // A void changes what the event's boards count, whether or not a week moves (#2016).
-    const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
+    // The event's row before the void's first write: a void ends by moving its results version (#3113).
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const reopens = await this.deps.domainEvents.collectEach(
       contestIds.map((contestId) => ({ type: DomainEventType.GAME_PICKS_VOIDED, sportEventId, contestId })),
       (event) => event.contestId,
     );
-    const voided = await this.deps.predictions.voidOnMatches(voids, contestIds, this.now(), (voidedContestIds) => [...rebuild.jobs, ...reopens.jobsFor(voidedContestIds)]);
+    const voided = await this.deps.predictions.voidOnMatches(voids, contestIds, this.now(), (voidedContestIds) => reopens.jobsFor(voidedContestIds));
     if (voided.length === 0) return { voidedCount: 0, contestCount: 0 };
-    // One write, one wake: the runner claims every job the write queued.
-    if (rebuild.jobs.length > 0) rebuild.queued();
-    else reopens.queued();
+    reopens.queued();
+    // A void changes what the event's boards count, whether or not a week moves (#2016): a new version of its results.
+    await this.deps.eventResults.record([], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     const contestCount = new Set(voided.map((pick) => pick.contestId)).size;
     this.deps.logger?.info(
       { action: 'prediction.voided', data: { sportEventId, voidedCount: voided.length, contestCount } },

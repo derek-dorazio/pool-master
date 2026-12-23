@@ -111,6 +111,13 @@ export const DomainEventType = {
    */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
   /**
+   * A settle froze one contest's standings for the slots it played in one event (#1973, #3113):
+   * that contest's boards change, and the event's live contests may have a standings moment due.
+   * A contest's fact, not the event's: it moves no results version and takes no event lock
+   * (architecture ruling 12-23, PR 3649). Said by `ContestSettlementService` with each standings write.
+   */
+  CONTEST_EVENT_STANDINGS_FROZEN: 'CONTEST_EVENT_STANDINGS_FROZEN',
+  /**
    * A result or a player's stats changed in a Season slot whose contests have settled (#3060): the
    * settled standings are behind the feed. Said by `ProviderSyncFindingService` as it raises the
    * slot's RESULT_CHANGED_AFTER_SETTLEMENT or STATS_CHANGED_AFTER_SETTLEMENT finding, before the
@@ -366,6 +373,13 @@ export interface ContestResultsCorrected {
   resettleJobId: string;
 }
 
+/** A settle froze one contest's standings for one event's slots (#3113). */
+export interface ContestEventStandingsFrozen {
+  type: typeof DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN;
+  contestId: string;
+  sportEventId: string;
+}
+
 /** A settled Season slot's result or stats changed (#3060). */
 export interface SettledSlotCorrected {
   type: typeof DomainEventType.SETTLED_SLOT_CORRECTED;
@@ -428,7 +442,18 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | LeagueChampionshipYearClosed | LeagueMemberJoined;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;
+
+/**
+ * A change to a result a board reads (#3113): raised only by the event derivations' results step
+ * (`EventDerivations`), with the new version of each event's results in the same write, so a
+ * writer cannot raise one without the version moving, or move the version without raising it. A
+ * writer reports it to `afterWrite`; `DomainEvents.collect` does not take it.
+ */
+export type ResultChange = GameDecided | SportEventResultsChanged | GamePlayerScoresWritten;
+
+/** Every domain event a writer raises itself: all but a `ResultChange`. */
+export type WriterDomainEvent = Exclude<DomainEvent, ResultChange>;

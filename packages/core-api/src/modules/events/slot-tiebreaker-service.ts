@@ -43,6 +43,7 @@ import {
 import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
+import type { EventResults } from './event-derivations';
 
 export interface SlotTiebreakerServiceDeps {
   slots: SlotTiebreakerRepository;
@@ -50,6 +51,12 @@ export interface SlotTiebreakerServiceDeps {
   scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
+  /**
+   * The results step (#3113): a slot's new tiebreaker game is a result its boards read, so each
+   * written event gets a new results version. Held directly, as this service is a step of the
+   * event derivations themselves.
+   */
+  eventResults: Pick<EventResults, 'record'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -75,6 +82,8 @@ export interface SlotTiebreakerView {
 export interface SlotTiebreakerRefresh {
   changedCount: number;
   replacedCount: number;
+  /** The events whose slots' tiebreaker games changed: new versions of their results (#3113). */
+  changedEventIds: string[];
 }
 
 /**
@@ -101,18 +110,19 @@ export class SlotTiebreakerService {
    * passed (#3078), whose game has started, or whose game a root admin chose, keeps it, unless it
    * was cancelled or moved out of the slot. A single event is a set of one.
    */
-  async refresh(sportEventIds: readonly string[]): Promise<SlotTiebreakerRefresh> {
+  async refresh(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
     // The events' rows first (#3555): a bracket load takes its event's before it reads and replaces
     // the Games, so a slot is never pointed at a Game the load is removing, nor the two deadlocked.
     await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
-    return this.refreshHeld(sportEventIds);
+    return this.refreshHeld(sportEventIds, { recordsResults });
   }
 
   /**
    * `refresh` for a caller that already holds the events' row locks in its unit of work: the event
-   * derivation, which takes them once for every step that needs them (#3080).
+   * derivation, which takes them once for every step that needs them (#3080), and records the
+   * changed events' results itself (`recordsResults` false, #3113).
    */
-  async refreshHeld(sportEventIds: readonly string[]): Promise<SlotTiebreakerRefresh> {
+  async refreshHeld(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
     const slots = await this.deps.slots.findBySportEvents(sportEventIds);
     const writes: RuleWrite[] = [];
@@ -135,7 +145,7 @@ export class SlotTiebreakerService {
         replaced: lost ? slot : null,
       });
     }
-    const written = await this.save(writes);
+    const written = await this.save(writes, recordsResults);
     for (const write of written) {
       this.deps.logger?.info(
         { action: 'events.slotTiebreaker.chosenByRule', data: { sportEventId: write.sportEventId, seasonSlotId: write.seasonSlotId, from: write.read.tiebreakerGameId, to: write.tiebreakerGameId, replaced: write.replaced !== null } },
@@ -144,7 +154,7 @@ export class SlotTiebreakerService {
     }
     const replaced = written.flatMap((write) => (write.replaced === null ? [] : [write.replaced]));
     await this.deps.findings.raise(replaced.map((slot) => replacedFinding(slot)));
-    return { changedCount: written.length, replacedCount: replaced.length };
+    return { changedCount: written.length, replacedCount: replaced.length, changedEventIds: [...new Set(written.map((write) => write.sportEventId))] };
   }
 
   /**
@@ -194,15 +204,13 @@ export class SlotTiebreakerService {
    * written `change`, the jobs that tell the guessers of the event's replaced games. Answers the
    * writes made.
    */
-  private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[]): Promise<W[]> {
+  private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[], recordsResults = true): Promise<W[]> {
     if (writes.length === 0) return [];
     let queued = (): void => undefined;
     const written = await this.deps.slots.saveTiebreakerGames(writes, async (made) => {
       const changes = made.flatMap((write) => (write.change === null ? [] : [{ sportEventId: write.sportEventId, ...write.change }]));
-      const changedEvents = [...new Set(made.map((write) => write.sportEventId))];
       const replacedEvents = [...new Set(changes.map((change) => change.sportEventId))];
       const followUps = await this.deps.domainEvents.collectAll([
-        ...changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
         ...replacedEvents.map((sportEventId) => ({
           type: DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED,
           sportEventId,
@@ -213,6 +221,9 @@ export class SlotTiebreakerService {
       return followUps.jobs;
     });
     queued();
+    const changedEvents = [...new Set(written.map((write) => write.sportEventId))];
+    // Inside the event derivations their results step records them, with the write's own, once (#3113).
+    if (recordsResults) await this.deps.eventResults.record(changedEvents, changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })));
     return written;
   }
 }

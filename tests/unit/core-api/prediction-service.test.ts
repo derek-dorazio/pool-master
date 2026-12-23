@@ -39,6 +39,8 @@ import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, v
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
 import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
+import { testEventResults } from '../../support/event-results';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the week's first kickoff. */
@@ -102,7 +104,9 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   // with a committed week (#1946).
   const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
-  const service = calledVia(new PredictionService({
+  // A void's results step (#3113): the event's new results version, with its board rebuild.
+  const eventResults = testEventResults(testDomainEvents({ queue: jobQueue }));
+  const service = calledVia(new PredictionService({ eventResults, ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
     polls: pollRanksOf(polls),
     contests: world.contestRepo(),
@@ -137,6 +141,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   });
 
   return {
+    eventResults,
     world, week, service, contest, sportEvent, entrySlotId, otherEvent, alice, bob, input, pick, receipts, receiptWeeks, logger, wakes,
     failNextWrite: () => { failNextWrite = true; },
     games: { thursday, sunday, monday, cancelled, otherWeekGame },
@@ -642,7 +647,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     expect((await service.getGamePicks({ ...input, actorUserId: bob.id })).voidedPicks).toEqual([]);
   });
 
-  it('writes the event\'s board rebuild and the pool\'s reopen job with a void, and neither with a run that voids nothing (#2916)', async () => {
+  it('writes the pool\'s reopen job with a void and gives the event a new results version with its board rebuild, and none of them with a run that voids nothing (#2916, #3113)', async () => {
     const context = setup({ mode: PickEmMode.STRAIGHT_UP });
     const { service, input, games, sportEvent, pick } = context;
     await service.saveGamePicks({ ...input, picks: [pick(games.thursday, null), pick(games.sunday, null), pick(games.monday, null)], tiebreakerValue: 41 });
@@ -654,8 +659,11 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     await service.voidUnplayedGamePicks(sportEvent.id);
     await service.voidUnplayedGamePicks(sportEvent.id);
 
-    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([eventRebuildJob(sportEvent.id), eventLiveStandingsJob(sportEvent.id), reopenVoidedWeeksJob(sportEvent.id, input.contestId)]);
-    expect(context.wakes.mock.calls.length - wakesBeforeVoid).toBe(1);
+    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([reopenVoidedWeeksJob(sportEvent.id, input.contestId)]);
+    expect(context.eventResults.marked).toEqual([[sportEvent.id]]);
+    expect(context.eventResults.jobs).toEqual([[eventRebuildJob(sportEvent.id), eventLiveStandingsJob(sportEvent.id)]]);
+    // One wake for the reopen job and one for the results step's, both written in the void's unit of work.
+    expect(context.wakes.mock.calls.length - wakesBeforeVoid).toBe(2);
   });
 
   it('voids no bracket pick: a bracket\'s postponed game is still played', async () => {

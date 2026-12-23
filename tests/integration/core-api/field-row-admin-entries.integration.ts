@@ -7,11 +7,12 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { StartPrecision, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, ParticipantType, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, FieldRowStatusMovesResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
+import { resultsVersionsSince } from '../results-version';
 import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
@@ -118,6 +119,48 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toEqual([{
       fact: AdminOverrideFact.FIELD_ROW_STATUS, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, closeReason: null, enteredByUserId: admin.user.id, note: 'He withdrew before the first round.', heldFeedValue: null,
     }]);
+  });
+});
+
+describe('a root admin\'s field row writes give the event a new results version (#3113)', () => {
+  it('moves the version once with a row\'s status move, and not when the same status is asked again', async () => {
+    const { admin, eventId, entryId } = await syncedField();
+    const moved = await resultsVersionsSince([eventId]);
+    const move = () => getApp().inject({
+      method: 'POST', url: `/api/v1/events/${eventId}/participants/${entryId}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'He withdrew before the first round.' },
+    });
+
+    expect((await move()).statusCode).toBe(200);
+    await expect(moved()).resolves.toEqual([1]);
+    await move();
+    await expect(moved()).resolves.toEqual([1]);
+  });
+
+  it('moves the version once with a saved number value, and not when the same value is saved again', async () => {
+    const { eventId, saveOdds } = await syncedField();
+    const moved = await resultsVersionsSince([eventId]);
+
+    expect((await saveOdds(25, 'The tour published his odds.')).statusCode).toBe(200);
+    await expect(moved()).resolves.toEqual([1]);
+    expect((await saveOdds(25, 'The tour published his odds.')).statusCode).toBe(200);
+    await expect(moved()).resolves.toEqual([1]);
+  });
+
+  it('moves the version once with an added golfer, not when the same golfer is added again, and once more when a row is taken off', async () => {
+    const { admin, eventId, entryId } = await syncedField();
+    const { sportLeagueId } = await getPrisma().participant.findFirstOrThrow({ where: { sportEventParticipants: { some: { id: entryId } } }, select: { sportLeagueId: true } });
+    const golfer = await getPrisma().participant.create({ data: { sportLeagueId, participantType: ParticipantType.INDIVIDUAL, name: `Added Golfer ${randomUUID().slice(0, 6)}` }, select: { id: true } });
+    const add = () => getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants`, headers: admin.headers, payload: { participantIds: [golfer.id] } });
+    const moved = await resultsVersionsSince([eventId]);
+
+    const added = await add();
+    expect(added.statusCode).toBe(200);
+    await expect(moved()).resolves.toEqual([1]);
+    await add();
+    await expect(moved()).resolves.toEqual([1]);
+    const removed = await getApp().inject({ method: 'DELETE', url: `/api/v1/events/${eventId}/participants/${entryId}`, headers: { authorization: admin.headers['authorization'] } });
+    expect(removed.statusCode).toBe(204);
+    await expect(moved()).resolves.toEqual([2]);
   });
 });
 

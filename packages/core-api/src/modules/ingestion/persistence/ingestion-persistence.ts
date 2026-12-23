@@ -7,9 +7,10 @@
 
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import type { AdminOverrideRepository, BracketSeatRepository, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, ParticipantProviderMappingRepository, ParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  AdminOverrideLockScope,
   CompetitionFieldSource,
   ParticipantStatus,
   type ProviderCode,
@@ -25,6 +26,7 @@ import {
   SyncWriteSubject,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
+import { EventResults, type EventResultsDeps } from '../../events/event-derivations';
 import type {
   SportEventDetail,
   ProviderParticipant,
@@ -51,7 +53,9 @@ export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
   participants: Pick<ParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
   participantProviderMappings: Pick<ParticipantProviderMappingRepository, 'findFedMappings'>;
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
-  sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'>;
+  sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'> & EventResultsDeps['sportEvents'];
+  /** The event's row, taken before a field sync's first write (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   sportEventParticipants: PlayerFieldRowPorts['sportEventParticipants'] & Pick<SportEventParticipantRepository, 'findTeamRows' | 'findTeamRowsWithFeedIds' | 'findRowsOfParticipants' | 'writeFedField'>;
   adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   sportLeagueSeasons: Pick<SportLeagueSeasonRepository, 'findLeagueOfSeason'>;
@@ -74,7 +78,7 @@ export class IngestionPersistence {
    */
   constructor(
     private readonly ports: IngestionPersistencePorts,
-    private readonly domainEvents: Pick<DomainEvents, 'collect'>,
+    private readonly domainEvents: Pick<DomainEvents, 'collect'> & EventResultsDeps['domainEvents'],
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
     private readonly fieldCache?: Pick<EventFieldCache, 'forget'>,
@@ -84,7 +88,12 @@ export class IngestionPersistence {
      * and so is a team's conference or division code the league has no row for (#2052).
      */
     private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfProvider' | 'raiseOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>,
-  ) {}
+  ) {
+    this.eventResults = new EventResults({ domainEvents, sportEvents: ports.sportEvents });
+  }
+
+  /** A changed field's new results version, with what follows it (#3113): the derivations' results step. */
+  private readonly eventResults: EventResults;
 
   /**
    * The Season's team list from the league's own teams (#2182, 10h.2c.3, #2336), with no event
@@ -274,6 +283,9 @@ export class IngestionPersistence {
       name: detail.name,
       participantCount: detail.participants.length,
     }, 'Persisting event detail from ingestion');
+    // The event's row before the sync's first write: a changed field ends by moving the event's
+    // results version, and the event sits above its participants and field rows in the lock order (#3113).
+    await this.ports.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: scope.sportEventId });
     // The event the sync is about (#2182), never every event the provider's id reaches (one per
     // competition its games reach, #2154: each has a sync of its own), with its league through its Season.
     // The standing overrides of the event's field rows, read first, under the event's lock in the
@@ -474,16 +486,15 @@ export class IngestionPersistence {
     const enterableFacts = { source: { kind: 'FEED', providerCode: detail.providerCode }, at: this.now(), overrideEffects: overrides.effects } as const;
     let createdIdByParticipantId: ReadonlyMap<string, string>;
     if (toCreate.length > 0 || toUpdate.length > 0 || unlisted.length > 0) {
-      // The field changed, so what follows it (the boards' rebuild, #1466) is written with it.
-      const rebuild = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
       createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({
         sportEventId,
         enterableFacts,
         created: toCreate.map((plan) => ({ participantId: plan.participantId, values: plan.data })),
         updated: toUpdate.map((plan) => ({ id: (plan.existing as FedFieldRow).id, values: plan.data })),
         withdrawn: unlisted,
-      }, [...rebuild.jobs, ...followUps.jobs]);
-      rebuild.queued();
+      }, followUps.jobs);
+      // The field changed, so the event's boards read a new version of its results (#1466, #3113).
+      await this.eventResults.record([], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     } else {
       createdIdByParticipantId = await this.ports.sportEventParticipants.writeFedField({ sportEventId, enterableFacts, created: [], updated: [], withdrawn: [] }, followUps.jobs);
     }

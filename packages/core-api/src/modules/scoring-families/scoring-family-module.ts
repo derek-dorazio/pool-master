@@ -36,6 +36,7 @@ import type {
   SportEventRoundRepository,
   SportLeagueSeasonRepository,
   AdminOverrideRepository,
+  ScopeLocks,
   FieldRound,
 } from '@poolmaster/shared/db';
 
@@ -65,6 +66,8 @@ export interface LiveScoreWritePorts {
   readonly fieldGames: FieldGameRepository;
   readonly participantProviderMappings: ParticipantProviderMappingRepository;
   readonly participants: ParticipantRepository;
+  /** The event's lock, each writer's first step (#3113). */
+  readonly scopeLocks: ScopeLocks;
   readonly slotStatuses: SlotStatusRepository;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
@@ -78,7 +81,7 @@ export interface LiveScoreWriteDeps {
   ports: LiveScoreWritePorts;
   providerCode: ProviderCode;
   /** What follows the changes a write makes (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectResults'>;
   /**
    * Where a write raises what a root admin must look at: a result corrected after its slot
    * completed (18.B).
@@ -88,7 +91,7 @@ export interface LiveScoreWriteDeps {
    * The event's derived facts (#3111): the score publisher runs them once after a family's write.
    * The family's writers take them only to build their result services, and run none themselves.
    */
-  derivations: Pick<EventDerivations, 'afterWrite'>;
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults'>;
   logger?: FastifyBaseLogger;
 }
 

@@ -73,6 +73,8 @@ collected, and the job types it may queue. A handler only collects jobs (it may 
 write); its `when` filters on the event's own model fields. An event type with no handler says
 so on purpose.
 
+Result changes (`GAME_DECIDED`, `SPORT_EVENT_RESULTS_CHANGED`, `GAME_PLAYER_SCORES_WRITTEN`) are raised only by the event derivations' results step (`EventResults`, #3113): a writer hands its changes to `EventDerivations.afterWrite` or `afterResults` in its unit of work, after taking the event's lock, and the step adds one to each event's `resultsVersion` and queues the handlers' jobs in one write. A write that changes nothing raises nothing, and a feed batch raises an event's changes once.
+
 <!-- domain-event-handlers:start (generated from DOMAIN_EVENT_HANDLERS by `npm run docs:domain-events`; edit the map, not this table) -->
 | Domain event | Handler | Queues |
 |---|---|---|
@@ -114,6 +116,8 @@ so on purpose.
 | `PLAYER_RATINGS_WRITTEN` | `score-unscored-rating-games` | `SCORE_GAME_PLAYERS` |
 | `PLAYER_RATINGS_WRITTEN` | `backfill-rating-box-scores` | `BACKFILL_RATING_BOX_SCORES` |
 | `PLAYER_RATINGS_WRITTEN` | `build-player-tier-sets-on-ratings` | `BUILD_PLAYER_TIER_SETS` |
+| `CONTEST_EVENT_STANDINGS_FROZEN` | `rebuild-leaderboards-for-frozen-standings` | `REBUILD_LEADERBOARDS` |
+| `CONTEST_EVENT_STANDINGS_FROZEN` | `tell-live-standings-for-frozen-standings` | `SPORT_EVENT_LIVE_STANDINGS` |
 | `CONTEST_RESULTS_CORRECTED` | `rebuild-corrected-contest-leaderboards` | `REBUILD_LEADERBOARDS` |
 | `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |
 | `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |
@@ -319,7 +323,7 @@ two steps; the write reads again every row of ours it decides on. A job of sever
 parts registers `{ parts }` (`InParts`): the runner runs each part's fetch and write in turn, each
 write in a unit of its own, then a closing write, and fails the job after the close when any part
 failed. The
-box score sync, the rating box score backfill and the roster sync run this way; the job types not yet split are
+box score sync, the rating box score backfill, the roster sync and the event field sync run this way; the job types not yet split are
 `JOB_COMMITS_EACH_WRITE` (`job-units-of-work.ts`). The rule is `rules/architecture-rules.md` §5
 *What shares a transaction*.
 

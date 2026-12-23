@@ -30,10 +30,12 @@ import type {
   SportLeagueRepository,
   SportLeagueSeasonRepository,
   SportRepository,
+  ScopeLocks,
   SyncedSlotsRecord,
   UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
+  AdminOverrideLockScope,
   AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
@@ -119,7 +121,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
-import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
+import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
 /**
@@ -444,6 +446,13 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /**
+   * The events sync's linked events, locked together in id order before any is written (#3005,
+   * architecture-rules §5): each one's update then reads its standing overrides under that lock.
+   * A root admin's edit takes its event's lock before it reads the event it decides on, since the
+   * edit ends by moving its results version (#3113).
+   */
+  scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
   /** A root admin's edit of an event's own name and venue, through their one entry (#3285). */
   eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf'>;
   /**
@@ -454,14 +463,13 @@ export interface SportEventServiceDeps {
   /** Where the overrides the events sync flags or closes are told (#3285). */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /**
-   * The events sync's unit per event (#3069). The league events sync calls a provider, so its job
-   * commits each write (`JOB_COMMITS_EACH_WRITE`) and opens no unit around this loop: each event's
-   * update is a unit of its own, so a domain rule's refusal of one event rolls that event back
-   * alone and the sync carries on with the rest.
+   * One event's update as a step of the events sync's unit of work (#3069, #3005): a domain rule's
+   * refusal of one event undoes that event's writes alone (`runOrUndo`), and the sync carries on
+   * with the rest in the Season's one unit.
    */
-  unitOfWork: Pick<UnitOfWork, 'run'>;
+  unitOfWork: Pick<UnitOfWork, 'runOrUndo'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite' | 'writeAndDerive'>;
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
@@ -629,6 +637,19 @@ export class SportEventService {
   }
 
   /**
+   * The codes a Season's events sync asks its provider's timed starts for (#2781): the field
+   * window's slots not yet due, as `timedStartCodes` gives them from the Season's synced slots. Read
+   * before the sync's unit of work opens (#3005), so the provider is asked outside it; the import
+   * takes only those the slots still give. A slot its name places for the first time in the same
+   * run is asked for on the next run. The league's time zone is the caller's, which has read the
+   * league already.
+   */
+  async timedStartCodesOf(input: { timeZone: string; sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<string[]> {
+    const slots = await this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
+    return timedStartCodes(slots, input.timeZone, this.now());
+  }
+
+  /**
    * #385, #2003, #2005 — one Season's provider slate, created in that Season in one action, in a
    * fixed number of queries however long the slate (#1253), each with the provider's id for it
    * (#2004). Each provider event's games are matched to the Season's slots by the code the
@@ -665,10 +686,11 @@ export class SportEventService {
      */
     ratingSlotIds?: ReadonlySet<string>;
     /**
-     * The provider's timed starts for the slots it names by these codes (#2781): asked once, only
-     * for the codes `timedStartCodes` gives, and absent where the sync reads none.
+     * The provider's timed starts (#2781), read before the import's unit of work opens for the
+     * codes `timedStartCodesOf` gave (#3005): only those of the codes the import's own slots still
+     * give are taken. Absent where the sync reads none.
      */
-    timedStarts?: (codes: readonly string[]) => Promise<readonly ProviderTimedStart[]>;
+    timedStarts?: readonly ProviderTimedStart[];
   }): Promise<ProviderSeasonImport> {
     const { sportLeague } = await this.resolveSportLeague(input.sportLeagueId);
     const now = this.now();
@@ -690,8 +712,8 @@ export class SportEventService {
     const slots = named.slots;
     // A day-only slot's start from its provider's first timed start (#2781): asked only for the
     // field window's slots not yet due. The slot's dates are written below, by the one writer.
-    const codes = input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now);
-    const timed = new Map((codes.length === 0 || input.timedStarts === undefined ? [] : await input.timedStarts(codes)).map(({ code, startsAt }) => [code, startsAt]));
+    const codes = new Set(input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now));
+    const timed = new Map((input.timedStarts ?? []).filter(({ code }) => codes.has(code)).map(({ code, startsAt }) => [code, startsAt]));
     const timedEvents = timed.size === 0 ? input.providerEvents : input.providerEvents.map((providerEvent) => ({
       ...providerEvent,
       providerSlots: providerEvent.providerSlots.map((play) => withTimedStart(play, timed)),
@@ -1113,11 +1135,14 @@ export class SportEventService {
       .map(({ subjectId }) => subjectId));
     const pending = listed.filter(({ event, changed }) => changed.length > 0 || overridden.has(event.id));
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
+    // Every event the loop writes, locked at once in id order (architecture-rules §5), after the
+    // Season the caller locked: a unit never holds one event while it waits for another.
+    if (pending.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, pending.map(({ event }) => event.id));
     const changes: ProviderEventDetailsChange[] = [];
     for (const { event, externalId, changed, before, name, fed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        const written = await this.deps.unitOfWork.run(() => this.writeProviderEventUpdate(event, input.providerCode, fed, update, { membersToldRecently }));
+        const written = await this.deps.unitOfWork.runOrUndo(() => this.writeProviderEventUpdate(event, input.providerCode, fed, update, { membersToldRecently }));
         const writtenFields = PROVIDER_DETAIL_FIELDS.filter((field) => written[field] !== undefined);
         if (writtenFields.length === 0) continue;
         changes.push({
@@ -1275,7 +1300,11 @@ export class SportEventService {
     updates: SportEventEdit,
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
-    const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    const stored = await this.requireEvent(sportEventId);
+    const { startDate: startedAt, status, autoLifecycleEnabled } = stored;
+    // Whether it changes anything, decided before the write moves the event.
+    const changesBoards = editChanges(stored, updates);
     const startDate = updates.startDate ?? startedAt;
     const shiftMs = startDate.getTime() - startedAt.getTime();
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
@@ -1283,17 +1312,17 @@ export class SportEventService {
     const told = shiftMs !== 0
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
-    // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
-    const written = combineJobsForWrite(
-      told,
-      await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
-    );
+    const written = told;
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
     // practice they don't fail here.
     await this.deps.sportEvents.edit(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
+    // The edit can change what the event's contests' boards show (#1466): a new version of its
+    // results, under the event's lock it took first (#3113).
+    // An edit that sends every value as it was changes no board, and moves no version.
+    if (changesBoards) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
     if (shiftMs !== 0) {
@@ -1954,4 +1983,14 @@ function notTestEvent(sportEventId: string): SportEventError {
 
 function eventNotFound(sportEventId: string): SportEventError {
   return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+}
+
+/** Whether an edit sends any value other than the event's own (#3113): an edit that sends them all as they were changes nothing. */
+function editChanges(event: SportEvent, updates: SportEventEdit): boolean {
+  const differs = (sent: unknown, stored: unknown) => sent !== undefined && (sent instanceof Date && stored instanceof Date ? sent.getTime() !== stored.getTime() : sent !== stored);
+  if (differs(updates.name, event.name) || differs(updates.venue, event.venue ?? null) || differs(updates.location, event.location ?? null)) return true;
+  if (differs(updates.format, event.format) || differs(updates.startDate, event.startDate) || differs(updates.autoLifecycleEnabled, event.autoLifecycleEnabled)) return true;
+  if (updates.end === undefined) return false;
+  if (updates.end === null) return event.endDate !== undefined;
+  return event.endDate?.getTime() !== updates.end.at.getTime() || event.endDatePrecision !== updates.end.precision;
 }
