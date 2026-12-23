@@ -3,6 +3,8 @@
  * runner runs them, for a test that is about what the job does and not about the split.
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
+import { ProviderSyncKind, type EventSyncKind } from '@poolmaster/shared/domain';
+import type { EventFeedSync, EventSyncRequest, IngestionJobRecord } from '../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
 import type { FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -44,11 +46,33 @@ export function boxScoresAnswering(answer: SyncGames): Pick<GameBoxScoreSync, 'r
   };
 }
 
+type EventFeedRun = EventSyncRequest & { kinds: readonly EventSyncKind[] };
+
 /**
- * An `InParts` job's parts and closing write, run as the runner runs them (#3005): each part's
- * fetch, then its write in `unitOfWork`, one after another, a failed part not stopping the rest;
- * then the closing write, told which failed. With any failed, the first failure is thrown after
- * the closing write, as the runner fails the job with it.
+ * An event's feeds of the kinds named, one after another, as their jobs run them: the field feed's
+ * read and then its write (in `unitOfWork`), the scores feed whole. A field read the provider
+ * failed answers its FAILED record, and a field write that throws rejects, as the job's would.
+ */
+export async function runEventFeeds(sync: Pick<EventFeedSync, 'runEventSync' | 'fetchEventField'>, request: EventFeedRun, unitOfWork: WriteUnit = NO_UNIT): Promise<IngestionJobRecord[]> {
+  const { kinds, ...event } = request;
+  const jobs: IngestionJobRecord[] = [];
+  for (const kind of new Set(kinds)) {
+    if (kind !== ProviderSyncKind.FIELD) {
+      jobs.push(...await sync.runEventSync(event));
+      continue;
+    }
+    const fetched = await sync.fetchEventField(event.sport, event.providerCode, event.eventId, event.sportEventId, event.scope);
+    jobs.push('failed' in fetched ? fetched.failed : await unitOfWork.run(fetched.write));
+  }
+  return jobs;
+}
+
+/**
+ * An `InParts` job's parts run as the runner runs them (#3005): each part's fetch, then its write in
+ * `unitOfWork`; a failed part is kept and the rest still run; then the closing write, told which
+ * failed. With any failed, the closing write runs in a unit of its own and the first failure is
+ * thrown, so the job fails as that error would fail it. For a test about what the job does; the
+ * runner's own handling of parts (leases, logging) is proved in background-job-runner.test.ts.
  */
 export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer> {
   const plan = await planning;
@@ -61,8 +85,7 @@ export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit
       failed.push({ name: part.name, error });
     }
   }
-  const answer = await unitOfWork.run(() => plan.close(failed));
-  const first = failed.at(0);
-  if (first !== undefined) throw first.error;
-  return answer;
+  if (failed.length === 0) return unitOfWork.run(() => plan.close(failed));
+  await unitOfWork.run(() => plan.close(failed));
+  throw failed[0].error;
 }

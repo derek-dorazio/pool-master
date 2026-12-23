@@ -229,8 +229,8 @@ describe('Creating one event (#1253)', () => {
     // whether a tiered or budget template lists each (#2044). The read counts the event's Round rows
     // by event id (#2008). The summary reads the contest types its league's templates offer once (#2020).
     // Its tier slots' read takes their event's status, one read of sport_events more (#2248).
-    // Then the event's derivation, in the same unit of work (#3117): its locks (the league's lock
-    // profile, the event's slots and Games, one update of its slot's lock, whose move writes its
+    // Then the event's derivation, in the same unit of work (#3117): its locks (the event's row lock,
+    // taken first so a root admin's lock write waits (#3080), the league's lock profile, the event's slots and Games, one update of its slot's lock, whose move writes its
     // follow-up job), and its statuses' reads; and, its slot's lock having moved, one read of its
     // slots so the answer carries the lock as a read gives it.
     expect(statementCounts(statements)).toEqual([
@@ -238,7 +238,7 @@ describe('Creating one event (#1253)', () => {
       ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_lock_profiles', 1], ['SELECT platform_tier_profile_ranges', 1],
       ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 3], ['SELECT providers', 3],
       ['SELECT sport_event_provider_mappings', 2], ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 3],
-      ['SELECT sport_event_slots', 7], ['SELECT sport_events', 4], ['SELECT sport_league_competition_slots', 6],
+      ['SELECT sport_event_slots', 7], ['SELECT sport_events', 5], ['SELECT sport_league_competition_slots', 6],
       ['SELECT sport_league_competitions', 2], ['SELECT sport_league_phases', 2], ['SELECT sport_league_provider_mappings', 3], ['SELECT sport_league_season_competition_slots', 8],
       ['SELECT sport_league_seasons', 2], ['SELECT sport_league_sync_providers', 3], ['SELECT sport_leagues', 4], ['SELECT sports', 3],
       ['UPDATE sport_league_season_competition_slots', 1],

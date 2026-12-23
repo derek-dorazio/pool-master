@@ -153,9 +153,9 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     const { eventId, gameId, kickoff } = await gameWithNoKickoff();
     await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
 
-    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
     await removeAdminOverride({ client: admin.client, path: { overrideId: standing?.id ?? '' } });
-    const after = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.filter(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
+    const after = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).filter(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
     const forbidden = await listStandingAdminOverrides({ throwOnError: false, client: member.client });
 
     expect(standing).toMatchObject({
@@ -182,7 +182,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
 
     const forbidden = await updateEventParticipants({ throwOnError: false, client: member.client, path: { eventId }, body });
     await updateEventParticipants({ client: admin.client, path: { eventId }, body });
-    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find(({ where }) => where.subject === AdminOverrideSubject.FIELD_ROW && where.sportEventParticipantId === rowId);
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find(({ where }) => where.subject === AdminOverrideSubject.FIELD_ROW && where.sportEventParticipantId === rowId);
     const overrideId = standing?.id ?? '';
     const read = (await getAdminOverride({ client: admin.client, path: { overrideId } })).data.adminOverride;
     const removed = (await removeAdminOverride({ client: admin.client, path: { overrideId } })).data;
@@ -218,7 +218,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     const forbidden = await updateEvent({ throwOnError: false, client: member.client, path: { eventId }, body: { name: 'Renamed By Anyone', note } });
     const noNote = await updateEvent({ throwOnError: false, client: admin.client, path: { eventId }, body: { name: 'The Override Open' } });
     const corrected = (await updateEvent({ client: admin.client, path: { eventId }, body: { name: 'The Override Open', note } })).data;
-    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find((each) => each.where.subject === AdminOverrideSubject.EVENT && each.where.sportEvent.id === eventId);
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find((each) => each.where.subject === AdminOverrideSubject.EVENT && each.where.sportEvent.id === eventId);
     const read = (await getAdminOverride({ client: admin.client, path: { overrideId: standing?.id ?? '' } })).data.adminOverride;
     const removed = (await removeAdminOverride({ client: admin.client, path: { overrideId: read.id } })).data;
 
@@ -242,7 +242,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     const offered = (await getSportLeagueSeasonScheduleState({ client: admin.client, path })).data;
     const forbidden = await setSportLeagueSeasonScheduleState({ throwOnError: false, client: member.client, path, body });
     const stated = (await setSportLeagueSeasonScheduleState({ client: admin.client, path, body })).data;
-    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find((each) => each.id === stated.adminOverrideId);
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.rows.flatMap((row) => row.standingOverrides).find((each) => each.id === stated.adminOverrideId);
     await removeAdminOverride({ client: admin.client, path: { overrideId: stated.adminOverrideId } });
     const after = (await getSportLeagueSeasonScheduleState({ client: admin.client, path })).data;
 

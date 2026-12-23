@@ -1,0 +1,547 @@
+[
+  {
+    "eventExternalId": "ncaam-tournament-2026",
+    "seats": [
+      {
+        "teamExternalId": "ncaam-duke-blue-devils",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-florida-gators",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-arizona-wildcats",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-michigan-wolverines",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-uconn-huskies",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-houston-cougars",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-purdue-boilermakers",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-iowa-state-cyclones",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-michigan-state-spartans",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-illinois-fighting-illini",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-gonzaga-bulldogs",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-virginia-cavaliers",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-kansas-jayhawks",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-nebraska-cornhuskers",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-arkansas-razorbacks",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-alabama-crimson-tide",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-st-johns-red-storm",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-vanderbilt-commodores",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-wisconsin-badgers",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-texas-tech-red-raiders",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-louisville-cardinals",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-north-carolina-tar-heels",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-byu-cougars",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennessee-volunteers",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-ucla-bruins",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-saint-marys-gaels",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-miami-hurricanes",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-kentucky-wildcats",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-ohio-state-buckeyes",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-clemson-tigers",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-villanova-wildcats",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-georgia-bulldogs",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tcu-horned-frogs",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-iowa-hawkeyes",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-utah-state-aggies",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-saint-louis-billikens",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-ucf-knights",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-texas-am-aggies",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-missouri-tigers",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-santa-clara-broncos",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-south-florida-bulls",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 11,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-vcu-rams",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 11,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-texas-longhorns",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 2,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-miami-oh-redhawks",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 4,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-northern-iowa-panthers",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-mcneese-cowboys",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-high-point-panthers",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-akron-zips",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-california-baptist-lancers",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-troy-trojans",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-hawaii-rainbow-warriors",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-hofstra-pride",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-north-dakota-state-bison",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-pennsylvania-quakers",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-kennesaw-state-owls",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-wright-state-raiders",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-furman-paladins",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-idaho-vandals",
+        "seedGroupCode": "REGION_1",
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-queens-university-royals",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennessee-state-tigers",
+        "seedGroupCode": "REGION_3",
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-siena-saints",
+        "seedGroupCode": "REGION_2",
+        "conferenceCode": null,
+        "seed": 16,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-prairie-view-am-panthers",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 3,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-long-island-university-sharks",
+        "seedGroupCode": "REGION_4",
+        "conferenceCode": null,
+        "seed": 16,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-howard-bison",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 1,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-umbc-retrievers",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 1,
+          "sideNumber": 2
+        }
+      },
+      {
+        "teamExternalId": "ncaam-nc-state-wolfpack",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 2,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-lehigh-mountain-hawks",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 3,
+          "sideNumber": 1
+        }
+      },
+      {
+        "teamExternalId": "ncaam-smu-mustangs",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": {
+          "matchNumber": 4,
+          "sideNumber": 1
+        }
+      }
+    ],
+    "seedGroupNames": [
+      {
+        "seedGroupCode": "REGION_1",
+        "name": "South"
+      },
+      {
+        "seedGroupCode": "REGION_2",
+        "name": "East"
+      },
+      {
+        "seedGroupCode": "REGION_3",
+        "name": "Midwest"
+      },
+      {
+        "seedGroupCode": "REGION_4",
+        "name": "West"
+      }
+    ],
+    "playInLinks": [
+      {
+        "matchNumber": 1,
+        "toSeedGroupCode": "REGION_3",
+        "toSeed": 16
+      },
+      {
+        "matchNumber": 2,
+        "toSeedGroupCode": "REGION_4",
+        "toSeed": 11
+      },
+      {
+        "matchNumber": 3,
+        "toSeedGroupCode": "REGION_1",
+        "toSeed": 16
+      },
+      {
+        "matchNumber": 4,
+        "toSeedGroupCode": "REGION_3",
+        "toSeed": 11
+      }
+    ]
+  }
+]

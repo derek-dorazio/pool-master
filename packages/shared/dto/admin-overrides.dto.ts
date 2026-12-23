@@ -307,8 +307,19 @@ const StandingAdminOverrideDtoSchema = z.object({
   openFindingId: z.uuid().nullable().describe('Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.'),
 }).describe('One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent.');
 
+/** One of our rows overrides hang on (#3284 slices 7+8): the kind of row and its id, as a subject row is read and acted on by. */
+const AdminOverrideSubjectShape = {
+  subject: z.enum(AdminOverrideSubject).describe('The kind of row its overrides hang on: a Game (its kickoff), one side\'s result in a Game (its period scores and final score), a field row (its ranking, seed, odds and status) or a Season (whether its schedule is complete).'),
+  subjectId: z.uuid().describe('The row\'s id: the Game, the side\'s result, the field row or the Season. getAdminOverrideSubjectRow reads the row with what each of its values offers.'),
+};
+
+const StandingAdminOverrideRowDtoSchema = z.object({
+  ...AdminOverrideSubjectShape,
+  standingOverrides: z.array(StandingAdminOverrideDtoSchema).min(1).describe('The row\'s standing overrides, one per fact it holds, oldest entry first: only the values still held.'),
+}).describe('One row a root admin holds values of by hand (#3284 slices 7+8): every standing override of one Game side, Game, field row or Season, as one row.');
+
 const StandingAdminOverridesResponseSchema = z.object({
-  standingOverrides: z.array(StandingAdminOverrideDtoSchema).describe('Every standing override in every league, oldest entry first.'),
+  rows: z.array(StandingAdminOverrideRowDtoSchema).describe('Every row with a standing override in every league, one per row however many of its values are held, in the order of each row\'s oldest entry.'),
 }).describe('What a root admin holds by hand.');
 export type StandingAdminOverridesResponse = z.infer<typeof StandingAdminOverridesResponseSchema>;
 
@@ -328,6 +339,39 @@ const AdminOverrideActionResponseSchema = z.object({
 }).describe('What an action on an override did.');
 export type AdminOverrideActionResponse = z.infer<typeof AdminOverrideActionResponseSchema>;
 
+const AdminOverrideSubjectRowValueDtoSchema = AdminOverrideDtoSchema.extend({
+  openFindingId: z.uuid().nullable().describe('Its open finding (FEED_DISAGREES_WITH_OVERRIDE, or ADMIN_FILL_REPLACED for a replaced fill); null while none is open.'),
+}).describe('One value of a row as its override\'s own read has it (getAdminOverride), with its open finding.');
+
+const AdminOverrideTogetherDtoSchema = z.object({
+  action: z.enum([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE]).describe('The action the row takes together: removeAdminOverrideSubjectRow or keepAdminOverrideSubjectRow.'),
+  adminOverrideIds: z.array(z.uuid()).min(1).describe('The row\'s overrides that offer it now, each named in values with what it would do: what the confirm names and the action is sent.'),
+}).describe('What one action takes on together across a row.');
+
+const AdminOverrideSubjectRowResponseSchema = z.object({
+  ...AdminOverrideSubjectShape,
+  where: AdminOverrideWhereDtoSchema.describe('Where the row is: its event (with its Game and side, or its field row), or its Season.'),
+  values: z.array(AdminOverrideSubjectRowValueDtoSchema).min(1).describe('Every override of the row that offers something now, oldest entry first: its standing overrides (only the values still held) and its fills the feed replaced while their finding is open. Each carries its own actions.'),
+  together: z.array(AdminOverrideTogetherDtoSchema).describe('For Remove and for Keep, the values each acts on together, where any offers it; empty when neither is offered.'),
+}).describe('One row a root admin reads and acts on together (#3284 slices 7+8): the values of one Game side, Game, field row or Season, each with its own actions, and what Remove and Keep take together.');
+export type AdminOverrideSubjectRowResponse = z.infer<typeof AdminOverrideSubjectRowResponseSchema>;
+
+const AdminOverrideTogetherRequestSchema = z.object({
+  adminOverrideIds: z.array(z.uuid()).min(1).describe('The overrides the row\'s read named for the action (together[].adminOverrideIds): the action takes exactly these, or nothing.'),
+}).describe('A root admin\'s Remove across a row, naming the values its confirm showed.');
+export type AdminOverrideTogetherRequest = z.infer<typeof AdminOverrideTogetherRequestSchema>;
+
+const AdminOverrideKeepTogetherRequestSchema = AdminOverrideTogetherRequestSchema.extend({
+  note: AdminOverrideNoteRequestSchema.shape.note,
+}).describe('A root admin\'s Keep across a row, naming the values its confirm showed, with one note kept on each.');
+export type AdminOverrideKeepTogetherRequest = z.infer<typeof AdminOverrideKeepTogetherRequestSchema>;
+
+const AdminOverrideTogetherResponseSchema = z.object({
+  results: z.array(AdminOverrideActionResponseSchema).describe('What the action did to each value, in the row\'s order.'),
+  resettlesQueued: z.array(AdminOverrideActionResponseSchema.shape.resettleQueued.unwrap()).describe('The automatic Re-settles the row\'s changes left waiting, one per settled slot: one for a row in one slot, however many of its values changed. Empty where no change reached a settled contest.'),
+}).describe('What an action taken together across a row did.');
+export type AdminOverrideTogetherResponse = z.infer<typeof AdminOverrideTogetherResponseSchema>;
+
 registerSchema('AdminOverrideValueDto', AdminOverrideValueDtoSchema);
 registerSchema('AdminOverrideWhereDto', AdminOverrideWhereDtoSchema);
 registerSchema('AdminOverrideNamedWhereDto', AdminOverrideNamedWhereDtoSchema);
@@ -338,3 +382,7 @@ registerSchema('StandingAdminOverrideDto', StandingAdminOverrideDtoSchema);
 registerSchema('StandingAdminOverridesResponse', StandingAdminOverridesResponseSchema);
 registerSchema('AdminOverrideNoteRequest', AdminOverrideNoteRequestSchema);
 registerSchema('AdminOverrideActionResponse', AdminOverrideActionResponseSchema);
+registerSchema('AdminOverrideSubjectRowResponse', AdminOverrideSubjectRowResponseSchema);
+registerSchema('AdminOverrideTogetherRequest', AdminOverrideTogetherRequestSchema);
+registerSchema('AdminOverrideKeepTogetherRequest', AdminOverrideKeepTogetherRequestSchema);
+registerSchema('AdminOverrideTogetherResponse', AdminOverrideTogetherResponseSchema);

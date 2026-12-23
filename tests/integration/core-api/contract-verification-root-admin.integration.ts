@@ -129,12 +129,12 @@ import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { LeagueStatus, EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildTestFastify } from '../../support/test-fastify';
 import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
@@ -338,27 +338,30 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
     jobs: backgroundJobs.queue,
   });
+  // One ledger marks the run and records its outcome, as the app wires it.
+  const runLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
-    firstGames: { readFirstGames: async () => [] },
+    firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.rows)),
-    unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
+    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+    runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(getAppPrisma())),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
-    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows)),
+    runLedger,
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
   });
   backgroundJobs.runWith({
-    SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
-    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
-    SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
+    SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
+    SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.runScores(payload, context),
+    SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
   });
 
   app.setErrorHandler(globalErrorHandler);

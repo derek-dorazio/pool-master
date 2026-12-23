@@ -182,7 +182,7 @@ describeRepositoryContract<World>(
     });
 
     describe('AdminOverrideRepository.closeManyByAdmin', () => {
-      it('closes the named standing overrides together, leaving one not named standing (#3287)', async () => {
+      it('closes the named standing overrides together and answers their ids, leaving one not named standing and one already closed out of the answer (#3287, #3284 slices 7+8)', async () => {
         const current = world();
         const [first, second] = current.valuations;
         const one = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first }, AdminOverrideKind.CORRECTION);
@@ -190,7 +190,8 @@ describeRepositoryContract<World>(
         const kept = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: second }, AdminOverrideKind.CORRECTION);
         const closeOf = (overrideId: string) => ({ overrideId, close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: current.adminId, closedAt: ENTERED_AT, closedValue: 'tier-2' } });
 
-        await current.overrides.closeManyByAdmin([closeOf(one.id), closeOf(two.id)]);
+        await expect(current.overrides.closeManyByAdmin([closeOf(one.id), closeOf(two.id)])).resolves.toEqual([one.id, two.id]);
+        await expect(current.overrides.closeManyByAdmin([closeOf(two.id)])).resolves.toEqual([]);
 
         const standing = await current.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, [first, second]);
         expect(standing.map((override) => override.id)).toEqual([kept.id]);

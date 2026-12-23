@@ -30,7 +30,7 @@ import {
   AdminOverrideLockScope,
   MatchStatus,
 } from '@poolmaster/shared/domain';
-import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
+import type { ListedStandingAdminOverride, SlotStatusState, SubjectAdminOverride } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, AdminOverrideFeedReturn, storedFactAccesses, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
@@ -113,7 +113,7 @@ function eventOf(state: EventSyncState) {
   };
 }
 
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; eventsSync?: { providerCode: ProviderCode; runs: boolean } | null; gameStatus?: MatchStatus | null } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; subjectRow?: SubjectAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; eventsSync?: { providerCode: ProviderCode; runs: boolean } | null; gameStatus?: MatchStatus | null } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   // Each scope lock taken, with how many overrides had been read when it was: an action reads its fact under the lock.
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
@@ -167,9 +167,11 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     overrides: {
       find: () => { overrideReads += 1; return Promise.resolve(override); },
       standingOverrides: () => Promise.resolve(state.listed ?? []),
+      subjectOverrides: () => Promise.resolve(state.subjectRow ?? []),
       open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
-      keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
-      closeByAdmin: (id, close) => { calls.push(['closeByAdmin', id, close.reason, close.closedValue]); return Promise.resolve(true); },
+      // One call for the row; each value logged as the guarded write it is, under the move it makes.
+      keepEachOverFeed: (keeps, keep) => { for (const each of keeps) calls.push(['keepOverFeed', each.overrideId, each.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(keeps.map(({ overrideId }) => overrideId)); },
+      closeManyByAdmin: (closes) => { for (const { overrideId, close } of closes) calls.push(['closeByAdmin', overrideId, close.reason, close.closedValue]); return Promise.resolve(closes.map(({ overrideId }) => overrideId)); },
     },
     scopeLocks: { lock: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); } },
     facts,
@@ -261,20 +263,21 @@ function listed(id: string, fact: AdminOverrideFact): ListedStandingAdminOverrid
 }
 
 describe('AdminOverrideActions', () => {
-  it('lists every standing override in the order read, each with its fact\'s value now in stored form, reading each fact\'s values once for all its overrides', async () => {
+  it('lists every row with a standing override in the order its first is read, the overrides of one row together, each with its fact\'s value now in stored form, reading each fact\'s values once for all its overrides (#3284 slices 7+8)', async () => {
     const kickoff = timedAt('2027-01-12T18:00:00Z');
-    const rows = [listed('override-a', AdminOverrideFact.GAME_PERIOD_SCORES), listed('override-b', AdminOverrideFact.GAME_KICKOFF), listed('override-c', AdminOverrideFact.GAME_PERIOD_SCORES)];
+    const sideFinal = { ...listed('override-d', AdminOverrideFact.GAME_SIDE_SCORE), subjectId: 'override-a-subject' };
+    const rows = [listed('override-a', AdminOverrideFact.GAME_PERIOD_SCORES), listed('override-b', AdminOverrideFact.GAME_KICKOFF), listed('override-c', AdminOverrideFact.GAME_PERIOD_SCORES), sideFinal];
     const { actions, calls } = setup(null, { listed: rows, periods: quarters(7), kickoff });
 
     const standing = await actions.listStanding();
 
     expect(standing).toEqual([
-      { override: rows[0], value: stored(7) },
-      { override: rows[1], value: KICKOFF.toStored(kickoff) },
-      { override: rows[2], value: stored(7) },
+      { subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'override-a-subject' }, overrides: [{ override: rows[0], value: stored(7) }, { override: sideFinal, value: null }] },
+      { subject: { subject: AdminOverrideSubject.GAME, subjectId: 'override-b-subject' }, overrides: [{ override: rows[1], value: KICKOFF.toStored(kickoff) }] },
+      { subject: { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'override-c-subject' }, overrides: [{ override: rows[2], value: stored(7) }] },
     ]);
-    expect(calls).toEqual(expect.arrayContaining([['periods.readValues', ['override-a', 'override-c']], ['kickoff.readValues', ['override-b']]]));
-    expect(calls).toHaveLength(2);
+    expect(calls).toEqual(expect.arrayContaining([['periods.readValues', ['override-a', 'override-c']], ['kickoff.readValues', ['override-b']], ['final.readValues', ['override-d']]]));
+    expect(calls).toHaveLength(3);
   });
 
   it('lists nothing and reads no fact when no override stands', async () => {
@@ -311,8 +314,8 @@ describe('AdminOverrideActions', () => {
     expect(calls).toEqual([
       ['automaticResettleOf', 'slot-1'],
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, stored(7)],
-      ['sync', 'event-1', [ProviderSyncKind.SCORES]],
       ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+      ['sync', 'event-1', [ProviderSyncKind.SCORES]],
     ]);
   });
 
@@ -355,8 +358,8 @@ describe('AdminOverrideActions', () => {
     expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: SportEventParticipantStatus.ACTIVE, automaticResettle: null });
     expect(calls).toEqual([
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, SportEventParticipantStatus.WITHDRAWN],
-      ['sync', 'event-1', [ProviderSyncKind.FIELD]],
       ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+      ['sync', 'event-1', [ProviderSyncKind.FIELD]],
     ]);
   });
 
@@ -396,8 +399,8 @@ describe('AdminOverrideActions', () => {
     expect(calls).toEqual([
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, SportEventParticipantStatus.WITHDRAWN],
       ['status.write', SportEventParticipantStatus.ACTIVE],
-      ...(syncQueued ? [['sync', 'event-1', [ProviderSyncKind.FIELD]]] : []),
       ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+      ...(syncQueued ? [['sync', 'event-1', [ProviderSyncKind.FIELD]]] : []),
     ]);
   });
 
@@ -564,6 +567,60 @@ describe('AdminOverrideActions', () => {
     // Read once to find its event, locked, then read again under the lock: what the action decides on.
     expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }, readsBefore: 1 }]);
     expect(overrideReads()).toBe(2);
+  });
+
+  describe('a row read and acted on together (#3284 slices 7+8)', () => {
+    const SIDE_ROW = { subject: AdminOverrideSubject.GAME_SIDE, subjectId: 'side-result-1' } as const;
+    const held = record({ heldFeedValue: stored(3), heldFeedValueAt: AT });
+
+    it('reads the row\'s overrides each as its own read has it, with its open finding, and names what Remove and Keep take together', async () => {
+      const { actions, locked } = setup(held, { periods: quarters(7), openFinding: true, subjectRow: [{ override: held, openFindingId: 'finding-1' }] });
+
+      const row = await actions.subjectRow(SIDE_ROW);
+
+      expect(row.subject).toEqual(SIDE_ROW);
+      expect(row.where).toEqual(SIDE_ONE);
+      expect(row.values.map((value) => [value.override.id, value.openFindingId, value.consequences.map(({ action }) => action)])).toEqual([
+        ['override-1', 'finding-1', [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE]],
+      ]);
+      expect(row.together).toEqual([
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, adminOverrideIds: ['override-1'] },
+        { action: ProviderSyncFindingAction.KEEP_OVERRIDE, adminOverrideIds: ['override-1'] },
+      ]);
+      expect(locked).toEqual([]);
+    });
+
+    it('answers 404 ADMIN_OVERRIDE_ROW_NOT_FOUND for a row with nothing to act on', async () => {
+      const { actions } = setup(null);
+
+      await expect(actions.subjectRow(SIDE_ROW)).rejects.toMatchObject({ statusCode: 404, code: 'ADMIN_OVERRIDE_ROW_NOT_FOUND' });
+    });
+
+    it.each([
+      ['removing', (actions: AdminOverrideActions, ids: string[]) => actions.removeTogether(SIDE_ROW, ids, ADMIN)],
+      ['keeping', (actions: AdminOverrideActions, ids: string[]) => actions.keepTogether(SIDE_ROW, ids, { userId: 'admin-2', note: 'Checked the box score' })],
+    ] as const)('refuses %s together 409 ADMIN_OVERRIDE_ROW_CHANGED when the values that offer it under the row\'s lock are not exactly those named, and changes nothing', async (_action, act) => {
+      const { actions, calls, locked } = setup(held, { periods: quarters(7), openFinding: true, subjectRow: [{ override: held, openFindingId: 'finding-1' }] });
+
+      await expect(act(actions, ['override-1', 'override-gone'])).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ROW_CHANGED' });
+      await expect(act(actions, [])).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ROW_CHANGED' });
+
+      expect(locked.map(({ scope }) => scope)).toEqual([{ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }, { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }]);
+      expect(calls.filter(([call]) => call === 'closeByAdmin' || call === 'keepOverFeed' || call === 'sync' || call === 'resolve')).toEqual([]);
+    });
+
+    it('removes the values named together, as a single Remove removes each, with one Sync now of the event', async () => {
+      const { actions, calls } = setup(held, { periods: quarters(7), openFinding: true, subjectRow: [{ override: held, openFindingId: 'finding-1' }] });
+
+      const result = await actions.removeTogether(SIDE_ROW, ['override-1'], ADMIN);
+
+      expect(result.results.map(({ adminOverrideId, consequence }) => [adminOverrideId, consequence.action])).toEqual([['override-1', ProviderSyncFindingAction.REMOVE_OVERRIDE]]);
+      expect(result.resettlesQueued).toEqual([]);
+      expect(calls.filter(([call]) => call === 'closeByAdmin' || call === 'sync')).toEqual([
+        ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, stored(7)],
+        ['sync', 'event-1', [ProviderSyncKind.SCORES]],
+      ]);
+    });
   });
 
   it('takes no lock for a read of an override and the actions it offers', async () => {

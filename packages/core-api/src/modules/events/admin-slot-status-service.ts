@@ -11,8 +11,9 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SeasonSlotStatusState, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, SeasonSlotStatusState, ScopeLocks, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
 import {
+  AdminOverrideLockScope,
   adminSlotStatusMoves,
   CONTEST_GOES_LIVE_FROM,
   CONTEST_SETTLES_FROM,
@@ -47,6 +48,8 @@ export interface AdminSlotStatusServiceDeps {
   derivations: Pick<EventDerivations, 'afterAdminSlotSet'>;
   /** A slot no event plays has no event to derive through (#2644): its competition follows here, in the request's unit of work. */
   competitions: Pick<SeasonCompetitionStatusService, 'refreshCompetition'>;
+  /** The event's row lock, taken before the slot is read and written: an event before its slots, as the lock refresh takes them (#3080). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -96,6 +99,10 @@ export class AdminSlotStatusService {
    */
   async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<SlotStatusSetResult> {
     const { sportEventId, seasonSlotId, toStatus, actorUserId } = input;
+    // The event's row first, then its slot's: the lock refresh (a job, or another request's
+    // derivation) holds the event while it writes the slot's lock, so taking them the other way
+    // round deadlocks against it.
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const eventSlot = await this.eventSlot(sportEventId, seasonSlotId);
     const { event, slots, slot } = eventSlot;
     if (slot.status === toStatus) return { changedCount: 0, consequence: null };

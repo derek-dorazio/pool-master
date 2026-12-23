@@ -1,0 +1,107 @@
+{
+  "provenance": "NCAA Men's Hockey, 2026: the whole season of hockey-2026-ncaa-tournaments-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-10-20\",\"gatheredBy\":\"load-sport-data, the 2026 NCAA Division I men's and women's ice hockey tournaments as played: regions, seeds, pairings, every game's score and the title games' period scores from Wikipedia's tournament pages, cross-checked against the ESPN college hockey scoreboards, which agree on every game they carry (the men's regional finals are Wikipedia's alone). Puck drops (scheduledAt) are ESPN's where it has the game, else Wikipedia's Eastern times. Men's ranking is the overall seed and its seed the regional one; every men's game and both Frozen Fours are at neutral sites. The women's tournament seeds five teams: the six others play a first round for three quarterfinal places: each first-round winner is in the field in its quarterfinal place, seeded 6-8 by the seed it meets, and the first round itself is left out (#2184). Women's quarterfinals are at the better seed's rink. Odds to win are made up by ranking.\",\"sources\":[{\"name\":\"2026 NCAA Division I men's ice hockey tournament (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_NCAA_Division_I_men%27s_ice_hockey_tournament\"},{\"name\":\"2026 NCAA Division I women's ice hockey tournament (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_NCAA_Division_I_women%27s_ice_hockey_tournament\"},{\"name\":\"ESPN men's college hockey scoreboard, 20260326\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20260326\"},{\"name\":\"ESPN men's college hockey scoreboard, 20260327\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20260327\"},{\"name\":\"ESPN men's college hockey scoreboard, 20260409\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20260409\"},{\"name\":\"ESPN men's college hockey scoreboard, 20260411\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20260411\"},{\"name\":\"ESPN women's college hockey scoreboard, 20260312\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/womens-college-hockey/scoreboard?dates=20260312\"},{\"name\":\"ESPN women's college hockey scoreboard, 20260314\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/womens-college-hockey/scoreboard?dates=20260314\"},{\"name\":\"ESPN women's college hockey scoreboard, 20260320\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/womens-college-hockey/scoreboard?dates=20260320\"},{\"name\":\"ESPN women's college hockey scoreboard, 20260322\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/hockey/womens-college-hockey/scoreboard?dates=20260322\"}]}",
+  "sportLeagueUrlSegment": "ncaamh",
+  "providerLeague": {
+    "code": "test-ncaamh",
+    "name": "NCAA Men's Hockey test data",
+    "quietAfterMinutes": 90,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2026-03-26T20:00:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2026-03-26T23:30:00.000Z"
+    },
+    {
+      "file": "05-field.json",
+      "dueAt": "2026-03-27T00:00:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2026-03-27T00:00:00.000Z"
+    },
+    {
+      "file": "07-field.json",
+      "dueAt": "2026-03-27T03:25:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2026-03-27T03:25:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2026-03-27T21:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2026-03-28T00:00:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2026-03-28T00:30:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2026-03-28T00:30:00.000Z"
+    },
+    {
+      "file": "13-field.json",
+      "dueAt": "2026-03-28T03:30:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2026-03-28T03:30:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2026-03-28T23:00:00.000Z"
+    },
+    {
+      "file": "16-field.json",
+      "dueAt": "2026-03-29T01:30:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2026-03-29T01:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2026-03-29T21:30:00.000Z"
+    },
+    {
+      "file": "19-field.json",
+      "dueAt": "2026-03-30T00:00:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2026-03-30T00:00:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2026-04-09T23:30:00.000Z"
+    },
+    {
+      "file": "22-field.json",
+      "dueAt": "2026-04-10T03:00:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2026-04-10T03:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2026-04-12T00:00:00.000Z"
+    }
+  ]
+}

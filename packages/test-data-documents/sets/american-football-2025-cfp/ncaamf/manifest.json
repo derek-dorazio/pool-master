@@ -1,0 +1,106 @@
+{
+  "provenance": "NCAA Men's Football, 2025: the whole season of american-football-2025-cfp-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-04\",\"gatheredBy\":\"load-sport-data, the 2025-26 College Football Playoff as played: seeds, pairings, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Rankings are the final CFP rankings. The National Championship at Hard Rock Stadium (Miami's own stadium) is marked neutral, with Indiana the designated home team as the higher seed. Odds to win are made up. Box scores (#2031): the semifinals' and National Championship's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE college football teams and players endpoints on 2026-12-04 and matched by name and team; five players have since transferred (Cayden Lee to Missouri, Jay Harris to Kansas State, Joshisa Trader to NC State, Roger Saleapaga II to BYU, Winston Watkins Jr. to LSU) and are matched by name and position on their new team. Birth countries from ESPN's athlete records.\",\"sources\":[{\"name\":\"ESPN college football scoreboard, CFP games\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&groups=80&limit=100&dates=20251219\"},{\"name\":\"2025-26 College Football Playoff (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_College_Football_Playoff\"},{\"name\":\"ESPN college football, CFP Semifinal at the Fiesta Bowl box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401769075\"},{\"name\":\"ESPN college football, CFP Semifinal at the Peach Bowl box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401769074\"},{\"name\":\"ESPN college football, CFP National Championship box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401769076\"},{\"name\":\"CBS Sports, Miami at Ole Miss box score\",\"url\":\"https://www.cbssports.com/college-football/gametracker/boxscore/NCAAF_20260108_MIAMI@MISS/\"},{\"name\":\"CBS Sports, Oregon at Indiana box score\",\"url\":\"https://www.cbssports.com/college-football/gametracker/boxscore/NCAAF_20260109_OREG@IND/\"},{\"name\":\"CBS Sports, Miami at Indiana box score\",\"url\":\"https://www.cbssports.com/college-football/gametracker/boxscore/NCAAF_20260119_MIAMI@IND/\"},{\"name\":\"ESPN college football, 2025 regular-season box scores of the four teams (summary?event=<id>, the ids in each team schedule)\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401752806\"},{\"name\":\"BALLDONTLIE college football teams and players\",\"url\":\"https://api.balldontlie.io/ncaaf/v1/players\"}]}",
+  "sportLeagueUrlSegment": "ncaamf",
+  "providerLeague": {
+    "code": "test-ncaamf",
+    "name": "NCAA Men's Football test data",
+    "quietAfterMinutes": 110,
+    "typicalGameMinutes": 210,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-roster.json"
+    },
+    {
+      "file": "03-field.json"
+    },
+    {
+      "file": "04-field.json",
+      "dueAt": "2025-12-20T04:30:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2025-12-20T04:30:00.000Z"
+    },
+    {
+      "file": "06-field.json",
+      "dueAt": "2025-12-20T20:30:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2025-12-20T20:30:00.000Z"
+    },
+    {
+      "file": "08-field.json",
+      "dueAt": "2025-12-21T00:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2025-12-21T00:00:00.000Z"
+    },
+    {
+      "file": "10-field.json",
+      "dueAt": "2025-12-21T04:00:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2025-12-21T04:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2026-01-01T04:00:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2026-01-01T20:30:00.000Z"
+    },
+    {
+      "file": "14-field.json",
+      "dueAt": "2026-01-02T00:30:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2026-01-02T00:30:00.000Z"
+    },
+    {
+      "file": "16-field.json",
+      "dueAt": "2026-01-02T04:30:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2026-01-02T04:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2026-01-09T04:00:00.000Z"
+    },
+    {
+      "file": "19-box-scores.json",
+      "dueAt": "2026-01-09T04:00:00.000Z"
+    },
+    {
+      "file": "20-field.json",
+      "dueAt": "2026-01-10T04:00:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2026-01-10T04:00:00.000Z"
+    },
+    {
+      "file": "22-box-scores.json",
+      "dueAt": "2026-01-10T04:00:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2026-01-20T04:00:00.000Z"
+    },
+    {
+      "file": "24-box-scores.json",
+      "dueAt": "2026-01-20T04:00:00.000Z"
+    }
+  ]
+}

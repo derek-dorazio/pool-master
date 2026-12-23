@@ -33,6 +33,7 @@ import {
   type ProviderSyncKind,
   type ProviderSyncRun,
   type SportLeague,
+  groupFindingsIntoRows,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ParticipantService } from '../../participants/service';
@@ -700,13 +701,25 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * How many findings need a root admin's action now (#3308, #3303): the OPEN ones of the
-   * severities `providerSyncFindingNeedsAction` marks, per sport league and in all. The Findings
-   * menu's count is the total and the Sports page's Issues each league's entry, from this one read,
-   * so the two always agree. One grouped count.
+   * How many Findings rows of sync findings need a root admin's action now (#3308, #3303): the
+   * OPEN findings of the severities `providerSyncFindingNeedsAction` marks, per sport league and in
+   * all, the findings about the overrides of one row counted once, by the grouping the Findings
+   * list makes its rows with (`groupFindingsIntoRows`, #3284 slices 7+8). The Findings menu's count
+   * is the total and the Sports page's Issues each league's entry, from these reads, so the two
+   * always agree. One grouped count and one read of the open findings about overrides.
    */
   async countNeedingAction(): Promise<FindingsNeedingAction> {
-    const sportLeagues = await this.deps.repository.countOpenOfSeveritiesByLeague(ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
+    const [notAboutOverrides, aboutOverrides] = await Promise.all([
+      this.deps.repository.countOpenNotAboutOverridesByLeague(ACTION_NEEDED_SYNC_FINDING_SEVERITIES),
+      this.deps.repository.openAboutOverrides(ACTION_NEEDED_SYNC_FINDING_SEVERITIES),
+    ]);
+    // A row's findings are all about one row of one league, so its first names the league it counts in.
+    const byLeague = new Map(notAboutOverrides.map((league) => [league.sportLeagueId, league.count]));
+    for (const row of groupFindingsIntoRows(aboutOverrides)) {
+      const [first] = row.findings;
+      byLeague.set(first.sportLeagueId, (byLeague.get(first.sportLeagueId) ?? 0) + 1);
+    }
+    const sportLeagues = [...byLeague].map(([sportLeagueId, count]) => ({ sportLeagueId, count })).sort((left, right) => left.sportLeagueId.localeCompare(right.sportLeagueId));
     return { total: sportLeagues.reduce((total, league) => total + league.count, 0), sportLeagues };
   }
 

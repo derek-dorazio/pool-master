@@ -5,9 +5,10 @@
  * each test holds the job to.
  */
 import { expect } from '@jest/globals';
+import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
 import {
-  BackgroundJobType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport,
+  type BackgroundJobOutcome, BackgroundJobType, JobTrigger, ProviderSyncRunStatus, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport,
   PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
@@ -18,12 +19,12 @@ import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/sr
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
-import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { testDomainEvents } from '../../support/domain-events';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
-  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants } from '../helpers';
+  cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -54,32 +55,66 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     return { league, seasonId };
   }
 
-  it('[run-twice] a second run of the same roster makes no second player, roster row, mapping or mapped-player job, and only refreshes when each player was last listed', async () => {
-    const { league, seasonId } = await rosteredLeague();
+  const ROSTER: ProviderRosterPlayer[] = [
+    { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+    { externalId: '34', name: 'Carson Wentz', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+  ];
+
+  /** The job over the real repositories, run as the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work. */
+  function rosterJob(sportLeagueId: string, listSeasonRoster: () => Promise<ProviderRosterPlayer[]> = async () => ROSTER) {
     const appPrisma = getAppPrisma();
-    const roster: ProviderRosterPlayer[] = [
-      { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
-      { externalId: '34', name: 'Carson Wentz', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
-    ];
     const findings = integrationSyncFindings(appPrisma);
+    const rosterRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings);
+    const jobUnit = integrationJobUnitOfWork(appPrisma);
     const sync = new LeagueRosterSync({
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
-      rosterSource: { listSeasonRoster: async () => roster },
+      rosterSource: { listSeasonRoster },
       rosters: new PrismaSportLeagueRosterRepository(appPrisma, rowLocksOver(appPrisma)),
       ...integrationRosterParticipants(appPrisma),
       findings,
-      runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(appPrisma), () => new Date(), undefined, findings),
+      runMarks: new FetchingJobRunMarks(rosterRunLedger, jobUnit),
+      runLedger: rosterRunLedger,
       domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue }),
     });
+    return () => viaJobHandler(async () => { const write = await sync.fetch({ sportLeagueId }, jobContext()); return jobUnit.run(write); }) as Promise<BackgroundJobOutcome>;
+  }
 
-    const first = await viaJobHandler(() => sync.run({ sportLeagueId: league.id }, jobContext()));
+  /** What a roster run leaves: the league's players, their roster rows, the mapped-player jobs, and its runs' statuses. */
+  const leftBy = async (sportLeagueId: string, sportLeagueSeasonId: string) => ({
+    players: await getPrisma().participant.count({ where: { sportLeagueId, participantType: ParticipantType.INDIVIDUAL } }),
+    rosterRows: await getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId } }),
+    mappedPlayerJobs: await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId } }),
+    runs: (await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId }, select: { status: true } })).map((run) => run.status),
+  });
+
+  it('keeps no player, roster row or mapped-player job when the run cannot be marked COMPLETED, the job\'s last write, and leaves the run FAILED', async () => {
+    const { league, seasonId } = await rosteredLeague();
+
+    await expect(whileTableRefuses(getPrisma(), 'provider_sync_runs', 'UPDATE', rosterJob(league.id), 'NEW.status = \'COMPLETED\'')).rejects.toThrow('test refuses UPDATE on provider_sync_runs');
+
+    expect(await leftBy(league.id, seasonId)).toEqual({ players: 0, rosterRows: 0, mappedPlayerJobs: 0, runs: [ProviderSyncRunStatus.FAILED] });
+  });
+
+  it('writes nothing and leaves the run FAILED when the provider fails the roster read', async () => {
+    const { league, seasonId } = await rosteredLeague();
+
+    await expect(rosterJob(league.id, () => Promise.reject(new Error('the provider is down')))()).rejects.toThrow('the provider is down');
+
+    expect(await leftBy(league.id, seasonId)).toEqual({ players: 0, rosterRows: 0, mappedPlayerJobs: 0, runs: [ProviderSyncRunStatus.FAILED] });
+  });
+
+  it('[run-twice] a second run of the same roster makes no second player, roster row, mapping or mapped-player job, and only refreshes when each player was last listed', async () => {
+    const { league, seasonId } = await rosteredLeague();
+    const runJob = rosterJob(league.id);
+
+    const first = await runJob();
     expect(first.result).toMatchObject({ written: { created: 4, updated: 0 } });
     await expect(getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId: seasonId } })).resolves.toBe(2);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId: league.id } })).resolves.toBe(1);
 
-    const second = await expectSecondRunWritesNothing(() => viaJobHandler(() => sync.run({ sportLeagueId: league.id }, jobContext())), {
+    const second = await expectSecondRunWritesNothing(runJob, {
       addsOnly: SYNC_RUN_PER_TRY,
       ignoreColumns: {
         sport_league_season_participant_teams: LAST_LISTED,

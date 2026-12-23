@@ -13,6 +13,7 @@ import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
+  AdminOverrideFact,
   BackgroundJobType,
   ParticipantStatus,
   ParticipantType,
@@ -115,13 +116,16 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     countOpen: async () => 0,
     hasOpenOfOverride: async () => false,
-    countOpenOfSeveritiesByLeague: async (severities) => {
+    countOpenNotAboutOverridesByLeague: async (severities) => {
       const counts = new Map<string, number>();
       for (const row of rows) {
-        if (row.status === ProviderSyncFindingStatus.OPEN && severities.includes(row.severity)) counts.set(row.sportLeague.id, (counts.get(row.sportLeague.id) ?? 0) + 1);
+        if (row.status === ProviderSyncFindingStatus.OPEN && severities.includes(row.severity) && row.adminOverride === null) counts.set(row.sportLeague.id, (counts.get(row.sportLeague.id) ?? 0) + 1);
       }
       return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([sportLeagueId, count]) => ({ sportLeagueId, count }));
     },
+    openAboutOverrides: async (severities) => rows.flatMap((row) => (row.status === ProviderSyncFindingStatus.OPEN && severities.includes(row.severity) && row.adminOverride !== null
+      ? [{ id: row.id, sportLeagueId: row.sportLeague.id, adminOverride: row.adminOverride }]
+      : [])),
     countOpenOfSeveritiesBySubject: async (sportLeagueId, severities) => {
       const bySeasonSlot = new Map<string, number>();
       const bySportEvent = new Map<string, number>();
@@ -242,6 +246,18 @@ describe('ProviderSyncFindingService.countNeedingAction', () => {
       total: 3,
       sportLeagues: [{ sportLeagueId: LEAGUE.id, count: 2 }, { sportLeagueId: 'league-2', count: 1 }].sort((a, b) => a.sportLeagueId.localeCompare(b.sportLeagueId)),
     });
+  });
+
+  it('counts the open findings about the overrides of one row once, however many of its facts have findings, and another row\'s again (#3284 slices 7+8)', async () => {
+    const about = (id: string, fact: AdminOverrideFact, subjectId: string) => finding({ id, severity: ProviderSyncFindingSeverity.WARNING, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverride: { id: `override-${id}`, fact, subjectId } });
+    const table = inMemoryFindings([
+      about('side-periods', AdminOverrideFact.GAME_PERIOD_SCORES, 'side-1'),
+      about('side-final', AdminOverrideFact.GAME_SIDE_SCORE, 'side-1'),
+      about('other-side', AdminOverrideFact.GAME_SIDE_SCORE, 'side-2'),
+      finding({ id: 'warning', severity: ProviderSyncFindingSeverity.WARNING }),
+    ]);
+
+    expect(await service({ repository: table.repository }).findings.countNeedingAction()).toEqual({ total: 3, sportLeagues: [{ sportLeagueId: LEAGUE.id, count: 3 }] });
   });
 });
 

@@ -5,7 +5,12 @@
  * a kickoff or a feed status for it.
  */
 import type { Prisma } from '@prisma/client';
-import { SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, type LockTime } from '@poolmaster/shared/domain';
+
+/** A row's stored lock (#3077): its time and source, set together (database check), or none. */
+export function lockOf(row: { locksAt: Date | null; lockSource: LockTime['lockSource'] | null }): LockTime | null {
+  return row.locksAt === null || row.lockSource === null ? null : { locksAt: row.locksAt, lockSource: row.lockSource };
+}
 
 /** A slot or Game whose stored lock has passed by `now`. One with no lock yet is not locked. */
 export function lockedWhere(now: Date): { locksAt: { lte: Date } } {

@@ -75,7 +75,7 @@ export async function finishSlotNoEventPlays(run: SeasonRun, league: Pick<Synced
 }
 
 /** As `addSyncedSeason`, from any provider's league: the fake vendor's or one of a provider that takes loaded documents. */
-export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, providerLeague: { id: string; code: string }, year: number, { startsDaysAgo = 2 }: { startsDaysAgo?: number } = {}): Promise<SyncedLeague> {
+export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, providerLeague: { id: string; code: string }, year: number, { startsDaysAgo = 2, endsDaysAhead = 30 }: { startsDaysAgo?: number; endsDaysAhead?: number } = {}): Promise<SyncedLeague> {
   const { sportLeagues } = await must(listSportLeagues({ client: run.admin }), 'List the sport leagues');
   const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
   if (!league) throw new Error(`No sport league at ${urlSegment}`);
@@ -88,7 +88,7 @@ export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, pr
   }), `Add ${league.name}'s ${String(year)} Season`);
   // Two days back by default, so a day-only start a row brings forward to yesterday (stored at
   // 00:00 UTC of that day) is still inside the Season.
-  await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - startsDaysAgo * DAY_MS), new Date(Date.now() + 30 * DAY_MS));
+  await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - startsDaysAgo * DAY_MS), new Date(Date.now() + endsDaysAhead * DAY_MS));
   // The nightly recompute makes it the league's current Season, whose team list the events sync reads.
   await run.whileStopped(runCurrentSeasonRecompute);
 
