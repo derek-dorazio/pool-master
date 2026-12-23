@@ -39,6 +39,15 @@ export interface LockTime {
 }
 
 /**
+ * A lock worked out from a start, as `nextLock` weighs it (#3694): a day-only start's lock carries
+ * that day in the sport league's zone (`dayOnlyDay`), so the rule can tell a feed that dropped the
+ * time of the same start (the timed lock stays) from one that moved it to another day (it does not).
+ */
+export interface LockCandidate extends LockTime {
+  startDay?: { begins: Date; ends: Date };
+}
+
+/**
  * What a lock is worked out from: a start fed with its time of day (a Game's kickoff, a slot's
  * posted start); a start fed as a day only (`StartPrecision.DATE`, #3068), stored at 00:00 UTC of
  * that day; or the first instant of a slot's date window when nothing else dates it.
@@ -99,12 +108,14 @@ export function dayOnlyDay(storedDay: Date, timeZone: string): DayOnlyDay {
  * fallback days, at the fallback time of day. A day-only start is that calendar day as fed, never a
  * midnight UTC instant read in the league's zone.
  */
-export function lockTimeOf(start: LockStart, profile: LockProfile, timeZone: string): LockTime {
+export function lockTimeOf(start: LockStart, profile: LockProfile, timeZone: string): LockCandidate {
   switch (start.kind) {
     case LockSource.START_TIME:
       return { locksAt: new Date(start.startsAt.getTime() - profile.leadMinutes * MINUTE_MS), lockSource: LockSource.START_TIME };
-    case LockSource.START_DATE:
-      return { locksAt: fallbackLock(calendarDayIn(start.startsOn, 'UTC'), profile, timeZone), lockSource: LockSource.START_DATE };
+    case LockSource.START_DATE: {
+      const { begins, ends } = dayOnlyDay(start.startsOn, timeZone);
+      return { locksAt: fallbackLock(calendarDayIn(start.startsOn, 'UTC'), profile, timeZone), lockSource: LockSource.START_DATE, startDay: { begins, ends } };
+    }
     case LockSource.WINDOW:
       return { locksAt: fallbackLock(calendarDayIn(start.windowStartsAt, timeZone), profile, timeZone), lockSource: LockSource.WINDOW };
   }
@@ -128,19 +139,35 @@ export function isLocked(lock: { locksAt: Date | null }, now: Date): boolean {
  * - a root admin's lock is kept, unless a fed start now gives an earlier one, which wins so nobody
  *   picks after the start (#3080); a date window's fallback never moves it, since the admin set it
  *   where the fallback did not fit;
- * - a weaker candidate never replaces a stronger lock (`LockSourceOrder`);
+ * - a weaker candidate never replaces a stronger lock (`LockSourceOrder`), except that a timed lock
+ *   outside a day-only start's day gives way to that day's lock: the feed moved the start to
+ *   another day, earlier or later, so the timed lock belongs to a start that no longer holds (#3694).
+ *   Inside that day the feed only dropped the time, and the timed lock stays;
  * - otherwise the lock follows the start, earlier or later.
  */
-export function nextLock(current: LockTime | null, candidate: LockTime | null, now: Date): LockTime | null {
+export function nextLock(current: LockTime | null, candidate: LockCandidate | null, now: Date): LockTime | null {
   if (current !== null && isLocked(current, now)) return null;
   if (candidate === null) return null;
-  if (current === null) return candidate;
+  if (current === null) return lockOf(candidate);
   if (current.lockSource === LockSource.ADMIN) {
-    return isFedLock(candidate) && candidate.locksAt.getTime() < current.locksAt.getTime() ? candidate : null;
+    return isFedLock(candidate) && candidate.locksAt.getTime() < current.locksAt.getTime() ? lockOf(candidate) : null;
   }
-  if (LockSourceOrder.orderIndex[candidate.lockSource] < LockSourceOrder.orderIndex[current.lockSource]) return null;
+  const weaker = LockSourceOrder.orderIndex[candidate.lockSource] < LockSourceOrder.orderIndex[current.lockSource];
+  if (weaker && !timedLockOutsideStartDay(current, candidate)) return null;
   const same = candidate.locksAt.getTime() === current.locksAt.getTime() && candidate.lockSource === current.lockSource;
-  return same ? null : candidate;
+  return same ? null : lockOf(candidate);
+}
+
+/** A timed lock that falls outside a day-only candidate's day (#3694): the start it was worked out from no longer holds. */
+function timedLockOutsideStartDay(current: LockTime, candidate: LockCandidate): boolean {
+  if (current.lockSource !== LockSource.START_TIME || candidate.startDay === undefined) return false;
+  const at = current.locksAt.getTime();
+  return at < candidate.startDay.begins.getTime() || at >= candidate.startDay.ends.getTime();
+}
+
+/** The lock to store: a candidate without the day it was weighed by. */
+export function lockOf(candidate: LockCandidate): LockTime {
+  return { locksAt: candidate.locksAt, lockSource: candidate.lockSource };
 }
 
 /** A lock worked out from a fed start (its time, or its day only), not from a date window or by hand. */
@@ -157,6 +184,17 @@ export function slotShareOfGameLock(lock: LockTime, kickoff: { precision: StartP
   if (lock.lockSource !== LockSource.ADMIN) return lock;
   const lockSource = kickoff !== null && kickoff.precision !== StartPrecision.DATE ? LockSource.START_TIME : LockSource.START_DATE;
   return { locksAt: lock.locksAt, lockSource };
+}
+
+/**
+ * A Game's lock as a candidate for its slot's (#3694): its share (`slotShareOfGameLock`), carrying the
+ * day of a kickoff fed as a day only, so a slot's timed lock outside that day gives way as a Game's does.
+ */
+export function slotCandidateOfGameLock(lock: LockTime, kickoff: { at: Date; precision: StartPrecision } | null, timeZone: string): LockCandidate {
+  const share = slotShareOfGameLock(lock, kickoff);
+  if (share.lockSource !== LockSource.START_DATE || kickoff === null || kickoff.precision !== StartPrecision.DATE) return share;
+  const { begins, ends } = dayOnlyDay(kickoff.at, timeZone);
+  return { ...share, startDay: { begins, ends } };
 }
 
 /** A row a root admin may set a lock on by hand (#3080): a Season slot or a Game, with its lock and the one its start gives. */
@@ -215,8 +253,8 @@ export function adminLockLatest(row: Pick<AdminLockRow, 'computed'>): Date | nul
 }
 
 /** The earliest of some locks, or null for none: a slot's lock from its Games' (`LockTimeService`). */
-export function earliestLock(locks: readonly LockTime[]): LockTime | null {
-  return locks.reduce<LockTime | null>((earliest, lock) => (earliest === null || lock.locksAt.getTime() < earliest.locksAt.getTime() ? lock : earliest), null);
+export function earliestLock<Lock extends LockTime>(locks: readonly Lock[]): Lock | null {
+  return locks.reduce<Lock | null>((earliest, lock) => (earliest === null || lock.locksAt.getTime() < earliest.locksAt.getTime() ? lock : earliest), null);
 }
 
 /**
