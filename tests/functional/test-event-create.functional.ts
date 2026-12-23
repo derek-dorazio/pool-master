@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { createEvent, createTestSlot, deleteEvent, getEvent, listEventRounds, type Client } from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
 import { enUS } from '@poolmaster/shared/display-strings';
@@ -46,7 +47,7 @@ afterAll(async () => {
 });
 
 async function newTestSlot(startsAt: string, endsAt?: string): Promise<string> {
-  const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt, ...(endsAt !== undefined && { endsAt }) } });
+  const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startsAt, precision: StartPrecision.DATE_TIME }, ...(endsAt !== undefined && { end: { at: endsAt, precision: StartPrecision.DATE_TIME } }) } });
   expect(slot.response?.status).toBe(201);
   return expectDefined(slot.data).slot.id;
 }
@@ -54,19 +55,28 @@ async function newTestSlot(startsAt: string, endsAt?: string): Promise<string> {
 describe('createTestSlot', () => {
   it('adds a labelled test slot to the current Season on the definition it plays', async () => {
     const label = uniqueTestSlotLabel();
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label, startsAt: '2026-06-01T12:00:00.000Z', endsAt: '2026-06-04T22:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label, start: { at: '2026-06-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME }, end: { at: '2026-06-04T22:00:00.000Z', precision: StartPrecision.DATE_TIME } } });
     expect(slot.response?.status).toBe(201);
     expect(expectDefined(slot.data).slot).toMatchObject({ label, isTestData: true, startsAt: '2026-06-01T12:00:00.000Z', endsAt: '2026-06-04T22:00:00.000Z' });
   });
 
   it('refuses a slot that ends before it starts with 422 TEST_SLOT_ENDS_BEFORE_START', async () => {
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: '2026-06-04T12:00:00.000Z', endsAt: '2026-06-01T12:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: '2026-06-04T12:00:00.000Z', precision: StartPrecision.DATE_TIME }, end: { at: '2026-06-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } } });
     expectFunctionalError(slot, { status: 422, code: 'TEST_SLOT_ENDS_BEFORE_START' });
+  });
+
+  it('refuses an end sent without its precision with 400 and makes no slot, as a slot\'s end is never stored without one (#3707)', async () => {
+    const label = uniqueTestSlotLabel();
+    // The SDK's type requires the precision; a caller that leaves it out sends this.
+    const end = { at: '2026-06-04T22:00:00.000Z' } as { at: string; precision: StartPrecision };
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId, label, start: { at: '2026-06-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME }, end } });
+    expectFunctionalError(slot, { status: 400, code: 'FST_ERR_VALIDATION' });
+    expect(await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueId, label } })).toBe(0);
   });
 
   it('refuses a second test slot with the same label on the same definition with 409 TEST_SLOT_LABEL_TAKEN', async () => {
     const label = uniqueTestSlotLabel();
-    const body = { slotDefinitionId, label, startsAt: '2026-07-01T12:00:00.000Z' };
+    const body = { slotDefinitionId, label, start: { at: '2026-07-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } };
     expect((await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body })).response?.status).toBe(201);
     expectFunctionalError(await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body }), { status: 409, code: 'TEST_SLOT_LABEL_TAKEN' });
   });
@@ -82,13 +92,13 @@ describe('createTestSlot', () => {
       },
       select: { id: true },
     });
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: definition.id, label: uniqueTestSlotLabel(), startsAt: '2026-06-01T12:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: definition.id, label: uniqueTestSlotLabel(), start: { at: '2026-06-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } } });
     expectFunctionalError(slot, { status: 422, code: 'SLOT_COMPETITION_NOT_IN_SEASON' });
     expect(enUS.error.SLOT_COMPETITION_NOT_IN_SEASON).toBeTruthy();
   });
 
   it('refuses a definition that is not the league\'s with 404 SLOT_DEFINITION_NOT_FOUND', async () => {
-    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: ANY_UUID, label: uniqueTestSlotLabel(), startsAt: '2026-06-01T12:00:00.000Z' } });
+    const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: ANY_UUID, label: uniqueTestSlotLabel(), start: { at: '2026-06-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } } });
     expectFunctionalError(slot, { status: 404, code: 'SLOT_DEFINITION_NOT_FOUND' });
   });
 });

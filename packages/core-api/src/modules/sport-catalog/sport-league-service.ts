@@ -61,6 +61,7 @@ import {
   changeTakesClutchCardAway,
   CLUTCH_CARD_STATS_SYNC,
   type LockProfileChangeConsequence,
+  type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -301,7 +302,7 @@ export class SportLeagueService {
    */
   async createTestSlot(
     sportLeagueId: string,
-    input: { slotDefinitionId: string; label: string; startsAt: Date; endsAt: Date | null },
+    input: { slotDefinitionId: string; label: string; start: StartWithPrecision; end: StartWithPrecision | null },
   ): Promise<SportLeagueSeasonSlot> {
     if (!this.deps.allowsTestData) {
       this.deps.logger?.warn({ action: 'sportLeagues.testSlotRefused', sportLeagueId }, 'Refused to make a test slot where test data is not allowed');
@@ -313,7 +314,7 @@ export class SportLeagueService {
       throw new SportCatalogError(`${sportLeague.name} has no current Season.`, 'SPORT_LEAGUE_HAS_NO_SEASON', 422);
     }
     // A slot of one game ends when it starts, as the model allows a synced one to (#3290).
-    if (input.endsAt !== null && input.endsAt.getTime() < input.startsAt.getTime()) {
+    if (input.end !== null && input.end.at.getTime() < input.start.at.getTime()) {
       throw new SportCatalogError('A test slot must not end before it starts.', 'TEST_SLOT_ENDS_BEFORE_START', 422);
     }
     const created = await this.deps.seasons.createTestSlot({ ...input, sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId });
