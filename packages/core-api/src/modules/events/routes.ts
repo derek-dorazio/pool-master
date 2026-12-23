@@ -1110,7 +1110,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'On a test event it is the admin\'s own path, and `note` is null. On a synced event it is a correction over the feed, which needs a `note` saying why, with an override on the Game opened in the same unit of work: '
         + 'the scores sync leaves the game cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also cancels it (closing the override) or the admin removes the override, which puts the game back on the schedule. '
         + 'Remove is no longer offered once the game\'s slot settled. Entering the status the game holds writes nothing on a test event. '
-        + '404 EVENT_NOT_FOUND. 422 SPORT_EVENT_NOT_BRACKET. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket. 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event. '
+        + '404 EVENT_NOT_FOUND. 422 SPORT_EVENT_NOT_BRACKET. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 409 SPORT_EVENT_TAKES_NO_SCORES past the event\'s correction window. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event. '
         + '422 GAME_STATUS_INVALID for any other status, or a Game of a series. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for the status the game already holds on a synced event. '
         + 'Returns the bracket, and in `entry` the standing picks and contests the cancellation reached, counted before it was written (null when nothing was written). Root admin only.',

@@ -41,6 +41,7 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
   const game = { sportEventId, gameId: place.gameId ?? 'game-1' };
   switch (fact) {
     case AdminOverrideFact.GAME_KICKOFF:
+    case AdminOverrideFact.GAME_STATUS:
       return { fact, where: { subject: AdminOverrideSubject.GAME, ...game } };
     case AdminOverrideFact.GAME_PERIOD_SCORES:
     case AdminOverrideFact.GAME_SIDE_SCORE:

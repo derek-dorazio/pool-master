@@ -441,15 +441,17 @@ export class MatchResultService {
    * removal writes, or the feed's it held out. Writing the status the match holds changes nothing.
    * Only a single game's status is written here: its Game 1 is the match, and a series' Games take
    * their status from the score sync. A root admin's entry, asking `eventTakesScores`, as the feed's result does. 404
-   * EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET; 409 SPORT_EVENT_NOT_RELEASED for a draft that
-   * plays a bracket; 409 SPORT_EVENT_TAKES_NO_SCORES past the event's correction window; 404
+   * EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET; 409 SPORT_EVENT_NOT_RELEASED for a draft, whose
+   * games are edited freely; 409 SPORT_EVENT_TAKES_NO_SCORES past the event's correction window; 404
    * BRACKET_MATCH_NOT_FOUND for no such Game; 422 GAME_STATUS_INVALID for a Game of a series, or
    * IN_PROGRESS or COMPLETED, which follow from scores; 409 MATCH_ALREADY_PLAYED for a game with a
    * result; 422 MATCH_IN_BRACKET for a game of a bracket (it sends its winner on, takes a team from
    * an earlier game, or sits among games of several rounds), since a bracket cannot lose a game.
    */
   async enterGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
-    this.requireTakesScores(await this.requireBracketEvent(sportEventId));
+    // A draft's games are edited freely, so only a released event's game is called off.
+    const event = await this.requireReleasedBracketEvent(sportEventId);
+    this.requireTakesScores(event);
     return this.writeGameStatusOf(sportEventId, gameId, status);
   }
 

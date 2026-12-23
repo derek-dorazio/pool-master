@@ -174,11 +174,11 @@ export async function decideMatches(prisma: PrismaClient, ids: readonly string[]
   }
 }
 
-/** Calls off each match of `ids` through the result writer, as the feed's cancellation does. */
+/** Calls off each single-game match of `ids` through the Game status writer, as a root admin's cancellation does. */
 export async function cancelMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
-    const { sportEventId, place } = await matchPlaceOf(prisma, id);
-    await testMatchResults(prisma).cancelMatch(sportEventId, place);
+    const gameOne = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { sportEventRoundMatchId_gameNumber: { sportEventRoundMatchId: id, gameNumber: 1 } }, select: { id: true, match: { select: { sportEventId: true } } } });
+    await testMatchResults(prisma).writeGameStatus(gameOne.match.sportEventId, gameOne.id, MatchStatus.CANCELLED);
   }
 }
 
