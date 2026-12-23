@@ -209,6 +209,18 @@ describe('AdminOverrideConfirm', () => {
   });
 
   it.each([
+    [{ fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 3 }, { fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 2 }, 'Your value stays over the feed\'s Place 2 · Finished.'],
+    [{ fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 3 }, { fact: 'RACE_RESULT' as const, status: 'DID_NOT_FINISH' as const, position: null }, 'Your value stays over the feed\'s Did not finish.'],
+  ])('words a runner\'s race result kept over the feed\'s %o as its place where it has one and how its race ended', async (value, keptAgainst, sentence) => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'RACE_RESULT', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value, heldFeedValue: keptAgainst, actions: [{ action: 'KEEP_OVERRIDE' as const, keptAgainst }] }),
+    });
+    openConfirm('KEEP_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
+  });
+
+  it.each([
     [true, true],
     [false, false],
   ])('says a removed status correction the feed holds nothing against writes the starting status now, naming it (sync queued: %s)', async (syncQueued, asksFeed) => {

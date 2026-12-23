@@ -46,6 +46,7 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
     case AdminOverrideFact.GAME_PERIOD_SCORES:
     case AdminOverrideFact.GAME_SIDE_SCORE:
     case AdminOverrideFact.STROKE_PLAY_ROUND:
+    case AdminOverrideFact.RACE_RESULT:
       return { fact, where: { subject: AdminOverrideSubject.GAME_SIDE, ...game, sideNumber: place.sideNumber ?? 1 } };
     case AdminOverrideFact.FIELD_ROW_RANKING:
     case AdminOverrideFact.FIELD_ROW_SEED:

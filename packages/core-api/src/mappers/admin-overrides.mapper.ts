@@ -24,6 +24,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
     }
     case AdminOverrideFact.STROKE_PLAY_ROUND:
       return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.RACE_RESULT:
+      return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_RANKING:
       return { fact, ranking: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_SEED:

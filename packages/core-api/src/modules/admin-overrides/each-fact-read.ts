@@ -28,6 +28,7 @@ export async function eachFactRead<Override extends AdminOverrideWhere, Answer>(
     [AdminOverrideFact.GAME_PERIOD_SCORES]: [],
     [AdminOverrideFact.GAME_SIDE_SCORE]: [],
     [AdminOverrideFact.STROKE_PLAY_ROUND]: [],
+    [AdminOverrideFact.RACE_RESULT]: [],
     [AdminOverrideFact.FIELD_ROW_RANKING]: [],
     [AdminOverrideFact.FIELD_ROW_SEED]: [],
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [],

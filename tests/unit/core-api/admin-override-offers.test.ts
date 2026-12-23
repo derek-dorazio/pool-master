@@ -23,7 +23,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { AdminOverrideOffers, type FindingOfferInput } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
 import { storedFactReads, type AdminOverrideFactReads } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 
 // Which actions an override offers now (#3349): the one rule the override's own read and the
@@ -154,6 +154,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.GAME_PERIOD_SCORES]: reading('period', state.periods ?? null, true),
       [AdminOverrideFact.GAME_SIDE_SCORE]: reading('final', state.final ?? null, true),
       [AdminOverrideFact.STROKE_PLAY_ROUND]: reading<StrokePlayRound, typeof AdminOverrideFact.STROKE_PLAY_ROUND>('round', null, false),
+      [AdminOverrideFact.RACE_RESULT]: reading<RaceResult, typeof AdminOverrideFact.RACE_RESULT>('race result', null, false),
       // A field row's facts settle nothing: contests settle on results.
       [AdminOverrideFact.FIELD_ROW_RANKING]: reading('ranking', 3, false),
       [AdminOverrideFact.FIELD_ROW_SEED]: reading('seed', 2, false),

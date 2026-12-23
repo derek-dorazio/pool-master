@@ -53,6 +53,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     status: z.enum(GameSideStatus).nullable().describe('How the round ended; null while it is being played.'),
   }).describe('One competitor\'s round of stroke play.'),
   z.object({
+    fact: z.literal(AdminOverrideFact.RACE_RESULT),
+    status: z.enum(GameSideStatus).describe('How the runner\'s race ended.'),
+    position: z.number().int().min(1).nullable().describe('The runner\'s finishing place (1 the winner; a dead heat shares one); null for a runner that did not finish, or a finisher not yet placed.'),
+  }).describe('One runner\'s result in a race.'),
+  z.object({
     fact: z.literal(AdminOverrideFact.FIELD_ROW_RANKING),
     ranking: z.number().int().describe('The field row\'s ranking in its event (1 is best).'),
   }).describe('A field row\'s ranking.'),
