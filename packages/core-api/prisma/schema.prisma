@@ -7821,7 +7821,6 @@ model ProviderSyncFinding {
   @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId, adminOverrideId, sportLeagueCompetitionId, sportLeagueSeasonId, sportEventRoundMatchId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
-  @@index([sportEventId])
   @@index([providerId])
   @@index([syncRunId])
   @@index([participantId])
@@ -7830,6 +7829,7 @@ model ProviderSyncFinding {
   @@index([adminOverrideId])
   @@index([sportLeagueId, sportLeagueCompetitionId], map: "provider_sync_findings_competition_idx")
   @@index([sportLeagueId, sportLeagueSeasonId], map: "provider_sync_findings_season_idx")
+  /// An event's findings, and a series match's (the cascade's lookup).
   @@index([sportEventId, sportEventRoundMatchId], map: "provider_sync_findings_series_match_idx")
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.

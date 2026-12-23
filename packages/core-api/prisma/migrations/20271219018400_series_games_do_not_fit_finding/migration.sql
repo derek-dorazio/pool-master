@@ -13,6 +13,8 @@ ALTER TABLE "provider_sync_findings" ADD CONSTRAINT "provider_sync_findings_seri
 
 -- CreateIndex
 CREATE INDEX "provider_sync_findings_series_match_idx" ON "provider_sync_findings"("sport_event_id", "sport_event_round_match_id");
+-- It starts with the event, so it serves an event's findings too: the event's own index goes.
+DROP INDEX "provider_sync_findings_sport_event_id_idx";
 
 -- AddForeignKey: through the event, so the match is the finding's event's own. A finding is no
 -- one's entry and means nothing without its match, so it goes with it.
