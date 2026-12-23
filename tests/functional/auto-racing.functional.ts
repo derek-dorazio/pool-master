@@ -73,7 +73,7 @@ async function loadedRace(a: Client, input: { setFolder: string; eventExternalId
 }
 
 describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
-  it('scores and settles two tiered entries by NASCAR Cup Series points on the loaded official order, from the series\' default template', async () => {
+  it('scores and settles two tiered entries by NASCAR Cup Series points on the loaded official order, from the series\' tiered template', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Control' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -177,7 +177,7 @@ const F1_FINISH: Record<string, number | null> = {
 };
 
 describe('SDK Functional: Auto racing Formula 1 points', () => {
-  it('scores and settles two budget entries by F1 points on the loaded classification from the Formula 1 default template, on a race set to four tiers', async () => {
+  it('scores and settles two budget entries by F1 points on the loaded classification from the Formula 1 budget template, on a race set to four tiers', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Race Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
