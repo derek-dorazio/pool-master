@@ -1,12 +1,9 @@
-import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   acceptInvitation,
-  addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
   enterGameStatus,
-  createParticipant,
   enterContest,
   generateInviteLink,
   getContest,
@@ -15,14 +12,14 @@ import {
   getPickEmLeaderboard,
   getSurvivorLeaderboard,
   listEventParticipants,
-  loadEventBracket,
   openContest,
-  recordEventMatchResult,
   getEvent,
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
+  updateEvent,
 } from '@poolmaster/contract/sdk';
+import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
 import {
   ContestEntryStatus,
   ContestStatus,
@@ -36,7 +33,7 @@ import {
   SurvivorLeaderboardResponseSchema,
   type SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -53,12 +50,11 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { bracketMatch, dtoSideTeam, resultBody } from '../support/match-requests';
-import { setFieldRows } from './field-rows';
+import { dtoSideTeam } from '../support/match-requests';
+import { unmappedSlotFor } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames, type TestDataLeague, type TestHeadToHeadSeason } from '../support/test-data-league';
 import { tierSetSlotPath } from './tier-set-slot';
 import { weekPlaceOf } from './survivor-week-place';
-import { MatchSide } from '../support/match-sides';
 
 // A two-week survivor season end to end over HTTP (#719). An admin releases two weeks, each four
 // unlinked basketball games between the same eight teams. A commissioner runs a survivor contest
@@ -71,17 +67,13 @@ import { MatchSide } from '../support/match-sides';
 // leaves her week in draft past kickoff, which puts her out. Purdue wins and the contest
 // completes with weeks survived as the total: Alice 2, Cara 1, Bob 0.
 //
-// Every date is fixed in 2099, so the server's real clock never reaches either week: the admin
-// starts and completes each by status, and a game's recorded result is what kicks it off.
+// The weeks are loaded a few days ahead, so the server's real clock never reaches either: the admin
+// holds each one's automatic lifecycle and starts and completes it by status.
 
 const RUN = `survivor-season-${Date.now()}`;
 const TEAMS = ['Duke', 'Vermont', 'Houston', 'Texas', 'Purdue', 'Akron', 'Baylor', 'Colgate'];
 
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-};
+const created = { sportEventIds: new Set<string>() };
 
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
@@ -89,20 +81,8 @@ async function cleanup(): Promise<void> {
   if (eventIds.length) {
     await db.contestEntryRoundMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
     await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
-  if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
-  }
-  if (created.sportLeagueIds.size) {
-    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
-  }
+  await deleteTestDataLeagues(db);
 }
 
 afterAll(async () => {
@@ -114,44 +94,34 @@ afterAll(async () => {
 type Client = Awaited<ReturnType<typeof buildRegisteredUser>>['client'];
 type Side = 'home' | 'away';
 
-/** A released week on `sportLeagueId`: four unlinked games, Duke-Vermont, Houston-Texas, Purdue-Akron, Baylor-Colgate. */
-async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly string[], name: string, startDate: string, run = RUN) {
-  const event = await createTestEvent({
-    client: a,
-    body: { sportLeagueId: sportLeagueId, championshipYear: 2099, name: `${name} ${run}`, startDate, rounds: 1, autoLifecycleEnabled: false },
-  });
-  const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
+/**
+ * A basketball conference of the run's own with its weeks loaded as their feed states them, a week
+ * apart from the first: each four unlinked games an hour apart, game 1 first, Duke-Vermont,
+ * Houston-Texas, Purdue-Akron, Baylor-Colgate.
+ */
+async function loadedWeeks(a: Client, names: readonly string[], run = RUN) {
+  const db = getFunctionalPrisma();
+  const conference = await testDataLeague(db, { sport: Sport.BASKETBALL, name: `Survivor Conference ${run}` });
+  const { key: slotKey } = await unmappedSlotFor(db, { sportLeagueId: conference.sportLeagueId, seasonIds: [conference.seasonId] });
+  const calendar = testDataCalendar();
+  const weeks = names.map((name, index) => weekOfGames({
+    externalId: name, name: `${name} ${run}`, slotKey, teams: TEAMS, kickoffs: [0, 1, 2, 3].map((game) => calendar.at(index * 7, 17 + game)),
+  }));
+  const season = headToHeadSeason(conference, calendar, { teams: TEAMS.map((team) => ({ externalId: team, name: `${team} ${run}` })), events: weeks });
+  await season.load(a);
+  return { conference, season, weeks };
+}
+
+/** A loaded week released, its automatic lifecycle held, with what the test picks and plays its games by. */
+async function releasedWeek(a: Client, conference: TestDataLeague, season: TestHeadToHeadSeason, week: HeadToHeadEvent | undefined) {
+  if (week === undefined) throw new Error('The week was not loaded');
+  const eventId = await loadedEventId(a, conference, week.externalId);
   created.sportEventIds.add(eventId);
-  expect((await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [...teamIds] } })).data.added).toBe(TEAMS.length);
-  // Release asks every event for its roster setup too: seeds, tiers and prices.
-  expect((await setFieldRows({
-    client: a,
-    path: { eventId },
-    body: { rows: TEAMS.map((team, index) => ({ playerName: `${team} ${run}`, seedNumber: index + 1 })) },
-  })).response?.status).toBe(200);
+  // The admin holds the week's automatic lifecycle, and starts and completes it by status.
+  expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+  // Release asks every event for its roster setup too: tiers and prices.
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
-  const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-  const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${run}`), team).id;
-
-  const loaded = await loadEventBracket({
-    throwOnError: false,
-    client: a,
-    path: { eventId },
-    body: {
-      matches: [0, 1, 2, 3].map((index) => bracketMatch({
-        matchNumber: index + 1,
-        roundNumber: 1,
-        homeSportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2])),
-        awaySportEventParticipantId: rowOf(expectDefined(TEAMS[index * 2 + 1])),
-        isNeutralSite: false,
-        // The week's games tip off an hour apart, game 1 first.
-        scheduledDate: new Date(new Date(startDate).getTime() + index * 60 * 60_000).toISOString(),
-        advancesTo: null,
-      })),
-    },
-  });
-  expect([loaded.error, loaded.response?.status]).toEqual([undefined, 200]);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
@@ -162,23 +132,20 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
     sportEventRoundMatchId: game(matchNumber).id,
     sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
   });
-  /** The admin enters game `matchNumber`'s result: `side` wins it. */
-  const result = async (matchNumber: number, side: Side) => {
-    const recorded = await recordEventMatchResult({
-      throwOnError: false,
-      client: a,
-      path: { eventId, roundNumber: 1, matchNumber },
-      body: resultBody(side === 'home' ? { winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 60 } : { winnerSide: MatchSide.AWAY, homeScore: 60, awayScore: 70 }),
-    });
-    expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
+  /** The feed states games final, once each has kicked off: for each `[matchNumber, side]`, `side` wins it. One load states them all. */
+  const results = async (...won: ReadonlyArray<readonly [number, Side]>) => {
+    await season.play(a, won.map(([matchNumber, side]) => (
+      { eventExternalId: week.externalId, gameExternalId: weekGameKey(week.externalId, matchNumber), final: side === 'home' ? { homeScore: 70, awayScore: 60 } : { homeScore: 60, awayScore: 70 } }
+    )));
   };
+  const result = (matchNumber: number, side: Side) => results([matchNumber, side]);
   /** The admin calls off game `matchNumber`, as for a postponed game. */
   const cancel = async (matchNumber: number) => {
     const gameOne = expectDefined(game(matchNumber).games.find((each) => each.gameNumber === 1), `game ${matchNumber}'s Game 1`);
-    const cancelled = await enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId: gameOne.id }, body: { status: 'CANCELLED', note: null } });
+    const cancelled = await enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId: gameOne.id }, body: { status: 'CANCELLED', note: 'Called off mid-week' } });
     expect([cancelled.error, cancelled.response?.status]).toEqual([undefined, 200]);
   };
-  return { eventId, gameId: (matchNumber: number) => game(matchNumber).id, pick, result, cancel };
+  return { eventId, gameId: (matchNumber: number) => game(matchNumber).id, pick, result, results, cancel };
 }
 
 describe('SDK Functional: a survivor season (#719)', () => {
@@ -195,18 +162,10 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const a = admin.client;
 
     // --- Two released weeks of the same four games -----------------------------------------------
-    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Survivor Conference ${RUN}` });
-    const sportLeagueId = conference.id;
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const week1 = await releasedWeek(a, sportLeagueId, teamIds, 'Survivor Week 1', '2099-09-10T17:00:00.000Z');
-    const week2 = await releasedWeek(a, sportLeagueId, teamIds, 'Survivor Week 2', '2099-09-17T17:00:00.000Z');
+    const { conference, season, weeks: [first, second] } = await loadedWeeks(a, ['Survivor Week 1', 'Survivor Week 2']);
+    const week1 = await releasedWeek(a, conference, season, first);
+    const week2 = await releasedWeek(a, conference, season, second);
+    const duke = expectDefined(expectDefined((await listEventParticipants({ client: a, path: { eventId: week1.eventId } })).data).participants.find((row) => row.participant.name === `Duke ${RUN}`), 'Duke');
 
     // --- A survivor contest over both weeks, entered by three teams ------------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Survivor Commissioner', leagueName: `Survivor Pool ${RUN}` });
@@ -286,10 +245,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     await adaptersOver(db).backgroundJobs.enqueueReturning({ ...activateEventContestsJob(systemJobRequests(db), week1.eventId), runAt: new Date(Date.now() + 3_000) });
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
-    await week1.result(1, 'home');
-    await week1.result(2, 'home');
-    await week1.result(3, 'home');
-    await week1.result(4, 'home');
+    await week1.results([1, 'home'], [2, 'home'], [3, 'home'], [4, 'home']);
     expect(await board()).toEqual({
       [entries.alice]: ['T1', true, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
       [entries.cara]: ['T1', true, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
@@ -312,7 +268,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     // --- Week 2: Duke is used up for Alice, and Bob is out -----------------------------------------
     const aliceWeek2 = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data);
-    expect(aliceWeek2.survivor?.usedTeams).toEqual([{ participantId: teamIds[0], contestSeasonSlotId: aliceWeek1.contestSeasonSlotId }]);
+    expect(aliceWeek2.survivor?.usedTeams).toEqual([{ participantId: duke.participantId, contestSeasonSlotId: aliceWeek1.contestSeasonSlotId }]);
     expect(aliceWeek2.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === aliceWeek1.contestSeasonSlotId)?.name).toBeDefined();
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: alice.client, path: path(week2, entries.alice), body: { picks: [week2.pick(1, 'home')] } }),
@@ -330,10 +286,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     // --- Week 2 plays: Purdue wins; Cara's week left in draft at kickoff puts her out ----------------
     expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    await week2.result(1, 'home');
-    await week2.result(2, 'home');
-    await week2.result(3, 'home');
-    await week2.result(4, 'home');
+    await week2.results([1, 'home'], [2, 'home'], [3, 'home'], [4, 'home']);
     expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(await board()).toEqual({
@@ -360,17 +313,8 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const admin = await buildRegisteredUser({ displayName: 'Survivor Cancel Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Survivor Conference ${run}` });
-    const sportLeagueId = conference.id;
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${run}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const week = await releasedWeek(a, sportLeagueId, teamIds, 'Survivor Cancel Week', '2099-10-01T17:00:00.000Z', run);
+    const { conference, season, weeks: [only] } = await loadedWeeks(a, ['Survivor Cancel Week'], run);
+    const week = await releasedWeek(a, conference, season, only);
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Survivor Cancel Commissioner', leagueName: `Survivor Cancel Pool ${run}` });
     const contest = await createContest({
@@ -427,17 +371,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const admin = await buildRegisteredUser({ displayName: 'Survivor Lives Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
-    const conference = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.BASKETBALL, name: `Survivor Conference ${run}` });
-    created.sportLeagueIds.add(conference.id);
-    const teamIds: string[] = [];
-    for (const team of TEAMS) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId: conference.id, participantType: 'TEAM', name: `${team} ${run}` } });
-      const id = expectDefined(participant.data).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const week1 = await releasedWeek(a, conference.id, teamIds, 'Survivor Lives Week 1', '2099-10-08T17:00:00.000Z', run);
-    const week2 = await releasedWeek(a, conference.id, teamIds, 'Survivor Lives Week 2', '2099-10-15T17:00:00.000Z', run);
+    const { conference, season, weeks: [first, second] } = await loadedWeeks(a, ['Survivor Lives Week 1', 'Survivor Lives Week 2'], run);
+    const week1 = await releasedWeek(a, conference, season, first);
+    const week2 = await releasedWeek(a, conference, season, second);
 
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Survivor Lives Commissioner', leagueName: `Survivor Lives Pool ${run}` });
     const join = async (displayName: string) => {
@@ -481,7 +417,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const playWeek = async (week: Awaited<ReturnType<typeof releasedWeek>>) => {
       expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
       // Every home team wins.
-      for (const matchNumber of [1, 2, 3, 4]) await week.result(matchNumber, 'home');
+      await week.results([1, 'home'], [2, 'home'], [3, 'home'], [4, 'home']);
       expect((await setEventSlotsStatus(a, week.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     };
 

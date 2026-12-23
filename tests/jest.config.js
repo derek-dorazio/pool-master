@@ -25,7 +25,7 @@ module.exports = {
     '^@poolmaster/contract/display-strings$': '<rootDir>/packages/contract/display-strings/index.ts',
     '^@poolmaster/contract$': '<rootDir>/packages/contract/index.ts',
     '^@poolmaster/shared/(.*)$': '<rootDir>/packages/shared/$1',
-    '^@poolmaster/test-data-documents/(shift|writer|read-set|send-sets)$': '<rootDir>/packages/test-data-documents/src/$1',
+    '^@poolmaster/test-data-documents/(shift|writer|read-set|send-sets|part-of-set)$': '<rootDir>/packages/test-data-documents/src/$1',
     '^@poolmaster/mock-contest-feed-provider/generated/hey-api/types$':
       '<rootDir>/packages/mock-contest-feed-provider/generated/hey-api/types.gen.ts',
   },

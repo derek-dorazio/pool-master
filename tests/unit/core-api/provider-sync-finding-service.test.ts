@@ -65,7 +65,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     severity: ProviderSyncFindingSeverity.WARNING,
     status: ProviderSyncFindingStatus.OPEN,
     sportLeague: LEAGUE,
-    sportEvent: null, sportLeagueSeason: null,
+    sportEvent: null, sportLeagueSeason: null, seriesMatch: null,
     provider: { id: PROVIDER.id, name: PROVIDER.name, namesOurKeys: false },
     providerValue: 'golfer-9',
     providerSeasonPlace: null,
@@ -144,6 +144,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfEventAtProvider: resolve('resolveOpenOfEventAtProvider'),
     resolveOpenOfEventAtProviderExceptValues: resolve('resolveOpenOfEventAtProviderExceptValues'),
     resolveOpenOfEventValues: resolve('resolveOpenOfEventValues'),
+    resolveOpenOfEventMatches: resolve('resolveOpenOfEventMatches'),
     resolveOpenOfSyncRun: resolve('resolveOpenOfSyncRun'),
     resolveOpenOfProviders: resolve('resolveOpenOfProviders'),
     resolveOpenOfLeaguesAtSyncKind: resolve('resolveOpenOfLeaguesAtSyncKind'),
@@ -328,10 +329,10 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, the finished slot the feed lists an event for, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, the finished slot the feed lists an event for, and the event\'s rounds neither scored nor called off among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season, and the series whose Games do not fit it its match', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
-    const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId'] as const;
+    const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId', 'sportEventRoundMatchId'] as const;
     const subsets = Array.from({ length: 2 ** columns.length - 1 }, (_, index) => index + 1).map((mask) => columns.filter((_, index) => (mask & (1 << index)) !== 0));
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
     const fitting = needing.map((kind) => [kind, subsets
@@ -366,6 +367,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
       ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
       ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+      ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
@@ -394,6 +396,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE]: 'sportLeagueSeasonId',
       [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: 'sportLeagueCompetitionId',
+      [ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT]: 'sportEventRoundMatchId',
     });
   });
 
@@ -604,6 +607,16 @@ describe('ProviderSyncFindingService resolving what a sync found fixed (#2476)',
     await findings.resolveOfEventValuesOfProvider(PROVIDER_ROW, { ...input, providerValues: [] });
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventValues: { ...input, provider: PROVIDER_ROW } }]);
+  });
+
+  it('resolves an event\'s OPEN findings about the series matches a score sync found its Games fit, and touches none for no match (#3656)', async () => {
+    const { findings, table } = service();
+    const input = { kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', sportEventRoundMatchIds: ['match-1'] };
+
+    await findings.resolveOfEventMatchesOfProvider(PROVIDER_ROW, input);
+    await findings.resolveOfEventMatchesOfProvider(PROVIDER_ROW, { ...input, sportEventRoundMatchIds: [] });
+
+    expect(table.resolved).toEqual([{ resolveOpenOfEventMatches: { ...input, provider: PROVIDER_ROW } }]);
   });
 });
 

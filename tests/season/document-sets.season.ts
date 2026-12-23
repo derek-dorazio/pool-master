@@ -4,21 +4,27 @@
  * `@poolmaster/test-data-documents`, with no document written here and no vendor. Each set's
  * league takes its syncs from the test data provider's league the set names, its events and fields
  * come in as the set's documents, moved by whole weeks to start ahead, and a run with nothing due
- * sends nothing. The first tournament is released and its scores, once due, are loaded and scored
- * through the same sync as a vendor's. Contests and settlement on loaded documents are the
- * `loaded-documents.season.ts` row's. See `season.season.ts` for what the suite proves and
+ * sends nothing. The first tournament is released, each cast league enters a contest on it, and
+ * the set is played ahead through its own documents (`playedThrough`): they restate the
+ * tournament's start as just past, so each contest goes live by its own lock, and its scores, once
+ * due, are loaded and scored through the same sync as a vendor's and settle the contests (#3664). See `season.season.ts` for what the suite proves and
  * `README.md` for how a run is built.
  */
 import { join } from 'node:path';
-import { createProviderLeague, createTestDataProvider, listEventParticipants, listEvents, listProviders, releaseEvent, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { createProviderLeague, createTestDataProvider, getContest, getContestLeaderboard, listEventParticipants, listEvents, listProviders, releaseEvent, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
-import { must } from './harness';
-import { addSeasonSyncedFrom, championshipYearOfItsOwn, openFindings, SCHEDULE_AHEAD_MS, type SyncedLeague } from './journey';
+import { playedThrough } from '@poolmaster/test-data-documents/play';
+import { loadedOffsetOf } from '@poolmaster/test-data-documents/sender';
+import { must, sleep } from './harness';
+import { addSeasonSyncedFrom, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, type CastLeague, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 
 const SETS = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'golf-2026');
 const DAY_MS = 24 * 60 * 60 * 1000;
+const TIERED = 'golf-tiered-pick-6-all-count';
+/** How long a contest is given to move once the documents say its tournament has started. */
+const LOCK_WAIT_MS = 60_000;
 /** A set spans about nine weeks; its Season covers that, the up to a week the move adds and some room. */
 const SEASON_DAYS_AHEAD = 100;
 
@@ -27,6 +33,22 @@ let run: SeasonRun | undefined;
 afterAll(async () => {
   await run?.stop();
 });
+
+/** Each contest's status, as its commissioner reads it. */
+async function contestStatuses(plays: ReadonlyArray<{ castLeague: CastLeague; contestId: string }>): Promise<string[]> {
+  return Promise.all(plays.map(async ({ castLeague, contestId }) => (await must(getContest({ client: castLeague.commissioner.client, path: { contestId } }), `Read ${castLeague.name}'s contest`)).contest.status));
+}
+
+/** The contests' statuses once none is still `from`, or as they stand when the wait runs out. */
+async function contestStatusesOnceMoved(plays: ReadonlyArray<{ castLeague: CastLeague; contestId: string }>, from: string): Promise<string[]> {
+  const by = Date.now() + LOCK_WAIT_MS;
+  let statuses = await contestStatuses(plays);
+  while (statuses.includes(from) && Date.now() < by) {
+    await sleep(2_000);
+    statuses = await contestStatuses(plays);
+  }
+  return statuses;
+}
 
 /** Each document's kind and what the sender did with it. */
 const outcomes = (rows: readonly SendRow[]) => rows.map((row) => [row.kind, row.outcome] as const);
@@ -73,11 +95,12 @@ async function leagueFor(set: DocumentSet, year: number): Promise<SyncedLeague> 
   return league;
 }
 
-test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through the sender with their dates moved by whole weeks, a run with nothing due sends nothing, and the first tournament\'s scores, once due, are scored', async () => {
+test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through the sender with their dates moved by whole weeks, a run with nothing due sends nothing, and contests on the first tournament go live by their own lock once its documents say it has started and settle from its scores', async () => {
   const started = await SeasonRun.start([], () => ({}));
   run = started;
   const year = await championshipYearOfItsOwn(started.admin);
   const sets = ['pga', 'lpga'].map((folder) => readDocumentSet(join(SETS, folder)));
+  const cast = await seasonCast(started, 'Season Suite Test Data Sets');
   const startedAt = Date.now();
   const sendAt = (set: DocumentSet, at: number) => sendDocumentSet(set, { client: started.admin, now: () => new Date(at), firstStartAfterMs: SCHEDULE_AHEAD_MS });
 
@@ -111,9 +134,31 @@ test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through
     const opening = loadedOf(committed[0].externalId);
     if (opening === undefined) throw new Error(`${league.name}'s first tournament is gone`);
     await must(releaseEvent({ client: run.admin, path: { eventId: opening.id } }), `Release ${committed[0].externalId}`);
+
+    // Each cast league enters a contest on the first tournament while it is still ahead (#3664).
+    const plays: Array<{ castLeague: CastLeague; contestId: string }> = [];
+    for (const castLeague of cast) {
+      const { commissioner: { client: commissioner }, leagueId, leans } = castLeague;
+      const contest = await contestFromSetup(commissioner, leagueId, league.id, TIERED, [opening.id], `${castLeague.name} ${set.manifest.providerLeague.code} ${TIERED}`);
+      const entrySlotId = await entrySlotOf(commissioner, contest.id);
+      for (const [member, lean] of leans) await pickRoster(member, contest.id, await enter(member, contest.id), entrySlotId, lean);
+      plays.push({ castLeague, contestId: contest.id });
+    }
+    expect(await contestStatuses(plays)).toEqual(plays.map(() => 'OPEN'));
+
+    // The set is played ahead of real time the one way a loaded set is: its documents restate the
+    // tournament's start as a moment ago, as a feed reports a start that has happened, and the
+    // sender sends them through the load route. Nothing moves a clock or writes a start or a lock
+    // by hand, so each contest goes live by its own lock.
+    const offset = await loadedOffsetOf(started.admin, set);
+    const through = new Date(Math.min(...committed[0].providerSlots.map((slot) => Date.parse(slot.startsAt)))).toISOString();
+    const playing = playedThrough(set, { through, offset, startedAt: new Date(Date.now() - 60_000) });
+    await sendDocumentSet(playing, { client: started.admin, now: () => new Date(), firstStartAfterMs: SCHEDULE_AHEAD_MS });
+    expect(await contestStatusesOnceMoved(plays, 'OPEN')).toEqual(plays.map(() => 'ACTIVE'));
+
     const openingRows = set.documents.flatMap(({ document, dueAt }, index) => (document.kind === 'SCORES' && document.eventReadId === committed[0].externalId ? [{ index, dueAt }] : []));
     const lastDue = Math.max(...openingRows.map(({ dueAt }) => Date.parse(dueAt ?? '') + moves[0]));
-    const played = await sendAt(set, lastDue + DAY_MS / 24);
+    const played = await sendAt(playing, lastDue + DAY_MS / 24);
     expect(openingRows.map(({ index }) => played[index].outcome)).toEqual(openingRows.map((_row, position) => (position === openingRows.length - 1 ? SendOutcome.LOADED : SendOutcome.SUPERSEDED)));
     const { participants } = await must(listEventParticipants({ client: run.admin, path: { eventId: opening.id } }), `Read ${committed[0].externalId}'s field`);
     // Every golfer of the field stands at the place the set's last scores state for them (a
@@ -122,6 +167,16 @@ test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through
     const placesOf = (pairs: ReadonlyArray<readonly [number | null, string | null]>) => [...pairs].sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity) || 0).map((pair) => pair.join(' '));
     expect(placesOf(participants.map((row) => [row.standing?.position ?? null, row.standing?.displayPosition ?? null] as const)))
       .toEqual(placesOf([...statedPlacesOf(set, openingRows[openingRows.length - 1].index).values()].map((place) => [place.position, place.displayPosition] as const)));
+
+    // Each contest settles from the set's final scores: its winners are the entries its board places first.
+    for (const { castLeague, contestId } of plays) {
+      const winners = await settledWinners(castLeague, year, [contestId], LOCK_WAIT_MS);
+      const { entries } = await must(getContestLeaderboard({ client: castLeague.commissioner.client, path: { contestId } }), `Read ${castLeague.name}'s board`);
+      const leaders = entries.filter((entry) => entry.position === 1).map((entry) => castLeague.members.find((member) => member.squadId === entry.squadId)?.key ?? entry.squadId);
+      expect(leaders.length).toBeGreaterThan(0);
+      expect(winners(contestId)).toEqual([...new Set(leaders)].sort());
+    }
+    expect(await contestStatuses(plays)).toEqual(plays.map(() => 'COMPLETED'));
     expect(await openFindings(run.admin)).toEqual([]);
   }
 

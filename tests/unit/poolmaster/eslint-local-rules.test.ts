@@ -6,11 +6,11 @@ import { join } from 'node:path';
  * are spawned rather than imported: the rules are ESM and this suite transpiles to
  * CommonJS. Same reason frontend-rule-scanners.test.ts spawns its scripts.
  *
- * Covers #134 — the local plugin that replaces check-no-inline-query-keys and
+ * Covers #134 — the local plugin's rules, starting with the one that replaces
  * check-no-mocked-api.
  */
 describe('#134: local ESLint plugin rules', () => {
-  it('#134: passes its RuleTester suite for no-inline-query-keys and no-mocked-api', () => {
+  it('#134: passes its RuleTester suite for every local rule, no-mocked-api among them', () => {
     const repoRoot = join(__dirname, '../../..');
     const result = spawnSync(
       process.execPath,

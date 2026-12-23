@@ -26,7 +26,6 @@ import noWidenedEnumFields from './no-widened-enum-fields.mjs';
 import noParallelApiTypes from './no-parallel-api-types.mjs';
 import noHandWrittenQueryStates from './no-hand-written-query-states.mjs';
 import noInlineDisplayFormat from './no-inline-display-format.mjs';
-import noInlineQueryKeys from './no-inline-query-keys.mjs';
 import noInlineThemeStyles from './no-inline-theme-styles.mjs';
 import noListLookup from './no-list-lookup.mjs';
 import noMockedApi from './no-mocked-api.mjs';
@@ -60,7 +59,6 @@ export default {
     'no-env-fallbacks': noEnvFallbacks,
     'no-inline-display-format': noInlineDisplayFormat,
     'no-literal-form-bounds': noLiteralFormBounds,
-    'no-inline-query-keys': noInlineQueryKeys,
     'no-parallel-api-types': noParallelApiTypes,
     'no-widened-enum-fields': noWidenedEnumFields,
     'no-inline-theme-styles': noInlineThemeStyles,

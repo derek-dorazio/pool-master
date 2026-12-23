@@ -27,7 +27,9 @@ import {
   NO_CONTEST_REACH,
   nextLock,
   SeasonSlotStatus,
-  slotShareOfGameLock,
+  slotCandidateOfGameLock,
+  lockOf,
+  type LockCandidate,
   type AdminLockConsequence,
   type AdminLockRow,
   type BackgroundJobOutcome,
@@ -256,11 +258,11 @@ function rowOf(event: EventLocks, subject: AdminLockSubject): AdminLockRow {
   if ('seasonSlotId' in subject) {
     const slot = event.slots.find((each) => each.seasonSlotId === subject.seasonSlotId);
     if (slot === undefined) throw new SportEventError(`Sport event ${event.sportEventId} plays no Season slot ${subject.seasonSlotId}.`, 'LOCK_SLOT_NOT_FOUND', 404);
-    return { takesLock: slot.status !== SeasonSlotStatus.CANCELLED, lock: slot.lock, computed: slotCandidate(slot, slotGameLocks(slot), event) };
+    return { takesLock: slot.status !== SeasonSlotStatus.CANCELLED, lock: slot.lock, computed: storedOrNull(slotCandidate(slot, slotGameLocks(slot, event), event)) };
   }
   const game = event.slots.flatMap((slot) => slot.games).find((each) => each.gameId === subject.gameId);
   if (game === undefined) throw new SportEventError(`Sport event ${event.sportEventId} has no Game ${subject.gameId}.`, 'LOCK_GAME_NOT_FOUND', 404);
-  return { takesLock: takesLock(game), lock: game.lock, computed: gameCandidate(game, event) };
+  return { takesLock: takesLock(game), lock: game.lock, computed: storedOrNull(gameCandidate(game, event)) };
 }
 
 /**
@@ -326,13 +328,13 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
   const games: LockWrites['games'][number][] = [];
   for (const slot of event.slots) {
     if (slot.status === SeasonSlotStatus.CANCELLED) continue;
-    const gameLocks: LockTime[] = [];
+    const gameLocks: LockCandidate[] = [];
     for (const game of slot.games) {
       if (!takesLock(game)) continue;
       const next = gameLockOf(game, event, now);
       if (next !== null) games.push({ gameId: game.gameId, ...next });
       const lock = next ?? game.lock;
-      if (lock !== null) gameLocks.push(slotShareOfGameLock(lock, game.kickoff));
+      if (lock !== null) gameLocks.push(slotCandidateOfGameLock(lock, game.kickoff, event.profile, event.timeZone));
     }
     const next = nextLock(slot.lock, slotCandidate(slot, gameLocks, event), now);
     if (next !== null) slots.push({ seasonSlotId: slot.seasonSlotId, ...next });
@@ -341,8 +343,8 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
 }
 
 /** A slot's Games' locks as they stand, as its lock is worked out from them. */
-function slotGameLocks(slot: EventLockSlot): LockTime[] {
-  return slot.games.flatMap((game) => (takesLock(game) && game.lock !== null ? [slotShareOfGameLock(game.lock, game.kickoff)] : []));
+function slotGameLocks(slot: EventLockSlot, event: EventLockRule): LockCandidate[] {
+  return slot.games.flatMap((game) => (takesLock(game) && game.lock !== null ? [slotCandidateOfGameLock(game.lock, game.kickoff, event.profile, event.timeZone)] : []));
 }
 
 /**
@@ -358,7 +360,7 @@ export function gameLockOf(game: Pick<EventLockGame, 'status' | 'moved' | 'kicko
 }
 
 /** The lock a Game's kickoff gives under the profile, or null with none. */
-function gameCandidate(game: Pick<EventLockGame, 'kickoff'>, rule: EventLockRule): LockTime | null {
+function gameCandidate(game: Pick<EventLockGame, 'kickoff'>, rule: EventLockRule): LockCandidate | null {
   return game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), rule.profile, rule.timeZone);
 }
 
@@ -373,10 +375,15 @@ export function slotLockWithStart(event: EventLocks, seasonSlotId: string, start
   if (slot === undefined) return null;
   const gameLocks = slot.games.flatMap((game) => {
     const lock = takesLock(game) ? gameLockOf(game, event, now) ?? game.lock : null;
-    return lock === null ? [] : [lock];
+    return lock === null ? [] : [slotCandidateOfGameLock(lock, game.kickoff, event.profile, event.timeZone)];
   });
   const next = nextLock(slot.lock, slotCandidate({ ...slot, startsAt: start.at, startsAtPrecision: start.precision }, gameLocks, event), now);
   return next ?? slot.lock;
+}
+
+/** A computed lock as a row stores it: without the day it was weighed by. */
+function storedOrNull(candidate: LockCandidate | null): LockTime | null {
+  return candidate === null ? null : lockOf(candidate);
 }
 
 /** A Game takes a lock unless it was cancelled or moved to another. */
@@ -385,7 +392,7 @@ function takesLock(game: Pick<EventLockGame, 'status' | 'moved'>): boolean {
 }
 
 /** The lock a slot's Games, else its posted start, else its window give it now; null with none of them. */
-function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockTime[], event: EventLockRule): LockTime | null {
+function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockCandidate[], event: EventLockRule): LockCandidate | null {
   const fromGames = earliestLock(gameLocks);
   if (fromGames !== null) return fromGames;
   // A day-only posted start locks by the profile's fallback on that day, as a Game's does (#3097).

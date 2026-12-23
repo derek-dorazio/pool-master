@@ -1,41 +1,62 @@
 /**
- * RaceResultService — the finishing order of an event of the finish-position family (#622), as
- * its feed sends it (#2045, `persistSessionUpdatesForSportEvent`). The server stores each value
- * exactly as sent and derives none of them. A test event's order comes the same way, from its
- * loaded documents (#3290).
+ * RaceResultService — a finish-position event's results (#622, #2008): a race is one FIELD Match per
+ * session, each runner's result its side result in the session's Game, official once that Game is
+ * COMPLETED. Every value is stored exactly as stated and none is derived.
  *
- * Each session the event's league plays (`playedSessionsOf`) is its Round (`sessionRounds`): one
- * FIELD Match whose one Game holds a side per runner, official once that Game is COMPLETED. The
- * runners resolve to the field through their provider mappings, and a race the feed reports as it
- * is already stored writes nothing. A write also writes each runner's core standing, its place in
- * the event (1 the winner, a dead heat sharing a place), so every reader of the event's standings
- * sees the finishing order.
+ * The feed's results (#2045, `persistSessionUpdatesForSportEvent`), and a test event's from its
+ * loaded documents (#3290), take one write: each session its league plays (`playedSessionsOf`) is
+ * its Round (`sessionRounds`), its runners resolved to the field through their provider mappings,
+ * and a race the feed reports as it is already stored writes nothing. A write also writes each
+ * runner's core standing, its place in the event (1 the winner, a dead heat sharing a place), so
+ * every reader of the event's standings sees the finishing order.
+ *
+ * A runner's result is a fact a root admin may correct over the feed (#3284, RACE_RESULT;
+ * rules/domain-model-conventions-rules.md §17 *A fed value and an admin's override*): the feed's
+ * write decides each runner a standing override is on with `decideAutoWrite`, under the event's
+ * lock, and a runner the decision keeps is left out of the write, its stored result standing in the
+ * event's standing. The admin's own write of one runner is `correctResult`.
  */
 import { AdminOverrideLockScope, type ProviderCode,
+  AdminOverrideFact,
+  type AdminOverrideSyncEffect,
+  type EnterableFactsWrite,
+  type FactSource,
+  type StandingAdminOverride,
+  unheldFactsWriteOf,
   GameSideStatus,
   MatchStatus,
+  ParticipantStandingStatus,
   type GameSideStatus as GameSideStatusValue,
+  type SportEvent,
   sessionRounds,
   SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import { EventWrite, type EventChange } from '../../events/event-derivations';
+import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
 import type {
+  AdminOverrideRepository,
   ScopeLocks,
   FieldGameRepository,
   FieldGameWrite,
+  FieldSideResult,
   FieldSideWrite,
   FieldStandingWrite,
   SportEventParticipantRepository,
+  SportEventRepository,
   SportEventRoundRepository,
   SportLeagueSeasonRepository,
   ParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { displayPlace, standingStatusForResult } from './race-order';
+import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { DomainEventType } from '../../domain-events';
-import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
+import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult as RaceResultFact } from '../../admin-overrides/fact-policies';
+import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 /** What a feed write of race results did, for the sync run (#2045). */
 export interface RaceSessionPersistenceResult {
@@ -47,18 +68,41 @@ export interface RaceSessionPersistenceResult {
   writeDiagnostics: SyncWriteDiagnostics;
   /** The feed's runner ids no participant is mapped to: skipped, and raised as findings by the publisher. */
   unmappedExternalIds: readonly string[];
+  /** The root admin overrides of runners' results the write met and flags (#3284): the publisher raises or bumps each one's finding. */
+  overrideFlags: readonly AdminOverrideFlagRaise[];
+  /** The overrides of runners' results the write closed: the publisher resolves each one's open finding. */
+  closedOverrideIds: readonly string[];
+}
+
+export class RaceResultError extends Error {
+  constructor(
+    message: string,
+    readonly code: ApiErrorCode,
+    readonly statusCode: number,
+  ) {
+    super(message);
+    this.name = 'RaceResultError';
+  }
 }
 
 export interface RaceResultServiceDeps {
+  events: Pick<SportEventRepository, 'findById'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
-  /** The runners' provider mappings, which resolve the feed's runners (#2045). */
+  /** The participants' provider mappings, which the feed's runners resolve through (#2045). */
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   /** The event's Rounds, which the feed's sessions are written to (#2045). */
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** The session types the event's league plays as Rounds: its session type provider mappings. */
   sessionTypes: Pick<SportLeagueSeasonRepository, 'findEventPlayedSessions'>;
   /** The race's FIELD Game: its side results and status (#2008). */
-  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findStandings' | 'applyResults'>;
+  fieldGames: Pick<FieldGameRepository, 'findResults' | 'findResultsOfGames' | 'findStandings' | 'applyResults'>;
+  /** The standing overrides of the runners' results a feed write meets (#3284): read once per write, under the event's lock. */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
+  /**
+   * Whether an event of this sport keeps race results, by its sport's scoring family. Any other
+   * event is refused rather than given rows its leaderboard never reads.
+   */
+  storesRaceResults: (event: ScoringFamilyEvent) => boolean;
   /**
    * The event's lock (#3113), taken before its first result write, so two writers of one event's
    * results come one after the other and each gives it its own results version.
@@ -66,11 +110,16 @@ export interface RaceResultServiceDeps {
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** Raises a finishing order changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
+  /**
+   * Writes the event's derived facts in the same unit of work as an admin's correction (#3111).
+   * The feed's sessions derive once per batch in the score publisher instead.
+   */
+  derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
 
-/** Owns a finish-position event's results, stored as the feed sends them; derives no place. */
+/** Owns a finish-position event's results, stored as entered; derives no place. */
 export class RaceResultService {
   constructor(private readonly deps: RaceResultServiceDeps) {}
 
@@ -92,9 +141,12 @@ export class RaceResultService {
     const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions);
     const updatesReturned = sessions.reduce((total, session) => total + session.runners.length, 0);
     if (played.length === 0) {
-      return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], changed: [] };
+      return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], changed: [], overrideFlags: [], closedOverrideIds: [] };
     }
     const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
+    // The runners' standing overrides first, under the event's lock in the batch's unit of work
+    // (#3501): no root admin's entry comes between this read, the stored results read next, and the write.
+    const standingResults = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.RACE_RESULT], { sportEventId });
     const [eventRounds, mappings, field, stored] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
       this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds),
@@ -112,6 +164,7 @@ export class RaceResultService {
     const games: FieldGameWrite[] = [];
     const changedRoundNumbers = new Set<number>();
     let standings: FieldStandingWrite[] = [];
+    const met: OverridesMet = { effects: [], flags: [], rows: [] };
     const asOf = this.deps.now();
     for (const { roundNumber, session } of played) {
       if (!roundNumbers.has(roundNumber)) {
@@ -129,12 +182,21 @@ export class RaceResultService {
           skipped += 1;
           continue;
         }
-        finishes.push({ sportEventParticipantId, status: runner.status, position: runner.status === GameSideStatus.FINISHED ? runner.position : null });
+        finishes.push({ sportEventParticipantId, externalId: runner.participantExternalId, status: runner.status, position: runner.status === GameSideStatus.FINISHED ? runner.position : null });
       }
-      const sides: FieldSideWrite[] = finishes.map((finish) => ({ ...finish, startPosition: null, score: null, scoreToPar: null, periodsCompleted: null }));
       const before = new Map(stored.filter((result) => result.roundNumber === roundNumber).map((result) => [result.sportEventParticipantId, result]));
+      // A runner a root admin's override stands on is decided against it: one the decision keeps
+      // is left out of the write, and its stored result is what the event's standing ranks.
+      const heldOut = decideOverriddenResults(finishes, before, standingResults, providerCode, met);
+      const written = finishes.filter((finish) => !heldOut.has(finish.sportEventParticipantId));
+      const ranked = finishes.map((finish) => {
+        const kept = heldOut.has(finish.sportEventParticipantId) ? before.get(finish.sportEventParticipantId) : undefined;
+        return kept === undefined || kept.status === null ? finish : { ...finish, status: kept.status, position: kept.position };
+      });
+      const sides: FieldSideWrite[] = written.map(({ sportEventParticipantId, status, position }) => ({ sportEventParticipantId, status, position, startPosition: null, score: null, scoreToPar: null, periodsCompleted: null }));
       const status = session.isOfficial ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS;
-      const unchanged = sides.every((side) => {
+      const gameUnchanged = [...before.values()].some((result) => result.gameStatus === status);
+      const unchanged = (sides.length > 0 || gameUnchanged) && sides.every((side) => {
         const result = before.get(side.sportEventParticipantId);
         return result !== undefined && result.status === side.status && result.position === side.position && result.gameStatus === status;
       });
@@ -151,8 +213,8 @@ export class RaceResultService {
       games.push({ roundNumber, status, completedAt: session.isOfficial ? asOf : null, sides });
       // The event's standing is its last played session's finishing order: sessions run in start
       // order, so a weekend playing the sprint and the race stands on the race.
-      const places = finishingPlaces(finishes.map((finish) => ({ resultStatus: finish.status, finishPosition: finish.position })));
-      standings = finishes.map((side) => ({
+      const places = finishingPlaces(ranked.map((finish) => ({ resultStatus: finish.status, finishPosition: finish.position })));
+      standings = ranked.map((side) => ({
         sportEventParticipantId: side.sportEventParticipantId,
         position: side.position,
         displayPosition: side.position === null ? null : displayPlace(side.position, places),
@@ -168,6 +230,11 @@ export class RaceResultService {
         'Skipping race results for runners with no mapping, or not on the event\'s field',
       );
     }
+    const enterableFacts: EnterableFactsWrite = { source: { kind: 'FEED', providerCode }, at: asOf, overrideEffects: met.effects };
+    if (games.length === 0 && met.effects.length > 0) {
+      // Only what the write did to standing overrides: a feed that now agrees closes one, a value it differs on again is recorded.
+      await this.deps.fieldGames.applyResults(sportEventId, { games: [], standings: [], standingsBefore: [], jobs: [], writtenAt: asOf, enterableFacts });
+    }
     if (games.length > 0) {
       // The batch's unit of work holds the event's lock from here (#3113), before its first write,
       // and the results step gives the event its new results version when the batch derives.
@@ -177,18 +244,106 @@ export class RaceResultService {
       await this.deps.settledSlots.raiseIfSettled(sportEventId, eventRounds.filter((round) => changedRoundNumbers.has(round.roundNumber)).map((round) => round.slot.seasonSlotId));
       // A Game's status moved with its results: the publisher derives the slot's status after the
       // batch (#3111), so a race the feed calls final completes its slot.
-      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, standingsBefore: await this.deps.fieldGames.findStandings(sportEventId), jobs: [], writtenAt: asOf });
+      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, standingsBefore: await this.deps.fieldGames.findStandings(sportEventId), jobs: [], writtenAt: asOf, enterableFacts });
     }
     return {
       updatesReturned,
       updatesPersisted: games.reduce((total, game) => total + game.sides.length, 0),
       updatesSkipped: skipped,
-      writeDiagnostics: summarizeSyncWriteRows(rows),
+      writeDiagnostics: mergeSyncWriteDiagnostics([summarizeSyncWriteRows(rows), summarizeSyncWriteRows(met.rows)]),
       unmappedExternalIds: [...unmapped],
       changed: games.length > 0 ? [{ sportEventId, wrote: [EventWrite.MATCH_STATUS_MOVED], results: [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] }] : [],
+      overrideFlags: met.flags,
+      closedOverrideIds: met.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
     };
   }
 
+  /**
+   * A root admin's result for one runner, where an override of it is (#3284): the runner's side of
+   * the session's FIELD Game, written in the admin's name with its round's Game left as it stands
+   * (official or not). What the admin's entry and an override's actions write. A null result clears
+   * it (the removal of a fill: the runner had none), keeping the side's row, which the override is
+   * keyed by. A FEED source writes the feed's result a removed correction held out, as the feed's
+   * (#3502). The event's standing is the finishing order of its latest session with results, as the
+   * feed's write ranks it, so a correction of that session ranks the event again. 404
+   * EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have.
+   */
+  async correctResult(sportEventId: string, at: { gameId: string; sideNumber: number }, result: RaceResultFact | null, source: FactSource, when: Date): Promise<void> {
+    await this.requireRaceScoredEvent(sportEventId);
+    // The event's lock before the results the write is decided on are read (#3113).
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    const side = (await this.deps.fieldGames.findResultsOfGames([at.gameId])).find((each) => each.sideNumber === at.sideNumber);
+    if (side === undefined) {
+      throw new RaceResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+    }
+    const stored = await this.deps.fieldGames.findResults(sportEventId);
+    const write: FieldSideWrite = {
+      sportEventParticipantId: side.sportEventParticipantId,
+      status: result?.status ?? null,
+      position: result === null || result.status !== GameSideStatus.FINISHED ? null : result.position,
+      startPosition: side.startPosition,
+      score: null,
+      scoreToPar: null,
+      periodsCompleted: null,
+    };
+    const inRound = stored.filter((each) => each.roundNumber === side.roundNumber).map((each) => (each.sideResultId === side.sideResultId ? { ...each, status: write.status, position: write.position } : each));
+    const latestRound = Math.max(...stored.filter((each) => each.status !== null).map((each) => each.roundNumber), side.roundNumber);
+    const places = finishingPlaces(inRound.flatMap((each) => (each.status === null ? [] : [{ resultStatus: each.status, finishPosition: each.position }])));
+    // The session's standing is the event's only while it is the latest session with results. A
+    // runner whose result is cleared (a removed fill) keeps their standing's row with no place, as
+    // one still racing: the result it was ranked on is gone.
+    const standings: FieldStandingWrite[] = side.roundNumber !== latestRound ? [] : inRound.flatMap((each) => {
+      if (each.status !== null) {
+        return [{
+          sportEventParticipantId: each.sportEventParticipantId,
+          position: each.position,
+          displayPosition: each.position === null ? null : displayPlace(each.position, places),
+          status: standingStatusForResult(each.status),
+          asOf: when,
+          total: null,
+          scoreToPar: null,
+        }];
+      }
+      return each.sideResultId !== side.sideResultId ? [] : [{
+        sportEventParticipantId: each.sportEventParticipantId, position: null, displayPosition: null, status: ParticipantStandingStatus.ACTIVE, asOf: when, total: null, scoreToPar: null,
+      }];
+    });
+    // A result changed in a slot that has settled leaves its contests' standings behind: raised before the write.
+    await this.deps.settledSlots.raiseIfSettled(sportEventId, [side.seasonSlotId]);
+    const enterableFacts: EnterableFactsWrite = unheldFactsWriteOf(source, when);
+    await this.deps.fieldGames.applyResults(sportEventId, {
+      games: [{ roundNumber: side.roundNumber, status: side.gameStatus, completedAt: side.gameCompletedAt, sides: [write] }],
+      standings,
+      // Read under the event's lock, as the session's other writes read them; none when no standing is rewritten.
+      standingsBefore: standings.length === 0 ? [] : await this.deps.fieldGames.findStandings(sportEventId),
+      jobs: [],
+      writtenAt: when,
+      enterableFacts,
+    });
+    // The result step gives the event its new results version (#3113); the runner's result sent
+    // again as it stands changes no result, and the event keeps its version.
+    const moved = side.status !== write.status || side.position !== write.position;
+    await this.deps.derivations.afterWrite([sportEventId], moved ? [EventWrite.MATCH_STATUS_MOVED] : [], [], moved ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
+    this.deps.logger?.info({ sportEventId, sideResultId: side.sideResultId, source: source.kind }, 'Wrote one runner\'s race result');
+  }
+
+  /**
+   * The event a finishing order is for, refused with 422 EVENT_SCORING_FAMILY_MISMATCH when its
+   * sport's scoring family does not keep race results. Null when there is no such event; the
+   * handler has already answered 404 for that.
+   */
+  async requireRaceScoredEvent(sportEventId: string): Promise<SportEvent | null> {
+    const event = await this.deps.events.findById(sportEventId);
+    if (event && !this.deps.storesRaceResults(event)) {
+      this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused a race result for an event whose scoring family does not keep them');
+      throw new RaceResultError(
+        `Sport event ${sportEventId} is a ${event.sport} event, whose scoring family does not keep race results.`,
+        'EVENT_SCORING_FAMILY_MISMATCH',
+        422,
+      );
+    }
+    return event;
+  }
 }
 
 /** The places of every finisher that has one. */
@@ -201,7 +356,65 @@ function finishingPlaces(results: Iterable<{ resultStatus: GameSideStatusValue; 
 /** A runner's place in one feed session, on the event's field. */
 interface RaceFinish {
   sportEventParticipantId: string;
+  /** The feed's id of the runner, for the change row of an override the write meets. */
+  externalId: string;
   status: GameSideStatusValue;
   position: number | null;
 }
 
+/** What a feed write did to the standing overrides of runners' results it met (#3284). */
+interface OverridesMet {
+  effects: AdminOverrideSyncEffect[];
+  flags: AdminOverrideFlagRaise[];
+  rows: SyncWriteDetailRow[];
+}
+
+const RACE_RESULT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.RACE_RESULT];
+
+/**
+ * A runner's result as the override fact holds it: how its race ended and its place; null where the
+ * side holds no result yet. The one reading of a side as RACE_RESULT, for the feed's decision and
+ * the override's own reads alike.
+ */
+export function raceResultOfSide(side: Pick<FieldSideWrite, 'status' | 'position'>): RaceResultFact | null {
+  return side.status === null ? null : { status: side.status, position: side.position };
+}
+
+/**
+ * The feed's runners a root admin's override stands on (#3284; rules/domain-model-conventions-rules.md
+ * §17 *A fed value and an admin's override*), each decided by `decideAutoWrite` against the result
+ * as stored. Answers the runners the write leaves as stored (the admin's value stands, or the feed
+ * agrees with it); what each decision does to its override, its flag and its change row go to `met`.
+ */
+function decideOverriddenResults(
+  finishes: readonly RaceFinish[],
+  before: ReadonlyMap<string, FieldSideResult>,
+  standing: readonly StandingAdminOverride[],
+  providerCode: ProviderCode,
+  met: OverridesMet,
+): Set<string> {
+  const heldOut = new Set<string>();
+  if (standing.length === 0) return heldOut;
+  for (const finish of finishes) {
+    const stored = before.get(finish.sportEventParticipantId);
+    const override = stored === undefined ? undefined : standing.find((each) => each.subjectId === stored.sideResultId);
+    if (override === undefined || stored === undefined) continue;
+    const storedResult = raceResultOfSide(stored);
+    const incoming: RaceResultFact = { status: finish.status, position: finish.position };
+    const outcome = decideAutoWrite(RACE_RESULT, override, storedResult, incoming);
+    if (outcome.effect !== null) met.effects.push(outcome.effect);
+    if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
+    if (outcome.decision !== AutoWriteDecision.CLOSE_ENTRY_AND_WRITE && outcome.decision !== AutoWriteDecision.WRITE) heldOut.add(finish.sportEventParticipantId);
+    met.rows.push({
+      id: override.id,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE,
+      providerCode,
+      externalId: finish.externalId,
+      internalId: stored.sideResultId,
+      ...(storedResult !== null && { before: { ...storedResult } }),
+      after: { ...incoming },
+      disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+    });
+  }
+  return heldOut;
+}

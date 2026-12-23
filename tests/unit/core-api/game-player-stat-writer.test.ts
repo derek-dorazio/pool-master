@@ -1,5 +1,7 @@
-import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '../../../packages/shared/db';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
+import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer, StoredGamePlayerStatRow } from '../../../packages/shared/db';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise, type StandingAdminOverride } from '../../../packages/shared/domain';
+import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { syncChangedRows, type SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 /** The Games a write created or rewrote the stat rows of: its changed rows (#3283). */
@@ -62,7 +64,9 @@ const line = (
 
 /** The writer's port over arrays, counting its reads and writes. */
 class InMemoryStats implements GamePlayerStatRepository {
-  rows: GamePlayerStatRow[] = [];
+  rows: StoredGamePlayerStatRow[] = [];
+  /** The stat rows an override names, which a rewrite keeps in place, as their key refuses the delete (#3284). */
+  readonly heldIds = new Set<string>();
   readonly calls: string[] = [];
   constructor(private readonly players: ReadonlyMap<string, StatPlayer>) {}
 
@@ -98,7 +102,7 @@ class InMemoryStats implements GamePlayerStatRepository {
     })));
   }
 
-  findGameStats(gameIds: readonly string[]): Promise<GamePlayerStatRow[]> {
+  findGameStats(gameIds: readonly string[]): Promise<StoredGamePlayerStatRow[]> {
     this.calls.push('findGameStats');
     return Promise.resolve(this.rows.filter((row) => gameIds.includes(row.sportEventRoundMatchGameId)));
   }
@@ -108,12 +112,39 @@ class InMemoryStats implements GamePlayerStatRepository {
   /** Whether each stat write ran inside a unit of work. */
   readonly writesInUnit: boolean[] = [];
 
-  replaceGameStats(input: { sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
+  /** The override effects each write carried. */
+  readonly effects: unknown[] = [];
+
+  replaceGameStats(input: Parameters<GamePlayerStatRepository['replaceGameStats']>[0]): Promise<void> {
     this.calls.push(`replaceGameStats:${input.sportEventRoundMatchGameIds.join(',')}`);
     this.writesInUnit.push(this.inUnit);
-    this.rows = [...this.rows.filter((row) => !input.sportEventRoundMatchGameIds.includes(row.sportEventRoundMatchGameId)), ...input.rows];
+    if (input.enterableFacts !== undefined) this.effects.push(...input.enterableFacts.overrideEffects);
+    const named = (row: GamePlayerStatRow) => input.sportEventRoundMatchGameIds.includes(row.sportEventRoundMatchGameId);
+    // A held row stays with its id, its value written in place; every other row of the Games named is replaced.
+    const held = this.rows.filter((row) => named(row) && this.heldIds.has(row.id));
+    const kept = this.rows.filter((row) => !named(row));
+    const rewritten = input.rows.map((row) => {
+      const stored = [...held, ...this.emptied].find((each) => statKey(each) === statKey(row));
+      return { ...row, id: stored?.id ?? statKey(row) };
+    });
+    this.rows = [...kept, ...held.filter((row) => !rewritten.some((each) => each.id === row.id)), ...rewritten];
     return Promise.resolve();
   }
+
+  /** The emptied rows (#3284): kept by id, and stating nothing, so no read answers them. */
+  readonly emptied: StoredGamePlayerStatRow[] = [];
+
+  emptyStatValue(input: { statRowId: string }): Promise<void> {
+    this.calls.push(`emptyStatValue:${input.statRowId}`);
+    this.emptied.push(...this.rows.filter((row) => row.id === input.statRowId));
+    this.rows = this.rows.filter((row) => row.id !== input.statRowId);
+    return Promise.resolve();
+  }
+}
+
+/** A stat row's key, which the in-memory store also gives it as its id. */
+function statKey(row: GamePlayerStatRow): string {
+  return `${row.sportEventRoundMatchGameId}|${row.participantId}|${row.stat}`;
 }
 
 function harness() {
@@ -132,6 +163,10 @@ function harness() {
   /** Each scoring the writer asked for, and whether it ran in the unit of work its stat write did. */
   const scored: Array<ScoreGamesInput & { inUnit: boolean }> = [];
   const units: string[] = [];
+  /** The event's standing stat overrides, as a test sets them (#3284). */
+  const standing: StandingAdminOverride[] = [];
+  const flags: AdminOverrideFlagRaise[] = [];
+  const closedOverrideIds: string[] = [];
   const writer = new GamePlayerStatWriter({
     stats,
     scores: {
@@ -154,14 +189,18 @@ function harness() {
       runOrUndo: () => Promise.reject(new Error('The writer undoes no step on its own')),
     },
     findings: {
+      raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseOfProvider: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
       resolveMovedSubjectsOfProvider: (_source, input) => { moved.push(input); return Promise.resolve(0); },
       resolveOfEventValuesOfProvider: (_source, input) => { closed.push(input); return Promise.resolve(0); },
+      raiseOverrideFlags: (input) => { flags.push(...input.flags); return Promise.resolve(); },
+      resolveOfClosedOverrides: (ids) => { closedOverrideIds.push(...ids); return Promise.resolve(ids.length); },
     },
+    overrides: { standingOverridesToWrite: () => { stats.calls.push('standingOverridesToWrite'); return Promise.resolve(standing); } },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[], readStartedAt = READ_STARTED_AT) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, games, lines, readStartedAt });
-  return { stats, players, raised, unmapped, moved, closed, write, scored, units };
+  return { stats, players, raised, unmapped, moved, closed, write, scored, units, writer, standing, flags, closedOverrideIds };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -172,7 +211,7 @@ describe('GamePlayerStatWriter', () => {
     line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 120 }]),
   ];
 
-  it('writes every line onto its Game in a fixed three calls, however many Games and players', async () => {
+  it('writes every line onto its Game in a fixed four calls (the event\'s standing stat overrides among them), however many Games and players', async () => {
     const { stats, write } = harness();
 
     const counts = await write(week, box);
@@ -186,7 +225,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.rows.map((row) => `${row.sportEventRoundMatchGameId}:${row.participantId}:${row.stat}=${String(row.value)}`)).toEqual([
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:game-1,game-2']);
+    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:game-1,game-2']);
   });
 
   it('scores the players of the Games whose rows changed, once for all of them, in the unit of work that writes the rows', async () => {
@@ -215,7 +254,7 @@ describe('GamePlayerStatWriter', () => {
     stats.calls.length = 0;
 
     await write(week, box);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:']);
+    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:']);
 
     const corrected = await write(week, [box[0], box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
     expect(written(corrected)).toBe(1);
@@ -453,6 +492,97 @@ describe('GamePlayerStatWriter', () => {
 
     expect(counts).toMatchObject({ gamesRead: 0 });
     expect(written(counts)).toBe(0);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:']);
+    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:']);
+  });
+
+  describe('a stat a root admin entered (#3284)', () => {
+    const TDS = 'game-1|mahomes|PASSING_TOUCHDOWNS';
+    /** The feed's first box score, then a root admin's 4 touchdowns over its 3, held by an override of the given kind. */
+    async function corrected(kind: AdminOverrideKind = AdminOverrideKind.CORRECTION) {
+      const run = harness();
+      await run.write(week, box);
+      const row = run.stats.rows.find((each) => each.id === TDS);
+      if (row === undefined) throw new Error('The feed wrote no touchdowns');
+      row.value = 4;
+      run.stats.heldIds.add(TDS);
+      run.standing.push(standingOverrideOn('game-1', { id: 'override-tds', kind, subjectId: TDS, ...factAt(AdminOverrideFact.GAME_PLAYER_STAT, { gameId: 'game-1', participantId: 'mahomes', stat: SportStat.PASSING_TOUCHDOWNS }) }));
+      run.stats.effects.length = 0;
+      return run;
+    }
+    const valuesOf = (stats: InMemoryStats) => stats.rows.filter((row) => row.participantId === 'mahomes').map((row) => `${row.stat}=${String(row.value)}`).sort();
+
+    it('keeps the corrected touchdowns across a read that still sends the wrong count, while the player\'s yards follow the feed, and flags the disagreement', async () => {
+      const { stats, write, flags } = await corrected();
+
+      await write(week, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.PASSING_YARDS, value: 305 }])]);
+
+      expect(valuesOf(stats)).toEqual(['PASSING_TOUCHDOWNS=4', 'PASSING_YARDS=305']);
+      expect(flags).toEqual([{ overrideId: 'override-tds', flag: AutoWriteFlag.FEED_DISAGREES }]);
+      expect(stats.effects).toEqual([{ overrideId: 'override-tds', effect: 'HOLD', heldFeedValue: 3, reopens: false }]);
+    });
+
+    it('closes the correction as agreed when the feed comes to send the corrected count, writing nothing new for it', async () => {
+      const { stats, write, flags, closedOverrideIds } = await corrected();
+
+      await write(week, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.PASSING_YARDS, value: 291 }])]);
+
+      expect(valuesOf(stats)).toEqual(['PASSING_TOUCHDOWNS=4', 'PASSING_YARDS=291']);
+      expect(flags).toEqual([]);
+      expect(stats.effects).toEqual([{ overrideId: 'override-tds', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_AGREED, closedValue: null }]);
+      expect(closedOverrideIds).toEqual(['override-tds']);
+    });
+
+    it('writes the feed\'s value over a fill once the feed sends the stat, closing the fill and flagging it replaced', async () => {
+      const { stats, write, flags, closedOverrideIds } = await corrected(AdminOverrideKind.FILL);
+
+      await write(week, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }])]);
+
+      expect(valuesOf(stats)).toEqual(['PASSING_TOUCHDOWNS=2']);
+      expect(flags).toEqual([{ overrideId: 'override-tds', flag: AutoWriteFlag.FILL_REPLACED }]);
+      expect(closedOverrideIds).toEqual(['override-tds']);
+    });
+
+    it('leaves a held stat as it is when the player has no line in the read', async () => {
+      const { stats, write, flags } = await corrected();
+
+      await write(week, [line('7001', '17', [{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 2 }])]);
+
+      expect(valuesOf(stats)).toEqual(['PASSING_TOUCHDOWNS=4', 'PASSING_YARDS=291']);
+      expect(flags).toEqual([]);
+    });
+
+    it('writes a root admin\'s stats over the player\'s line, keeping the stats not named, and scores the Game once', async () => {
+      const { stats, write, writer, scored } = harness();
+      await write(week, box);
+      scored.length = 0;
+
+      const answer = await writer.writeAdminStats({ sportLeagueId: 'league-nfl', game: headToHeadGame('game-1', '7001'), participantId: 'mahomes', stats: [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.RECEPTIONS, value: 1 }], source: { kind: 'ADMIN', userId: 'admin-1', note: 'Official stat correction' }, at: READ_STARTED_AT });
+
+      expect(answer.placed).toBe(true);
+      expect(valuesOf(stats)).toEqual(['PASSING_TOUCHDOWNS=4', 'PASSING_YARDS=291', 'RECEPTIONS=1']);
+      // A filled stat goes on the side the player's rows are already on.
+      expect(stats.rows.find((row) => row.id === 'game-1|mahomes|RECEPTIONS')?.sportEventRoundMatchSideId).toBe('side-1-game-1');
+      expect(scored.map((each) => each.sportEventRoundMatchGameIds)).toEqual([['game-1']]);
+    });
+
+    it('refuses a root admin\'s stats for a player with no rows in the Game who is not a side of it, writing nothing', async () => {
+      const { stats, writer } = harness();
+
+      const answer = await writer.writeAdminStats({ sportLeagueId: 'league-nfl', game: headToHeadGame('game-1', '7001'), participantId: 'rookie', stats: [{ stat: SportStat.RECEPTIONS, value: 1 }], source: { kind: 'ADMIN', userId: 'admin-1', note: 'Official stat correction' }, at: READ_STARTED_AT });
+
+      expect(answer).toEqual({ placed: false });
+      expect(stats.rows).toEqual([]);
+    });
+
+    it('empties a removed fill\'s stat, keeping its row, and scores the Game again', async () => {
+      const { stats, writer, scored } = await corrected(AdminOverrideKind.FILL);
+      scored.length = 0;
+
+      await writer.emptyAdminStat({ sportLeagueId: 'league-nfl', game: headToHeadGame('game-1', '7001'), statRowId: TDS });
+
+      expect(stats.calls).toContain(`emptyStatValue:${TDS}`);
+      expect(valuesOf(stats)).toEqual(['PASSING_YARDS=291']);
+      expect(scored.map((each) => each.sportEventRoundMatchGameIds)).toEqual([['game-1']]);
+    });
   });
 });

@@ -315,7 +315,7 @@ async function feedOrder(
     data: order.rows.map((row) => ({ providerId: providerLeague.providerId, participantType: 'INDIVIDUAL' as const, externalId: row.participantId, participantId: row.participantId, sportLeagueId: event.sportLeagueId })),
     skipDuplicates: true,
   });
-  const service = calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit });
+  const service = calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), derivations), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit });
   const { changed } = await service.persistSessionUpdatesForSportEvent(sportEventId, [{
     providerSessionId: `race-${sportEventId}`,
     sessionType: 'Race',

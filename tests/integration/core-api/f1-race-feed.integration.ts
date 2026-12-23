@@ -1,10 +1,14 @@
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inParts } from '../../support/fetch-then-write';
-import { calledVia } from '../../support/in-memory-background-jobs';
+import { resultsVersionsSince } from '../results-version';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { GameSideStatus, JobTrigger, SeasonSlotStatus, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
+import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
+import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -12,7 +16,8 @@ import { createRaceResultService } from '../../../packages/core-api/src/modules/
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { syncLeagueTo, syncSeasonsTo, SYNCED_PROVIDER_CODE } from '../../support/league-sync';
+import { testDomainEvents } from '../../support/domain-events';
+import { selectSyncProvider, syncLeagueTo, syncSeasonsTo, SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -31,7 +36,7 @@ import {
   endJobAnswer,
   integrationAdapters,
   integrationEventDerivations,
-  viaRootAdminWriteRoute, viaScoreSyncUnit, integrationJobUnitOfWork } from '../helpers';
+  viaRootAdminWriteRoute, integrationJobUnitOfWork, viaScoreSyncUnit, createTestUser, getApp, providerRowIdOf } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { rowLocksOver } from '../../support/lock-code';
@@ -196,7 +201,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     const [norris, leclerc, piastri] = await gridOf(event.id, league.id, ['31', '32', '33']);
 
-    const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
     ], SYNCED_PROVIDER_CODE);
@@ -221,7 +226,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     await gridOf(event.id, league.id, ['31', '32']);
 
-    const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await calledVia(createRaceResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_CODE);
 
@@ -231,5 +236,120 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     await integrationEventDerivations().afterWrite([event.id], []);
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
+  });
+});
+
+describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () => {
+  const runner = (feedId: string, position: number | null, status: GameSideStatus = GameSideStatus.FINISHED) => ({ participantExternalId: feedId, status, position });
+
+  /** Monaco from the feed with Norris first and Leclerc second, the root admin's entry of one driver's result, and the override actions. */
+  async function syncedRace() {
+    const { league } = await formulaOne();
+    await runEventsSync(league.id, [monaco()]);
+    const [event] = await eventsOf(league.id);
+    const prisma = getPrisma();
+    const [norris, leclerc] = await gridOf(event.id, league.id, ['31', '32']);
+    // The race is under way, so the score sync takes its results.
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
+    const providerRowId = await providerRowIdOf(SYNCED_PROVIDER_CODE);
+    /** One score sync sending the race official, with each driver's place. */
+    const tick = (norrisPlace: number, leclercPlace: number) => viaJobHandler(async () => publishLiveScoreUpdate(
+      { category: 'RACE', externalEventId: 'f1-1108', sessions: [{ providerSessionId: '5503', sessionType: 'Race', startsAt: RACE_START.toISOString(), isOfficial: true, runners: [runner('31', norrisPlace), runner('32', leclercPlace)] }] },
+      // The event the scores job names, as the score sync resolves the feed's id for it.
+      { sportEventId: event.id },
+      { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: SYNCED_PROVIDER_CODE, providerRowId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() },
+    ));
+    const admin = await createTestUser({ isRootAdmin: true });
+    const enter = (sportEventParticipantId: string, payload: Record<string, unknown>, roundNumber = 1) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/rounds/${String(roundNumber)}/race-results/${sportEventParticipantId}`, headers: admin.headers, payload });
+    const act = (overrideId: string, action: 'removal' | 'keep') => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, headers: { authorization: `Bearer ${admin.accessToken}` } });
+    /** The driver's side result in the race: status and place. */
+    const resultOf = (sportEventParticipantId: string) => prisma.sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { side: { sportEventParticipantId } }, select: { id: true, status: true, position: true } });
+    const placeOf = async (sportEventParticipantId: string) => (await prisma.sportEventParticipantStanding.findFirstOrThrow({ where: { sportEventParticipantId }, select: { position: true } })).position;
+    const overridesOf = (sportEventParticipantId: string) => prisma.adminOverride.findMany({ where: { sideResult: { side: { sportEventParticipantId } } }, select: { id: true, fact: true, kind: true, status: true, closeReason: true, note: true, enteredByUserId: true }, orderBy: { enteredAt: 'asc' } });
+    const findingsOf = (adminOverrideId: string) => prisma.providerSyncFinding.findMany({ where: { adminOverrideId }, select: { kind: true, status: true } });
+    return { league, event, norris, leclerc, admin, tick, enter, act, resultOf, placeOf, overridesOf, findingsOf };
+  }
+
+  it('opens a correction on the driver\'s result with the note, which the score sync keeps while the feed differs, raising FEED_DISAGREES_WITH_OVERRIDE, and refuses one with no note with 422 and the held result with 409', async () => {
+    const { norris, leclerc, admin, tick, enter, resultOf, placeOf, overridesOf, findingsOf } = await syncedRace();
+    await tick(1, 2);
+
+    const unnoted = await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: null });
+    expect([unnoted.statusCode, unnoted.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    const entered = await enter(norris.id, { status: GameSideStatus.DISQUALIFIED, position: null, note: 'Disqualified after the race for a fuel breach.' });
+    expect(entered.statusCode).toBe(200);
+    expect(zRaceResultEntryResponse.parse(entered.json()).entry).toBeDefined();
+    await tick(1, 2);
+
+    await expect(resultOf(norris.id)).resolves.toMatchObject({ status: GameSideStatus.DISQUALIFIED, position: null });
+    await expect(resultOf(leclerc.id)).resolves.toMatchObject({ status: GameSideStatus.FINISHED, position: 2 });
+    await expect(placeOf(norris.id)).resolves.toBeNull();
+    const [override, ...more] = await overridesOf(norris.id);
+    expect(more).toEqual([]);
+    expect(override).toMatchObject({ fact: AdminOverrideFact.RACE_RESULT, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, note: 'Disqualified after the race for a fuel breach.', enteredByUserId: admin.user.id });
+    await expect(findingsOf(override.id)).resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN }]);
+    const same = await enter(norris.id, { status: GameSideStatus.DISQUALIFIED, position: null, note: 'Again.' });
+    expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+  });
+
+  it('gives the race its new results version with a root admin\'s result, and none for a feed tick that leaves the corrected driver as entered (#3113)', async () => {
+    const { event, norris, tick, enter } = await syncedRace();
+    await tick(1, 2);
+    const moved = await resultsVersionsSince([event.id]);
+
+    expect((await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: 'A time penalty dropped him to second.' })).statusCode).toBe(200);
+    const [afterEntry] = await moved();
+    expect(afterEntry).toBeGreaterThan(0);
+    // The feed sends its own order again: the corrected driver stays as entered, and the other driver's place is as stored.
+    await tick(1, 2);
+
+    await expect(moved()).resolves.toEqual([afterEntry]);
+  });
+
+  it('closes a correction as FEED_AGREED once the feed sends the admin\'s result, and resolves its finding', async () => {
+    const { norris, tick, enter, resultOf, overridesOf, findingsOf } = await syncedRace();
+    await tick(1, 2);
+    expect((await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: 'A time penalty dropped him to second.' })).statusCode).toBe(200);
+    await tick(1, 2);
+
+    await tick(2, 1);
+
+    const [override] = await overridesOf(norris.id);
+    expect(override).toMatchObject({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED });
+    await expect(findingsOf(override.id)).resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.RESOLVED }]);
+    await expect(resultOf(norris.id)).resolves.toMatchObject({ status: GameSideStatus.FINISHED, position: 2 });
+  });
+
+  it('removes a correction on a race past its sync window by writing the feed\'s result it held out, as the feed\'s, closed RELEASED_BY_ADMIN', async () => {
+    const { league, event, norris, tick, enter, act, resultOf, overridesOf } = await syncedRace();
+    await tick(1, 2);
+    expect((await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: 'A time penalty dropped him to second.' })).statusCode).toBe(200);
+    await tick(1, 2);
+    const [{ id }] = await overridesOf(norris.id);
+    // The league syncs its scores from the feed; the race finished a month ago, so that sync no longer runs on it.
+    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { id: true } });
+    await selectSyncProvider(getPrisma(), league.id, mapping.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+
+    try {
+      expect((await act(id, 'removal')).statusCode).toBe(200);
+    } finally {
+      await selectSyncProvider(getPrisma(), league.id, null);
+    }
+
+    expect(await overridesOf(norris.id)).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+    await expect(resultOf(norris.id)).resolves.toMatchObject({ status: GameSideStatus.FINISHED, position: 1 });
+  });
+
+  it('refuses a place on a driver that did not finish with 422 RACE_RESULT_ROWS_INVALID and a driver with no result in that round with 404, opening no override', async () => {
+    const { norris, leclerc, tick, enter, overridesOf } = await syncedRace();
+    await tick(1, 2);
+
+    const placed = await enter(norris.id, { status: GameSideStatus.DID_NOT_FINISH, position: 3, note: 'Retired on lap 50.' });
+    const noRound = await enter(leclerc.id, { status: GameSideStatus.FINISHED, position: 1, note: 'Not run.' }, 2);
+
+    expect([placed.statusCode, placed.json<{ error: { code: string } }>().error.code]).toEqual([422, 'RACE_RESULT_ROWS_INVALID']);
+    expect([noRound.statusCode, noRound.json<{ error: { code: string } }>().error.code]).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
+    expect([...(await overridesOf(norris.id)), ...(await overridesOf(leclerc.id))]).toEqual([]);
   });
 });

@@ -208,6 +208,28 @@ describe('AdminOverrideConfirm', () => {
     expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
   });
 
+  it('words a player\'s box score stat kept over the feed\'s as its number', async () => {
+    const keptAgainst = { fact: 'GAME_PLAYER_STAT' as const, value: 112 };
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'GAME_PLAYER_STAT', where: { subject: 'GAME_PLAYER_STAT', sportEventId: 'event-1', gameId: 'game-1', participantId: 'player-1', stat: 'RUSHING_YARDS' }, value: { fact: 'GAME_PLAYER_STAT', value: 121 }, heldFeedValue: keptAgainst, actions: [{ action: 'KEEP_OVERRIDE' as const, keptAgainst }] }),
+    });
+    openConfirm('KEEP_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('Your value stays over the feed\'s 112.');
+  });
+
+  it.each([
+    [{ fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 3 }, { fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 2 }, 'Your value stays over the feed\'s Place 2 · Finished.'],
+    [{ fact: 'RACE_RESULT' as const, status: 'FINISHED' as const, position: 3 }, { fact: 'RACE_RESULT' as const, status: 'DID_NOT_FINISH' as const, position: null }, 'Your value stays over the feed\'s Did not finish.'],
+  ])('words a runner\'s race result kept over the feed\'s %o as its place where it has one and how its race ended', async (value, keptAgainst, sentence) => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'RACE_RESULT', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value, heldFeedValue: keptAgainst, actions: [{ action: 'KEEP_OVERRIDE' as const, keptAgainst }] }),
+    });
+    openConfirm('KEEP_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
+  });
+
   it.each([
     [true, true],
     [false, false],
@@ -238,8 +260,9 @@ describe('AdminOverrideConfirm', () => {
     [{ fact: 'FIELD_ROW_SEED' as const, seedNumber: 4 }, { fact: 'FIELD_ROW_SEED' as const, seedNumber: 1 }, 'Your value 4 is written back over the feed\'s 1 as a correction'],
     [{ fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 25 }, { fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 40 }, 'Your value 25 is written back over the feed\'s 40 as a correction'],
     [{ fact: 'FIELD_ROW_STATUS' as const, status: 'ACTIVE' as const }, { fact: 'FIELD_ROW_STATUS' as const, status: 'WITHDRAWN' as const }, 'Your value Active is written back over the feed\'s Withdrawn as a correction'],
+    [{ fact: 'FIELD_ROW_PLACE' as const, position: 1, displayPosition: '1' }, { fact: 'FIELD_ROW_PLACE' as const, position: 2, displayPosition: 'T2' }, 'Your value 1 is written back over the feed\'s T2 as a correction'],
   // Wording only: the API offers putting a value back for the status alone (ranking, seed and odds
-  // are fills, never corrected), but every fact's value is worded the same way wherever it shows.
+  // are fills, never corrected; a place is a correction too), but every fact's value is worded the same way wherever it shows.
   ])('words an Event Field row\'s %o as itself in a consequence that names it (status is the one put back for real)', async (valueBecomes, replaces, sentence) => {
     const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes, replaces, automaticResettle: null };
     mocks.getAdminOverride.mockResolvedValue({

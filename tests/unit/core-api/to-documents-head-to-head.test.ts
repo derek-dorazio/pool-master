@@ -58,4 +58,16 @@ describe('the head-to-head converter', () => {
     const gameless = matches.map((match, index) => (index === 0 ? { ...match, games: [] } : match));
     expect(() => headToHeadSeasonOf({ ...nhl, events: [{ ...event, matches: gameless }] }, always)).toThrow(`${event.name}: 1 series give a result and no games (1/1)`);
   });
+
+  it('states each match\'s round within its slot only where the slot plays several of the event\'s rounds: a draw played in one place, never a bracket with a slot per round (#3653)', () => {
+    const atp = expectDefined(fileOf('tennis-2026-us-open-test.json').sportLeagues.at(0), 'the ATP');
+    const draw = expectDefined(headToHeadSeasonOf(atp, always).events.at(0), 'the US Open');
+    const rounds = [...new Set(draw.matches.map((match) => match.roundInPlace))].sort((a, b) => (a ?? 0) - (b ?? 0));
+    expect(rounds).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(new Set(draw.slotKeys).size).toBe(1);
+
+    const ncaa = expectDefined(fileOf('basketball-2026-ncaa-tournaments-test.json').sportLeagues.at(0), 'an NCAA tournament league');
+    const bracket = headToHeadSeasonOf(ncaa, always).events.flatMap((event) => event.matches);
+    expect(bracket.filter((match) => match.roundInPlace !== undefined)).toEqual([]);
+  });
 });

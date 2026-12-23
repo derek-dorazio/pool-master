@@ -4,7 +4,7 @@
  * moves; `isLocked` is what every reader asks.
  */
 import { expect } from '@jest/globals';
-import { DAY_ONLY_BAND_MS, dayOnlyDay, earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, slotShareOfGameLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
+import { DAY_ONLY_BAND_MS, dayOnlyDay, earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, lockOf, slotCandidateOfGameLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
 
 const STANDARD: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 };
 const EARLY_START: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 0 };
@@ -51,12 +51,12 @@ describe('lockStartOf', () => {
 
   it('locks a golf round fed as Thursday only at the midnight going into Thursday in New York, not at midnight UTC (8 PM Wednesday ET)', () => {
     const thursday = lockStartOf({ at: at('2027-04-08T00:00:00Z'), precision: StartPrecision.DATE });
-    expect(lockTimeOf(thursday, EARLY_START, NEW_YORK)).toEqual({ locksAt: at('2027-04-08T04:00:00Z'), lockSource: LockSource.START_DATE });
+    expect(lockTimeOf(thursday, EARLY_START, NEW_YORK)).toEqual({ locksAt: at('2027-04-08T04:00:00Z'), lockSource: LockSource.START_DATE, startDay: { begins: at('2027-04-08T03:55:00Z'), ends: at('2027-04-09T03:55:00Z') } });
   });
 
   it('counts a day-only start\'s fallback days back from the day as fed, at the profile\'s time of day in the league\'s zone', () => {
     const saturday = lockStartOf({ at: at('2027-12-18T00:00:00Z'), precision: StartPrecision.DATE });
-    expect(lockTimeOf(saturday, { ...STANDARD, fallbackDaysBefore: 1 }, NEW_YORK)).toEqual({ locksAt: at('2027-12-17T17:00:00Z'), lockSource: LockSource.START_DATE });
+    expect(lockTimeOf(saturday, { ...STANDARD, fallbackDaysBefore: 1 }, NEW_YORK)).toEqual({ locksAt: at('2027-12-17T17:00:00Z'), lockSource: LockSource.START_DATE, startDay: { begins: at('2027-12-18T04:55:00Z'), ends: at('2027-12-19T04:55:00Z') } });
   });
 });
 
@@ -114,6 +114,45 @@ describe('nextLock', () => {
     expect(nextLock(admin('2027-10-08T00:10:00Z'), dayOnly, now)).toEqual(dayOnly);
   });
 
+  it('moves a timed lock to the day-only start\'s lock when the feed moves the start to an earlier day, so entries close before play can begin', () => {
+    // Timed for Saturday 7:55 PM ET; the feed now states Friday only, which locks Friday at noon ET.
+    const fridayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-08T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(nextLock(timed('2027-10-09T23:55:00Z'), fridayOnly, now)).toEqual({ locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE });
+  });
+
+  it('moves a timed lock to the day-only start\'s lock when the feed moves the start to a later day, so entries stay open for the new day (#3694)', () => {
+    // Timed for Friday 7:55 PM ET; the feed now states Sunday only, which locks Sunday at noon ET.
+    const sundayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-10T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(nextLock(timed('2027-10-08T23:55:00Z'), sundayOnly, now)).toEqual({ locksAt: at('2027-10-10T16:00:00Z'), lockSource: LockSource.START_DATE });
+  });
+
+  it('keeps a timed lock when the feed states the same start\'s day only, dropping its time: the time is missing, not moved (#3694)', () => {
+    // Timed for Friday 7:55 PM ET; the feed now states Friday only.
+    const fridayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-08T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(nextLock(timed('2027-10-08T23:55:00Z'), fridayOnly, now)).toBeNull();
+  });
+
+  it('keeps the timed lock of a start just after local midnight when the feed states that day only: its lock falls the evening before, still the same start', () => {
+    // Timed for Friday 12:03 AM ET, locking Thursday 11:58 PM ET; the feed now states Friday only.
+    const fridayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-08T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(nextLock(timed('2027-10-08T03:58:00Z'), fridayOnly, now)).toBeNull();
+  });
+
+  it('[late-data] never reopens a timed lock that has passed when the feed moves the start to a later day only (#3694)', () => {
+    const sundayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-10T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(nextLock(timed('2027-10-07T11:55:00Z'), sundayOnly, now)).toBeNull();
+  });
+
+  it('keeps a root admin\'s lock when a day-only start moves to a later day: only an earlier fed lock wins over it (#3080, #3694)', () => {
+    const sundayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-10T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(nextLock(admin('2027-10-08T23:55:00Z'), sundayOnly, now)).toBeNull();
+  });
+
+  it('stores the moved lock without the day it was weighed by', () => {
+    const fridayOnly = lockTimeOf(lockStartOf({ at: at('2027-10-08T00:00:00Z'), precision: StartPrecision.DATE }), STANDARD, NEW_YORK);
+    expect(Object.keys(nextLock(timed('2027-10-09T23:55:00Z'), fridayOnly, now) ?? {}).sort()).toEqual(['lockSource', 'locksAt']);
+  });
+
   it('writes nothing when the lock is already the start\'s', () => {
     expect(nextLock(timed('2027-10-08T00:10:00Z'), timed('2027-10-08T00:10:00Z'), now)).toBeNull();
   });
@@ -126,15 +165,30 @@ describe('earliestLock', () => {
   });
 });
 
-describe('slotShareOfGameLock', () => {
+describe('slotCandidateOfGameLock: a Game\'s lock as its slot\'s lock is worked out from it', () => {
+  const kickoff = (iso: string, precision: StartPrecision) => ({ at: at(iso), precision });
+
   it('passes a root admin\'s Game lock up to its slot with the source the Game\'s kickoff gives, so the slot is never ADMIN from its Games (#3080)', () => {
-    expect(slotShareOfGameLock(admin('2027-10-07T23:00:00Z'), { precision: StartPrecision.DATE_TIME })).toEqual(timed('2027-10-07T23:00:00Z'));
-    expect(slotShareOfGameLock(admin('2027-10-07T23:00:00Z'), { precision: StartPrecision.DATE })).toEqual({ locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.START_DATE });
-    expect(slotShareOfGameLock(admin('2027-10-07T23:00:00Z'), null)).toEqual({ locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.START_DATE });
+    expect(slotCandidateOfGameLock(admin('2027-10-07T23:00:00Z'), kickoff('2027-10-07T23:05:00Z', StartPrecision.DATE_TIME), STANDARD, NEW_YORK)).toEqual(timed('2027-10-07T23:00:00Z'));
+    expect(lockOf(slotCandidateOfGameLock(admin('2027-10-07T23:00:00Z'), kickoff('2027-10-08T00:00:00Z', StartPrecision.DATE), STANDARD, NEW_YORK))).toEqual({ locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.START_DATE });
+    expect(slotCandidateOfGameLock(admin('2027-10-07T23:00:00Z'), null, STANDARD, NEW_YORK)).toEqual({ locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.START_DATE });
   });
 
   it('passes a computed Game lock up as it is', () => {
-    expect(slotShareOfGameLock(timed('2027-10-08T00:10:00Z'), { precision: StartPrecision.DATE_TIME })).toEqual(timed('2027-10-08T00:10:00Z'));
+    expect(slotCandidateOfGameLock(timed('2027-10-08T00:10:00Z'), kickoff('2027-10-08T00:15:00Z', StartPrecision.DATE_TIME), STANDARD, NEW_YORK)).toEqual(timed('2027-10-08T00:10:00Z'));
+  });
+});
+
+describe('slotCandidateOfGameLock: the day of a day-only kickoff', () => {
+  it('carries the day of a Game kicking off on a day only, in the league\'s zone, so its slot\'s timed lock outside that day gives way (#3694)', () => {
+    const dayOnlyLock: LockTime = { locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE };
+    const candidate = slotCandidateOfGameLock(dayOnlyLock, { at: at('2027-10-08T00:00:00Z'), precision: StartPrecision.DATE }, STANDARD, NEW_YORK);
+    expect(candidate.startDay).toEqual({ begins: at('2027-10-08T03:55:00Z'), ends: at('2027-10-09T03:55:00Z') });
+    expect(nextLock(timed('2027-10-09T23:55:00Z'), candidate, at('2027-10-07T12:00:00Z'))).toEqual(dayOnlyLock);
+  });
+
+  it('carries no day for a timed kickoff', () => {
+    expect(slotCandidateOfGameLock(timed('2027-10-08T00:10:00Z'), { at: at('2027-10-08T00:15:00Z'), precision: StartPrecision.DATE_TIME }, STANDARD, NEW_YORK)).toEqual(timed('2027-10-08T00:10:00Z'));
   });
 });
 

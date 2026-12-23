@@ -204,6 +204,7 @@ async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, St
     sportEvents: eventsReadBy(playoff.feedTag),
     boxScoreSource: { listBoxScores: async () => lines },
     stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),
+    overrides: integrationAdapters(appPrisma).adminOverrides,
     findings: integrationSyncFindings(appPrisma),
     ...integrationBoxScoreScoring(appPrisma),
   }), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK)), viaJobHandler);
