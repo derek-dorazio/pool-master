@@ -50,6 +50,10 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{value.nationality}</span>;
     case AdminOverrideFact.PARTICIPANT_STATUS:
       return <span>{enumLabel('ParticipantStatus', value.status)}</span>;
+    case AdminOverrideFact.SLOT_VALUATION_TIER:
+      return <span>{value.tierKey}</span>;
+    case AdminOverrideFact.SLOT_VALUATION_PRICE:
+      return <span>{String(value.price)}</span>;
     default:
       return assertNever(value);
   }
@@ -106,6 +110,8 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
               {automaticResettleText(consequence.automaticResettle)}
             </>
           );
+        case AdminOverrideRemoval.RECALCULATES:
+          return <>Your value is closed, and this row&apos;s tier or price is calculated again now by the event&apos;s automatic tiering or pricing.{automaticResettleText(consequence.automaticResettle)}</>;
         default:
           return assertNever(consequence);
       }

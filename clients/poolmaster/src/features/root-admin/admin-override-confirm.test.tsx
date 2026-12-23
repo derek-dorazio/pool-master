@@ -235,6 +235,32 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence).toHaveTextContent('2');
   });
 
+  it('says a removed hand-placed tier is calculated again for its row by the automatic tiering, and removes it on Yes', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'RECALCULATES' as const, automaticResettle: null };
+    const valuation = { subject: 'SLOT_VALUATION' as const, sportEventId: 'event-1', sportEventParticipantId: 'row-1', seasonSlotId: 'slot-1' };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'SLOT_VALUATION_TIER', where: valuation, value: { fact: 'SLOT_VALUATION_TIER', tierKey: 'tier-2' }, actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: valuation, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('Your value is closed, and this row\'s tier or price is calculated again now by the event\'s automatic tiering or pricing.');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it.each([
+    ['tier', { fact: 'SLOT_VALUATION_TIER' as const, tierKey: 'tier-1' }, { fact: 'SLOT_VALUATION_TIER' as const, tierKey: 'tier-3' }, 'tier-1', 'tier-3'],
+    ['price', { fact: 'SLOT_VALUATION_PRICE' as const, price: 12.5 }, { fact: 'SLOT_VALUATION_PRICE' as const, price: 9 }, '12.5', '9'],
+  ])('shows a hand-set %s as its stored value when a replaced one is put back over the calculation\'s', async (_kind, valueBecomes, replaces, shown, over) => {
+    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes, replaces, automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: valueBecomes.fact, where: { subject: 'SLOT_VALUATION', sportEventId: 'event-1', sportEventParticipantId: 'row-1', seasonSlotId: 'slot-1' }, value: valueBecomes, status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: replaces, actions: [putBack] }) });
+    openConfirm('PUT_VALUE_BACK', vi.fn(), Sport.GOLF);
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent(`Your value ${shown} is written back`);
+    expect(consequence).toHaveTextContent(`over the feed's ${over}`);
+  });
+
   it('offers no Yes while the entry cannot be read, and says so', async () => {
     mocks.getAdminOverride.mockRejectedValue(new Error('No such entry.'));
     openConfirm('REMOVE_OVERRIDE');

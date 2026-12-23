@@ -574,10 +574,9 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.settle.contestNotLive' }), expect.any(String));
   });
 
-  it('settles the live contests covering a finished slot no event plays (#2644), reading the slot by its own id, and leaves out and logs one still OPEN, with no go-live job to wait for', async () => {
+  it('settles every contest covering a finished slot no event plays, OPEN ones too, reading the slot by its own id and waiting on no go-live job, since none can take them live (#2644, #3625)', async () => {
     const settlement = fakeSettlement();
     const contests = contestDeps({ startedContest: true });
-    jest.mocked(contests.contests.findIdsCoveringSeasonSlot).mockResolvedValue(['contest-1']);
     const jobs = startedJobs();
     const hasActiveJob = jest.spyOn(jobTableOf(jobs), 'hasActiveJob');
     const enqueueAll = jest.spyOn(jobs, 'enqueueAll');
@@ -586,10 +585,11 @@ describe('EventLifecycleService — the job that settles a finished slot\'s cont
     const answer = await lifecycleService(contests, seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents, logger, jobs, settlement)
       .settleSlotContests({ seasonSlotId: 'season-slot-1', settleAt: settleAt.toISOString() });
 
-    expect(answer).toEqual({ changedCount: 1 });
-    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-2', settleAt)]]]);
+    expect(answer).toEqual({ changedCount: 2 });
+    expect(enqueueAll.mock.calls).toEqual([[[settleContestRow('contest-1', settleAt), settleContestRow('contest-2', settleAt)]]]);
     expect(hasActiveJob).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.settleSlotContests.notLive', data: { seasonSlotId: 'season-slot-1', contestIds: ['contest-1'] } }), expect.any(String));
+    expect(contests.contests.findIdsCoveringSeasonSlot).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('fails for good the settle job of a slot no event plays that is not finished or not found (#2644)', async () => {

@@ -72,6 +72,9 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     },
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(opening.subject.fact, { gameId: 'game-1' }), subjectId: opening.subject.subjectId }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
+    // A Game's line enters one fact at a time: no batch of entries.
+    openMany: async () => { throw new Error('A Game entry opens one override at a time.'); },
+    closeManyByAdmin: async () => { throw new Error('A Game entry closes one override at a time.'); },
   };
   const findSideResultIds = jest.fn(async () => [{ sideNumber: 1, id: 'side-result-1' }, { sideNumber: 2, id: 'side-result-2' }]);
   const recording = recordingEntryConsequences(consequence);

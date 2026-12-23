@@ -231,7 +231,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     seed({
       entries: [
         fieldEntry(),
-        fieldEntry({ id: 'sep-guest', participantId: 'p-guest', name: 'Sponsor Exemption', valuation: valuationFixture({ sportEventTierId: 'tier-2', tierAssignedSource: 'MANUAL', price: 500, priceAssignedSource: 'AUTO_ODDS' }) }),
+        fieldEntry({ id: 'sep-guest', participantId: 'p-guest', name: 'Sponsor Exemption', valuation: valuationFixture({ sportEventTierId: 'tier-2', tierAssignedSource: 'AUTO_ODDS', tierOverrideId: 'override-1', price: 500, priceAssignedSource: 'AUTO_ODDS' }) }),
         fieldEntry({ id: 'sep-new', participantId: 'p-new', name: 'Late Entry', valuation: null }),
       ],
     });

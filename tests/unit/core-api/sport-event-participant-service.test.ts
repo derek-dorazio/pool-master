@@ -1,8 +1,10 @@
+import { overrideDepsOf } from '../../support/tier-overrides';
+import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { legacyMatch } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -12,8 +14,6 @@ import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { roundSlot } from '../../support/round-slots';
-import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
-import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 
 // The field's rules against an in-memory store: the one read every field screen uses,
 // seeding from the sport league, adding anyone, the all-or-none grid save, and removal.
@@ -29,8 +29,8 @@ const ADMIN = { userId: 'admin-1', note: 'The league published it.' };
 
 /** The overrides a store's field rows hold, and the entries that record them. */
 function overridesOver(store: InMemorySportEvents) {
-  const overrides = new InMemoryFieldRowOverrides((rowId) => expectDefined(store.field.find((row) => row.id === rowId), 'field row').sportEventId);
-  return { overrides, entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }) };
+  const { overrides, entries } = overrideDepsOf(store).wiring;
+  return { overrides, entries };
 }
 
 /**
@@ -75,10 +75,10 @@ describe('SportEventParticipantService.listEventParticipants', () => {
       games: [{ roundNumber: round.roundNumber, status: 'COMPLETED', completedAt: null, sides: [{ sportEventParticipantId: entry.id, score: 70, scoreToPar: -2, periodsCompleted: 18, position: null, startPosition: null, status: 'FINISHED' }] }],
       standings: [{ sportEventParticipantId: entry.id, position: 1, displayPosition: '1', status: 'COMPLETE', asOf: new Date(), total: 70, scoreToPar: -2 }],
     });
-    await store.valuationRepo().assignSlotPrices({
+    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
       slot: store.tierSetSlotOf(event.id),
       pricing: inMemoryStandardPricing(),
-      assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'MANUAL' }],
+      assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }],
     });
 
     const [view] = await service.listEventParticipants(event.id);
@@ -263,7 +263,25 @@ describe('SportEventParticipantService — changing the field', () => {
     const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: null, price: 11 }], ADMIN);
 
     expect(view.entry.ranking).toBeUndefined();
-    expect(view.valuation).toMatchObject({ price: 11, priceAssignedSource: 'MANUAL' });
+    expect(view.valuation).toMatchObject({ price: 11 });
+  });
+
+  it('holds a tier and price a root admin sets in the grid of a synced event as overrides on the row\'s valuation, with the save\'s note (#3287)', async () => {
+    const { store, service, sport, event, overrides } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
+    await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
+    const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
+
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', price: 11 }], { userId: ADMIN.userId, note: null }))
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', price: 11 }], ADMIN);
+
+    const valuationId = expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === entry.id)).id;
+    const held = await overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, [valuationId]);
+    expect(held.map((override) => [override.fact, override.note]).sort(([a], [b]) => a.localeCompare(b))).toEqual([
+      [AdminOverrideFact.SLOT_VALUATION_PRICE, ADMIN.note],
+      [AdminOverrideFact.SLOT_VALUATION_TIER, ADMIN.note],
+    ]);
+    expect(view.valuation).toMatchObject({ price: 11, sportEventSlotTierId: expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2')).id });
   });
 
   it('writes only the values a grid save changes, leaving out values sent as they already are (#1252)', async () => {
@@ -312,19 +330,19 @@ describe('SportEventParticipantService — changing the field', () => {
       return { ...context, tier1, tier2, add };
     }
 
-    it('places the moved participant after the highest place in its new tier, so a tier with gaps never repeats a place, and marks the tier and price manual', async () => {
+    it('places the moved participant after the highest place in its new tier, so a tier with gaps never repeats a place', async () => {
       const { store, service, event, tier1, tier2, add } = await tiered();
       const [first, third, moving] = [add('First'), add('Third'), add('Moving')];
       await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
-        { sportEventParticipantId: first.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 0, source: 'AUTO_ODDS' },
-        { sportEventParticipantId: third.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 2, source: 'AUTO_ODDS' },
-        { sportEventParticipantId: moving.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 0, source: 'AUTO_ODDS' },
+        { sportEventParticipantId: first.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 0 },
+        { sportEventParticipantId: third.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 2 },
+        { sportEventParticipantId: moving.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 0 },
       ]);
 
       await service.updateParticipants(event.id, [{ sportEventParticipantId: moving.id, tierKey: 'tier-2', price: 900 }], ADMIN);
 
       expect(store.valuationRows.find((row) => row.sportEventParticipantId === moving.id)).toMatchObject({
-        sportEventSlotTierId: tier2.id, tierOrderIndex: 3, tierAssignedSource: 'MANUAL', price: 900, priceAssignedSource: 'MANUAL',
+        sportEventSlotTierId: tier2.id, tierOrderIndex: 3, price: 900,
       });
     });
 

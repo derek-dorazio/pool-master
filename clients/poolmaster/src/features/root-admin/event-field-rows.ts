@@ -1,5 +1,5 @@
 import { tierLabel } from '@poolmaster/contract/display-strings';
-import { FieldValueSetBy, ValuationSource } from '@poolmaster/contract';
+import { FieldValueSetBy } from '@poolmaster/contract';
 import type { SportEventOverviewDto, SportEventParticipantDto, SportEventTierDto } from '@/lib/api';
 
 /** One row of the Event page's Field grid: the field row, with its tier, feed facts and set-by read flat. */
@@ -23,14 +23,13 @@ export type EventFieldRow = {
 };
 
 /**
- * Manual when a root admin corrected its tier or price, so that kind no longer follows automatic
- * tiering or pricing for the event; Auto when either was set automatically; null when neither is set.
+ * Manual when a standing admin override holds its tier or price, so automatic tiering or pricing
+ * keeps that value; Auto when either was set by the calculation; null when neither is set.
  */
 export function fieldValueSetBy(valuation: SportEventParticipantDto['valuation']): FieldValueSetBy | null {
   if (valuation === null) return null;
-  const sources = [valuation.tierAssignedSource, valuation.priceAssignedSource];
-  if (sources.includes(ValuationSource.MANUAL)) return FieldValueSetBy.MANUAL;
-  return sources.some((source) => source !== null) ? FieldValueSetBy.AUTO : null;
+  if (valuation.tierOverrideId !== null || valuation.priceOverrideId !== null) return FieldValueSetBy.MANUAL;
+  return valuation.tierAssignedSource !== null || valuation.priceAssignedSource !== null ? FieldValueSetBy.AUTO : null;
 }
 
 /** The Field grid's rows, in the field's own order, each with its tier and its place in the feed. */

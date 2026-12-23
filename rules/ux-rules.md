@@ -695,7 +695,7 @@ administration area (root admin included), reusing the same shared components.
     until its family gains one.
 18. **Where a value came from has three words.** The API sends three codes per
     value and the screen words each from display strings: its source
-    (`FactSource`, which lands with #3281: FEED is **Feed**, SYSTEM is **Worked out**, ADMIN is
+    (`FactSource`, which lands with #3281: FEED is **Feed**, SYSTEM is **Calculated**, ADMIN is
     **Admin**), the kind of an admin value (FILL is **Fill**, CORRECTION is
     **Correction**), and the override's status (a kept override shows **Kept**, a
     badge of its own). A screen never folds two codes into one word, and never

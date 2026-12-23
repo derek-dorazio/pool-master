@@ -74,6 +74,7 @@ import { GameSideStatus, type ParticipantStandingStatus } from '../../../package
 import { stubInstance } from '../../support/stub-instance';
 import { EmailService } from '../../../packages/core-api/src/modules/email';
 import { z } from 'zod';
+import { flatMyEntries } from '../../support/my-entries';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -417,6 +418,7 @@ function buildGolfFieldView(input: {
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     },
     valuation: null,
+    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: golfStanding({
       sportEventParticipantId: input.id,
       status: input.status as ParticipantStandingStatus,
@@ -2738,7 +2740,7 @@ describe('ContestService boards read for emails and my entries', () => {
         sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([notStarted]) }),
       });
 
-      const { entries, places } = await service.listMyLeagueEntries('league-1', 'user-1');
+      const { entries, places } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
 
       expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
       expect(places).toEqual([]);
@@ -2854,7 +2856,7 @@ describe('ContestService list reads', () => {
       }),
     });
 
-    const { entries } = await service.listMyLeagueEntries('league-1', 'user-1');
+    const { entries } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
 
     expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
   });

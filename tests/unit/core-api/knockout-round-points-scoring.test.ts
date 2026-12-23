@@ -98,6 +98,7 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): SportEvent
     entry,
     participant,
     valuation: null,
+    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
     rounds: [],
     fieldResults: [],

@@ -53,6 +53,8 @@ function entry({ family = ScoringFamily.STROKE_PLAY, isTest = false, standing = 
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => standingOverride,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(ROW_ID, { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.FIELD_ROW_PLACE, { sportEventId: EVENT_ID, sportEventParticipantId: ROW_ID }) }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, closedValue: close.closedValue }); return true; },
+    openMany: async () => { throw new Error('A place entry opens one override.'); },
+    closeManyByAdmin: async () => { throw new Error('A place entry closes one override.'); },
   };
   const event = { id: EVENT_ID, sport: Sport.GOLF, scoringFamily: family } as SportEvent;
   const placeEntry = new FieldRowPlaceEntry({

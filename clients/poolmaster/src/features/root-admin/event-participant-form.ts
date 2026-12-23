@@ -26,6 +26,8 @@ export const participantSchema = z.object({
   price: numeric('price'),
   ranking: numeric('ranking'),
   seedNumber: numeric('seedNumber'),
+  /** Why a tier or price is set by hand; the API asks for it on any event but a test event. */
+  note: formText(),
 });
 export type ParticipantValues = z.infer<typeof participantSchema>;
 
@@ -41,6 +43,7 @@ export function participantValuesOf(entry: EventFieldEntry, tiers: readonly Spor
     price: typed(eventFieldServerValue(entry, 'price')),
     ranking: typed(entry.ranking),
     seedNumber: typed(entry.seedNumber),
+    note: '',
   };
 }
 
@@ -78,4 +81,10 @@ export function participantCorrection(
   const tierKey = editable.tierAndPrice && values.tierKey !== '' && values.tierKey !== current.tierKey ? values.tierKey : undefined;
   if (Object.keys(changes).length === 0 && tierKey === undefined) return null;
   return { sportEventParticipantId: entry.id, ...changes, ...(tierKey !== undefined && { tierKey }) };
+}
+
+/** Whether a Save sets a tier or price by hand, which opens an admin override and so says why. */
+export function setsTierOrPrice(values: ParticipantValues, current: ParticipantValues, editable: ParticipantEditable): boolean {
+  if (!editable.tierAndPrice) return false;
+  return (values.tierKey !== '' && values.tierKey !== current.tierKey) || values.price !== current.price;
 }

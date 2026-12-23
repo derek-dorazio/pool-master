@@ -82,7 +82,7 @@ export function decideAdminEntry<Value>(fact: AdminOverrideFactPolicy<Value>, st
 }
 
 export interface AdminOverrideEntriesDeps {
-  overrides: Pick<AdminOverrideRepository, 'open' | 'closeByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'>;
   /** The scope's lock an entry takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
 }
@@ -112,5 +112,18 @@ export class AdminOverrideEntries {
       await this.deps.overrides.closeByAdmin(decision.supersedes.id, { reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: source.userId, closedAt: at, closedValue: decision.replaced });
     }
     return this.deps.overrides.open({ subject, kind: decision.kind, enteredByUserId: source.userId, enteredAt: at, note: source.note });
+  }
+
+  /**
+   * `record` for many entries of one save (#3287: a drag-and-drop save's hand placements, with its
+   * one note): the overrides they replace close as superseded, and the new ones open in one statement.
+   */
+  async recordMany(lock: AdminOverrideScopeLock, entries: ReadonlyArray<{ subject: AdminOverrideKey; decision: Extract<AdminEntryDecision, { refused: null }> }>, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
+    const unlocked = entries.find(({ subject }) => !lock.facts.includes(subject.fact));
+    if (unlocked !== undefined) throw new Error(`An entry of ${unlocked.subject.fact} was recorded under a lock taken for ${lock.facts.join(', ')}.`);
+    await this.deps.overrides.closeManyByAdmin(entries.flatMap(({ decision }) => (decision.supersedes === null
+      ? []
+      : [{ overrideId: decision.supersedes.id, close: { reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: source.userId, closedAt: at, closedValue: decision.replaced } }])));
+    await this.deps.overrides.openMany(entries.map(({ subject, decision }) => ({ subject, kind: decision.kind, enteredByUserId: source.userId, enteredAt: at, note: source.note })));
   }
 }

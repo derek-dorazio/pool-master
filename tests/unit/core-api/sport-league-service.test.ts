@@ -757,7 +757,8 @@ describe('SportLeagueService — event sync', () => {
     // A field sync's switch reaches the field rows' overrides (#3286).
     standingOverridesOfLeague.mockResolvedValueOnce([standing('status', AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION, atRow)]);
     const field = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: 'pl-pga' });
-    expect(standingOverridesOfLeague).toHaveBeenLastCalledWith('sl-pga', [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS]);
+    // The field sync's valuation run follows it, so a hand tier or price is listed too (#3287).
+    expect(standingOverridesOfLeague).toHaveBeenLastCalledWith('sl-pga', [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS, AdminOverrideFact.SLOT_VALUATION_TIER, AdminOverrideFact.SLOT_VALUATION_PRICE]);
     expect(field.overrides).toEqual([
       { adminOverrideId: 'status', fact: AdminOverrideFact.FIELD_ROW_STATUS, named: { ...atRow, sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
     ]);

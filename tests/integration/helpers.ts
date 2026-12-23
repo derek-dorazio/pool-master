@@ -1323,6 +1323,9 @@ async function cleanupSportEventParticipantArtifacts(
       },
     },
   });
+  // A valuation's overrides restrict its delete (#3287): they go first.
+  const rowEvents = await database.sportEventParticipant.findMany({ where: { id: { in: sportEventParticipantIds } }, select: { sportEventId: true } });
+  await database.adminOverride.deleteMany({ where: { valuation: { sportEventId: { in: [...new Set(rowEvents.map((row) => row.sportEventId))] }, sportEventParticipantId: { in: sportEventParticipantIds } } } });
   await database.sportEventSlotParticipantValuation.deleteMany({
     where: {
       sportEventParticipantId: {
