@@ -279,12 +279,6 @@ class Loader {
   readonly rows: LoadRow[] = [];
   /** Each sport league's definition on the site, by name: its sport's, with the league's participant type and scoring family. */
   private readonly leagueDefinitions = new Map<string, SportLeagueDefinition>();
-  /**
-   * The leagues whose box scores sync from the test data provider (`loadTestDataRoster`): a test
-   * event's box score is then fed, so this run enters none by hand (#3290 P1c,
-   * `takesHandTestData`); they come as BOX_SCORES documents.
-   */
-  private readonly boxScoresFromTestData = new Set<string>();
   private readonly apply: boolean;
   private readonly contents: ReadonlySet<SportDataContent>;
   private readonly offsetDays: number;
@@ -535,7 +529,6 @@ class Loader {
       this.report({ ...at, action: LoadAction.SKIP, detail: 'the league has no playing positions, so it takes no roster' });
       return;
     }
-    this.boxScoresFromTestData.add(league.name);
     const players = (league.rosterPlayers ?? []).map((player) => ({ player, participantId: participantIds.get(player.key) ?? undefined, teamId: participantIds.get(player.team) ?? undefined }));
     this.report({ ...at, action: rosterSync === null ? LoadAction.ADD : LoadAction.UPDATE, detail: `${players.length} roster players through the test data provider's ${setup.providerLeagueCode}` });
     if (!this.apply) return;
@@ -1115,9 +1108,7 @@ class Loader {
       await release();
       await cancelPostponedGamesFor(client, eventId, event);
       await enterBracketResultsFor(client, eventId, event, this.options.resultsThrough ?? this.options.now, new Date(shiftedEventDates(event, this.offsetDays).startDate));
-      if (boxScores && this.boxScoresFromTestData.has(league.name)) {
-        this.report({ sportLeague: league.name, subject: LoadSubject.BOX_SCORE, action: LoadAction.SKIP, name: event.name, detail: 'the league\'s box scores sync from test data, so they come as BOX_SCORES documents, not by hand' });
-      } else if (boxScores) {
+      if (boxScores) {
         const written = await enterBoxScoresFor(client, eventId, event, league.rosterPlayers ?? [], participantIds);
         this.report({ sportLeague: league.name, subject: LoadSubject.BOX_SCORE, action: LoadAction.ADD, name: event.name, detail: `${written} of ${(event.boxScores ?? []).length} Games' box scores` });
       }
@@ -1290,13 +1281,9 @@ export async function catchUpTestEvents(
           // The Games go where the site has the event, as the first run's shift put them (#1722).
           if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEventOnSite(fileEvent, eventStart), name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
-          // A league whose box scores sync from test data takes them as documents, not by hand (#3290 P1c).
-          const boxScoresFed = syncProviderOf(siteLeague, ProviderSyncKind.BOX_SCORES)?.providerCode === ProviderCode.TEST_DATA;
-          if (!boxScoresFed && file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
+          if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
             const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
             if (apply && written > 0) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
-          } else if (boxScoresFed && (fileEvent.boxScores ?? []).length > 0) {
-            details.push('box scores come as documents, as the league syncs them from test data');
           }
         }
       }

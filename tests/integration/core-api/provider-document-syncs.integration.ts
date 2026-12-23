@@ -979,7 +979,7 @@ describe('an event of a league one of whose syncs reads a provider naming our ke
 });
 
 describe('the two forms of the rule for which syncs write an event (#3290)', () => {
-  it('agree for every sync kind: the database form (syncMayWrite) lets each kind write exactly the kinds the read form (eventSyncRowsOf) says feed the event, so a test event whose EVENTS read names our keys and whose SCORES read a vendor is written by EVENTS alone, and a real event of the same league by every kind', async () => {
+  it('agree for every sync kind: the database form (syncMayWrite) lets each kind write exactly the kinds the read form (eventSyncRowsOf) says feed the event, so a test event whose EVENTS read names our keys and whose SCORES read a vendor is written by EVENTS alone once it holds an id there, one made by hand (holding none) by no kind, and a real event of the same league by every kind', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const documents = await documentLeague(admin.headers);
@@ -991,7 +991,10 @@ describe('the two forms of the rule for which syncs write an event (#3290)', () 
       await linkTestSlot(prisma, event, isTestData);
       return event;
     };
-    const [testEvent, realEvent] = [await eventOn(true), await eventOn(false)];
+    const [testEvent, handMade, realEvent] = [await eventOn(true), await eventOn(true), await eventOn(false)];
+    // The id its load wrote at the provider naming our keys.
+    const at = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId, providerLeagueId: documents.id }, select: { id: true, providerLeague: { select: { providerId: true } } } });
+    await prisma.sportEventProviderMapping.create({ data: { sportEventId: testEvent.id, providerId: at.providerLeague.providerId, sportLeagueProviderMappingId: at.id, externalId: testEvent.id } });
     const kinds = Object.values(ProviderSyncKind);
     /** Each kind the database form lets write the event, and each the read form says feeds it, in the order of the kinds. */
     const formsOf = async (sportEventId: string) => {
@@ -1002,6 +1005,7 @@ describe('the two forms of the rule for which syncs write an event (#3290)', () 
     };
 
     expect(await formsOf(testEvent.id)).toEqual({ testEvent: true, writtenBy: [ProviderSyncKind.EVENTS], fedBy: [ProviderSyncKind.EVENTS] });
+    expect(await formsOf(handMade.id)).toEqual({ testEvent: true, writtenBy: [], fedBy: [] });
     expect(await formsOf(realEvent.id)).toEqual({ testEvent: false, writtenBy: kinds, fedBy: kinds });
   });
 });

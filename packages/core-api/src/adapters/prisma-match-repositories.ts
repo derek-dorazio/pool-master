@@ -29,7 +29,7 @@ import type {
   HeldBracket,
   KeptBracketMatch,
 } from '@poolmaster/shared/db';
-import { MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
@@ -528,10 +528,18 @@ function toProviderMappedGame({ providerMappings, ...game }: Prisma.SportEventRo
  * by (`leagueMappingsOf`): the mapping its syncs read, or its one mapping of the provider while it
  * selects none. Throws where that is not a mapping of the provider, or is not one.
  */
-/** The league of an event, and every mapping at a provider naming our keys some sync of it reads (#3288 slice c3): one read. */
+/**
+ * The league of an event, and every mapping at a provider naming our keys some sync of it reads
+ * (#3288 slice c3): one read. None for a test event (#3290): its Games' ids are written by its load
+ * alone, as the provider's own ids, and one made by hand holds none, so no sync feeds it.
+ */
 async function ourKeysMappingsOfEvent(tx: RepositoryTransactionClient, sportEventId: string): Promise<{ sportLeagueId: string; mappings: OurKeysSyncMapping[] }> {
-  const event = await tx.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true, sportLeague: { select: { syncProviders: SYNC_MAPPINGS_WITH_PROVIDER_SELECT } } } });
-  return { sportLeagueId: event.sportLeagueId, mappings: ourKeysGameMappingsOf(event.sportLeague.syncProviders) };
+  const event = await tx.sportEvent.findUniqueOrThrow({
+    relationLoadStrategy: 'join',
+    where: { id: sportEventId },
+    select: { sportLeagueId: true, sportLeague: { select: { syncProviders: SYNC_MAPPINGS_WITH_PROVIDER_SELECT } }, slots: { select: { seasonSlot: { select: { isTestData: true } } } } },
+  });
+  return { sportLeagueId: event.sportLeagueId, mappings: isTestEvent(event.slots.map(({ seasonSlot }) => seasonSlot)) ? [] : ourKeysGameMappingsOf(event.sportLeague.syncProviders) };
 }
 
 async function eventLeagueMappingOf(tx: RepositoryTransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {

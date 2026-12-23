@@ -285,8 +285,13 @@ ready checks pass, within its league's window before the start.
   *Provider and Adapter Registry Discipline*). It is made by hand, with no provider mapping, or
   loaded as documents (#3290; Derek, 2026-12-17, #3260: test events load through the normal load).
   Two rules hold it. A sync of a kind writes it only when the league's sync of that kind reads a
-  provider that names our own keys, whose documents name the test slot by its id; a vendor's feed
-  never reaches one. And it never counts as real play: ratings, cups, a championship year,
+  provider that names our own keys, whose documents name the test slot by its id, and that provider
+  can name the event: the event or one of its Games holds an id there. Only the event's load writes
+  a test event's ids (the identity action and a Game's insert write none for it), so a test event
+  made by hand is fed by nothing and its hand entries are plain writes, while a loaded one waits
+  for its documents and a hand entry on it is an override. This is not a branch for slice D to
+  remove: it says which of the two a test event is. A vendor's feed never reaches one. And it never
+  counts as real play: ratings, cups, a championship year,
   Upcoming starts and the findings about real play leave it out.
 - **Every provider key lives in a `…ProviderMapping` table**, by inclusion only, and the
   provider itself is a table, so its settings are rows rather than environment config.

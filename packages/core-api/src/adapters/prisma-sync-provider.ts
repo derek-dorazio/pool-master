@@ -159,12 +159,45 @@ function syncProviderLeagueOf(row: SyncProviderRow, kind: ProviderSyncKind): Sel
 /**
  * A league's sync rows as one of its events takes them (#3290; the 12-17 decision on #3260): a
  * real event every kind its league syncs, a test event only the kinds whose provider names our own
- * keys (`Provider.namesOurKeys`), which loads it as documents. The one place an event read decides
- * which of its league's syncs reach it; the database form of the same rule is `syncMayWrite`.
+ * keys (`Provider.namesOurKeys`), which loads it as documents, and only when such a provider can name
+ * it (`NAMED_AT_OUR_KEYS`): one made by hand takes none. The one place an event read decides which
+ * of its league's syncs reach it; the database form of the same rule is `syncMayWrite`.
  */
-export function eventSyncRowsOf<Row extends SyncProviderRow>(row: Row, testEvent: boolean): Row {
+export function eventSyncRowsOf<Row extends SyncProviderRow>(row: Row, testEvent: boolean, nameable: boolean): Row {
   if (!testEvent) return row;
-  return { ...row, syncProviders: row.syncProviders.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys) };
+  return { ...row, syncProviders: nameable ? row.syncProviders.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys) : [] };
+}
+
+/** A provider row of an event or a Game at a provider that names our keys, as the load of a document writes for what it makes (#3290). */
+const AT_OUR_KEYS_PROVIDER = { sportLeagueProviderMapping: { providerLeague: { provider: { namesOurKeys: true } } } } as const;
+
+/** A match with a Game such a provider names. */
+const MATCH_NAMED_AT_OUR_KEYS = { games: { some: { providerMappings: { some: AT_OUR_KEYS_PROVIDER } } } } as const;
+
+/**
+ * An event a provider naming our keys can name (#3290, architecture 12-23): it, or one of its
+ * Games, holds an id at such a provider. A test event takes its syncs only then; one made by hand
+ * holds none and is fed by nothing, so its hand entries are plain writes. The load of a document is
+ * the one writer of a test event's ids (the identity mapping writes none for a test event). This is
+ * not a branch for test events that slice D removes: a test event is always loaded or made by hand,
+ * and this says which. The database form; the read form is `NAMED_AT_OUR_KEYS_COUNT`.
+ */
+export const NAMED_AT_OUR_KEYS = {
+  OR: [{ providerMappings: { some: AT_OUR_KEYS_PROVIDER } }, { matches: { some: MATCH_NAMED_AT_OUR_KEYS } }],
+} satisfies Prisma.SportEventWhereInput;
+
+/**
+ * `NAMED_AT_OUR_KEYS` asked inside an event's own read, as a filtered relation count: no rows
+ * loaded and no added statement. Read with `relationLoadStrategy: 'join'` only, where each count is
+ * a lateral subquery on the event; the default strategy groups the whole relation table instead.
+ */
+export const NAMED_AT_OUR_KEYS_COUNT = {
+  select: { providerMappings: { where: AT_OUR_KEYS_PROVIDER }, matches: { where: MATCH_NAMED_AT_OUR_KEYS } },
+} as const;
+
+/** Whether the counts `NAMED_AT_OUR_KEYS_COUNT` reads say a provider naming our keys can name the event. */
+export function nameableAtOurKeys(count: { providerMappings: number; matches: number }): boolean {
+  return count.providerMappings > 0 || count.matches > 0;
 }
 
 /** The provider id a kind's synced facts carry; null when that kind is not synced. */

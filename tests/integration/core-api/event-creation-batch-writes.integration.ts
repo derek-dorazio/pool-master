@@ -227,7 +227,9 @@ describe('Creating one event (#1253)', () => {
     // read once for every round, and the slots are read once together, with their events (#2006). The
     // default tiers go in the event's tier-set slot's set, and the summary reads its tier slots, with
     // whether a tiered or budget template lists each (#2044). The read counts the event's Round rows
-    // by event id (#2008). The summary reads the contest types its league's templates offer once (#2020).
+    // by event id (#2008), and every read of the event joins its provider ids, slots, Season, league
+    // and sport into its own statement (#3290). The summary reads the contest types its league's
+    // templates offer once (#2020).
     // Its tier slots' read takes their event's status, one read of sport_events more (#2248).
     // Then the event's derivation, in the same unit of work (#3117): its locks (the event's row lock,
     // taken first so a root admin's lock write waits (#3080), the league's lock profile, the event's slots and Games, one update of its slot's lock, whose move writes its
@@ -236,11 +238,11 @@ describe('Creating one event (#1253)', () => {
     expect(statementCounts(statements)).toEqual([
       ['INSERT background_jobs', 1], ['INSERT sport_event_rounds', 1], ['INSERT sport_event_slot_tiers', 1], ['INSERT sport_event_slots', 1], ['INSERT sport_events', 1],
       ['SELECT contest_config_template_slots', 1], ['SELECT contest_config_templates', 1], ['SELECT platform_lock_profiles', 1], ['SELECT platform_tier_profile_ranges', 1],
-      ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 3], ['SELECT providers', 3],
-      ['SELECT sport_event_provider_mappings', 2], ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 3],
-      ['SELECT sport_event_slots', 7], ['SELECT sport_events', 5], ['SELECT sport_league_competition_slots', 6],
-      ['SELECT sport_league_competitions', 2], ['SELECT sport_league_phases', 2], ['SELECT sport_league_provider_mappings', 3], ['SELECT sport_league_season_competition_slots', 8],
-      ['SELECT sport_league_seasons', 2], ['SELECT sport_league_sync_providers', 3], ['SELECT sport_leagues', 4], ['SELECT sports', 3],
+      ['SELECT platform_tier_profile_sources', 1], ['SELECT platform_tier_profiles', 1], ['SELECT provider_leagues', 1], ['SELECT providers', 1],
+      ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 1],
+      ['SELECT sport_event_slots', 5], ['SELECT sport_events', 5], ['SELECT sport_league_competition_slots', 4],
+      ['SELECT sport_league_provider_mappings', 1], ['SELECT sport_league_season_competition_slots', 6],
+      ['SELECT sport_league_sync_providers', 1], ['SELECT sport_leagues', 2], ['SELECT sports', 1],
       ['UPDATE sport_league_season_competition_slots', 1],
     ]);
     expect(created).toEqual(await sportEvents.requireAdminSummary(created.event.id));

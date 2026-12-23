@@ -716,9 +716,9 @@ describe('game scores from a provider', () => {
       // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
       // the derivation's reads of the event names its provider ids' providers (#2004). The batch's
       // findings close under the Provider row the sync read, with no read of their own (#3406).
-      ['SELECT providers', 2],
+      ['SELECT providers', 1],
+      // The event's own provider ids are joined into its read (#3290).
       ['SELECT sport_event_participants', 1],
-      ['SELECT sport_event_provider_mappings', 1],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each Game's side results with their periods (#2046): the matches' and the Games' reads,
@@ -729,23 +729,22 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_round_match_games', 2],
       ['SELECT sport_event_round_match_sides', 4],
       ['SELECT sport_event_round_matches', 1],
-      ['SELECT sport_event_rounds', 2],
+      ['SELECT sport_event_rounds', 1],
       // The rounds' slots (#2006), and the derivation's read of the event's slot definitions.
-      ['SELECT sport_event_slots', 3],
+      ['SELECT sport_event_slots', 2],
       // The event's lock, taken before the batch reads its standing overrides (#3501), and the event's read.
       ['SELECT sport_events', 3],
-      ['SELECT sport_league_competition_slots', 3],
+      ['SELECT sport_league_competition_slots', 2],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
-      ['SELECT sport_league_competitions', 2],
-      ['SELECT sport_league_phases', 1],
+      ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 3],
-      ['SELECT sport_league_seasons', 2],
-      ['SELECT sport_league_sync_providers', 2],
-      ['SELECT sport_leagues', 2],
+      ['SELECT sport_league_season_competition_slots', 2],
+      ['SELECT sport_league_seasons', 1],
+      ['SELECT sport_league_sync_providers', 1],
+      ['SELECT sport_leagues', 1],
       // The event's sport, read through its league (#2042), to pick its scoring family's writer.
-      ['SELECT sports', 2],
+      ['SELECT sports', 1],
       // Each side's own score in its Game (#2046), one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       // Each game's own status on its Game (#2007), one row each, as for its match, and for each Game
@@ -883,10 +882,10 @@ describe('game scores from a provider', () => {
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
       // read of the event names its provider ids' providers (#2004), one more each. The batch's
       // findings close under the Provider row the sync read, with no read of their own (#3406).
-      ['SELECT providers', 4],
+      ['SELECT providers', 1],
       ['SELECT sport_event_participant_standings', 2],
+      // The event reads join its provider ids into their own statements (#3290).
       ['SELECT sport_event_participants', 2],
-      ['SELECT sport_event_provider_mappings', 3],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each read of the matches reads their sides and their Games' side results (#2046), and each
@@ -899,25 +898,24 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_round_matches', 4],
       // The batch's round reads, and each full read of the event counting its Round rows by event
       // id (#2008): a fixed cost per read, not per round.
-      ['SELECT sport_event_rounds', 7],
+      ['SELECT sport_event_rounds', 4],
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
-      ['SELECT sport_event_slots', 8],
+      ['SELECT sport_event_slots', 5],
       // The event's lock, taken before the batch reads its standing overrides (#3501), and its reads.
       // One more: the tiebreaker step locks the batch's events before it reads their slots (#3555).
       ['SELECT sport_events', 6],
-      ['SELECT sport_league_competition_slots', 8],
-      ['SELECT sport_league_competitions', 4],
-      ['SELECT sport_league_phases', 3],
+      ['SELECT sport_league_competition_slots', 5],
+      ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
       ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-      ['SELECT sport_league_season_competition_slots', 8],
-      ['SELECT sport_league_seasons', 5],
-      ['SELECT sport_league_sync_providers', 5],
-      ['SELECT sport_leagues', 5],
-      ['SELECT sports', 4],
+      ['SELECT sport_league_season_competition_slots', 5],
+      ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_league_sync_providers', 2],
+      ['SELECT sport_leagues', 2],
+      ['SELECT sports', 1],
       // Each final's two side scores on its Game 1 (#2046), and the Game's status, one row each.
       ['UPDATE sport_event_round_match_game_side_results', 4],
       ['UPDATE sport_event_round_match_games', 2],

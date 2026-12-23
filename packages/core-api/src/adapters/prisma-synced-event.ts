@@ -9,27 +9,37 @@
  * A test event has two rules, each stated once here (#3290; the 12-17 decision on #3260 that test
  * events load through the normal load):
  * - A sync of a kind may write it only when the league's sync of that kind reads a provider that
- *   names our own keys (`Provider.namesOurKeys`), which loads it as documents; a vendor's feed never
- *   writes one (`syncMayWrite`).
+ *   names our own keys (`Provider.namesOurKeys`), which loads it as documents, and that provider
+ *   can name it: it or one of its Games holds an id there, which only its load writes. A vendor's
+ *   feed never writes one, and nothing writes one made by hand (`syncMayWrite`).
  * - It never counts as real: ratings, cups, a championship year, Upcoming starts and the findings
  *   about real play leave it out (`REAL_EVENT`).
  */
 import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
-import { syncsKindFrom } from './prisma-sync-provider';
+import { NAMED_AT_OUR_KEYS, syncsKindFrom } from './prisma-sync-provider';
 
 /** An event on no test slot: one that counts as real play. A test event never does, whoever loaded it. */
 export const REAL_EVENT: Prisma.SportEventWhereInput = { slots: { none: { seasonSlot: { isTestData: true } } } };
 
 /**
  * An event a sync of `kind` may write: one on no test slot, or a test event of a league whose sync
- * of `kind` reads a provider naming our keys. Per kind, as the provider is selected per kind: a
+ * of `kind` reads a provider naming our keys that can name the event (`NAMED_AT_OUR_KEYS`: it or a
+ * Game of it holds an id there, as its load writes; one made by hand holds none). Per kind, as the provider is selected per kind: a
  * test event whose field is loaded as documents takes no scores from a vendor its scores sync reads.
  */
 export function syncMayWrite(kind: ProviderSyncKind): Prisma.SportEventWhereInput {
-  // One anti-join on the event's slots, as `REAL_EVENT` reads them: no test slot of a league whose
-  // sync of `kind` names none of our keys. An OR of the two rules reads every Season slot instead.
-  return { slots: { none: { seasonSlot: { isTestData: true }, sportEvent: { sportLeague: { NOT: syncsKindFrom(kind, { providerLeague: { provider: { namesOurKeys: true } } }) } } } } };
+  // One anti-join on the event's slots, as `REAL_EVENT` reads them: no test slot of an event that
+  // is not both of a league whose sync of `kind` names our keys and nameable by such a provider.
+  // An OR of the two rules at the top reads every Season slot instead.
+  return {
+    slots: {
+      none: {
+        seasonSlot: { isTestData: true },
+        sportEvent: { NOT: { AND: [{ sportLeague: syncsKindFrom(kind, { providerLeague: { provider: { namesOurKeys: true } } }) }, NAMED_AT_OUR_KEYS] } },
+      },
+    },
+  };
 }
 
 /**

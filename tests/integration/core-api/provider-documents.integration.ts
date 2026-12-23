@@ -632,7 +632,7 @@ describe('PrismaProviderDocumentRepository', () => {
     await expect(repository().findSeasonTargets(providerLeague.id, ProviderSyncKind.SCORES, '2027')).resolves.toEqual([]);
   });
 
-  it('findEventTargets answers the event the provider league names by the id, and for a Season\'s id that Season\'s events with no id of their own there, a test event among them, since the provider league names our keys (#3290)', async () => {
+  it('findEventTargets answers the event the provider league names by the id, and for a Season\'s id that Season\'s events with no id of their own there: a test event among them whose Game holds the id its load wrote there, since the provider league names our keys, but not one made by hand, which holds none (#3290)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
@@ -641,11 +641,21 @@ describe('PrismaProviderDocumentRepository', () => {
     const bySeason = await event(league, 'Read by its Season');
     const testEvent = await event(league, 'Test event');
     await linkTestSlot(getPrisma(), testEvent);
+    const prisma = getPrisma();
+    await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]);
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: testEvent.id }, select: { id: true, sportEventSlotId: true } });
+    // Its Game made on a test event holds no id of our own there; the load of its document writes the one it names.
+    const match = await createMatchRow(prisma, { sportEventId: testEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
+    const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, providerLeagueId: providerLeague.id }, select: { id: true } });
+    await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: mapping.id, externalId: 'game-1' } });
+    const handMade = await event(league, 'Test event made by hand');
+    await linkTestSlot(getPrisma(), handMade);
     await event(elsewhere, 'Another provider league', 'open-1');
     const target = (sportEventId: string) => ({ sportLeagueId: league.sportLeagueId, sportEventId });
 
     await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-1')).resolves.toEqual([target(own.id)]);
-    // A test event takes the documents of a provider naming our keys (`syncMayWrite`), whose leagues these are.
+    // A test event takes the documents of a provider naming our keys that can name it (`syncMayWrite`), whose leagues these are.
     expect(new Set(await repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID))).toEqual(new Set([target(bySeason.id), target(testEvent.id)]));
     await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-2')).resolves.toEqual([]);
   });
