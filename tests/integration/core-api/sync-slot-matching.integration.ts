@@ -1,4 +1,4 @@
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +15,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
+import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -28,6 +28,7 @@ import { JobTrigger, LockSource, MatchStatus, ProviderSyncKind, ProviderSyncRunS
 import { ProviderSyncRunDetailDtoSchema, ProviderSyncRunDetailsDtoSchema, SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { unexercised } from '../../support/unexercised';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { testDomainEvents } from '../../support/domain-events';
 import { createMatchRow } from '../../support/match-rows';
@@ -376,7 +377,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return { slotId, sportEventId: eventSlot.sportEventId, match, gameId: game.id };
     }
     // The lock-time job's refresh, as that job runs it.
-    const lockTimes = (now: Date) => calledVia(new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), domainEvents: testDomainEvents(), now: () => now }), viaJobHandler);
+    const lockTimes = (now: Date) => calledVia(new LockTimeService({ seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), locks: integrationAdapters(getAppPrisma()).scopeLocks, domainEvents: testDomainEvents(), toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now }), viaJobUnit);
     const locksOf = async (slotId: string, gameId: string) => {
       const [slot, game] = await Promise.all([
         getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } }),

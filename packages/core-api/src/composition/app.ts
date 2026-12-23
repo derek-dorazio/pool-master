@@ -384,7 +384,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
-  const lockTimes = buildLockTimeService(adapters, { domainEvents, logger: app.log, now });
+  const lockTimes = buildLockTimeService(adapters, { domainEvents, toldOfLockMove: contestNotices, logger: app.log, now });
   const slotTiebreakers = new SlotTiebreakerService({
     now: now,
     slots: adapters.slotTiebreakers,
@@ -440,6 +440,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     slotStatuses,
     competitions: seasonCompetitionStatuses,
     results: eventResults,
+    scopeLocks: adapters.scopeLocks,
     unitOfWork: jobUnitOfWork,
   });
   // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).
@@ -1144,6 +1145,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
+    lockTimes,
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
       derivations: eventDerivations,
       logger: app.log.child({ module: 'events.slot-window' }),

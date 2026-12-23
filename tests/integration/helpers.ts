@@ -12,6 +12,7 @@
  */
 
 import { COVERING_TEMPLATE_KEY } from '../support/sync-slots';
+import { unexercised } from '../support/unexercised';
 import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
@@ -72,6 +73,7 @@ import type { EmailConfig, IngestionScheduleConfig } from '@poolmaster/shared/dt
 import { type AppSettingsService } from '../../packages/core-api/src/modules/platform/app-settings-service';
 import { type PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import {
+  createEmailOutbox,
   EMAIL_SETTINGS,
   SnsMessageVerifier,
   readApplicationBaseUrl,
@@ -83,6 +85,7 @@ import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
+import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
@@ -429,7 +432,19 @@ export function integrationEventsModuleServices(
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks, findings: integrationSyncFindings(prisma), logger: fakeLogger() }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
+    lockTimes: integrationAdminLockTimes(prisma, wiring.domainEvents),
   };
+}
+
+/**
+ * The lock time service as the events routes have it (#3080): a root admin's lock move answers who
+ * the lock-moved email tells from the app's own contest notices, as app.ts wires them.
+ */
+export function integrationAdminLockTimes(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents()): LockTimeService {
+  const logger = fakeLogger();
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
+  const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(prisma), email, jobs: integrationBackgroundJobs(prisma).queue, appBaseUrl: 'https://app.example.test', logger });
+  return buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: notices, logger, now: () => new Date() });
 }
 
 /** A job's unit of work, as the app's runner opens one: what a sync's own write steps run in when a test builds the sync. */
@@ -564,13 +579,14 @@ export function integrationAdminSlotStatuses(
 ): AdminSlotStatusService {
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   // Its methods are a root admin's routes (#3414): a test that names its signed-in admin opens
-  // `viaAdmin` with that person around the call.
-  return calledVia(buildAdminSlotStatusService(integrationAdapters(prisma), {
+  // `viaAdmin` with that person around the call. A slot's move takes its event's row lock first
+  // (#3080), which holds only inside the unit of work its route opens, so it runs in one.
+  return eachCallAsWriteRoute(calledVia(buildAdminSlotStatusService(integrationAdapters(prisma), {
     now: () => new Date(),
     domainEvents,
     derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
-  }), viaRootAdminRequest);
+  }), viaRootAdminRequest), ['setSlotStatus']);
 }
 
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
@@ -592,11 +608,12 @@ export function integrationEventDerivations(
   // A write's derivation runs in the writer's entry point; one a test runs directly stands for the feed's sync job (#3414).
   return calledVia(new EventDerivations({
     dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons, overrides: integrationAdapters(prisma).adminOverrides, findings: integrationSyncFindings(prisma), now: () => new Date() }),
-    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
+    locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now: () => new Date() }),
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
+    scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
 }
@@ -606,10 +623,16 @@ export function integrationEventResults(prisma: PrismaClient = getAppPrisma(), d
   return new EventResults({ domainEvents, sportEvents: integrationAdapters(prisma).sportEvents });
 }
 
+/**
+ * The lock-time job's refresh never asks who a root admin's lock move would tell (#3080): that is
+ * the lock routes' read, which the app's own notices answer.
+ */
+const REFRESH_TELLS_NO_ONE_BY_HAND = { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') };
+
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
 export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): LockTimeService {
-  // Its one method is the lock-time job's (#3414).
-  return calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), now: () => new Date() }), viaJobHandler);
+  // Its one method is the lock-time job's (#3414), run in the job's unit of work, where it takes the events' row locks (#3080).
+  return calledVia(buildLockTimeService(integrationAdapters(prisma), { domainEvents: testDomainEvents(), toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now: () => new Date() }), viaJobUnit);
 }
 
 /**

@@ -19,6 +19,7 @@ import { placesByConfirmedGames, placesByWindow } from './slot-placement';
 import { NOT_TEST_EVENT, SYNCED_LEAGUE } from './prisma-synced-event';
 import type { RepositoryClient } from '../core/repository-client';
 import { kindMappingIdOf, kindSyncSelect } from './prisma-sync-provider';
+import { lockOf } from './prisma-lock';
 
 /** An event a provider syncs: of a synced league, and no test event. */
 const SYNCED_EVENT: Prisma.SportEventWhereInput = { sportLeague: SYNCED_LEAGUE, ...NOT_TEST_EVENT };
@@ -29,6 +30,8 @@ const GAME_SELECT = {
   scheduledDate: true,
   scheduledDatePrecision: true,
   status: true,
+  locksAt: true,
+  lockSource: true,
   sportEventId: true,
   providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } } },
   match: {
@@ -46,6 +49,8 @@ const SLOT_SELECT = {
   startsAt: true,
   startsAtPrecision: true,
   status: true,
+  locksAt: true,
+  lockSource: true,
   definition: {
     select: {
       name: true,
@@ -123,6 +128,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
           kickoff: kickoff?.at ?? null,
           kickoffPrecision: kickoff?.precision ?? null,
           status: game.status,
+          lock: lockOf(game),
           sides: game.match.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.sportEventParticipant?.participant.name ?? null })),
           openFindings: gameFindings
             .filter((finding) => namesGame(finding, game))
@@ -145,6 +151,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
         startsAt: slot.startsAt,
         startsAtPrecision: slot.startsAtPrecision,
         status: slot.status,
+        lock: lockOf(slot),
         event: event === null ? null : { id: event.id, name: eventNameIn(names, event.id), status: event.status },
         placedByWindow: selectedMappings.some((mapping) => placesByWindow(mapping.matchType)),
         placedByConfirmedGames: selectedMappings.some((mapping) => placesByConfirmedGames(mapping.matchType)),
