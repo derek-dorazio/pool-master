@@ -389,13 +389,13 @@ export function integrationDueSweeps(prisma: PrismaClient, wiring: {
 export function integrationPredictionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): PredictionService {
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
-  // As its entry points call it (#3414): a member's pick requests, and the void jobs.
+  // As its entry points call it (#3414): a member's pick requests, and the void jobs in their unit of work, where a void takes its event's lock (#3113).
   return calledVia(buildPredictionService(adapters, {
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,
     logger: wiring.logger ?? fakeLogger(),
-  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
+  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobUnit, reopenVoidedEntryWeeks: viaJobUnit });
 }
 
 /** The squares service (#1760), as index.ts builds it. */

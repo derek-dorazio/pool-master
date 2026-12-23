@@ -1432,6 +1432,16 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     return { store, event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, settlement };
   }
 
+  it('saves the same side\'s periods again with nothing after them: no decided Game and no new results version (#3113)', async () => {
+    const { event, service, game, settlement } = await weekWithSettledSlots();
+    await service.saveSidePeriodScores(event.id, game.id, 2, QUARTER_ONE, ADMIN_SOURCE);
+    const before = settlement.domainEvents.collected.length;
+
+    await service.saveSidePeriodScores(event.id, game.id, 2, QUARTER_ONE, ADMIN_SOURCE);
+
+    expect(settlement.domainEvents.collected.slice(before)).toEqual([]);
+  });
+
   it('writes only the side named while the game is played, raising nothing about a settled slot and saying the event\'s results changed', async () => {
     const { event, service, match, game, saveGamePeriodScores, raised, settlement } = await weekWithSettledSlots();
 
@@ -1444,6 +1454,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
 
   it('clears a side with an empty set on a decided game, first raising its changed Game for the settled-slot step and then saying the Game is decided again', async () => {
     const { event, homeAway, service, match, game, saveGamePeriodScores, raised, settlement } = await weekWithSettledSlots();
+    await service.saveSidePeriodScores(event.id, game.id, 1, QUARTER_ONE, ADMIN_SOURCE);
     await homeAway.recordResult(event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
 
     await service.saveSidePeriodScores(event.id, game.id, 1, [], ADMIN_SOURCE);

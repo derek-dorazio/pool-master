@@ -44,6 +44,9 @@ export class TestSeriesGameService {
    */
   async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<TestSeriesGameResponse> {
     const { sportEventId, roundNumber, matchNumber, gameNumber, body } = input;
+    // The event's lock before the match the write is decided on is read (#3113): two writers of
+    // one event's results come one after the other, each with its own results version.
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
     if (match === undefined) throw new SportEventError(`Event ${sportEventId} has no match ${String(matchNumber)} in round ${String(roundNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     const refuse = (why: string) => new SportEventError(`Game ${String(gameNumber)} of round ${String(roundNumber)} match ${String(matchNumber)}: ${why}`, 'TEST_SERIES_GAME_INVALID', 422);
@@ -71,12 +74,13 @@ export class TestSeriesGameService {
     // fed one is: sending the same final again (a loader re-run) settles nothing twice.
     const storedScore = (sideNumber: number) => stored?.sideResults.find((side) => side.sideNumber === sideNumber)?.score ?? null;
     const decides = completed && (stored?.status !== MatchStatus.COMPLETED || body.sides.some((side) => side.score !== storedScore(side.sideNumber)));
+    // A score or status the write moves on a Game not decided by it is still a result a board reads.
+    const moves = stored === undefined || stored.status !== body.status || body.sides.some((side) => side.score !== storedScore(side.sideNumber));
     const decidedAt = this.deps.now();
     const followUps = combineJobsForWrite(...await Promise.all([
       ...(created.length > 0 ? [this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId })] : []),
       ...(decides ? [this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt })] : []),
     ]));
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     await this.deps.games.applySync({
       sportEventId,
       providerCode: null,
@@ -101,7 +105,9 @@ export class TestSeriesGameService {
       ...(decides ? [EventWrite.GAME_DECIDED] : []),
       // A Game set to CANCELLED, or out of it, moves what its slot's lock reads.
       ...((stored?.status === MatchStatus.CANCELLED) !== (body.status === MatchStatus.CANCELLED) ? [EventWrite.GAMES_CANCELLED] : []),
-    ], [], decides ? [{ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }] : []);
+    ], [], decides
+      ? [{ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }]
+      : moves ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
     return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
   }
 }

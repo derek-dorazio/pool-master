@@ -86,6 +86,10 @@ export class GamePlayerScoreService {
       }
       return { gamesScored: 0, rowsWritten: 0 };
     }
+    // The Games' events' locks before the scores the write is decided on are read (#3113): two
+    // writers of one event's results come one after the other, each with its own results version.
+    const sportEventIds = [...new Set(games.map((game) => game.sportEventId))];
+    await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
     const [weights, statRows, stored] = await Promise.all([
       this.deps.scores.findProfileWeights([...new Set(games.flatMap((game) => game.platformScoringProfileIds))]),
       this.deps.stats.findGameStats(games.map((game) => game.sportEventRoundMatchGameId)),
@@ -112,8 +116,6 @@ export class GamePlayerScoreService {
     // or a second job for the same Games changes no score, so nothing that reads them runs again.
     const newlyFinal = finalBoxScoreGameIds.filter((gameId) => leagueGames.some((game) => game.sportEventRoundMatchGameId === gameId && !game.finalBoxScoreRead));
     if (newlyFinal.length === 0 && sameScoreRows(stored, rows)) return { gamesScored: games.length, rowsWritten: 0 };
-    const sportEventIds = [...new Set(games.map((game) => game.sportEventId))];
-    await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
     const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, finalBoxScoreGameIds, scoredAt: this.now() });
     if (!written) return null;
     await this.deps.eventResults.record(sportEventIds, [{

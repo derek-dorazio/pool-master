@@ -15,6 +15,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { cleanupTestData, createTestUser, getApp, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { resultsVersionsSince } from '../results-version';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -95,6 +96,21 @@ describe('PUT /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/
     expect(await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: match.id }, select: { status: true } })).toEqual({ status: MatchStatus.SCHEDULED });
     // A decided Game settles the contests picking its players, as a fed one does.
     expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_GAME_CONTESTS, payload: { path: ['sportEventRoundMatchGameId'], equals: sportEventRoundMatchGameId } } })).toBeGreaterThan(0);
+  });
+
+  it('gives the event a new results version with a Game it scores and with a corrected score, and none with the same Game sent again (#3113)', async () => {
+    const { event, rootAdmin } = await series();
+    const since = await resultsVersionsSince([event.id]);
+
+    await holdingBackgroundJobs(() => putGame(event.id, 2, gameTwo, rootAdmin));
+    const [scored] = await since();
+    await holdingBackgroundJobs(() => putGame(event.id, 2, gameTwo, rootAdmin));
+    const [repeated] = await since();
+    await holdingBackgroundJobs(() => putGame(event.id, 2, { ...gameTwo, sides: [{ sideNumber: 1, score: 2, homeAway: HomeAway.HOME }, { sideNumber: 2, score: 4, homeAway: HomeAway.AWAY }] }, rootAdmin));
+
+    expect(scored).toBeGreaterThan(0);
+    expect(repeated).toBe(scored);
+    expect((await since())[0]).toBeGreaterThan(scored);
   });
 
   it('refuses a real event with 409, a single-game match, a game past the series length and a Game out of turn with 422, a missing match with 404, and a member with 403, writing nothing', async () => {

@@ -242,6 +242,9 @@ export class RaceResultService {
    * an active runner, or a finisher's place, unentered.
    */
   async applyResults(sportEventId: string, input: RaceResultInput): Promise<void> {
+    // The event's lock before the results the write is decided on are read (#3113): two writers
+    // of one event's results come one after the other, each with its own results version.
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const preview = await this.previewResults(sportEventId, input);
     const invalid = preview.rows.filter((row) => row.change === null || row.sportEventParticipantId === null);
     if (invalid.length > 0) {
@@ -278,7 +281,12 @@ export class RaceResultService {
       scoreToPar: null,
       periodsCompleted: null,
     }));
-    const stored = raceResultsOf(await this.deps.fieldGames.findResults(sportEventId));
+    const changes = preview.rows.some((row) => row.change !== RaceResultChange.UNCHANGED);
+    const status = input.isOfficial ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS;
+    const storedResults = await this.deps.fieldGames.findResults(sportEventId);
+    const stored = raceResultsOf(storedResults);
+    // A race called official, or no longer, moves its Game's status though no runner's row changes.
+    const moves = changes || storedResults.some((result) => result.gameStatus !== status);
     const merged = new Map<string, Pick<RaceResultValues, 'resultStatus' | 'finishPosition'>>(
       stored.map((result) => [result.sportEventParticipantId, raceResultValues(result)]),
     );
@@ -295,23 +303,21 @@ export class RaceResultService {
       scoreToPar: null,
     }));
 
-    // The event's lock before its first write (#3113): the finding below is one.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     // A finishing order changed in a slot that has settled leaves its contests' standings behind:
     // raised before the write (SettledSlotCorrections says why).
-    if (preview.rows.some((row) => row.change !== RaceResultChange.UNCHANGED)) {
+    if (changes) {
       const race = (await this.deps.rounds.findBySportEvent(sportEventId)).filter((round) => round.roundNumber === RACE_ROUND_NUMBER);
       await this.deps.settledSlots.raiseIfSettled(sportEventId, race.map((round) => round.slot.seasonSlotId));
     }
 
-    const status = input.isOfficial ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS;
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [{ roundNumber: RACE_ROUND_NUMBER, status, completedAt: input.isOfficial ? asOf : null, sides }],
       standings,
       jobs: [],
       writtenAt: asOf,
     });
-    await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED], [], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    // The same finishing order sent again changes no result: the event keeps its results version.
+    await this.deps.derivations.afterWrite([sportEventId], moves ? [EventWrite.MATCH_STATUS_MOVED] : [], [], moves ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
     this.deps.logger?.info({
       sportEventId,
       rows: sides.length,

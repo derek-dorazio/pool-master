@@ -47,6 +47,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { rowLocksOver } from '../../support/lock-code';
+import { resultsVersionsSince } from '../results-version';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -315,6 +316,21 @@ describe('VOID_UNPLAYED_GAME_PICKS job', () => {
     expect(await picksOf(postponed)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_POSTPONED }]);
 
     await expect(expectSecondRunWritesNothing(() => handler({ sportEventId: week.event.id }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('gives the event a new results version with a void, and none with a second run that voids nothing (#3113)', async () => {
+    const week = await providerWeek(WEEK_1);
+    await enteredContest(ContestType.PICK_EM, [week]);
+    await postpone(week, expectDefined(week.games[0]));
+    const handler = voidUnplayedGamePicksJobHandler(predictionsOnApp());
+    const since = await resultsVersionsSince([week.event.id]);
+
+    await handler({ sportEventId: week.event.id });
+    const [voided] = await since();
+    await handler({ sportEventId: week.event.id });
+
+    expect(voided).toBe(1);
+    expect(await since()).toEqual([1]);
   });
 
   it('[late-data] a second game postponed after the first void ran voids its picks and queues the pool\'s reopen job again, which reopens what the new void left short', async () => {

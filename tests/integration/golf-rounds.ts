@@ -1,11 +1,11 @@
-import { calledVia, viaJobHandler } from '../support/in-memory-background-jobs';
+import { calledVia } from '../support/in-memory-background-jobs';
 import type { PrismaClient } from '@prisma/client';
 import { GameSideStatus, MatchStatus } from '../../packages/shared/domain';
 import { adaptersOver } from '../support/adapters-over';
 import { recordingDerivations } from '../support/event-derivations';
 import { createStrokePlayResultService } from '../../packages/core-api/src/modules/events/wiring';
 import type { GolfRoundStatus } from '../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
-import { integrationAdapters, integrationSyncFindings, asRootAdminRequest, viaRootAdminRequest } from './helpers';
+import { integrationAdapters, integrationSyncFindings, asRootAdminRequest, viaRootAdminWriteRoute, viaJobUnit } from './helpers';
 
 /** One golfer's score in a round, as the stroke-play writer stores it. */
 export interface GolfRoundScore {
@@ -76,6 +76,6 @@ export interface EnteredGolfRound {
  * the test gives it: the upload's derivation is recorded, not run. The event must have the round.
  */
 export async function enterGolfRound(sportEventId: string, roundNumber: number, rounds: readonly EnteredGolfRound[]): Promise<void> {
-  const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
+  const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaJobUnit });
   await asRootAdminRequest(() => scores.applyRoundScores(sportEventId, roundNumber, rounds.map((round) => ({ ...round, status: round.status === undefined ? GameSideStatus.FINISHED : round.status }))));
 }

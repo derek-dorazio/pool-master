@@ -342,7 +342,8 @@ export class MatchResultService {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
     const { after, decided } = await this.writeResult(sportEvent, bracket, match, place, input, facts);
-    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, statusAt(after, match)), [], decided);
+    // The same result entered again changes no result and moves no status: nothing to derive (#3113).
+    await this.deps.derivations.afterWrite([sportEventId], decided.length === 0 ? [] : resultWrote(match.status, statusAt(after, match)), [], decided);
     return after;
   }
 
@@ -451,7 +452,9 @@ export class MatchResultService {
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
-    return { after, decided: [matchDecided(sportEventId, match.id, now)] };
+    // A result the match already holds is written again (its overrides' effects with it) but
+    // decides nothing new: the event keeps its results version (#3113).
+    return { after, decided: winnerChanges || corrects ? [matchDecided(sportEventId, match.id, now)] : [] };
   }
 
   /**
@@ -573,9 +576,11 @@ export class MatchResultService {
       return;
     }
     const decided = game.status === MatchStatus.COMPLETED;
-    if (decided) await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
+    // The side's score as it stands already changes no result: written again, with nothing after it (#3113).
+    const same = gameScoreOf(game, sideNumber) === written.score && shootoutScoreOf(game, sideNumber) === written.shootoutScore;
+    if (decided && !same) await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
     const now = this.deps.now();
-    const jobs = await this.gamesDecided(sportEventId, decided ? [gameId] : [], now);
+    const jobs = await this.gamesDecided(sportEventId, decided && !same ? [gameId] : [], now);
     await this.deps.games.applySync({
       sportEventId, providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [],
       scores: [{
@@ -590,7 +595,7 @@ export class MatchResultService {
       enterableFacts: unheldFactsWriteOf(source, now),
     }, jobs.jobs);
     jobs.queued();
-    await this.gameWritten(sportEventId, match.id, decided, now);
+    if (!same) await this.gameWritten(sportEventId, match.id, decided, now);
     this.deps.logger?.info({ sportEventId, gameId, sideNumber }, 'Saved one side\'s final score');
   }
 
@@ -608,11 +613,13 @@ export class MatchResultService {
     const change = sidePeriodScoresChangeOf(match, gameId);
     if (change !== null) await this.deps.settledSlots.raiseIfSettled(sportEventId, change.seasonSlotIds, change.changedGames);
     const decided = match.status === MatchStatus.COMPLETED;
+    // The side's periods as they stand already change no result: written again, with nothing after them (#3113).
+    const same = holdsPeriodScores(match, gameId, sideNumber, periodScores);
     const now = this.deps.now();
-    const jobs = await this.gamesDecided(sportEventId, decided ? [gameId] : [], now);
+    const jobs = await this.gamesDecided(sportEventId, decided && !same ? [gameId] : [], now);
     await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
     jobs.queued();
-    await this.gameWritten(sportEventId, match.id, decided, now);
+    if (!same) await this.gameWritten(sportEventId, match.id, decided, now);
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
   }
 
@@ -904,6 +911,13 @@ function periodsChangedOn(match: SportEventRoundMatch, gameId: string): ChangedG
  * null for nothing: a decided match's Game, in its own slot. What `saveSidePeriodScores` raises by,
  * and what a root admin is told before the write (the settled slot it leaves behind).
  */
+/** True when the Game's side holds exactly these periods already, in any order. */
+function holdsPeriodScores(match: SportEventRoundMatch, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[]): boolean {
+  const stored = match.games.find((game) => game.id === gameId)?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? [];
+  return stored.length === periodScores.length
+    && periodScores.every((period) => stored.some((each) => each.kind === period.kind && each.periodNumber === period.periodNumber && each.score === period.score));
+}
+
 export function sidePeriodScoresChangeOf(match: SportEventRoundMatch, gameId: string): ResultChange | null {
   return match.status === MatchStatus.COMPLETED ? { sportEventId: match.sportEventId, seasonSlotIds: [], changedGames: periodsChangedOn(match, gameId) } : null;
 }
