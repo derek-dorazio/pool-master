@@ -6,7 +6,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters, viaRootAdminWriteRoute, viaScoreSyncUnit } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -907,6 +907,40 @@ describe('Provider game slate (#1728)', () => {
     await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', matches: [{ roundNumber: 2, matchNumber: 1 }] });
     expect((await matchesOf(event.id))[2]).toEqual([1, rowOf('NFC', 1), rowOf('AFC', 3), finalKickoff.toISOString()]);
+  });
+
+  it('queues one field sync when one scores batch finishes both matches of the round before an open reseeded round (#3724)', async () => {
+    const { prisma, event, play } = await conferenceFinals();
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+
+    // Both championships' finals in one scores job: each result is written against the bracket the one before it left.
+    await viaScoreSyncUnit(async () => {
+      await play(1, MatchSide.AWAY);
+      await play(2, MatchSide.HOME);
+    });
+
+    expect(await fieldSyncs()).toBe(1);
+  });
+
+  it('queues the event\'s field sync again when a corrected final changes the winner of the round before a reseeded round its provider\'s games did not place (#3724)', async () => {
+    const { prisma, event, externalId, team, providerGames, game, play } = await conferenceFinals();
+    const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
+    const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
+    // The AFC's 3 seed and the NFC's 1 seed win, but the provider pairs the final with the AFC's 1 seed.
+    const slate = [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 1), team('NFC', 1), finalKickoff)];
+    await play(1, MatchSide.AWAY);
+    await play(2, MatchSide.HOME);
+    expect(await fieldSyncs()).toBe(1);
+    // That sync runs: its job is gone from the queue.
+    await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { path: ['sportEventId'], equals: event.id } } });
+    // It leaves the final for the admin: its provider pairs it with a team that lost.
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    expect((await matchesOf(event.id))[2]?.slice(0, 3)).toEqual([1, null, null]);
+
+    // The provider corrects the AFC final: the AFC's 1 seed won it. The round is read again.
+    await play(1, MatchSide.HOME);
+
+    expect(await fieldSyncs()).toBe(1);
   });
 
   it('loads a synced draft playoff with Season seats from the teams its seats hold, not the provider\'s games: the better seed on side 1, the semifinals linked into the final', async () => {

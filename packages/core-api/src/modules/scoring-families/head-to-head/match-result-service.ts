@@ -450,7 +450,7 @@ export class MatchResultService {
     // the caller's results step (#3113).
     // A result that finishes the round before an open reseeded round has the event's field read
     // again, which places the round (#3724), with its write.
-    const ready = match.status === MatchStatus.COMPLETED ? null : reseededRoundReady(sportEvent, bracket, match);
+    const ready = winnerChanges ? reseededRoundReady(sportEvent, bracket, match) : null;
     const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now, ready === null ? [] : [ready]);
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
@@ -1025,7 +1025,8 @@ export function gameStatusChangeOf(match: SportEventRoundMatch, gameId: string):
 }
 
 /**
- * The reseeded round a match's first result readies (#3724), or null: the round after the match's
+ * The reseeded round a result that changes a match's winner readies (#3724), its first result or a
+ * correction, or null: the round after the match's
  * is reseeded and still has an open side, every other match of the match's round is already final,
  * and a provider syncs the event's field, whose sync places the round (`placeReseededRounds`). A
  * root admin places a round of an event no feed fields.
