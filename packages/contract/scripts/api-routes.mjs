@@ -1,29 +1,24 @@
 /**
- * Generates `packages/contract/generated/api-routes.ts` from the committed OpenAPI spec (#212).
+ * Writes `generated/api-routes.ts` from the built OpenAPI spec (#212). One step of this package's
+ * `generate` task (`generate.mjs`), never run on its own.
  *
  * The table used to be written by hand, above a comment calling itself "the single source of
- * truth". It was not: the Fastify registrations are, and `openapi.json` is generated from them.
+ * truth". It was not: the Fastify registrations are, and `openapi.json` is built from them.
  * The copy drifted exactly as that arrangement predicts — ten entries had lost the trailing slash
  * the spec carries, and four pointed at routes that no longer exist.
  *
  * What stays hand-written is the *manifest* below: which operation each name means. That cannot
- * go stale silently, because an operationId the spec does not contain fails this generator, and
- * the generator runs in `npm run api:refresh` and is verified by `npm run api:check` in CI.
+ * go stale silently, because an operationId the spec does not contain fails the `generate` task,
+ * which every build, typecheck, lint and test runs first.
  *
- * Why generate a committed file rather than read the spec at runtime, as
+ * Why write a file rather than read the spec at runtime, as
  * `clients/poolmaster/src/test/msw-api.ts` does: `api-routes.ts` has a production consumer.
  * `clients/poolmaster/src/lib/logger/network-sink.ts` takes its endpoint from it, so parsing the
  * 1.8 MB spec at module load would put the whole spec in the webapp bundle.
- *
- *   node scripts/generate-api-routes.mjs           # write the file
- *   node scripts/generate-api-routes.mjs --check   # fail if the file is out of date
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
-const SPEC_PATH = resolve('packages/contract/generated/openapi.json');
-const OUTPUT_PATH = resolve('packages/contract/generated/api-routes.ts');
 
 /**
  * **Adding an entry needs the repo owner's explicit approval.** The default answer is the
@@ -115,8 +110,8 @@ const TOP_LEVEL = {
   rootVersion: 'getRootVersion',
 };
 
-function loadPathsByOperationId() {
-  const spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'));
+function loadPathsByOperationId(specPath) {
+  const spec = JSON.parse(readFileSync(specPath, 'utf8'));
   const paths = new Map();
 
   for (const [path, item] of Object.entries(spec.paths ?? {})) {
@@ -145,7 +140,7 @@ function renderEntry(name, value, pathsByOperationId, indent) {
   if (!path) {
     throw new Error(
       `api-routes manifest names operation '${value}' for '${name}', which the OpenAPI spec does not contain. ` +
-        'Either the route was renamed or removed — update the manifest in scripts/generate-api-routes.mjs.',
+        'Either the route was renamed or removed — update the manifest in packages/contract/scripts/api-routes.mjs.',
     );
   }
 
@@ -167,17 +162,16 @@ function renderComment(comment, indent) {
   return lines.map((line) => `${indent}// ${line}`).join('\n');
 }
 
-function generate() {
-  const pathsByOperationId = loadPathsByOperationId();
+function render(specPath) {
+  const pathsByOperationId = loadPathsByOperationId(specPath);
   const out = [];
 
   out.push(`/**
  * Canonical API route paths.
  *
- * **Generated from \`packages/contract/generated/openapi.json\` — do not edit by hand.**
- * Run \`npm run api:refresh\` to regenerate; \`npm run api:check\` fails in CI when this file and
- * the spec disagree. The mapping from each name to its operation lives in
- * \`scripts/generate-api-routes.mjs\`.
+ * **Built from \`packages/contract/generated/openapi.json\` — never edited by hand and never
+ * committed.** \`npm run api:refresh\` builds it. The mapping from each name to its operation lives
+ * in \`packages/contract/scripts/api-routes.mjs\`.
  *
  * **Do not add routes here.** Use the generated SDK — \`@poolmaster/contract/sdk\` —
  * which has a typed function for every operation in the spec. A literal path is the exception,
@@ -195,8 +189,8 @@ function generate() {
  *      migrating to the SDK as the functional suites already have; new suites should start there.
  *
  * A route that is merely convenient to reference is not a third reason. Entries are added to the
- * manifest in \`scripts/generate-api-routes.mjs\`, not to this file — a hand edit here is reverted
- * by the next \`npm run api:refresh\` and fails \`npm run api:check\` in CI before that.
+ * manifest in \`packages/contract/scripts/api-routes.mjs\`, not to this file — a hand edit here is
+ * overwritten by the next build.
  */
 `);
 
@@ -226,19 +220,7 @@ function generate() {
   return out.join('\n');
 }
 
-const generated = generate();
-
-if (process.argv.includes('--check')) {
-  const current = readFileSync(OUTPUT_PATH, 'utf8');
-  if (current !== generated) {
-    console.error(
-      'packages/contract/generated/api-routes.ts is out of date with the OpenAPI spec.\n' +
-        'Run `npm run api:refresh` (or `node scripts/generate-api-routes.mjs`) and commit the result.',
-    );
-    process.exit(1);
-  }
-  console.log('api-routes.ts is up to date with the OpenAPI spec.');
-} else {
-  writeFileSync(OUTPUT_PATH, generated);
-  console.log(`Wrote ${OUTPUT_PATH}`);
+/** Writes the route table for the spec at `specPath` to `outputPath`. */
+export function writeApiRoutes(specPath, outputPath) {
+  writeFileSync(outputPath, render(specPath));
 }

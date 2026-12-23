@@ -71,6 +71,7 @@ import type {
   SeasonSpan,
   SportLeagueSeason,
   SportLeagueSeasonDetail,
+  SeasonSlotEvent,
   SportLeagueSeasonSlot,
   SyncSeasonSlot,
   SlotNamePattern,
@@ -1275,6 +1276,8 @@ export interface SportLeaguePageReader {
    * the league does not exist.
    */
   readSeasons(sportLeagueId: string): Promise<SportLeagueSeasonDetail[] | null>;
+  /** The events covering Season slots, by id (#3409): each one asked about that exists, with its shown name, in a fixed number of reads. */
+  readSlotEvents(sportEventIds: readonly string[]): Promise<SeasonSlotEvent[]>;
   /** One event's facts (#1889). Null when the event does not exist. */
   readEventPageFacts(sportEventId: string): Promise<SportEventPageFacts | null>;
   /** One event's player rows (#2025), by team name then player name. Null when the event does not exist. */

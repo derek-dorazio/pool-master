@@ -5,19 +5,21 @@
  * sync's scores calls these inside its own transaction. A row already in the move's `to` is written too, so the
  * columns that ride along (a Game's completion time) are written again with a result that does not
  * change its status; a row in any status the move does not start from is left alone. Each answers
- * the ids it wrote.
+ * the ids it wrote. A Game's play start (`playStartedAt`, #3558) rides with its status here and is
+ * written nowhere else: set from the write's moment on entering IN_PROGRESS when it has none,
+ * cleared on a move back to a status in which play has not begun, kept by every other move.
  */
 
 import type { Prisma } from '@prisma/client';
-import type { MatchEnding, MatchStatus, MatchStatusMove } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, MatchStatus, type MatchEnding, type MatchStatusMove } from '@poolmaster/shared/domain';
 import type { WithoutStatus } from './without-status';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** A Match row to create: its status is always named, never left to the schema default. */
 export type MatchCreateRow = Prisma.SportEventRoundMatchCreateManyInput & { status: MatchStatus };
 
-/** A Game row to create, its status named as a Match's is. */
-export type GameCreateRow = Prisma.SportEventRoundMatchGameCreateManyInput & { status: MatchStatus };
+/** A Game row to create, its status named as a Match's is; its play start is the owner's to write. */
+export type GameCreateRow = Omit<Prisma.SportEventRoundMatchGameCreateManyInput, 'playStartedAt'> & { status: MatchStatus; readonly playStartedAt?: never };
 
 /**
  * Creates the Matches, each in the status its row names. Answers the unsent statement, so an
@@ -27,9 +29,35 @@ export function createMatches(db: RepositoryClient | RepositoryTransactionClient
   return db.sportEventRoundMatch.createMany({ data: [...rows] });
 }
 
-/** Creates the Games, each in the status its row names, as `createMatches` does Matches. */
-export function createGames(db: RepositoryClient | RepositoryTransactionClient, rows: readonly GameCreateRow[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
-  return db.sportEventRoundMatchGame.createMany({ data: [...rows] });
+/**
+ * Creates the Games, each in the status its row names, as `createMatches` does Matches. A Game
+ * created IN_PROGRESS (a feed's round already under way) has its play start at `at`, the write's
+ * moment, which such a write must name.
+ */
+export function createGames(db: RepositoryClient | RepositoryTransactionClient, rows: readonly GameCreateRow[], at: Date | null = null): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.sportEventRoundMatchGame.createMany({ data: rows.map((row) => ({ ...row, ...(row.status === MatchStatus.IN_PROGRESS && { playStartedAt: playStartOf(at) }) })) });
+}
+
+/** The moment a write that starts a Game's play names: one that names none is a defect of its caller. */
+function playStartOf(at: Date | null): Date {
+  if (at === null) throw new Error('A write that moves a Game to IN_PROGRESS names its moment, for the Game\'s play start.');
+  return at;
+}
+
+/** A Game's play start as a move to `to` writes it in its status statement: cleared when play has not begun, otherwise left. */
+function playStartClearedBy(to: MatchStatus): { playStartedAt?: null } {
+  return isMatchUnplayed(to) ? { playStartedAt: null } : {};
+}
+
+/**
+ * Sets the play start of the Games just moved IN_PROGRESS that have none (#3558): a second
+ * statement only when one of them is entering play, so a sync that repeats a live status writes one.
+ */
+async function startPlayOf(tx: RepositoryTransactionClient, rows: readonly { id: string; playStartedAt: Date | null }[], to: MatchStatus, at: Date | null): Promise<void> {
+  if (to !== MatchStatus.IN_PROGRESS) return;
+  const entering = rows.filter((row) => row.playStartedAt === null).map((row) => row.id);
+  if (entering.length === 0) return;
+  await tx.sportEventRoundMatchGame.updateMany({ where: { id: { in: entering }, playStartedAt: null }, data: { playStartedAt: playStartOf(at) } });
 }
 
 /** The statuses a move writes over: the ones it starts from, and its own `to`. */
@@ -67,33 +95,36 @@ export async function moveMatchesWhere(tx: RepositoryTransactionClient, where: P
 /**
  * Moves these Games, each still in a status the move starts from (or already in its `to`), with
  * their completion time: when a COMPLETED result was written, null for any other (#1889). Left
- * out, the completion time is left as it is.
+ * out, the completion time is left as it is. `at` is the write's moment, the play start of a Game
+ * it moves into IN_PROGRESS (#3558); a write that can move none there may name none.
  */
-export async function moveGameStatus(tx: RepositoryTransactionClient, gameIds: readonly string[], move: MatchStatusMove, completedAt?: Date | null): Promise<string[]> {
+export async function moveGameStatus(tx: RepositoryTransactionClient, gameIds: readonly string[], move: MatchStatusMove, at: Date | null, completedAt?: Date | null): Promise<string[]> {
   if (gameIds.length === 0) return [];
   const rows = await tx.sportEventRoundMatchGame.updateManyAndReturn({
     where: { id: { in: [...gameIds] }, status: { in: writtenFrom(move) } },
-    data: { status: move.to, ...(completedAt !== undefined && { completedAt }) },
-    select: { id: true },
+    data: { status: move.to, ...(completedAt !== undefined && { completedAt }), ...playStartClearedBy(move.to) },
+    select: { id: true, playStartedAt: true },
   });
+  await startPlayOf(tx, rows, move.to, at);
   return rows.map((row) => row.id);
 }
 
-/** Moves every Game the filter matches, read in the same statement, as `moveMatchesWhere` does Matches; their completion time is left as it is. */
-export async function moveGamesWhere(tx: RepositoryTransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, move: MatchStatusMove): Promise<string[]> {
+/** Moves every Game the filter matches, read in the same statement, as `moveMatchesWhere` does Matches; their completion time is left as it is, their play start moved as `moveGameStatus` moves it. */
+export async function moveGamesWhere(tx: RepositoryTransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, move: MatchStatusMove, at: Date | null): Promise<string[]> {
   const rows = await tx.sportEventRoundMatchGame.updateManyAndReturn({
     where: { AND: [where, { status: { in: writtenFrom(move) } }] },
-    data: { status: move.to },
-    select: { id: true },
+    data: { status: move.to, ...playStartClearedBy(move.to) },
+    select: { id: true, playStartedAt: true },
   });
+  await startPlayOf(tx, rows, move.to, at);
   return rows.map((row) => row.id);
 }
 
 /** A write of a Match's columns other than its status. */
 export type MatchColumns = WithoutStatus<Prisma.SportEventRoundMatchUncheckedUpdateManyInput>;
 
-/** A write of a Game's columns other than its status. */
-export type GameColumns = WithoutStatus<Prisma.SportEventRoundMatchGameUncheckedUpdateManyInput>;
+/** A write of a Game's columns other than its status and the play start that rides with it. */
+export type GameColumns = Omit<WithoutStatus<Prisma.SportEventRoundMatchGameUncheckedUpdateManyInput>, 'playStartedAt'> & { readonly playStartedAt?: never };
 
 /** Writes one Match's other columns; answers the unsent statement, for an array-form transaction. */
 export function updateMatch(db: RepositoryClient | RepositoryTransactionClient, id: string, data: MatchColumns): Prisma.PrismaPromise<{ id: string }> {

@@ -8,8 +8,8 @@
  * how the squares create request lost `maxSquaresPerEntry` to the Survivor branch, which
  * requires only `contestType`; the fix put Survivor last (`rules/service-rules.md` §4).
  *
- * The scan derives everything from the committed `openapi.json`, which `api:check` keeps in
- * step with the route schemas, so a new union or a new light branch is covered without
+ * The scan derives everything from the built `openapi.json`, which the test script builds
+ * from the route schemas first, so a new union or a new light branch is covered without
  * anyone adding it to a list.
  */
 import { expect } from '@jest/globals';

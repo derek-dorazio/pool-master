@@ -1,6 +1,7 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
-import type { UnitOfWork } from '@poolmaster/shared/db';
+import type { UnitOfWork, UserRepository } from '@poolmaster/shared/db';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { ServerBusyError } from '../core/unit-of-work';
 
 /** Methods that only read: their handlers run with no unit of work, so a write in one throws. */
@@ -14,6 +15,12 @@ declare module 'fastify' {
      * next to it. Every write still runs in a unit of work: one made outside throws.
      */
     unitOfWork?: 'own';
+    /**
+     * Whether this request deletes the signed-in actor's own account: its unit then holds the
+     * actor's row as the delete does, `FOR UPDATE`, rather than with the key share every other
+     * write takes first (#3580).
+     */
+    deletesOwnAccount?: (request: FastifyRequest) => boolean;
   }
 }
 
@@ -34,6 +41,19 @@ class AnsweredRefusal extends Error {
  */
 export interface UnitOfWorkRoutesOptions {
   unitOfWork: UnitOfWork;
+  /** The owner of the account rows, whose hold on the signed-in actor's row opens each unit (#3580). */
+  actors: Pick<UserRepository, 'holdActor'>;
+}
+
+/**
+ * A signed-in request whose account is gone: deleted while its access token still lives, or by a
+ * delete it waited behind. It answers 401, as an expired token does, and writes nothing (#3580).
+ */
+function actorGone(): Error {
+  return Object.assign(new Error('The signed-in account no longer exists'), {
+    statusCode: 401,
+    code: 'AUTH_ACCESS_TOKEN_INVALID' satisfies ApiErrorCode,
+  });
 }
 
 /**
@@ -54,6 +74,7 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
     if (route.changesNothing === true) return;
     if (route.config?.unitOfWork === 'own') return;
     const handler = route.handler as RouteHandlerMethod;
+    const deletesOwnAccount = route.config?.deletesOwnAccount;
     route.handler = async function inUnitOfWork(request, reply) {
       // A route may answer a read method too: that request still runs with none.
       const answer = (): unknown => handler.call(this, request, reply);
@@ -71,6 +92,14 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
       let returned: unknown;
       try {
         returned = await opts.unitOfWork.run(async () => {
+          // The unit's first lock, where a signed-in actor sends the write: the actor's own row,
+          // key share, so the actor's delete waits for this unit and a write behind a delete finds
+          // the account gone instead of failing an insert that names it (#3580).
+          const actor = request.authUser;
+          if (actor !== undefined) {
+            const purpose = deletesOwnAccount?.(request) === true ? 'DELETE_OWN_ACCOUNT' : 'WRITE';
+            if (!(await opts.actors.holdActor(actor.userId, purpose))) throw actorGone();
+          }
           const answered = await answer();
           if (reply.statusCode >= 400) throw new AnsweredRefusal(answered);
           return answered;

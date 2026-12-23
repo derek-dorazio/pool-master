@@ -3,18 +3,26 @@ FROM node:26.15.0-bookworm-slim AS builder
 WORKDIR /app
 
 COPY package*.json ./
-COPY tsconfig.base.json ./
+COPY tsconfig.base.json tsconfig.sources.json ./
 COPY types/ ./types/
 COPY packages/contract/package*.json ./packages/contract/
 COPY packages/shared/package*.json ./packages/shared/
+COPY packages/core-api/package*.json ./packages/core-api/
 COPY packages/mock-contest-feed-provider/package*.json ./packages/mock-contest-feed-provider/
 
-RUN npm ci
+# No lifecycle scripts: the root `prepare` is a clone's (git hooks and the contract output), and
+# its script and the sources are not in the image at this point.
+RUN npm ci --ignore-scripts
 
 COPY packages/contract ./packages/contract
 COPY packages/shared ./packages/shared
+COPY packages/core-api ./packages/core-api
 COPY packages/mock-contest-feed-provider ./packages/mock-contest-feed-provider
 
+# The contract output is built, never committed. The shared package's build compiles the contract
+# package, whose SDK is built from the API's route schemas, so the API's sources are copied too.
+RUN npm run generate --workspace @poolmaster/contract
+RUN npm run generate --workspace @poolmaster/mock-contest-feed-provider
 RUN npm run build --workspace @poolmaster/shared
 RUN npm run build --workspace @poolmaster/mock-contest-feed-provider
 
@@ -26,7 +34,7 @@ ENV NODE_ENV=production
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/packages/mock-contest-feed-provider/package*.json ./packages/mock-contest-feed-provider/
 
-RUN npm ci --omit=dev --workspace @poolmaster/mock-contest-feed-provider
+RUN npm ci --omit=dev --ignore-scripts --workspace @poolmaster/mock-contest-feed-provider
 
 COPY --from=builder /app/packages/mock-contest-feed-provider/dist ./packages/mock-contest-feed-provider/dist
 COPY --from=builder /app/packages/mock-contest-feed-provider/contest-feed-scenarios ./packages/mock-contest-feed-provider/contest-feed-scenarios

@@ -54,6 +54,7 @@ jobs:
       - run: npm ci
       - name: Build the shared package and the Prisma client the email module imports
         run: |
+          npm run api:refresh
           npm run build --workspace @poolmaster/shared
           npx prisma generate --schema packages/core-api/prisma/schema.prisma
       - name: Configure AWS credentials

@@ -11,6 +11,7 @@
  */
 
 import type { Clock } from '../../core/clock';
+import { addCalendarYears } from '../../core/calendar';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { NextSeasonFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
@@ -45,14 +46,6 @@ export interface NextSeasonInput {
   providerSeasonId: string;
 }
 
-/** `at` moved by whole years in UTC, as a Season's dates move from one year to the next. */
-function yearsLater(at: Date, years: number): Date {
-  const moved = new Date(at.getTime());
-  // poolmaster-allow-clock-year: moves a Season's own dates by the gap between its championship years, never reads the current year.
-  moved.setUTCFullYear(at.getUTCFullYear() + years);
-  return moved;
-}
-
 export class SeasonAdminService {
   constructor(private readonly deps: SeasonAdminServiceDeps) {}
 
@@ -67,8 +60,8 @@ export class SeasonAdminService {
       previousName: latest.name,
       previousProviderSeasonId: latest.providerSeasonId,
       championshipYear: gap > 0 ? latest.championshipYear + gap : null,
-      startsAt: gap > 0 ? yearsLater(latest.startsAt, gap) : null,
-      endsAt: gap > 0 ? yearsLater(latest.endsAt, gap) : null,
+      startsAt: gap > 0 ? addCalendarYears(latest.startsAt, gap) : null,
+      endsAt: gap > 0 ? addCalendarYears(latest.endsAt, gap) : null,
     };
   }
 

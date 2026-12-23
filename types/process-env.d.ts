@@ -28,8 +28,8 @@ declare global {
       POOLMASTER_DISABLE_AUTO_START?: string;
       CLIENT_LOGS_RATE_LIMIT_PER_MIN?: string;
       OPENAPI_EXPORT?: string;
-      // Where packages/core-api/scripts/export-openapi.ts writes the spec; scripts/check-openapi-fresh.mjs
-      // points it at a temp file to compare against the committed one.
+      // Where packages/core-api/scripts/export-openapi.ts writes the spec; the contract package's
+      // `generate` task and `npm run api:diff` each name the file.
       OPENAPI_OUTPUT_PATH?: string;
 
       // core-api build version. Read by scripts/export-openapi.ts to write a

@@ -145,7 +145,7 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
   });
 
   /** Each of the slot's seats with the ids of the teams it offers. */
-  const offered = (data: SeasonSlotBracketSeats): [string, string[]][] => [...seatChoicesOf(data)].map(([seatId, teams]) => [seatId, teams.map((team) => team.participantId)]);
+  const offered = (data: SeasonSlotBracketSeats): [string, string[]][] => [...seatChoicesOf(data)].map(([seatId, { choices }]) => [seatId, choices.map((team) => team.participantId)]);
 
   it('offers each seat its conference\'s Season teams that hold no other seat of the competition, and the team it holds itself (#3295)', () => {
     // Boston holds the east 1 seat; Denver holds a seat of the final, another slot of the competition.
@@ -172,6 +172,45 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
         expect(seasonSeatChangeProblem(data, [{ seatId, participantId, seedGroupId }])).toBeNull();
       }
     }
+  });
+});
+
+describe('a seat whose group the Season sets: its choices per group (#3363)', () => {
+  const season = (seats: BracketSeat[]): SeasonSlotBracketSeats => ({
+    seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null,
+    sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: playoff().seedGroups.map(seasonGroupOf),
+    teams: [
+      { participantId: 'bos', name: 'Boston', conferenceId: 'conf-east', feedId: null }, { participantId: 'nyk', name: 'New York', conferenceId: 'conf-east', feedId: null },
+      { participantId: 'okc', name: 'Oklahoma City', conferenceId: 'conf-west', feedId: null }, { participantId: 'den', name: 'Denver', conferenceId: 'conf-west', feedId: null },
+    ],
+    providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: null, seasonGroupSeatIds: new Set(['THIRD']),
+    provider: null, providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
+  });
+  /** The seat whose group the Season sets: seed 2, no group until set. */
+  const third = (participantId: string | null = null, seedGroupId: string | null = null): BracketSeat => ({ ...seat('SF', 'EAST', 2, 1, 2, participantId), seatId: 'THIRD', seedGroupId });
+  const byGroup = (data: SeasonSlotBracketSeats) => seatChoicesOf(data).get('THIRD')?.groupChoices.map(({ seedGroupId, choices }) => [seedGroupId, choices.map((team) => team.participantId)]);
+
+  it('offers each group\'s free teams, every one of which saves with that group, where the team list alone offers teams the group refuses', () => {
+    const data = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), third(), seat('SF', 'WEST', 1, 2, 1, 'okc')]);
+
+    expect(byGroup(data)).toEqual([['EAST', ['nyk']], ['WEST', ['den']]]);
+    for (const { seedGroupId, choices } of seatChoicesOf(data).get('THIRD')?.groupChoices ?? []) {
+      for (const { participantId } of choices) expect(seasonSeatChangeProblem(data, [{ seatId: 'THIRD', participantId, seedGroupId }])).toBeNull();
+    }
+    // The seat's one list offers both free teams with either group, which the save refuses: why the groups' lists exist.
+    expect(seatChoicesOf(data).get('THIRD')?.choices.map((team) => team.participantId)).toEqual(['nyk', 'den']);
+    expect(seasonSeatChangeProblem(data, [{ seatId: 'THIRD', participantId: 'den', seedGroupId: 'EAST' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_GROUP');
+  });
+
+  it('keeps the team the seat holds in its own group\'s list, and offers nothing in a group whose seed another seat already holds', () => {
+    const data = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), third('nyk', 'EAST'), seat('SF', 'WEST', 2, 2, 2)]);
+
+    expect(byGroup(data)).toEqual([['EAST', ['nyk']], ['WEST', []]]);
+    expect(seasonSeatChangeProblem(data, [{ seatId: 'THIRD', participantId: 'okc', seedGroupId: 'WEST' }])?.code).toBe('BRACKET_SEAT_GROUP_SEED_TAKEN');
+  });
+
+  it('answers no groups\' lists on a seat whose group is its definition\'s', () => {
+    expect(seatChoicesOf(season([seat('SF', 'EAST', 1, 1, 1), third()])).get('SF-EAST-1')?.groupChoices).toEqual([]);
   });
 });
 

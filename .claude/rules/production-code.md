@@ -30,6 +30,7 @@ canonical statement, which wins if this summary ever disagrees.
   collects its jobs from `DOMAIN_EVENT_HANDLERS` and writes them in its own transaction; a
   handler only collects jobs. `rules/architecture-rules.md` §4 *Follow-up work is a domain
   event handler*.
-- **A contract change regenerates the SDK in the same slice** — DTO, mapper, route schema,
-  OpenAPI, generated client and its consumers move together. `rules/architecture-rules.md`
+- **A contract change moves its consumers in the same slice** — DTO, mapper, route schema and
+  the callers of the SDK move together. The OpenAPI spec and the SDK are built from the routes,
+  never committed. `rules/architecture-rules.md`
   §2 *Contract-First API Architecture*; the `add-endpoint` skill sequences it.

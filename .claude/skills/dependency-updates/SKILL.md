@@ -59,9 +59,11 @@ others. That advisory goes in the note to the owner with the PR's.
    NODE_OPTIONS=--max-old-space-size=6144 npm run lint:webapp
    ```
 
-3. `api:check` failing after a bump of the OpenAPI or client generators means the generated
-   files changed: run `npm run api:refresh` and commit what it writes. Read that diff; a
-   generator minor that changes the shape of a type is a review question, not a formality.
+3. A bump of the OpenAPI or client generators shows no diff of its own: the contract output is
+   built, never committed. The gates above rebuild it with the new version, so a consumer the
+   new output breaks fails typecheck or its tests. `npm run api:diff` prints what the bump
+   changed in the built spec; a generator minor that changes the shape of a type is a review
+   question, not a formality.
 4. **A Docker PR that moves Node** also needs `.nvmrc` set to the same version, in the same
    PR: CI installs Node from `.nvmrc` and Dependabot does not touch it. Both Dockerfiles and
    `.nvmrc` name one version.
