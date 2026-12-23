@@ -2,11 +2,11 @@
  * #192 — the published contract must carry named components, the generator must turn
  * them into importable types, and converted modules must leave no derivations behind.
  *
- * EVERY ASSERTION HERE IS DERIVED FROM THE COMMITTED ARTIFACTS. There is no hand-kept
+ * EVERY ASSERTION HERE IS DERIVED FROM THE BUILT ARTIFACTS. There is no hand-kept
  * list of converted modules, deliberately: a list is maintenance that gets forgotten,
- * and a forgotten entry makes the guard quietly stop covering a module. `api:check`
- * keeps the artifacts fresh, so deriving from them is not deriving from a stale
- * snapshot.
+ * and a forgotten entry makes the guard quietly stop covering a module. The test
+ * script builds the artifacts from the routes first, so deriving from them is not deriving
+ * from a stale snapshot.
  *
  * This file exists because two failures during the leagues slice both looked like
  * success:

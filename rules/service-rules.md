@@ -418,8 +418,8 @@ Rules:
 
 ### Generated Artifacts Rules
 
-- Run `npm run api:refresh` after DTO/route changes that affect the contract.
-- Run `npm run api:validate` after regeneration.
+- The generated artifacts are built, never committed (`architecture-rules.md` §2 *Contract Output Is Built, Never Committed*). `npm run api:refresh` builds them after a DTO or route change; typecheck, lint and the tests run it themselves.
+- Run `npm run api:validate` after a DTO or route change.
 - Never hand-edit:
   - `packages/contract/generated/openapi.json`
   - anything under `packages/contract/generated/hey-api/`
@@ -505,9 +505,9 @@ Rules:
 
 ### Route Constants
 
-- `packages/contract/generated/api-routes.ts` is **generated** from the OpenAPI spec (#212) — see `rules/architecture-rules.md`, "Route Source of Truth". Do not hand-edit it; a hand edit is reverted by the next `npm run api:refresh` and fails `npm run api:check` before that.
+- `packages/contract/generated/api-routes.ts` is **generated** from the OpenAPI spec (#212) — see `rules/architecture-rules.md`, "Route Source of Truth". Do not hand-edit it: it is built, never committed, and the next build overwrites it.
 - Prefer the generated SDK to a literal path. `api-routes.ts` exists for callers that cannot use it: backend registration prefixes, and integration suites building `inject()` URLs.
-- **Adding an entry needs the repo owner's explicit approval**, and it goes in the manifest in `scripts/generate-api-routes.mjs`, not in the generated file.
+- **Adding an entry needs the repo owner's explicit approval**, and it goes in the manifest in `packages/contract/scripts/api-routes.mjs`, not in the generated file.
 - Do not create new duplicate route-constant registries.
 
 ### Time and Timezone Discipline
