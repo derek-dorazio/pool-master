@@ -853,6 +853,8 @@ const TEST_APP_JOB_TYPES = [
   'SCORE_GAME_PLAYERS',
   // A join's at-once email to its commissioners (#3446), sent inline before it was a job.
   'LEAGUE_MEMBER_JOINED_EMAIL',
+  // A joiner's welcome email (#3646), sent inline before it was a job.
+  'LEAGUE_JOIN_SUCCESS_EMAIL',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
 /**

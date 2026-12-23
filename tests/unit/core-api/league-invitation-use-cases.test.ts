@@ -1,6 +1,7 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { MemberJoinedAtOnceJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
+import { JoinWelcomeJobPayloadSchema } from '../../../packages/core-api/src/modules/leagues/join-welcome-job';
 import { expect } from '@jest/globals';
 import {
   BackgroundJobType,
@@ -105,7 +106,14 @@ function setup(options: {
       await notices.tellJoined(leagueId, userId);
     }
   };
-  return { world, commissioner, league, service, runJoinedJobs };
+  /** Runs the welcome email jobs the joins queued (#3646), as the job runner does. */
+  const runWelcomeJobs = async () => {
+    for (const job of world.queuedJobs.filter((queued) => queued.type === BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL)) {
+      const { leagueInvitationId, userId } = JoinWelcomeJobPayloadSchema.parse(job.payload);
+      await service.sendJoinWelcome(leagueInvitationId, userId);
+    }
+  };
+  return { world, commissioner, league, service, runJoinedJobs, runWelcomeJobs };
 }
 
 function seedInvitation(
@@ -466,11 +474,12 @@ describe('InvitationService — accepting', () => {
 
   it('emails the new member a welcome naming their team and linking to the league home', async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider });
+    const { world, commissioner, league, service, runWelcomeJobs } = setup({ mail: mail.provider });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ firstName: 'Nia', lastName: 'New', email: 'nia@example.com' });
 
     await service.acceptInvitation(invitation.inviteCode, newcomer.id);
+    await runWelcomeJobs();
 
     await deliverQueuedEmail();
     const welcomes = mail.sent.filter((message) => message.to === 'nia@example.com');
@@ -483,7 +492,7 @@ describe('InvitationService — accepting', () => {
   it("lists the league's open contests in the welcome, each linking to its page, leaving out drafts, closed contests and other leagues'", async () => {
     const mail = recordingMail();
     const contests: Contest[] = [];
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, appBaseUrl: 'https://app.example.test', contests });
+    const { world, commissioner, league, service, runWelcomeJobs } = setup({ mail: mail.provider, appBaseUrl: 'https://app.example.test', contests });
     const other = world.addLeague();
     contests.push(
       buildContest({ id: 'masters', leagueId: league.id, name: 'Masters Pick 6', status: ContestStatus.OPEN }),
@@ -496,6 +505,7 @@ describe('InvitationService — accepting', () => {
     const newcomer = world.addUser({ firstName: 'Nia', lastName: 'New', email: 'nia@example.com' });
 
     await service.acceptInvitation(invitation.inviteCode, newcomer.id);
+    await runWelcomeJobs();
 
     await deliverQueuedEmail();
     const text = expectDefined(mail.sent.find((message) => message.to === 'nia@example.com')).text;
@@ -511,11 +521,12 @@ describe('InvitationService — accepting', () => {
 
   it('leaves the open contests out of the welcome when the league has none', async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider });
+    const { world, commissioner, league, service, runWelcomeJobs } = setup({ mail: mail.provider });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ email: 'nia@example.com' });
 
     await service.acceptInvitation(invitation.inviteCode, newcomer.id);
+    await runWelcomeJobs();
 
     await deliverQueuedEmail();
     expect(expectDefined(mail.sent.find((message) => message.to === 'nia@example.com')).text).not.toContain('Open for entries');
@@ -533,7 +544,7 @@ describe('InvitationService — accepting', () => {
     expect(world.tables.leagueInvitations.get(invitation.id)?.status).toBe(InvitationStatus.ACCEPTED);
   });
 
-  it('still completes the join, and sends the welcome without open contests, when looking up the contests fails', async () => {
+  it('completes the join with no welcome yet when looking up the contests fails, and its welcome job throws for the runner to try again', async () => {
     const mail = recordingMail();
     const { world, commissioner, league, service } = setup({ mail: mail.provider, contestsFail: true });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
@@ -542,11 +553,10 @@ describe('InvitationService — accepting', () => {
     await expect(service.acceptInvitation(invitation.inviteCode, newcomer.id)).resolves.toMatchObject({
       status: LeagueMembershipStatus.ACTIVE,
     });
+    await expect(service.sendJoinWelcome(invitation.id, newcomer.id)).rejects.toThrow('contest lookup timed out');
 
     await deliverQueuedEmail();
-    const welcomes = mail.sent.filter((message) => message.to === 'nia@example.com');
-    expect(welcomes).toHaveLength(1);
-    expect(expectDefined(welcomes[0]).text).not.toContain('Open for entries');
+    expect(mail.sent.filter((message) => message.to === 'nia@example.com')).toHaveLength(0);
   });
 
   it("tells the league's commissioners at once who joined, as which squad, how many members the league has now, and links Members and owners", async () => {

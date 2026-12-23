@@ -6,7 +6,7 @@
  * once, here; the committed documents then state every game's teams, as a game feed does. Deleted
  * with the rest of this folder in #3290's deletion PR.
  */
-import type { EventSeats, HeadToHeadBoxScoreLine, HeadToHeadEvent, HeadToHeadFieldTeam, HeadToHeadGame, HeadToHeadMatch, HeadToHeadRosterPlayer, HeadToHeadTeam } from '@poolmaster/test-data-documents';
+import type { EventSeats, HeadToHeadBoxScoreLine, HeadToHeadEvent, GameStart, HeadToHeadFieldTeam, HeadToHeadGame, HeadToHeadMatch, HeadToHeadRosterPlayer, HeadToHeadTeam } from '@poolmaster/test-data-documents';
 import type { SportStat } from '@poolmaster/shared/domain';
 import type { SportDataEvent, SportDataLeague, SportDataMatch } from './sport-data-file';
 
@@ -80,8 +80,9 @@ function eventOf(league: SportDataLeague, event: SportDataEvent): HeadToHeadEven
     externalId: entry.player,
     ...(entry.ranking !== undefined && { ranking: entry.ranking }),
   }));
-  const series = (event.matches ?? []).some((match) => (match.games ?? []).length > 0);
-  const withoutGames = (event.matches ?? []).filter((match) => series && (match.games ?? []).length === 0 && match.result !== undefined);
+  // A round, not the event, plays series or single games: a one-game final follows two-legged ties.
+  const seriesRounds = new Set((event.matches ?? []).filter((match) => (match.games ?? []).length > 0).map((match) => match.roundNumber));
+  const withoutGames = (event.matches ?? []).filter((match) => seriesRounds.has(match.roundNumber) && (match.games ?? []).length === 0 && match.result !== undefined);
   if (withoutGames.length > 0) {
     // A series' result is the count of its games' winners: a game feed states every game, so a series the file gives only a result for cannot be written.
     throw new Error(`${event.name}: ${String(withoutGames.length)} series give a result and no games (${withoutGames.map((match) => matchKey(match.roundNumber, match.matchNumber)).join(', ')}): add their games to the file first`);
@@ -117,14 +118,15 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
       return {
         externalId: gameId(event, match.roundNumber, match.matchNumber, game.gameNumber),
         gameNumber: game.gameNumber,
-        startsAt: new Date(game.scheduledAt).toISOString(),
+        start: { at: new Date(game.scheduledAt).toISOString() },
         homeTeam: teamOn(home),
         awayTeam: teamOn(3 - home),
         final: { homeScore: score(home), awayScore: score(3 - home) },
       };
     });
   }
-  if (match.scheduledAt === undefined) throw new Error(`${event.name}: match ${matchKey(match.roundNumber, match.matchNumber)} has no start`);
+  const start: GameStart | undefined = match.scheduledAt !== undefined ? { at: new Date(match.scheduledAt).toISOString() } : match.scheduledOn !== undefined ? { day: match.scheduledOn } : undefined;
+  if (start === undefined) throw new Error(`${event.name}: match ${matchKey(match.roundNumber, match.matchNumber)} has no start`);
   const home = homeSideOf(match.sides);
   const result = match.result;
   const score = (side: number) => result?.sides.find((each) => each.sideNumber === side)?.score ?? null;
@@ -133,7 +135,7 @@ function gamesOf(event: SportDataEvent, match: SportDataMatch, one: string | nul
   return [{
     externalId: gameId(event, match.roundNumber, match.matchNumber, 1),
     gameNumber: 1,
-    startsAt: new Date(match.scheduledAt).toISOString(),
+    start,
     homeTeam: teamOn(home),
     awayTeam: teamOn(3 - home),
     ...(match.cancelled === true && { cancelled: true as const }),

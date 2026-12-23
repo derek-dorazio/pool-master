@@ -210,6 +210,12 @@ const MatchSchema = z.object({
   /** Tip-off or kickoff, with its UTC offset, once it is announced. A time left out keeps the site's. */
   scheduledAt: z.iso.datetime({ offset: true }).optional(),
   /**
+   * The day a match is played, where its source publishes the day but no time (#3290): a match
+   * states its start as `scheduledAt` or as `scheduledOn`, never both. The old loader takes it as
+   * no time, as before; a document states it as a start of precision DATE.
+   */
+  scheduledOn: z.iso.date().optional(),
+  /**
    * Where the winner moves on to, as the next match and its side; null for the final. In a
    * reseeded slot, also null for each match of a round whose winners are placed by seed (the
    * NFL's Wild Card games).
@@ -266,7 +272,7 @@ const MatchSchema = z.object({
     scheduledAt: z.iso.datetime({ offset: true }),
     sides: bothSides(z.object({ sideNumber: SideNumberSchema, score: z.number().int().min(0), homeAway: z.enum(HomeAway) }).strict()),
   }).strict()).optional(),
-}).strict();
+}).strict().refine((match) => match.scheduledAt === undefined || match.scheduledOn === undefined, { error: 'state the start as scheduledAt or scheduledOn, not both' });
 
 const EventSchema = z.object({
   /** Unique in the file; a test event's test slot is labelled with it, so 64 characters at most. */

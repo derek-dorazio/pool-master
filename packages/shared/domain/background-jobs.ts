@@ -169,6 +169,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
@@ -232,6 +233,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: false,
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: false,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
@@ -322,6 +324,7 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // The MEMBER_JOINED_NOTICES sweep's next-day email lists every join of the day not told at once,
   // so a join whose at-once email failed for good is told the next morning.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
 } as const satisfies Record<BackgroundJobType, BackgroundJobFinalFailure>;
 
 /** The job types whose failure for good needs a root admin (#3309): the ones Findings shows. */

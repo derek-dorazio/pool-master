@@ -71,6 +71,29 @@ describe('PlatformSettingsService', () => {
     expect(saved.updatedBy).toEqual({ id: ADMIN.id, name: 'Ada Admin' });
   });
 
+  it('answers a group another server task saved a moment ago with that save\'s version, read from the database, so a save made from it is not refused as a conflict', async () => {
+    const { runtimeConfigs, service } = await buildService();
+    // Another task, on the same database, saves first; this task's cache has not refreshed yet.
+    const other = new AppSettingsService({ repository: runtimeConfigs, groups: SETTINGS_GROUPS, env: { POOLMASTER_ENVIRONMENT: 'prod' }, logger: fakeLogger() });
+    await other.load();
+    const otherService = calledVia(new PlatformSettingsService({ settings: other, runtimeConfigs, users: fakeUserRepo(), logger: fakeLogger(), domainEvents: testDomainEvents() }), viaAdmin());
+    const first = await otherService.get('EMAIL_CONFIG');
+    const elsewhere = await otherService.save('EMAIL_CONFIG', {
+      key: 'EMAIL_CONFIG',
+      value: { ...EmailConfigSchema.parse(first.state.value), allowedRecipients: ['one@example.test'] },
+      expectedUpdatedAt: null,
+    }, ADMIN.id);
+
+    const current = await service.get('EMAIL_CONFIG');
+
+    expect(current.state.updatedAt).toEqual(elsewhere.state.updatedAt);
+    await expect(service.save('EMAIL_CONFIG', {
+      key: 'EMAIL_CONFIG',
+      value: { ...EmailConfigSchema.parse(current.state.value), allowedRecipients: ['two@example.test'] },
+      expectedUpdatedAt: current.state.updatedAt,
+    }, ADMIN.id)).resolves.toEqual(expect.objectContaining({ state: expect.objectContaining({ source: 'stored' }) }));
+  });
+
   it('refuses an unknown group key with a 404 and stores nothing', async () => {
     const { runtimeConfigs, service } = await buildService();
 

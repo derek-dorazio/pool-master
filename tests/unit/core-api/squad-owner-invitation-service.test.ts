@@ -236,7 +236,8 @@ describe('SquadOwnerInvitationService', () => {
     const invitationRepo = createInvitationRepo();
     const squadMembershipRepo = createSquadMembershipRepo();
     // #202 step 3.6 — the email lookup goes through `UserRepository.findByEmail`.
-    const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'outside@example.com' }) });
+    // The inviter is read for the email the invitee is sent.
+    const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'outside@example.com' }), findById: jest.fn().mockResolvedValue(buildUser({ id: 'user-1' })) });
     const service = calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,

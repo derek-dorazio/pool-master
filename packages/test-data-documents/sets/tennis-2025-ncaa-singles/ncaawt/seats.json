@@ -1,0 +1,457 @@
+[
+  {
+    "eventExternalId": "ncaaw-tennis-singles-2025",
+    "seats": [
+      {
+        "teamExternalId": "ncaaw-tennis-valerie-glozman",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-carmen-andreea-herea",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-piper-charney",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-savannah-dada-mascoll",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-aysegul-mert",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-anastasiia-grechkina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-teah-chavez",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-ashton-bowers",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-reese-brantmeier",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-tatum-evans",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-anastasiia-gureva",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-gabia-paskauskas",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-luciana-perry",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-annabelle-xu",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-mia-yamakita",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-vivian-yang",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-na-dong",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-julia-garcia-ruiz",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-gabriella-broadfoot",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-mia-kupres",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-mayu-crossley",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-berta-passola-folch",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-reece-carter",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-irina-balus",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-eugenia-zozaya-menendez",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-darya-schwartzman",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-kyoka-kubo",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-kristina-paskauskas",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-naomi-xu",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-ria-bhakta",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-xinyi-nong",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-bianca-molnar",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-emma-charney",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-alice-ferlito",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-valeria-ray",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-lavinia-tanasie",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-emily-welker",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-stephanie-yakoff",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-theadora-rabman",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-lily-jones",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-nao-nishino",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-mia-slama",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-alyssa-ahn",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-jana-hossam-salah",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-greta-greco-lucchina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-ange-oby-kajuru",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-serafima-shastova",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-erika-matsuda",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-carolina-gomez-alonso",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-zuzanna-kubacha",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-liv-hovde",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-emma-kamper",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-violeta-martinez",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-sophie-llewellyn",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-bridget-stammel",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-krisha-mahendran",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-ava-esposito",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-anastasiia-lopata",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-mao-mushika",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-ni-xi",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-esha-velaga",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-louise-wikander",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-eva-shaw",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaaw-tennis-anna-zyryanova",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

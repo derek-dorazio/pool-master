@@ -66,7 +66,9 @@ export interface PlatformSettingsServiceDeps {
 export class PlatformSettingsService {
   constructor(private readonly deps: PlatformSettingsServiceDeps) {}
 
+  /** Every group as stored now, read from the database, not this task's cache (#3646). */
   async list(): Promise<SettingsGroupView[]> {
+    await this.deps.settings.reloadStored();
     const groups = this.deps.settings.groups();
     const states = groups.map((group) => this.deps.settings.getState(group));
     const actors = await this.actors(states.map((state) => state.updatedById));
@@ -77,8 +79,10 @@ export class PlatformSettingsService {
     }));
   }
 
+  /** One group as stored now, read from the database, so its `updatedAt` is the version a save checks (#3646). */
   async get(key: string): Promise<SettingsGroupView> {
     const group = this.group(key);
+    await this.deps.settings.reloadStored();
     return this.view(group, this.deps.settings.getState(group));
   }
 
