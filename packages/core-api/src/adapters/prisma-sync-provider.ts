@@ -181,6 +181,12 @@ const MATCH_NAMED_AT_OUR_KEYS = { games: { some: { providerMappings: { some: AT_
  * the one writer of a test event's ids (the identity mapping writes none for a test event). This is
  * not a branch for test events that slice D removes: a test event is always loaded or made by hand,
  * and this says which. The database form; the read form is `NAMED_AT_OUR_KEYS_COUNT`.
+ *
+ * It asks for an id at any names-our-keys provider, not at the provider of the kind being synced.
+ * The two differ only for a league whose kinds read two different names-our-keys providers (say
+ * TEST_DATA for EVENTS and POOLMASTER for SCORES), which a league cannot have today: it takes its
+ * events from its feed or from test data, never both (Derek 12-23, 1-A). If that changes, ask at
+ * the kind's own mapping here.
  */
 export const NAMED_AT_OUR_KEYS = {
   OR: [{ providerMappings: { some: AT_OUR_KEYS_PROVIDER } }, { matches: { some: MATCH_NAMED_AT_OUR_KEYS } }],
