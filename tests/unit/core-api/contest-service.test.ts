@@ -1326,7 +1326,7 @@ describe('ContestService', () => {
     });
 
     it('narrows one kept board to the viewer\'s team for My entries and to matching entries for a search, each under its own tag (#3173, #3114)', async () => {
-      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1')], status: ContestStatus.ACTIVE });
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
       const entries = jest.fn().mockResolvedValue([
         { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1', entryNumber: 1, name: 'First', squadId: 'squad-1', squadName: 'One' },
         { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', entryNumber: 2, name: 'Second', squadId: 'squad-2', squadName: 'Two' },
