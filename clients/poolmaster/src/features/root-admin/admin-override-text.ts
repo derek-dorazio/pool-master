@@ -10,8 +10,6 @@ import { plural } from '@/lib/plural';
 export const ADMIN_OVERRIDE_WORDS = {
   /** Why the confirm cannot be taken: the override no longer offers the action. */
   notOffered: 'This is no longer possible for this entry. Close and reload to see where it stands.',
-  /** The toast's line once the action's answer names the Re-settle it left waiting, before its due time. */
-  resettleQueued: 'Re-settle queued for',
 } as const;
 
 function reach(value: ConsequenceContestReachDto): string {

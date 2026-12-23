@@ -80,6 +80,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
   }).nullable().describe('The root admin who last set its status; null when the sync did, or that account was deleted.'),
   needsAction: z.boolean().describe('Whether it needs a root admin\'s action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.'),
   actions: z.array(ProviderSyncFindingActionSchema).describe('What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind\'s own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.'),
+  resettleQueuedAt: DateTimeSchema.nullable().describe('When the automatic Re-settle its slot has waiting is due (#3060, #3088): the run time of the slot\'s queued RESETTLE_SLOT_CONTESTS job, a correction\'s or a root admin\'s. Set only on a finding that offers RESETTLE, while one waits; null otherwise. A client shows "Re-settle queued at …" from it and works out nothing.'),
   kickoffGame: z.object({
     id: z.uuid().describe('The Game: what enterGameKickoff is called with.'),
     sportEventId: z.uuid().describe('Its event: what enterGameKickoff is called with.'),

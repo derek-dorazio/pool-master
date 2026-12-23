@@ -3,6 +3,7 @@ import { ConfirmDialog, LoadingState, Notice, showToast } from '@/features/share
 import type { SlotResettlePreviewResponse } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { SLOT_RESETTLE_WORDS, slotResettleQueuedText, slotResettleText } from './slot-resettle-text';
+import { ResettleQueuedAt } from './resettle-queued-at';
 import { useResettleSyncFindingSlot, useSlotResettlePreviewQuery, type ResettleSubject } from './use-sync-findings';
 
 /**
@@ -13,11 +14,14 @@ import { useResettleSyncFindingSlot, useSlotResettlePreviewQuery, type ResettleS
  */
 export function SyncFindingResettleConfirm({
   subject,
+  queuedAt,
   open,
   onClose,
   testId,
 }: {
   subject: ResettleSubject;
+  /** When the slot's waiting Re-settle is due, as the finding says (#3088); null while none waits. */
+  queuedAt: string | null;
   open: boolean;
   onClose: () => void;
   testId: string;
@@ -46,6 +50,7 @@ export function SyncFindingResettleConfirm({
       testId={testId}
       title={SLOT_RESETTLE_WORDS.title}
     >
+      {queuedAt === null ? null : <Notice tone="info"><ResettleQueuedAt at={queuedAt} testId={`${testId}-due`} /></Notice>}
       {preview.data?.canResettle === false
         ? <Notice data-testid={`${testId}-all-closed`} tone="warning">{SLOT_RESETTLE_WORDS.cannot}</Notice>
         : null}
