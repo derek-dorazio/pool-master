@@ -695,6 +695,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     return {
       contestId,
       currentWeekId: weekIds[0] ?? null,
+      currentWeekLive: true,
       mode: 'STRAIGHT_UP',
       againstTheSpread: false,
       rankedTopN: null,

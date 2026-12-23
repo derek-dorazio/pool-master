@@ -63,6 +63,8 @@ export interface PickEmLeaderboardModel {
   contestId: string;
   /** The current week's covered slot (18.A0). */
   currentWeekId: string | null;
+  /** Whether the current week is being played: started and not yet settled (#3246). */
+  currentWeekLive: boolean;
   mode: PickEmMode;
   againstTheSpread: boolean;
   /** A ranked pick'em's top N (#2165); null counts every game. */
@@ -104,6 +106,7 @@ export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): Pick
   return {
     contestId: model.contestId,
     currentWeekId: model.currentWeekId,
+    currentWeekLive: model.currentWeekLive,
     mode: model.mode,
     againstTheSpread: model.againstTheSpread,
     rankedTopN: model.rankedTopN,

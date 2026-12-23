@@ -220,3 +220,15 @@ export interface AdminLockConsequence {
   /** The open and live contests whose entries or picks close at another time, by the lock-moved notice's own rule. */
   toldOfMove: ContestReach;
 }
+
+/**
+ * What naming another lock profile for a sport league does (#3080): its unfinished events whose
+ * locks the new profile moves, worked out again by job, and of their locks those a root admin set
+ * by hand that give way to an earlier lock from a fed start (the one lock rule, `nextLock`).
+ */
+export interface LockProfileChangeConsequence {
+  /** The league's events, not yet completed or cancelled, with a slot or Game lock the new profile moves. */
+  events: number;
+  /** Of their locks, those set by hand that the new profile's earlier start lock takes over. */
+  adminLocksMovedEarlier: number;
+}

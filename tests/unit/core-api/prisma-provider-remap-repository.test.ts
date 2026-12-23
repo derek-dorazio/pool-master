@@ -112,7 +112,7 @@ describe('PrismaProviderRemapRepository Games to re-map', () => {
       ]) },
     });
 
-    const seasons = await new PrismaProviderRemapRepository(prisma).findGamesToRemap(FROM, TO);
+    const seasons = await new PrismaProviderRemapRepository(prisma).findGamesToRemap(FROM, TO, ['s-2026', 's-2027']);
 
     expect(seasons).toEqual([{
       sportLeagueSeasonId: 's-2026',
@@ -162,9 +162,9 @@ describe('PrismaProviderRemapRepository players to re-map', () => {
 
 describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
   const confirmed = [
-    { sportLeagueSeasonCompetitionSlotId: 'final', externalId: 'g-1' },
-    { sportLeagueSeasonCompetitionSlotId: 'final', externalId: 'g-2' },
-    { sportLeagueSeasonCompetitionSlotId: 'semi', externalId: 'g-3' },
+    { sportLeagueSeasonCompetitionSlotId: 'final', externalId: 'g-1', seasonSlot: { sportLeagueSeasonId: 's-2026' } },
+    { sportLeagueSeasonCompetitionSlotId: 'final', externalId: 'g-2', seasonSlot: { sportLeagueSeasonId: 's-2026' } },
+    { sportLeagueSeasonCompetitionSlotId: 'semi', externalId: 'g-3', seasonSlot: { sportLeagueSeasonId: 's-2026' } },
   ];
 
   it('keeps each game\'s id within one provider and leaves out one the new mapping already confirms', async () => {
@@ -174,11 +174,11 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
       sportEventRoundMatchGameProviderMapping: gameMappings,
     });
 
-    const games = await new PrismaProviderRemapRepository(prisma).findConfirmedSlotGamesToRemap(FROM, { ...TO, providerRowId: FROM.providerRowId });
+    const games = await new PrismaProviderRemapRepository(prisma).findConfirmedSlotGamesToRemap(FROM, { ...TO, providerRowId: FROM.providerRowId }, ['s-2026']);
 
     expect(games).toEqual([
-      { seasonSlotId: 'final', currentExternalId: 'g-1', externalIdAtTarget: 'g-1' },
-      { seasonSlotId: 'semi', currentExternalId: 'g-3', externalIdAtTarget: 'g-3' },
+      { seasonSlotId: 'final', sportLeagueSeasonId: 's-2026', currentExternalId: 'g-1', externalIdAtTarget: 'g-1' },
+      { seasonSlotId: 'semi', sportLeagueSeasonId: 's-2026', currentExternalId: 'g-3', externalIdAtTarget: 'g-3' },
     ]);
     expect(gameMappings.findMany).not.toHaveBeenCalled();
   });
@@ -193,11 +193,11 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
       ]) },
     });
 
-    const games = await new PrismaProviderRemapRepository(prisma).findConfirmedSlotGamesToRemap(FROM, TO);
+    const games = await new PrismaProviderRemapRepository(prisma).findConfirmedSlotGamesToRemap(FROM, TO, ['s-2026']);
 
     expect(games).toEqual([
-      { seasonSlotId: 'final', currentExternalId: 'g-1', externalIdAtTarget: 'b-1' },
-      { seasonSlotId: 'semi', currentExternalId: 'g-3', externalIdAtTarget: null },
+      { seasonSlotId: 'final', sportLeagueSeasonId: 's-2026', currentExternalId: 'g-1', externalIdAtTarget: 'b-1' },
+      { seasonSlotId: 'semi', sportLeagueSeasonId: 's-2026', currentExternalId: 'g-3', externalIdAtTarget: null },
     ]);
   });
 
@@ -208,7 +208,7 @@ describe('PrismaProviderRemapRepository confirmed slot games to re-map', () => {
       sportEventRoundMatchGameProviderMapping: gameMappings,
     });
 
-    await expect(new PrismaProviderRemapRepository(prisma).findConfirmedSlotGamesToRemap(FROM, TO)).resolves.toEqual([]);
+    await expect(new PrismaProviderRemapRepository(prisma).findConfirmedSlotGamesToRemap(FROM, TO, ['s-2026'])).resolves.toEqual([]);
     expect(gameMappings.findMany).not.toHaveBeenCalled();
   });
 });

@@ -94,7 +94,7 @@ export interface SportEventsWorld {
   matches: SportEventRoundMatchRepository;
   games: SportEventRoundMatchGameRepository;
   fieldGames: FieldGameRepository;
-  seasonSlots: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'recordSyncedSlots' | 'findSlotsByIds'>;
+  seasonSlots: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots' | 'recordSyncedSlots' | 'findSlotsByIds'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
@@ -104,6 +104,8 @@ export interface SportEventsWorld {
   event(league: SeededLeague, seed: EventSeed): Promise<string>;
   /** A Season slot no event plays yet, in the league's current Season; a test slot when `testSlot`. */
   slot(league: SeededLeague, startsAt: Date, options?: { testSlot?: boolean }): Promise<string>;
+  /** A provider mapping of the league, to a provider that names our own keys (`Provider.namesOurKeys`) or to one that names its own. */
+  providerMapping(league: SeededLeague, provider: { namesOurKeys: boolean }): Promise<string>;
   roundsOn(sportEventId: string, rounds: number): Promise<void>;
   /** A participant of the league: active, unranked and on its roster unless `options` say otherwise. */
   participant(sportLeagueId: string, name: string, options?: { ranking?: number; isTestData?: boolean }): Promise<string>;
@@ -117,6 +119,8 @@ export interface SportEventsWorld {
 }
 
 const sportLeagueIds: string[] = [];
+/** Provider leagues a world made, deleted after the leagues mapped to them. */
+const providerLeagueIds: string[] = [];
 
 /** Removes the worlds' sport leagues and everything on them; a suite's afterAll runs it before teardown. */
 export async function afterSportEventsWorlds(): Promise<void> {
@@ -127,6 +131,7 @@ export async function afterSportEventsWorlds(): Promise<void> {
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
+  await prisma.providerLeague.deleteMany({ where: { id: { in: providerLeagueIds.splice(0) } } });
   await deleteTestSportLeagues(prisma, sportLeagueIds);
 }
 
@@ -182,6 +187,16 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       return event.id;
     },
     slot: (league, startsAt, { testSlot = false } = {}) => testSlotIdIn(prisma, league.id, league.seasonId, startsAt, null, testSlot),
+    providerMapping: async (league, { namesOurKeys }) => {
+      // The test data provider names our keys; the seeded vendor names its own.
+      const provider = await prisma.provider.findFirstOrThrow({ where: { namesOurKeys }, select: { id: true }, orderBy: { code: 'asc' } });
+      const providerLeague = await prisma.providerLeague.create({
+        data: { providerId: provider.id, code: `world-${randomUUID().slice(0, 12)}`, name: 'Events contract provider league', sportId: league.sportId, webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 },
+        select: { id: true },
+      });
+      providerLeagueIds.push(providerLeague.id);
+      return (await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: providerLeague.id }, select: { id: true } })).id;
+    },
     roundsOn: async (sportEventId, rounds) => { await createEventRounds(prisma, sportEventId, rounds); },
     participant: async (sportLeagueId, name, options = {}) => {
       const { participantType } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { participantType: true } });
@@ -261,6 +276,11 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       return event.id;
     },
     slot: async (league, startsAt, { testSlot = false } = {}) => store.addTestSlot({ id: league.id, currentSeasonId: league.seasonId }, startsAt, testSlot ? {} : { isTestData: false, label: null }),
+    providerMapping: async (_league, { namesOurKeys }) => {
+      const id = randomUUID();
+      if (namesOurKeys) store.mappingsNamingOurKeys.add(id);
+      return id;
+    },
     roundsOn: async (sportEventId, rounds) => {
       const event = store.events.find((row) => row.id === sportEventId) as { startDate: Date };
       await store.addRounds(sportEventId, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: new Date(event.startDate.getTime() + index * DAY) })));

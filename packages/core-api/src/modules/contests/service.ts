@@ -115,11 +115,12 @@ import {
   leaderboardKindOf,
   nextKickoffAfter,
 } from './leaderboard-snapshots';
-import { LeaderboardCache, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
+import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
 import { boardWeekGames, gamePickTeamOf, teamByFieldRow, weekGameFieldRowIds, weekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
-import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
+import { narrowedEntries } from './leaderboard-narrowing';
+import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
@@ -872,8 +873,30 @@ export class ContestService {
     contestId: string,
     requesterUserId: string,
     requestedSportEventId?: string,
+    narrowing: { mine?: boolean; search?: string } = {},
   ): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
+    return this.narrowedRead(head, requesterUserId, await this.rosterBoardOf(head, requestedSportEventId), narrowing);
+  }
+
+  /**
+   * A board read narrowed to My entries and a search (#3173), the one step every leaderboard read
+   * takes after its board is found or computed: the stored board stays whole for every reader, and
+   * the viewer's team is read only when My entries is asked.
+   */
+  private async narrowedRead<Board extends { entries: Array<{ squadId: string; entryName: string; squadName: string }> }>(
+    head: ContestHead,
+    requesterUserId: string,
+    read: LeaderboardRead<Board>,
+    narrowing: { mine?: boolean; search?: string },
+  ): Promise<LeaderboardRead<Board>> {
+    if (!narrowing.mine && (narrowing.search ?? '').trim() === '') return read;
+    const mineOf = narrowing.mine ? await this.findActiveSquadId(head.leagueId, requesterUserId) : undefined;
+    return { etag: narrowedEtag(read.etag, mineOf, (narrowing.search ?? '').trim()), board: { ...read.board, entries: narrowedEntries(read.board.entries, { mineOf, search: narrowing.search }) } };
+  }
+
+  /** The roster board of the shown event: `sportEventId`, else the default board of the latest revealed one. */
+  private async rosterBoardOf(head: ContestHead, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     if (requestedSportEventId === undefined) return this.leaderboardSnapshotOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
     const shownSlot = firstCoveredSlotOfEvent(await this.contestOfHead(head), requestedSportEventId);
@@ -1142,8 +1165,9 @@ export class ContestService {
    * answers from the standings frozen at settlement, so a later result correction does not change
    * a settled place.
    */
-  async getBracketLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
-    return this.leaderboardSnapshotOf(await this.leaderboardContest(contestId, requesterUserId), LeaderboardKind.BRACKET, DEFAULT_BOARD);
+  async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
+    const head = await this.leaderboardContest(contestId, requesterUserId);
+    return this.narrowedRead(head, requesterUserId, await this.leaderboardSnapshotOf(head, LeaderboardKind.BRACKET, DEFAULT_BOARD), narrowing);
   }
 
   /**
@@ -1235,8 +1259,9 @@ export class ContestService {
    * scored live, and a pick only scores once its game is played, so a live week shows nothing a
    * game's kickoff has not revealed. A COMPLETED contest's totals and places are the frozen ones.
    */
-  async getPickEmLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<PickEmLeaderboardResponse>> {
-    return this.leaderboardSnapshotOf(await this.leaderboardContest(contestId, requesterUserId), LeaderboardKind.PICK_EM, DEFAULT_BOARD);
+  async getPickEmLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<PickEmLeaderboardResponse>> {
+    const head = await this.leaderboardContest(contestId, requesterUserId);
+    return this.narrowedRead(head, requesterUserId, await this.leaderboardSnapshotOf(head, LeaderboardKind.PICK_EM, DEFAULT_BOARD), narrowing);
   }
 
   /** The same pick'em leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -1448,6 +1473,8 @@ export class ContestService {
     const leaderboard: PickEmLeaderboardModel = {
       contestId,
       currentWeekId: currentWeek?.weekId ?? null,
+      // Live while its standings are scored live: started and not yet settled.
+      currentWeekLive: boardCurrentWeekLive(currentWeek, (week) => week.settled),
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       rankedTopN: scoring.rankedTopN,
@@ -1477,8 +1504,9 @@ export class ContestService {
    * the entry's outcome and, once its game has kicked off, the team it picked. Read live from the
    * results; a COMPLETED contest's places are the ones frozen at settlement.
    */
-  async getSurvivorLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<SurvivorLeaderboardResponse>> {
-    return this.leaderboardSnapshotOf(await this.leaderboardContest(contestId, requesterUserId), LeaderboardKind.SURVIVOR, DEFAULT_BOARD);
+  async getSurvivorLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<SurvivorLeaderboardResponse>> {
+    const head = await this.leaderboardContest(contestId, requesterUserId);
+    return this.narrowedRead(head, requesterUserId, await this.leaderboardSnapshotOf(head, LeaderboardKind.SURVIVOR, DEFAULT_BOARD), narrowing);
   }
 
   /** The same survivor leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -1595,7 +1623,7 @@ export class ContestService {
       contestId,
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
-      currentWeekLive: currentWeek !== undefined && currentWeek.started && !decidedOf(currentWeek),
+      currentWeekLive: boardCurrentWeekLive(currentWeek, decidedOf),
       weeks: season.weeks.map((week, index) => ({
         contestSeasonSlotId: week.contestSeasonSlotId,
         sportEventId: week.event.id,

@@ -10,13 +10,12 @@
  * `README.md` for how a run is built.
  */
 import { join } from 'node:path';
-import { createProviderLeague, createTestDataProvider, listEventParticipants, listEvents, listProviders, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { createProviderLeague, createTestDataProvider, listEventParticipants, listEvents, listProviders, releaseEvent, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
-import { awaitJobsIdle, must } from './harness';
+import { must } from './harness';
 import { addSeasonSyncedFrom, championshipYearOfItsOwn, openFindings, SCHEDULE_AHEAD_MS, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
-import { runAutoReleaseSweep } from './sweeps';
 
 const SETS = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'golf-2026');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -107,12 +106,11 @@ test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through
     // A second run with nothing due sends nothing: each document equals the one last loaded.
     expect(outcomes(await sendAt(set, startedAt))).toEqual(set.documents.map(({ document }) => [document.kind, document.kind === 'SCORES' ? SendOutcome.NOT_DUE : SendOutcome.UNCHANGED]));
 
-    // The first tournament is released, and a run once its last round is due loads its final scores.
-    const since = new Date();
-    await run.whileStopped(runAutoReleaseSweep);
-    await awaitJobsIdle(run.admin, since);
+    // The first tournament is released by the root admin, as every test event is (a test slot's
+    // event never releases itself, #3290), and a run once its last round is due loads its final scores.
     const opening = loadedOf(committed[0].externalId);
     if (opening === undefined) throw new Error(`${league.name}'s first tournament is gone`);
+    await must(releaseEvent({ client: run.admin, path: { eventId: opening.id } }), `Release ${committed[0].externalId}`);
     const openingRows = set.documents.flatMap(({ document, dueAt }, index) => (document.kind === 'SCORES' && document.eventReadId === committed[0].externalId ? [{ index, dueAt }] : []));
     const lastDue = Math.max(...openingRows.map(({ dueAt }) => Date.parse(dueAt ?? '') + moves[0]));
     const played = await sendAt(set, lastDue + DAY_MS / 24);

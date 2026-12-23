@@ -566,6 +566,36 @@ describe('ContestService.getPickEmLeaderboard', () => {
     expect(leaderboard.currentWeekGames).toEqual([]);
   });
 
+  describe('whether the current week is live (#3246)', () => {
+    it('says the current week is not live before any week has started', async () => {
+      const context = setup();
+      context.setNow(BEFORE_KICKOFF);
+      context.world.contests.set(context.contest.id, { ...context.contest, status: ContestStatus.OPEN });
+
+      const leaderboard = await context.leaderboard();
+      expect([leaderboard.currentWeekId, leaderboard.currentWeekLive]).toEqual([context.slotOf(context.week1.id), false]);
+    });
+
+    it('says the current week is live once it has started and until it settles', async () => {
+      const context = setup();
+      context.setNow(new Date(WEEK_1.getTime() + HOUR));
+      context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
+
+      const leaderboard = await context.leaderboard();
+      expect([leaderboard.currentWeekId, leaderboard.currentWeekLive]).toEqual([context.slotOf(context.week1.id), true]);
+    });
+
+    it('says the current week is not live once every week has settled', async () => {
+      const context = setup();
+      await settleWeek1(context);
+      context.setNow(DURING_WEEK_2);
+      await settleWeek2(context);
+
+      const leaderboard = await context.leaderboard();
+      expect([leaderboard.currentWeekId, leaderboard.currentWeekLive]).toEqual([context.slotOf(context.week2.id), false]);
+    });
+  });
+
   it('refuses a contest that is not pick\'em with CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup();
     context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.BRACKET });

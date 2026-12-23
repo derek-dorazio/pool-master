@@ -172,6 +172,17 @@ function leaderboardKeyEtag(subject: BoardSubject, key: LeaderboardKey, validUnt
   return `"lb-${hash}"`;
 }
 
+/**
+ * The tag of a board narrowed to My entries or a search (#3173): the whole board's tag with what
+ * narrowed it, so a narrowed answer never shares a tag with the whole board or another narrowing,
+ * and a viewer whose team changes gets the new rows, not a 304. `mineOf` is the viewer's team when
+ * My entries was asked (null when they hold none), undefined when it was not.
+ */
+export function narrowedEtag(etag: string, mineOf: string | null | undefined, search: string): string {
+  const hash = createHash('sha256').update(JSON.stringify([etag, mineOf === undefined ? 'all' : mineOf, search])).digest('base64url');
+  return `"lb-${hash}"`;
+}
+
 type CacheLogger = Pick<FastifyBaseLogger, 'info' | 'warn'>;
 
 export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board, Batch = undefined> {

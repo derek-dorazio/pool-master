@@ -2,7 +2,7 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, StartPrecision, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderSyncKind, AdminOverrideLockScope, gameNumbered, StartPrecision, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
@@ -59,7 +59,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
   const derivations = recordingDerivations();
   const kickoffEntry = calledVia(new RootAdminKickoffEntry({
     derivations,
-    sportEvents: { isTestEvent: async () => isTest },
+    sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }) },
     matches: { findBySportEvent: async () => bracket },
     bracket: { updateMatch },
     games: { applySync },

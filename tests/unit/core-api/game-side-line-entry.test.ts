@@ -1,4 +1,4 @@
-import { AdminEntryReach } from '@poolmaster/shared/domain';
+import { AdminEntryReach, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { jest } from '@jest/globals';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -83,7 +83,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     : { consequences: { ...recording.consequences, beforeWrite: async () => { throw refusal; } } };
   const bracketBefore = completed ? completeMatchOne(bracketWith(before)) : bracketWith(before);
   const lineEntry = new GameSideLineEntry({
-    sportEvents: { isTestEvent: async () => isTest },
+    sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }) },
     results: { saveSideLine },
     matches: { findBySportEvent: async () => bracketBefore },
     games: { findSideResultIds },

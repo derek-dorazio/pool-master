@@ -55,6 +55,9 @@ import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition'
 import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { fakeLogger } from '../../support/fake-logger';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -687,28 +690,34 @@ describe('the startup webhook check, a league dropped from the synced set', () =
 });
 
 describe('the rate-limit finding', () => {
-  it('raises a WARNING on a league a rate-limiting Provider syncs, escalates it to ERROR at the league\'s quiet threshold on the same row, and resolves it at the Provider\'s next answer', async () => {
+  it('raises a WARNING on a league a rate-limiting Provider syncs, escalates it to ERROR at the league\'s quiet threshold on the same row, and resolves it at the Provider\'s next answer, each write in a unit of work of its own over the app\'s client, logging no failure (#3683)', async () => {
     const league = await golfLeague();
     await syncLeagueTo(getPrisma(), league.id, 'pga');
     const provider = await balldontlie();
-    const providers = new PrismaProviderSettingsRepository(getPrisma());
+    // A client that refuses a write outside a unit of work, as the server's does (#3683). The
+    // tests' app client allows one, for seeding, so a watch built over it never met the guard.
+    const app = unitOfWorkClient(getPrisma(), 'refuse');
+    const providers = new PrismaProviderSettingsRepository(app);
+    const logger = fakeLogger();
     const pgaQuietMinutes = (await providers.findByCode(ProviderCode.BALLDONTLIE))?.leagues.find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;
     let clock = NOW.getTime();
     const watch = new ProviderRateLimitWatch({
       findings: new ProviderSyncFindingService({
         jobs: testJobQueue(),
         domainEvents: testDomainEvents(),
-        repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-        offers: integrationOverrideOffers(getPrisma()),
-        queuedJobs: integrationAdapters(getPrisma()).backgroundJobs,
+        repository: new PrismaProviderSyncFindingRepository(app),
+        offers: integrationOverrideOffers(app),
+        queuedJobs: integrationAdapters(app).backgroundJobs,
         providers,
-        participants: integrationParticipantService(getPrisma(), testDomainEvents()),
-        slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
+        participants: integrationParticipantService(app, testDomainEvents()),
+        slotNamePatterns: new PrismaSlotNamePatternRepository(app),
         now: () => new Date(clock),
       }),
       providers,
-      syncedLeagues: async () => (await new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())).findEventSynced()).filter((each) => each.id === league.id),
+      syncedLeagues: async () => (await new PrismaSportLeagueRepository(app, rowLocksOver(app)).findEventSynced()).filter((each) => each.id === league.id),
+      unitOfWork: new PrismaUnitOfWork(app, JOB_UNIT_OF_WORK),
       now: () => new Date(clock),
+      logger,
     });
     const observer = watch.observerFor(ProviderCode.BALLDONTLIE);
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -731,6 +740,7 @@ describe('the rate-limit finding', () => {
     expect(warned).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.PROVIDER_RATE_LIMITED, severity: ProviderSyncFindingSeverity.WARNING, providerId: provider.id, status: ProviderSyncFindingStatus.OPEN })]);
     expect(escalated).toEqual([expect.objectContaining({ id: warned[0]?.id, severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.OPEN })]);
     expect(after).toEqual([expect.objectContaining({ id: warned[0]?.id, status: ProviderSyncFindingStatus.RESOLVED })]);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });
 

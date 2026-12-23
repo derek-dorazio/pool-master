@@ -43,6 +43,7 @@ import type {
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
+  PlatformLockProfileRepository,
   PlatformRuntimeConfigRepository,
   PlatformScoringProfileRepository,
   PlatformTierProfileRepository,
@@ -125,6 +126,7 @@ import { PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRep
 import { PrismaParticipantProviderMappingRepository } from '../adapters/prisma-participant-provider-mapping-repository';
 import { PrismaParticipantRepository } from '../adapters/prisma-participant-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
+import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
 import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
@@ -215,6 +217,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const platformPricingProfiles: PlatformPricingProfileRepository = new PrismaPlatformPricingProfileRepository(prisma);
   const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(prisma);
   const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(prisma);
+  const platformLockProfiles: PlatformLockProfileRepository = new PrismaPlatformLockProfileRepository(prisma);
   const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(prisma);
   const platformRuntimeConfig: PlatformRuntimeConfigRepository = new PrismaPlatformRuntimeConfigRepository(prisma, locks);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
@@ -300,6 +303,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
     platformPricingProfiles,
     platformTierProfiles,
     platformRatingProfiles,
+    platformLockProfiles,
     platformScoringProfiles,
     platformRuntimeConfig,
     playerRatings,

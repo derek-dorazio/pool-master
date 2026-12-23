@@ -12,6 +12,7 @@ import type {
   SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
+  PlatformLockProfile,
   LockTime,
   StartPrecision,
   StartWithPrecision,
@@ -38,6 +39,7 @@ import type {
   SportEventParticipantStatus,
   EnterableFactsWrite,
   EventNameShape,
+  HandEntryState,
   FedFactsWrite,
   CalculatedFactsWrite,
   Participant,
@@ -94,12 +96,24 @@ export interface SportRepository {
   findAll(): Promise<SportConfig[]>;
 }
 
+/** A lock profile as the root admin's list shows it, with how many sport leagues name it (#3080). */
+export interface PlatformLockProfileSummary extends PlatformLockProfile {
+  sportLeagueCount: number;
+}
+
+export interface PlatformLockProfileRepository {
+  /** Every lock profile, by code, each with its sport league count. Two reads, however many. */
+  findAll(): Promise<PlatformLockProfileSummary[]>;
+  /** The lock profile with this id, or null when none has it. */
+  findById(id: string): Promise<PlatformLockProfile | null>;
+}
+
 export interface SportLeagueFilters {
   sportId?: string;
 }
 
 /** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
-export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'platformLockProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -161,8 +175,12 @@ export interface SportLeagueRepository {
    * provider league another task added paces its league like one a migration added.
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
-  /** Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023). */
-  edit(id: string, details: SportLeagueEdit): Promise<SportLeague>;
+  /**
+   * Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023).
+   * `jobs`, when given, are written in the same transaction, such as a new lock profile's lock
+   * refreshes (#3080): an edit that fails queues nothing.
+   */
+  edit(id: string, details: SportLeagueEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportLeague>;
   /**
    * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
    * switch, not a lifecycle: nothing else moves it and nothing follows a move
@@ -365,6 +383,9 @@ export interface FieldSyncTarget {
  * its status and end, its league's sync providers and correction window (none for a test event or
  * an unsynced league), and the provider ids it has.
  */
+/** `SportEventRepository.findHandEntryState`'s answer: whether the event is a test event, and the kinds a provider feeds it by. */
+export type SportEventHandEntryState = HandEntryState;
+
 export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
@@ -579,16 +600,12 @@ export interface SportEventRepository {
    */
   findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null>;
   /**
-   * Whether the event is a test event, one covering a test slot (#2074): null when there is no such
-   * event. One read, for the admin result writes' guard.
+   * What a root admin's hand entry on the event writes through (#2074, #3290): whether it is a test
+   * event, one covering a test slot, and the sync kinds a provider feeds it by (its
+   * `kindSyncProviders`: a test event only those loaded as documents). Null when there is no such
+   * event. One read, for the hand entries' and the admin result writes' guards.
    */
-  isTestEvent(sportEventId: string): Promise<boolean | null>;
-  /**
-   * Whether the event covers a test slot (#3510), the database form of `isTestEvent`, without
-   * reading the event: false for an unknown event, so only a caller that has found the event (by
-   * a row on it) asks this. One read, for a route that only says whether an entry needs a note.
-   */
-  coversTestSlot(sportEventId: string): Promise<boolean>;
+  findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null>;
   /**
    * A new version of each event's results (#3113, `SportEvent.resultsVersion`, one more each), with
    * the jobs that follow the result changes, in one unit of work: written only by the event
@@ -1600,6 +1617,13 @@ export interface SportLeagueSeasonRepository {
    */
   findSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
   /**
+   * The Season's test slots as its events sync reads them (#3290), only where the provider mapping's
+   * provider names our own keys (`Provider.namesOurKeys`): each is placed by its own id, which the
+   * provider's document names it by, and by nothing else, as an event of its own. Empty for any
+   * other provider, whose feed never reaches a test slot. One read.
+   */
+  findTestSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
+  /**
    * The NAME_PATTERN mappings of a league's provider mapping (#2011): each normalized tournament
    * name and the slot definition it places a tournament on. Empty for a league that matches no
    * tournament by name. One read.
@@ -1651,6 +1675,11 @@ export interface SportLeagueSeasonRepository {
    * fixed number of reads however many events (#3117).
    */
   findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
+  /**
+   * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
+   * change of its lock profile can move a lock of. One read.
+   */
+  findUnfinishedEventLocks(sportLeagueId: string): Promise<EventLocks[]>;
   /**
    * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
    * that has passed is never rewritten, whoever asks, with the follow-up jobs of the move

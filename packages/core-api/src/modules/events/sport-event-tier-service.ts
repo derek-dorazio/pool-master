@@ -185,7 +185,7 @@ function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
 }
 
 export interface SportEventTierServiceDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'isTestEvent'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming' | 'findHandEntryState'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
@@ -629,7 +629,7 @@ export class SportEventTierService {
     const storedKeyOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation.sportEventSlotTierId === null ? null : keyOf.get(valuation.sportEventSlotTierId) ?? null]));
     // Only a row moved to another tier is an entry: one left in its tier is skipped, not refused.
     const moved = input.assignments.filter((assignment) => storedKeyOf.get(assignment.sportEventParticipantId) !== assignment.tierKey);
-    const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, input.admin, 'Moving a participant to another tier needs a note saying why.');
+    const source = moved.length === 0 ? null : await this.handSourceOf(input.sportEventId, [AdminOverrideFact.SLOT_VALUATION_TIER], input.admin, 'Moving a participant to another tier needs a note saying why.');
     const entered = source?.kind === 'ADMIN' ? await this.decideTierEntries(slot, moved, storedKeyOf, valuations) : [];
 
     await this.deps.valuations.assignTiers(slot, input.assignments.map((assignment) => ({
@@ -672,8 +672,8 @@ export class SportEventTierService {
   }
 
   /** Who writes a hand placement: a test event's own write, or the root admin with their note (422 without one). */
-  private handSourceOf(sportEventId: string, admin: { userId: string; note: string | null }, noNoteMessage: string): Promise<HandFactSource> {
-    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, noNoteMessage);
+  private handSourceOf(sportEventId: string, facts: readonly AdminOverrideFact[], admin: { userId: string; note: string | null }, noNoteMessage: string): Promise<HandFactSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, facts, admin, noNoteMessage);
   }
 
   /**

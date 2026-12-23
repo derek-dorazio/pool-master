@@ -23,7 +23,8 @@ export interface LeagueMappingDefinitions {
   /**
    * The league's events that its events provider names by an id of their own, by id: at a provider
    * naming our keys such an event is read by its own id. A Season slate's events have none, and are
-   * read by their Season's id there (#2338).
+   * read by their Season's id there (#2338). Real events only (#3290): a test event takes its ids
+   * from the load of its document alone, and one made by hand holds none, so no sync feeds it.
    */
   sportEventIds: readonly string[];
   /**
@@ -31,7 +32,7 @@ export interface LeagueMappingDefinitions {
    * already (#3288 slice c3): one a provider made from its own document keeps that id there.
    */
   participants: readonly { id: string; participantType: ParticipantType; heldAtProviderIds: readonly string[] }[];
-  /** The league's Games not moved to another (#3288 slice c3), by id. */
+  /** The league's Games not moved to another (#3288 slice c3), by id: of real events only, as `sportEventIds` (#3290). */
   gameIds: readonly string[];
   /** The league's Seasons, by id (#3288 slice c3): at a provider naming our keys a Season is read by its own id. */
   seasonIds: readonly string[];

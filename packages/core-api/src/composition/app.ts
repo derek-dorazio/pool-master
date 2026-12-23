@@ -78,7 +78,7 @@ import { createEventPageService } from '../modules/event-pages/wiring';
 import { ChampionshipCalendarService } from '../modules/championship/calendar-service';
 import { sportsModule } from '../modules/sports/routes';
 import { sportLeaguesModule } from '../modules/sport-leagues/routes';
-import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../modules/profiles/routes';
+import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformLockProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../modules/profiles/routes';
 import { createProfileServices } from '../modules/profiles/wiring';
 import { eventPagesModule } from '../modules/event-pages/routes';
 import { participantsModule } from '../modules/participants/routes';
@@ -400,6 +400,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     providers: adapters.providerSettings,
     syncedLeagues: () => adapters.sportLeagues.findEventSynced(),
+    // A provider call's ending is in no request or job: each write opens a unit of its own (#3683).
+    unitOfWork: jobUnitOfWork,
     logger: app.log,
   });
   // A league's championship standings (#863): settlement, the championship routes and the year close read them here.
@@ -528,7 +530,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -922,7 +924,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     documents: adapters.providerDocuments,
     failedJobs: adapters.backgroundJobs,
     findings: syncFindings,
-    logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = buildEventSyncJobs(adapters, {
@@ -971,6 +972,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerRemap = new ProviderRemapService({
     identity: providerIdentityMappings,
     providerLeagues: sportEventServices.sportLeagues,
+    scopeLocks: adapters.scopeLocks,
     now: now,
     remap: adapters.providerRemap,
     sportLeagues: adapters.sportLeagues,
@@ -1010,13 +1012,13 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
     SYNC_LEAGUE_ROSTER: { fetch: (payload, context) => leagueRosterSync.fetch(payload, context) },
     SYNC_EVENT_BOX_SCORES: { fetch: (payload, context) => eventBoxScoreSync.fetch(payload, context) },
-    CHECK_PROVIDER_FINDINGS: (payload) => providerFindingsCheck.run(payload),
+    CHECK_PROVIDER_FINDINGS: { parts: (payload) => providerFindingsCheck.parts(payload) },
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
-    REMAP_PROVIDER: (payload) => providerRemap.run(payload),
+    REMAP_PROVIDER: { parts: (payload) => providerRemap.parts(payload) },
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
@@ -1180,6 +1182,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
+  app.register(platformLockProfilesModule, { prefix: '/api/v1/lock-profiles', platformLockProfiles: profiles.platformLockProfiles });
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: adapters.championshipYears }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });

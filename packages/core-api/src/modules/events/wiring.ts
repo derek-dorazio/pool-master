@@ -35,6 +35,7 @@ import { NO_PROVIDERS } from '../ingestion/provider-lookup';
 import { EventLifecycleService, type EventLifecycleContestDeps, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
 import type { DomainEvents } from '../domain-events';
 import { EventFactEntries } from './event-fact-entries';
+import type { LockTimeService } from './lock-time-service';
 import { SportEventService } from './service';
 import { SportEventBracketService, type SportEventBracketServiceDeps } from './sport-event-bracket-service';
 import { ProviderGameSlateService } from './provider-game-slate';
@@ -62,6 +63,7 @@ import type {
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
+  PlatformLockProfileRepository,
   PlatformScoringProfileRepository,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
@@ -106,6 +108,7 @@ export interface EventPorts {
   readonly participants: ParticipantRepository;
   readonly platformPricingProfiles: PlatformPricingProfileRepository;
   readonly platformRatingProfiles: PlatformRatingProfileRepository;
+  readonly platformLockProfiles: PlatformLockProfileRepository;
   readonly platformScoringProfiles: PlatformScoringProfileRepository;
   readonly platformTierProfiles: PlatformTierProfileRepository;
   readonly playerRatings: PlayerRatingRepository;
@@ -377,7 +380,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -418,6 +421,8 @@ export function createSportEventServices(
   entryResettles: AdminEntryConsequencesDeps['resettles'],
   /** The write routes' unit of work, for a root admin's write that reads the provider first and opens its own (#3005). */
   routeUnitOfWork: UnitOfWork,
+  /** The app's one lock-time service: what a sport league's new lock profile moves (#3080). */
+  lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -551,7 +556,7 @@ export function createSportEventServices(
       now: systemClock,
       logger,
     }),
-    sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData),
+    sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData, lockTimes, domainEvents),
     testBoxScores: createTestBoxScoreService(ports, boxScoreScoring, findings),
     testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, scopeLocks: ports.scopeLocks, domainEvents, derivations }),
   };
@@ -569,14 +574,18 @@ function createTestBoxScoreService(
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */
 function buildSportLeagueService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
   allowsTestData: boolean,
+  lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
+  domainEvents: Pick<DomainEvents, 'collect'>,
 ): SportLeagueService {
   return new SportLeagueService({ now: systemClock,
     allowsTestData,
+    lockTimes,
+    domainEvents,
     sports: ports.sports,
     sportLeagues: ports.sportLeagues,
     sportEvents: ports.sportEvents,
@@ -588,6 +597,7 @@ function buildSportLeagueService(
     platformPricingProfiles: ports.platformPricingProfiles,
     platformScoringProfiles: ports.platformScoringProfiles,
     platformRatingProfiles: ports.platformRatingProfiles,
+    platformLockProfiles: ports.platformLockProfiles,
     findings: ports.providerSyncFindings,
     remapRuns: ports.providerRemap,
     polls: ports.pollRanks,

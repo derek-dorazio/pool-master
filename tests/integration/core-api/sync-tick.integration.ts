@@ -7,7 +7,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -49,6 +49,11 @@ import { PrismaContestRepository } from '../../../packages/core-api/src/adapters
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { inParts } from '../../support/fetch-then-write';
+import { whileTableRefuses } from '../refused-writes';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
+import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
@@ -828,6 +833,31 @@ describe('one sync tick', () => {
     await expect(tick().tick()).resolves.toBe(0);
   });
 
+  it("queues no field or scores sync for a test event, though it is next and in play and its league's field and scores read a provider that names our keys: the tick pulls feeds, and a test event takes only the documents loaded for it (#3290)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    // Its field and scores are loaded as documents; its events sync is still pulled, so the tick names the league.
+    const documents = await prisma.providerLeague.create({
+      data: { provider: { connect: { code: ProviderCode.POOLMASTER } }, code: `tick-docs-${randomUUID().slice(0, 8)}`, name: 'Tick documents', sport: { connect: { sport: Sport.GOLF } }, webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 24 * 60, typicalGameMinutes: TYPICAL_GAME_MINUTES, statCorrectionHours: STAT_CORRECTION_HOURS },
+    });
+    madeProviderLeagueIds.push(documents.id);
+    const documentsMapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.sportLeagueId, providerLeagueId: documents.id }, select: { id: true } });
+    await prisma.sportLeagueSyncProvider.updateMany({ where: { sportLeagueId: league.sportLeagueId, syncKind: { in: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] } }, data: { sportLeagueProviderMappingId: documentsMapping.id } });
+    const next = await linkedEventStarting(league, at(24 * HOUR));
+    const live = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: { in: [next.id, live.id] } } }, data: { isTestData: true, label: 'a test slot' } });
+
+    await tick().tick();
+
+    const queued = await prisma.backgroundJob.findMany({ select: { type: true, sportEventId: true } });
+    expect(queued).toEqual(expect.arrayContaining([
+      { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportEventId: null },
+      { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, sportEventId: null },
+    ]));
+    expect(queued.filter((job) => job.sportEventId !== null)).toEqual([]);
+  });
+
   it("queues one box score job per event naming its player-pick contest's Games in play, and none for a league offering no player-pick contest", async () => {
     // The plan's stats are read from the provider's row with the league (#3384): this provider's plan has them.
     await withProviderPlayerStats();
@@ -1029,7 +1059,7 @@ describe('the Games that may be overdue (#2013)', () => {
       const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, status: 'QUEUED' } });
       expect(queued).toHaveLength(1);
       const answers: BackgroundJobAnswer[] = [];
-      for (const job of queued) answers.push(await check.run(CheckProviderFindingsJobPayloadSchema.parse(job.payload)));
+      for (const job of queued) answers.push(await inParts(check.parts(CheckProviderFindingsJobPayloadSchema.parse(job.payload)), new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK)));
       await getPrisma().backgroundJob.deleteMany({ where: { id: { in: queued.map((job) => job.id) } } });
       return answers;
     };
@@ -1166,6 +1196,32 @@ describe('the Games that may be overdue (#2013)', () => {
     await runChecks();
 
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, newcomer.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, providerValue: 'bdl-newcomer' })]);
+  });
+
+  it('CHECK_PROVIDER_FINDINGS in parts: when the overdue check\'s last write is refused, none of that check\'s rows stay (no GAME_OVERDUE, the postponed finding still open) while the slot check\'s SLOT_HAS_NO_GAMES commits, and the job fails for good (#3005)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const event = await linkedEventStarting(league, at(-30 * HOUR));
+    const postponed = await gameOf(event, { status: MatchStatus.POSTPONED, scheduledDate: at(-POSTPONED_NO_DATE_AFTER_MS - 30_000) });
+    await mapGame(postponed.id, 'bdl-parts-postponed');
+    const { syncTick, advance } = await realTick();
+    await syncTick.tick();
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN })]);
+
+    // The postponed Game moves, so the overdue check resolves its finding last; a new Game is overdue, and a covered slot is empty.
+    const newDate = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: at(2 * 24 * HOUR) });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: postponed.id }, data: { movedToGameId: newDate.id } });
+    const overdue = await gameOf(event, { status: MatchStatus.IN_PROGRESS, scheduledDate: startEnding(OVERDUE_AFTER_MS + 30_000) });
+    await mapGame(overdue.id, 'bdl-parts-overdue');
+    await coveredSlotEnded(league, OVERDUE_AFTER_MS + 30_000);
+    advance(60_000);
+
+    await expect(whileTableRefuses(prisma, 'provider_sync_findings', 'UPDATE', () => syncTick.tick(), "OLD.kind = 'GAME_POSTPONED_NO_DATE' AND NEW.status = 'RESOLVED'"))
+      .rejects.toBeInstanceOf(PermanentBackgroundJobError);
+
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([]);
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN })]);
+    expect(await findingsOf(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN })]);
   });
 
   it('CHECK_PROVIDER_FINDINGS [run-twice]: a second run over the same overdue Game and empty covered slot opens and resolves nothing, leaves no row, and keeps both findings open as they were', async () => {
