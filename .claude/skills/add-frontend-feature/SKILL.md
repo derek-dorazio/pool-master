@@ -38,8 +38,7 @@ several are scanner-enforced, so a miss fails CI rather than review.
 - **SDK and types** — generated operations and types through `@/lib/api`. No handwritten
   fetch wrappers, no parallel DTOs, no shapes derived by reading backend source.
 - **Query keys and mutations** — a read spreads its operation's generated query options and a
-  write names stale reads with `readsOf`; a folder not yet moved keeps the query-key factory
-  (`rules/react-ui-rules.md` §4 *Generated Query Options*). Every mutation
+  write names stale reads with `readsOf` (`rules/react-ui-rules.md` §4 *Generated Query Options*). Every mutation
   explicitly invalidates, updates cache, or navigates away. "The next render will refetch"
   is not one of those three.
 - **Component reuse** — repeated markup and helpers get extracted or routed to shared UI

@@ -630,6 +630,29 @@ describe('writeGameScores', () => {
     expect(result).toMatchObject({ updatesPersisted: 2, updatesSkipped: 0 });
   });
 
+  it('places, in the same sync, a final whose side a semifinal of the batch fills, so a feed stating the round\'s last result and the next round\'s game at once records both', async () => {
+    const matches = bracket();
+    // The other semifinal was decided earlier, so the final holds its away side; no game is mapped to it yet.
+    matches[2] = linked(matches[2], null, { awaySportEventParticipantId: 'sep-PHI' });
+    const { deps, recordResult, applySync, logger } = writer(matches);
+    recordResult.mockImplementation(async (_event, place) => {
+      await Promise.resolve();
+      if (place.roundNumber !== 1 || place.matchNumber !== 1) return [];
+      matches[2] = withHomeAway(matches[2], { homeSportEventParticipantId: 'sep-KC', awaySportEventParticipantId: 'sep-PHI' });
+      return [matches[2]];
+    });
+
+    const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24), game('g3', 'KC', 'PHI', 31, 28)]);
+
+    expect(recordResult.mock.calls).toEqual([
+      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED],
+      [EVENT_ID, { roundNumber: 2, matchNumber: 3 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 28 }), FED],
+    ]);
+    expect(mappedOf(applySync)).toEqual([[`${matches[2].id}-g1`, 'g3']]);
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ updatesReturned: 2, updatesPersisted: 2, updatesSkipped: 0 });
+  });
+
   it('lets any other failure fail the sync rather than report it as a skipped game', async () => {
     const { deps, recordResult } = writer(bracket());
     recordResult.mockRejectedValueOnce(new Error('database unavailable'));

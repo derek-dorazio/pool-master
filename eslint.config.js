@@ -375,13 +375,6 @@ export default tseslint.config(
   // have replaced the first.
   // ---------------------------------------------------------------------------
   {
-    files: ['clients/poolmaster/src/**/*.{ts,tsx}'],
-    // The factory itself is where the key arrays are supposed to live.
-    ignores: ['clients/poolmaster/src/lib/query-keys.ts'],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/no-inline-query-keys': 'error' },
-  },
-  {
     // Tests included deliberately: the scanner walked them, and a mocked API
     // boundary in a test is the only place this pattern ever appears.
     files: ['clients/poolmaster/src/**/*.{ts,tsx}'],

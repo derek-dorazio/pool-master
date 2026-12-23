@@ -1581,6 +1581,10 @@ export class InMemorySportEvents {
           .sort((left, right) => left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
           .map(({ updatedAt: _updated, ...row }) => ({ ...row }));
       },
+      findStandingsOfRows: async (sportEventParticipantIds) => this.standingRows
+        .filter((row) => sportEventParticipantIds.includes(row.sportEventParticipantId))
+        .sort((left, right) => left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
+        .map(({ updatedAt: _updated, ...row }) => ({ ...row })),
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),

@@ -4413,6 +4413,8 @@ export const AdminOverrideFact = {
   GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
   /** A competitor's round of stroke play in a FIELD Game: strokes, to par, holes thru and how it ended (#3284). The subject is the Game side result. */
   STROKE_PLAY_ROUND: 'STROKE_PLAY_ROUND',
+  /** A runner's result in a race's FIELD Game: how it ended and its finishing place (#3284). The subject is the Game side result. */
+  RACE_RESULT: 'RACE_RESULT',
   /** A field row's ranking in the event (#3286). The subject is the field row. */
   FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
   /** A field row's seed in the event (#3286). The subject is the field row. */
@@ -4421,6 +4423,12 @@ export const AdminOverrideFact = {
   FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
   /** A field row's status in the event: active, withdrawn and the rest (#3286). The subject is the field row. */
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
+  /**
+   * A field row's place in its event as its feed states it, the position and how it is shown ("T3")
+   * together (#3284): a fact only where the event's place is fed (`eventPlaceIsFed`); a place worked
+   * out from results is never one. The subject is the field row.
+   */
+  FIELD_ROW_PLACE: 'FIELD_ROW_PLACE',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
   /**
@@ -4444,6 +4452,8 @@ export const AdminOverrideFact = {
   EVENT_VENUE: 'EVENT_VENUE',
   /** A Game's status, as far as an admin may enter one: today only that it will not be played (#3284). The subject is the Game. */
   GAME_STATUS: 'GAME_STATUS',
+  /** One stat of a player's box score in one Game (#3284): its value. The subject is the player's stat row in the Game. */
+  GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4452,10 +4462,12 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
   [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
   [AdminOverrideFact.STROKE_PLAY_ROUND]: 3,
+  [AdminOverrideFact.RACE_RESULT]: 18,
   [AdminOverrideFact.FIELD_ROW_RANKING]: 4,
   [AdminOverrideFact.FIELD_ROW_SEED]: 5,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
+  [AdminOverrideFact.FIELD_ROW_PLACE]: 19,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
   [AdminOverrideFact.SEASON_SLOT_START]: 16,
   [AdminOverrideFact.PARTICIPANT_NAME]: 9,
@@ -4466,6 +4478,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.EVENT_NAME]: 14,
   [AdminOverrideFact.EVENT_VENUE]: 15,
   [AdminOverrideFact.GAME_STATUS]: 17,
+  [AdminOverrideFact.GAME_PLAYER_STAT]: 21,
 });
 
 /**
@@ -4477,6 +4490,8 @@ export const AdminOverrideSubject = {
   GAME: 'GAME',
   /** One side's result in a Game: its period scores and its final score. */
   GAME_SIDE: 'GAME_SIDE',
+  /** One stat row of a player's box score in a Game (#3284): its value. */
+  GAME_PLAYER_STAT: 'GAME_PLAYER_STAT',
   /** One row of an event's field: its ranking, seed, odds and status. */
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
@@ -4501,6 +4516,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.PARTICIPANT]: 4,
   [AdminOverrideSubject.SLOT_VALUATION]: 5,
   [AdminOverrideSubject.EVENT]: 6,
+  [AdminOverrideSubject.GAME_PLAYER_STAT]: 8,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
