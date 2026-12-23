@@ -33,7 +33,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
+import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
   PositionProviderCodeMeaning,
@@ -66,7 +67,12 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
+  /** The listed players' own facts, read under their rows' lock with their standing overrides (#3285). */
+  participants: Pick<ParticipantRepository, 'findByIds'>;
+  adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
+  /** The roster's write, one unit of work after the provider's read (#3285): the players' row locks are held in it, never across the read. */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'resolveOfProviderExceptValues' | 'raiseUnmappedParticipants' | 'playersHeldForMapping' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -130,7 +136,7 @@ export class LeagueRosterSync {
     let written: RosterSyncWrite;
     try {
       const roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
-      written = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster);
+      written = await this.options.unitOfWork.run(() => this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster));
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
       this.options.logger?.error({
@@ -204,6 +210,15 @@ export class LeagueRosterSync {
       provider,
       providerValues: placed.flatMap((entry) => (ids.playerByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
     });
+    // The listed players we already hold, their rows locked, then their names and the standing
+    // overrides of their own facts read under that lock (#3285): a root admin's correction of a
+    // player's name is decided against, never written over.
+    const knownIds = [...new Set(placed.flatMap((entry) => {
+      const known = ids.playerByExternalId.get(entry.player.externalId);
+      return known === undefined ? [] : [known.participantId];
+    }))];
+    const { standing, current } = await participantFactsToWrite({ adminOverrides: this.options.adminOverrides, participants: this.options.participants }, knownIds);
+    const overrides = new ParticipantOverrides(standing, league.providerCode);
     let heldForMapping = 0;
     /** Each unmapped team id with the feed's own name for the team, or null where it sent none (#2677). */
     const unmappedTeams = new Map<string, string | null>();
@@ -246,10 +261,14 @@ export class LeagueRosterSync {
       if (known === undefined) {
         newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
         rows.push({ ...participantRow, disposition: SyncWriteDisposition.CREATED, after: { name: player.name } });
-      // poolmaster-allow-name-match: a rename check of the player found by their feed id, not a lookup
-      } else if (known.name !== player.name) {
-        renamedPlayers.push({ participantId, name: player.name });
-        rows.push({ ...participantRow, disposition: SyncWriteDisposition.UPDATED, before: { name: known.name }, after: { name: player.name } });
+      } else {
+        // The roster states a player's name alone: their first and last names stay as their row holds them.
+        const held = current.get(participantId);
+        const renamed = held === undefined ? {} : overrides.valuesOf(held, { name: { name: player.name, firstName: held.firstName ?? null, lastName: held.lastName ?? null }, nationality: null, status: null }, player.externalId);
+        if (held !== undefined && renamed.name !== undefined) {
+          renamedPlayers.push({ participantId, name: renamed.name });
+          rows.push({ ...participantRow, disposition: SyncWriteDisposition.UPDATED, before: { name: held.name }, after: { name: renamed.name } });
+        }
       }
       const row = ids.rowByPlayerId.get(participantId);
       const rosterRow = { id: `season-roster-row:${participantId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
@@ -283,8 +302,13 @@ export class LeagueRosterSync {
       seenPlayerIds,
       seenAt: this.now(),
       jobs: followUps?.jobs ?? [],
+      enterableFacts: { source: { kind: 'FEED', providerCode: league.providerCode }, at: this.now(), overrideEffects: overrides.effects },
     });
     followUps?.queued();
+    // What the names did to the overrides they met (#3285): flagged, or their findings resolved.
+    rows.push(...overrides.rows);
+    await this.options.findings.raiseOverrideFlags({ sportLeagueId: league.sportLeagueId, sportEventId: null, flags: overrides.flags });
+    await this.options.findings.resolveOfClosedOverrides(overrides.closedOverrideIds());
 
     await this.options.findings.raiseUnmappedParticipants({
       sportLeagueId: league.sportLeagueId,

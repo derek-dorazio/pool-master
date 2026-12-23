@@ -1,5 +1,5 @@
 import { expectDefined } from '../../../support/expect-defined';
-import { isRoundlessPostseason, Sport } from '../../../../packages/shared/domain';
+import { isRoundlessPostseason, Sport, StartPrecision } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { mlbGameListSchema, mlbTeamListSchema, type MlbGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-contract';
 import { isMlbClub, toMlbPlayoffGame, toMlbPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/mlb-mapping';
@@ -100,7 +100,7 @@ describe('toMlbPlayoffGame', () => {
       externalId: '2025',
       sport: Sport.BASEBALL,
       startDate: new Date('2025-09-30T23:08:00.000Z'),
-      endDate: new Date('2025-10-30T23:08:00.000Z'),
+      end: { at: new Date('2025-10-30T23:08:00.000Z'), precision: StartPrecision.DATE_TIME },
     });
   });
 

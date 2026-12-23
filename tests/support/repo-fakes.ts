@@ -512,6 +512,7 @@ export function fakeParticipantRepo(
     create: echoCreate('participant'),
     createWithProviderMapping: echoCreate('participant'),
     edit: echoUpdate(),
+    writeFacts: nothing(),
     deleteUnlessOnAField: jest.fn().mockResolvedValue(0),
     refreshFedParticipants: nothing(),
     addFedParticipants: nothing(),

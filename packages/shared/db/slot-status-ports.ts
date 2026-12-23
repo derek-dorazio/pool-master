@@ -25,6 +25,18 @@ export interface SlotStatusState {
   matchStatuses: MatchStatus[];
 }
 
+/** A Season slot as a root admin's move from its Season reads it (#2644): no Matches, as no event need play it. */
+export interface SeasonSlotStatusState {
+  seasonSlotId: string;
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+  seasonCompetitionId: string;
+  status: SeasonSlotStatus;
+  isTestData: boolean;
+  /** The event that plays it; null while none does. */
+  sportEventId: string | null;
+}
+
 /** A root admin who set a slot's status by hand (#2013), and when. */
 export interface SlotStatusSetBy {
   userId: string;
@@ -43,6 +55,12 @@ export interface SlotStatusRepository {
    * many events; empty for events that cover no slot, and for no events.
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotStatusState[]>;
+  /**
+   * One Season slot by its own id (#2644), as a root admin's move from its Season and the settle job
+   * of a slot no event plays read it: its league, Season, status, whether it is a test slot, and the
+   * event that plays it, null when none does. Null for no such slot. One read.
+   */
+  findSeasonSlot(seasonSlotId: string): Promise<SeasonSlotStatusState | null>;
   /**
    * The one move of a Season slot's status the services make (#3160): a declared move of
    * `SEASON_SLOT_STATUS_MOVES`, with the jobs that follow it, only while the slot is still in one of

@@ -781,11 +781,15 @@ enum PrismaAdminOverrideFact {
   GAME_KICKOFF
   GAME_PERIOD_SCORES
   GAME_SIDE_SCORE
+  STROKE_PLAY_ROUND
   FIELD_ROW_RANKING
   FIELD_ROW_SEED
   FIELD_ROW_ODDS_TO_WIN
   FIELD_ROW_STATUS
   SEASON_SCHEDULE_STATE
+  PARTICIPANT_NAME
+  PARTICIPANT_NATIONALITY
+  PARTICIPANT_STATUS
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -885,6 +889,8 @@ enum PrismaProviderSyncFindingKind {
   ADMIN_FILL_REPLACED
   PROVIDER_LOAD_OVERDUE
   EVENT_ROUND_NOT_SCORED
+  SEASON_SCHEDULE_NOT_COMPLETE
+  SLOT_NOT_PLAYED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3142,7 +3148,8 @@ model Participant {
   /// No sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   ranking         Int?
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Held by a root admin's override of PARTICIPANT_NAME while one stands (#3285), with firstName and lastName.
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NAME). Write: SYNCED.
   name            String
   /// Source: COPY (SportLeague.participantType, or PLAYER for a roster player). Write: ONCE.
   participantType PrismaParticipantType @map("participant_type")
@@ -3150,20 +3157,22 @@ model Participant {
   updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
   // Enriched profile fields (Plan 05)
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NAME). Write: SYNCED.
   firstName    String?                 @map("first_name")
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NAME). Write: SYNCED.
   lastName     String?                 @map("last_name")
   /// No sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   shortName    String?                 @map("short_name") @db.VarChar(100)
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
+  /// Held by a root admin's override of PARTICIPANT_NATIONALITY while one stands (#3285).
+  /// Source: FEED (the provider's participant, written by the field, events and roster syncs) | ADMIN (override PARTICIPANT_NATIONALITY). Write: SYNCED.
   nationality  String?                 @db.VarChar(10)
   /// A team's abbreviation as its feed sends it (KC, LAL), for compact screens (#2025). Null for a
   /// player and for a team its feed gives none. A player's team and position are their roster row's.
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   abbreviation String?                 @db.VarChar(10)
-  /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (participant edit). Write: SYNCED.
+  /// Held by a root admin's override of PARTICIPANT_STATUS while one stands (#3285).
+  /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (override PARTICIPANT_STATUS). Write: SYNCED.
   status       PrismaParticipantStatus @default(ACTIVE)
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
@@ -3184,6 +3193,8 @@ model Participant {
   gameScores             SportEventRoundMatchGamePlayerScore[]
   pollRanks              SportLeagueSeasonCompetitionSlotPollRank[]
   providerSyncFindings   ProviderSyncFinding[]
+  /// A root admin's overrides of its name, nationality and status (#3285).
+  adminOverrides         AdminOverride[]
 
   /// The target of the composite keys that keep a participant's rows in its own league.
   @@unique([sportLeagueId, id])
@@ -4784,6 +4795,12 @@ model SportEvent {
   startDate               DateTime                       @map("start_date") @db.Timestamptz
   /// Source: COMPUTED (`eventDatesFromSlots`; set again when the event completes). Write: SYNCED.
   endDate                 DateTime?                      @map("end_date") @db.Timestamptz
+  /// How precise `endDate` is (#3570): DATE when it is a day only, stored at 00:00 UTC of that day
+  /// (a slot's day-only end, or a slotless feed's end date), DATE_TIME for a time of day. Set
+  /// exactly when `endDate` is (CHECK). A day-only end is read as the end of that day in the sport
+  /// league's time zone, only through `sportEventEndsBy`, never as the stored instant.
+  /// Source: COMPUTED (with `endDate`: its latest slot end's precision, the feed's, or DATE_TIME when the event completes with no end). Write: SYNCED.
+  endDatePrecision        PrismaStartPrecision?          @map("end_date_precision")
   /// Source: SYSTEM (`EventLifecycleService`, the one writer: following its slots in the writer's unit of work by `EventDerivations`, #3111, and the automatic release) | ADMIN (release, a slot status set by hand). Write: UPDATED.
   status                  PrismaSportEventStatus         @default(SCHEDULED)
   /// How the event is decided, as its provider's feed names it (#2430): individuals or teams, on
@@ -6719,6 +6736,8 @@ model SportLeagueSeason {
   teams            SportLeagueSeasonTeam[]
   /// A root admin's entries of the Season's own facts (#2644): whether its schedule is complete.
   adminOverrides   AdminOverride[]
+  /// The SEASON_SCHEDULE_NOT_COMPLETE findings about this Season (#2644).
+  syncFindings     ProviderSyncFinding[]
 
   @@unique([sportLeagueId, championshipYear])
   /// The target of the composite keys that keep a Season's rows in its own league.
@@ -7469,7 +7488,7 @@ model AdminOverride {
   /// The Game whose kickoff this is; set exactly for GAME_KICKOFF.
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Game side whose period scores or final score this is; set exactly for GAME_PERIOD_SCORES and GAME_SIDE_SCORE.
+  /// The Game side whose period scores, final score or round of stroke play this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE and STROKE_PLAY_ROUND.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
   /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.
@@ -7479,6 +7498,9 @@ model AdminOverride {
   /// The first subject that is in no event.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId                  String?                         @map("sport_league_season_id") @db.Uuid
+  /// The participant whose own fact this is (#3285): its name, nationality or status; set exactly for the PARTICIPANT_ facts.
+  /// Source: FK (Participant). Write: ONCE.
+  participantId                        String?                         @map("participant_id") @db.Uuid
   /// Null only once that user's row is deleted.
   /// Source: FK (User). Write: ONCE.
   enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
@@ -7536,6 +7558,8 @@ model AdminOverride {
   fieldRow          SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   /// Restrict (#2644): a Season's delete removes its overrides first, as a named step.
   sportLeagueSeason SportLeagueSeason?                  @relation(fields: [sportLeagueSeasonId], references: [id], onDelete: Restrict)
+  /// Restrict (#3285): a participant's delete removes its overrides first, as a named step.
+  participant       Participant?                        @relation(fields: [participantId], references: [id], onDelete: Restrict)
   enteredBy         User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy            User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy          User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
@@ -7549,6 +7573,8 @@ model AdminOverride {
   @@index([sportEventParticipantId, fact])
   /// A Season's overrides (#2644); the migration adds the partial unique index of its one standing row per fact.
   @@index([sportLeagueSeasonId, fact])
+  /// A participant's overrides (#3285); the migration adds the partial unique index of its one standing row per fact.
+  @@index([participantId, fact])
   /// Each user key has an index, so deleting a user never scans this table to clear it.
   @@index([enteredByUserId])
   @@index([keptByUserId])
@@ -7635,6 +7661,12 @@ model ProviderSyncFinding {
   /// never null for this one (CHECK provider_sync_findings_competition_check).
   /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String?                           @map("sport_league_competition_id") @db.Uuid
+  /// The Season a SEASON_SCHEDULE_NOT_COMPLETE finding is about (#2644): every slot an event plays
+  /// in it has started or finished, and its schedule is not stated complete. Part of the subject;
+  /// null for every other kind, and never null for this one (CHECK
+  /// provider_sync_findings_season_check).
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
+  sportLeagueSeasonId      String?                           @map("sport_league_season_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092), and the sync kind a PROVIDER_LOAD_OVERDUE
   /// finding's late document is of (#3282). Part of the subject; null for every other kind, and
   /// never null for these two (CHECK provider_sync_findings_sync_kind_check).
@@ -7674,10 +7706,12 @@ model ProviderSyncFinding {
   adminOverride          AdminOverride?                    @relation(fields: [adminOverrideId], references: [id], onDelete: Cascade)
   /// Scoped to the finding's league: the competition is one of its league's (#3398).
   sportLeagueCompetition SportLeagueCompetition?           @relation(fields: [sportLeagueId, sportLeagueCompetitionId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_sport_league_competition_id_fkey")
+  /// Scoped to the finding's league: the Season is one of its league's (#2644).
+  sportLeagueSeason      SportLeagueSeason?                @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_sport_league_season_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId, adminOverrideId, sportLeagueCompetitionId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId, adminOverrideId, sportLeagueCompetitionId, sportLeagueSeasonId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])
@@ -7688,6 +7722,7 @@ model ProviderSyncFinding {
   @@index([cupId])
   @@index([adminOverrideId])
   @@index([sportLeagueId, sportLeagueCompetitionId], map: "provider_sync_findings_competition_idx")
+  @@index([sportLeagueId, sportLeagueSeasonId], map: "provider_sync_findings_season_idx")
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])

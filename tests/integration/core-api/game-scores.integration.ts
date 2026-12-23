@@ -12,6 +12,7 @@ import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
+import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquadMembershipRepository, PrismaSquaresRepository, PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
@@ -1344,7 +1345,7 @@ describe('period scores from the feed (#2476)', () => {
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
       /** Completes the event a month ago, past any correction window, so no sync of it runs again (set-up only). */
-      const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+      const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000), endDatePrecision: StartPrecision.DATE_TIME } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
 
       // An admin's action and the feed's write of the same event never interleave (#3501): the action
@@ -1626,6 +1627,38 @@ describe('period scores from the feed (#2476)', () => {
         expect(row.actions).toEqual(closed.actions.map((each) => each.action));
         expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_YEAR_CLOSED']);
         expect(await overrides()).toEqual(before);
+      });
+
+      it('answers a side\'s line entered on a Game whose squares contest settled with the automatic Re-settle it is followed by, and that Re-settle queued at the waiting job\'s run time (#3284)', async () => {
+        const { event, externalId, teamId, matches, enter } = await gameInPlay();
+        await drawnSquaresOnGameOne(event.id, matches);
+        await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+        await drainBackgroundJobs();
+        const seasonSlotId = await slotOfGameOne(event.id, matches);
+
+        const entered = await enter(HOME_SIDE, ADMIN_HOME);
+
+        expect(entered.statusCode).toBe(200);
+        const { entry } = zSaveGameSideLineResponse.parse(entered.json());
+        expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        expect(queued).toEqual([{ runAt: new Date(expectDefined(entry?.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
+      });
+
+      it('refuses a side\'s line on a settled Game whose every contest is in a championship year its league closed with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is, writing nothing (#3284)', async () => {
+        const { event, externalId, teamId, matches, enter, pointsOf, overrides } = await gameInPlay();
+        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+        await drainBackgroundJobs();
+        const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
+        await getPrisma().leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+        const pointsBefore = await pointsOf(HOME_SIDE);
+
+        const refused = await enter(HOME_SIDE, ADMIN_HOME);
+
+        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_YEAR_CLOSED']);
+        expect(await pointsOf(HOME_SIDE)).toEqual(pointsBefore);
+        expect(await overrides()).toEqual([]);
       });
 
       it('puts a replaced fill back on a Game whose squares contest settled with the automatic Re-settle its read named, and answers that Re-settle queued at the waiting job\'s run time, after the correction\'s quiet window', async () => {
@@ -2093,14 +2126,15 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect([openBefore, await findings.hasOpenOfOverride({ kind: disagrees, adminOverrideId: byAdmin.id }), await findings.hasOpenOfOverride({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: byAdmin.id })]).toEqual([true, false, true]);
   });
 
-  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286)', async () => {
+  it('keys each fact by the row its subject names (adminOverrideSubjectKeyOf), and the database refuses the fact under any other key (#3286, #3285)', async () => {
     const { event, first } = await gamesWithSides();
-    const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true } });
+    const fieldRow = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, teamSportEventParticipantId: null }, select: { id: true, participantId: true } });
     const subjectIds = {
       sportEventRoundMatchGameId: first.id,
       sportEventRoundMatchGameSideResultId: expectDefined(first.sideResultIds[0], 'side result'),
       sportEventParticipantId: fieldRow.id,
       sportLeagueSeasonId: (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeasonId: true } })).sportLeagueSeasonId,
+      participantId: fieldRow.participantId,
     };
     const base = { kind: AdminOverrideKind.CORRECTION, enteredAt: ENTERED_AT, note: 'A note' };
     for (const fact of Object.values(AdminOverrideFact)) {
@@ -2108,7 +2142,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
       // Each key once: a side's periods and its final share the side result's key (#3284).
       for (const key of new Set(Object.values(AdminOverrideFact).map(adminOverrideSubjectKeyOf))) {
         const write = getPrisma().adminOverride.create({ data: { ...base, fact, [key]: subjectIds[key] } });
-        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season)_subject/));
+        await (key === itsKey ? expect(write).resolves.toMatchObject({ fact }) : expect(write).rejects.toThrow(/admin_overrides_(kickoff|side_result|field_row|season|participant)_subject/));
       }
     }
   });

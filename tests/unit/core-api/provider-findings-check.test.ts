@@ -5,12 +5,12 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, type BackgroundJob, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
-import type { GameFindingKind, LeagueFindingKind, ProviderSyncFindingService, SlotFindingKind } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import type { GameFindingKind, LeagueFindingKind, ProviderSyncFindingService, SeasonFindingKind, SlotFindingKind } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { mockFn } from '../../support/mock-fn';
 import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
@@ -101,18 +101,25 @@ function checkOf(options: {
   loads?: ProviderDocumentLoadTime[];
   /** The completed FIELD events within their correction window: by default none. */
   completedFieldEvents?: CompletedFieldEventView[];
+  /** The Seasons not stated complete with no slot an event plays left to start: by default none. */
+  seasonsUnstated?: SeasonScheduleUnstatedView[];
+  /** The real slots no event plays whose fed end has passed: by default none. */
+  slotsNoEventPlays?: SlotNoEventPlaysView[];
 }) {
   const findings = {
     raiseOfProviderCounted: mockFn<ProviderSyncFindingService['raiseOfProviderCounted']>(async (_provider, raises) => (options.opens ?? ((all) => all.length))(raises)),
     resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _provider: ProviderRowRef, _heldGameIds: readonly string[]) => 0),
     resolveSlotFindingsNoLongerHeld: jest.fn(async (_kind: SlotFindingKind, _provider: ProviderRowRef, _heldSeasonSlotIds: readonly string[]) => 0),
     resolveLeagueFindingsNoLongerHeld: jest.fn(async (_kind: LeagueFindingKind, _provider: ProviderRowRef, _heldSportLeagueIds: readonly string[]) => 0),
+    resolveSeasonFindingsNoLongerHeld: jest.fn(async (_kind: SeasonFindingKind, _provider: ProviderRowRef, _heldSportLeagueSeasonIds: readonly string[]) => 0),
     resolveLoadOverdueNoLongerHeld: jest.fn(async (_provider: ProviderRowRef, _held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]) => 0),
     resolveEventRoundsNotScoredNoLongerHeld: jest.fn(async (_provider: ProviderRowRef, _read: { sportEventIds: readonly string[]; held: readonly { sportEventId: string; seasonSlotId: string }[] }) => 0),
   };
   const documents = { findNewestLoadTimes: jest.fn(async (_providerLeagueIds: readonly string[]) => options.loads ?? []) };
   let now = NOW;
-  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents'> = {
+  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents' | 'findSeasonsWithNoSlotToStart' | 'findSlotsNoEventPlays'> = {
+    findSeasonsWithNoSlotToStart: jest.fn(async () => options.seasonsUnstated ?? []),
+    findSlotsNoEventPlays: jest.fn(async () => options.slotsNoEventPlays ?? []),
     findLiveEvents: jest.fn(async () => options.live ?? []),
     findLeaguesWithSlotInProgress: jest.fn(async () => options.inProgress ?? []),
     findOverdueGames: jest.fn(async () => options.overdue ?? []),
@@ -754,6 +761,58 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED').map((raise) => raise.seasonSlotId)).toEqual([calledFinal.seasonSlotId]);
+    });
+  });
+
+  describe('the Season schedule not stated complete finding (#2644)', () => {
+    it('raises a WARNING naming each Season the read holds, one finding per Season, and resolves the provider\'s others', async () => {
+      const nfl = league();
+      const season = { sportLeagueId: nfl.id, sportLeagueSeasonId: randomUUID() };
+      const { run, findings, dueWork } = checkOf({ leagues: [nfl], seasonsUnstated: [season] });
+
+      await run();
+
+      expect(dueWork.findSeasonsWithNoSlotToStart).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })] });
+      expect(findings.raiseOfProviderCounted).toHaveBeenCalledWith(providerRowOf(nfl.eventsMapping), [{
+        kind: 'SEASON_SCHEDULE_NOT_COMPLETE', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, sportLeagueSeasonId: season.sportLeagueSeasonId, providerValue: null, providerValueName: null,
+      }]);
+      expect(findings.resolveSeasonFindingsNoLongerHeld).toHaveBeenCalledWith('SEASON_SCHEDULE_NOT_COMPLETE', providerRowOf(nfl.eventsMapping), [season.sportLeagueSeasonId]);
+    });
+
+    it('raises nothing once no Season is held, and resolves every open one of the provider', async () => {
+      const nfl = league();
+      const { run, findings } = checkOf({ leagues: [nfl] });
+
+      await run();
+
+      expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SEASON_SCHEDULE_NOT_COMPLETE')).toEqual([]);
+      expect(findings.resolveSeasonFindingsNoLongerHeld).toHaveBeenCalledWith('SEASON_SCHEDULE_NOT_COMPLETE', providerRowOf(nfl.eventsMapping), []);
+    });
+  });
+
+  describe('the slot no event plays finding (#2644)', () => {
+    it('raises a WARNING naming each slot the read holds past its fed end, with no event, and resolves the provider\'s others', async () => {
+      const nfl = league();
+      const slot = { sportLeagueId: nfl.id, seasonSlotId: randomUUID(), endsAt: at(-minutes(60)) };
+      const { run, findings, dueWork } = checkOf({ leagues: [nfl], slotsNoEventPlays: [slot] });
+
+      await run();
+
+      expect(dueWork.findSlotsNoEventPlays).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })], now: NOW });
+      expect(findings.raiseOfProviderCounted).toHaveBeenCalledWith(providerRowOf(nfl.eventsMapping), [{
+        kind: 'SLOT_NOT_PLAYED', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, seasonSlotId: slot.seasonSlotId, providerValue: null, providerValueName: null,
+      }]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_PLAYED', providerRowOf(nfl.eventsMapping), [slot.seasonSlotId]);
+    });
+
+    it('raises nothing once no slot is held, such as when an event took it, and resolves the provider\'s open ones', async () => {
+      const nfl = league();
+      const { run, findings } = checkOf({ leagues: [nfl] });
+
+      await run();
+
+      expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_PLAYED')).toEqual([]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_PLAYED', providerRowOf(nfl.eventsMapping), []);
     });
   });
 

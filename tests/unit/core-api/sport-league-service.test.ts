@@ -745,7 +745,7 @@ describe('SportLeagueService — event sync', () => {
 
     const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga' });
 
-    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.SEASON_SCHEDULE_STATE]);
+    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS]);
     expect(preview.overrides).toEqual([
       { adminOverrideId: 'kickoff', fact: AdminOverrideFact.GAME_KICKOFF, named: { ...atGame('game-kickoff'), sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.DIFFERS },
       { adminOverrideId: 'scores', fact: AdminOverrideFact.GAME_PERIOD_SCORES, named: { ...atSide('game-scores', 1), sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
@@ -757,7 +757,7 @@ describe('SportLeagueService — event sync', () => {
     // A field sync's switch reaches the field rows' overrides (#3286).
     standingOverridesOfLeague.mockResolvedValueOnce([standing('status', AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION, atRow)]);
     const field = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: 'pl-pga' });
-    expect(standingOverridesOfLeague).toHaveBeenLastCalledWith('sl-pga', [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS]);
+    expect(standingOverridesOfLeague).toHaveBeenLastCalledWith('sl-pga', [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS]);
     expect(field.overrides).toEqual([
       { adminOverrideId: 'status', fact: AdminOverrideFact.FIELD_ROW_STATUS, named: { ...atRow, sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
     ]);

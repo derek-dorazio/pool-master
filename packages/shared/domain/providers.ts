@@ -150,7 +150,8 @@ const FIELD_SYNC_STATUSES: readonly SportEventStatus[] = [...PRE_PLAY_FIELD_SYNC
 export function eventTakesScores(event: {
   status: SportEventStatus;
   slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
-  endDate?: Date;
+  /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
+  endsBy?: Date;
   syncCorrectionHours?: number;
 }, now: Date): boolean {
   if (event.status === SportEventStatus.SCHEDULED || event.status === SportEventStatus.IN_PROGRESS) return true;
@@ -170,7 +171,8 @@ export function eventTakesScores(event: {
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
   slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
-  endDate?: Date;
+  /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
+  endsBy?: Date;
   syncProviderCode?: ProviderCode;
   syncCorrectionHours?: number;
 }, now: Date): EventSyncKind[] {
@@ -182,10 +184,14 @@ export function eventSyncKindsOf(event: {
 
 const HOUR_MS = 60 * 60_000;
 
-/** Whether a completed event is still within its provider's correction window at `now` (#2357). */
-function withinCorrectionWindow(event: { endDate?: Date; syncCorrectionHours?: number }, now: Date): boolean {
-  if (event.endDate === undefined || event.syncCorrectionHours === undefined) return false;
-  return event.endDate.getTime() >= correctionWindowOpensAt(event.syncCorrectionHours, now).getTime();
+/**
+ * Whether a completed event is still within its provider's correction window at `now` (#2357),
+ * counted from when it is over by (`endsBy`, #3570), so a day-only end's window closes
+ * `syncCorrectionHours` after the end of its last local day, not after 00:00 UTC of it.
+ */
+function withinCorrectionWindow(event: { endsBy?: Date; syncCorrectionHours?: number }, now: Date): boolean {
+  if (event.endsBy === undefined || event.syncCorrectionHours === undefined) return false;
+  return event.endsBy.getTime() >= correctionWindowOpensAt(event.syncCorrectionHours, now).getTime();
 }
 
 /**

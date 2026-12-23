@@ -125,8 +125,12 @@ function fieldSyncPrisma(options: {
       // Marks the mappings the field matched as seen in the feed (#1865).
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    participant: { update: jest.fn().mockResolvedValue({ id: 'participant-1' }) },
-    // No root admin's override stands on the field (#3286).
+    participant: {
+      // The field's existing participant as it stands under its lock, read again before the write (#3285).
+      findMany: jest.fn().mockResolvedValue([{ id: 'participant-1', name: 'Stored Name', firstName: null, lastName: null, nationality: null, status: 'ACTIVE' }]),
+      update: jest.fn().mockResolvedValue({ id: 'participant-1' }),
+    },
+    // No root admin's override stands on the field or its participants (#3286, #3285).
     adminOverride: { findMany: jest.fn().mockResolvedValue([]) },
     sportEventParticipant: {
       // The field's rows by participant.

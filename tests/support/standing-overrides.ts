@@ -3,6 +3,7 @@
  * fill of a Game's kickoff unless the test says otherwise.
  */
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideFactAt, type AdminOverrideLocation, type AdminOverrideNamedLocation, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 
 /**
  * What a test changes on an override it builds: any of its own fields, and its fact only together
@@ -31,10 +32,10 @@ export function standingOverrideOn(gameId: string, overrides: OverrideFixture<St
   };
 }
 
-/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, Season season-1 of league-1. */
-export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; sportLeagueId?: string; sportLeagueSeasonId?: string }
+/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, Season season-1 of league-1, participant participant-1. */
+export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; sportLeagueId?: string; sportLeagueSeasonId?: string; participantId?: string }
 
-/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, or a Season. */
+/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, a Season, or a participant. */
 export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): AdminOverrideFactAt {
   const sportEventId = place.sportEventId ?? OVERRIDE_EVENT_ID;
   const game = { sportEventId, gameId: place.gameId ?? 'game-1' };
@@ -43,6 +44,7 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
       return { fact, where: { subject: AdminOverrideSubject.GAME, ...game } };
     case AdminOverrideFact.GAME_PERIOD_SCORES:
     case AdminOverrideFact.GAME_SIDE_SCORE:
+    case AdminOverrideFact.STROKE_PLAY_ROUND:
       return { fact, where: { subject: AdminOverrideSubject.GAME_SIDE, ...game, sideNumber: place.sideNumber ?? 1 } };
     case AdminOverrideFact.FIELD_ROW_RANKING:
     case AdminOverrideFact.FIELD_ROW_SEED:
@@ -51,12 +53,25 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
       return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: place.sportLeagueId ?? 'league-1', sportLeagueSeasonId: place.sportLeagueSeasonId ?? 'season-1' } };
+    case AdminOverrideFact.PARTICIPANT_NAME:
+    case AdminOverrideFact.PARTICIPANT_NATIONALITY:
+    case AdminOverrideFact.PARTICIPANT_STATUS:
+      return { fact, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: place.sportLeagueId ?? 'league-1', participantId: place.participantId ?? 'participant-1' } };
   }
 }
 
-/** A location with its place's name, as a list of standing overrides reads it: the event's, or the Season's. */
-export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: string; sportLeagueSeasonName?: string } = {}): AdminOverrideNamedLocation {
-  return where.subject === AdminOverrideSubject.SEASON
-    ? { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026' }
-    : { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
+/** An override store with no standing override on anything: a write decides as with no admin entry. */
+export const NO_STANDING_OVERRIDES: Pick<AdminOverrideRepository, 'standingOverridesToWrite'> = { standingOverridesToWrite: () => Promise.resolve([]) };
+/** A location with its place's name, as a list of standing overrides reads it: the event's, the Season's, or the participant's. */
+export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: string; sportLeagueSeasonName?: string; participantName?: string } = {}): AdminOverrideNamedLocation {
+  switch (where.subject) {
+    case AdminOverrideSubject.SEASON:
+      return { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026' };
+    case AdminOverrideSubject.PARTICIPANT:
+      return { ...where, participantName: names.participantName ?? 'Pat Doe' };
+    case AdminOverrideSubject.GAME:
+    case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.FIELD_ROW:
+      return { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
+  }
 }

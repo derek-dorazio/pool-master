@@ -97,7 +97,7 @@ function seasonSlot(slotDefinition: ContestTemplateSlot, sportEventId: string | 
       weekNumber: slotDefinition.weekNumber,
       name: slotDefinition.name,
       startsAt: null, startsAtPrecision: null,
-      endsAt: null,
+      endsAt: null, endsAtPrecision: null,
       status: SeasonSlotStatus.SCHEDULED,
       statusSetAt: null,
       seriesFormat: SeriesFormat.SINGLE_GAME,

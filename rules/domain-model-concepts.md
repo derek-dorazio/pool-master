@@ -438,7 +438,7 @@ Timeless, one set per sport league, set by migration (the `add-sport` skill).
 | `SportLeagueSeasonCompetitionSlotBracketSeat` | seed, "16 South" | The team holding each seed this Season: from the feed's seed where it sends one, else entered by a root admin or the `set-bracket-seeds` skill from the published bracket; never derived | The definition seat |
 | `SportLeagueSeasonTeam` | a team's conference and division | One of a Season's teams, with its conference and division (#2052). The first write stands; a later sync never changes it | The `Participant`, the team itself |
 | `SportLeagueSeasonParticipantTeam` | roster, a player's team and position | A player's roster row (#2025): one per Season and player, naming their team and position in that Season, their rating, and when the roster sync last saw them. No trade history: a move overwrites the row | A `Squad`'s list of owners, and an event's field |
-| `Participant` | golfer, horse, team, player (the sport's word) | A real competitor in one sport league (#1853): a golfer on the PGA Tour, a team, or a team's player (`participantType` `INDIVIDUAL` or `TEAM`). Its `ranking` is its rank there. A provider's feed id names one participant per sport league | A league member (a person in the pool), and a `SportEventParticipant` |
+| `Participant` | golfer, horse, team, player (the sport's word) | A real competitor in one sport league (#1853): a golfer on the PGA Tour, a team, or a team's player (`participantType` `INDIVIDUAL` or `TEAM`). Its `ranking` is its rank there. A provider's feed id names one participant per sport league. Its name, nationality and status are fed; a root admin corrects them as overrides of the feed (#3285), its short name and ranking are plain edits | A league member (a person in the pool), and a `SportEventParticipant` |
 
 ### The sport side: events
 
@@ -661,9 +661,11 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   pays it.
 - **A contest cannot be cancelled, and an entry cannot be made inactive.** A contest is
   `DRAFT`, `OPEN`, `ACTIVE` or `COMPLETED`; an entry slot is `DRAFT` or `SUBMITTED`.
-- **A cancelled slot counts for nothing.** It is settled with no result for anyone, adds
-  nothing to any total, and never holds its contest open. A contest whose covered slots are all
-  cancelled ends `COMPLETED` with no scores.
+- **A cancelled slot, or a slot no event plays, counts for nothing.** It is settled with no
+  result for anyone, adds nothing to any total, and never holds its contest open: a slot no event
+  plays that a root admin finished (#2644) settles its contests still `OPEN` too, since no event
+  can take them live (#3625). A contest whose covered slots are all cancelled or played by no
+  event ends `COMPLETED` with no scores.
 - **A league has no join policy.** Every join is through an invitation.
 - **No multi-event field pools.** A tiered, budget or sweepstakes contest covers one event; only
   pick'em and survivor span events, through a starting slot over a Season's weekly events. The

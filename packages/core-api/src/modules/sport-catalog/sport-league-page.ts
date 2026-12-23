@@ -24,7 +24,7 @@ import {
   fieldOrderDecision,
   orderSportLeagueSeasons,
   orderSportLeagueStructure,
-  ParticipantAddedBy,
+  participantAddedByOf,
   ProviderSyncKind,
   syncMappingsOf,
   syncProviderOf,
@@ -136,7 +136,7 @@ export class SportLeaguePageService {
       roster,
       feedId: mapping?.externalId ?? null,
       lastInFeedAt: mapping?.lastSeenAt ?? null,
-      addedBy: mapping === null ? ParticipantAddedBy.ADMIN : ParticipantAddedBy.FEED,
+      addedBy: participantAddedByOf(mapping),
     }));
   }
 

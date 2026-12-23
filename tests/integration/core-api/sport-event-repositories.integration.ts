@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
+import { StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -120,7 +120,7 @@ async function createEvent(name = 'Repository Open', championshipYear?: number, 
     name,
     venue: 'Harbour Links',
     startDate,
-    endDate: new Date(startDate.getTime() + 3 * 24 * 60 * 60 * 1000),
+    end: { at: new Date(startDate.getTime() + 3 * 24 * 60 * 60 * 1000), precision: StartPrecision.DATE_TIME },
     status: 'SCHEDULED',
     autoLifecycleEnabled: true,
   });
@@ -166,9 +166,34 @@ describe('SportEventRepository — writes', () => {
     await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, randomUUID(), [externalId])).resolves.toEqual([]);
     await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
 
-    const updated = await events.edit(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
+    const updated = await events.edit(event.id, { venue: null, end: null, name: 'Renamed Open', location: undefined });
 
-    expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, endDate: undefined, roundCount: 0 });
+    expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, roundCount: 0 });
+    expect(updated.endDate).toBeUndefined();
+  });
+
+  it('writes an event\'s day-only end with its precision and reads it back over by the end of that day in its league\'s zone; a timed end over at its instant; clearing the end clears both (#3570)', async () => {
+    const { events } = repos();
+    const event = await createEvent();
+    const { timeZone } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: event.sportLeagueId }, select: { timeZone: true } });
+    const lastDay = new Date('2026-06-07T00:00:00.000Z');
+
+    const dayOnly = await events.edit(event.id, { end: { at: lastDay, precision: StartPrecision.DATE } });
+    expect(dayOnly).toMatchObject({ endDate: lastDay, endDatePrecision: StartPrecision.DATE, endsBy: sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, timeZone) });
+    expect(dayOnly.endsBy?.getTime()).toBeGreaterThan(lastDay.getTime());
+
+    const timed = new Date('2026-06-07T22:30:00.000Z');
+    await expect(events.edit(event.id, { end: { at: timed, precision: StartPrecision.DATE_TIME } })).resolves.toMatchObject({ endDate: timed, endDatePrecision: StartPrecision.DATE_TIME, endsBy: timed });
+
+    const cleared = await events.edit(event.id, { end: null });
+    expect([cleared.endDate, cleared.endDatePrecision, cleared.endsBy]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('refuses an event end stored without its precision, or a precision with no end', async () => {
+    const event = await createEvent();
+
+    await expect(getPrisma().sportEvent.update({ where: { id: event.id }, data: { endDatePrecision: null } })).rejects.toThrow(/sport_events_end_date_precision_check/);
+    await expect(getPrisma().sportEvent.update({ where: { id: event.id }, data: { endDate: null } })).rejects.toThrow(/sport_events_end_date_precision_check/);
   });
 
   it("lists one Season's events through an index that leads on the Season, not by reading every event", async () => {
@@ -766,7 +791,7 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(fieldGames.findResults(event.id)).resolves.toEqual([expect.objectContaining({ score: 69, scoreToPar: -3 })]);
   });
 
-  it('rewrites a side result an override holds in place, keeping its id, the override and the score a standing final-score override set, while a closed one no longer holds the score (#3500)', async () => {
+  it('rewrites a side result an override holds in place with the values it is sent, keeping its id and the override: which value stands is the service\'s decision, not the write\'s (#3500, #3284)', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
     const held = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { game: { sportEventId: event.id } }, select: { id: true } });
@@ -783,7 +808,7 @@ describe('FIELD Game repository (#2008)', () => {
     await rewrite(69, -3);
 
     await expect(getPrisma().sportEventRoundMatchGameSideResult.findMany({ where: { game: { sportEventId: event.id } }, select: { id: true, score: true, scoreToPar: true, periodsCompleted: true } }))
-      .resolves.toEqual([{ id: held.id, score: 70, scoreToPar: -3, periodsCompleted: 17 }]);
+      .resolves.toEqual([{ id: held.id, score: 69, scoreToPar: -3, periodsCompleted: 17 }]);
     await expect(getPrisma().adminOverride.count({ where: { id: override.id } })).resolves.toBe(1);
 
     await getPrisma().adminOverride.update({ where: { id: override.id }, data: { status: AdminOverrideStatus.CLOSED, closedAt: new Date(), closeReason: 'RELEASED_BY_ADMIN', closedValue: { score: 70, shootoutScore: null } } });

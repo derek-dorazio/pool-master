@@ -7,6 +7,7 @@
 
 import type {
   ContestConfigurationWrite,
+  EnterableFactsWrite,
   ContestTiebreaker,
   ProviderCode,
   BackgroundJobRequest,
@@ -684,8 +685,29 @@ export interface LeagueInvitationRepository {
 
 // --- Sport & Participant ---
 
-/** What the root admin's participant edit may change. */
-export type ParticipantEdit = Partial<Pick<Participant, 'name' | 'firstName' | 'lastName' | 'shortName' | 'nationality' | 'ranking' | 'status'>>;
+/** What the root admin's participant edit may change that no feed writes: a write of its own, never decided against an override. */
+export type ParticipantEdit = Partial<Pick<Participant, 'shortName' | 'ranking'>>;
+
+/**
+ * A participant's own facts a feed writes and a root admin may correct (#3285): its name with its
+ * first and last names, its nationality and its status. Each given one is written, an omitted one kept.
+ */
+export interface ParticipantFactValues {
+  name?: string;
+  /** Null clears it: a name with no first name. */
+  firstName?: string | null;
+  lastName?: string | null;
+  /** Null clears it: a removed fill of a nationality the feed never stated. */
+  nationality?: string | null;
+  status?: ParticipantStatus;
+}
+
+/** A write of a participant's own facts, saying who writes them (#3285): a feed's carries what it did to the overrides it met. */
+export interface ParticipantFactsWrite {
+  participantId: string;
+  values: ParticipantFactValues;
+  enterableFacts: EnterableFactsWrite;
+}
 
 export interface ParticipantSearchFilters {
   sportLeagueId?: string;
@@ -727,19 +749,26 @@ export interface ParticipantRepository {
     feedId: ParticipantFeedId,
     jobs?: readonly BackgroundJobRequest[],
   ): Promise<Participant | null>;
-  /** The root admin's edit of a participant: each given field is written, an omitted one kept. */
+  /** The root admin's edit of a participant's columns no feed writes: each given field is written, an omitted one kept. */
   edit(id: string, edit: ParticipantEdit): Promise<Participant>;
   /**
+   * Writes a participant's own facts as their source says (#3285), with what a feed's write did to
+   * the standing overrides it met, in the caller's unit of work: a root admin's entry or the
+   * removal of one, or the feed's held-out value written back.
+   */
+  writeFacts(write: ParticipantFactsWrite): Promise<void>;
+  /**
    * Deletes the participant unless an event field holds them (#1400), with their provider
-   * identities, in one transaction that locks the participant first, so
+   * identities and, as a named step, the overrides of their own facts (#3285), in one transaction that locks the participant first, so
    * no field can add them between the count and the delete. Returns how many fields hold them,
    * counted under the lock: 0 means they were deleted. Null when no such participant exists.
    */
   deleteUnlessOnAField(id: string): Promise<number | null>;
   /**
    * What a provider's feed says of participants it already maps (#1183, #1865): each changed
-   * participant's values written, and every listed mapping seen at `seenAt`, in one statement for
-   * the mappings. In the caller's unit of work.
+   * participant's values written, what the write did to the standing overrides of their own facts
+   * (#3285), and every listed mapping seen at `seenAt`, in one statement for the mappings. In the
+   * caller's unit of work.
    */
   refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void>;
   /**
@@ -760,9 +789,14 @@ export interface FedParticipantValues {
   status?: ParticipantStatus;
 }
 
+/** The columns of a participant one feed write changes: only those that differ and that no standing override holds out (#3285). */
+export type FedParticipantChange = Partial<Pick<FedParticipantValues, 'name' | 'firstName' | 'lastName' | 'nationality' | 'abbreviation' | 'status'>>;
+
 /** `ParticipantRepository.refreshFedParticipants`'s write. */
 export interface FedParticipantsRefresh {
-  changed: ReadonlyArray<{ participantId: string; values: FedParticipantValues }>;
+  changed: ReadonlyArray<{ participantId: string; values: FedParticipantChange }>;
+  /** The feed's write of participants' own facts, and what it did to their standing overrides (#3285). */
+  enterableFacts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
   seenMappingIds: readonly string[];
   seenAt: Date;
 }

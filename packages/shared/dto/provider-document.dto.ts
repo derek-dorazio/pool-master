@@ -177,7 +177,7 @@ const SportEventCommonSchema = z.object({
   venue: z.string().optional(),
   location: z.string().optional(),
   startDate: WireDateSchema,
-  endDate: WireDateSchema.optional(),
+  end: StartWithPrecisionSchema.optional().describe('The event\'s end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league\'s time zone) or a time of day. Left out where the provider states none.'),
   rounds: z.number().int().min(1).optional(),
   providerLeagueCode: z.string().min(1).optional().describe('The provider\'s own code for the league the event belongs to.'),
   providerSlots: z.array(ProviderSlotPlaySchema).describe(
@@ -277,8 +277,8 @@ export type ProviderPlayerGameStats = z.output<typeof ProviderPlayerGameStatsSch
  * refused.
  */
 export const PROVIDER_DOCUMENT_SHAPE_VERSIONS = {
-  [ProviderSyncKind.EVENTS]: 3,
-  [ProviderSyncKind.FIELD]: 3,
+  [ProviderSyncKind.EVENTS]: 4,
+  [ProviderSyncKind.FIELD]: 4,
   [ProviderSyncKind.SCORES]: 1,
   [ProviderSyncKind.ROSTER]: 1,
   [ProviderSyncKind.BOX_SCORES]: 1,
@@ -351,7 +351,7 @@ const EVENTS_EXAMPLE: z.input<typeof EventsProviderDocumentShape> = {
   shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS[ProviderSyncKind.EVENTS],
   ...EXAMPLE_HEADER,
   providerSeasonId: EXAMPLE_SEASON_ID,
-  events: [{ idKind: ProviderEventIdKind.EVENT, externalId: EXAMPLE_EVENT_ID, name: 'Example Event One', startDate: EXAMPLE_STARTS_AT, endDate: EXAMPLE_ENDS_AT, providerSlots: EXAMPLE_SLOTS }],
+  events: [{ idKind: ProviderEventIdKind.EVENT, externalId: EXAMPLE_EVENT_ID, name: 'Example Event One', startDate: EXAMPLE_STARTS_AT, end: { at: EXAMPLE_ENDS_AT, precision: StartPrecision.DATE_TIME }, providerSlots: EXAMPLE_SLOTS }],
   scheduleState: SeasonScheduleState.INCOMPLETE,
 };
 const EventsProviderDocumentSchema = EventsProviderDocumentShape.meta({ example: EVENTS_EXAMPLE });
@@ -374,7 +374,7 @@ const FIELD_EXAMPLE: z.input<typeof FieldProviderDocumentShape> = {
     externalId: EXAMPLE_EVENT_ID,
     name: 'Example Event One',
     startDate: EXAMPLE_STARTS_AT,
-    endDate: EXAMPLE_ENDS_AT,
+    end: { at: EXAMPLE_ENDS_AT, precision: StartPrecision.DATE_TIME },
     providerSlots: EXAMPLE_SLOTS,
     participants: [
       { externalId: 'example-participant-1', name: 'Example Participant One' },

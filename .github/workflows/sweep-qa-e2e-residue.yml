@@ -45,6 +45,11 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
       - run: npm ci
+      # The helpers import @poolmaster/contract, which resolves to its compiled dist: build the
+      # contract output, then the shared package, whose build compiles the contract package (#3594).
+      - uses: ./.github/actions/contract-output
+      - name: Build the shared package the helpers import through
+        run: npm run build --workspace @poolmaster/shared
       # The sweep only calls the API: Playwright's request client, no browser to install.
       - name: Sweep QA
         run: npm run e2e:sweep-residue --workspace @poolmaster/poolmaster
