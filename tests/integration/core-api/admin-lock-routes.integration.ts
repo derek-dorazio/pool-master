@@ -57,22 +57,27 @@ const noBody = ({ authorization }: Record<string, string>) => ({ authorization }
 const lockMovedJobs = (contestId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, payload: { path: ['contestId'], equals: contestId } } });
 
 describe('root admin lock routes (#3080)', () => {
-  it('answers a set\'s consequence before it is taken, then sets the slot\'s lock earlier as ADMIN, answers the same consequence and queues the lock-moved email', async () => {
+  it('answers how late a set may go, then sets the slot\'s lock earlier as ADMIN, answers who the lock-moved email tells and queues it; a clear\'s consequence read first is what the clear answers', async () => {
     const { contest, admin, seasonSlotId, slotUrl } = await lockedWeek();
     const earlier = new Date(WEEK_LOCK.getTime() - 24 * HOUR);
+    const options = async () => {
+      const asked = await getApp().inject({ method: 'GET', url: slotUrl, headers: noBody(admin.headers) });
+      expect(asked.statusCode).toBe(200);
+      return asked.json<AdminLockOptionsResponse>();
+    };
 
-    const asked = await getApp().inject({ method: 'GET', url: `${slotUrl}?locksAt=${earlier.toISOString()}`, headers: admin.headers });
-    expect(asked.statusCode).toBe(200);
-    const options = asked.json<AdminLockOptionsResponse>();
-    expect(options).toMatchObject({ lock: { locksAt: WEEK_LOCK.toISOString(), lockSource: LockSource.START_TIME }, adjustRefusal: null, clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN', consequence: null } });
-    expect(options.set).toMatchObject({ refusal: null, consequence: { toldOfMove: { contests: 1, leagues: 1 } } });
+    expect(await options()).toEqual({ lock: { locksAt: WEEK_LOCK.toISOString(), lockSource: LockSource.START_TIME }, adjustRefusal: null, latestLocksAt: WEEK_LOCK.toISOString(), clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN', consequence: null } });
 
     const set = await getApp().inject({ method: 'PUT', url: slotUrl, headers: admin.headers, payload: { locksAt: earlier.toISOString() } });
 
     expect(set.statusCode).toBe(200);
-    expect(set.json<LockMoveResponse>().consequence).toEqual(options.set?.consequence);
+    expect(set.json<LockMoveResponse>().consequence).toEqual({ toldOfMove: { contests: 1, leagues: 1 } });
     expect(await slotLock(seasonSlotId)).toEqual({ locksAt: earlier, lockSource: LockSource.ADMIN });
     expect(await lockMovedJobs(contest.id)).toBe(1);
+    const { clear } = await options();
+    const cleared = await getApp().inject({ method: 'DELETE', url: slotUrl, headers: noBody(admin.headers) });
+    expect(cleared.json<LockMoveResponse>().consequence).toEqual(clear.consequence);
+    expect(clear.consequence).toEqual({ toldOfMove: { contests: 1, leagues: 1 } });
   });
 
   it('keeps a hand-set lock through a refresh, and clears it back to the lock its Games give, then refuses a second clear with 409 LOCK_NOT_SET_BY_ADMIN', async () => {

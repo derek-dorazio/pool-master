@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import { LockSource, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
-import { LOCK_ADJUST_REFUSALS, LOCK_CLEAR_REFUSALS, LOCK_SET_REFUSALS } from '../domain/lock-time';
+import { LOCK_ADJUST_REFUSALS, LOCK_CLEAR_REFUSALS } from '../domain/lock-time';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
 const ConsequenceContestReachDtoSchema = z.object({
@@ -159,16 +159,12 @@ export type SetLockRequest = z.infer<typeof SetLockRequestSchema>;
 const AdminLockOptionsResponseSchema = z.object({
   lock: LockDtoSchema,
   adjustRefusal: z.enum(LOCK_ADJUST_REFUSALS).nullable().describe('Why its lock cannot be set by hand now (LOCK_NOT_TAKEN: a cancelled slot, or a Game cancelled or moved; LOCK_PASSED), or null when it can.'),
-  set: z.object({
-    locksAt: z.iso.datetime().describe('The time asked about (`locksAt`).'),
-    refusal: z.enum(LOCK_SET_REFUSALS).nullable().describe('Why it cannot be set to that time, the code the set would refuse with; null when it can.'),
-    consequence: AdminLockConsequenceDtoSchema.nullable().describe('What setting it there does; null exactly when `refusal` is set.'),
-  }).nullable().describe('Setting the lock to the time asked about; null when no time was asked about.'),
+  latestLocksAt: z.iso.datetime().nullable().describe('The latest time it may be set to by hand: the lock its fed start gives (a later one is 422 LOCK_AFTER_START, since that earlier lock would win). Null when no start is fed (its window, or nothing yet, dates it), or when `adjustRefusal` is set. The set answers its consequence (`LockMoveResponse`).'),
   clear: z.object({
     refusal: z.enum(LOCK_CLEAR_REFUSALS).nullable().describe('Why its hand-set lock cannot be cleared, the code the clear would refuse with (LOCK_NOT_SET_BY_ADMIN when it was not set by hand; LOCK_NOT_COMPUTED when nothing gives a lock to return to); null when it can.'),
     consequence: AdminLockConsequenceDtoSchema.nullable().describe('What clearing it does; null exactly when `refusal` is set.'),
   }).describe('Clearing the hand-set lock, back to the one its start, its Games or its window give.'),
-}).describe('What a root admin may do with a Season slot\'s or Game\'s lock now (#3080), and what each would do, by the same rules the set and the clear take.');
+}).describe('What a root admin may do with a Season slot\'s or Game\'s lock now (#3080), and what each would do, by the same rules the set and the clear take. The set\'s time is any still ahead up to `latestLocksAt`.');
 export type AdminLockOptionsResponse = z.infer<typeof AdminLockOptionsResponseSchema>;
 
 const LockMoveResponseSchema = z.object({

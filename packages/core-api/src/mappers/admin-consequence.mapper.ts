@@ -18,11 +18,7 @@ export function toAdminLockOptionsResponse(options: AdminLockOptions): AdminLock
   return {
     lock: toLockDto(options.lock),
     adjustRefusal: options.adjustRefusal,
-    set: options.set === null ? null : {
-      locksAt: options.set.locksAt.toISOString(),
-      refusal: options.set.refusal,
-      consequence: options.set.consequence === null ? null : toAdminLockConsequenceDto(options.set.consequence),
-    },
+    latestLocksAt: options.latestLocksAt?.toISOString() ?? null,
     clear: { refusal: options.clear.refusal, consequence: options.clear.consequence === null ? null : toAdminLockConsequenceDto(options.clear.consequence) },
   };
 }

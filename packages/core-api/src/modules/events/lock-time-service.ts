@@ -15,6 +15,7 @@
  */
 import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, ScopeLocks, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
+  adminLockLatest,
   adminLockOptions,
   adminLockSetRefusal,
   AdminOverrideLockScope,
@@ -55,8 +56,8 @@ export interface AdminLockOptions {
   lock: LockTime | null;
   /** Why the lock cannot be set by hand now, or null when it can. */
   adjustRefusal: LockAdjustRefusal | null;
-  /** Setting it to the time asked about: why not, or what it would do. Null when no time was asked about. */
-  set: { locksAt: Date; refusal: LockSetRefusal | null; consequence: AdminLockConsequence | null } | null;
+  /** The latest time it may be set to: the lock its fed start gives, or null when no start is fed. */
+  latestLocksAt: Date | null;
   /** Clearing the hand-set lock: why not, or what it would do. */
   clear: { refusal: LockClearRefusal | null; consequence: AdminLockConsequence | null };
 }
@@ -114,26 +115,20 @@ export class LockTimeService {
   }
 
   /**
-   * What a root admin may do with one row's lock now (#3080): set it (to `locksAt`, when asked
-   * about a time) or clear the one they set, each with why not or what it would do, by the same
-   * functions the actions take. A read: it takes no lock.
+   * What a root admin may do with one row's lock now (#3080): whether they may set it, and no
+   * later than when, and whether they may clear the one they set, with why not or what it would
+   * do, by the same functions the actions take. A read: it takes no lock.
    */
-  async adminLockOptions(sportEventId: string, subject: AdminLockSubject, locksAt: Date | null): Promise<AdminLockOptions> {
+  async adminLockOptions(sportEventId: string, subject: AdminLockSubject): Promise<AdminLockOptions> {
     const event = await this.eventLocks(sportEventId);
     const now = this.deps.now();
     const row = rowOf(event, subject);
     const options = adminLockOptions(row, now);
-    const setRefusal = locksAt === null ? null : adminLockSetRefusal(row, locksAt, now);
-    const set = locksAt === null ? null : {
-      locksAt,
-      refusal: setRefusal,
-      consequence: setRefusal === null ? await this.consequenceOf(lockMove(event, subject, row, { locksAt, lockSource: LockSource.ADMIN }, now)) : null,
-    };
     const clear = {
       refusal: options.clear,
       consequence: options.clear === null && row.computed !== null ? await this.consequenceOf(lockMove(event, subject, row, row.computed, now)) : null,
     };
-    return { lock: row.lock, adjustRefusal: options.adjust, set, clear };
+    return { lock: row.lock, adjustRefusal: options.adjust, latestLocksAt: options.adjust === null ? adminLockLatest(row) : null, clear };
   }
 
   /**

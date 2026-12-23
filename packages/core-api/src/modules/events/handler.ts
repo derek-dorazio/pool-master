@@ -626,11 +626,10 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     getSeasonSlotLockOptions: async (
-      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Querystring: { locksAt?: string } }>,
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
     ): Promise<AdminLockOptionsResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      const { locksAt } = request.query;
-      return toAdminLockOptionsResponse(await lockTimes.adminLockOptions(eventId, { seasonSlotId }, locksAt === undefined ? null : new Date(locksAt)));
+      return toAdminLockOptionsResponse(await lockTimes.adminLockOptions(eventId, { seasonSlotId }));
     },
 
     setSeasonSlotLock: async (
@@ -648,11 +647,10 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     getGameLockOptions: async (
-      request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Querystring: { locksAt?: string } }>,
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string } }>,
     ): Promise<AdminLockOptionsResponse> => {
       const { eventId, gameId } = request.params;
-      const { locksAt } = request.query;
-      return toAdminLockOptionsResponse(await lockTimes.adminLockOptions(eventId, { gameId }, locksAt === undefined ? null : new Date(locksAt)));
+      return toAdminLockOptionsResponse(await lockTimes.adminLockOptions(eventId, { gameId }));
     },
 
     setGameLock: async (

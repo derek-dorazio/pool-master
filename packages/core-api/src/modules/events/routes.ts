@@ -1087,11 +1087,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Read what a root admin may do with a Season slot\'s lock',
-      description: 'The Season slot\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and clear the one they set, each with why not or what it would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
-        + 'Pass `locksAt` to ask about setting it to that time. A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_SLOT_NOT_FOUND for a slot the event does not play. Root admin only.',
+      description: 'The Season slot\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and no later than when, and clear the one they set, with why not or what the clear would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
+        + 'A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_SLOT_NOT_FOUND for a slot the event does not play. Root admin only.',
       operationId: 'getSeasonSlotLockOptions',
       params: SLOT_PARAMS,
-      querystring: { type: 'object', properties: { locksAt: { type: 'string', format: 'date-time', description: 'A time to ask about setting the lock to.' } } },
       response: { 200: schemaRef('AdminLockOptionsResponse'), ...errors(400, 401, 403, 404) },
     },
     handler: handler.getSeasonSlotLockOptions,
@@ -1138,11 +1137,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Read what a root admin may do with a Game\'s lock',
-      description: 'The Game\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and clear the one they set, each with why not or what it would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
-        + 'Pass `locksAt` to ask about setting it to that time. A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_GAME_NOT_FOUND for a Game not in the event. Root admin only.',
+      description: 'The Game\'s lock (#3080, epic #3074), whether a root admin may set it by hand now and no later than when, and clear the one they set, with why not or what the clear would do, by the same rules setLock and clearLock refuse and answer by: what a confirm shows before the admin takes it. '
+        + 'A read: it changes nothing. 404 EVENT_NOT_FOUND; 404 LOCK_GAME_NOT_FOUND for a Game not in the event. Root admin only.',
       operationId: 'getGameLockOptions',
       params: GAME_PARAMS,
-      querystring: { type: 'object', properties: { locksAt: { type: 'string', format: 'date-time', description: 'A time to ask about setting the lock to.' } } },
       response: { 200: schemaRef('AdminLockOptionsResponse'), ...errors(400, 401, 403, 404) },
     },
     handler: handler.getGameLockOptions,

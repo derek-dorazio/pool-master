@@ -386,35 +386,33 @@ describe('LockTimeService.adminLockOptions', () => {
   const admin = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.ADMIN });
   const week5 = () => [slot({ lock: timed('2027-10-08T00:10:00Z'), games: [game({ lock: timed('2027-10-08T00:10:00Z') })] })];
 
-  it('answers a set\'s refusal or consequence by the rule the action takes, without a row lock or a write', async () => {
+  it('answers the latest time a set may take, the lock its fed start gives, and why a lock not set by hand cannot be cleared, without a row lock or a write', async () => {
     const { service, written, steps } = serviceOver(week5());
 
-    const options = await service.adminLockOptions('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'));
-
-    expect(options).toEqual({
+    await expect(service.adminLockOptions('event-week-5', { seasonSlotId: 'week-5' })).resolves.toEqual({
       lock: timed('2027-10-08T00:10:00Z'),
       adjustRefusal: null,
-      set: { locksAt: at('2027-10-07T00:10:00Z'), refusal: null, consequence: { toldOfMove: TOLD } },
+      latestLocksAt: at('2027-10-08T00:10:00Z'),
       clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN', consequence: null },
     });
     expect(steps).toEqual(['read']);
     expect(written).toEqual([]);
   });
 
-  it('answers a clear\'s consequence for a hand-set lock, and a set\'s refusal for a time after the start\'s lock', async () => {
-    const { service } = serviceOver(week5().map((each) => ({ ...each, lock: admin('2027-10-07T00:10:00Z') })));
+  it('answers a clear\'s consequence for a hand-set lock by the rule the clear takes', async () => {
+    const { service, told } = serviceOver(week5().map((each) => ({ ...each, lock: admin('2027-10-07T00:10:00Z') })));
 
-    const options = await service.adminLockOptions('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-08T01:00:00Z'));
+    const options = await service.adminLockOptions('event-week-5', { seasonSlotId: 'week-5' });
 
-    expect(options.set).toEqual({ locksAt: at('2027-10-08T01:00:00Z'), refusal: 'LOCK_AFTER_START', consequence: null });
     expect(options.clear).toEqual({ refusal: null, consequence: { toldOfMove: TOLD } });
+    expect(told).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5', slotLocks: [{ seasonSlotId: 'week-5', locksAt: at('2027-10-08T00:10:00Z'), previousLocksAt: at('2027-10-07T00:10:00Z') }], gameLocks: [] }]);
   });
 
-  it('answers no set when no time was asked about, and why not adjust a passed lock', async () => {
-    const { service } = serviceOver(week5(), at('2027-10-08T00:11:00Z'));
+  it('answers no latest time for a slot dated only by its window, and why not adjust a passed lock', async () => {
+    const windowed = serviceOver([slot({ seasonSlotId: 'masters', windowStartsAt: at('2028-04-06T04:00:00Z'), lock: { locksAt: at('2028-04-06T16:00:00Z'), lockSource: LockSource.WINDOW } })]);
+    const passed = serviceOver(week5(), at('2027-10-08T00:11:00Z'));
 
-    const options = await service.adminLockOptions('event-week-5', { gameId: 'game-thu' }, null);
-
-    expect(options).toMatchObject({ adjustRefusal: 'LOCK_PASSED', set: null, clear: { refusal: 'LOCK_PASSED', consequence: null } });
+    await expect(windowed.service.adminLockOptions('event-masters', { seasonSlotId: 'masters' })).resolves.toMatchObject({ adjustRefusal: null, latestLocksAt: null });
+    await expect(passed.service.adminLockOptions('event-week-5', { gameId: 'game-thu' })).resolves.toMatchObject({ adjustRefusal: 'LOCK_PASSED', latestLocksAt: null, clear: { refusal: 'LOCK_PASSED', consequence: null } });
   });
 });

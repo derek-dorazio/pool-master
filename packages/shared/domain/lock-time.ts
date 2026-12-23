@@ -135,7 +135,7 @@ export function nextLock(current: LockTime | null, candidate: LockTime | null, n
 }
 
 /** A lock worked out from a fed start (its time, or its day only), not from a date window or by hand. */
-export function isFedLock(lock: LockTime): boolean {
+function isFedLock(lock: LockTime): boolean {
   return lock.lockSource === LockSource.START_TIME || lock.lockSource === LockSource.START_DATE;
 }
 
@@ -196,8 +196,14 @@ export function adminLockSetRefusal(row: AdminLockRow, locksAt: Date, now: Date)
   const { adjust } = adminLockOptions(row, now);
   if (adjust !== null) return adjust;
   if (locksAt.getTime() <= now.getTime()) return 'LOCK_NOT_AHEAD';
-  if (row.computed !== null && isFedLock(row.computed) && locksAt.getTime() > row.computed.locksAt.getTime()) return 'LOCK_AFTER_START';
+  const latest = adminLockLatest(row);
+  if (latest !== null && locksAt.getTime() > latest.getTime()) return 'LOCK_AFTER_START';
   return null;
+}
+
+/** The latest time a row's lock may be set by hand to: the lock its fed start gives, or null when no start is fed (a window, or nothing, dates it). */
+export function adminLockLatest(row: Pick<AdminLockRow, 'computed'>): Date | null {
+  return row.computed !== null && isFedLock(row.computed) ? row.computed.locksAt : null;
 }
 
 /** The earliest of some locks, or null for none: a slot's lock from its Games' (`LockTimeService`). */
