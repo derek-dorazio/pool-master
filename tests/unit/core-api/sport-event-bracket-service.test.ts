@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaAdmin, adminStart } from '../../support/in-memory-background-jobs';
-import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
+import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, sideOneSpread, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   findBracketProblems,
   SportEventBracketService,
@@ -359,13 +359,13 @@ describe('SportEventBracketService.updateMatch', () => {
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422, message: expect.stringContaining(problem) });
   });
 
-  // #720: a game's spread, read from the home side by pools scored against the spread.
+  // #720, #3673: a game's spread, entered through its own route on any event and read from the home side by pools scored against the spread.
   it('sets and clears a game\'s spread before release', async () => {
     const context = setup();
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
 
-    expect(homeAwayOf(await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: -3.5 }))).homeSpread).toBe(-3.5);
-    expect(homeAwayOf(await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: null }))).homeSpread).toBe(null);
+    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3.5))).homeSpread).toBe(-3.5);
+    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(null))).homeSpread).toBe(null);
   });
 
   it('changes a game\'s spread after release while no entry has picked the game', async () => {
@@ -373,31 +373,65 @@ describe('SportEventBracketService.updateMatch', () => {
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
-    expect(homeAwayOf(await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: 7 }))).homeSpread).toBe(7);
+    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(7))).homeSpread).toBe(7);
   });
 
   it('refuses (422 MATCH_SPREAD_REQUIRED) clearing a game\'s spread after release, even with no picks, keeping the spread', async () => {
     const context = setup({ picks: picksOn() });
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
-    await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: -3 }));
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
-    await expect(context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: null })))
+    await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(null)))
       .rejects.toMatchObject({ code: 'MATCH_SPREAD_REQUIRED', statusCode: 422 });
     expect(homeAwayOf(expectDefined(context.store.matchRows.find((row) => isAtPlace(row, { roundNumber: 1, matchNumber: 1 })))).homeSpread).toBe(-3);
   });
 
-  it('refuses (409 MATCH_SPREAD_LOCKED) a spread change after release on a game with picks, keeping the spread, but still moves its time', async () => {
+  it('refuses (409 MATCH_SPREAD_LOCKED) a spread change after release on a game with picks, keeping the spread, while a match edit still moves its time', async () => {
     const context = setup({ picks: picksOn('match-1') });
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
-    await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: -3 }));
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
-    await expect(context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: -4 })))
+    await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-4)))
       .rejects.toMatchObject({ code: 'MATCH_SPREAD_LOCKED', statusCode: 409 });
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
-    const moved = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ homeSpread: -3, kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }));
+    const moved = await context.service.updateMatch(context.event.id, { roundNumber: 1, matchNumber: 1 }, editInput({ kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: TEST_DATA_SOURCE } }));
     expect([homeAwayOf(moved).homeSpread, moved.scheduledDate]).toEqual([-3, tipOff]);
+  });
+
+  it('moves the event\'s results version for a changed spread, under the event\'s lock taken first, and moves nothing for the same spread sent again', async () => {
+    const context = setup();
+    await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
+    const lock = jest.spyOn(UNCONTENDED_SCOPE_LOCKS.scopeLocks, 'lock');
+    const versionOf = () => context.store.resultsVersions.get(context.event.id) ?? 0;
+    const before = versionOf();
+
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+    const changed = versionOf();
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+    const locked = lock.mock.calls.map(([scope]) => scope);
+    lock.mockRestore();
+
+    expect([changed - before, versionOf()]).toEqual([1, changed]);
+    expect(locked).toContainEqual({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: context.event.id });
+  });
+
+  it('refuses (404 BRACKET_MATCH_NOT_FOUND) a spread on a match number the bracket lacks', async () => {
+    const context = setup();
+    await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
+
+    await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 9 }, -3))
+      .rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('keeps a game\'s spread when the same spread is sent again on a picked, released game', async () => {
+    const context = setup({ picks: picksOn('match-1') });
+    await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
+    await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
+    context.store.events[0].status = SportEventStatus.SCHEDULED;
+
+    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3))).homeSpread).toBe(-3);
   });
 
   it('refuses (404 BRACKET_MATCH_NOT_FOUND) a match number the bracket lacks', async () => {

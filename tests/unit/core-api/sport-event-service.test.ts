@@ -10,7 +10,8 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, ProviderSyncKind, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ProviderSyncKind, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus } from '@poolmaster/shared/domain';
+import { legacyMatch } from '../../support/match-sides';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -1281,6 +1282,45 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
       expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'MISMATCH', stated: 5, held: 4 })]);
       expect(await roundsOf(store, eventId)).toHaveLength(4);
+    });
+
+    describe('set against the rounds not called off (#3679)', () => {
+      /** Round `roundNumber`'s one Game, called off. */
+      const callOff = (store: InMemorySportEvents, eventId: string, roundNumber: number) => {
+        store.matchRows.push(legacyMatch({ id: `called-off-${roundNumber}`, sportEventId: eventId, roundNumber, status: MatchStatus.CANCELLED }));
+      };
+
+      it('agrees with a feed that states one round fewer once that round is called off, keeping every round', async () => {
+        const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.IN_PROGRESS);
+        onItsSlot(store, sportLeague, eventId);
+        callOff(store, eventId, 4);
+
+        const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(3)] });
+
+        expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'AGREES', stated: 3, held: 3 })]);
+        expect(await roundsOf(store, eventId)).toHaveLength(4);
+      });
+
+      it('calls a count equal to every round a mismatch once one is called off, since the called-off round counts for nobody', async () => {
+        const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.IN_PROGRESS);
+        onItsSlot(store, sportLeague, eventId);
+        callOff(store, eventId, 2);
+
+        const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(4)] });
+
+        expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'MISMATCH', stated: 4, held: 3 })]);
+      });
+
+      it('adds no round to an event not yet started that has a round called off, calling the larger count a mismatch', async () => {
+        const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
+        onItsSlot(store, sportLeague, eventId);
+        callOff(store, eventId, 4);
+
+        const { roundCounts } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [restated(5)] });
+
+        expect(roundCounts).toEqual([expect.objectContaining({ sportEventId: eventId, outcome: 'MISMATCH', stated: 5, held: 3 })]);
+        expect(await roundsOf(store, eventId)).toHaveLength(4);
+      });
     });
 
     it('adds no round to an event that has started, calling the larger count a mismatch', async () => {

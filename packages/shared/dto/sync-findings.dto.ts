@@ -36,7 +36,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
   providerValue: z.string().nullable().describe('What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT\'s participant id as the feed sent it, or a SLOT_NAME_ finding\'s normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.'),
   providerValueName: z.string().nullable().describe('The feed\'s own name for that value, when it sent one.'),
   reason: z.enum(ProviderSyncFindingReason).nullable().describe('Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed\'s own name. A client shows the code and its message beside the feed value. Null where the kind says it all.'),
-  reasonCount: z.number().int().min(0).nullable().describe('How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event\'s rounds in the slot the feed neither scored nor called off; an EVENT_ROUNDS_MISMATCH: the round count the feed states, beside the event\'s own rounds or, for an event not made, the head-to-head slots it would play a round in each); null otherwise.'),
+  reasonCount: z.number().int().min(0).nullable().describe('How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event\'s rounds in the slot the feed neither scored nor called off; an EVENT_ROUNDS_MISMATCH: the round count the feed states, beside the event\'s own rounds or, for an event not made, the head-to-head slots it would play a round in each), and for SERIES_GAMES_DO_NOT_FIT the series\' Games the feed gives a winner, with any past its length; null otherwise.'),
   providerSeasonPlace: z.object({
     seasonType: z.enum(ProviderSeasonType).describe('The part of its season the feed put the games in.'),
     place: z.number().int().nullable().describe('The feed\'s own week or round within that season type; null where it places the games by season type alone (a play-in).'),
@@ -69,6 +69,12 @@ export const ProviderSyncFindingDtoSchema = z.object({
     id: z.uuid().describe('The Season (SportLeagueSeasonDto.id).'),
     name: z.string().describe('The Season\'s own name, as its league names it.'),
   }).nullable().describe('The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.'),
+  seriesMatch: z.object({
+    id: z.uuid().describe('The series match (SportEventRoundMatchDto.id).'),
+    roundNumber: z.number().int().describe('Its round in the event\'s bracket.'),
+    matchNumber: z.number().int().describe('Its number in that round.'),
+    seriesGames: z.number().int().describe('How many games the series has at most (its slot\'s best-of length); read with reasonCount, it says whether the feed gives the series more games than it can have.'),
+  }).nullable().describe('The series it is about: one whose Games, as the feed states them, do not fit it (SERIES_GAMES_DO_NOT_FIT); null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),

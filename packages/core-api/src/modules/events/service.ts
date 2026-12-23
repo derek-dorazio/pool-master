@@ -385,7 +385,7 @@ export interface ProviderEventsKeptCurrent {
   /**
    * Each listed event whose feed states a round count (#3653): ADDED where its new rounds were
    * added before it started, else AGREES or MISMATCH (`statedRoundCountOf`), with the count stated
-   * and the count it held before.
+   * and the rounds it held before that are not called off (#3679).
    */
   roundCounts: Array<{ sportEventId: string; externalId: string; name: string | null; outcome: 'AGREES' | 'ADDED' | 'MISMATCH'; stated: number; held: number }>;
 }
@@ -1168,19 +1168,24 @@ export class SportEventService {
     const now = this.now();
     const listedById = new Map<string, number>();
     for (const { externalId } of listed) listedById.set(externalId, (listedById.get(externalId) ?? 0) + 1);
-    const roundsDecidedFor = (event: SportEvent, stated: number) => {
+    const roundsDecidedFor = (event: SportEvent, stated: number, calledOff: ReadonlyMap<string, number>) => {
       const formats = new Map(event.slotDefinitions.map((definition) => [definition.id, definition.matchFormat]));
       const slots = (slotsByEvent.get(event.id) ?? []).flatMap((slot) => {
         const matchFormat = formats.get(slot.slotDefinitionId);
         return matchFormat === undefined ? [] : [{ seasonSlotId: slot.id, startsAt: slot.startsAt, matchFormat }];
       });
-      return statedRoundCountOf({ roundCount: event.roundCount, startDate: event.startDate, status: event.status, slots }, stated, now);
+      return statedRoundCountOf({ roundCount: event.roundCount, calledOffRounds: calledOff.get(event.id) ?? 0, startDate: event.startDate, status: event.status, slots }, stated, now);
     };
-    const roundCounts = listed.flatMap(({ event, externalId, providerEvent }) => {
-      // The count is its one event's: a provider event split into several states none of theirs.
+    // The count is its one event's: a provider event split into several states none of theirs.
+    const stating = listed.flatMap(({ event, externalId, providerEvent }) => {
       const stated = providerEvent.sessions === undefined && listedById.get(externalId) === 1 ? providerEvent.rounds : undefined;
-      if (stated === undefined) return [];
-      return [{ event, externalId, decided: roundsDecidedFor(event, stated), stated, held: event.roundCount }];
+      return stated === undefined ? [] : [{ event, externalId, stated }];
+    });
+    // The rounds called off count for nobody (#3679): a stated count is set against the rest.
+    const calledOff = stating.length === 0 ? new Map<string, number>() : await this.deps.rounds.calledOffRoundCounts(stating.map(({ event }) => event.id));
+    const roundCounts = stating.map(({ event, externalId, stated }) => {
+      const decided = roundsDecidedFor(event, stated, calledOff);
+      return { event, externalId, decided, stated, held: event.roundCount - (calledOff.get(event.id) ?? 0) };
     });
     const toAdd = roundCounts.filter(({ decided }) => decided.kind === 'ADD');
     const gone = new Set<string>();
@@ -1197,7 +1202,9 @@ export class SportEventService {
     // Rounds are added only as decided again under the event's lock: a release, a start moved or
     // rounds written since the read above are seen, as the pending updates read theirs again.
     if (toAdd.length > 0) {
-      const lockedNow = new Map((await this.deps.sportEvents.findByIds(toAdd.map(({ event }) => event.id))).map((event) => [event.id, event]));
+      const toAddIds = toAdd.map(({ event }) => event.id);
+      const [lockedEvents, calledOffNow] = await Promise.all([this.deps.sportEvents.findByIds(toAddIds), this.deps.rounds.calledOffRoundCounts(toAddIds)]);
+      const lockedNow = new Map(lockedEvents.map((event) => [event.id, event]));
       for (const row of toAdd) {
         const current = lockedNow.get(row.event.id);
         // An event gone by the time its lock is held takes no rounds, and is not reported.
@@ -1205,8 +1212,8 @@ export class SportEventService {
           gone.add(row.event.id);
           continue;
         }
-        row.decided = roundsDecidedFor(current, row.stated);
-        row.held = current.roundCount;
+        row.decided = roundsDecidedFor(current, row.stated, calledOffNow);
+        row.held = current.roundCount - (calledOffNow.get(current.id) ?? 0);
       }
     }
     const additions = toAdd.flatMap(({ event, decided }) => (decided.kind === 'ADD' && !gone.has(event.id) ? [{ sportEventId: event.id, rounds: decided.rounds }] : []));

@@ -141,18 +141,19 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
 
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   const finalId = randomUUID();
-  await matches.replaceBracket(event.id, [
+  const bracket = [
     // Each side's team as the sync writes it: Houston and Florida on side 1, Duke and Auburn on side 2.
     { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Houston').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: HOME_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
     { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Florida').id, entryOf('Auburn').id), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: finalId, advancesToSideNumber: AWAY_SIDE, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
     { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null },
-  ]);
+  ];
+  await matches.replaceBracket(event.id, bracket);
   // Mapped directly here; the sync maps games itself, which the auto-linking test covers.
   if (mapGames) {
     await mapGameOne(event.id, 1, 1, 'g1');
     await mapGameOne(event.id, 1, 2, 'g2');
   }
-  return { event, externalId, entryOf, teamId, matches };
+  return { event, externalId, entryOf, teamId, matches, bracket };
 }
 
 /** A neutral-site match's two sides, side 1's team first. */
@@ -550,6 +551,102 @@ describe('game scores from a provider', () => {
 
     expect(onThree).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 3, awayScore: 0 });
     expect((await viewsOf(matches, event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+  });
+
+  describe('a series whose Games, as the feed states them, do not fit it (#3656)', () => {
+    /** Duke at home over Houston, 90-80, in each Game numbered; Houston 80-70 in each Game `houston` names. */
+    const gamesOf = (teamId: (name: string) => string, gameNumbers: readonly number[], houston: readonly number[] = [], prefix = 'u') => gameNumbers.map((gameNumber): GameScoreUpdate => ({
+      providerGameId: `${prefix}${String(gameNumber)}`, gameNumber, homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'),
+      state: ProviderGameState.FINAL, homeScore: houston.includes(gameNumber) ? 70 : 90, awayScore: 80,
+    }));
+    /** A synced best-of-seven bracket, its Games mapped by the sync, and its first semifinal's match. */
+    const seriesBracket = async () => {
+      const linked = await linkedBracket(Sport.BASKETBALL, `Series League ${randomUUID().slice(0, 8)}`, [{ slotKind: 'SEMIFINAL', seriesGames: 7 }, { slotKind: 'FINAL', seriesGames: 7 }], true, true);
+      await unmapGames(linked.event.id);
+      const semifinal = expectDefined((await linked.matches.findBySportEvent(linked.event.id)).find((match) => match.matchNumber === 1), 'semifinal');
+      return { ...linked, semifinalId: semifinal.id };
+    };
+    const seriesFindings = async (sportEventId: string) => (await getPrisma().providerSyncFinding.findMany({
+      where: { sportEventId, kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT },
+      select: { status: true, sportEventRoundMatchId: true, providerValue: true, reasonCount: true, severity: true, seenCount: true },
+    }));
+
+    it('keeps a swept series decided when the feed then gives its Game 4 to the other side, raises one warning on its match each sync that finds it so, and resolves it when the feed puts the Game back', async () => {
+      const { event, externalId, teamId, matches, semifinalId } = await seriesBracket();
+      await publish(externalId, gamesOf(teamId, [1, 2, 3, 4]));
+
+      await publish(externalId, gamesOf(teamId, [4], [4]));
+      await publish(externalId, gamesOf(teamId, [4], [4]));
+      const afterCorrection = [(await viewsOf(matches, event.id))[0], await seriesFindings(event.id)];
+      await publish(externalId, gamesOf(teamId, [4]));
+
+      expect(afterCorrection).toEqual([
+        expect.objectContaining({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME }),
+        [{ status: ProviderSyncFindingStatus.OPEN, sportEventRoundMatchId: semifinalId, providerValue: null, reasonCount: 4, severity: ProviderSyncFindingSeverity.WARNING, seenCount: 2 }],
+      ]);
+      expect(await seriesFindings(event.id)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, sportEventRoundMatchId: semifinalId })]);
+      expect((await viewsOf(matches, event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+    });
+
+    it('raises the warning on a series the feed gives more decided games than it can have, decided or still in play, its result kept, and raises nothing on a series whose winner the feed turns, which takes the new result', async () => {
+      const tooMany = await seriesBracket();
+      await publish(tooMany.externalId, gamesOf(tooMany.teamId, [1, 2, 3, 4, 5], [2]));
+      await publish(tooMany.externalId, gamesOf(tooMany.teamId, [2]));
+      const inPlay = await seriesBracket();
+      await publish(inPlay.externalId, gamesOf(inPlay.teamId, [1, 2], [], 'p'));
+      await publish(inPlay.externalId, gamesOf(inPlay.teamId, [8], [], 'p'));
+      const turned = await seriesBracket();
+      await publish(turned.externalId, gamesOf(turned.teamId, [1, 2, 3, 4, 5, 6, 7], [4, 5, 6], 't'));
+      await publish(turned.externalId, gamesOf(turned.teamId, [7], [7], 't'));
+
+      expect(await seriesFindings(tooMany.event.id)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportEventRoundMatchId: tooMany.semifinalId, reasonCount: 5 })]);
+      // The Games are the feed's (a series' wins are read from them); the series keeps its result.
+      expect((await viewsOf(tooMany.matches, tooMany.event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME });
+      // Two decided Games and an eighth past the series' length.
+      expect(await seriesFindings(inPlay.event.id)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportEventRoundMatchId: inPlay.semifinalId, reasonCount: 3 })]);
+      expect((await viewsOf(inPlay.matches, inPlay.event.id))[0]).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 2, awayScore: 0 });
+      expect(await seriesFindings(turned.event.id)).toEqual([]);
+      expect((await viewsOf(turned.matches, turned.event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 3, awayScore: 4 });
+    });
+
+    it('keeps the finding through a bracket reload that keeps its match, and loses it with a reload that writes the match again, until a sync raises it on the new one', async () => {
+      const { event, externalId, teamId, matches, bracket, semifinalId } = await seriesBracket();
+      await publish(externalId, gamesOf(teamId, [1, 2, 3, 4, 5], [2]));
+      await publish(externalId, gamesOf(teamId, [2]));
+      const gameOneId = expectDefined((await getPrisma().sportEventRoundMatchGame.findFirst({ where: { sportEventRoundMatchId: semifinalId, gameNumber: 1 }, select: { id: true } })), 'game 1').id;
+
+      await matches.replaceBracket(event.id, bracket, [], { kept: [{ id: semifinalId, gameOneId, keepsKickoff: false }], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] });
+      const afterKeep = await seriesFindings(event.id);
+      await matches.replaceBracket(event.id, bracket);
+
+      expect(afterKeep).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportEventRoundMatchId: semifinalId })]);
+      expect(await seriesFindings(event.id)).toEqual([]);
+    });
+
+    it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfEventMatches resolves the event\'s open findings at the Provider about the matches given, leaving another match\'s and another event\'s', async () => {
+      const one = await seriesBracket();
+      const other = await seriesBracket();
+      const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+      const [secondId, otherId] = [
+        expectDefined((await one.matches.findBySportEvent(one.event.id)).find((match) => match.matchNumber === 2), 'second semifinal').id,
+        other.semifinalId,
+      ];
+      const raiseOn = (sportLeagueId: string, sportEventId: string, sportEventRoundMatchId: string) => ({
+        kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId, sportEventRoundMatchId,
+        providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerValue: null, providerValueName: null, reasonCount: 8,
+      });
+      await findings.raise([raiseOn(one.event.sportLeagueId, one.event.id, one.semifinalId), raiseOn(one.event.sportLeagueId, one.event.id, secondId), raiseOn(other.event.sportLeagueId, other.event.id, otherId)], new Date());
+
+      const changed = await findings.resolveOpenOfEventMatches({
+        kind: ProviderSyncFindingKind.SERIES_GAMES_DO_NOT_FIT, sportLeagueId: one.event.sportLeagueId, sportEventId: one.event.id,
+        provider: { id: BALLDONTLIE_TEST_PROVIDER_ID, code: PROVIDER }, sportEventRoundMatchIds: [one.semifinalId, otherId],
+      }, new Date());
+
+      expect(changed).toBe(1);
+      const statusOf = async (sportEventId: string, sportEventRoundMatchId: string) => (await seriesFindings(sportEventId)).find((row) => row.sportEventRoundMatchId === sportEventRoundMatchId)?.status;
+      expect([await statusOf(one.event.id, one.semifinalId), await statusOf(one.event.id, secondId), await statusOf(other.event.id, otherId)])
+        .toEqual([ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.OPEN, ProviderSyncFindingStatus.OPEN]);
+    });
   });
 
   describe('a root admin\'s corrected final on a series Game counts the series again in the same write (#3284 F5)', () => {
