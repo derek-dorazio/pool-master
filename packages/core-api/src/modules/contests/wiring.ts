@@ -8,7 +8,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { createEventFieldReader } from '../events/wiring';
-import { EventResults } from '../events/event-derivations';
 import type { EventFieldCache } from '../events/event-field-cache';
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
@@ -19,7 +18,6 @@ import { JobLeaderboardRebuilds } from './leaderboard-rebuild-job-requests';
 import type { DomainEvents } from '../domain-events';
 import type {
   BackgroundJobRepository,
-  ScopeLocks,
   BracketSeatRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
@@ -50,7 +48,6 @@ import type {
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface ContestPorts {
   readonly backgroundJobs: BackgroundJobRepository;
-  readonly scopeLocks: ScopeLocks;
   readonly bracketSeats: BracketSeatRepository;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntries: ContestEntryRepository;
@@ -153,11 +150,11 @@ export function createContestService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares' | 'scopeLocks'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'pollRanks' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEvents' | 'squares'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
-    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectResults'>;
+    domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
     /** The box score reads a contest picking players asks for while it waits on them (#2670). */
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2670). */
@@ -178,9 +175,6 @@ export function createContestSettlementService(
     squares: ports.squares,
     championship: options.championship,
     domainEvents: options.domainEvents,
-    // The one raiser of result changes (#3113): settlement moves its events' results versions.
-    eventResults: new EventResults({ domainEvents: options.domainEvents, sportEvents: ports.sportEvents }),
-    scopeLocks: ports.scopeLocks,
     finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, jobs: options.jobs, findings: options.findings }),
     logger,
   });

@@ -37,7 +37,7 @@ export async function writeSettledStandings(prisma: PrismaClient, contestId: str
  */
 export async function writeSettledSlotStandings(prisma: PrismaClient, contestId: string, contestSeasonSlotId: string, places: readonly SettledPlace[]): Promise<void> {
   const writes: ContestEntrySlotStandingWrite[] = places.map((place) => ({ ...standingOf(contestId, place), contestSeasonSlotId }));
-  await adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, writes);
+  await adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, writes, []);
 }
 
 /** Writes the squads' finishes of a settled contest, as settlement writes them (`ChampionshipRepository.replaceContestFinishes`). */

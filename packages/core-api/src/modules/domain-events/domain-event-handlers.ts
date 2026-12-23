@@ -10,6 +10,7 @@
 
 import {
   rebuildChangedResultsLeaderboardsHandler,
+  rebuildFrozenStandingsLeaderboardsHandler,
   rebuildContestLeaderboardsHandler,
   rebuildCorrectedContestLeaderboardsHandler,
   rebuildDecidedGameLeaderboardsHandler,
@@ -45,7 +46,7 @@ import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tieb
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
-import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler } from '../notifications/live-standings-job-requests';
+import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler, tellLiveStandingsOnStandingsFrozenHandler } from '../notifications/live-standings-job-requests';
 import { crownContestCupsHandler, crownSeasonCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
 import { scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
@@ -66,7 +67,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     buildPlayerTierSetsOnReleaseHandler,
   ],
   [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
-  // A results write can finish a round or settle an event or week: its live contests hear their standings (#2849).
+  // A results write can finish a round: its live contests hear their standings (#2849).
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler, tellLiveStandingsOnResultsChangedHandler],
   // A games write's slot dates, lock times and tiebreaker games are derived in its own unit of work
   // (`EventDerivations`, #3111); its contests' reminders are rechecked.
@@ -115,6 +116,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler, backfillRatingBoxScoresHandler, buildPlayerTierSetsOnRatingsHandler],
   // Each contest a root admin's Re-settle settles again (18.B) rebuilds its boards and tells its
   // league's commissioners; a crowned cup that counts it stays as crowned and raises a finding (#2036).
+  // A settle's frozen standings rebuild the event's boards and tell its live contests (#1973, #2849, #3113).
+  [DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN]: [rebuildFrozenStandingsLeaderboardsHandler, tellLiveStandingsOnStandingsFrozenHandler],
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
   // A correction to a settled slot re-settles it by itself a quiet window later (#3060).
   [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],

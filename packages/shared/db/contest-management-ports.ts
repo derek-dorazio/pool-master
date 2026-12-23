@@ -316,9 +316,10 @@ export interface ContestEntrySlotStandingRepository {
   /**
    * The contest's slot standings, one per entry and slot, written all or none (#1172), as
    * `ContestEntryStandingRepository.upsertMany` writes. Each slot written is replaced: a row of
-   * an entry the write leaves out of it is removed. Settlement is their one writer.
+   * an entry the write leaves out of it is removed. Settlement is their one writer, and `jobs`
+   * (the event's leaderboard rebuild, #1973) are written in the same transaction, rows changed or not.
    */
-  upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[]): Promise<void>;
+  upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

@@ -3,7 +3,7 @@
  * settled total every scoring family stores on the one row (#695).
  */
 
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
@@ -13,6 +13,7 @@ import type {
   ContestEntryStandingWrite,
   ContestWinner,
 } from '@poolmaster/shared/db';
+import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaContestEntryStandingRepository implements ContestEntryStandingRepository {
@@ -111,9 +112,13 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return new Set(rows.map((row) => row.contestSeasonSlotId));
   }
 
-  async upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[]): Promise<void> {
+  async upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     assertOfContest(contestId, writes);
-    if (writes.length === 0) return;
+    // With no row to write, the jobs are the only write: one insert needs no transaction.
+    if (writes.length === 0) {
+      await insertBackgroundJobs(this.prisma, jobs);
+      return;
+    }
     const keyOf = (standing: { contestEntryId: string; contestSeasonSlotId: string }) => `${standing.contestEntryId}:${standing.contestSeasonSlotId}`;
     const stored = new Map((await this.prisma.contestEntrySlotStanding.findMany({
       where: { contestId, contestSeasonSlotId: { in: [...new Set(writes.map((write) => write.contestSeasonSlotId))] } },
@@ -123,13 +128,17 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     // result put it out before that week) has no row left in that slot.
     const written = new Set(writes.map(keyOf));
     const staleIds = [...stored.entries()].filter(([key]) => !written.has(key)).map(([, row]) => row.id);
-    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0) return;
+    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0) {
+      await insertBackgroundJobs(this.prisma, jobs);
+      return;
+    }
     await this.prisma.$transaction([
       ...(staleIds.length > 0 ? [this.prisma.contestEntrySlotStanding.deleteMany({ where: { id: { in: staleIds } } })] : []),
       ...updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, ...standing } }) =>
         // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
         this.prisma.contestEntrySlotStanding.update({ where: { id }, data: standing })),
       ...(creates.length > 0 ? [this.prisma.contestEntrySlotStanding.createMany({ data: creates, skipDuplicates: true })] : []),
+      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
     ]);
   }
 }

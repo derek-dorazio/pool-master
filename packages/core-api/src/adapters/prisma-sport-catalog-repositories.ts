@@ -811,12 +811,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
 
   async markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (ids.length === 0 && jobs.length === 0) return;
-    const write = async (db: RepositoryClient | RepositoryTransactionClient): Promise<void> => {
-      // One more, never a time: two writes in one millisecond still give two versions (#3113).
-      if (ids.length > 0) await db.sportEvent.updateMany({ where: { id: { in: [...ids] } }, data: { resultsVersion: { increment: 1 } } });
-      if (jobs.length > 0) await insertBackgroundJobs(db, jobs);
-    };
-    await (ids.length > 0 && jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma));
+    // Always called in the writer's unit of work (the derivations' results step), so both writes are its.
+    // One more, never a time: two writes in one millisecond still give two versions (#3113).
+    if (ids.length > 0) await this.prisma.sportEvent.updateMany({ where: { id: { in: [...ids] } }, data: { resultsVersion: { increment: 1 } } });
+    if (jobs.length > 0) await insertBackgroundJobs(this.prisma, jobs);
   }
 
   async delete(id: string): Promise<void> {

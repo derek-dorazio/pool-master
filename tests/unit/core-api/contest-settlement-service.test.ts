@@ -52,8 +52,6 @@ import { NO_POLLS } from '../../support/poll-ranks';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
-import { testEventResults } from '../../support/event-results';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 const MASTERS = 'event-masters';
 /** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */
@@ -195,8 +193,7 @@ function world({
   /** Each contest move and the jobs written with it. */
   const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
   // Contests settle in the settlement jobs (#3414).
-  const eventResults = testEventResults(testDomainEvents({ queue }));
-  const service = calledVia(new ContestSettlementService({ eventResults, ...UNCONTENDED_SCOPE_LOCKS,
+  const service = calledVia(new ContestSettlementService({
     now: () => new Date(),
     ...(now !== undefined && { now }),
     finalBoxScores,
@@ -275,7 +272,6 @@ function world({
     moves,
     settledReads,
     eventStandingWrites,
-    eventResults,
     standingWrites,
     fields,
     slotStandings,
@@ -407,14 +403,13 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     expect(waitingOn).not.toHaveBeenCalled();
   });
 
-  it('gives the settled event a new results version with its board rebuild, in the settlement\'s unit of work, and wakes the runner once for it, besides the wake for the contest\'s completion', async () => {
+  it('writes the event\'s board rebuild with the frozen standings and wakes the runner once for it, besides the wake for the contest\'s completion', async () => {
     const w = world();
     w.finish(SLOT);
 
     await settle(w);
 
-    expect(w.eventResults.marked).toEqual([[MASTERS]]);
-    expect(w.eventResults.jobs).toEqual([[
+    expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[
       viaJobHandler(() => rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.EVENT, MASTERS)),
       expect.objectContaining({ type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, payload: { sportEventId: MASTERS } }),
     ]]);
