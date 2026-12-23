@@ -225,7 +225,10 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
     payload: { path: ['sportEventId'], equals: sportEventId },
     AND: [{
       OR: [
-        { createdAt: { gte: since } },
+        // A job this write queued that is due within the wait. A go-live job waiting for a later
+        // lock is not: the go-live job a contest's opening queued can run just after this write is
+        // sent, and queue itself for that lock then, after `since`.
+        { createdAt: { gte: since }, runAt: { lte: new Date(Date.now() + JOB_WAIT_MS) } },
         // The event's go-live job to run now is deduplicated while it waits (#2946), so a write that
         // finds one an earlier write asked for (opening a contest asks for one) joins it, and that job
         // is older than this write: it is waited for whenever it was created, by its key while it

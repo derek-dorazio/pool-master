@@ -216,6 +216,16 @@ describe('LockTimeService.refreshEventLocks', () => {
     expect(dayAgain.written[0]?.games).toEqual([]);
   });
 
+  it('gives the event a new schedule version when the feed restates a timed slot\'s kickoff as another day only, since its lock moves to that day (#3694, #3114)', async () => {
+    const timedLock = timed('2027-10-08T00:10:00Z');
+    const { service, written, steps } = serviceOver([slot({ lock: timedLock, games: [game({ kickoff: onDay('2027-10-11'), lock: timedLock })] })]);
+
+    await service.refreshHeldEventLocks(['event-week-5'], []);
+
+    expect(written[0]?.slots.map(({ seasonSlotId }) => seasonSlotId)).toEqual(['week-5']);
+    expect(steps).toEqual(['read', 'write', 'schedule event-week-5']);
+  });
+
   it('locks a slot whose earliest Game lock is a root admin\'s with that Game kickoff\'s source, not ADMIN, so a later Game move still moves the slot (#3080)', async () => {
     const { service, written } = serviceOver([slot({
       games: [game({ lock: { locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.ADMIN } }), game({ gameId: 'game-sun', kickoff: kick('2027-10-10T17:00:00Z'), lock: timed('2027-10-10T16:55:00Z') })],
