@@ -256,9 +256,29 @@ export class ProviderSyncRunLedger {
     run: () => Promise<IngestionJobRecord | IngestionJobRecord[]>,
     options: { backgroundJobId?: string } = {},
   ): Promise<IngestionJobRecord> {
-    const startedAt = this.now();
-    const startedDetails = { providerPayload: uncapturedProviderPayload(syncRun.kind) };
+    const startedAt = await this.startFeedRun(syncRun, options);
+    let job: IngestionJobRecord;
+    try {
+      const result = await run();
+      const first = Array.isArray(result) ? result.at(0) : result;
+      if (!first) {
+        throw new Error('Sync execution completed without an ingestion job result.');
+      }
+      job = first;
+      await this.recordFeedRun(syncRun, startedAt, job);
+    } catch (error) {
+      await this.failFeedRun(syncRun, startedAt, error);
+      throw error;
+    }
+    return job;
+  }
 
+  /**
+   * Starts a submitted run's feed: SUBMITTED to IN_PROGRESS, naming the job that picked it up.
+   * Answers when it started. A run another writer moved first is not started (`SyncRunAlreadyMovedError`).
+   */
+  async startFeedRun(syncRun: ProviderSyncRun, options: { backgroundJobId?: string } = {}): Promise<Date> {
+    const startedAt = this.now();
     const started = await this.moveRun(syncRun, {
       move: SYNC_RUN_START,
       startedAt,
@@ -268,7 +288,7 @@ export class ProviderSyncRunLedger {
       stats: {},
       changedCount: null,
       errorCount: 0,
-      details: startedDetails,
+      details: { providerPayload: uncapturedProviderPayload(syncRun.kind) },
       ...(options.backgroundJobId !== undefined && { backgroundJobId: options.backgroundJobId }),
     });
     if (!started) throw new SyncRunAlreadyMovedError(syncRun.id);
@@ -279,36 +299,29 @@ export class ProviderSyncRunLedger {
       kind: syncRun.kind,
       startedAt: startedAt.toISOString(),
     }, 'Provider sync feed run started');
+    return startedAt;
+  }
 
-    let job: IngestionJobRecord;
-    let recorded: boolean;
-    try {
-      const result = await run();
-      const first = Array.isArray(result) ? result.at(0) : result;
-      if (!first) {
-        throw new Error('Sync execution completed without an ingestion job result.');
-      }
-      job = first;
-      recorded = await this.moveRun(syncRun, {
-        ...completedOutcome(job),
-        startedAt,
-        completedAt: this.now(),
-        details: {
-          providerPayload: job.providerPayload ?? startedDetails.providerPayload,
-          jobPayload: toSerializableJob(job),
-          // A failed run's rows are not a write set anyone can trust (see the catch below).
-          ...(job.status !== IngestionJobStatus.FAILED && { writeDiagnostics: keepChangedRows(job.writeDiagnostics) }),
-        },
-      });
-    } catch (error) {
-      // Failed executions do not have a trustworthy completed write set. Keep
-      // writeDiagnostics reserved for normalized rows that were actually
-      // compared and returned by a completed persistence callback.
-      await this.failRun(syncRun, startedAt, error, { details: { providerPayload: startedDetails.providerPayload ?? uncapturedProviderPayload(syncRun.kind) } });
-      throw error;
-    }
-
-    if (!recorded) return job;
+  /**
+   * Records what a started run's feed did: COMPLETED with its rows, or FAILED where the feed's own
+   * record says so, then the run's findings (its outcome, and its event's check when it completed).
+   * A run another writer ended while the feed ran keeps that outcome, with no finding checked.
+   * A record that cannot be written throws: its caller fails the run, after its unit of work has
+   * rolled back where it wrote in one.
+   */
+  async recordFeedRun(syncRun: ProviderSyncRun, startedAt: Date, job: IngestionJobRecord): Promise<void> {
+    const recorded = await this.moveRun(syncRun, {
+      ...completedOutcome(job),
+      startedAt,
+      completedAt: this.now(),
+      details: {
+        providerPayload: job.providerPayload ?? uncapturedProviderPayload(syncRun.kind),
+        jobPayload: toSerializableJob(job),
+        // A failed run's rows are not a write set anyone can trust (see `failFeedRun`).
+        ...(job.status !== IngestionJobStatus.FAILED && { writeDiagnostics: keepChangedRows(job.writeDiagnostics) }),
+      },
+    });
+    if (!recorded) return;
     const logEntry = { syncRunId: syncRun.id, providerId: syncRun.providerId, sport: syncRun.sport, kind: syncRun.kind, job: toSerializableJob(job) };
     if (job.status === IngestionJobStatus.FAILED) {
       this.logger?.error(logEntry, 'Provider sync feed run failed.');
@@ -318,7 +331,14 @@ export class ProviderSyncRunLedger {
       await this.findings?.checkRunOutcome(syncRun, ProviderSyncRunStatus.COMPLETED);
       await this.checkEvent(syncRun, job);
     }
-    return job;
+  }
+
+  /**
+   * A started feed run whose feed threw. A failed execution has no trustworthy completed write
+   * set: `writeDiagnostics` is kept for rows a completed persistence step compared and returned.
+   */
+  async failFeedRun(syncRun: ProviderSyncRun, startedAt: Date, error: unknown): Promise<void> {
+    await this.failRun(syncRun, startedAt, error, { details: { providerPayload: uncapturedProviderPayload(syncRun.kind) } });
   }
 
   /**
@@ -479,7 +499,7 @@ const EVENT_CHECK_OF_SYNC_KIND: Readonly<Partial<Record<ProviderSyncKind, { kind
   [ProviderSyncKind.SCORES]: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, raisedByRun: false },
 };
 
-interface SubmissionInput {
+export interface SubmissionInput {
   normalizedRequest: NormalizedSyncRequest;
   providerCode: ProviderCode;
   submittedAt: Date;
@@ -526,6 +546,14 @@ export interface MarkedRun extends StartedRun {
   fail(error: unknown, failure?: RunFailure): Promise<void>;
 }
 
+/** A feed run a fetching job started: the one way to fail it, and to record a read the provider failed. */
+export interface MarkedFeedRun extends StartedRun {
+  /** As `MarkedRun.fail`: for a feed that threw (the provider turned it away for now, or its write failed). */
+  fail(error: unknown): Promise<void>;
+  /** Records, at once, the FAILED record of a read the provider failed: nothing was written for it. */
+  failedReading(job: IngestionJobRecord): Promise<void>;
+}
+
 /**
  * The marks of a run whose job fetches, then writes (#3005): its start, and its failure. They are
  * the only writes such a job makes outside its one unit of work, each committed at once in a unit
@@ -534,14 +562,47 @@ export interface MarkedRun extends StartedRun {
  */
 export class FetchingJobRunMarks {
   constructor(
-    private readonly ledger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'failRun'>,
+    private readonly ledger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'failInterruptedRuns' | 'startRunOfJob' | 'failRun' | 'submittedRunOfJob' | 'createSubmissions' | 'startFeedRun' | 'recordFeedRun' | 'failFeedRun'>,
     private readonly unitOfWork: Pick<UnitOfWork, 'run'>,
   ) {}
 
-  /** Starts the job's run, first failing the run an earlier try left IN_PROGRESS (#1828). */
-  async start(start: JobRunStart, job: { jobId: string; attempt: number }): Promise<MarkedRun> {
+  /**
+   * Starts the feed run of a job that records its own (the schedule's or a webhook's): the run a
+   * try the provider turned away left SUBMITTED for this one (#2617), or a new one from
+   * `submission`, first failing the run an earlier try left IN_PROGRESS (#1828).
+   */
+  async startFeedOfJob(kind: ProviderSyncKind, submission: () => SubmissionInput, job: { jobId: string; attempt: number }): Promise<MarkedFeedRun> {
     if (job.attempt > 1) await this.unitOfWork.run(() => this.ledger.failInterruptedRunsOfJob(job.jobId));
-    const { run, startedAt } = await this.unitOfWork.run(() => this.ledger.startRunOfJob(start, job));
+    const syncRun = await this.unitOfWork.run(async () => (
+      await this.ledger.submittedRunOfJob(job.jobId, kind) ?? (await this.ledger.createSubmissions(submission())).at(0)
+    ));
+    if (syncRun === undefined) throw new Error('The sync-run ledger created no run for an event sync');
+    return this.startFeed(syncRun, job);
+  }
+
+  /** Starts a run already SUBMITTED (a root admin's Sync now, #1441), naming the job that picked it up. */
+  async startFeed(syncRun: ProviderSyncRun, job: { jobId: string }): Promise<MarkedFeedRun> {
+    const startedAt = await this.unitOfWork.run(() => this.ledger.startFeedRun(syncRun, { backgroundJobId: job.jobId }));
+    return {
+      run: syncRun,
+      startedAt,
+      fail: (error) => keepWhateverTheOutcome(() => this.unitOfWork.run(() => this.ledger.failFeedRun(syncRun, startedAt, error))),
+      failedReading: (job) => this.unitOfWork.run(() => this.ledger.recordFeedRun(syncRun, startedAt, job)),
+    };
+  }
+
+  /** Fails a run an earlier try of its job left IN_PROGRESS: its job stopped before the run finished. */
+  async failInterrupted(syncRun: ProviderSyncRun): Promise<void> {
+    await this.unitOfWork.run(() => this.ledger.failInterruptedRuns([syncRun]));
+  }
+
+  /**
+   * Starts the job's run, first failing the run an earlier try left IN_PROGRESS (#1828). A job on
+   * its own clock names when its run started; otherwise the ledger's clock does.
+   */
+  async start(start: JobRunStart, job: { jobId: string; attempt: number; startedAt?: Date }, progress?: ProviderSyncRunOutcome): Promise<MarkedRun> {
+    if (job.attempt > 1) await this.unitOfWork.run(() => this.ledger.failInterruptedRunsOfJob(job.jobId));
+    const { run, startedAt } = await this.unitOfWork.run(() => this.ledger.startRunOfJob(start, job, progress));
     return {
       run,
       startedAt,

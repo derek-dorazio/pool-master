@@ -9,6 +9,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
+import { resultsVersionsSince } from '../results-version';
 
 // A root admin's bracket load (#3376, epic #3111) against real Postgres, through the route. Each new
 // Game is written with its lock in its own insert, by the one lock rule, so the load costs the same
@@ -126,6 +127,15 @@ describe('PUT /api/v1/events/{eventId}/bracket', () => {
       counts.push(statementCounts(statements));
     }
     expect(counts.slice(1)).toEqual([counts[0], counts[0]]);
+  });
+
+  it('moves the event\'s results version once with a bracket load (#3113)', async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 6, rounds: 1 });
+    const moved = await resultsVersionsSince([event.id]);
+
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, startsAt));
+
+    await expect(moved()).resolves.toEqual([1]);
   });
 
   it("writes every new Game's lock with the load itself, before any job runs: the league's lead before its kickoff", async () => {

@@ -13,8 +13,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../core/clock';
-import { MatchStatus, StartPrecision, type HandFactSource } from '@poolmaster/shared/domain';
-import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope, MatchStatus, StartPrecision, type HandFactSource } from '@poolmaster/shared/domain';
+import type { ScopeLocks, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -25,6 +25,8 @@ interface TestSeriesGameServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The event's lock, taken before the Game's write (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** Writes the event's derived facts (slot dates, statuses) in the same unit of work as the Game (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite'>;
   now: Clock;
@@ -42,6 +44,9 @@ export class TestSeriesGameService {
    */
   async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: HandFactSource): Promise<TestSeriesGameResponse> {
     const { sportEventId, roundNumber, matchNumber, gameNumber, body } = input;
+    // The event's lock before the match the write is decided on is read (#3113): two writers of
+    // one event's results come one after the other, each with its own results version.
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
     if (match === undefined) throw new SportEventError(`Event ${sportEventId} has no match ${String(matchNumber)} in round ${String(roundNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     const refuse = (why: string) => new SportEventError(`Game ${String(gameNumber)} of round ${String(roundNumber)} match ${String(matchNumber)}: ${why}`, 'TEST_SERIES_GAME_INVALID', 422);
@@ -69,15 +74,12 @@ export class TestSeriesGameService {
     // fed one is: sending the same final again (a loader re-run) settles nothing twice.
     const storedScore = (sideNumber: number) => stored?.sideResults.find((side) => side.sideNumber === sideNumber)?.score ?? null;
     const decides = completed && (stored?.status !== MatchStatus.COMPLETED || body.sides.some((side) => side.score !== storedScore(side.sideNumber)));
+    // A score or status the write moves on a Game not decided by it is still a result a board reads.
+    const moves = stored === undefined || stored.status !== body.status || body.sides.some((side) => side.score !== storedScore(side.sideNumber));
     const decidedAt = this.deps.now();
     const followUps = combineJobsForWrite(...await Promise.all([
       ...(created.length > 0 ? [this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId })] : []),
-      ...(decides
-        ? [
-          this.deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
-          this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
-        ]
-        : []),
+      ...(decides ? [this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt })] : []),
     ]));
     await this.deps.games.applySync({
       sportEventId,
@@ -103,7 +105,9 @@ export class TestSeriesGameService {
       ...(decides ? [EventWrite.GAME_DECIDED] : []),
       // A Game set to CANCELLED, or out of it, moves what its slot's lock reads.
       ...((stored?.status === MatchStatus.CANCELLED) !== (body.status === MatchStatus.CANCELLED) ? [EventWrite.GAMES_CANCELLED] : []),
-    ]);
+    ], [], decides
+      ? [{ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }]
+      : moves ? [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }] : []);
     return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
   }
 }

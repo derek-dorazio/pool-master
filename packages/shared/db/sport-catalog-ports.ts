@@ -8,6 +8,7 @@ import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   ClutchCardLeague,
+  PlayedSessions,
   SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
@@ -37,6 +38,7 @@ import type {
   SportEventParticipantStatus,
   EnterableFactsWrite,
   EventNameShape,
+  HandEntryState,
   FedFactsWrite,
   CalculatedFactsWrite,
   Participant,
@@ -364,6 +366,9 @@ export interface FieldSyncTarget {
  * its status and end, its league's sync providers and correction window (none for a test event or
  * an unsynced league), and the provider ids it has.
  */
+/** `SportEventRepository.findHandEntryState`'s answer: whether the event is a test event, and the kinds a provider feeds it by. */
+export type SportEventHandEntryState = HandEntryState;
+
 export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
@@ -578,16 +583,18 @@ export interface SportEventRepository {
    */
   findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null>;
   /**
-   * Whether the event is a test event, one covering a test slot (#2074): null when there is no such
-   * event. One read, for the admin result writes' guard.
+   * What a root admin's hand entry on the event writes through (#2074, #3290): whether it is a test
+   * event, one covering a test slot, and the sync kinds a provider feeds it by (its
+   * `kindSyncProviders`: a test event only those loaded as documents). Null when there is no such
+   * event. One read, for the hand entries' and the admin result writes' guards.
    */
-  isTestEvent(sportEventId: string): Promise<boolean | null>;
+  findHandEntryState(sportEventId: string): Promise<SportEventHandEntryState | null>;
   /**
-   * Whether the event covers a test slot (#3510), the database form of `isTestEvent`, without
-   * reading the event: false for an unknown event, so only a caller that has found the event (by
-   * a row on it) asks this. One read, for a route that only says whether an entry needs a note.
+   * A new version of each event's results (#3113, `SportEvent.resultsVersion`, one more each), with
+   * the jobs that follow the result changes, in one unit of work: written only by the event
+   * derivations' results step. An id with no event moves nothing.
    */
-  coversTestSlot(sportEventId: string): Promise<boolean>;
+  markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
    * event, and its first Season slot's definition and competition. Null for an unknown event, or one
@@ -1581,26 +1588,34 @@ export interface SportLeagueSeasonRepository {
    */
   findSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
   /**
+   * The Season's test slots as its events sync reads them (#3290), only where the provider mapping's
+   * provider names our own keys (`Provider.namesOurKeys`): each is placed by its own id, which the
+   * provider's document names it by, and by nothing else, as an event of its own. Empty for any
+   * other provider, whose feed never reaches a test slot. One read.
+   */
+  findTestSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]>;
+  /**
    * The NAME_PATTERN mappings of a league's provider mapping (#2011): each normalized tournament
    * name and the slot definition it places a tournament on. Empty for a league that matches no
    * tournament by name. One read.
    */
   findSlotNamePatterns(sportLeagueProviderMappingId: string): Promise<SlotNamePattern[]>;
   /**
-   * The session types a league's provider mapping plays as Rounds (#2045): F1's `Race`. Empty for a
-   * league whose feed lists no sessions. One read.
+   * Which sessions a league's provider mapping plays as Rounds (`playedSessionsOf`, #2045, #3290):
+   * every session for a provider that names our own keys, otherwise the session types its mapping
+   * rows name (BALLDONTLIE F1's `Race`). One read.
    */
-  findSessionTypes(sportLeagueProviderMappingId: string): Promise<string[]>;
+  findPlayedSessions(sportLeagueProviderMappingId: string): Promise<PlayedSessions>;
   /**
    * The competition formats a league's provider mapping scores (#2430): PGA TOUR's BALLDONTLIE
    * mapping's individual stroke play. Empty for a mapping that states none. One read.
    */
   findScoredFormats(sportLeagueProviderMappingId: string): Promise<CompetitionFormat[]>;
   /**
-   * The session types the event's league plays as Rounds, by its selected provider mapping
-   * (#2045); empty when the league has no selected mapping or plays no sessions. One read.
+   * Which sessions the event's league plays as Rounds, by the provider mapping its scores sync reads
+   * (`playedSessionsOf`, #2045, #3290); none when its scores sync reads no provider. One read.
    */
-  findEventSessionTypes(sportEventId: string): Promise<string[]>;
+  findEventPlayedSessions(sportEventId: string): Promise<PlayedSessions>;
   /**
    * The tournaments the events sync placed by name (#2011), in one transaction: an existing Season
    * slot linked to its tournament's code, or a new Season slot of the definition, in the Season's

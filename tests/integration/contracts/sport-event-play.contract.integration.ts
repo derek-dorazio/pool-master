@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import {
+  EventGrouping,
   GameSideStatus,
   HomeAway,
   MatchEnding,
@@ -20,6 +21,7 @@ import {
   Sport,
   scoresDueSince,
   StartPrecision,
+  vendorPlace,
   type EnterableFactsWrite,
 } from '@poolmaster/shared/domain';
 import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
@@ -362,13 +364,13 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob']);
-        await w.fieldGames.applyResults(event, {
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event),
           writtenAt: new Date(),
           games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 68, 1), fieldSide(rowOf('Bob'), 71, 2)] }],
           standings: [standing(rowOf('Amy'), 1), standing(rowOf('Bob'), 2)],
         });
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Bob'), 69, 1)] }], standings: [standing(rowOf('Bob'), 1)] });
-        await expect(w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 9, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [] }], standings: [] })).rejects.toThrow();
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Bob'), 69, 1)] }], standings: [standing(rowOf('Bob'), 1)] });
+        await expect(w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 9, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [] }], standings: [] })).rejects.toThrow();
         const results = await w.fieldGames.findResults(event);
         expect(results.map((row) => [row.sportEventParticipantId, row.score, row.gameStatus]).sort((left, right) => byText(String(left[0]), String(right[0]))))
           .toEqual([[rowOf('Amy'), 68, MatchStatus.COMPLETED], [rowOf('Bob'), 69, MatchStatus.COMPLETED]].sort((left, right) => byText(String(left[0]), String(right[0]))));
@@ -379,8 +381,8 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
         expect((await w.fieldGames.findResults(event)).map((row) => [row.roundNumber, row.gameStatus])).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED]]);
         expect(await w.fieldGames.hasUndecidedRounds(event)).toBe(false);
       });
@@ -392,7 +394,7 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob']);
         const other = await fieldEvent(w, league, ['Cat']);
-        await w.fieldGames.applyResults(event, {
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event),
           writtenAt: new Date(),
           games: [
             { roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Bob'), 36, 1), fieldSide(rowOf('Amy'), 37, 2)] },
@@ -400,7 +402,7 @@ describeRepositoryContract<SportEventsWorld>(
           ],
           standings: [],
         });
-        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }], standings: [] });
         const [first, second] = [rowOf('Amy'), rowOf('Bob')].sort(byText);
         expect((await w.fieldGames.findResults(event)).map((row) => [row.roundNumber, row.sportEventParticipantId])).toEqual([[1, first], [1, second], [2, first], [2, second]]);
       });
@@ -412,7 +414,7 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob'], 2);
         const other = await fieldEvent(w, league, ['Cat']);
-        await w.fieldGames.applyResults(event, {
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event),
           writtenAt: new Date(),
           games: [
             { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1), fieldSide(rowOf('Bob'), 72, 2)] },
@@ -420,7 +422,7 @@ describeRepositoryContract<SportEventsWorld>(
           ],
           standings: [],
         });
-        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(other.rowOf('Cat'), 70, 1)] }], standings: [] });
         const roundOne = (await w.fieldGames.findResults(event)).find((row) => row.roundNumber === 1);
         if (!roundOne) throw new Error('round 1 was not written');
         const asked = (await w.fieldGames.findResultsOfGames([roundOne.gameId])).map((row) => [row.roundNumber, row.sportEventParticipantId, row.score]);
@@ -435,8 +437,8 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob', 'Cat']);
         const other = await fieldEvent(w, league, ['Dan']);
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
-        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [], standings: [standing(other.rowOf('Dan'), 1)] });
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [], standings: [standing(rowOf('Cat'), 1), standing(rowOf('Amy'), 2), standing(rowOf('Bob'), 3)] });
+        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [], standings: [standing(other.rowOf('Dan'), 1)] });
         expect((await w.fieldGames.findStandings(event)).map((row) => row.sportEventParticipantId)).toEqual([rowOf('Amy'), rowOf('Bob'), rowOf('Cat')].sort(byText));
       });
     });
@@ -451,10 +453,10 @@ describeRepositoryContract<SportEventsWorld>(
         const shown = async (sportEventIds: string[]) => (await w.fieldGames.findFieldRounds(sportEventIds))
           .map((round) => `${round.sportEventId}:${String(round.roundNumber)}:${round.calledOff ? 'off' : 'on'}`);
         expect(await shown([event])).toEqual([`${event}:1:on`, `${event}:2:on`, `${event}:3:on`]);
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
-        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
-        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }], standings: [], cancelUnfinished: true });
-        await w.fieldGames.applyResults(third.event, { writtenAt: new Date(), games: [], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(other.event, { standingsBefore: await w.fieldGames.findStandings(other.event), writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(third.event, { standingsBefore: await w.fieldGames.findStandings(third.event), writtenAt: new Date(), games: [], standings: [], cancelUnfinished: true });
         // The round played stands; the one in play when the feed called it off, and the one not yet started, are called off.
         expect(await shown([event])).toEqual([`${event}:1:on`, `${event}:2:off`, `${event}:3:off`]);
         // Two events at once, each event's rounds together and in round order; the third, not asked for, left out.
@@ -467,7 +469,7 @@ describeRepositoryContract<SportEventsWorld>(
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 2);
-        const done = (roundNumber: number, status: MatchStatus) => w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? at(7.5) : null, sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        const done = async (roundNumber: number, status: MatchStatus) => w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), games: [{ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? at(7.5) : null, sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
         expect(await w.fieldGames.hasUndecidedRounds(event)).toBe(true);
         await done(1, MatchStatus.COMPLETED);
         await done(2, MatchStatus.IN_PROGRESS);
@@ -492,6 +494,25 @@ describeRepositoryContract<SportEventsWorld>(
           { id: eventSlot.id, event, startsAt: at(7), status: SeasonSlotStatus.IN_PROGRESS },
           { id: free, event: null, startsAt: at(14), status: SeasonSlotStatus.SCHEDULED },
         ].sort((left, right) => byText(left.id, right.id)));
+      });
+    });
+
+    describe('SportLeagueSeasonRepository.findTestSyncSlots', () => {
+      it('answers the Season\'s test slots by id, each placed by its own id alone and an event of its own, for a provider naming our keys, and none for a provider naming its own (#3290)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        await w.slot(league, at(14));
+        const first = await w.slot(league, at(21), { testSlot: true });
+        const second = await w.slot(league, at(28), { testSlot: true });
+        const ours = await w.providerMapping(league, { namesOurKeys: true });
+        const theirs = await w.providerMapping(league, { namesOurKeys: false });
+
+        const slots = await w.seasonSlots.findTestSyncSlots(league.seasonId, ours);
+
+        expect(slots.map((slot) => ({ id: slot.seasonSlotId, place: slot.providerPlace, grouping: slot.eventGrouping, window: slot.window, week: slot.calendarWeek, linked: slot.linkedCode, event: slot.sportEventId }))).toEqual([first, second].sort((left, right) => byText(left, right)).map((id) => (
+          { id, place: vendorPlace(id), grouping: EventGrouping.EVENT_PER_SLOT, window: null, week: null, linked: null, event: null }
+        )));
+        expect(await w.seasonSlots.findTestSyncSlots(league.seasonId, theirs)).toEqual([]);
       });
     });
 

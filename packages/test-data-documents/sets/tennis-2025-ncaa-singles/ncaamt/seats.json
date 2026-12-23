@@ -1,0 +1,457 @@
+[
+  {
+    "eventExternalId": "ncaam-tennis-singles-2025",
+    "seats": [
+      {
+        "teamExternalId": "ncaam-tennis-jay-friend",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-duncan-chan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-aidan-kim",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-matthew-forbes",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-devin-badenhorst",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-kenta-miyoshi",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-dylan-dietrich",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-ozan-baris",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-jack-anthrop",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-paul-inchauspe",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-jeremy-jin",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-petar-jovanovic",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-jack-loutit",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-connor-henry-van-schalkwyk",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-eli-stephenson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-jakub-vrba",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-joaquin-guilleme",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-oscar-lacides",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-keegan-rice",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-preston-stearns",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-ian-mayew",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-sebastian-gorzny",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-dominique-rolland",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-edward-winter",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-melchior-delloye",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-trevor-svajda",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-vignesh-gogineni",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-amirkhamza-nasridinov",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-pablo-martinez-gomez",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-cosme-rolland-de-ravel",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-alexander-frusina",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-illia-maksymchuk",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-sebastian-dominko",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-max-dahlin",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-tiago-silva",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-matic-kriznik",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-dk-suresh",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-filip-gustafsson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-spencer-johnson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-martin-borisiouk",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-luca-pow",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-sam-landau",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-peter-benjamin-privara",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-soham-purohit",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-bryan-hernandez-cortes",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-luis-carlos-alvarez-valdes",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-lucca-liu",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-niels-ratiu",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-sasha-rozin",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-rudy-quan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-william-jansen",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-antonio-prat",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-ilia-snitari",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-shu-matsuoka",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-luis-felipe-miguel",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-roan-jones",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-paul-barbier-gazeu",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-jangjun-kim",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-hugo-car",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-michael-zheng",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-sebastian-eriksson",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-fryderyk-lechno-wasiutynski",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-benito-sanchez-martinez",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ncaam-tennis-romain-gales",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": null,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

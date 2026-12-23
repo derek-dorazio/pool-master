@@ -10,9 +10,9 @@ import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, Sport, SportStat, SeasonSlotStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ScoringDefinition, Sport, SportStat, SeasonSlotStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
@@ -29,10 +29,12 @@ import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { asJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring } from '../helpers';
+import { asJobUnit, viaJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring, integrationEventResults } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
+import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
+import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -51,6 +53,7 @@ const EVENT_READ_ID = '2026';
 
 /** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
 let providerHadPlayerStats = false;
+import { resultsVersionsSince } from '../results-version';
 beforeAll(async () => {
   await setupIntegrationTests();
   const prisma = getPrisma();
@@ -521,6 +524,57 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     await expect(asJobUnit(() => settlement().settleContest(contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: true, waiting: null });
   });
 
+  it('on a test slot of a league whose box scores come from a provider naming our keys, gives a hand-made event\'s Games no id there by the identity action, so its Clutch Card settles at once with plain hand entries, and has a loaded one, whose Games hold the ids its load wrote, wait for its box scores with hand entries as overrides (#3290)', async () => {
+    const prisma = getPrisma();
+    const stats = new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const events = new PrismaSportEventRepository(getAppPrisma());
+    // The PoolMaster provider names our keys, as the test data provider does; it is always seeded.
+    const testData = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+    const code = `td-${randomUUID().slice(0, 12)}`;
+    const providerLeague = await prisma.providerLeague.create({
+      data: {
+        provider: { connect: { id: testData.id } }, code, name: `Test data ${code}`, sport: { connect: { sport: Sport.FOOTBALL } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 200, statCorrectionHours: 120,
+      },
+      select: { id: true },
+    });
+    /** A played week on a test slot of its league, every sync of which reads that provider, as the loader leaves a league with no feed at the test data provider. */
+    const testWeek = async () => {
+      const week = await weekPlayed();
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: week.seasonSlotId }, data: { isTestData: true, label: `Test ${randomUUID().slice(0, 8)}` } });
+      const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: week.league.id, providerLeagueId: providerLeague.id }, select: { id: true } });
+      await selectSyncProvider(prisma, week.league.id, mapping.id);
+      return { ...week, mappingId: mapping.id };
+    };
+    try {
+      // Made by hand: the identity action gives neither it nor its Games an id there, so nothing can send its box scores.
+      const handMade = await testWeek();
+      await new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(prisma), findings: integrationSyncFindings(prisma) })
+        .applyAt(handMade.league.id, { sportLeagueProviderMappingId: handMade.mappingId, providerRowId: testData.id, providerCode: ProviderCode.POOLMASTER });
+      expect(await prisma.sportEventRoundMatchGameProviderMapping.count({ where: { sportEventRoundMatchGameId: { in: handMade.gameIds }, sportLeagueProviderMappingId: handMade.mappingId } })).toBe(0);
+      expect(await stats.findFinalBoxScoreAwaitedGames([handMade.seasonSlotId])).toEqual([]);
+      expect(await events.findHandEntryState(handMade.sportEventId)).toEqual({ testEvent: true, fedKinds: [] });
+      await expect(asJobUnit(() => settlement().settleContest(handMade.contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: true });
+
+      // Its Games holding our own ids there, as the load of the document that made it writes: every kind feeds it.
+      const loaded = await testWeek();
+      await prisma.sportEventRoundMatchGameProviderMapping.createMany({ data: loaded.gameIds.map((gameId) => ({ sportEventRoundMatchGameId: gameId, sportLeagueId: loaded.league.id, sportLeagueProviderMappingId: loaded.mappingId, externalId: gameId })) });
+      expect(new Set((await stats.findFinalBoxScoreAwaitedGames([loaded.seasonSlotId])).map((game) => game.sportEventRoundMatchGameId))).toEqual(new Set(loaded.gameIds));
+      expect(new Set((await events.findHandEntryState(loaded.sportEventId))?.fedKinds)).toEqual(new Set(Object.values(ProviderSyncKind)));
+      await expect(asJobUnit(() => settlement().settleContest(loaded.contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: false });
+
+      // Its box scores read after the final (what a BOX_SCORES document's sync stamps), it settles.
+      await prisma.sportEventRoundMatchGame.updateMany({ where: { id: { in: loaded.gameIds } }, data: { finalBoxScoreAt: new Date(FINAL_AT.getTime() + 60 * 1000) } });
+      await expect(asJobUnit(() => settlement().settleContest(loaded.contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: true });
+    } finally {
+      await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+      await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+      await prisma.sportEventProviderMapping.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+      await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: providerLeague.id } });
+      await prisma.providerLeague.delete({ where: { id: providerLeague.id } });
+    }
+  });
+
   it('keeps a Game\'s first final read\'s time when it is read again, and never marks a Game read before its final', async () => {
     const { league, gameIds } = await weekPlayed();
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameIds[1] }, data: { completedAt: new Date(Date.now() + 60 * 60 * 1000) } });
@@ -618,7 +672,7 @@ async function contestOnWeek(sportEventIds: readonly string[], status: ContestSt
 }
 
 describe('a Game\'s player scores', () => {
-  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() }), viaJobHandler);
+  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
 
   it('has a changed Game\'s player points written once its box score write commits, and queues no scoring job for them (#3118)', async () => {
     const { league, games } = await footballWeek(1);
@@ -669,7 +723,7 @@ describe('a Game\'s player scores', () => {
   });
 
   describe('SCORE_GAME_PLAYERS job', () => {
-    it('[run-twice] a second scoring of the same Games writes no score row, marks no Game final again and queues nothing more', async () => {
+    it('[run-twice] a scoring of a Game moves its event\'s results version once, and a second scoring of the same Games writes no score row, marks no Game final again, queues nothing more and moves no version', async () => {
       const { league, games } = await footballWeek(1);
       await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
       const { sync } = boxScoreSync(() => [
@@ -679,14 +733,21 @@ describe('a Game\'s player scores', () => {
       const scoring = calledVia(new GamePlayerScoreService({ now: () => new Date(),
         scores: new PrismaGamePlayerScoreRepository(getAppPrisma()),
         stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-        domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
-      }), viaJobHandler);
+        scopeLocks: integrationAdapters().scopeLocks,
+        eventResults: integrationEventResults(),
+      }), viaJobUnit);
       const payload = { sportLeagueId: league.id, sportEventRoundMatchGameIds: [games[0].id], finalBoxScoreGameIds: [games[0].id] };
+
+      const { sportEventId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { sportEventId: true } });
+      const moved = await resultsVersionsSince([sportEventId]);
 
       await expect(scoring.scoreGames(payload)).resolves.toEqual({ gamesScored: 1, rowsWritten: 1 });
       expect((await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { finalBoxScoreAt: true } })).finalBoxScoreAt).toEqual(expect.any(Date));
+      // The scores written are a new version of the event's results (#3113); the second run's none.
+      await expect(moved()).resolves.toEqual([1]);
 
       await expect(expectSecondRunWritesNothing(() => scoring.scoreGames(payload))).resolves.toMatchObject({ rowsWritten: 0 });
+      await expect(moved()).resolves.toEqual([1]);
     });
   });
 
@@ -750,7 +811,7 @@ describe('a Game\'s player scores', () => {
 // A Clutch Card ranks each picked player by their stored Game scores summed under its own
 // composite (#2030): one read for the whole field, however many players it names.
 describe('a contest\'s composite totals', () => {
-  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() }), viaJobHandler);
+  const service = () => calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
 
   /** Chief 0 catches 5 passes in Game 7001 and 3 in Game 7003, both Chiefs at the Bills; Chief 1 plays in neither. */
   async function scoredWeek() {

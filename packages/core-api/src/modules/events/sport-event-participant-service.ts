@@ -34,6 +34,7 @@ import type {
   SportEventSlotParticipantValuationRepository,
   SportEventRepository,
   SportEventSlotTierRepository,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
@@ -55,10 +56,11 @@ import {
   TierSetKind,
   onlyOne,
   unheldFactsWriteOf,
+  AdminOverrideLockScope,
   type HandFactSource,
 } from '@poolmaster/shared/domain';
-import type { JobsForWrite } from '../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvents } from '../domain-events';
+import type { EventDerivations } from './event-derivations';
+import { DomainEventType } from '../domain-events';
 import { SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
@@ -153,8 +155,10 @@ export interface SportEventParticipantServiceDeps {
   fieldCache: EventFieldCache;
   /** The contests on an event whose boards a field row's status move rebuilds, for its consequence (#3300). */
   boards: Pick<ContestLeaderboardSnapshotRepository<unknown>, 'countContestsWithBoardsOnEvent'>;
-  /** What follows each results, field or game change it writes (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The new results version of an event a field write changes, with what follows it (#3113). */
+  derivations: Pick<EventDerivations, 'afterResults'>;
+  /** The event's row, taken before a field write's first write (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   /**
    * A draft's player rows from its Season's roster (#2025): the field sync's one writer, which a
    * root admin's field write runs too (#2031), so a test event's pick list is built as a synced
@@ -233,11 +237,11 @@ export class SportEventParticipantService implements EventFieldReads {
   async listFieldCandidates(sportEventId: string): Promise<Participant[]> {
     const event = await this.requireEvent(sportEventId);
     const [testEvent, field] = await Promise.all([
-      this.deps.sportEvents.isTestEvent(sportEventId),
+      this.deps.sportEvents.findHandEntryState(sportEventId),
       this.deps.field.findBySportEvent(sportEventId),
     ]);
     const onField = new Set(field.map((entry) => entry.participantId));
-    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent === true);
+    const league = await this.deps.participants.findBySportLeague(event.sportLeagueId, testEvent?.testEvent === true);
     return league.filter((participant) => participant.status === ParticipantStatus.ACTIVE && !onField.has(participant.id));
   }
 
@@ -246,14 +250,15 @@ export class SportEventParticipantService implements EventFieldReads {
    * joins only a test slot's event (#2096): 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT otherwise.
    */
   async addParticipants(sportEventId: string, participantIds: readonly string[]): Promise<AddFieldResult> {
+    // The event's lock before the field the adds are decided on is read (#3113).
+    await this.lockEvent(sportEventId);
     const event = await this.requireEvent(sportEventId);
     const onField = new Set((await this.deps.field.findBySportEvent(sportEventId)).map((entry) => entry.participantId));
     const toAdd = [...new Set(participantIds)].filter((participantId) => !onField.has(participantId));
     if (toAdd.length > 0) await this.assertTestParticipantsFit(sportEventId, toAdd);
     if (toAdd.length > 0) {
-      const rebuild = await this.rebuild(sportEventId);
-      await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), rebuild.jobs);
-      rebuild.queued();
+      await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), []);
+      await this.resultsChanged(sportEventId);
       await this.followRoster(event);
     }
     this.deps.logger?.info(
@@ -328,25 +333,26 @@ export class SportEventParticipantService implements EventFieldReads {
     const changed = [...changedOf.values()].flat();
     // Every value is checked before anything is written: the save stands or falls whole.
     const valuationChanges = valued === null ? [] : await this.valuationChanges(valued, updates);
-    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
+    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, [...changed.map((entry) => FIELD_ROW_NUMBER_FACTS[entry.column]), ...valuationChanges.map((change) => change.fact)], admin);
     const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
     const enteredValuations = source?.kind === 'ADMIN' ? await this.decideValuationEntries(valuationChanges) : [];
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
-    const rebuild = await this.rebuild(sportEventId);
+    await this.lockEvent(sportEventId);
     const at = this.deps.now();
     const valuationOf = (sportEventParticipantId: string, price: number | null | undefined) => {
       const tier = tierMoves.get(sportEventParticipantId);
       return valued !== null && (price !== undefined || tier !== undefined) ? { valuation: { slot: valued, price, tier } } : {};
     };
     if (source === null) {
-      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, rebuild.jobs);
+      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, []);
     } else {
       await this.deps.field.updateMany({
         enterableFacts: unheldFactsWriteOf(source, at),
         entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId, price) })),
-      }, rebuild.jobs);
+      }, []);
     }
-    rebuild.queued();
+    // A save that changes no value and writes no price or tier changes no board (#3113).
+    if (changed.length > 0 || valued !== null) await this.resultsChanged(sportEventId);
     if (source?.kind === 'ADMIN') {
       for (const { entry, decision } of entered) await this.deps.entries.record(lock, { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
       if (valued !== null && enteredValuations.length > 0) {
@@ -363,8 +369,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * Who writes a hand edit of the event's field: a test event's own write, or on an event a feed
    * syncs the root admin with their note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one).
    */
-  private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<HandSource> {
-    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value entered on a synced event needs a note saying why.');
+  private async handSourceOf(sportEventId: string, facts: readonly AdminOverrideFact[], admin: FieldRowAdmin): Promise<HandSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, facts, admin, 'A field value entered on a synced event needs a note saying why.');
   }
 
   /**
@@ -444,7 +450,7 @@ export class SportEventParticipantService implements EventFieldReads {
   async statusMoves(sportEventId: string, sportEventParticipantId: string): Promise<{ noteRequired: boolean; moves: FieldRowStatusConsequence[] }> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     // Whether the move must say why is the rule `setStatus` refuses by (#3510), answered so the confirm never works it out.
-    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId);
+    const noteRequired = await handEntryNeedsNote(this.deps.sportEvents, sportEventId, [AdminOverrideFact.FIELD_ROW_STATUS]);
     return { noteRequired, moves: await this.consequencesOf(sportEventId, SPORT_EVENT_PARTICIPANT_STATUS_MOVES[row.status]) };
   }
 
@@ -463,7 +469,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
-    const source = await this.handSourceOf(sportEventId, admin);
+    const source = await this.handSourceOf(sportEventId, [AdminOverrideFact.FIELD_ROW_STATUS], admin);
     const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
     const decision = source.kind === 'ADMIN' ? decideAdminEntry(STATUS, await this.deps.overrides.standingOverride(subject), row.status, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS) : null;
     if (decision !== null && decision.refused !== null) {
@@ -489,9 +495,9 @@ export class SportEventParticipantService implements EventFieldReads {
    * write a status with (#3286).
    */
   async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: FactSource, at: Date): Promise<void> {
-    const rebuild = await this.rebuild(event.id);
-    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, rebuild.jobs);
-    rebuild.queued();
+    await this.lockEvent(event.id);
+    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, []);
+    await this.resultsChanged(event.id);
     await this.followRoster(event);
   }
 
@@ -501,9 +507,9 @@ export class SportEventParticipantService implements EventFieldReads {
    * seed or odds with (#3286; a removed fill clears its value). The override is the caller's.
    */
   async writeNumberValue(sportEventId: string, rowId: string, column: FieldRowNumberColumn, value: number | null, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
-    const rebuild = await this.rebuild(sportEventId);
-    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, rebuild.jobs);
-    rebuild.queued();
+    await this.lockEvent(sportEventId);
+    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, []);
+    await this.resultsChanged(sportEventId);
   }
 
   /**
@@ -592,6 +598,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * and while a bracket match names it (#698).
    */
   async removeParticipant(sportEventId: string, sportEventParticipantId: string): Promise<void> {
+    // The event's lock before the row, its picks and the bracket the removal is decided on are read (#3113).
+    await this.lockEvent(sportEventId);
     const entry = await this.deps.field.findById(sportEventParticipantId);
     if (!entry || entry.sportEventId !== sportEventId) {
       throw new SportEventError(
@@ -618,12 +626,10 @@ export class SportEventParticipantService implements EventFieldReads {
         409,
       );
     }
-    const rebuild = await this.rebuild(sportEventId);
-    await this.deps.field.delete(sportEventParticipantId, rebuild.jobs);
-    rebuild.queued();
+    await this.deps.field.delete(sportEventParticipantId, []);
+    await this.resultsChanged(sportEventId);
   }
 
-  /** The job rebuilding the event's boards, written with a field write that may change them (#1466, #1946). */
   /**
    * Keeps a draft's field to its seated teams (#2182, 10h.2d), for an event whose competition takes
    * its field from seats: each seated team not on the field is added, and a row whose team no seat
@@ -657,10 +663,10 @@ export class SportEventParticipantService implements EventFieldReads {
     let event: SportEvent | null = null;
     const eventOf = async (): Promise<SportEvent> => (event ??= await this.requireEvent(sportEventId));
     if (toAdd.length > 0 || toRemove.length > 0) {
-      const rebuild = await this.rebuild(sportEventId);
-      if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), toRemove.length > 0 ? [] : rebuild.jobs);
-      if (toRemove.length > 0) await this.deps.field.deleteMany(toRemove.map((entry) => entry.id), rebuild.jobs);
-      rebuild.queued();
+      await this.lockEvent(sportEventId);
+      if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), []);
+      if (toRemove.length > 0) await this.deps.field.deleteMany(toRemove.map((entry) => entry.id), []);
+      await this.resultsChanged(sportEventId);
       await this.followRoster(await eventOf());
     }
     if (byOverrides.overrides.length > 0) {
@@ -689,14 +695,23 @@ export class SportEventParticipantService implements EventFieldReads {
     await this.deps.playerFieldRows({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId });
   }
 
-  private rebuild(sportEventId: string): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
+  /**
+   * The event's row, before a field write's first write (#3113): the write ends by moving the
+   * event's results version, and the event sits above its field rows in the lock order.
+   */
+  private async lockEvent(sportEventId: string): Promise<void> {
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+  }
+
+  /** A field write changed what the event's boards read (#3113): a new results version, with what follows it. */
+  private async resultsChanged(sportEventId: string): Promise<void> {
+    await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
   }
 
   /** A test participant joins only a test slot's event (#2096); the event is read only when one is added. */
   private async assertTestParticipantsFit(sportEventId: string, participantIds: readonly string[]): Promise<void> {
     const testParticipants = (await this.deps.participants.findByIds(participantIds)).filter((participant) => participant.isTestData);
-    if (testParticipants.length === 0 || await this.deps.sportEvents.isTestEvent(sportEventId) === true) return;
+    if (testParticipants.length === 0 || (await this.deps.sportEvents.findHandEntryState(sportEventId))?.testEvent === true) return;
     this.deps.logger?.warn({ sportEventId, testParticipants: testParticipants.length }, 'Refused a test participant on an event the sync keeps');
     throw new SportEventError(
       'A test participant can only join the field of an event on a test slot.',

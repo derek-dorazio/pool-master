@@ -4,7 +4,7 @@
  */
 import { expect } from '@jest/globals';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
-import { compareEventNames, EventGrouping, eventNameOf, eventNameSourceOf, EventNameSetBy, SlotKind } from '@poolmaster/shared/domain';
+import { compareEventNames, EventGrouping, eventNameOf, eventNameSourceOf, EventNameSetBy, ProviderSyncKind, SlotKind, type HandEntryState } from '@poolmaster/shared/domain';
 
 const WEEK_5 = { slotKind: SlotKind.WEEK, weekNumber: 5 };
 
@@ -26,8 +26,11 @@ describe('eventNameOf', () => {
 });
 
 describe('eventNameSourceOf (#3285)', () => {
-  const perSlot = (slotKind: SlotKind, slotName: string | null, isTestData = false) => ({ isTestData, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind, slotName });
-  const oneEvent = (competitionName: string | null, isTestData = false) => ({ isTestData, eventGrouping: EventGrouping.ONE_EVENT, competitionName });
+  const SYNCED = { testEvent: false, fedKinds: [ProviderSyncKind.EVENTS] };
+  const HAND_MADE_TEST = { testEvent: true, fedKinds: [] };
+  const LOADED_TEST = { testEvent: true, fedKinds: [ProviderSyncKind.EVENTS] };
+  const perSlot = (slotKind: SlotKind, slotName: string | null, handEntry: HandEntryState = SYNCED) => ({ handEntry, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind, slotName });
+  const oneEvent = (competitionName: string | null, handEntry: HandEntryState = SYNCED) => ({ handEntry, eventGrouping: EventGrouping.ONE_EVENT, competitionName });
 
   it('answers the feed for a tournament of a competition with no proper name and for a nameless slot that is no week, so only those names are a root admin\'s to correct', () => {
     expect([eventNameSourceOf(oneEvent(null)), eventNameSourceOf(perSlot(SlotKind.FINAL, null))]).toEqual([{ setBy: EventNameSetBy.FEED }, { setBy: EventNameSetBy.FEED }]);
@@ -41,8 +44,12 @@ describe('eventNameSourceOf (#3285)', () => {
     ]);
   });
 
-  it('answers the admin for a test event whatever its competition or slot names, as the root admin who made it names it', () => {
-    expect([eventNameSourceOf(oneEvent('Ryder Cup', true)), eventNameSourceOf(perSlot(SlotKind.WEEK, null, true))]).toEqual([{ setBy: EventNameSetBy.ADMIN }, { setBy: EventNameSetBy.ADMIN }]);
+  it('answers the admin for a test event no provider feeds whatever its competition or slot names, as the root admin who made it names it', () => {
+    expect([eventNameSourceOf(oneEvent('Ryder Cup', HAND_MADE_TEST)), eventNameSourceOf(perSlot(SlotKind.WEEK, null, HAND_MADE_TEST))]).toEqual([{ setBy: EventNameSetBy.ADMIN }, { setBy: EventNameSetBy.ADMIN }]);
+  });
+
+  it('answers a test event loaded as documents as any synced event, so its name is the feed\'s and an edit is an override (#3290)', () => {
+    expect([eventNameSourceOf(oneEvent(null, LOADED_TEST)), eventNameSourceOf(oneEvent('Ryder Cup', LOADED_TEST))]).toEqual([{ setBy: EventNameSetBy.FEED }, { setBy: EventNameSetBy.COMPETITION, name: 'Ryder Cup' }]);
   });
 });
 

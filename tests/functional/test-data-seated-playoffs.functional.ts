@@ -80,7 +80,7 @@ async function seatedPlayoffAndItsSet(seriesGames: number, { seatedTeams = TEAMS
   // Seed n is TEAMS[n - 1]; games start at 19:00 on consecutive days.
   const gameAt = (day: number) => new Date(lastSeason + day * DAY + 19 * 60 * 60 * 1000).toISOString();
   const series = (prefix: string, firstDay: number, home: string | null, away: string | null): HeadToHeadGame[] =>
-    Array.from({ length: seriesGames }, (_, game) => ({ externalId: `${prefix}-g${String(game + 1)}`, gameNumber: game + 1, startsAt: gameAt(firstDay + game), homeTeam: home, awayTeam: away }));
+    Array.from({ length: seriesGames }, (_, game) => ({ externalId: `${prefix}-g${String(game + 1)}`, gameNumber: game + 1, start: { at: gameAt(firstDay + game) }, homeTeam: home, awayTeam: away }));
   const event: HeadToHeadEvent = {
     externalId: `playoffs-${randomUUID().slice(0, 8)}`,
     name: `Playoffs ${RUN}`,

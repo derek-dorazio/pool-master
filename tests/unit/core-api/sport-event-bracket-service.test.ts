@@ -18,6 +18,8 @@ import { eventLiveStandingsJob, eventRebuildJob } from '../../support/recording-
 import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
+import { recordingDerivations } from '../../support/event-derivations';
+import { testEventResults } from '../../support/event-results';
 
 // A bracket's rules against an in-memory store: what loading refuses, what a match edit may
 // change before and after release, what release still needs, and the First Four's play-in places.
@@ -54,7 +56,9 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
+  // The bracket's result changes reach the results step (#3113), which writes their jobs to the store.
+  const derivations = recordingDerivations(undefined, { results: testEventResults(domainEvents, store.sportEventRepo()) });
+  const service = calledVia(new SportEventBracketService({ derivations, ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -68,7 +72,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
       return `match-${sequence}`;
     },
   }), viaAdmin());
-  return { store, service, event, sportRow, sportLeague, duke, vermont, houston, texas, reminderRechecks, domainEvents };
+  return { store, service, event, sportRow, sportLeague, duke, vermont, houston, texas, reminderRechecks, domainEvents, derivations };
 }
 
 /** A bracket written home and away, on its sides as the service takes it: away on side 1, home on side 2. */
@@ -488,7 +492,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -653,8 +657,12 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
     return { jobs: context.store.backgroundJobs.slice(from.jobs), woken: context.domainEvents.changedSportEventIds.slice(from.woken) };
   }
   const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length });
-  /** A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its slots from their Games (#2689). */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [eventRebuildJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart()), remindersRecheckJob(sportEventId, adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart())], woken: [sportEventId] });
+  /**
+   * A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its
+   * slots from their Games (#2689); the results step then gives the event a new results version
+   * with its board rebuild (#3113).
+   */
+  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart()), eventRebuildJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();

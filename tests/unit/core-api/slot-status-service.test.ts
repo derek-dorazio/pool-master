@@ -88,7 +88,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     refreshOfEvents: jest.fn(async (_events: ReadonlyArray<Pick<SportEvent, 'id' | 'slotDefinitions'>>, _movedCompetitionIds: readonly string[]) => ({ changedCount: 0 })),
     refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => ({ changedCount: 0 })),
   };
-  const tiebreakers = { refreshHeld: jest.fn(async (_sportEventIds: readonly string[]) => ({ changedCount: 0, replacedCount: 0 })) };
+  const tiebreakers = { refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })) };
   const contests = {
     countCoveringSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => GOES_LIVE),
     countFinishingWithSeasonSlot: jest.fn(async (_slot: SeasonSlotOfSeason, _statuses: readonly ContestStatus[]) => FINISH),
@@ -110,6 +110,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     tiebreakers,
     slotStatuses,
     competitions,
+    results: { record: async () => 0 },
     scopeLocks: { lockEach: async () => undefined },
     unitOfWork: passThroughUnitOfWork,
   });
@@ -397,7 +398,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
     expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
     expect(test.locks.refreshHeldEventLocks).toHaveBeenCalledWith([EVENT_ID]);
-    expect(test.tiebreakers.refreshHeld).toHaveBeenCalledWith([EVENT_ID]);
+    expect(test.tiebreakers.refreshHeld).toHaveBeenCalledWith([EVENT_ID], { recordsResults: false });
   });
 
   it('never moves a real slot\'s starts or locks when a root admin starts it, nor a test slot\'s when it is cancelled or completed after it started: the feed\'s starts lock a real slot', async () => {

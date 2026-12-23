@@ -10,7 +10,8 @@ import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, YourBestNote } from './leaderboard-kit';
 import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames, type PickEmBoardPick } from './pick-em-board';
 import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
-import { useLeaderboardFallback } from './use-leaderboard-fallback';
+import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
+import { useMyEntriesFilter } from './use-my-entries-filter';
 import { useContestLeague } from './use-contest-league';
 import { usePickEmLeaderboardQuery } from './use-contest-leaderboard';
 import { useGamePicksQueries } from './use-game-picks';
@@ -98,7 +99,10 @@ function useOwnWeekPicks(contest: ContestDto, ownEntryIds: readonly string[], we
 export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
   const contestId = contest.id;
   const displayPreferences = useDisplayPreferences();
+  const myEntriesFilter = useMyEntriesFilter();
+  // The whole board heads the page; the rows are the API's answer to My entries (#3173).
   const leaderboardQuery = usePickEmLeaderboardQuery(contestId, contest.status);
+  const shownQuery = usePickEmLeaderboardQuery(contestId, contest.status, { mine: myEntriesFilter.isOn });
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const mySquadId = viewer.mySquadId;
   const board = leaderboardQuery.data;
@@ -108,9 +112,9 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
   const currentEventId = currentWeek?.started ? currentWeek.sportEventId : '';
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownPicks = useOwnWeekPicks(contest, currentWeekId ? ownEntryIds : [], currentWeekId);
-  const fallback = useLeaderboardFallback(leaderboardQuery, { action: 'pickEmLeaderboard.load.failed', contestId });
+  const fallback = useLeaderboardFallback(bothReads(leaderboardQuery, shownQuery), { action: 'pickEmLeaderboard.load.failed', contestId });
 
-  if (fallback || !board) {
+  if (fallback || !board || !shownQuery.data) {
     return fallback;
   }
 
@@ -166,10 +170,11 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
     >
       <SeasonWeeksGrid
         board={{ contestId, leagueCode, leagueId: contest.leagueId, mySquadId }}
-        currentWeek={{ id: board.currentWeekId, isLive: Boolean(currentWeek?.started && !currentWeek.settled) }}
-        data={board.entries}
+        currentWeek={{ id: board.currentWeekId, isLive: board.currentWeekLive }}
+        data={shownQuery.data.entries}
         details={currentWeekId ? details : undefined}
         emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
+        hasMine={ownEntryIds.length > 0}
         summaryColumns={[totalColumn<PickEmRow>(TEST_ID, { format: formatPoints, header: displayString('page.contests.lbSeason'), id: 'total', value: (row) => row.totalPoints })]}
         testIdPrefix={TEST_ID}
         trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.totalPoints} testId="pick-em-leaderboard-my-best" />}

@@ -15,8 +15,8 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, viaRootAdminRequest } from '../helpers';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit } from '../helpers';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
 import { gameLocksAt } from '../event-locks';
@@ -61,7 +61,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
 /** The app's Match result writer, its follow-up jobs written to the job table with the write. */
 function matchResults() {
   // A side's quarter score as a root admin enters it (#3284), and a result as the feed's sync job records it.
-  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), { saveSideLine: viaRootAdminRequest, recordResult: viaJobHandler });
+  return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), { saveSideLine: viaRootAdminWriteRoute, recordResult: viaJobUnit });
 }
 
 async function contestStatus(contestId: string) {

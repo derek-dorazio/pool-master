@@ -22,7 +22,7 @@ import { SportEventError } from './errors';
 const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND];
 
 export interface GolfRoundEntryDeps {
-  sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   rounds: Pick<StrokePlayResultService, 'updateRoundScore' | 'requireGolfScoredEvent'>;
   /** The golfer's round as it stands before the entry, and its side result after. */
   fieldGames: Pick<FieldGameRepository, 'findResults'>;
@@ -51,7 +51,7 @@ export class GolfRoundEntry {
    * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */
   async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
-    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round entered on a synced event needs a note saying why.');
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, [AdminOverrideFact.STROKE_PLAY_ROUND], admin, 'A round entered on a synced event needs a note saying why.');
     if (source.kind === 'TEST_DATA') {
       await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
       return null;

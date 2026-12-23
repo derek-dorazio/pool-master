@@ -55,7 +55,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -172,7 +172,7 @@ export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
  * An event's own name and venue (#3285) in a unit test: their one entry over the store's events,
  * with the overrides it opens kept in memory, read by the entry and the events sync alike.
  */
-export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings'> & { opened: StandingAdminOverride[] } {
+export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById' | 'findNameShape' | 'writeFacts'>): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
   const opened: StandingAdminOverride[] = [];
   const overrides = {
     standingOverridesToWrite: async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => opened.filter((row) => facts.includes(row.fact) && 'sportEventId' in scope && 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId),
@@ -208,6 +208,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
     eventFacts: new EventFactEntries({ sportEvents, overrides, entries, now: () => new Date() }),
     overrides,
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
+    scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
     opened,
   };
 }
@@ -249,6 +250,8 @@ export class InMemorySportEvents {
   events: SportEvent[] = [];
   /** Each event's latest automatic release check (#1847); absent when none is stored. */
   autoReleaseChecks = new Map<string, AutoReleaseCheck>();
+  /** Each event's `resultsVersion` (#3113), where a results step moved it. */
+  resultsVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -272,6 +275,12 @@ export class InMemorySportEvents {
    * past their start with a contest at its cutoff is Postgres's, tested in the repository test.
    */
   coveredAtCutoff = new Set<string>();
+
+  /** An event's hand-entry state, as `findHandEntryState` answers it: its slots' test flags and its own fed kinds. */
+  private handEntryStateOf(id: string): HandEntryState | null {
+    const event = this.events.find((each) => each.id === id);
+    return event === undefined ? null : { testEvent: (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData), fedKinds: event.kindSyncProviders.map((each) => each.syncKind) };
+  }
 
   /**
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
@@ -357,13 +366,46 @@ export class InMemorySportEvents {
   readonly slotMatchFormats = new Map<string, MatchFormat>();
   /** Season slots whose event placed a Game with a kickoff in them (#2689): the sync's plays no longer date them. */
   readonly slotsDatedByGames = new Set<string>();
+  /** Provider mappings whose provider names our own keys (`Provider.namesOurKeys`): the only ones whose sync reaches test slots (#3290). */
+  readonly mappingsNamingOurKeys = new Set<string>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStartTargets'> {
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStartTargets'> {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
-      findSessionTypes: unexercised('SportLeagueSeasonRepository.findSessionTypes'),
+      findPlayedSessions: unexercised('SportLeagueSeasonRepository.findPlayedSessions'),
       findScoredFormats: async (sportLeagueProviderMappingId) => [...(this.scoredFormatsByMapping.get(sportLeagueProviderMappingId) ?? [])],
+      // As the adapter: placed by their own id alone, each an event of its own, and only for a provider naming our keys.
+      findTestSyncSlots: async (sportLeagueSeasonId, sportLeagueProviderMappingId) => (this.mappingsNamingOurKeys.has(sportLeagueProviderMappingId) ? this.seasonSlots : [])
+        .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && slot.isTestData)
+        .sort((left, right) => compareText(left.id, right.id))
+        .map((slot) => ({
+          seasonSlotId: slot.id,
+          slotDefinitionId: slot.slotDefinitionId,
+          key: slot.key,
+          slotKind: slot.slotKind,
+          slotName: slot.name,
+          providerPlace: vendorPlace(slot.id),
+          linkedCode: null,
+          coveredByTemplate: this.templateCoveredSlotIds.has(slot.id) || this.templateCoveredDefinitionIds.has(slot.slotDefinitionId),
+          datedByGames: this.slotsDatedByGames.has(slot.id),
+          sportEventId: ownerOf(slot.id),
+          seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
+          competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
+          eventGrouping: EventGrouping.EVENT_PER_SLOT,
+          testSlot: true,
+          restOfPhase: false,
+          startsAt: slot.startsAt,
+          startsAtPrecision: slot.startsAtPrecision,
+          endsAt: slot.endsAt, endsAtPrecision: slot.endsAt === null ? null : StartPrecision.DATE_TIME,
+          status: slot.status,
+          matchFormat: this.slotMatchFormats.get(slot.id) ?? (slot.slotKind === SlotKind.TOURNAMENT ? MatchFormat.FIELD : MatchFormat.HEAD_TO_HEAD),
+          placedByWindow: false,
+          window: null,
+          conferenceTeams: null,
+          confirmedGameIds: new Set<string>(),
+          calendarWeek: null,
+        })),
       findSyncSlots: async (sportLeagueSeasonId) => this.seasonSlots
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && !slot.isTestData)
         // By id, as the adapter reads them.
@@ -382,6 +424,7 @@ export class InMemorySportEvents {
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
           eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
+          testSlot: false,
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
           startsAtPrecision: slot.startsAtPrecision,
@@ -879,6 +922,7 @@ export class InMemorySportEvents {
         const moved = this.events.filter((row) => ids.includes(row.id) && (move.from as readonly string[]).includes(row.status));
         for (const row of moved) {
           row.status = move.to;
+          this.resultsVersions.set(row.id, (this.resultsVersions.get(row.id) ?? 0) + 1);
           if (move.endDate) this.writeEnd(row, { at: move.endDate, precision: StartPrecision.DATE_TIME });
           if (move.release) {
             if (move.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(row.id);
@@ -928,13 +972,17 @@ export class InMemorySportEvents {
         // An event a test places in no stored league reads the zone every league the store adds has.
         return { timeZone: league?.timeZone ?? 'UTC', slots };
       },
-      isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
-      coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
+      findHandEntryState: async (id) => this.handEntryStateOf(id),
+      markResultsChanged: async (ids, jobs) => {
+        for (const id of ids) if (this.events.some((event) => event.id === id)) this.resultsVersions.set(id, (this.resultsVersions.get(id) ?? 0) + 1);
+        this.backgroundJobs.push(...jobs);
+      },
       // The store keeps no competitions: an event is one a ONE_EVENT competition with no proper name
       // makes, so the feed sets a synced event's name, and a test event's is its admin's.
-      findNameShape: async (id) => (this.events.some((event) => event.id === id)
-        ? { isTestData: (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData), eventGrouping: EventGrouping.ONE_EVENT, competitionName: null }
-        : null),
+      findNameShape: async (id) => {
+        const handEntry = this.handEntryStateOf(id);
+        return handEntry === null ? null : { handEntry, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null };
+      },
       writeFacts: async ({ sportEventId, values }) => {
         const event = this.events.find((row) => row.id === sportEventId);
         if (event === undefined) throw new Error(`No sport event ${sportEventId}.`);
@@ -1529,7 +1577,7 @@ export class InMemorySportEvents {
         return this.standingRows
           .filter((row) => entryIds.has(row.sportEventParticipantId))
           .sort((left, right) => left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
-          .map(({ createdAt: _created, updatedAt: _updated, ...row }) => ({ ...row }));
+          .map(({ updatedAt: _updated, ...row }) => ({ ...row }));
       },
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId

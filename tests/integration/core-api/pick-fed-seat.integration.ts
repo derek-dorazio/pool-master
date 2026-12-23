@@ -13,6 +13,7 @@ import { moveEventStart } from '../../support/clock-passes';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { rescheduleEventRounds } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { resultsVersionsSince } from '../results-version';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -86,19 +87,24 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     ]);
   });
 
-  it('voids the picks of a seat a link correction re-points, as PLAY_IN_LINK_CHANGED, and none when the correction leaves every seat\'s play-in as it was', async () => {
+  it('voids the picks of a seat a link correction re-points, as PLAY_IN_LINK_CHANGED, with a new results version of the event, and none and no version when the correction leaves every seat\'s play-in as it was', async () => {
     const place = await seatPickBracket();
     const { fixture, seats, entryId } = place;
     const picks = getPrisma().contestEntryRoundMatchPrediction;
     await picks.create({ data: pickRow(place, { sportEventParticipantId: null, fedSeasonSeatId: fixture.seedSeat[4] }) });
     const voidOf = async () => picks.findFirstOrThrow({ where: { contestEntryId: entryId }, select: { voidedAt: true, voidReason: true } });
 
+    const moved = await resultsVersionsSince([fixture.event.id]);
     await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
     expect(await voidOf()).toEqual({ voidedAt: null, voidReason: null });
+    // No pick voided, so no board changed: the event's results version stays (#3113).
+    await expect(moved()).resolves.toEqual([0]);
 
     // The two play-ins swap seats: the 4 seat is now fed by other teams, so its pick is void.
     await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[3]), toSeat(2, fixture.seedSeat[4])], 'root-admin'));
     expect(await voidOf()).toEqual({ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.PLAY_IN_LINK_CHANGED });
+    // The void is a new version of the event's results (#3113).
+    await expect(moved()).resolves.toEqual([1]);
   });
 
   it('refuses a pick naming the team that came through a play-in for the side it feeds with 422 PICK_FED_SIDE_BY_SEAT, and saves nothing', async () => {

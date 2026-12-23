@@ -27,6 +27,7 @@ import {
   integrationEventFieldCache,
   asRootAdminRequest,
   integrationSyncFindings,
+  integrationEventDerivations,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -109,7 +110,7 @@ describe('An event\'s field', () => {
   it('is read in one call on the field table, each row with its participant, whether it is in the event league, price, standing and rounds in round order, seeded first', async () => {
     const { event, ana, bea, cal } = await golfEvent();
 
-    const { result: field, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id));
+    const { result: field, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id));
 
     // The event's own row, then the field and each of its relations in one statement: no read per
     // row, and nothing else. A field row's games are read through the match sides naming it (#2046);
@@ -125,7 +126,6 @@ describe('An event\'s field', () => {
       ['SELECT participants', 1],
       ['SELECT sport_event_participant_standings', 1],
       ['SELECT sport_event_participants', 1],
-      ['SELECT sport_event_provider_mappings', 1],
       // The golfers' rounds: their side results in the rounds' FIELD Games (#2008), with each Game.
       ['SELECT sport_event_round_match_game_side_result_period_scores', 1],
       ['SELECT sport_event_round_match_game_side_results', 1],
@@ -134,26 +134,20 @@ describe('An event\'s field', () => {
       ['SELECT sport_event_round_match_sides', 2],
       ['SELECT sport_event_round_matches', 2],
       // The event's rounds, and the event read counting its Round rows by event id (#2008).
-      ['SELECT sport_event_rounds', 2],
+      ['SELECT sport_event_rounds', 1],
       // A field row's price is its event's tier-set slot's (#2044).
       ['SELECT sport_event_slot_participant_valuations', 1],
       // The event's slot definitions (#2010), where templates are offered; and in the field's own
       // query, its event's slots in their places in play, one of which prices the field (#2044).
-      ['SELECT sport_event_slots', 2],
+      ['SELECT sport_event_slots', 1],
       ['SELECT sport_events', 2],
-      // The event's rounds are played in its slot (#2006): the slot's definition and its place in
-      // play, read for the event and again in the field's query.
-      ['SELECT sport_league_competition_slots', 2],
-      ['SELECT sport_league_competitions', 1],
-      ['SELECT sport_league_phases', 1],
+      // The event's rounds are played in its slot (#2006): the slot's definition, read in the field's
+      // query. The event's read joins its provider ids, slots and their places in play, Season,
+      // league, its sync providers and sport into its own statement (#3290, #2042).
+      ['SELECT sport_league_competition_slots', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 2],
-      ['SELECT sport_league_seasons', 1],
-      ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
-      ['SELECT sport_leagues', 1],
-      // The event's sport, read through its league (#2042).
-      ['SELECT sports', 1],
+      ['SELECT sport_league_season_competition_slots', 1],
     ]);
     expect(field.map((row) => [row.entry.id, row.affiliatedWithSportLeague])).toEqual([[ana.id, true], [bea.id, true], [cal.id, false]]);
     const [anaRow, beaRow] = field;
@@ -167,8 +161,8 @@ describe('An event\'s field', () => {
 
   it('is read once for every contest and pick screen on the event within 30 seconds, and again after', async () => {
     const { event } = await golfEvent();
-    const contestReads = createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
-    const pickScreenReads = createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
+    const contestReads = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
+    const pickScreenReads = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
     const fieldReads = (statements: readonly RecordedStatement[]) => statementsOn(statements, StatementVerb.SELECT, 'sport_event_participants');
 
     const shared = await recordStatements(async () => {
@@ -267,7 +261,7 @@ describe('An event\'s field, for every scoring family', () => {
     });
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round1.id, sportEventSlotId, matchNumber: 3, teams: [baylor.id, kansas.id], isNeutralSite: true });
 
-    const rows = await createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id);
+    const rows = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id);
     const matches = await matchRepo.findBySportEvent(event.id);
 
     const dukeRow = rows.find((row) => row.entry.id === duke.id);
@@ -288,7 +282,7 @@ describe('An event\'s field, for every scoring family', () => {
     await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]);
     const fieldGames = new PrismaFieldGameRepository(getAppPrisma());
     const raced = { score: null, scoreToPar: null, periodsCompleted: null };
-    await fieldGames.applyResults(event.id, {
+    await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
       games: [{
         roundNumber: 1,
@@ -302,7 +296,7 @@ describe('An event\'s field, for every scoring family', () => {
       standings: [],
     });
 
-    const rows = await createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id);
+    const rows = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id);
     const results = await fieldGames.findResults(event.id);
 
     const byRow = new Map(rows.map((row) => [row.entry.id, row]));
@@ -324,7 +318,7 @@ describe('An event\'s field, for every scoring family', () => {
     const [round] = await createEventRounds(prisma, event.id, 1);
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId, matchNumber: 1, teams: [duke.id, unc.id], isNeutralSite: true });
 
-    const { result: rows, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id));
+    const { result: rows, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id));
 
     // The event's slot definitions say none of its slots plays FIELD, so the field read reads no
     // FIELD match ids first: its one read of the matches is the include of the match sides naming its rows.
@@ -336,7 +330,7 @@ describe('An event\'s field, for every scoring family', () => {
 describe('A write to one field row', () => {
   it('reads that row alone to answer, with the values the whole field read gives it', async () => {
     const { event, ana } = await golfEvent();
-    const service = createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
+    const service = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings());
 
     const { result: row, statements } = await recordStatements(() => service.getEventParticipant(event.id, ana.id));
 
@@ -344,7 +338,7 @@ describe('A write to one field row', () => {
     expect(fieldReads).toHaveLength(1);
     expect(statementParams(expectDefined(fieldReads[0]))).toContain(ana.id);
     expect(expectDefined(fieldReads[0]).sql).toContain('LIMIT');
-    const [fromField] = await createSportEventParticipantService(integrationAdapters(), testDomainEvents(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id);
+    const [fromField] = await createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationEventFieldCache, integrationSyncFindings()).listEventParticipants(event.id);
     expect(row).toEqual(fromField);
   });
 
@@ -403,7 +397,7 @@ describe('Within one request (#2371)', () => {
       const afterFirst = usage.queryCount;
       await fieldGames.findResults(event.id);
       const repeatQueries = usage.queryCount - afterFirst;
-      await fieldGames.applyResults(event.id, {
+      await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
         writtenAt: new Date(),
         games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [{ sportEventParticipantId: bea.id, score: 71, scoreToPar: -1, periodsCompleted: 18, position: null, startPosition: null, status: null }] }],
         standings: [],

@@ -21,7 +21,7 @@ import {
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
   integrationEventFieldCache, integrationBackgroundJobs,
-  viaRootAdminRequest,
+  viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -42,6 +42,8 @@ import { recordingDerivations } from '../../support/event-derivations';
 import { rowLocksOver } from '../../support/lock-code';
 import { boardsStoredByAnEarlierDeploy } from '../../support/unreachable-states';
 import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
+import { okBody } from '../list-route-seeds';
+import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -84,7 +86,7 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
     // Entered as a root admin's round upload is, which works out each golfer's standing: the
     // first round carries the event's score to par, the second is level. The event keeps the
     // status the test gives it, so the upload derives nothing (#3111).
-    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
+    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
     for (const roundNumber of [1, 2]) {
       await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
         const scoreToPar = scoresToPar.at(index);
@@ -273,13 +275,13 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
 
     const { statements } = await recordStatements(() => serviceOn(getAppPrisma()).getLeaderboard(season.contest.id, season.viewerId));
 
-    // The rounds are read three times: twice by the event reads counting an event's Round rows
-    // (#2008), and once for the live major's called-off rounds (#3359), the one statement scoring
-    // adds for a FIELD event. A settled major answers from its frozen standings and reads none.
+    // The rounds are read once, for the live major's called-off rounds (#3359), the one statement
+    // scoring adds for a FIELD event: the event reads count an event's Round rows inside their own
+    // joined statement (#2008, #3290). A settled major answers from its frozen standings and reads none.
     expect(statementCounts(statements).filter(([shape]) => shape.startsWith('SELECT sport_event_round'))).toEqual([
       ['SELECT sport_event_round_match_sides', 1],
       ['SELECT sport_event_round_matches', 1],
-      ['SELECT sport_event_rounds', 3],
+      ['SELECT sport_event_rounds', 1],
     ]);
   });
 
@@ -395,6 +397,92 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
   });
 });
 
+describe('A leaderboard read narrowed to My entries or a search (#3173)', () => {
+  /**
+   * A live major with three entries, best first: Eagle Eye (-8), Birdie Kings (-7, the viewer's
+   * team's) and Bogey Club (-2). The viewer holds a team only when `viewerHoldsBirdieKings`.
+   */
+  async function threeEntries(viewerHoldsBirdieKings = true) {
+    const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
+    const { contest, viewerId, viewerHeaders, addEntry } = await golfContest([live]);
+    const golfers = live.field.map((row) => expectDefined(row.id));
+    const pick = (first: number, second: number) => [{ eventId: live.event.id, fieldRowIds: [expectDefined(golfers[first]), expectDefined(golfers[second])] }];
+    await addEntry('Eagle Eye', pick(0, 1));
+    const birdieKings = await addEntry('Birdie Kings', pick(0, 2));
+    await addEntry('Bogey Club', pick(2, 3));
+    if (viewerHoldsBirdieKings) {
+      await getPrisma().squadMembership.create({ data: { leagueId: contest.leagueId, squadId: birdieKings.squadId, userId: viewerId, status: 'ACTIVE', joinedAt: new Date() } });
+    }
+    return { contest, viewerId, viewerHeaders };
+  }
+
+  const placesOf = (entries: ReadonlyArray<{ entryName: string; position: number | null }>) => entries.map((entry) => [entry.entryName, entry.position]);
+
+  it('answers only the viewer\'s team\'s entries for My entries, each at its place on the whole board', async () => {
+    const { contest, viewerId } = await threeEntries();
+
+    const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId, undefined, { mine: true });
+
+    expect(placesOf(board.entries)).toEqual([['Birdie Kings', 2]]);
+  });
+
+  it('answers the whole board for My entries when the viewer has no entry on it, as the board shows with the filter left on', async () => {
+    const { contest, viewerId } = await threeEntries(false);
+
+    const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId, undefined, { mine: true });
+
+    expect(placesOf(board.entries)).toEqual([['Eagle Eye', 1], ['Birdie Kings', 2], ['Bogey Club', 3]]);
+  });
+
+  it('answers the entries whose entry or team name holds the search, ignoring case and outer spaces, at their places in board order', async () => {
+    const { contest, viewerId } = await threeEntries();
+    const service = serviceOn(getAppPrisma());
+
+    expect(placesOf((await service.getLeaderboard(contest.id, viewerId, undefined, { search: '  bIRD ' })).board.entries)).toEqual([['Birdie Kings', 2]]);
+    // Every team is named after its entry and "Squad", so a team name matches every entry.
+    expect(placesOf((await service.getLeaderboard(contest.id, viewerId, undefined, { search: 'squad' })).board.entries)).toEqual([['Eagle Eye', 1], ['Birdie Kings', 2], ['Bogey Club', 3]]);
+    expect(placesOf((await service.getLeaderboard(contest.id, viewerId, undefined, { search: 'EY' })).board.entries)).toEqual([['Eagle Eye', 1], ['Bogey Club', 3]]);
+    expect((await service.getLeaderboard(contest.id, viewerId, undefined, { search: 'albatross' })).board.entries).toEqual([]);
+    expect(placesOf((await service.getLeaderboard(contest.id, viewerId, undefined, { search: '   ' })).board.entries)).toHaveLength(3);
+  });
+
+  it('searches only within the viewer\'s entries when both are asked, answering none when none of theirs matches', async () => {
+    const { contest, viewerId } = await threeEntries();
+    const service = serviceOn(getAppPrisma());
+
+    expect(placesOf((await service.getLeaderboard(contest.id, viewerId, undefined, { mine: true, search: 'b' })).board.entries)).toEqual([['Birdie Kings', 2]]);
+    expect((await service.getLeaderboard(contest.id, viewerId, undefined, { mine: true, search: 'eagle' })).board.entries).toEqual([]);
+  });
+
+  it('narrows the stored board, leaving it whole for the next reader, and reads the viewer\'s team only for My entries', async () => {
+    const { contest, viewerId } = await threeEntries();
+    const service = serviceOn(getAppPrisma());
+    await service.getLeaderboard(contest.id, viewerId);
+
+    const { statements: searched } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId, undefined, { search: 'eagle' }));
+    const { result: mine, statements: mineStatements } = await recordStatements(() => service.getLeaderboard(contest.id, viewerId, undefined, { mine: true }));
+
+    // The contest's row and the stored board; My entries also reads the viewer's team membership.
+    expect(searched).toHaveLength(2);
+    expect(mineStatements).toHaveLength(3);
+    expect(statementsOn(mineStatements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(1);
+    expect(placesOf(mine.board.entries)).toEqual([['Birdie Kings', 2]]);
+    expect(placesOf((await service.getLeaderboard(contest.id, viewerId)).board.entries)).toHaveLength(3);
+  });
+
+  it('takes mine and search on the route and answers the narrowed board in the leaderboard contract, refusing a search past its length', async () => {
+    const { contest, viewerHeaders } = await threeEntries();
+    const read = (query: string) => getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard?${query}`, headers: viewerHeaders });
+
+    const narrowed = await read('mine=true&search=kings');
+    const tooLong = await read(`search=${'a'.repeat(101)}`);
+
+    expect(narrowed.statusCode).toBe(200);
+    expect(placesOf(okBody(narrowed, ContestLeaderboardResponseSchema).entries)).toEqual([['Birdie Kings', 2]]);
+    expect(tooLong.statusCode).toBe(400);
+  });
+});
+
 describe('Roster settlement freezes the last live board (#1435)', () => {
   it('freezes the same entries, totals and places, a shared T1 included, that the live board showed just before the event ended, and nothing for a cancelled event\'s slot', async () => {
     const cancelled = await createEvent('Masters', 200, SportEventStatus.CANCELLED);
@@ -440,7 +528,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   async function setScore(fieldRowId: string, scoreToPar: number) {
     // A correction of the golfer's first round, the second being level: the save works out the standing.
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
+    await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
   }
 
   async function liveContest() {
@@ -593,8 +681,9 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { live, contest, viewerId, golfers } = await liveContest();
     const admin = await createTestUser({ isRootAdmin: true });
     await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-    const save = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { location: 'Louisville' } });
-    await holdingBackgroundJobs(save);
+    // Each save edits the event, so each moves its boards (#3113: an edit that changes nothing does not).
+    const save = (location: string) => () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { location } });
+    await holdingBackgroundJobs(save('Louisville'));
 
     // The waiting job is claimed, as a runner starting it does, and the next save lands meanwhile.
     await getPrisma().backgroundJob.updateMany({
@@ -602,7 +691,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       data: { status: 'RUNNING', dedupeKey: null, attempts: 1, leaseUntil: new Date(Date.now() + 60_000) },
     });
     await setScore(expectDefined(golfers[1]), -6);
-    await holdingBackgroundJobs(save);
+    await holdingBackgroundJobs(save('Medinah'));
 
     expect(await rebuildJobs(live)).toEqual([{ status: 'RUNNING' }, { status: 'QUEUED' }]);
     await drainBackgroundJobs();

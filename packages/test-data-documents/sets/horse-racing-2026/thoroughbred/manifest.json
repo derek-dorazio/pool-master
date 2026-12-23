@@ -1,0 +1,37 @@
+{
+  "provenance": "US Thoroughbred, 2026: the whole season of horse-racing-2026-test.json, converted to documents by to-documents.ts. Each race is sent as one session, its race: the file states only race results, so no practice or qualifying session was dropped. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-10-18\",\"gatheredBy\":\"load-sport-data, the 2026 Triple Crown races as played: each horse's post position and finishing place from its race's Wikipedia page (one source; no second source was reachable). Horses that did not start are listed as such. Every horse is marked US-bred, as the pages do not say. Rankings are each horse's average finish across these races; odds to win are made up from them.\",\"sources\":[{\"name\":\"2026 Kentucky Derby (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_Kentucky_Derby\"},{\"name\":\"2026 Preakness Stakes (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_Preakness_Stakes\"},{\"name\":\"2026 Belmont Stakes (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_Belmont_Stakes\"}]}",
+  "sportLeagueUrlSegment": "thoroughbred",
+  "providerLeague": {
+    "code": "test-thoroughbred",
+    "name": "US Thoroughbred test data",
+    "quietAfterMinutes": 30,
+    "typicalGameMinutes": 10,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "1-events.json"
+    },
+    {
+      "file": "2-field.json"
+    },
+    {
+      "file": "3-scores.json",
+      "dueAt": "2026-05-03T00:00:00.000Z"
+    },
+    {
+      "file": "4-field.json"
+    },
+    {
+      "file": "5-scores.json",
+      "dueAt": "2026-05-17T00:00:00.000Z"
+    },
+    {
+      "file": "6-field.json"
+    },
+    {
+      "file": "7-scores.json",
+      "dueAt": "2026-06-07T00:00:00.000Z"
+    }
+  ]
+}

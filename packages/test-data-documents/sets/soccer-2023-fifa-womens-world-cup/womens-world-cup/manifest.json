@@ -1,0 +1,347 @@
+{
+  "provenance": "FIFA Women's World Cup, 2023: the whole season of soccer-2023-fifa-womens-world-cup-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-05\",\"gatheredBy\":\"load-sport-data, the 2023 FIFA Women's World Cup as played: the three group matchdays, then the knockout stage. Group stage, moved here from the group matchdays file (#2562), as it was gathered on 2026-10-21: three matchdays, the event's first three rounds of 16 matches each (a team's first, second and third group match fall on matchdays 1, 2 and 3). Each match's score, its half-time score (from the goal minutes, which add up to the score in every match) and its kickoff from the group page's local time and UTC offset. Home is the side Wikipedia lists first, and every match is at a neutral site, as at every World Cup match. ESPN's scoreboards agree on kickoff, home side and score for the 10 matches of three dates. Teams are ranked by the 9 June 2023 FIFA women's ranking, the knockout teams' ranking. The 16 teams out in the group stage are unseeded; their odds to win are made up, after the knockout teams', by ranking. Knockout stage: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are test data, not a FIFA fact: the knockout teams' order in the FIFA ranking at the start of the knockouts (the 9 June 2023 women's ranking, the last before the tournament, from the tournament page). Co-host Australia played at home, still a neutral site here as at every World Cup match. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.\",\"sources\":[{\"name\":\"2023 FIFA Women's World Cup knockout stage (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_knockout_stage\"},{\"name\":\"2023 FIFA Women's World Cup (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230806\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230806\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230807\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230807\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230812\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230812\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230820\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230820\"},{\"name\":\"2023 FIFA Women's World Cup Group A (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_A\"},{\"name\":\"2023 FIFA Women's World Cup Group B (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_B\"},{\"name\":\"2023 FIFA Women's World Cup Group C (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_C\"},{\"name\":\"2023 FIFA Women's World Cup Group D (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_D\"},{\"name\":\"2023 FIFA Women's World Cup Group E (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_E\"},{\"name\":\"2023 FIFA Women's World Cup Group F (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_F\"},{\"name\":\"2023 FIFA Women's World Cup Group G (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_G\"},{\"name\":\"2023 FIFA Women's World Cup Group H (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_H\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230720\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230720\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230727\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230727\"},{\"name\":\"ESPN Women's World Cup scoreboard, 20230731\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230731\"}]}",
+  "sportLeagueUrlSegment": "womens-world-cup",
+  "providerLeague": {
+    "code": "test-womens-world-cup",
+    "name": "FIFA Women's World Cup test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2023-07-20T09:00:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2023-07-20T12:00:00.000Z"
+    },
+    {
+      "file": "05-field.json",
+      "dueAt": "2023-07-21T04:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2023-07-21T04:30:00.000Z"
+    },
+    {
+      "file": "07-field.json",
+      "dueAt": "2023-07-21T07:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2023-07-21T07:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2023-07-21T09:30:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2023-07-22T03:00:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2023-07-22T09:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2023-07-22T09:00:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2023-07-22T11:30:00.000Z"
+    },
+    {
+      "file": "14-field.json",
+      "dueAt": "2023-07-22T14:00:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2023-07-22T14:00:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2023-07-23T07:00:00.000Z"
+    },
+    {
+      "file": "17-field.json",
+      "dueAt": "2023-07-23T09:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2023-07-23T09:30:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2023-07-23T12:00:00.000Z"
+    },
+    {
+      "file": "20-field.json",
+      "dueAt": "2023-07-24T08:00:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2023-07-24T08:00:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2023-07-24T10:30:00.000Z"
+    },
+    {
+      "file": "23-field.json",
+      "dueAt": "2023-07-24T13:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2023-07-24T13:00:00.000Z"
+    },
+    {
+      "file": "25-field.json",
+      "dueAt": "2023-07-25T04:00:00.000Z"
+    },
+    {
+      "file": "26-scores.json",
+      "dueAt": "2023-07-25T04:00:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2023-07-25T07:30:00.000Z"
+    },
+    {
+      "file": "28-field.json",
+      "dueAt": "2023-07-25T10:00:00.000Z"
+    },
+    {
+      "file": "29-scores.json",
+      "dueAt": "2023-07-25T10:00:00.000Z"
+    },
+    {
+      "file": "30-scores.json",
+      "dueAt": "2023-07-26T07:00:00.000Z"
+    },
+    {
+      "file": "31-field.json",
+      "dueAt": "2023-07-26T09:30:00.000Z"
+    },
+    {
+      "file": "32-scores.json",
+      "dueAt": "2023-07-26T09:30:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2023-07-26T14:00:00.000Z"
+    },
+    {
+      "file": "34-scores.json",
+      "dueAt": "2023-07-27T03:00:00.000Z"
+    },
+    {
+      "file": "35-field.json",
+      "dueAt": "2023-07-27T09:30:00.000Z"
+    },
+    {
+      "file": "36-scores.json",
+      "dueAt": "2023-07-27T09:30:00.000Z"
+    },
+    {
+      "file": "37-field.json",
+      "dueAt": "2023-07-27T12:00:00.000Z"
+    },
+    {
+      "file": "38-scores.json",
+      "dueAt": "2023-07-27T12:00:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2023-07-28T02:00:00.000Z"
+    },
+    {
+      "file": "40-scores.json",
+      "dueAt": "2023-07-28T10:30:00.000Z"
+    },
+    {
+      "file": "41-field.json",
+      "dueAt": "2023-07-28T13:00:00.000Z"
+    },
+    {
+      "file": "42-scores.json",
+      "dueAt": "2023-07-28T13:00:00.000Z"
+    },
+    {
+      "file": "43-field.json",
+      "dueAt": "2023-07-29T09:30:00.000Z"
+    },
+    {
+      "file": "44-scores.json",
+      "dueAt": "2023-07-29T09:30:00.000Z"
+    },
+    {
+      "file": "45-scores.json",
+      "dueAt": "2023-07-29T12:00:00.000Z"
+    },
+    {
+      "file": "46-field.json",
+      "dueAt": "2023-07-29T14:30:00.000Z"
+    },
+    {
+      "file": "47-scores.json",
+      "dueAt": "2023-07-29T14:30:00.000Z"
+    },
+    {
+      "file": "48-scores.json",
+      "dueAt": "2023-07-30T06:30:00.000Z"
+    },
+    {
+      "file": "49-scores.json",
+      "dueAt": "2023-07-30T09:00:00.000Z"
+    },
+    {
+      "file": "50-field.json",
+      "dueAt": "2023-07-30T11:30:00.000Z"
+    },
+    {
+      "file": "51-scores.json",
+      "dueAt": "2023-07-30T11:30:00.000Z"
+    },
+    {
+      "file": "52-field.json",
+      "dueAt": "2023-07-31T09:00:00.000Z"
+    },
+    {
+      "file": "53-scores.json",
+      "dueAt": "2023-07-31T09:00:00.000Z"
+    },
+    {
+      "file": "54-scores.json",
+      "dueAt": "2023-07-31T12:00:00.000Z"
+    },
+    {
+      "file": "55-scores.json",
+      "dueAt": "2023-08-01T09:00:00.000Z"
+    },
+    {
+      "file": "56-field.json",
+      "dueAt": "2023-08-01T13:00:00.000Z"
+    },
+    {
+      "file": "57-scores.json",
+      "dueAt": "2023-08-01T13:00:00.000Z"
+    },
+    {
+      "file": "58-field.json",
+      "dueAt": "2023-08-02T09:00:00.000Z"
+    },
+    {
+      "file": "59-scores.json",
+      "dueAt": "2023-08-02T09:00:00.000Z"
+    },
+    {
+      "file": "60-scores.json",
+      "dueAt": "2023-08-02T12:00:00.000Z"
+    },
+    {
+      "file": "61-field.json",
+      "dueAt": "2023-08-03T12:00:00.000Z"
+    },
+    {
+      "file": "62-scores.json",
+      "dueAt": "2023-08-03T12:00:00.000Z"
+    },
+    {
+      "file": "63-scores.json",
+      "dueAt": "2023-08-05T07:00:00.000Z"
+    },
+    {
+      "file": "64-scores.json",
+      "dueAt": "2023-08-05T10:00:00.000Z"
+    },
+    {
+      "file": "65-field.json",
+      "dueAt": "2023-08-06T04:00:00.000Z"
+    },
+    {
+      "file": "66-scores.json",
+      "dueAt": "2023-08-06T04:00:00.000Z"
+    },
+    {
+      "file": "67-field.json",
+      "dueAt": "2023-08-06T11:00:00.000Z"
+    },
+    {
+      "file": "68-scores.json",
+      "dueAt": "2023-08-06T11:00:00.000Z"
+    },
+    {
+      "file": "69-scores.json",
+      "dueAt": "2023-08-07T09:30:00.000Z"
+    },
+    {
+      "file": "70-scores.json",
+      "dueAt": "2023-08-07T12:30:00.000Z"
+    },
+    {
+      "file": "71-field.json",
+      "dueAt": "2023-08-08T10:00:00.000Z"
+    },
+    {
+      "file": "72-scores.json",
+      "dueAt": "2023-08-08T10:00:00.000Z"
+    },
+    {
+      "file": "73-field.json",
+      "dueAt": "2023-08-08T13:00:00.000Z"
+    },
+    {
+      "file": "74-scores.json",
+      "dueAt": "2023-08-08T13:00:00.000Z"
+    },
+    {
+      "file": "75-scores.json",
+      "dueAt": "2023-08-11T03:00:00.000Z"
+    },
+    {
+      "file": "76-field.json",
+      "dueAt": "2023-08-11T09:30:00.000Z"
+    },
+    {
+      "file": "77-scores.json",
+      "dueAt": "2023-08-11T09:30:00.000Z"
+    },
+    {
+      "file": "78-scores.json",
+      "dueAt": "2023-08-12T09:00:00.000Z"
+    },
+    {
+      "file": "79-field.json",
+      "dueAt": "2023-08-12T12:30:00.000Z"
+    },
+    {
+      "file": "80-scores.json",
+      "dueAt": "2023-08-12T12:30:00.000Z"
+    },
+    {
+      "file": "81-scores.json",
+      "dueAt": "2023-08-15T10:00:00.000Z"
+    },
+    {
+      "file": "82-field.json",
+      "dueAt": "2023-08-16T12:00:00.000Z"
+    },
+    {
+      "file": "83-scores.json",
+      "dueAt": "2023-08-16T12:00:00.000Z"
+    },
+    {
+      "file": "84-scores.json",
+      "dueAt": "2023-08-20T12:00:00.000Z"
+    }
+  ]
+}

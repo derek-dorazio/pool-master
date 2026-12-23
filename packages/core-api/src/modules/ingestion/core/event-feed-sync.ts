@@ -6,14 +6,13 @@
  * the feed here, recorded as a sync run by the job (`EventSyncJobs`).
  */
 
-import { type ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, type IngestionJobStatus, type ProviderEventScope, type Sport } from '@poolmaster/shared/domain';
+import { type ProviderCode, ProviderSyncFindingKind, IngestionJobStatus, type ProviderEventScope, type Sport } from '@poolmaster/shared/domain';
 
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderRegistry } from './provider-registry';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, syncWriteStats } from './sync-write-diagnostics';
-import type { EventSyncKind } from './sync-orchestrator';
 import type {
   ProviderPayloadCapture,
   ProviderPayloadCaptureSession,
@@ -94,7 +93,6 @@ export interface EventSyncRequest {
    * event whose league that provider no longer syncs.
    */
   scope: ProviderEventScope | null;
-  kinds: EventSyncKind[];
 }
 
 /**
@@ -124,6 +122,9 @@ export interface IngestionCallbacks {
   onLiveScores(result: LiveScoreResult, scope: EventFeedScope & { providerCode: ProviderCode }): Promise<LiveScorePersistenceResult>;
 }
 
+/** What the field feed's read answers: the record of a read the provider failed, or the write of what it read. */
+export type FetchedEventField = { failed: IngestionJobRecord } | { write: () => Promise<IngestionJobRecord> };
+
 /**
  * Runs one event's field or scores feed from its league's selected provider; it decides nothing
  * about when.
@@ -136,32 +137,15 @@ export class EventFeedSync {
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
-  /** Runs the event's feeds of the requested sync kinds, one after another. */
+  /**
+   * Runs the event's scores feed. The field feed fetches, then writes (`fetchEventField`, #3005);
+   * the scores feed joins it when SYNC_EVENT_SCORES is split.
+   */
   async runEventSync(request: EventSyncRequest): Promise<IngestionJobRecord[]> {
-    const jobs: IngestionJobRecord[] = [];
-    this.logger?.info({
-      sport: request.sport,
-      eventId: request.eventId,
-      kinds: request.kinds,
-    }, 'Event sync requested');
-
-    for (const kind of dedupe(request.kinds)) {
-      if (kind === ProviderSyncKind.FIELD) {
-        jobs.push(await this.runEventFieldSync(request.sport, request.providerCode, request.eventId, request.sportEventId, request.scope));
-        continue;
-      }
-
-      jobs.push(await this.pollLiveScores(request.sport, request.providerCode, request.eventId, request.sportEventId, request.scope));
-    }
-
-    this.logger?.info({
-      sport: request.sport,
-      eventId: request.eventId,
-      kinds: request.kinds,
-      jobs: jobs.map(toJobLogPayload),
-    }, 'Event sync completed');
-
-    return jobs;
+    this.logger?.info({ sport: request.sport, eventId: request.eventId }, 'Event scores sync requested');
+    const job = await this.pollLiveScores(request.sport, request.providerCode, request.eventId, request.sportEventId, request.scope);
+    this.logger?.info({ sport: request.sport, eventId: request.eventId, jobs: [toJobLogPayload(job)] }, 'Event scores sync completed');
+    return [job];
   }
 
   /** Polls live scores for a specific event from the provider it is linked to. */
@@ -222,55 +206,71 @@ export class EventFeedSync {
     }, eventId);
   }
 
-  async runEventFieldSync(
+  /**
+   * The field feed's read (#3005): the event's detail from its provider, with no write. Answers
+   * the FAILED record of a read the provider failed, or the write that persists the detail and
+   * answers the COMPLETED record, for the caller's unit of work. A read the provider turned away
+   * for now throws, as does a write that fails: its caller's unit of work rolls back.
+   */
+  async fetchEventField(
     sport: Sport,
     providerCode: ProviderCode,
     eventId: string,
     sportEventId: string,
     scope: ProviderEventScope | null,
-  ): Promise<IngestionJobRecord> {
+  ): Promise<FetchedEventField> {
     this.logger?.debug({ sport, providerCode, eventId, sportEventId }, 'Running participant sync for event');
     const provider = this.registry.forEvent(scope);
     if (!provider || scope === null) {
       this.logger?.warn({ sport, providerCode, eventId }, 'No provider registered for event participant sync');
-      return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerCode, sport, 'No provider registered', eventId, this.now());
+      return { failed: createFailedJob('EVENT_PARTICIPANTS_SYNC', providerCode, sport, 'No provider registered', eventId, this.now()) };
     }
 
-    return this.runJob('EVENT_PARTICIPANTS_SYNC', provider.providerCode, sport, provider, async () => {
-      const detail = await provider.getEventDetails(eventId, scope);
-      if (!detail) {
+    let detail: SportEventDetail | undefined;
+    const read = await this.runJob('EVENT_PARTICIPANTS_SYNC', provider.providerCode, sport, provider, async () => {
+      const answered = await provider.getEventDetails(eventId, scope);
+      if (!answered) {
         this.logger?.warn({ sport, eventId, providerCode: provider.providerCode }, 'Provider returned no event detail for participant sync');
         throw new Error(`Provider returned no event detail for event ${eventId}`);
       }
-
-      const { writeDiagnostics, warnings = [] } = await this.callbacks.onEventDetail(detail, { sportEventId, providerRowId: scope.providerLeague.provider.id });
-      this.logger?.info({
-        sport,
-        eventId,
-        providerCode: provider.providerCode,
-        participantCount: detail.participants.length,
-      }, 'Completed participant sync for event');
-      return {
-        recordsProcessed: detail.participants.length,
-        stats: {
-          providerRecordsReturned: detail.participants.length,
-          eventsHydrated: 1,
-          participantsReturned: detail.participants.length,
-          ...syncWriteStats(writeDiagnostics),
-        },
-        writeDiagnostics,
-        warnings: [
-          ...(detail.participants.length === 0
-            ? [{
-                code: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS,
-                reasonCode: null,
-                message: 'Provider returned event details with no participants.',
-              }]
-            : []),
-          ...warnings,
-        ],
-      };
+      detail = answered;
+      return { recordsProcessed: answered.participants.length, stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics() };
     }, eventId);
+    const fetched = detail;
+    if (read.status === IngestionJobStatus.FAILED || fetched === undefined) return { failed: read };
+
+    return {
+      write: async () => {
+        const { writeDiagnostics, warnings = [] } = await this.callbacks.onEventDetail(fetched, { sportEventId, providerRowId: scope.providerLeague.provider.id });
+        this.logger?.info({
+          sport,
+          eventId,
+          providerCode: provider.providerCode,
+          participantCount: fetched.participants.length,
+        }, 'Completed participant sync for event');
+        return {
+          ...read,
+          completedAt: this.now(),
+          stats: {
+            providerRecordsReturned: fetched.participants.length,
+            eventsHydrated: 1,
+            participantsReturned: fetched.participants.length,
+            ...syncWriteStats(writeDiagnostics),
+          },
+          writeDiagnostics,
+          warnings: [
+            ...(fetched.participants.length === 0
+              ? [{
+                  code: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS,
+                  reasonCode: null,
+                  message: 'Provider returned event details with no participants.',
+                }]
+              : []),
+            ...warnings,
+          ],
+        };
+      },
+    };
   }
 
   private async runJob(
@@ -405,10 +405,6 @@ function createProviderPayloadCaptureSession(
   }
 
   return null;
-}
-
-function dedupe<T extends string>(items: readonly T[]): T[] {
-  return Array.from(new Set(items));
 }
 
 function toJobLogPayload(job: IngestionJobRecord): Record<string, unknown> {

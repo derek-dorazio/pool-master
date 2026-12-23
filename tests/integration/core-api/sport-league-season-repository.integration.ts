@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { eventDatesFromSlots, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, ProviderCode } from '@poolmaster/shared/domain';
+import { eventDatesFromSlots, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { NextSeasonCreate } from '@poolmaster/shared/db';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -104,6 +104,68 @@ describe('PrismaSportLeagueSeasonRepository', () => {
     ]);
 
     expect([await current(first.league.id), await current(second.league.id)]).toEqual([first.s2026, null]);
+  });
+});
+
+describe('PrismaSportLeagueSeasonRepository played sessions (#3290)', () => {
+  /** A POOLMASTER provider league of this test's own: its provider names our keys. */
+  async function documentsLeague(code: string) {
+    return getPrisma().providerLeague.create({
+      data: {
+        provider: { connect: { code: ProviderCode.POOLMASTER } }, code, name: `Played sessions ${code}`, sport: { connect: { sport: Sport.BASKETBALL } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
+      },
+      select: { id: true },
+    });
+  }
+
+  it('answers every session for a mapping whose provider names our keys, though a session type row names one, and the rows\' types for a vendor\'s; none for no such mapping', async () => {
+    const prisma = getPrisma();
+    const { league, mappingId: vendorMappingId } = await seasonedLeague();
+    const code = `played-${randomUUID().slice(0, 8)}`;
+    const documents = await documentsLeague(code);
+    try {
+      const documentsMappingId = await syncLeagueTo(prisma, league.id, code, ProviderCode.POOLMASTER);
+      await prisma.sportLeagueProviderSessionTypeMapping.createMany({
+        data: [vendorMappingId, documentsMappingId].map((sportLeagueProviderMappingId) => ({ sportLeagueId: league.id, sportLeagueProviderMappingId, providerSessionType: 'Race' })),
+      });
+      const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
+
+      expect(await repository.findPlayedSessions(documentsMappingId)).toEqual({ every: true });
+      expect(await repository.findPlayedSessions(vendorMappingId)).toEqual({ every: false, types: new Set(['Race']) });
+      expect(await repository.findPlayedSessions(randomUUID())).toEqual({ every: false, types: new Set() });
+    } finally {
+      await selectSyncProvider(prisma, league.id, null);
+      await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: documents.id } });
+      await prisma.providerLeague.delete({ where: { id: documents.id } });
+    }
+  });
+
+  it('answers an event\'s played sessions by the mapping its league\'s scores sync reads: every session once scores read a provider naming our keys, the vendor\'s rows before, and none with no scores sync', async () => {
+    const prisma = getPrisma();
+    const { league, mappingId: vendorMappingId, s2026 } = await seasonedLeague();
+    const event = await createSlottedEvent(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: s2026, name: `Played sessions ${randomUUID()}`, slots: [{ startsAt: new Date('2026-03-01T00:00:00.000Z') }] });
+    await prisma.sportLeagueProviderSessionTypeMapping.create({ data: { sportLeagueId: league.id, sportLeagueProviderMappingId: vendorMappingId, providerSessionType: 'Race' } });
+    const code = `played-${randomUUID().slice(0, 8)}`;
+    const documents = await documentsLeague(code);
+    const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
+    try {
+      const vendorRead = await repository.findEventPlayedSessions(event.id);
+      const documentsMapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: documents.id }, select: { id: true } });
+      await selectSyncProvider(prisma, league.id, documentsMapping.id, [ProviderSyncKind.SCORES]);
+      const documentsRead = await repository.findEventPlayedSessions(event.id);
+      await selectSyncProvider(prisma, league.id, vendorMappingId, [ProviderSyncKind.EVENTS]);
+
+      expect([vendorRead, documentsRead, await repository.findEventPlayedSessions(event.id)]).toEqual([
+        { every: false, types: new Set(['Race']) },
+        { every: true },
+        { every: false, types: new Set() },
+      ]);
+    } finally {
+      await selectSyncProvider(prisma, league.id, null);
+      await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: documents.id } });
+      await prisma.providerLeague.delete({ where: { id: documents.id } });
+    }
   });
 });
 

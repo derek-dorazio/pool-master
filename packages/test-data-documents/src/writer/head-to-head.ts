@@ -34,7 +34,7 @@ export type HeadToHeadTeam = {
 export type HeadToHeadFieldTeam = {
   readonly externalId: string;
   readonly ranking?: number;
-  readonly oddsToWin?: number;
+  /** No odds: no feed of ours sends them, so a test field has none until a root admin enters them (FIELD_ROW_ODDS_TO_WIN). */
 };
 
 /** How a played game ended, as the feed states it once it is final. */
@@ -50,13 +50,23 @@ export type HeadToHeadFinal = {
   readonly shootout?: { readonly home: number; readonly away: number };
 };
 
+/**
+ * When a game starts, as precisely as its source states it: an instant, or only the day where no
+ * time is published (a feed then states the start with precision DATE).
+ */
+export type GameStart = { readonly at: string } | { readonly day: string };
+
+/** The instant a start counts from: its time, or the start of its day. */
+const startInstant = (start: GameStart): string => ('at' in start ? start.at : dayInstant(start.day));
+/** The start as the documents state it, with its precision. */
+const statedStart = (start: GameStart) => ('at' in start ? { at: start.at, precision: 'DATE_TIME' as const } : { at: dayInstant(start.day), precision: 'DATE' as const });
+
 export type HeadToHeadGame = {
   /** The provider's id for the game. */
   readonly externalId: string;
   /** 1 for a single game and a series' first; a series' games in the order they are played. */
   readonly gameNumber: number;
-  /** ISO instant the game starts. */
-  readonly startsAt: string;
+  readonly start: GameStart;
   /** The teams by their ids; null while they are still to come. */
   readonly homeTeam: string | null;
   readonly awayTeam: string | null;
@@ -131,7 +141,9 @@ export function headToHeadDocuments(season: HeadToHeadSeason): Written[] {
 
 const gamesOf = (event: HeadToHeadEvent) => event.matches.flatMap((match) => match.games);
 const hasTeams = (game: HeadToHeadGame) => game.homeTeam !== null && game.awayTeam !== null;
-const endOf = (season: HeadToHeadSeason, game: HeadToHeadGame) => new Date(Date.parse(game.startsAt) + season.gameMinutes * 60_000).toISOString();
+/** When a played game is over: its start plus the league's typical game, or the end of its day where only the day is known. */
+const endOf = (season: HeadToHeadSeason, game: HeadToHeadGame) =>
+  'at' in game.start ? new Date(Date.parse(game.start.at) + season.gameMinutes * 60_000).toISOString() : new Date(Date.parse(dayInstant(game.start.day)) + 86_400_000).toISOString();
 
 function eventOf(event: HeadToHeadEvent) {
   const games = gamesOf(event);
@@ -145,10 +157,10 @@ function eventOf(event: HeadToHeadEvent) {
     ...(event.venue !== undefined && { venue: event.venue }),
     ...(event.location !== undefined && { location: event.location }),
     providerSlots: event.slotKeys.map((slotKey) => {
-      const starts = event.matches.filter((match) => match.slotKey === slotKey).flatMap((match) => match.games).map((game) => game.startsAt).sort();
-      const first = starts.at(0) ?? dayInstant(event.startDay);
-      const last = starts.at(-1) ?? dayInstant(event.endDay);
-      return { place: { matchType: 'PROVIDER_CODE' as const, code: slotKey }, startsAt: first, startsAtPrecision: 'DATE_TIME' as const, endsAt: last, endsAtPrecision: 'DATE_TIME' as const };
+      const starts = event.matches.filter((match) => match.slotKey === slotKey).flatMap((match) => match.games).map((game) => statedStart(game.start)).sort((a, b) => a.at.localeCompare(b.at));
+      const first = starts.at(0) ?? { at: dayInstant(event.startDay), precision: 'DATE_TIME' as const };
+      const last = starts.at(-1) ?? { at: dayInstant(event.endDay), precision: 'DATE_TIME' as const };
+      return { place: { matchType: 'PROVIDER_CODE' as const, code: slotKey }, startsAt: first.at, startsAtPrecision: first.precision, endsAt: last.at, endsAtPrecision: last.precision };
     }),
     teams: [...new Set(games.flatMap((game) => [game.homeTeam, game.awayTeam]).filter((team): team is string => team !== null))].sort(),
   };
@@ -195,7 +207,7 @@ function rosterDocument(season: HeadToHeadSeason): DocumentOf<'ROSTER'> {
 function fieldDocuments(season: HeadToHeadSeason, event: HeadToHeadEvent): Written[] {
   const knownAt = new Map<string, string | null>();
   const decidedBy = (team: string, before: HeadToHeadGame) => gamesOf(event)
-    .filter((game) => game.final !== undefined && Date.parse(game.startsAt) < Date.parse(before.startsAt) && (game.homeTeam === team || game.awayTeam === team))
+    .filter((game) => game.final !== undefined && Date.parse(startInstant(game.start)) < Date.parse(startInstant(before.start)) && (game.homeTeam === team || game.awayTeam === team))
     .map((game) => endOf(season, game)).sort().at(-1) ?? null;
   for (const match of event.matches) {
     const first = match.games[0];
@@ -233,7 +245,6 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
         name: teamOf(team.externalId).name,
         ...(teamOf(team.externalId).abbreviation !== undefined && { abbreviation: teamOf(team.externalId).abbreviation }),
         ...(team.ranking !== undefined && { ranking: team.ranking }),
-        ...(team.oddsToWin !== undefined && { odds: { toWin: team.oddsToWin, eventExternalId: event.externalId } }),
       })),
       games: event.matches.filter(listed).map((match) => {
         const [first] = match.games as [HeadToHeadGame, ...HeadToHeadGame[]];
@@ -241,11 +252,11 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
           games: match.games.map((game) => ({
             providerGameId: game.externalId,
             gameNumber: game.gameNumber,
-            ...(game.gameNumber > 1 && { startsAt: { at: game.startsAt, precision: 'DATE_TIME' as const } }),
+            ...(game.gameNumber > 1 && { startsAt: statedStart(game.start) }),
           })),
           slotPlace: { matchType: 'PROVIDER_CODE' as const, code: match.slotKey },
           teams: { homeExternalId: first.homeTeam ?? '', awayExternalId: first.awayTeam ?? '' },
-          scheduledAt: { at: first.startsAt, precision: 'DATE_TIME' as const },
+          scheduledAt: statedStart(first.start),
         };
       }),
     },
@@ -255,7 +266,7 @@ function fieldDocument(season: HeadToHeadSeason, event: HeadToHeadEvent, listed:
 /** At each moment one of the event's games ends: its scores so far, and its box scores so far where it has any. */
 function playedDocuments(season: HeadToHeadSeason, event: HeadToHeadEvent): Written[] {
   // A game called off is stated from its start on, the way a feed states a game it will not play.
-  const settledAt = (game: HeadToHeadGame) => (game.cancelled === true ? game.startsAt : endOf(season, game));
+  const settledAt = (game: HeadToHeadGame) => (game.cancelled === true ? startInstant(game.start) : endOf(season, game));
   const played = gamesOf(event).filter((game) => (game.final !== undefined || game.cancelled === true) && hasTeams(game));
   const moments = [...new Set(played.map(settledAt))].sort();
   const boxScores = season.boxScores ?? [];
@@ -280,7 +291,7 @@ function scoresDocument(source: DocumentSource, event: HeadToHeadEvent, games: r
     scores: {
       category: 'GAME',
       games: games.map((game) => {
-        const teams = { homeTeamExternalId: game.homeTeam ?? '', awayTeamExternalId: game.awayTeam ?? '', scheduledAt: game.startsAt };
+        const teams = { homeTeamExternalId: game.homeTeam ?? '', awayTeamExternalId: game.awayTeam ?? '', scheduledAt: startInstant(game.start) };
         if (game.cancelled === true) {
           return { providerGameId: game.externalId, ...(game.gameNumber > 1 && { gameNumber: game.gameNumber }), ...teams, state: ProviderGameState.CANCELLED, homeScore: null, awayScore: null };
         }

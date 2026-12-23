@@ -114,7 +114,8 @@ with a ten-minute floor:
 
 | Job | Usual | Limit |
 |---|---|---|
-| `changes`, `all-contract-gates`, `service-lint-typecheck`, `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
+| `service-lint (<pass>)` ×5, `service-typecheck` | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); typecheck 2.4 to 4.2 min, each plus ~2 to 3 min of setup (#3674) | 15 |
+| `changes`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the jobs above, #3674), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |
 | `service-integration-tests (1/6)`–`(6/6)` shards | about 13 min projected (#2441; four hash-split shards reached 22 min by 2026-12-03); re-measure after a few runs | 25 |
@@ -316,7 +317,10 @@ flowchart TD
   CH --> PB
   CH --> EL
   CH --> SD
-  CG --> LT[service-lint-typecheck]
+  CG --> SL[service-lint ×5]
+  CG --> ST[service-typecheck]
+  SL --> LT[service-lint-typecheck]
+  ST --> LT
   CG --> SU[service-unit-tests]
   CG --> SI[service-integration-tests]
   CG --> SF[service-functional-api-tests]
@@ -350,7 +354,7 @@ flowchart TD
   classDef deploy fill:#e6ffed,stroke:#15803d
   classDef report fill:#f3f4f6,stroke:#6b7280
 
-  class CG,LT,CH gate
+  class CG,LT,CH,SL,ST gate
   class SU,SI,SF,PU,SB,MB,PB,EL test
   class SD gate
   class PI,MQ,DQ,E2E deploy
@@ -359,6 +363,18 @@ flowchart TD
 
 `all-contract-gates` is the gate. Every other job depends on it, directly or
 through `service-lint-typecheck`, so if it fails nothing else runs.
+
+`service-lint-typecheck` is no longer one job's chain of lint then typecheck (#3674). On one
+runner the five ESLint passes and then the three typechecks took 7.7 to 13.1 min (35 runs on
+2026-12-23; lint alone 4.6 to 7.9 min, varying about 1.7x by runner), and PR 3649's run hit the
+15-minute limit mid-typecheck with nothing wrong. Now `service-lint` runs each pass of
+`npm run lint:service` (`lint:service:core-api`, `:packages`, `:tests-unit`,
+`:tests-integration`, `:tests-rest`) as a matrix job of its own, `service-typecheck` runs
+`typecheck:service`, `typecheck:tests` and `typecheck:e2e`, all in parallel, and
+`service-lint-typecheck` is the job that needs them and is green only when every one succeeded:
+a failed, cancelled or skipped pass fails it (`scripts/service-lint-typecheck.test.mjs`). It
+keeps its name, so it is still the required check in `protect-main` and what the gated jobs
+need. Locally, `npm run lint:service` still runs the five passes in turn.
 
 The three service test suites run as separate jobs in parallel, each with its own
 Postgres where it needs one, and start as soon as `all-contract-gates` passes —
