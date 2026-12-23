@@ -22,6 +22,7 @@
 
 import { type ProviderCode,
   AdminOverrideFact,
+  ScoringFamily,
   type StandingAdminOverride,
   compareScores,
   GameSideStatus,
@@ -63,7 +64,8 @@ import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSIT
 import { feedIdsOfCandidates, matchAmong, resolveParticipantRow, type ParticipantRowResolution } from '../../sport-catalog/participant-row-resolver';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../../admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
+import { eventPlaceIsFed } from '../event-place-source';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
@@ -346,7 +348,17 @@ export class StrokePlayResultService {
     // The feed's write reads the rounds' standing overrides before the stored rounds, under the event's lock in the
     // batch's unit of work (#3501): no root admin's entry comes between this read, the stored
     // rounds read next, and the write. One read, however many golfers.
-    const standingRounds = feed === undefined ? [] : await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.STROKE_PLAY_ROUND], { sportEventId });
+    // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
+    // are read in the same read: no write moves them but the feed's own stated place, decided
+    // against each (#3284). The write's source says whether the event is a test event: the feed's
+    // and a root admin's write are on a synced event, a TEST_DATA write and the upload with no
+    // source (`applyRoundScores`, test events only) on a test event.
+    const onTestEvent = feed === undefined && (direct === undefined || direct.source.kind === 'TEST_DATA');
+    const placeFed = eventPlaceIsFed(STROKE_PLAY_EVENT, { isTestEvent: onTestEvent });
+    const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND]), ...(placeFed ? [AdminOverrideFact.FIELD_ROW_PLACE] : [])];
+    const standingOverrides = factsHeld.length === 0 ? [] : await standingOverridesToWrite(this.deps.overrides, factsHeld, { sportEventId });
+    const standingRounds = standingOverrides.filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
+    const standingPlaces = standingOverrides.filter((override) => override.fact === AdminOverrideFact.FIELD_ROW_PLACE);
     const [stored, standings] = await Promise.all([
       this.deps.fieldGames.findResults(sportEventId),
       this.deps.fieldGames.findStandings(sportEventId),
@@ -354,8 +366,8 @@ export class StrokePlayResultService {
     const storedByKey = new Map(stored.map((result) => [roundKey(result.sportEventParticipantId, result.roundNumber), result]));
 
     const sideWrites = writes.map((write) => ({ write, side: sideWriteOf(write), before: storedByKey.get(roundKey(write.sportEventParticipantId, write.round.roundNumber)) }));
-    const decided = feed === undefined ? NO_OVERRIDES_MET : this.decideOverriddenRounds(sideWrites, standingRounds, feed.providerCode);
-    const planned = sideWrites.filter(({ before }) => before === undefined || !decided.heldOut.has(before.sideResultId)).map(({ write, side, before }) => (
+    const decidedRounds = feed === undefined ? NO_OVERRIDES_MET : this.decideOverriddenRounds(sideWrites, standingRounds, feed.providerCode);
+    const planned = sideWrites.filter(({ before }) => before === undefined || !decidedRounds.heldOut.has(before.sideResultId)).map(({ write, side, before }) => (
       { write, side, before, disposition: before === undefined ? 'CREATED' as const : sameSide(before, side) ? 'UNCHANGED' as const : 'UPDATED' as const }
     ));
     const changed = planned.filter((plan) => plan.disposition !== 'UNCHANGED');
@@ -391,7 +403,9 @@ export class StrokePlayResultService {
     // A round called off, or a call-off taken back, moves every golfer's totals, not only those named.
     const callOffMoved = [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber)) || [...calledOffBefore].some((roundNumber) => !calledOff.has(roundNumber));
 
-    const standingWrites = standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved });
+    const held = holdPlaces(standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved }), standings, standingPlaces, writes, feed);
+    const standingWrites = held.standings;
+    const decided = mergeOverridesMet(decidedRounds, held.met);
     const standingByEntry = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
     const changedStandings = standingWrites.filter((write) => {
       const before = standingByEntry.get(write.sportEventParticipantId);
@@ -481,6 +495,39 @@ export class StrokePlayResultService {
       });
     }
     return met;
+  }
+
+  /**
+   * A field row's place in its event, written by hand (#3284): what a root admin's FIELD_ROW_PLACE
+   * entry and its override's actions write, only where the event's place is fed (the entry asks
+   * `eventPlaceIsFed` first). A FEED source writes the feed's place a removed correction held out,
+   * as the feed's (#3502); a null place clears it, the removal of a fill where the feed had stated
+   * none. The standing keeps its status and totals, and the event's boards are rebuilt with the
+   * write. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet: a place comes with a result.
+   */
+  async writePlace(sportEventId: string, sportEventParticipantId: string, place: FieldRowPlace | null, source: FactSource, at: Date): Promise<void> {
+    const [standing] = await this.deps.fieldGames.findStandingsOfRows([sportEventParticipantId]);
+    if (standing === undefined) {
+      throw new StrokePlayResultError(`Field row ${sportEventParticipantId} of sport event ${sportEventId} has no standing yet.`, 'EVENT_PLACE_NO_STANDING', 409);
+    }
+    // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
+    const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
+    await this.deps.fieldGames.applyResults(sportEventId, {
+      games: [],
+      standings: [{
+        sportEventParticipantId,
+        status: standing.status,
+        total: standing.total,
+        scoreToPar: standing.scoreToPar,
+        asOf: at,
+        position: place?.position ?? null,
+        displayPosition: place?.displayPosition ?? null,
+      }],
+      jobs: rebuild.jobs,
+      writtenAt: at,
+      enterableFacts: unheldFactsWriteOf(source, at),
+    });
+    rebuild.queued();
   }
 
   // ===========================================================================
@@ -850,6 +897,71 @@ interface OverridesMet {
 }
 
 const NO_OVERRIDES_MET: OverridesMet = { heldOut: new Set(), effects: [], flags: [], rows: [] };
+
+/** The overrides of two parts of one write, as one: what the write does to each, its flags and its change rows. */
+function mergeOverridesMet(a: OverridesMet, b: OverridesMet): OverridesMet {
+  if (b === NO_OVERRIDES_MET) return a;
+  return { heldOut: new Set([...a.heldOut, ...b.heldOut]), effects: [...a.effects, ...b.effects], flags: [...a.flags, ...b.flags], rows: [...a.rows, ...b.rows] };
+}
+
+/** The events this service writes: every one is scored by stroke play. */
+const STROKE_PLAY_EVENT = { scoringFamily: ScoringFamily.STROKE_PLAY } as const;
+
+const FIELD_ROW_PLACE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE];
+
+/** A standing's place as the FIELD_ROW_PLACE fact holds it; null where it has none. The one reading of a standing as the fact. */
+export function fieldRowPlaceOf(standing: Pick<FieldStanding, 'position' | 'displayPosition'>): FieldRowPlace | null {
+  return standing.position === null || standing.displayPosition === null ? null : { position: standing.position, displayPosition: standing.displayPosition };
+}
+
+/**
+ * Each standing as the write leaves it, with the places root admins' overrides stand on held
+ * (#3284; rules/domain-model-conventions-rules.md §17 *A fed value and an admin's override*):
+ * `standing` is the event's standing place overrides, read under its lock with the write's other
+ * overrides. A held place moves only by the feed's own stated place for its golfer, decided by
+ * `decideAutoWrite` against the place as stored; a write that states none for the golfer (an
+ * admin's round, or a feed run with no place for them yet) leaves it as stored, as does one that
+ * works places out, since a worked-out place is never the feed's. What each decision does to its
+ * override rides the write, its flag and change row going back to the publisher.
+ */
+function holdPlaces(
+  standings: readonly FieldStandingWrite[],
+  stored: readonly FieldStanding[],
+  standing: readonly StandingAdminOverride[],
+  writes: readonly (RoundWrite & { participantExternalId?: string })[],
+  feed: { providerCode: ProviderCode } | undefined,
+): { standings: FieldStandingWrite[]; met: OverridesMet } {
+  if (standing.length === 0) return { standings: [...standings], met: NO_OVERRIDES_MET };
+  const met: OverridesMet = { heldOut: new Set(), effects: [], flags: [], rows: [] };
+  const storedByEntry = new Map(stored.map((each) => [each.sportEventParticipantId, each]));
+  const held = standings.map((write) => {
+    const override = standing.find((each) => each.subjectId === write.sportEventParticipantId);
+    const before = storedByEntry.get(write.sportEventParticipantId);
+    if (override === undefined || before === undefined) return write;
+    const storedPlace = fieldRowPlaceOf(before);
+    const keep = { ...write, position: before.position, displayPosition: before.displayPosition };
+    const stated = feed === undefined ? undefined : writes.find((each) => each.sportEventParticipantId === write.sportEventParticipantId && each.place !== undefined);
+    if (feed === undefined || stated?.place === undefined) return keep;
+    const { position, displayPosition } = scoreRankOf(stated.place.position, stated.place.tied);
+    const incoming: FieldRowPlace = { position, displayPosition };
+    const outcome = decideAutoWrite(FIELD_ROW_PLACE, override, storedPlace, incoming);
+    if (outcome.effect !== null) met.effects.push(outcome.effect);
+    if (outcome.flag !== null) met.flags.push({ overrideId: override.id, flag: outcome.flag });
+    met.rows.push({
+      id: override.id,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE,
+      providerCode: feed.providerCode,
+      ...(stated.participantExternalId === undefined ? {} : { externalId: stated.participantExternalId }),
+      internalId: write.sportEventParticipantId,
+      before: { ...storedPlace },
+      after: { ...incoming },
+      disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+    });
+    const writesIncoming = outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE || outcome.decision === AutoWriteDecision.WRITE;
+    return writesIncoming ? { ...write, ...incoming } : keep;
+  });
+  return { standings: held, met };
+}
 
 /**
  * A golfer's round as the override fact holds it: its strokes, to par, holes thru and how it ended;

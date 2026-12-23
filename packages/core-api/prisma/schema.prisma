@@ -786,6 +786,7 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_SEED
   FIELD_ROW_ODDS_TO_WIN
   FIELD_ROW_STATUS
+  FIELD_ROW_PLACE
   SEASON_SCHEDULE_STATE
   PARTICIPANT_NAME
   PARTICIPANT_NATIONALITY
@@ -5550,9 +5551,9 @@ model SportEventParticipantStanding {
   id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId String                    @unique @map("sport_event_participant_id") @db.Uuid
-  /// Source: FEED (a stroke-play feed's stated place, #2352) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
+  /// Source: FEED (a stroke-play feed's stated place, #2352) | ADMIN (a root admin's FIELD_ROW_PLACE override where the event's place is fed, `eventPlaceIsFed`, #3284) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   position                Int?
-  /// Source: FEED (a stroke-play feed's stated place, "T3" when shared, #2352) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
+  /// Source: FEED (a stroke-play feed's stated place, "T3" when shared, #2352) | ADMIN (with `position`, one FIELD_ROW_PLACE override, #3284) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   displayPosition         String?                   @map("display_position") @db.VarChar(20)
   /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   status                  ParticipantStandingStatus @default(ACTIVE)
@@ -7491,7 +7492,7 @@ model AdminOverride {
   /// The Game side whose period scores, final score or round of stroke play this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE and STROKE_PLAY_ROUND.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
-  /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.
+  /// The field row whose ranking, seed, odds, status or stated place this is (#3286, #3284); set exactly for the FIELD_ROW_ facts.
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId              String?                         @map("sport_event_participant_id") @db.Uuid
   /// The Season whose own fact this is (#2644): whether its schedule is complete; set exactly for SEASON_SCHEDULE_STATE.

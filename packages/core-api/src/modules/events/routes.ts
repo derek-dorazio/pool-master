@@ -393,6 +393,47 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.setEventParticipantStatus,
   });
 
+  fastify.get('/:eventId/participants/:sportEventParticipantId/place', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Read what a field row\'s place entry offers',
+      description: 'The row\'s place in its event now, whether a root admin may enter it (enterEventParticipantPlace), and the override that holds it (#3284). '
+        + 'A place may be entered only where the event\'s place is fed: a stroke play event a feed syncs, whose feed states each golfer\'s place. A place worked out from results (a race, a bracket, any test event) is not offered: the result it is worked out from is corrected instead. A row with no standing yet is not offered either. Changes nothing. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included. Root admin only.',
+      operationId: 'getEventParticipantPlace',
+      params: {
+        type: 'object',
+        required: ['eventId', 'sportEventParticipantId'],
+        properties: { eventId: uuid, sportEventParticipantId: uuid },
+      },
+      response: { 200: schemaRef('FieldRowPlaceResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.getEventParticipantPlace,
+  });
+
+  fastify.put('/:eventId/participants/:sportEventParticipantId/place', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a field row\'s place',
+      description: 'A root admin\'s place for one row of the event\'s field, where getEventParticipantPlace offers it (#3284): saved as the position, shown "T3" when tied, with one AdminOverride on the row opened in the same request with the admin\'s note. '
+        + 'A correction over the feed\'s stated place, or a fill where the feed has stated none. The score sync leaves the place standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed states another, until the feed states the same place (the override closes) or the admin removes it (removeAdminOverride), which writes the feed\'s place it held out or asks the feed for the event. '
+        + 'The row keeps its status and totals; the event\'s boards are rebuilt with the write. An event\'s place settles no contest, so the entry changes nothing settled. '
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field. 422 EVENT_PLACE_WORKED_OUT where the event\'s place is worked out from results (a race, a bracket, any test event): correct the result instead. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet. '
+        + '409 ADMIN_OVERRIDE_SAME_AS_FEED for the place the row already holds. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the feed\'s place a standing correction holds out: the way back is removeAdminOverride. Root admin only.',
+      operationId: 'enterEventParticipantPlace',
+      params: {
+        type: 'object',
+        required: ['eventId', 'sportEventParticipantId'],
+        properties: { eventId: uuid, sportEventParticipantId: uuid },
+      },
+      body: schemaRef('EnterFieldRowPlaceRequest'),
+      response: { 200: schemaRef('EnterFieldRowPlaceResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.enterEventParticipantPlace,
+  });
+
   fastify.delete('/:eventId/participants/:sportEventParticipantId', {
     ...write,
     schema: {

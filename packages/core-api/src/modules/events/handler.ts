@@ -15,6 +15,9 @@ import type {
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
   GolfRoundEntryResponse,
+  EnterFieldRowPlaceRequest,
+  EnterFieldRowPlaceResponse,
+  FieldRowPlaceResponse,
   SportEventResponse,
   SportEventContestListResponse,
   SportEventRoundListResponse,
@@ -143,7 +146,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, placeEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -307,6 +310,23 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, sportEventParticipantId } = request.params;
       const consequence = await field.setStatus(eventId, sportEventParticipantId, request.body.toStatus, { userId: rootAdminUserId(request), note: request.body.note });
       return { sportEventParticipantId, consequence: consequence === null ? null : toFieldRowStatusConsequenceDto(consequence) };
+    },
+
+    /** What a field row's place entry offers now (#3284): its place, whether it may be entered, and the override that holds it. */
+    getEventParticipantPlace: async (
+      request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string } }>,
+    ): Promise<FieldRowPlaceResponse> => {
+      const { eventId, sportEventParticipantId } = request.params;
+      return { sportEventParticipantId, ...(await placeEntries.offer(eventId, sportEventParticipantId)) };
+    },
+
+    /** A root admin enters a field row's place where the event's place is fed (#3284). */
+    enterEventParticipantPlace: async (
+      request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string }; Body: EnterFieldRowPlaceRequest }>,
+    ): Promise<EnterFieldRowPlaceResponse> => {
+      const { eventId, sportEventParticipantId } = request.params;
+      const { note, position, tied } = request.body;
+      return { sportEventParticipantId, ...(await placeEntries.enter(eventId, sportEventParticipantId, { position, tied }, { userId: rootAdminUserId(request), note })) };
     },
 
     removeEventParticipant: async (

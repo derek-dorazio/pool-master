@@ -8,6 +8,7 @@ import {
   GameSideStatus,
   gameNumbered,
   MatchStatus,
+  ParticipantStandingStatus,
   ParticipantStatus,
   PeriodKind,
   ProviderCode,
@@ -27,8 +28,8 @@ import {
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import type { FieldSideResult, SlotStatusState, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import type { StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import type { FieldSideResult, FieldStanding, SlotStatusState, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { FieldRowPlace, StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/modules/events/admin-override-fact-access';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
@@ -66,6 +67,10 @@ const golfSide = (sideNumber: number, values: Pick<FieldSideResult, 'score' | 's
   sideResultId: `side-result-${String(sideNumber)}`, gameId: FIELD_GAME_ID, sideNumber, roundNumber: 1, seasonSlotId: FIELD_SLOT_ID, gameStatus: MatchStatus.IN_PROGRESS, gameCompletedAt: null, updatedAt: AT,
   sportEventParticipantId: `field-row-${String(sideNumber)}`, position: null, startPosition: null, ...values,
 });
+/** Field row 1's standing: shares third. Row 2 has none. */
+const PLACE_STANDINGS: FieldStanding[] = [
+  { id: 'standing-1', sportEventParticipantId: 'field-row-1', position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.IN_PROGRESS, asOf: null, total: 140, scoreToPar: -4 },
+];
 const GOLF_ROUNDS: FieldSideResult[] = [
   golfSide(1, { score: 70, scoreToPar: -2, periodsCompleted: 18, status: GameSideStatus.FINISHED }),
   golfSide(2, { score: null, scoreToPar: null, periodsCompleted: null, status: null }),
@@ -99,6 +104,8 @@ function setup() {
   const findBySportEvent = jest.fn(async (_id: string) => matches);
   const findResultsOfGames = jest.fn(async (_gameIds: readonly string[]) => GOLF_ROUNDS);
   const correctRound = jest.fn(async (_sportEventId: string, _at: { gameId: string; sideNumber: number }, _round: StrokePlayRound, _source: unknown, _when: Date) => undefined);
+  const findStandingsOfRows = jest.fn(async (_rowIds: readonly string[]): Promise<FieldStanding[]> => PLACE_STANDINGS);
+  const writePlace = jest.fn(async (_sportEventId: string, _rowId: string, _place: FieldRowPlace | null, _source: unknown, _when: Date) => undefined);
   // The decided match's slot is COMPLETED, and a COMPLETED squares contest was played on its Game 1.
   const slotsOf = jest.fn(async (_ids: readonly string[]) => [{ ...SETTLED_SLOT, seasonSlotId: match.slot.seasonSlotId }]);
   const squaresOn = jest.fn(async (gameIds: readonly string[]) => gameIds.includes(gameOneId) ? [{ squaresGame: { sportEventRoundMatchGameId: gameOneId } } as Contest] : []);
@@ -126,8 +133,8 @@ function setup() {
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
-    fieldGames: { findResultsOfGames },
-    strokePlay: { correctRound },
+    fieldGames: { findResultsOfGames, findStandingsOfRows },
+    strokePlay: { correctRound, writePlace },
     seasons: { findScheduleStates },
     seasonSchedule: { writeByAdmin },
     participants: { findByIds: findParticipants },
@@ -184,7 +191,7 @@ function setup() {
     ...base, id, kind: AdminOverrideKind.CORRECTION, subjectId: participantId, fact,
     where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId, participantId },
   });
-  return { accesses, atParticipant, writeFacts, findParticipants, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
+  return { accesses, atParticipant, writeFacts, findParticipants, findStandingsOfRows, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -474,6 +481,56 @@ describe('a golfer\'s round, for the override actions (#3284)', () => {
     await expect(rounds.settledSlotsOf([atRound(1)])).resolves.toEqual(new Map([['override-1', { ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID }]]));
     slotsOf.mockResolvedValueOnce([{ ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID }]);
     await expect((await rounds.read(atRound(1))).settledSlot()).resolves.toEqual({ ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID });
+  });
+});
+
+describe('a field row\'s place, for the override actions (#3284)', () => {
+  it('reads the place from the row\'s standing, the position with how it is shown, and null for a row with no standing yet', async () => {
+    const { accesses, atFieldRow } = setup();
+    const places = accesses[AdminOverrideFact.FIELD_ROW_PLACE];
+
+    expect((await places.read(atFieldRow(AdminOverrideFact.FIELD_ROW_PLACE, 'field-row-1'))).value).toEqual({ position: 3, displayPosition: 'T3' });
+    expect((await places.read(atFieldRow(AdminOverrideFact.FIELD_ROW_PLACE, 'field-row-2'))).value).toBeNull();
+  });
+
+  it('reads many places by override id in one read of their rows\' standings, and none for no overrides', async () => {
+    const { accesses, atFieldRow, findStandingsOfRows } = setup();
+    const places = accesses[AdminOverrideFact.FIELD_ROW_PLACE];
+
+    const values = await places.readValues([atFieldRow(AdminOverrideFact.FIELD_ROW_PLACE, 'field-row-1'), atFieldRow(AdminOverrideFact.FIELD_ROW_PLACE, 'field-row-2', { id: 'override-2' })]);
+
+    expect([...values]).toEqual([['override-1', { position: 3, displayPosition: 'T3' }], ['override-2', null]]);
+    expect(findStandingsOfRows.mock.calls).toEqual([[['field-row-1', 'field-row-2']]]);
+    await expect(places.readValues([])).resolves.toEqual(new Map());
+    expect(findStandingsOfRows.mock.calls).toHaveLength(1);
+  });
+
+  it('writes a place back through the stroke-play results\' one place write, clears a removed fill\'s place there with a null, writes the feed\'s held place there as the feed\'s, and is unplaced when nothing is held', async () => {
+    const { accesses, atFieldRow, writePlace } = setup();
+    const places = accesses[AdminOverrideFact.FIELD_ROW_PLACE];
+    const place: FieldRowPlace = { position: 2, displayPosition: '2' };
+    const override = atFieldRow(AdminOverrideFact.FIELD_ROW_PLACE, 'field-row-1');
+
+    await places.write(override, place, ADMIN, AT);
+    await places.write(override, null, ADMIN, AT);
+    await places.feed?.write(override, place, FEED, AT);
+
+    expect(writePlace.mock.calls).toEqual([
+      [EVENT_ID, 'field-row-1', place, ADMIN, AT],
+      [EVENT_ID, 'field-row-1', null, ADMIN, AT],
+      [EVENT_ID, 'field-row-1', place, FEED, AT],
+    ]);
+    expect(eventSyncReturn(places.feed?.returns).syncKinds).toEqual([ProviderSyncKind.SCORES]);
+    expect(places.feed?.unstatedValue).toBeNull();
+  });
+
+  it('answers no settled slot for a place, from one override or many: an event\'s place settles no contest', async () => {
+    const { accesses, atFieldRow } = setup();
+    const places = accesses[AdminOverrideFact.FIELD_ROW_PLACE];
+    const override = atFieldRow(AdminOverrideFact.FIELD_ROW_PLACE, 'field-row-1');
+
+    await expect(places.settledSlotsOf([override])).resolves.toEqual(new Map([['override-1', null]]));
+    await expect((await places.read(override)).settledSlot()).resolves.toBeNull();
   });
 });
 

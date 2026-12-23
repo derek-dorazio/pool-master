@@ -40,6 +40,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     case AdminOverrideFact.STROKE_PLAY_ROUND:
       return <span>{strokePlayRoundText(value)}</span>;
+    case AdminOverrideFact.FIELD_ROW_PLACE:
+      return <span>{value.displayPosition}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.PARTICIPANT_NAME:

@@ -460,6 +460,33 @@ const SetFieldRowStatusRequestSchema = z.object({
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 
+const FieldRowPlaceDtoSchema = z.object({
+  position: z.number().int().min(1).describe('The row\'s place in its event: 1 is best, and a tie shares a place.'),
+  displayPosition: z.string().describe('The place as shown: "3", or "T3" when shared.'),
+}).describe('A field row\'s place in its event (#3284).');
+
+const FieldRowPlaceResponseSchema = z.object({
+  sportEventParticipantId: z.uuid(),
+  place: FieldRowPlaceDtoSchema.nullable().describe('The row\'s place now; null while it has none.'),
+  enterable: z.boolean().describe('Whether a root admin may enter the row\'s place (enterEventParticipantPlace): only where the event\'s place is fed, a stroke play event a feed syncs, and the row has a standing. A place worked out from results (a race, a bracket, a test event) is never entered: the result it is worked out from is corrected instead.'),
+  adminOverrideId: z.uuid().nullable().describe('The standing override that holds the place (getAdminOverride); null where the place, if any, is the feed\'s. Removing the override (removeAdminOverride) brings the feed\'s place back.'),
+}).describe('What a field row\'s place entry offers now (#3284).');
+export type FieldRowPlaceResponse = z.infer<typeof FieldRowPlaceResponseSchema>;
+
+const EnterFieldRowPlaceRequestSchema = z.object({
+  position: z.number().int().min(1).describe('The row\'s place in its event: 1 is best.'),
+  tied: z.boolean().describe('Whether another row shares the place: it is then shown "T3".'),
+  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the place. The place stands over the feed\'s until the feed states the same place or the override is removed.'),
+}).describe('A root admin\'s place for one field row, where the event\'s place is fed (#3284).');
+export type EnterFieldRowPlaceRequest = z.infer<typeof EnterFieldRowPlaceRequestSchema>;
+
+const EnterFieldRowPlaceResponseSchema = z.object({
+  sportEventParticipantId: z.uuid(),
+  place: FieldRowPlaceDtoSchema.describe('The place as saved, shown "T3" when tied.'),
+  adminOverrideId: z.uuid().describe('The override the entry opened (getAdminOverride).'),
+}).describe('A field row\'s place entered by a root admin.');
+export type EnterFieldRowPlaceResponse = z.infer<typeof EnterFieldRowPlaceResponseSchema>;
+
 export const SportEventParticipantResponseSchema = z.object({
   participant: SportEventParticipantDtoSchema,
 }).describe('One field row.');
@@ -516,3 +543,6 @@ const GolfRoundEntryResponseSchema = SportEventParticipantResponseSchema.extend(
 }).describe('The golfer\'s field row after a root admin\'s round was saved, with what the entry did.');
 export type GolfRoundEntryResponse = z.infer<typeof GolfRoundEntryResponseSchema>;
 registerSchema('GolfRoundEntryResponse', GolfRoundEntryResponseSchema);
+registerSchema('FieldRowPlaceResponse', FieldRowPlaceResponseSchema);
+registerSchema('EnterFieldRowPlaceRequest', EnterFieldRowPlaceRequestSchema);
+registerSchema('EnterFieldRowPlaceResponse', EnterFieldRowPlaceResponseSchema);

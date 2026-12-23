@@ -114,16 +114,16 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       where: { sportEventParticipant: { sportEventId } },
       orderBy: { sportEventParticipantId: 'asc' },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      sportEventParticipantId: row.sportEventParticipantId,
-      position: row.position,
-      displayPosition: row.displayPosition,
-      status: row.status,
-      asOf: row.asOf,
-      total: row.total,
-      scoreToPar: row.scoreToPar,
-    }));
+    return rows.map(toFieldStanding);
+  }
+
+  async findStandingsOfRows(sportEventParticipantIds: readonly string[]): Promise<FieldStanding[]> {
+    if (sportEventParticipantIds.length === 0) return [];
+    const rows = await this.prisma.sportEventParticipantStanding.findMany({
+      where: { sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      orderBy: { sportEventParticipantId: 'asc' },
+    });
+    return rows.map(toFieldStanding);
   }
 
   /**
@@ -297,4 +297,18 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
     // round that decision writes.
     await updateSideResult(tx, row.id, columnsOf(result.side));
   }
+}
+
+/** A standing row as the field results read it. */
+function toFieldStanding(row: Prisma.SportEventParticipantStandingGetPayload<object>): FieldStanding {
+  return {
+    id: row.id,
+    sportEventParticipantId: row.sportEventParticipantId,
+    position: row.position,
+    displayPosition: row.displayPosition,
+    status: row.status,
+    asOf: row.asOf,
+    total: row.total,
+    scoreToPar: row.scoreToPar,
+  };
 }

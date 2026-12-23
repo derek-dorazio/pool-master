@@ -32,6 +32,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, oddsToWin: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_STATUS:
       return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.FIELD_ROW_PLACE:
+      return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, scheduleState: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.PARTICIPANT_NAME: {

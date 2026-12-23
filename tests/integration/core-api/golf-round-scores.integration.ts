@@ -634,6 +634,140 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
   });
 });
 
+describe('Golf round scores — a root admin\'s place on a synced event (#3284)', () => {
+  /** A synced event whose feed places Rory, with the root admin's place routes and the override actions. */
+  async function syncedPlace(name: string, isTestData = false) {
+    const { event, rory } = await createField(name, 1, isTestData);
+    const prisma = getPrisma();
+    await prisma.participantProviderMapping.create({
+      data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
+    });
+    /** One score sync sending Rory's finished round 1 with the place the feed states for him. */
+    const tick = (scoreToPar: number, place: { position: number; tied: boolean } | null) => publishLinked({
+      category: 'GOLF',
+      externalEventId: event.externalId,
+      rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 72 + scoreToPar, scoreToPar, thru: 18, status: 'FINISHED' as const, ...(place === null ? {} : { place }) }],
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    const admin = await createTestUser({ isRootAdmin: true });
+    const url = `/api/v1/events/${event.id}/participants/${rory.sep.id}/place`;
+    const enter = (payload: Record<string, unknown>) => getApp().inject({ method: 'PUT', url, headers: admin.headers, payload });
+    const offer = () => getApp().inject({ method: 'GET', url, headers: { authorization: `Bearer ${admin.accessToken}` } });
+    const act = (overrideId: string, action: 'removal' | 'keep', note?: string) => getApp().inject({
+      method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
+    });
+    /** Rory's place overrides, oldest first. */
+    const overrides = () => prisma.adminOverride.findMany({
+      where: { sportEventParticipantId: rory.sep.id, fact: AdminOverrideFact.FIELD_ROW_PLACE },
+      select: { id: true, kind: true, status: true, closeReason: true, note: true },
+      orderBy: { enteredAt: 'asc' },
+    });
+    const placeOf = async () => prisma.sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: rory.sep.id }, select: { position: true, displayPosition: true, total: true, scoreToPar: true } });
+    const findingsOf = (adminOverrideId: string) => prisma.providerSyncFinding.findMany({ where: { adminOverrideId }, select: { kind: true, status: true } });
+    return { event, rory, tick, enter, offer, act, overrides, placeOf, findingsOf };
+  }
+  const NOTE = 'The playoff was won at the second extra hole.';
+
+  it('offers the place of a golfer the feed placed, then opens a correction with the note that the score sync keeps while the feed states another place, raising FEED_DISAGREES_WITH_OVERRIDE', async () => {
+    const { tick, enter, offer, overrides, placeOf, findingsOf } = await syncedPlace('place-held');
+    await tick(-4, { position: 2, tied: true });
+    const offered = await offer();
+    expect([offered.statusCode, offered.json()]).toEqual([200, expect.objectContaining({ place: { position: 2, displayPosition: 'T2' }, enterable: true, adminOverrideId: null })]);
+
+    const entered = await enter({ position: 1, tied: false, note: NOTE });
+    expect([entered.statusCode, entered.json()]).toEqual([200, expect.objectContaining({ place: { position: 1, displayPosition: '1' } })]);
+    await tick(-5, { position: 2, tied: true });
+
+    // The feed's totals are written; its place is held out.
+    expect(await placeOf()).toEqual({ position: 1, displayPosition: '1', total: 67, scoreToPar: -5 });
+    const [override] = await overrides();
+    expect(override).toMatchObject({ kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, note: NOTE });
+    await expect(findingsOf(expectDefined(override).id)).resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN }]);
+    expect((await offer()).json()).toMatchObject({ adminOverrideId: override.id });
+  });
+
+  it('closes a corrected place as FEED_AGREED once the feed states it, which then stands as the feed\'s', async () => {
+    const { tick, enter, overrides, placeOf } = await syncedPlace('place-agreed');
+    await tick(-4, { position: 2, tied: true });
+    expect((await enter({ position: 1, tied: false, note: NOTE })).statusCode).toBe(200);
+
+    await tick(-4, { position: 1, tied: false });
+
+    expect(await overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED })]);
+    expect(await placeOf()).toMatchObject({ position: 1, displayPosition: '1' });
+  });
+
+  it('removes a correction on a synced event past its sync window by writing the feed\'s place it held out, as the feed\'s, closed RELEASED_BY_ADMIN', async () => {
+    const { event, tick, enter, act, overrides, placeOf } = await syncedPlace('place-released-held');
+    await tick(-4, { position: 2, tied: true });
+    expect((await enter({ position: 1, tied: false, note: NOTE })).statusCode).toBe(200);
+    await tick(-4, { position: 3, tied: false });
+    const [{ id }] = await overrides();
+    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await selectSyncProvider(getPrisma(), event.sportLeagueId, mapping.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+
+    try {
+      expect((await act(id, 'removal')).statusCode).toBe(200);
+    } finally {
+      await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
+    }
+
+    expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+    expect(await placeOf()).toMatchObject({ position: 3, displayPosition: '3' });
+  });
+
+  it('keeps a kept correction\'s place while the feed states the place it was kept against, and opens it again, still held, when the feed states a new one', async () => {
+    const { tick, enter, act, overrides, placeOf } = await syncedPlace('place-kept');
+    await tick(-4, { position: 2, tied: true });
+    expect((await enter({ position: 1, tied: false, note: NOTE })).statusCode).toBe(200);
+    await tick(-4, { position: 2, tied: true });
+    const [{ id }] = await overrides();
+
+    expect((await act(id, 'keep', 'The committee confirmed the playoff.')).statusCode).toBe(200);
+    await tick(-4, { position: 2, tied: true });
+    expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.KEPT_OVER_FEED })]);
+    await tick(-4, { position: 3, tied: false });
+
+    expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.OPEN })]);
+    expect(await placeOf()).toMatchObject({ position: 1, displayPosition: '1' });
+  });
+
+  it('refuses the place the golfer holds with 409 ADMIN_OVERRIDE_SAME_AS_FEED, a golfer with no standing with 409 EVENT_PLACE_NO_STANDING, and a place with no note with 400, opening no override', async () => {
+    const { tick, enter, offer, overrides } = await syncedPlace('place-refused');
+    const unplaced = await enter({ position: 1, tied: false, note: NOTE });
+    expect([unplaced.statusCode, unplaced.json<{ error: { code: string } }>().error.code]).toEqual([409, 'EVENT_PLACE_NO_STANDING']);
+    expect((await offer()).json()).toMatchObject({ place: null, enterable: false });
+    await tick(-4, { position: 2, tied: true });
+
+    const same = await enter({ position: 2, tied: true, note: NOTE });
+    const unnoted = await enter({ position: 1, tied: false });
+
+    expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+    expect(unnoted.statusCode).toBe(400);
+    expect(await overrides()).toHaveLength(0);
+  });
+
+  it('does not offer, and refuses with 422 EVENT_PLACE_WORKED_OUT, a place on a test event, whose places are worked out from its results', async () => {
+    const { event, rory, enter, offer, overrides } = await syncedPlace('place-test-event', true);
+    await enterGolfRound(event.id, 1, [{ participantId: rory.participant.id, strokes: 68, scoreToPar: -4 }]);
+
+    const refused = await enter({ position: 2, tied: false, note: NOTE });
+
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'EVENT_PLACE_WORKED_OUT']);
+    expect((await offer()).json()).toMatchObject({ place: { position: 1, displayPosition: '1' }, enterable: false });
+    expect(await overrides()).toHaveLength(0);
+  });
+
+  it('answers 404 EVENT_PARTICIPANT_NOT_FOUND for a field row not on the event\'s field', async () => {
+    const { event } = await syncedPlace('place-not-on-field');
+    const other = await createField('place-other-field', 1, false);
+
+    const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}/participants/${other.rory.sep.id}/place`, headers: { authorization: `Bearer ${(await createTestUser({ isRootAdmin: true })).accessToken}` } });
+
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
+  });
+});
+
 describe('Golf round scores — a live sync writes only what changed', () => {
   it('a repeated tick leaves every round and standing row untouched, and a changed golfer\'s rows are rewritten while the rest are only re-ranked', async () => {
     const { event, rory, jordan } = await createField('unchanged-sync');

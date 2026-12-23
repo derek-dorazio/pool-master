@@ -208,10 +208,10 @@ describe('the first sync from a new provider after a switch (#3288)', () => {
     expect(decideAutoWrite(periods, standing({ kind: AdminOverrideKind.FILL }), admins, newProviders)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, flag: AutoWriteFlag.FILL_REPLACED });
   });
 
-  it('names the facts each sync kind writes: kickoffs and a Season\'s stated schedule by the events sync, a side\'s period scores, final score and golf round by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, a participant\'s name, nationality and status by the events, field and roster syncs, none by the box scores sync', () => {
+  it('names the facts each sync kind writes: kickoffs and a Season\'s stated schedule by the events sync, a side\'s period scores, final score and golf round and a field row\'s stated place by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, a participant\'s name, nationality and status by the events, field and roster syncs, none by the box scores sync', () => {
     const participantFacts = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS];
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.SEASON_SCHEDULE_STATE, ...participantFacts]);
-    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND]);
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.FIELD_ROW_PLACE]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD])).toEqual([
       AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS, ...participantFacts,
     ]);

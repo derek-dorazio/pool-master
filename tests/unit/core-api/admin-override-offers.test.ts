@@ -135,6 +135,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.FIELD_ROW_SEED]: reading('seed', 2, false),
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: reading('odds', 12.5, false),
       [AdminOverrideFact.FIELD_ROW_STATUS]: reading('status', SportEventParticipantStatus.ACTIVE, false),
+      [AdminOverrideFact.FIELD_ROW_PLACE]: reading('place', { position: 3, displayPosition: 'T3' }, false),
       // A Season's stated schedule settles nothing either.
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: reading('schedule', SeasonScheduleState.COMPLETE, false),
       // Nor does a participant's own fact.
