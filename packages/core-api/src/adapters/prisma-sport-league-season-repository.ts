@@ -38,7 +38,7 @@ import type {
   SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, SeasonScheduleState, NO_PLAYED_SESSIONS, playedSessionsOf, type PlayedSessions } from '@poolmaster/shared/domain';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -77,6 +77,16 @@ function toSlotWithEvent(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<
  * it. Change one and change the other: if they disagree, both writers date the slot and it flaps.
  * A test pins that they agree (sync-slot-matching integration).
  */
+/** What a provider mapping's played sessions are answered from: whether its provider names our keys, and its session type rows. */
+const PLAYED_SESSIONS_SELECT = {
+  providerLeague: { select: { provider: { select: { namesOurKeys: true } } } },
+  sessionTypes: { select: { providerSessionType: true }, orderBy: { providerSessionType: 'asc' } },
+} as const satisfies Prisma.SportLeagueProviderMappingSelect;
+
+function playedSessionsOfRow(row: Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof PLAYED_SESSIONS_SELECT }>): PlayedSessions {
+  return playedSessionsOf({ namesOurKeys: row.providerLeague.provider.namesOurKeys, sessionTypes: row.sessionTypes.map((type) => type.providerSessionType) });
+}
+
 const DATED_GAME_WHERE = {
   movedToGameId: null,
   OR: [
@@ -565,13 +575,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return rows.flatMap((row) => (row.providerValue === null ? [] : [{ slotDefinitionId: row.sportLeagueCompetitionSlotId, pattern: row.providerValue }]));
   }
 
-  async findSessionTypes(sportLeagueProviderMappingId: string): Promise<string[]> {
-    const rows = await this.prisma.sportLeagueProviderSessionTypeMapping.findMany({
-      where: { sportLeagueProviderMappingId },
-      select: { providerSessionType: true },
-      orderBy: { providerSessionType: 'asc' },
-    });
-    return rows.map((row) => row.providerSessionType);
+  async findPlayedSessions(sportLeagueProviderMappingId: string): Promise<PlayedSessions> {
+    const mapping = await this.prisma.sportLeagueProviderMapping.findUnique({ where: { id: sportLeagueProviderMappingId }, select: PLAYED_SESSIONS_SELECT });
+    return mapping === null ? NO_PLAYED_SESSIONS : playedSessionsOfRow(mapping);
   }
 
   async findScoredFormats(sportLeagueProviderMappingId: string): Promise<CompetitionFormat[]> {
@@ -582,15 +588,15 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return rows.map((row) => row.format);
   }
 
-  async findEventSessionTypes(sportEventId: string): Promise<string[]> {
-    const rows = await this.prisma.sportLeagueProviderSessionTypeMapping.findMany({
-      // The session types of the provider the event's league's scores sync reads (#3288).
-      where: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.SCORES, sportLeague: { sportEvents: { some: { id: sportEventId } } } } } } },
-      select: { providerSessionType: true },
-      orderBy: { providerSessionType: 'asc' },
+  async findEventPlayedSessions(sportEventId: string): Promise<PlayedSessions> {
+    const mapping = await this.prisma.sportLeagueProviderMapping.findFirst({
+      // The provider mapping the event's league's scores sync reads (#3288).
+      where: { syncKinds: { some: { syncKind: ProviderSyncKind.SCORES, sportLeague: { sportEvents: { some: { id: sportEventId } } } } } },
+      select: PLAYED_SESSIONS_SELECT,
     });
-    return rows.map((row) => row.providerSessionType);
+    return mapping === null ? NO_PLAYED_SESSIONS : playedSessionsOfRow(mapping);
   }
+
 
   async linkNameMatchedSlots(input: NameMatchedSlotsRecord): Promise<{ competitionMissing: string[] }> {
     if (input.links.length === 0 && input.creates.length === 0) return { competitionMissing: [] };

@@ -14,7 +14,9 @@
  * `--holes-per-round` is a stroke-play file's holes in a round (18 for golf).
  *
  * `--session-type` names the session a race is as the league's feed names it, for a
- * finish-position file: the one session type the league plays as a Round.
+ * finish-position file: a label carried through. Every session a document sends is played as a
+ * Round, so a race is sent as its one race session; the file states only race results, so no
+ * practice or qualifying session is there to drop, and the provenance says so.
  *
  * `--from` and `--to` keep only the events that start in that window, so the set fits in one
  * Season once moved; the window is written into the set's provenance.
@@ -69,7 +71,7 @@ for (const league of file.sportLeagues) {
   });
   const window = values.from === undefined && values.to === undefined ? 'the whole season' : `the events starting ${values.from ?? 'at the season\'s start'} to ${values.to ?? 'its end'}`;
   const manifest = {
-    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts. That file's provenance: ${JSON.stringify(file.provenance)}`,
+    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)} That file's provenance: ${JSON.stringify(file.provenance)}`,
     sportLeagueUrlSegment: urlSegment,
     providerLeague: {
       code: source.providerLeagueCode,
@@ -82,6 +84,13 @@ for (const league of file.sportLeagues) {
   };
   writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`${league.name}: ${String(documents.length)} documents in ${folder}`);
+}
+
+/** Which of a race's sessions the documents send, for a family whose events list sessions: every one sent is played as a Round. */
+function sessionsSent(whole: SportDataFile): string {
+  return whole.scope.scoringFamily === ScoringFamily.FINISH_POSITION
+    ? ' Each race is sent as one session, its race: the file states only race results, so no practice or qualifying session was dropped.'
+    : '';
 }
 
 /** The league's documents, written by the writer of its scoring family. */

@@ -6131,8 +6131,10 @@ model SportLeagueProviderMappingScoredFormat {
 
 /// A provider's session type a sport league's events play as Rounds (#2045, plan §3): BALLDONTLIE's
 /// F1 `Race`, so a Grand Prix's one Round is its race and its practice, qualifying and sprint are
-/// not synced. Inclusion only: a session of a type with no row is not played. A league whose feed
-/// lists no sessions (golf's rounds, a game's periods) has none. Set by migration.
+/// not synced. Inclusion only: a vendor's session of a type with no row is not played. A provider
+/// that names our own keys (`Provider.namesOurKeys`) needs no row: it sends only the sessions played,
+/// so every one it sends is a Round (#3290, `playedSessionsOf`). A league whose feed lists no
+/// sessions (golf's rounds, a game's periods) has none. Set by migration.
 /// Definitive for: which of a provider's session types a sport league plays as Rounds.
 model SportLeagueProviderSessionTypeMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

@@ -1,4 +1,4 @@
-import { sessionRounds, type ProviderSession } from '../../../packages/shared/domain';
+import { playedSessionsOf, sessionRounds, type ProviderSession } from '../../../packages/shared/domain';
 
 /** A Formula 1 weekend as the feed lists it, out of order: practice, qualifying, a sprint and the race. */
 const weekend: ProviderSession[] = [
@@ -8,7 +8,7 @@ const weekend: ProviderSession[] = [
   { providerSessionId: '5502', sessionType: 'Qualifying', startsAt: new Date('2025-05-24T14:00:00Z') },
 ];
 
-const roundsOf = (sessions: readonly ProviderSession[], types: readonly string[]) => sessionRounds(sessions, new Set(types))
+const roundsOf = (sessions: readonly ProviderSession[], types: readonly string[]) => sessionRounds(sessions, playedSessionsOf({ namesOurKeys: false, sessionTypes: types }))
   .map(({ roundNumber, session }) => [roundNumber, session.providerSessionId]);
 
 describe('the sessions an event plays as Rounds (#2045)', () => {
@@ -36,5 +36,14 @@ describe('the sessions an event plays as Rounds (#2045)', () => {
       { providerSessionId: 'a', sessionType: 'Heat', startsAt: new Date('2025-05-24T10:00:00Z') },
     ];
     expect(roundsOf(together, ['Heat'])).toEqual([[1, 'a'], [2, 'b']]);
+  });
+
+  it('plays every session sent, whatever its type, for a provider that names our keys, with no session type named', () => {
+    const played = playedSessionsOf({ namesOurKeys: true, sessionTypes: [] });
+    expect(sessionRounds(weekend, played).map(({ roundNumber, session }) => [roundNumber, session.providerSessionId])).toEqual([[1, '5501'], [2, '5504'], [3, '5502'], [4, '5503']]);
+  });
+
+  it('plays every session sent for a provider that names our keys, even where a session type row names one type', () => {
+    expect(sessionRounds(weekend, playedSessionsOf({ namesOurKeys: true, sessionTypes: ['Race'] }))).toHaveLength(4);
   });
 });
