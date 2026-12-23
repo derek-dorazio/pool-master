@@ -1,0 +1,177 @@
+[
+  {
+    "eventExternalId": "uefa-champions-league-2025-26",
+    "seats": [
+      {
+        "teamExternalId": "ucl-arsenal",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-bayern-munich",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-liverpool",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-tottenham-hotspur",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-barcelona",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-chelsea",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-sporting-cp",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-manchester-city",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-real-madrid",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 9,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-inter-milan",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 10,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-paris-saint-germain",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 11,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-newcastle-united",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 12,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-juventus",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 13,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-atletico-madrid",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 14,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-atalanta",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 15,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-bayer-leverkusen",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 16,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-borussia-dortmund",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 17,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-olympiacos",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 18,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-club-brugge",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 19,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-galatasaray",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 20,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-monaco",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 21,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-qarabag",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 22,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-bod-glimt",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 23,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "ucl-benfica",
+        "seedGroupCode": null,
+        "conferenceCode": null,
+        "seed": 24,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

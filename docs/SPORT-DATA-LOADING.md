@@ -469,12 +469,14 @@ sport leagues the migrations create:
 
 - `hockey-2026-nhl-playoffs-test.json`: the Stanley Cup playoffs, 16 teams in four rounds of
   series, seeded 1 to 3 in each division with both wild cards 4. The Carolina Hurricanes beat
-  the Vegas Golden Knights 4-2 in the Stanley Cup Final. The conference finals and the Final
-  carry every Game as their `games` (puck drop, home side, score) and each Game's box score:
+  the Vegas Golden Knights 4-2 in the Stanley Cup Final. Every series carries every Game as its
+  `games` (puck drop, home side, score), from the NHL's own schedule feed (#3290), and the
+  conference finals' and the Final's Games each carry a box score:
   every skater's goals, assists and shots on goal, from the NHL's box scores (27.2b, #2031). Its
   16 teams and the 81 box score skaters carry their BALLDONTLIE ids.
 - `hockey-2026-pwhl-playoffs-test.json`: the Walter Cup playoffs, four teams in best-of-five
-  semifinals and a final. The Montreal Victoire beat the Ottawa Charge 3-1.
+  semifinals and a final. The Montreal Victoire beat the Ottawa Charge 3-1. Every series carries
+  every Game, from the PWHL's own schedule feed (HockeyTech, #3290).
 - `hockey-2026-ncaa-tournaments-test.json`: the NCAA Division I men's tournament, 16 teams in
   four regions (Albany, Loveland, Sioux Falls, Worcester), and the women's, five seeded teams
   and three quarterfinal places filled from a first round. Denver beat Wisconsin 2-1 for the
@@ -526,7 +528,7 @@ group stage are unseeded.
 - `soccer-2026-uefa-champions-league-test.json`: the 2025-26 Champions League knockout phase,
   from the knockout play-offs: 24 teams seeded by league phase place, the top eight waiting in
   the Round of 16. Each two-legged tie is one match scored on aggregate, kicking off at the
-  first leg. Paris Saint-Germain beat Arsenal 4-3 on penalties after a 1-1 final.
+  first leg, and carries both legs as its `games`, from Wikipedia's game boxes (#3290). Paris Saint-Germain beat Arsenal 4-3 on penalties after a 1-1 final.
   The final carries a box score (#2031): each player's goals and shots on target, from UEFA's
   match statistics, which credit no assist in the final (ESPN gives Leandro Trossard one for Kai
   Havertz's goal; UEFA's record is kept), so no line carries `ASSISTS`. Each semifinal carries
@@ -584,8 +586,9 @@ championships as played (the 2025-26 championships' singles, played in the fall)
 in the two NCAA sport leagues. Each is a 64-player draw in six rounds, named as the NCAA names
 them, every quarter a region through the quarterfinals. Seeds 1 to 8 carry their seed and the
 eight seeded 9-16 as a group all carry 9. The women's Round of 16 walkover has no score. Michael
-Zheng beat Trevor Svajda 2-1 and Reese Brantmeier beat Berta Passola Folch 2-0. Pairings,
-winners and sets are real; neither source gives rankings or nationalities, so the rankings are an
+Zheng beat Trevor Svajda 2-1 and Reese Brantmeier beat Berta Passola Folch 2-0. Each match
+starts at the time the NCAA's printed bracket gives (Eastern); the two finals print none, so each
+states only its day (`scheduledOn`, #3290). Pairings, winners and sets are real; neither source gives rankings or nationalities, so the rankings are an
 ordering, every player is from the US, and the odds are made up. It loads as the hockey seeds do.
 
 ## Seeded 2026 races

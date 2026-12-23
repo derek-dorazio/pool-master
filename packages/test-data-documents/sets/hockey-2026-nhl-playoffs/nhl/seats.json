@@ -1,0 +1,121 @@
+[
+  {
+    "eventExternalId": "nhl-playoffs-2026",
+    "seats": [
+      {
+        "teamExternalId": "nhl-buffalo-sabres",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-tampa-bay-lightning",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-montreal-canadiens",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-boston-bruins",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-carolina-hurricanes",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-pittsburgh-penguins",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-philadelphia-flyers",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-ottawa-senators",
+        "seedGroupCode": null,
+        "conferenceCode": "EAST",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-colorado-avalanche",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-dallas-stars",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-minnesota-wild",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-los-angeles-kings",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 8,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-vegas-golden-knights",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-edmonton-oilers",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-anaheim-ducks",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nhl-utah-mammoth",
+        "seedGroupCode": null,
+        "conferenceCode": "WEST",
+        "seed": 6,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

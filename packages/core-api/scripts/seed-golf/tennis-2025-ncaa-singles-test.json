@@ -20,7 +20,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2025 NCAA Division I men's and women's singles championships as played (the 2025-26 championships' singles, held in the fall of 2025 at the USTA National Campus, Orlando): each 64-player draw, its 16 national seeds and every match's winner and sets from Wikipedia's championship pages, cross-checked against the NCAA's printed brackets, which agree on every draw position, seed, winner and set score (126 matches). The NCAA spells one name differently (Ilia Snitari; Wikipedia has Ilya) and the file takes the NCAA's. Seeds 1 to 8 carry their seed; the eight players seeded 9-16 as a group all carry seed 9; everyone else is unseeded. A match's score is sets won; the women's Round of 16 walkover (Emily Welker over Lily Jones, injured) has no score. Each quarter of the draw is a region through the quarterfinals. Match times are on the printed brackets but not loaded. Neither source gives rankings or nationalities: the rankings are an ordering (seeds 1 to 8, then the 9-16 group as Wikipedia lists them by last name, then the rest in draw order), every player's country is the schools' (US), and the odds to win are made up in ranking order.",
+    "gatheredBy": "load-sport-data, the 2025 NCAA Division I men's and women's singles championships as played (the 2025-26 championships' singles, held in the fall of 2025 at the USTA National Campus, Orlando): each 64-player draw, its 16 national seeds and every match's winner and sets from Wikipedia's championship pages, cross-checked against the NCAA's printed brackets, which agree on every draw position, seed, winner and set score (126 matches). The NCAA spells one name differently (Ilia Snitari; Wikipedia has Ilya) and the file takes the NCAA's. Seeds 1 to 8 carry their seed; the eight players seeded 9-16 as a group all carry seed 9; everyone else is unseeded. A match's score is sets won; the women's Round of 16 walkover (Emily Welker over Lily Jones, injured) has no score. Each quarter of the draw is a region through the quarterfinals. Match times (Eastern) are read from the printed brackets on 2026-12-23 (#3290): every match but the two finals, which print no time and state only their day (Nov. 23). Neither source gives rankings or nationalities: the rankings are an ordering (seeds 1 to 8, then the 9-16 group as Wikipedia lists them by last name, then the rest in draw order), every player's country is the schools' (US), and the odds to win are made up in ranking order.",
     "sources": [
       {
         "name": "2026 NCAA Division I Men's Tennis Championships (Wikipedia)",
@@ -36,6 +36,14 @@
       },
       {
         "name": "2025 NCAA Division I Women's Tennis Championship, Singles bracket (NCAA.com)",
+        "url": "https://www.ncaa.com/_flysystem/public-s3/files/25%20W%20Singles_0.pdf"
+      },
+      {
+        "name": "match times (games): the NCAA printed singles brackets, all times Eastern; the finals print none, so each states only its day",
+        "url": "https://www.ncaa.com/_flysystem/public-s3/files/25%20M%20Singles_1.pdf"
+      },
+      {
+        "name": "match times (games): the NCAA printed singles brackets, all times Eastern; the finals print none, so each states only its day",
         "url": "https://www.ncaa.com/_flysystem/public-s3/files/25%20W%20Singles_0.pdf"
       }
     ]
@@ -432,7 +440,14 @@
       "events": [
         {
           "key": "ncaam-tennis-singles-2025",
-          "roundSlotKeys": ["ROUND_OF_64", "ROUND_OF_32", "ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "ROUND_OF_64",
+            "ROUND_OF_32",
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "NCAA Men's Singles Championship",
           "startDate": "2025-11-18",
           "endDate": "2025-11-23",
@@ -861,7 +876,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -897,7 +913,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T15:15:00Z"
             },
             {
               "matchNumber": 3,
@@ -933,7 +950,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -969,7 +987,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 5,
@@ -1005,7 +1024,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:30:00Z"
             },
             {
               "matchNumber": 6,
@@ -1041,7 +1061,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T23:00:00Z"
             },
             {
               "matchNumber": 7,
@@ -1077,7 +1098,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T23:00:00Z"
             },
             {
               "matchNumber": 8,
@@ -1113,7 +1135,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T23:00:00Z"
             },
             {
               "matchNumber": 9,
@@ -1149,7 +1172,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T21:00:00Z"
             },
             {
               "matchNumber": 10,
@@ -1185,7 +1209,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:30:00Z"
             },
             {
               "matchNumber": 11,
@@ -1221,7 +1246,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T18:00:00Z"
             },
             {
               "matchNumber": 12,
@@ -1257,7 +1283,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T17:00:00Z"
             },
             {
               "matchNumber": 13,
@@ -1293,7 +1320,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:00:00Z"
             },
             {
               "matchNumber": 14,
@@ -1329,7 +1357,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T19:30:00Z"
             },
             {
               "matchNumber": 15,
@@ -1365,7 +1394,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T21:30:00Z"
             },
             {
               "matchNumber": 16,
@@ -1401,7 +1431,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:30:00Z"
             },
             {
               "matchNumber": 17,
@@ -1437,7 +1468,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 18,
@@ -1473,7 +1505,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 19,
@@ -1509,7 +1542,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:00:00Z"
             },
             {
               "matchNumber": 20,
@@ -1545,7 +1579,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T15:30:00Z"
             },
             {
               "matchNumber": 21,
@@ -1581,7 +1616,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T19:30:00Z"
             },
             {
               "matchNumber": 22,
@@ -1617,7 +1653,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T19:30:00Z"
             },
             {
               "matchNumber": 23,
@@ -1653,7 +1690,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:00:00Z"
             },
             {
               "matchNumber": 24,
@@ -1689,7 +1727,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:00:00Z"
             },
             {
               "matchNumber": 25,
@@ -1725,7 +1764,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T21:30:00Z"
             },
             {
               "matchNumber": 26,
@@ -1761,7 +1801,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:30:00Z"
             },
             {
               "matchNumber": 27,
@@ -1797,7 +1838,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:00:00Z"
             },
             {
               "matchNumber": 28,
@@ -1833,7 +1875,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:00:00Z"
             },
             {
               "matchNumber": 29,
@@ -1869,7 +1912,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 30,
@@ -1905,7 +1949,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 31,
@@ -1941,7 +1986,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:30:00Z"
             },
             {
               "matchNumber": 32,
@@ -1977,7 +2023,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T17:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -2013,7 +2060,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -2049,7 +2097,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 3,
@@ -2085,7 +2134,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T19:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -2121,7 +2171,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T19:00:00Z"
             },
             {
               "matchNumber": 5,
@@ -2157,7 +2208,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:00:00Z"
             },
             {
               "matchNumber": 6,
@@ -2193,7 +2245,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T17:00:00Z"
             },
             {
               "matchNumber": 7,
@@ -2229,7 +2282,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T17:30:00Z"
             },
             {
               "matchNumber": 8,
@@ -2265,7 +2319,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:00:00Z"
             },
             {
               "matchNumber": 9,
@@ -2301,7 +2356,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 10,
@@ -2337,7 +2393,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 11,
@@ -2373,7 +2430,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T17:00:00Z"
             },
             {
               "matchNumber": 12,
@@ -2409,7 +2467,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T17:00:00Z"
             },
             {
               "matchNumber": 13,
@@ -2445,7 +2504,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:00:00Z"
             },
             {
               "matchNumber": 14,
@@ -2481,7 +2541,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:00:00Z"
             },
             {
               "matchNumber": 15,
@@ -2517,7 +2578,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 16,
@@ -2553,7 +2615,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -2589,7 +2652,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -2625,7 +2689,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:00:00Z"
             },
             {
               "matchNumber": 3,
@@ -2661,7 +2726,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -2697,7 +2763,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:00:00Z"
             },
             {
               "matchNumber": 5,
@@ -2733,7 +2800,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T15:00:00Z"
             },
             {
               "matchNumber": 6,
@@ -2769,7 +2837,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T15:00:00Z"
             },
             {
               "matchNumber": 7,
@@ -2805,7 +2874,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T17:00:00Z"
             },
             {
               "matchNumber": 8,
@@ -2841,7 +2911,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T17:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -2877,7 +2948,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -2913,7 +2985,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 3,
@@ -2949,7 +3022,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -2985,7 +3059,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -3020,7 +3095,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-22T15:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -3055,7 +3131,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-22T15:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -3086,7 +3163,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledOn": "2025-11-23"
             }
           ]
         }
@@ -3483,7 +3561,14 @@
       "events": [
         {
           "key": "ncaaw-tennis-singles-2025",
-          "roundSlotKeys": ["ROUND_OF_64", "ROUND_OF_32", "ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "ROUND_OF_64",
+            "ROUND_OF_32",
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "NCAA Women's Singles Championship",
           "startDate": "2025-11-18",
           "endDate": "2025-11-23",
@@ -3912,7 +3997,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T18:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -3948,7 +4034,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T17:30:00Z"
             },
             {
               "matchNumber": 3,
@@ -3984,7 +4071,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T17:30:00Z"
             },
             {
               "matchNumber": 4,
@@ -4020,7 +4108,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T18:30:00Z"
             },
             {
               "matchNumber": 5,
@@ -4056,7 +4145,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:30:00Z"
             },
             {
               "matchNumber": 6,
@@ -4092,7 +4182,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:30:00Z"
             },
             {
               "matchNumber": 7,
@@ -4128,7 +4219,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:00:00Z"
             },
             {
               "matchNumber": 8,
@@ -4164,7 +4256,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T22:00:00Z"
             },
             {
               "matchNumber": 9,
@@ -4200,7 +4293,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T18:30:00Z"
             },
             {
               "matchNumber": 10,
@@ -4236,7 +4330,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T17:30:00Z"
             },
             {
               "matchNumber": 11,
@@ -4272,7 +4367,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:00:00Z"
             },
             {
               "matchNumber": 12,
@@ -4308,7 +4404,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:30:00Z"
             },
             {
               "matchNumber": 13,
@@ -4344,7 +4441,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 14,
@@ -4380,7 +4478,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 15,
@@ -4416,7 +4515,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 16,
@@ -4452,7 +4552,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 17,
@@ -4488,7 +4589,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T21:00:00Z"
             },
             {
               "matchNumber": 18,
@@ -4524,7 +4626,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T21:00:00Z"
             },
             {
               "matchNumber": 19,
@@ -4560,7 +4663,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T18:30:00Z"
             },
             {
               "matchNumber": 20,
@@ -4596,7 +4700,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T19:00:00Z"
             },
             {
               "matchNumber": 21,
@@ -4632,7 +4737,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:00:00Z"
             },
             {
               "matchNumber": 22,
@@ -4668,7 +4774,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T15:30:00Z"
             },
             {
               "matchNumber": 23,
@@ -4704,7 +4811,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T15:30:00Z"
             },
             {
               "matchNumber": 24,
@@ -4740,7 +4848,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T16:30:00Z"
             },
             {
               "matchNumber": 25,
@@ -4776,7 +4885,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 26,
@@ -4812,7 +4922,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T14:00:00Z"
             },
             {
               "matchNumber": 27,
@@ -4848,7 +4959,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T17:00:00Z"
             },
             {
               "matchNumber": 28,
@@ -4884,7 +4996,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T18:00:00Z"
             },
             {
               "matchNumber": 29,
@@ -4920,7 +5033,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T19:00:00Z"
             },
             {
               "matchNumber": 30,
@@ -4956,7 +5070,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T19:00:00Z"
             },
             {
               "matchNumber": 31,
@@ -4992,7 +5107,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T21:30:00Z"
             },
             {
               "matchNumber": 32,
@@ -5028,7 +5144,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-18T20:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -5064,7 +5181,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -5100,7 +5218,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 3,
@@ -5136,7 +5255,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T19:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -5172,7 +5292,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:30:00Z"
             },
             {
               "matchNumber": 5,
@@ -5208,7 +5329,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T16:30:00Z"
             },
             {
               "matchNumber": 6,
@@ -5244,7 +5366,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T16:30:00Z"
             },
             {
               "matchNumber": 7,
@@ -5280,7 +5403,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 8,
@@ -5316,7 +5440,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 9,
@@ -5352,7 +5477,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:00:00Z"
             },
             {
               "matchNumber": 10,
@@ -5388,7 +5514,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T17:00:00Z"
             },
             {
               "matchNumber": 11,
@@ -5424,7 +5551,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 12,
@@ -5460,7 +5588,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T16:15:00Z"
             },
             {
               "matchNumber": 13,
@@ -5496,7 +5625,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T15:00:00Z"
             },
             {
               "matchNumber": 14,
@@ -5532,7 +5662,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T16:30:00Z"
             },
             {
               "matchNumber": 15,
@@ -5568,7 +5699,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:30:00Z"
             },
             {
               "matchNumber": 16,
@@ -5604,7 +5736,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-19T18:30:00Z"
             },
             {
               "matchNumber": 1,
@@ -5640,7 +5773,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:30:00Z"
             },
             {
               "matchNumber": 2,
@@ -5676,7 +5810,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T17:00:00Z"
             },
             {
               "matchNumber": 3,
@@ -5712,7 +5847,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T15:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -5749,7 +5885,8 @@
                   }
                 ],
                 "ending": "WALKOVER"
-              }
+              },
+              "scheduledAt": "2025-11-20T15:00:00Z"
             },
             {
               "matchNumber": 5,
@@ -5785,7 +5922,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T15:00:00Z"
             },
             {
               "matchNumber": 6,
@@ -5821,7 +5959,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T15:00:00Z"
             },
             {
               "matchNumber": 7,
@@ -5857,7 +5996,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:00:00Z"
             },
             {
               "matchNumber": 8,
@@ -5893,7 +6033,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-20T16:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -5929,7 +6070,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -5965,7 +6107,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 3,
@@ -6001,7 +6144,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 4,
@@ -6037,7 +6181,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-21T15:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -6072,7 +6217,8 @@
                     "score": 2
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-22T15:00:00Z"
             },
             {
               "matchNumber": 2,
@@ -6107,7 +6253,8 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "scheduledAt": "2025-11-22T15:00:00Z"
             },
             {
               "matchNumber": 1,
@@ -6138,7 +6285,8 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "scheduledOn": "2025-11-23"
             }
           ]
         }
