@@ -2751,6 +2751,28 @@ describe('ContestService boards read for emails and my entries', () => {
       expect(places).toEqual([]);
     });
 
+    /** A configuration whose scoring scores no participant, so its board is refused (CONTEST_LEADERBOARD_SCORING_MISMATCH). */
+    const UNRANKABLE_CONFIGURATION = { id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: CORRECT_PICK_SCORING };
+
+    it('gives no place, and logs a warning naming the contest and its refusal, in a live contest whose revealed board cannot be ranked (#3706)', async () => {
+      const logger = fakeLogger();
+      const service = myEntriesService({
+        contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] })]) }),
+        sportEvents: fakeSportEventRepo({ findByIds: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
+          findByContests: jest.fn().mockResolvedValue([UNRANKABLE_CONFIGURATION]),
+        }),
+        logger,
+      });
+
+      const { entries, places } = flatMyEntries(await service.listMyLeagueEntries('league-1', 'user-1'));
+
+      expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
+      expect(places).toEqual([]);
+      expect(logger.warn).toHaveBeenCalledWith({ contestId: 'contest-1', code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' }, expect.any(String));
+    });
+
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
       const service = myEntriesService({
         contests: createMockContestRepo({ findByLeague: jest.fn().mockResolvedValue([activeContest()]) }),
