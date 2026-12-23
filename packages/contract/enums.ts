@@ -4421,6 +4421,12 @@ export const AdminOverrideFact = {
   FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
   /** A field row's status in the event: active, withdrawn and the rest (#3286). The subject is the field row. */
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
+  /**
+   * A field row's place in its event as its feed states it, the position and how it is shown ("T3")
+   * together (#3284): a fact only where the event's place is fed (`eventPlaceIsFed`); a place worked
+   * out from results is never one. The subject is the field row.
+   */
+  FIELD_ROW_PLACE: 'FIELD_ROW_PLACE',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
   /**
@@ -4459,6 +4465,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_SEED]: 5,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 6,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 7,
+  [AdminOverrideFact.FIELD_ROW_PLACE]: 19,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 8,
   [AdminOverrideFact.SEASON_SLOT_START]: 16,
   [AdminOverrideFact.PARTICIPANT_NAME]: 9,

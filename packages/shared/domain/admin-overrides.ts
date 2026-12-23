@@ -18,7 +18,7 @@ type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMa
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
  * scores, its final score, a competitor's round of stroke play and a runner's race result by that side's result in the Game, one stat of a
- * player's box score by the player's stat row in the Game (#3284), a field row's ranking, seed, odds and status by the
+ * player's box score by the player's stat row in the Game (#3284), a field row's ranking, seed, odds, status and stated place by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a Season slot's start
  * where no Game can carry it by the Season slot (#3498), a participant's name,
  * nationality and status by the participant (#3285), a field row's tier and price in a slot's tier set by its valuation in that set (#3287), an event's name and venue by the event (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
@@ -35,6 +35,7 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.FIELD_ROW_SEED]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_STATUS]: AdminOverrideSubject.FIELD_ROW,
+  [AdminOverrideFact.FIELD_ROW_PLACE]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: AdminOverrideSubject.SEASON,
   [AdminOverrideFact.SEASON_SLOT_START]: AdminOverrideSubject.SEASON_SLOT,
   [AdminOverrideFact.PARTICIPANT_NAME]: AdminOverrideSubject.PARTICIPANT,
@@ -152,6 +153,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.FIELD_ROW_SEED: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_STATUS: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.FIELD_ROW_PLACE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.SEASON_SLOT_START: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.PARTICIPANT_NAME: return { fact: override.fact, subjectId: override.subjectId };

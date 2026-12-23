@@ -28,6 +28,7 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.FIELD_ROW_SEED]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.FIELD_ROW_STATUS]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
+      [AdminOverrideFact.FIELD_ROW_PLACE]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: [AdminOverrideSubject.SEASON, 'sportLeagueSeasonId'],
       [AdminOverrideFact.SEASON_SLOT_START]: [AdminOverrideSubject.SEASON_SLOT, 'seasonSlotId'],
       [AdminOverrideFact.PARTICIPANT_NAME]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
