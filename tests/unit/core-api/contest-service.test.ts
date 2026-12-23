@@ -2828,6 +2828,40 @@ describe('ContestService list reads', () => {
     expect(findByLeagues).toHaveBeenCalledWith(['league-1', 'league-2', 'league-3'], [ContestStatus.OPEN]);
   });
 
+  it('counts an open contest with no event yet among a league\'s open ones, closing at the lock of the others whichever comes first, and at none when it is alone', async () => {
+    const findByLeagues = jest.fn().mockResolvedValue([
+      buildContest({ id: 'no-event-first', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [] }),
+      buildContest({ id: 'timed-after', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] }),
+      buildContest({ id: 'timed-first', leagueId: 'league-2', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] }),
+      buildContest({ id: 'no-event-after', leagueId: 'league-2', status: ContestStatus.OPEN, sportEventIds: [] }),
+      buildContest({ id: 'no-event-alone', leagueId: 'league-3', status: ContestStatus.OPEN, sportEventIds: [] }),
+    ]);
+    const service = buildService({ contests: createMockContestRepo({ findByLeagues }), sportEvents: eventsRepo([FUTURE_EVENT]) });
+
+    expect(Object.fromEntries(await service.summarizeOpenContests(['league-1', 'league-2', 'league-3']))).toEqual({
+      'league-1': { openCount: 2, closesAt: FUTURE_EVENT.startDate },
+      'league-2': { openCount: 2, closesAt: FUTURE_EVENT.startDate },
+      'league-3': { openCount: 1, closesAt: null },
+    });
+  });
+
+  it('closes a league at its earliest lock whichever order its contests come in, and summarizes nothing when none of the leagues has an open contest', async () => {
+    const sooner = { ...FUTURE_EVENT, id: 'event-sooner', startDate: new Date('2099-03-01T12:00:00.000Z') };
+    const findByLeagues = jest.fn().mockResolvedValueOnce([
+      buildContest({ id: 'later', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] }),
+      buildContest({ id: 'sooner', leagueId: 'league-1', status: ContestStatus.OPEN, sportEventIds: [sooner.id] }),
+      buildContest({ id: 'sooner-first', leagueId: 'league-3', status: ContestStatus.OPEN, sportEventIds: [sooner.id] }),
+      buildContest({ id: 'later-after', leagueId: 'league-3', status: ContestStatus.OPEN, sportEventIds: [FUTURE_EVENT.id] }),
+    ]).mockResolvedValueOnce([]);
+    const service = buildService({ contests: createMockContestRepo({ findByLeagues }), sportEvents: eventsRepo([FUTURE_EVENT, sooner]) });
+
+    expect(Object.fromEntries(await service.summarizeOpenContests(['league-1', 'league-3']))).toEqual({
+      'league-1': { openCount: 2, closesAt: sooner.startDate },
+      'league-3': { openCount: 2, closesAt: sooner.startDate },
+    });
+    expect((await service.summarizeOpenContests(['league-2'])).size).toBe(0);
+  });
+
   it('summarizes no open contests for no leagues without reading any', async () => {
     const findByLeagues = jest.fn();
     const service = buildService({ contests: createMockContestRepo({ findByLeagues }) });
