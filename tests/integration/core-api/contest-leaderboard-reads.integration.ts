@@ -460,7 +460,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
     }
     // The contest's own row (its league, for the access check) and the key read (one joined
     // statement, #3114): pinned, however many entries, picks, golfers and covered slots.
-    expect(statements.map(statementTarget)).toEqual(['contests', 'contests']);
+    expect(statements.map(statementTarget)).toEqual(['SELECT contests', 'SELECT contests']);
   });
 
   it('gives two tasks the same tag for the same board, each computing it once from its own reads, since nothing is kept in the database', async () => {

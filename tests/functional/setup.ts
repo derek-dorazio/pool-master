@@ -263,21 +263,12 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
   await awaitJobs(`Event ${sportEventId}'s cup crowning jobs`, { type: 'CROWN_DUE_CUPS', createdAt: { gte: since } });
 }
 
-/**
- * Waits until every leaderboard rebuild queued since `since` has run. A write that changes what boards are
- * computed from (a score, a field, a status, a pick'em week, a settlement) rebuilds them in a job
- * after it answers (#1463), and the scenarios read the board next, as a member's next poll would.
- */
-async function awaitLeaderboardRebuildJobs(since: Date): Promise<void> {
-  await awaitJobs('Rebuilding leaderboards', { type: 'REBUILD_LEADERBOARDS', createdAt: { gte: since } });
-}
-
 /** When each write was sent: the jobs it queued are the ones created since. */
 const writeSentAt = new WeakMap<Request, Date>();
 
 /**
  * A successful write answers only once the jobs it queued for what the scenarios read next have
- * run: an event's contest jobs, then the board rebuilds any write (settlement included) queued.
+ * run: an event's contest jobs. A board needs no job: the next read computes it (#3114).
  */
 function waitingForQueuedJobs(client: Client): Client {
   client.interceptors.request.use((request: Request) => {
@@ -289,7 +280,6 @@ function waitingForQueuedJobs(client: Client): Client {
     if (!sentAt || !response.ok) return response;
     const write = EVENT_WRITE_PATH.exec(new URL(request.url).pathname);
     if (write?.[1]) await awaitEventContestJobs(decodeURIComponent(write[1]), sentAt);
-    await awaitLeaderboardRebuildJobs(sentAt);
     return response;
   });
   return client;
