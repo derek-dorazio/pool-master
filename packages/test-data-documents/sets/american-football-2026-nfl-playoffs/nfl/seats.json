@@ -1,0 +1,107 @@
+[
+  {
+    "eventExternalId": "nfl-playoffs-2025-season",
+    "seats": [
+      {
+        "teamExternalId": "nfl-denver-broncos",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-seattle-seahawks",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-new-england-patriots",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-chicago-bears",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-jacksonville-jaguars",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-philadelphia-eagles",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-pittsburgh-steelers",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-carolina-panthers",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-houston-texans",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-los-angeles-rams",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-buffalo-bills",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-san-francisco-49ers",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-los-angeles-chargers",
+        "seedGroupCode": null,
+        "conferenceCode": "AFC",
+        "seed": 7,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "nfl-green-bay-packers",
+        "seedGroupCode": null,
+        "conferenceCode": "NFC",
+        "seed": 7,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]

@@ -1,0 +1,178 @@
+{
+  "provenance": "WNBA, 2026: the whole season of basketball-2026-wnba-playoffs-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-12-04\",\"gatheredBy\":\"load-sport-data, the 2026 WNBA playoffs as played (the Golden State Valkyries beat the Atlanta Dream 4-3 in the Finals): seeds from Wikipedia's 2026 WNBA playoffs page; every game of every series, its tip-off, home side and score, from BALLDONTLIE's 2026 postseason games (leaving out the if-necessary games it lists unplayed at 0-0), which agree with Wikipedia's bracket on every series result. A series is one match, its score the games each side won, carrying every Game; Game 1's tip-off is the match's. Ranking is seed order; odds to win are made up. Box scores (#2031) for the semifinals and the Finals: each player's points, rebounds and assists from ESPN, cross-checked player by player against Basketball-Reference, which agree on every line; each team's points add up to BALLDONTLIE's score of every game. Only a player with a counted stat has a line. A player's country is her ESPN birth country (Jonquel Jones's Bahamas as BS), or Wikipedia's where ESPN gives none. Feed ids: each team's and box-score player's BALLDONTLIE id, read from the BALLDONTLIE WNBA games and players endpoints on 2026-12-04 and matched by name.\",\"sources\":[{\"name\":\"Wikipedia, 2026 WNBA playoffs\",\"url\":\"https://en.wikipedia.org/wiki/2026_WNBA_playoffs\"},{\"name\":\"BALLDONTLIE WNBA games, 2026\",\"url\":\"https://api.balldontlie.io/wnba/v1/games?seasons[]=2026\"},{\"name\":\"BALLDONTLIE WNBA teams and players\",\"url\":\"https://api.balldontlie.io/wnba/v1/players\"},{\"name\":\"ESPN WNBA, Semifinals Game 1, New York at Atlanta box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918295\"},{\"name\":\"ESPN WNBA, Semifinals Game 1, Las Vegas at Golden State box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918296\"},{\"name\":\"ESPN WNBA, Semifinals Game 2, New York at Atlanta box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918297\"},{\"name\":\"ESPN WNBA, Semifinals Game 2, Las Vegas at Golden State box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918298\"},{\"name\":\"ESPN WNBA, Semifinals Game 3, Atlanta at New York box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918299\"},{\"name\":\"ESPN WNBA, Semifinals Game 3, Golden State at Las Vegas box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918300\"},{\"name\":\"ESPN WNBA, Finals Game 1, Atlanta at Golden State box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918305\"},{\"name\":\"ESPN WNBA, Finals Game 2, Atlanta at Golden State box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918306\"},{\"name\":\"ESPN WNBA, Finals Game 3, Golden State at Atlanta box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918307\"},{\"name\":\"ESPN WNBA, Finals Game 4, Golden State at Atlanta box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918308\"},{\"name\":\"ESPN WNBA, Finals Game 5, Atlanta at Golden State box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918309\"},{\"name\":\"ESPN WNBA, Finals Game 6, Golden State at Atlanta box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918310\"},{\"name\":\"ESPN WNBA, Finals Game 7, Atlanta at Golden State box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918311\"},{\"name\":\"Basketball-Reference, Semifinals Game 1, New York at Atlanta box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610040ATL.html\"},{\"name\":\"Basketball-Reference, Semifinals Game 1, Las Vegas at Golden State box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610040GSV.html\"},{\"name\":\"Basketball-Reference, Semifinals Game 2, New York at Atlanta box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610070ATL.html\"},{\"name\":\"Basketball-Reference, Semifinals Game 2, Las Vegas at Golden State box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610070GSV.html\"},{\"name\":\"Basketball-Reference, Semifinals Game 3, Atlanta at New York box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610090NYL.html\"},{\"name\":\"Basketball-Reference, Semifinals Game 3, Golden State at Las Vegas box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610090LVA.html\"},{\"name\":\"Basketball-Reference, Finals Game 1, Atlanta at Golden State box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610170GSV.html\"},{\"name\":\"Basketball-Reference, Finals Game 2, Atlanta at Golden State box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610190GSV.html\"},{\"name\":\"Basketball-Reference, Finals Game 3, Golden State at Atlanta box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610210ATL.html\"},{\"name\":\"Basketball-Reference, Finals Game 4, Golden State at Atlanta box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610240ATL.html\"},{\"name\":\"Basketball-Reference, Finals Game 5, Atlanta at Golden State box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610260GSV.html\"},{\"name\":\"Basketball-Reference, Finals Game 6, Golden State at Atlanta box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610290ATL.html\"},{\"name\":\"Basketball-Reference, Finals Game 7, Atlanta at Golden State box score\",\"url\":\"https://www.basketball-reference.com/wnba/boxscores/202610310GSV.html\"},{\"name\":\"ESPN WNBA athletes (position and birth country, seasons/<year>/athletes/<id>)\",\"url\":\"https://sports.core.api.espn.com/v2/sports/basketball/leagues/wnba/seasons/2026/athletes/2998928\"},{\"name\":\"Wikipedia, Pauline Astier (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Pauline_Astier\"},{\"name\":\"Wikipedia, Marine Fauthoux (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Marine_Fauthoux\"},{\"name\":\"Wikipedia, Raquel Carrera (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Raquel_Carrera\"},{\"name\":\"Wikipedia, Janelle Salaün (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Janelle_Sala%C3%BCn\"},{\"name\":\"Wikipedia, Justė Jocytė (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Just%C4%97_Jocyt%C4%97\"},{\"name\":\"Wikipedia, Sika Koné (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Sika_Kon%C3%A9\"},{\"name\":\"Wikipedia, Aminata Gueye (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Aminata_Gueye\"},{\"name\":\"Wikipedia, Matilde Villa (birthplace; ESPN gives none)\",\"url\":\"https://en.wikipedia.org/wiki/Matilde_Villa\"}]}",
+  "sportLeagueUrlSegment": "wnba",
+  "providerLeague": {
+    "code": "test-wnba",
+    "name": "WNBA test data",
+    "quietAfterMinutes": 75,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-roster.json"
+    },
+    {
+      "file": "03-field.json"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2026-09-27T20:30:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2026-09-27T22:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2026-09-28T01:30:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2026-09-28T03:30:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2026-09-30T01:00:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2026-09-30T03:00:00.000Z"
+    },
+    {
+      "file": "10-field.json",
+      "dueAt": "2026-10-01T01:30:00.000Z"
+    },
+    {
+      "file": "11-scores.json",
+      "dueAt": "2026-10-01T01:30:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2026-10-01T03:30:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2026-10-02T03:30:00.000Z"
+    },
+    {
+      "file": "14-field.json",
+      "dueAt": "2026-10-03T03:30:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2026-10-03T03:30:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2026-10-04T20:30:00.000Z"
+    },
+    {
+      "file": "17-box-scores.json",
+      "dueAt": "2026-10-04T20:30:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2026-10-04T22:30:00.000Z"
+    },
+    {
+      "file": "19-box-scores.json",
+      "dueAt": "2026-10-04T22:30:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2026-10-08T02:00:00.000Z"
+    },
+    {
+      "file": "21-box-scores.json",
+      "dueAt": "2026-10-08T02:00:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2026-10-08T04:00:00.000Z"
+    },
+    {
+      "file": "23-box-scores.json",
+      "dueAt": "2026-10-08T04:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2026-10-10T02:00:00.000Z"
+    },
+    {
+      "file": "25-box-scores.json",
+      "dueAt": "2026-10-10T02:00:00.000Z"
+    },
+    {
+      "file": "26-field.json",
+      "dueAt": "2026-10-10T04:00:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2026-10-10T04:00:00.000Z"
+    },
+    {
+      "file": "28-box-scores.json",
+      "dueAt": "2026-10-10T04:00:00.000Z"
+    },
+    {
+      "file": "29-scores.json",
+      "dueAt": "2026-10-17T22:00:00.000Z"
+    },
+    {
+      "file": "30-box-scores.json",
+      "dueAt": "2026-10-17T22:00:00.000Z"
+    },
+    {
+      "file": "31-scores.json",
+      "dueAt": "2026-10-20T02:30:00.000Z"
+    },
+    {
+      "file": "32-box-scores.json",
+      "dueAt": "2026-10-20T02:30:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2026-10-22T02:30:00.000Z"
+    },
+    {
+      "file": "34-box-scores.json",
+      "dueAt": "2026-10-22T02:30:00.000Z"
+    },
+    {
+      "file": "35-scores.json",
+      "dueAt": "2026-10-24T19:30:00.000Z"
+    },
+    {
+      "file": "36-box-scores.json",
+      "dueAt": "2026-10-24T19:30:00.000Z"
+    },
+    {
+      "file": "37-scores.json",
+      "dueAt": "2026-10-27T02:30:00.000Z"
+    },
+    {
+      "file": "38-box-scores.json",
+      "dueAt": "2026-10-27T02:30:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2026-10-29T19:00:00.000Z"
+    },
+    {
+      "file": "40-box-scores.json",
+      "dueAt": "2026-10-29T19:00:00.000Z"
+    },
+    {
+      "file": "41-scores.json",
+      "dueAt": "2026-11-01T02:30:00.000Z"
+    },
+    {
+      "file": "42-box-scores.json",
+      "dueAt": "2026-11-01T02:30:00.000Z"
+    }
+  ]
+}
