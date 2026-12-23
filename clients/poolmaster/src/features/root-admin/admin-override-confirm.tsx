@@ -21,7 +21,7 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
  * A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as
  * their points in order, a side's final as its score with its shoot-out kicks, named by the sport's
  * own word for a shoot-out where it has one, a field row's number or status as itself, a golfer's
- * round as its strokes, to par and how far it went, a Game's status as itself.
+ * round as its strokes, to par and how far it went, a Game's status as itself, a runner's race result as its place and how it ended.
  */
 function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sport: Sport }) {
   switch (value.fact) {
@@ -41,6 +41,12 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     case AdminOverrideFact.STROKE_PLAY_ROUND:
       return <span>{strokePlayRoundText(value)}</span>;
+    case AdminOverrideFact.RACE_RESULT:
+      return <span>{raceResultText(value)}</span>;
+    case AdminOverrideFact.GAME_PLAYER_STAT:
+      return <span>{String(value.value)}</span>;
+    case AdminOverrideFact.FIELD_ROW_PLACE:
+      return <span>{value.displayPosition}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.SEASON_SLOT_START:
@@ -70,6 +76,11 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
 function strokePlayRoundText(round: Extract<AdminOverrideValueDto, { fact: typeof AdminOverrideFact.STROKE_PLAY_ROUND }>): string {
   const where = round.status !== null ? enumLabel('GameSideStatus', round.status) : round.thru === null ? null : `thru ${String(round.thru)}`;
   return [`${String(round.strokes)} strokes`, `${String(round.scoreToPar)} to par`, where].filter((part) => part !== null).join(' · ');
+}
+
+/** A runner's race result as the admin entered it: its place where it has one, then how its race ended. */
+function raceResultText(result: Extract<AdminOverrideValueDto, { fact: typeof AdminOverrideFact.RACE_RESULT }>): string {
+  return [result.position === null ? null : `Place ${String(result.position)}`, enumLabel('GameSideStatus', result.status)].filter((part) => part !== null).join(' · ');
 }
 
 /** The override's badge: Admin with its kind, and Kept over feed once an admin has ruled. */

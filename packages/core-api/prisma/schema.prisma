@@ -796,6 +796,9 @@ enum PrismaAdminOverrideFact {
   EVENT_VENUE
   SEASON_SLOT_START
   GAME_STATUS
+  RACE_RESULT
+  FIELD_ROW_PLACE
+  GAME_PLAYER_STAT
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -5416,8 +5419,12 @@ model SportEventRoundMatchGameProviderMapping {
 /// a driver), else the side of the team the feed's line names on the player's first line, kept on
 /// every correction (#2340). The composite key keeps it one of the Game's own Match's sides, and the
 /// writer refuses a first line whose team plays neither side. The player is a participant of the
-/// league. A stat the feed does not send for a player has no row. A test event's Games take a root
-/// admin's lines instead (#2031), through the same writer; a real event's come from its feed alone.
+/// league. A stat the feed does not send for a player has no row, or an empty one where an override
+/// keyed it. A test event's Games take a root
+/// admin's lines instead (#2031), through the same writer. On a real event a root admin may correct
+/// one stat, or fill one the feed never sent (#3284): an AdminOverride keyed by the row holds it,
+/// the writer keeps that row in place and decides the feed's value against the override, and
+/// rewrites only the free rows.
 /// Definitive for: a player's box score stat in one Game.
 model SportEventRoundMatchGamePlayerStat {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -5436,15 +5443,20 @@ model SportEventRoundMatchGamePlayerStat {
   participantId              String          @map("participant_id") @db.Uuid
   /// Source: FEED (the box score's stat, mapped to a `SportStat`) | ADMIN (test events only, #2031). Write: ONCE.
   stat                       PrismaSportStat
-  /// Source: FEED (the box score) | ADMIN (test events only, #2031). Write: SYNCED.
-  value                      Int
+  /// Null where the stat is not stated in a row an override has keyed (#3284): a removed fill
+  /// empties its row rather than deleting it, so the override's history keeps its subject. A stat
+  /// with no row and a row with no value are alike to every reader (`statedStatsOf`, `STATED_STAT`).
+  /// Source: FEED (the box score) | ADMIN (test events, #2031; a real event's correction or fill under its AdminOverride, #3284). Write: SYNCED.
+  value                      Int?
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   /// Both composite keys run through the Match, so the side is always one of the Game's own Match's.
-  game   SportEventRoundMatchGame @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_game_fkey")
-  side   SportEventRoundMatchSide @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_side_fkey")
-  player Participant              @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_player_fkey")
+  game           SportEventRoundMatchGame @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_game_fkey")
+  side           SportEventRoundMatchSide @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_side_fkey")
+  player         Participant              @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_stats_player_fkey")
+  /// A root admin's corrections of this stat (#3284): they restrict the row's delete.
+  adminOverrides AdminOverride[]
 
   /// One row per Game, player and stat.
   @@unique([sportEventRoundMatchGameId, participantId, stat], map: "sport_event_round_match_game_player_stats_game_player_stat_key")
@@ -5577,9 +5589,9 @@ model SportEventParticipantStanding {
   id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId String                    @unique @map("sport_event_participant_id") @db.Uuid
-  /// Source: FEED (a stroke-play feed's stated place, #2352) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
+  /// Source: FEED (a stroke-play feed's stated place, #2352) | ADMIN (a root admin's FIELD_ROW_PLACE override where the event's place is fed, `eventPlaceIsFed`, #3284) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   position                Int?
-  /// Source: FEED (a stroke-play feed's stated place, "T3" when shared, #2352) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
+  /// Source: FEED (a stroke-play feed's stated place, "T3" when shared, #2352) | ADMIN (with `position`, one FIELD_ROW_PLACE override, #3284) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   displayPosition         String?                   @map("display_position") @db.VarChar(20)
   /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   status                  ParticipantStandingStatus @default(ACTIVE)
@@ -7539,10 +7551,13 @@ model AdminOverride {
   /// The Game whose kickoff or status this is; set exactly for GAME_KICKOFF and GAME_STATUS.
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Game side whose period scores, final score or round of stroke play this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE and STROKE_PLAY_ROUND.
+  /// The Game side whose period scores, final score, round of stroke play or race result this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE, STROKE_PLAY_ROUND and RACE_RESULT.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
-  /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.
+  /// The player's stat row in a Game whose value this is (#3284); set exactly for GAME_PLAYER_STAT.
+  /// Source: FK (SportEventRoundMatchGamePlayerStat). Write: ONCE.
+  sportEventRoundMatchGamePlayerStatId String?                         @map("sport_event_round_match_game_player_stat_id") @db.Uuid
+  /// The field row whose ranking, seed, odds, status or stated place this is (#3286, #3284); set exactly for the FIELD_ROW_ facts.
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId              String?                         @map("sport_event_participant_id") @db.Uuid
   /// The Season whose own fact this is (#2644): whether its schedule is complete; set exactly for SEASON_SCHEDULE_STATE.
@@ -7615,6 +7630,8 @@ model AdminOverride {
   game              SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Restrict)
   /// Restrict (#3500), as `game`.
   sideResult        SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Restrict, map: "admin_overrides_side_result_fkey")
+  /// Restrict (#3284): the box score writer keeps a stat row an override holds, and a deliberate delete removes the row's overrides first.
+  playerStat        SportEventRoundMatchGamePlayerStat? @relation(fields: [sportEventRoundMatchGamePlayerStatId], references: [id], onDelete: Restrict, map: "admin_overrides_player_stat_fkey")
   /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
   fieldRow          SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   /// Restrict (#2644): a Season's delete removes its overrides first, as a named step.
@@ -7636,6 +7653,8 @@ model AdminOverride {
   /// A Game's overrides; the migration adds the partial unique index of its one standing row per fact.
   @@index([sportEventRoundMatchGameId, fact])
   @@index([sportEventRoundMatchGameSideResultId, fact], map: "admin_overrides_side_result_fact_idx")
+  /// A player stat row's overrides (#3284); the migration adds the partial unique index of its one standing row per fact.
+  @@index([sportEventRoundMatchGamePlayerStatId, fact], map: "admin_overrides_player_stat_fact_idx")
   /// A field row's overrides; the migration adds the partial unique index of its one standing row per fact.
   @@index([sportEventParticipantId, fact])
   /// A Season's overrides (#2644); the migration adds the partial unique index of its one standing row per fact.

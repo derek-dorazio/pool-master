@@ -52,6 +52,7 @@ export { PrismaCupRepository } from './prisma-cup-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';
 export { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from './prisma-points-profile-repositories';
 export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-profile-repository';
+export { PrismaPlatformLockProfileRepository } from './prisma-platform-lock-profile-repository';
 export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
 export { PrismaPlayerTierSetRepository } from './prisma-player-tier-set-repository';
 export { PrismaClutchCardOfferingReader } from './prisma-clutch-card-offering-reader';

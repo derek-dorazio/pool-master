@@ -144,6 +144,8 @@ function withSideScores(match: SportEventRoundMatch, game: SportEventRoundMatchG
 /** The profiles every in-memory sport league names (#1844); `platformTierProfileRepo` and `platformPricingProfileRepo` serve them. */
 export const IN_MEMORY_PLATFORM_TIER_PROFILE_ID = 'tier-profile-default';
 export const IN_MEMORY_PLATFORM_PRICING_PROFILE_ID = 'pricing-profile-default';
+/** The lock profile every in-memory sport league names. */
+const IN_MEMORY_PLATFORM_LOCK_PROFILE_ID = 'lock-profile-default';
 
 function stamp<T extends object>(row: T): T & { createdAt: Date; updatedAt: Date } {
   return { createdAt: T0, updatedAt: T0, ...row };
@@ -539,7 +541,7 @@ export class InMemorySportEvents {
 
   addSportLeague(sportId: string, name = 'PGA Tour'): SportLeague {
     const play = sportPlay(this.sports.find((row) => row.id === sportId)?.sport ?? Sport.GOLF);
-    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
+    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, platformLockProfileId: IN_MEMORY_PLATFORM_LOCK_PROFILE_ID, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
     this.sportLeagues.push(sportLeague);
     return sportLeague;
   }
@@ -1579,6 +1581,10 @@ export class InMemorySportEvents {
           .sort((left, right) => left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
           .map(({ updatedAt: _updated, ...row }) => ({ ...row }));
       },
+      findStandingsOfRows: async (sportEventParticipantIds) => this.standingRows
+        .filter((row) => sportEventParticipantIds.includes(row.sportEventParticipantId))
+        .sort((left, right) => left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
+        .map(({ updatedAt: _updated, ...row }) => ({ ...row })),
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),

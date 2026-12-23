@@ -757,7 +757,7 @@ image builds.
 as the `contract-output` artifact. Every other job that compiles, lints or tests runs
 `.github/actions/contract-output` after `npm ci`: it downloads the entry and runs
 `npm run api:refresh`, which is then a cache hit. A workflow started on its own (`season`,
-`qa-seed-golf`, the feed drift check) has no artifact, and the same step builds the output.
+`load-test-data`, `load-old-test-data`, the feed drift check) has no artifact, and the same step builds the output.
 A miss is never a stale read: the step rebuilds.
 
 **In images.** `Dockerfile.core-api` and `Dockerfile.mock-contest-feed-provider` run the
@@ -1080,8 +1080,8 @@ usually faster than any targeted repair:
    followed a deploy run whose migrate step failed, re-running that run's failed jobs does
    the same without testing again.
 5. Turn on each synced league's sync, so the real events and fields come back, then optionally
-   **Actions -> Load test data -> Run workflow** with mode `apply` for test events to try
-   contests on (`docs/SPORT-DATA-LOADING.md` *Loading test data*). A reset leaves neither.
+   **Actions -> Load test data -> Run workflow** with mode `send` for the leagues that take test
+   data (`docs/PROVIDER-DOCUMENT-LOADING.md` *Loading the committed sets*). A reset leaves neither.
 
 The reset wipes every row, re-applies every migration — which restores the reference data
 (sports, sport leagues, contest config templates, event pages). It writes no user: the next

@@ -1,5 +1,5 @@
 import { readingThenWriting } from '../../support/fetch-then-write';
-import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -9,6 +9,7 @@ import { eventsReadBy } from '../../support/event-read-id';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
+import { NO_STANDING_OVERRIDES } from '../../support/standing-overrides';
 
 /**
  * A league's box score read (#2026): a league must be on a provider plan with player stats, or it
@@ -37,7 +38,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   const asked: Array<readonly string[]> = [];
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
   const resolved: ProviderSyncFindingKind[] = [];
-  let rows: GamePlayerStatRow[] = [];
+  let rows: StoredGamePlayerStatRow[] = [];
   const stats: GamePlayerStatRepository = {
     findFinalBoxScoreAwaitedGames: () => Promise.resolve([]),
     findLatestFinalBoxScoreAt: () => Promise.resolve(null),
@@ -45,7 +46,8 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes' }]])),
     findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),
     findGameStats: () => Promise.resolve(rows),
-    replaceGameStats: (input) => { rows = [...input.rows]; return Promise.resolve(); },
+    replaceGameStats: (input) => { rows = input.rows.map((row, index) => ({ ...row, id: `stat-row-${String(index)}` })); return Promise.resolve(); },
+    emptyStatValue: () => Promise.reject(new Error('The feed sync empties no stat')),
     findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),
   };
   const sync = readingThenWriting(new GameBoxScoreSync({
@@ -70,7 +72,10 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
       resolveOfLeagueOfProvider: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
       resolveMovedSubjectsOfProvider: () => Promise.resolve(0),
       resolveOfEventValuesOfProvider: () => Promise.resolve(0),
+      raiseOverrideFlags: () => Promise.resolve(),
+      resolveOfClosedOverrides: () => Promise.resolve(0),
     },
+    overrides: NO_STANDING_OVERRIDES,
   }));
   return { sync, asked, raised, resolved, rows: () => rows };
 }

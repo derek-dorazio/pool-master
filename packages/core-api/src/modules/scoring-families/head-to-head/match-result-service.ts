@@ -88,6 +88,7 @@ import {
   type FedFactsWrite,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
+import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents, type ResultChange as EventResultChange } from '../../domain-events';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
@@ -599,7 +600,9 @@ export class MatchResultService {
    * game's through its result, with the other side's score as stored and the winner its scores
    * name, so every check of a result holds; any other played Game's through the Game's own score
    * write, its status kept. A decided Game's change is raised for its settled slot first and
-   * decides it again, as the feed's does. The caller has checked the Game is played.
+   * decides it again, as the feed's does. A series Game's change counts the series again
+   * (`seriesResultAfter`, #3284 F5): a series it decides, or whose winner it changes, takes that
+   * result in the same unit of work. The caller has checked the Game is played.
    */
   async saveSideFinal(sportEventId: string, gameId: string, sideNumber: number, final: SideFinalScoreWrite | null, source: FactSource): Promise<void> {
     // None clears the side's score: a root admin's removed fill.
@@ -613,6 +616,7 @@ export class MatchResultService {
       await this.enterWithFacts(sportEventId, matchPlaceOf(match), { winnerSideNumber: winnerOfSides(sides), sides, ending: match.ending }, unheldFactsWriteOf(source, this.deps.now()));
       return;
     }
+    const series = match.slot.seriesGames === 1 ? null : this.seriesResultAfter(sportEventId, match, game, sideNumber, written);
     const decided = game.status === MatchStatus.COMPLETED;
     // The side's score as it stands already changes no result: written again, with nothing after it (#3113).
     const same = gameScoreOf(game, sideNumber) === written.score && shootoutScoreOf(game, sideNumber) === written.shootoutScore;
@@ -634,7 +638,38 @@ export class MatchResultService {
     }, jobs.jobs);
     jobs.queued();
     if (!same) await this.gameWritten(sportEventId, match.id, decided, now);
+    // The series' result follows its Games in the same unit of work (#3284 F5), through every check a result passes.
+    if (series !== null) await this.enterWithFacts(sportEventId, matchPlaceOf(match), series, unheldFactsWriteOf(source, this.deps.now()));
     this.deps.logger?.info({ sportEventId, gameId, sideNumber }, 'Saved one side\'s final score');
+  }
+
+  /**
+   * The result a series takes once one of its Games' side scores is corrected (#3284 F5): the
+   * series counted again from its Games as the correction leaves them, by the one series count
+   * (`seriesStandingOf`) the score sync's writer uses. Null where nothing changes: the series is
+   * still on, or the count names the result already stored. 422 MATCH_RESULT_INVALID where the
+   * Games would hold more decided games than the series can have; 409 SERIES_RESULT_REOPENS where
+   * a decided series would be left with no winner, which nothing reopens.
+   */
+  private seriesResultAfter(sportEventId: string, match: SportEventRoundMatch, game: SportEventRoundMatchGame, sideNumber: number, written: { score: number | null; shootoutScore: number | null }): MatchResultInput | null {
+    const place = matchPlaceOf(match);
+    const corrected = { ...game, sideResults: game.sideResults.map((result) => (result.sideNumber === sideNumber ? { ...result, score: written.score, shootoutScore: written.shootoutScore } : result)) };
+    const count = seriesStandingOf(match, match.games.map((each) => {
+      const after = each.id === game.id ? corrected : each;
+      return { id: after.id, status: after.status, winnerSideNumber: gameWinnerSideNumber(after) };
+    }));
+    if (count === null) {
+      this.deps.logger?.warn({ sportEventId, ...place, gameId: game.id }, 'Refused a side\'s final that leaves its series with more decided games than it can have');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: the series would have more decided games than it can have.`, 'MATCH_RESULT_INVALID', 422);
+    }
+    if (count.winnerSideNumber === null) {
+      if (match.status !== MatchStatus.COMPLETED) return null;
+      this.deps.logger?.warn({ sportEventId, ...place, gameId: game.id }, 'Refused a side\'s final that leaves a decided series with no winner');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} is decided, and this score would leave it with no winner. A decided series is not reopened.`, 'SERIES_RESULT_REOPENS', 409);
+    }
+    // A series' wins are counted from its Games, so a decided series that keeps its winner holds its result already (`holdsResult`).
+    if (match.status === MatchStatus.COMPLETED && winnerSideNumberOf(match) === count.winnerSideNumber) return null;
+    return { winnerSideNumber: count.winnerSideNumber, sides: [...count.wins].map(([side, wins]) => ({ sideNumber: side, score: wins, shootoutScore: null })), ending: match.ending };
   }
 
   /**

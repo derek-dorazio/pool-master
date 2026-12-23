@@ -296,7 +296,7 @@ export interface ProviderSeasonImport {
    * it (null where a Season's slate carries them, which the feed names none of our events by, #2442).
    */
   unmatched: Array<{ place: ProviderPlace; eventName: string | null }>;
-  /** Each place the slot mappings placed games in, with the feed's name of the event they are in (#2012), as `unmatched`. */
+  /** Each place the slot mappings placed games in on a synced slot, with the feed's name of the event they are in (#2012), as `unmatched`: a test slot's play is left out, its dates not bound to the Season (#3290). */
   placed: Array<ProviderSlotPlay & { eventName: string | null }>;
   /** Each game with no place no slot confirms or seats, with its event's feed name as `unmatched`: not synced (#2012, #2349). */
   unplaced: Array<ProviderSlotPlay & { eventName: string | null }>;
@@ -812,7 +812,8 @@ export class SportEventService {
       unplaced.push(...unplacedGames.map((game) => ({ ...game, eventName: name })));
       conflicted.push(...conflictedGames.map((game) => ({ ...game, eventName: name })));
       for (const { slot, play, fromGames } of matched) {
-        placed.push({ ...play, eventName: name });
+        // A test slot's dates are its test event's, never bound to the Season's span (#3290): only a synced slot's play is held to it.
+        if (!slot.testSlot) placed.push({ ...play, eventName: name });
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
         if (!slot.datedByGames) fedStarts.push({ slot, play });

@@ -14,6 +14,7 @@ import type {
   ParticipantRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
+  PlatformLockProfileRepository,
   PlatformScoringProfileRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -59,8 +60,12 @@ import {
   CLUTCH_CARD_PROFILE_COLUMNS,
   changeTakesClutchCardAway,
   CLUTCH_CARD_STATS_SYNC,
+  type LockProfileChangeConsequence,
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
+import { DomainEventType, type DomainEvents } from '../domain-events';
+import type { JobsForWrite } from '../background-jobs/background-job-queue';
+import type { LockTimeService } from '../events/lock-time-service';
 import { toProviderSwitchNotReadyDetails, toStrandedClutchCards } from '../../mappers/sport-catalog.mapper';
 import { requireSport } from './sport-row';
 import { isRemapTarget } from '../ingestion/remap/remap-target';
@@ -140,6 +145,13 @@ export interface SyncableProviderLeague {
   remapTarget: boolean;
 }
 
+/** A save of a sport league's settings: the league as it leaves it, and what a new lock profile moves (#3080). */
+export interface SportLeagueUpdated {
+  sportLeague: SportLeagueSummary;
+  /** Null unless the save named another lock profile. */
+  lockProfileChange: LockProfileChangeConsequence | null;
+}
+
 export interface SportLeagueServiceDeps {
   sports: SportRepository;
   sportLeagues: SportLeagueRepository;
@@ -159,6 +171,12 @@ export interface SportLeagueServiceDeps {
   /** The scoring profile a sport league may name (#2027). */
   platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
   platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
+  /** The lock profile a sport league names (#3080). */
+  platformLockProfiles: Pick<PlatformLockProfileRepository, 'findById'>;
+  /** What a new lock profile moves (#3080), by the one lock rule, from one read of the league's unfinished events. */
+  lockTimes: Pick<LockTimeService, 'lockProfileChange'>;
+  /** What follows a new lock profile: its events' locks are worked out again by job. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   /** The open ERROR findings that hold a provider switch back (#2032). */
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
@@ -355,7 +373,7 @@ export class SportLeagueService {
   async updateSportLeague(
     sportLeagueId: string,
     updates: SportLeagueEdit & { isActive?: boolean }
-  ): Promise<SportLeagueSummary> {
+  ): Promise<SportLeagueUpdated> {
     // An edit of the offer's profiles holds the league first, so a Clutch Card created meanwhile is
     // counted below or reads the league as this edit leaves it (#3520).
     const touchesOffer = CLUTCH_CARD_PROFILE_COLUMNS.some((column) => updates[column] !== undefined);
@@ -374,11 +392,16 @@ export class SportLeagueService {
       platformPricingProfileId: updates.platformPricingProfileId,
       platformScoringProfileId: updates.platformScoringProfileId,
       platformRatingProfileId: updates.platformRatingProfileId,
+      platformLockProfileId: updates.platformLockProfileId,
       playerPlatformTierProfileId: updates.playerPlatformTierProfileId,
     };
+    // A new lock profile works out again the locks of the league's events it moves, by job, queued
+    // with the edit (#3080); its consequence is counted from the read those jobs follow.
+    const lockChange = await this.lockProfileChangeOf(sportLeague, updates.platformLockProfileId);
     // Whether the league is on is its own switch (#3024); a request may carry it, its details, or both.
     let updated = sportLeague;
-    if (Object.values(details).some((value: unknown) => value !== undefined)) updated = await this.deps.sportLeagues.edit(sportLeagueId, details);
+    if (Object.values(details).some((value: unknown) => value !== undefined)) updated = await this.deps.sportLeagues.edit(sportLeagueId, details, { jobs: lockChange?.followUps.jobs ?? [] });
+    lockChange?.followUps.queued();
     if (updates.isActive !== undefined) updated = await this.deps.sportLeagues.setActive(sportLeagueId, updates.isActive);
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
@@ -392,13 +415,40 @@ export class SportLeagueService {
     if (updates.platformRatingProfileId !== undefined && updates.platformRatingProfileId !== sportLeague.platformRatingProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformRatingProfileId: updates.platformRatingProfileId }, 'Set sport league rating profile');
     }
+    if (lockChange !== null) {
+      this.deps.logger?.info({ sportLeagueId, platformLockProfileId: updates.platformLockProfileId, ...lockChange.consequence }, 'Set sport league lock profile');
+    }
     if (updates.playerPlatformTierProfileId !== undefined && updates.playerPlatformTierProfileId !== sportLeague.playerPlatformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, playerPlatformTierProfileId: updates.playerPlatformTierProfileId }, 'Set sport league player tier profile');
     }
     if (updates.autoReleaseDaysBeforeStart !== undefined && updates.autoReleaseDaysBeforeStart !== sportLeague.autoReleaseDaysBeforeStart) {
       this.deps.logger?.info({ sportLeagueId, autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }, 'Set sport league automatic release window');
     }
-    return onlyOne(await this.summarize([updated]), 'sport league summary');
+    return { sportLeague: onlyOne(await this.summarize([updated]), 'sport league summary'), lockProfileChange: lockChange?.consequence ?? null };
+  }
+
+  /**
+   * A new lock profile's change (#3080): null when the save names none, or the one the league
+   * already names. 404 PLATFORM_LOCK_PROFILE_NOT_FOUND for one that does not exist.
+   *
+   * The league's current profile is read without a lock. Accepted: two root admins saving one
+   * league's profile at the same moment, the second setting it back, can read the first's "from"
+   * before it commits and queue nothing, leaving locks on the replaced profile until the next
+   * refresh of each event. Taking the league row first, only when the profile changes, would close it.
+   */
+  private async lockProfileChangeOf(sportLeague: SportLeague, platformLockProfileId: string | undefined): Promise<{ consequence: LockProfileChangeConsequence; followUps: JobsForWrite } | null> {
+    if (platformLockProfileId === undefined || platformLockProfileId === sportLeague.platformLockProfileId) return null;
+    const profile = await this.deps.platformLockProfiles.findById(platformLockProfileId);
+    if (profile === null) throw new SportCatalogError(`Lock profile ${platformLockProfileId} was not found.`, 'PLATFORM_LOCK_PROFILE_NOT_FOUND', 404);
+    const change = await this.deps.lockTimes.lockProfileChange(sportLeague.id, profile);
+    const followUps = await this.deps.domainEvents.collect({
+      type: DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED,
+      sportLeagueId: sportLeague.id,
+      fromPlatformLockProfileId: sportLeague.platformLockProfileId,
+      toPlatformLockProfileId: platformLockProfileId,
+      sportEventIds: change.sportEventIds,
+    });
+    return { consequence: change.consequence, followUps };
   }
 
   /**

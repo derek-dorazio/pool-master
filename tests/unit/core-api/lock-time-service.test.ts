@@ -52,6 +52,7 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
     },
     seasons: {
       findEventLocks: async (sportEventIds) => { steps.push('read'); return event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId })); },
+      findUnfinishedEventLocks: async (sportLeagueId) => { steps.push(`read unfinished ${sportLeagueId}`); return event === null ? [] : [event]; },
       writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
     },
     domainEvents: { collectAll: async (domainEvents) => { said.push(...domainEvents); return { jobs: [MOVED_JOB], jobsFor: () => [], queued: () => undefined }; } },
@@ -414,5 +415,37 @@ describe('LockTimeService.adminLockOptions', () => {
 
     await expect(windowed.service.adminLockOptions('event-masters', { seasonSlotId: 'masters' })).resolves.toMatchObject({ adjustRefusal: null, latestLocksAt: null });
     await expect(passed.service.adminLockOptions('event-week-5', { gameId: 'game-thu' })).resolves.toMatchObject({ adjustRefusal: 'LOCK_PASSED', latestLocksAt: null, clear: { refusal: 'LOCK_PASSED', consequence: null } });
+  });
+});
+
+describe('LockTimeService.lockProfileChange (#3080)', () => {
+  /** A profile with a two-hour lead, as a league moving to an earlier close would name. */
+  const LONG_LEAD = { leadMinutes: 120, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 };
+  const KICKOFF = '2027-10-08T00:15:00Z';
+  const admin = (iso: string): LockTime => ({ locksAt: at(iso), lockSource: LockSource.ADMIN });
+  /** A week whose one Game kickoff gives the five-minute lead's lock, its slot set by hand at `slotLock`. */
+  const handSetWeek = (slotLock: LockTime) => [slot({ lock: slotLock, games: [game({ kickoff: kick(KICKOFF), lock: timed('2027-10-08T00:10:00Z') })] })];
+
+  it('leaves a hand-set lock the new profile\'s start lock is still later than, counting the event for its Game\'s lock alone, in one read with no lock and no write', async () => {
+    // Set by hand three hours before kickoff: the two-hour lead's lock is later, so the admin's stands.
+    const { service, steps, written } = serviceOver(handSetWeek(admin('2027-10-07T21:15:00Z')));
+
+    await expect(service.lockProfileChange('league-1', LONG_LEAD)).resolves.toEqual({ sportEventIds: ['event-week-5'], consequence: { events: 1, adminLocksMovedEarlier: 0 } });
+    expect(steps).toEqual(['read unfinished league-1']);
+    expect(written).toEqual([]);
+  });
+
+  it('counts a hand-set lock the new profile\'s earlier start lock takes over, by the one rule a refresh then writes', async () => {
+    // Set by hand one hour before kickoff: the two-hour lead's lock is earlier, so it wins.
+    const week = handSetWeek(admin('2027-10-07T23:15:00Z'));
+    const { service } = serviceOver(week);
+
+    await expect(service.lockProfileChange('league-1', LONG_LEAD)).resolves.toEqual({ sportEventIds: ['event-week-5'], consequence: { events: 1, adminLocksMovedEarlier: 1 } });
+  });
+
+  it('names no event when the new profile moves no lock, as for the profile the event already locks by', async () => {
+    const { service } = serviceOver(handSetWeek(admin('2027-10-07T23:15:00Z')));
+
+    await expect(service.lockProfileChange('league-1', { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 })).resolves.toEqual({ sportEventIds: [], consequence: { events: 0, adminLocksMovedEarlier: 0 } });
   });
 });

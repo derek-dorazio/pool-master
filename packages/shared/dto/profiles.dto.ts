@@ -131,6 +131,24 @@ export const PlatformRatingProfileListResponseSchema = z.object({
 }).describe('Every rating profile.');
 export type PlatformRatingProfileListResponse = z.infer<typeof PlatformRatingProfileListResponseSchema>;
 
+// --- Lock profiles (#3077, #3080) -------------------------------------------
+
+const PlatformLockProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: z.string().describe('The profile\'s key, such as STANDARD or EARLY_START: migrations and test data find it by this.'),
+  description: z.string().describe('Plain English for agents and root admins: when it locks and why.'),
+  leadMinutes: z.number().int().describe('How many minutes before a start fed with its time of day entries and picks close.'),
+  fallbackDaysBefore: z.number().int().describe('For a start fed as a day only, or a slot dated only by its window: how many days before that day the lock falls (0 = the same day).'),
+  fallbackMinuteOfDay: z.number().int().describe('And at what time of day, in minutes after midnight in the sport league\'s own time zone (720 = noon).'),
+  sportLeagueCount: z.number().int().describe('How many sport leagues lock by it.'),
+}).describe('How a sport league\'s lock times are worked out (#3077, epic #3074): when entries and picks close, apart from the feed\'s start. Seeded by migration and never edited; each sport league names one.');
+export type PlatformLockProfileDto = z.infer<typeof PlatformLockProfileDtoSchema>;
+
+const PlatformLockProfileListResponseSchema = z.object({
+  platformLockProfiles: z.array(PlatformLockProfileDtoSchema).describe('Every lock profile, by code.'),
+}).describe('Every lock profile.');
+export type PlatformLockProfileListResponse = z.infer<typeof PlatformLockProfileListResponseSchema>;
+
 // --- Points and championship profiles (#2035, #2483) ---------------------------
 
 const PlatformPointsProfileDtoSchema = z.object({
@@ -173,6 +191,8 @@ registerSchema('PlatformScoringProfileDto', PlatformScoringProfileDtoSchema);
 registerSchema('PlatformScoringProfileListResponse', PlatformScoringProfileListResponseSchema);
 registerSchema('PlatformRatingProfileDto', PlatformRatingProfileDtoSchema);
 registerSchema('PlatformRatingProfileListResponse', PlatformRatingProfileListResponseSchema);
+registerSchema('PlatformLockProfileDto', PlatformLockProfileDtoSchema);
+registerSchema('PlatformLockProfileListResponse', PlatformLockProfileListResponseSchema);
 registerSchema('PlatformPointsProfileDto', PlatformPointsProfileDtoSchema);
 registerSchema('PlatformPointsProfileListResponse', PlatformPointsProfileListResponseSchema);
 registerSchema('PlatformChampionshipProfileDto', PlatformChampionshipProfileDtoSchema);

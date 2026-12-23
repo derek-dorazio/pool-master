@@ -217,13 +217,21 @@ describe('StoredDocumentProvider', () => {
     await expect(provider.getEventDetails(DOCUMENT_SEASON_ID, scope({ slotPlaces: [{ seasonSlotId: 'slot-9', place: elsewhere }] }))).resolves.toBeNull();
   });
 
-  it('cuts a Season\'s game scores to the games the event\'s own Games hold an id for, reading no FIELD document (#3288)', async () => {
-    const { provider, findNewest } = providerOver([SLATE_SCORES]);
+  it('cuts a Season\'s game scores to the games the event\'s own Games hold an id for, its FIELD document naming the Season, not one event (#3288)', async () => {
+    const { provider, findNewest } = providerOver([SLATE_FIELD, SLATE_SCORES]);
 
     const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ gameExternalIds: ['game-2'] }));
 
     expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-2']);
-    expect(findNewest.mock.calls.map(([, scoped]) => scoped.syncKind)).toEqual(['SCORES']);
+    expect(findNewest.mock.calls.map(([, scoped]) => scoped.syncKind)).toEqual(['SCORES', 'FIELD']);
+  });
+
+  it('cuts a Season\'s game scores the same way while no FIELD document is loaded for its id', async () => {
+    const { provider } = providerOver([SLATE_SCORES]);
+
+    const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ gameExternalIds: ['game-2'] }));
+
+    expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-2']);
   });
 
   it('answers no game of a Season\'s scores to an event none of whose Games holds an id for one, rather than another event\'s', async () => {
@@ -242,11 +250,11 @@ describe('StoredDocumentProvider', () => {
     expect(findNewest).toHaveBeenCalledTimes(1);
   });
 
-  it('answers an own event\'s game scores by the same rule: the games its Games hold an id for', async () => {
+  it('answers every game of the scores of an event its FIELD document names whole, one no Game holds yet included, so the score writer places a series\' or a round\'s next game by its teams (#3290)', async () => {
     const own = scoresDocumentWire({ eventReadId: 'open-1', scores: { category: 'GAME', games: [gameScore('game-1'), gameScore('game-2')] } });
-    const { provider } = providerOver([own]);
+    const { provider } = providerOver([fieldDocumentWire(), own]);
 
-    const scores = await provider.getLiveScores('open-1', scope({ providerSeasonId: null, gameExternalIds: ['game-1', 'game-2'] }));
+    const scores = await provider.getLiveScores('open-1', scope({ providerSeasonId: null, gameExternalIds: ['game-1'] }));
 
     expect(scores.category === 'GAME' ? scores.games.map((game) => game.providerGameId) : null).toEqual(['game-1', 'game-2']);
   });

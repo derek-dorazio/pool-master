@@ -23,6 +23,15 @@ export interface LockProfile {
   fallbackMinuteOfDay: number;
 }
 
+/** A platform lock profile (#3080): a lock rule seeded by migration, which a sport league names by id. */
+export interface PlatformLockProfile extends LockProfile {
+  id: string;
+  /** Its key: STANDARD, EARLY_START. Migrations and test data find a profile by it. */
+  code: string;
+  /** Plain English for agents and root admins. */
+  description: string;
+}
+
 /** A lock: when entries and picks close, and where that came from. */
 export interface LockTime {
   locksAt: Date;

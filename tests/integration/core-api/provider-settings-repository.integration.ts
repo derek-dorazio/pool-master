@@ -90,7 +90,7 @@ describe('PrismaProviderSettingsRepository', () => {
   });
 
   it('createIfMissing makes the provider row where its code has none (enabled, never called, no league), and answers that same row unchanged when called again', async () => {
-    const testData = { code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true };
+    const testData = { code: ProviderCode.TEST_DATA, name: 'Test data', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, hasPlayerStats: true };
 
     try {
       const made = await repository().createIfMissing(testData);
@@ -107,7 +107,7 @@ describe('PrismaProviderSettingsRepository', () => {
   it('createIfMissing answers a seeded provider as it stands, changing none of its settings', async () => {
     const before = await repository().findById((await seededProvider()).id);
 
-    const answered = await repository().createIfMissing({ code: ProviderCode.BALLDONTLIE, name: 'Renamed', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true });
+    const answered = await repository().createIfMissing({ code: ProviderCode.BALLDONTLIE, name: 'Renamed', syncStart: ProviderSyncStart.ON_LOAD, namesOurKeys: true, hasPlayerStats: false });
 
     expect(answered).toEqual(before);
     expect(await repository().findById(answered.id)).toEqual(before);

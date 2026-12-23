@@ -244,7 +244,8 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return rows.flatMap(toEventSyncedLeague);
   }
 
-  async edit(id: string, updates: SportLeagueEdit): Promise<SportLeague> {
+  async edit(id: string, updates: SportLeagueEdit, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportLeague> {
+    const jobs = options.jobs ?? [];
     const data = {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),
@@ -252,10 +253,18 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(updates.platformPricingProfileId !== undefined && { platformPricingProfileId: updates.platformPricingProfileId }),
         ...(updates.platformScoringProfileId !== undefined && { platformScoringProfileId: updates.platformScoringProfileId }),
         ...(updates.platformRatingProfileId !== undefined && { platformRatingProfileId: updates.platformRatingProfileId }),
+        ...(updates.platformLockProfileId !== undefined && { platformLockProfileId: updates.platformLockProfileId }),
         ...(updates.playerPlatformTierProfileId !== undefined && { playerPlatformTierProfileId: updates.playerPlatformTierProfileId }),
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
+    const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT });
     // A sport event's read carries its sport league's settings, so those are forgotten too.
-    return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT })));
+    return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => (jobs.length > 0
+      ? this.prisma.$transaction(async (tx) => {
+        const row = await write(tx);
+        await insertBackgroundJobs(tx, jobs);
+        return row;
+      })
+      : write(this.prisma))));
   }
 
   async setActive(id: string, isActive: boolean): Promise<SportLeague> {
@@ -858,11 +867,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // Extension rows before their core rows. Deleting only the event row failed for any event with a round.
     const field = { sportEventParticipant: { sportEventId: id } };
     return [
-      // The overrides of its Games, their sides and its field rows before those rows (#3499, #3500):
+      // The overrides of its Games, their sides, their box scores and its field rows before those rows (#3499, #3500, #3284):
       // their keys refuse a delete that leaves them.
-      // One delete per subject, each by its own index: an OR across the three joins reads the table whole.
+      // One delete per subject, each by its own index: an OR across the joins reads the table whole.
       this.prisma.adminOverride.deleteMany({ where: { game: { sportEventId: id } } }),
       this.prisma.adminOverride.deleteMany({ where: { sideResult: { game: { sportEventId: id } } } }),
+      // A player's box score stat an admin entered (#3284): its key refuses the Games' cascade to their stat rows.
+      this.prisma.adminOverride.deleteMany({ where: { playerStat: { game: { sportEventId: id } } } }),
       this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId: id } } }),
       // The event's own overrides (its name and venue, #3285): their key refuses the event's delete otherwise.
       this.prisma.adminOverride.deleteMany({ where: { sportEventId: id } }),
@@ -2208,6 +2219,7 @@ function toSportLeague(row: SportLeagueRow): SportLeague {
     platformPricingProfileId: row.platformPricingProfileId,
     platformScoringProfileId: row.platformScoringProfileId,
     platformRatingProfileId: row.platformRatingProfileId,
+    platformLockProfileId: row.platformLockProfileId,
     playerPlatformTierProfileId: row.playerPlatformTierProfileId,
     noun: row.noun,
     displayOrder: row.displayOrder,

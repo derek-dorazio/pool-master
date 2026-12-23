@@ -2,7 +2,7 @@ import { sportPlay } from '../../support/sport-play';
 import { namedAt } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -13,6 +13,8 @@ import {
   fakeSportRepo,
 } from '../../support/repo-fakes';
 import { syncedBy } from '../../support/selected-mapping';
+import { testDomainEvents } from '../../support/domain-events';
+import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { toStrandedClutchCards } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
 
 const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
@@ -39,6 +41,7 @@ function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
     platformPricingProfileId: 'pricing-profile-1',
     platformScoringProfileId: null,
     platformRatingProfileId: null,
+    platformLockProfileId: 'lock-standard',
     playerPlatformTierProfileId: null,
     ...sportPlay(Sport.GOLF),
     noun: null,
@@ -87,6 +90,11 @@ function participant(id: string, name: string): Participant {
   return { id, name } as Participant;
 }
 
+/** A lock profile with no lead before a start, as the seeded EARLY_START. */
+const EARLY_START = { id: 'lock-early-start', code: 'EARLY_START', description: 'Closes at the start.', leadMinutes: 0, fallbackDaysBefore: 0, fallbackMinuteOfDay: 0 };
+/** What the new profile moves, as the lock-time service reads it: two events, one hand-set lock taken over. */
+const PROFILE_CHANGE = { sportEventIds: ['event-1', 'event-2'], consequence: { events: 2, adminLocksMovedEarlier: 1 } };
+
 function buildService(overrides: {
   sports?: Parameters<typeof fakeSportRepo>[0];
   sportLeagues?: Parameters<typeof fakeSportLeagueRepo>[0];
@@ -99,6 +107,8 @@ function buildService(overrides: {
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformScoringProfiles?: { exists: jest.Mock };
   platformRatingProfiles?: { exists: jest.Mock };
+  platformLockProfiles?: { findById: jest.Mock };
+  lockTimes?: { lockProfileChange: jest.Mock };
   findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
   remapRuns?: { findLatestRemap: jest.Mock };
   polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
@@ -140,6 +150,9 @@ function buildService(overrides: {
     },
     platformScoringProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformScoringProfiles },
     platformRatingProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformRatingProfiles },
+    platformLockProfiles: { findById: jest.fn().mockImplementation(async (id: string) => (id === EARLY_START.id ? EARLY_START : null)), ...overrides.platformLockProfiles },
+    lockTimes: { lockProfileChange: jest.fn().mockResolvedValue(PROFILE_CHANGE), ...overrides.lockTimes },
+    domainEvents: testDomainEvents(),
     findings: { countOpen: jest.fn().mockResolvedValue(0), resolveOpenBelowError: jest.fn().mockResolvedValue(0), ...overrides.findings },
     // The newest re-map onto the provider league a switch picks has finished, unless a test says not.
     remapRuns: {
@@ -227,7 +240,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
   it('moves a sport league to another tier profile, checking it against the pricing profile the league already names rather than one it was not sent', async () => {
     const { service, deps } = buildService();
 
-    await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'tier-profile-2' })).resolves.toMatchObject({ platformTierProfileId: 'tier-profile-2' });
+    await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'tier-profile-2' })).resolves.toMatchObject({ sportLeague: { platformTierProfileId: 'tier-profile-2' } });
     expect(deps.platformPricingProfiles.findById).not.toHaveBeenCalled();
     expect(deps.platformPricingProfiles.findBySportLeague).toHaveBeenCalledWith('sl-pga');
   });
@@ -271,7 +284,7 @@ describe('SportLeagueService — the player tier profile a league lays its playe
 
     await service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: 'clutch-card-stars' });
 
-    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: 'clutch-card-stars', platformTierProfileId: undefined }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: 'clutch-card-stars', platformTierProfileId: undefined }), { jobs: [] });
   });
 
   it('refuses (422 PLAYER_TIER_PROFILE_NOT_BY_RATING) a player tier profile that orders by odds first, updating nothing', async () => {
@@ -290,7 +303,7 @@ describe('SportLeagueService — the player tier profile a league lays its playe
     await service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: null });
 
     expect(deps.platformTierProfiles.findById).toHaveBeenCalledTimes(1);
-    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: null }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: null }), { jobs: [] });
   });
 });
 
@@ -298,7 +311,7 @@ describe('SportLeagueService — the scoring profile a league scores its players
   it('names a scoring profile for a sport league that had none, checking it exists and leaving the tier and pricing profiles unread', async () => {
     const { service, deps } = buildService();
 
-    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: 'scoring-profile-1' })).resolves.toMatchObject({ platformScoringProfileId: 'scoring-profile-1' });
+    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: 'scoring-profile-1' })).resolves.toMatchObject({ sportLeague: { platformScoringProfileId: 'scoring-profile-1' } });
     expect(deps.platformScoringProfiles.exists).toHaveBeenCalledWith('scoring-profile-1');
     expect(deps.platformTierProfiles.findBySportLeague).not.toHaveBeenCalled();
   });
@@ -306,9 +319,9 @@ describe('SportLeagueService — the scoring profile a league scores its players
   it('clears a sport league\'s scoring profile with null, without looking one up', async () => {
     const { service, deps } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ platformScoringProfileId: 'scoring-profile-1' })) } });
 
-    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: null })).resolves.toMatchObject({ platformScoringProfileId: null });
+    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: null })).resolves.toMatchObject({ sportLeague: { platformScoringProfileId: null } });
     expect(deps.platformScoringProfiles.exists).not.toHaveBeenCalled();
-    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformScoringProfileId: null }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformScoringProfileId: null }), { jobs: [] });
   });
 
   it('refuses an unknown scoring profile with 404 PLATFORM_SCORING_PROFILE_NOT_FOUND, updating nothing', async () => {
@@ -364,14 +377,14 @@ describe('SportLeagueService — a running Clutch Card keeps the profiles it nee
   it('takes clearing the rating profile of a league with no unfinished Clutch Card', async () => {
     const { service, deps } = withLeague(offering, NO_CONTESTS);
 
-    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toMatchObject({ platformRatingProfileId: null });
-    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformRatingProfileId: null }));
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toMatchObject({ sportLeague: { platformRatingProfileId: null } });
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformRatingProfileId: null }), { jobs: [] });
   });
 
   it('takes swapping a profile for another while a Clutch Card runs, since the league still offers it', async () => {
     const { service, deps } = withLeague(offering, running);
 
-    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: 'rating-other' })).resolves.toMatchObject({ platformRatingProfileId: 'rating-other' });
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: 'rating-other' })).resolves.toMatchObject({ sportLeague: { platformRatingProfileId: 'rating-other' } });
     expect(deps.sportLeagues.edit).toHaveBeenCalled();
   });
 
@@ -387,6 +400,42 @@ describe('SportLeagueService — a running Clutch Card keeps the profiles it nee
 
     await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toBeDefined();
     expect(deps.sportLeagues.edit).toHaveBeenCalled();
+  });
+});
+
+describe('SportLeagueService — the lock profile a league locks by (#3080)', () => {
+  it('names another lock profile, has the lock-time service work out what it moves under its numbers, queues one lock refresh per event it moves with the edit, and answers the consequence', async () => {
+    const { service, deps } = buildService();
+
+    // The save as its route runs it, under a root admin's request.
+    await expect(withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, () => service.updateSportLeague('sl-pga', { platformLockProfileId: EARLY_START.id }))).resolves.toMatchObject({ lockProfileChange: { events: 2, adminLocksMovedEarlier: 1 } });
+
+    expect(deps.lockTimes.lockProfileChange).toHaveBeenCalledWith('sl-pga', EARLY_START);
+    const [, details, options] = jest.mocked(deps.sportLeagues.edit).mock.calls[0];
+    expect(details).toMatchObject({ platformLockProfileId: EARLY_START.id });
+    expect((options?.jobs ?? []).map(({ type, payload }) => [type, payload])).toEqual([
+      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }],
+      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }],
+    ]);
+  });
+
+  it('refuses an unknown lock profile with 404 PLATFORM_LOCK_PROFILE_NOT_FOUND, working out and writing nothing', async () => {
+    const { service, deps } = buildService();
+
+    await expect(service.updateSportLeague('sl-pga', { platformLockProfileId: 'lock-gone' })).rejects.toMatchObject({ code: 'PLATFORM_LOCK_PROFILE_NOT_FOUND', statusCode: 404 });
+    expect(deps.lockTimes.lockProfileChange).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+  });
+
+  it('answers no lock profile change, reading no profile and queuing nothing, for a save that names the profile the league already has or none', async () => {
+    const { service, deps } = buildService();
+
+    await expect(service.updateSportLeague('sl-pga', { platformLockProfileId: 'lock-standard' })).resolves.toMatchObject({ lockProfileChange: null });
+    await expect(service.updateSportLeague('sl-pga', { name: 'PGA Tour' })).resolves.toMatchObject({ lockProfileChange: null });
+
+    expect(deps.platformLockProfiles.findById).not.toHaveBeenCalled();
+    expect(deps.lockTimes.lockProfileChange).not.toHaveBeenCalled();
+    expect(jest.mocked(deps.sportLeagues.edit).mock.calls.map(([, , options]) => options)).toEqual([{ jobs: [] }, { jobs: [] }]);
   });
 });
 
@@ -419,7 +468,7 @@ describe('SportLeagueService — event sync', () => {
     const chosen = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) })) };
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: chosen });
 
-    await expect(service.updateSportLeague('sl-pga', { isActive: true })).resolves.toMatchObject({ isActive: true });
+    await expect(service.updateSportLeague('sl-pga', { isActive: true })).resolves.toMatchObject({ sportLeague: { isActive: true } });
 
     expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', true);
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
@@ -428,9 +477,9 @@ describe('SportLeagueService — event sync', () => {
   it('switching a sport league off while renaming it writes the name as a detail and the switch through setActive', async () => {
     const { service, deps } = buildService();
 
-    await expect(service.updateSportLeague('sl-pga', { name: 'PGA Tour (paused)', isActive: false })).resolves.toMatchObject({ isActive: false });
+    await expect(service.updateSportLeague('sl-pga', { name: 'PGA Tour (paused)', isActive: false })).resolves.toMatchObject({ sportLeague: { isActive: false } });
 
-    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ name: 'PGA Tour (paused)' }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ name: 'PGA Tour (paused)' }), { jobs: [] });
     expect(deps.sportLeagues.edit).not.toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: expect.anything() }));
     expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', false);
   });
@@ -745,7 +794,7 @@ describe('SportLeagueService — event sync', () => {
 
     const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga' });
 
-    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.SEASON_SLOT_START, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS, AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.GAME_STATUS]);
+    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.RACE_RESULT, AdminOverrideFact.FIELD_ROW_PLACE, AdminOverrideFact.SEASON_SCHEDULE_STATE, AdminOverrideFact.SEASON_SLOT_START, AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS, AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.GAME_STATUS]);
     expect(preview.overrides).toEqual([
       { adminOverrideId: 'kickoff', fact: AdminOverrideFact.GAME_KICKOFF, named: { ...atGame('game-kickoff'), sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.DIFFERS },
       { adminOverrideId: 'scores', fact: AdminOverrideFact.GAME_PERIOD_SCORES, named: { ...atSide('game-scores', 1), sportEventName: NAME }, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },

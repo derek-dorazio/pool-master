@@ -72,7 +72,7 @@ for (const league of file.sportLeagues) {
   });
   const window = values.from === undefined && values.to === undefined ? 'the whole season' : `the events starting ${values.from ?? 'at the season\'s start'} to ${values.to ?? 'its end'}`;
   const manifest = {
-    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)}${eventsLeftOut(file, league)}${oddsLeftOut()} That file's provenance: ${JSON.stringify(file.provenance)}`,
+    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts.${sessionsSent(file)}${eventsLeftOut(file, league)}${oddsLeftOut(league)} That file's provenance: ${JSON.stringify(file.provenance)}`,
     sportLeagueUrlSegment: urlSegment,
     providerLeague: {
       code: source.providerLeagueCode,
@@ -89,9 +89,12 @@ for (const league of file.sportLeagues) {
   console.log(`${league.name}: ${String(documents.length)} documents in ${folder}`);
 }
 
-/** Why a field event's odds are not sent: a set stands in for the real feed, and none of ours sends odds. */
-function oddsLeftOut(): string {
-  return ' The file\'s odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them.';
+/** Why a field event's odds are not sent: a set stands in for the real feed, and none of ours sends odds. A file gathered from a feed has none to leave out. */
+function oddsLeftOut(league: SportDataLeague): string {
+  const statesOdds = league.events.some((event) => event.field.some((entry) => entry.oddsToWin !== undefined));
+  return statesOdds
+    ? ' The file\'s odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them.'
+    : ' The file states no odds, as no feed of ours sends them: a field has none until a root admin enters them.';
 }
 
 /** The race events the file gives no slot for, named: no slot of the league's was ever defined for them, so they have no document. */
