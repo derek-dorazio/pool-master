@@ -3214,12 +3214,6 @@ model Participant {
   @@index([sportLeagueId, name])
   /// A sport league's roster in rank order.
   @@index([sportLeagueId, ranking])
-  /// Trigram indexes serve the participant search across sports, a substring match on each column (#1180).
-  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_name_trgm_idx")
-  @@index([firstName(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_first_name_trgm_idx")
-  @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_last_name_trgm_idx")
-  @@index([shortName(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_short_name_trgm_idx")
-  @@index([abbreviation(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_abbreviation_trgm_idx")
   @@map("participants")
 }
 

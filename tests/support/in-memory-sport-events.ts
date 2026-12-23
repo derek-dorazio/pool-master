@@ -793,7 +793,7 @@ export class InMemorySportEvents {
       writeFacts: unexercised('ParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
-      search: async () => [...this.participants],
+      ofSportLeague: unexercised('ParticipantRepository.ofSportLeague'),
       // Best rank first, unranked last by name, as the adapter orders them.
       findBySportLeague: async (sportLeagueId, testData = false) => this.participants
         .filter((row) => row.sportLeagueId === sportLeagueId && row.isTestData === testData)

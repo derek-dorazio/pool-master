@@ -5,7 +5,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ParticipantService } from './service';
 import { ParticipantNotFoundError, ProviderNotFoundError } from './service';
-import type { ParticipantSearchFilters } from '@poolmaster/shared/db';
 import type {
   BindParticipantProviderMappingRequest,
   CreateParticipantRequest,
@@ -18,7 +17,6 @@ import { mapParticipantProviderMappingToDto, mapParticipantToDto } from '../../m
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { ParticipantFactEntryError } from './participant-fact-entries';
-import { isPlatformSearchTerm, PLATFORM_SEARCH_MIN_LENGTH } from '@poolmaster/shared/domain';
 
 /** The participant route handlers; each calls `ParticipantService`. */
 export function createParticipantHandlers(participantService: ParticipantService) {
@@ -35,23 +33,10 @@ export function createParticipantHandlers(participantService: ParticipantService
 
   async function searchParticipants(
     request: FastifyRequest<{ Querystring: ParticipantListQuery }>,
-    reply: FastifyReply,
   ): Promise<ParticipantListResponse> {
-    const { q, sportLeagueId } = request.query;
-    // Every league's catalog at once is the largest list there is, and nothing pages it (§16), so
-    // it takes a sport league or a search term (#1180).
-    if (!sportLeagueId && !isPlatformSearchTerm(q)) {
-      request.log.warn({ action: 'participants.search.filterRequired' }, 'Rejected a participant list without a sport league or search term');
-      return sendError(
-        reply,
-        400,
-        'SEARCH_TERM_REQUIRED',
-        `Choose a sport league, or type at least ${PLATFORM_SEARCH_MIN_LENGTH} characters to find a participant.`,
-      );
-    }
-    const filters: ParticipantSearchFilters = { sportLeagueId };
-
-    const participants = await participantService.search({ query: q?.trim(), filters });
+    // One sport league's catalog: every league's at once is the largest list there is, and nothing
+    // pages it (§16, #1180), so the query schema requires the league.
+    const participants = await participantService.search({ sportLeagueId: request.query.sportLeagueId });
     return { participants: participants.map(mapParticipantToDto) };
   }
 
