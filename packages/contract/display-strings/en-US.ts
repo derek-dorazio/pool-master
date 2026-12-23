@@ -463,6 +463,7 @@ export const enUS = {
       SLOT_VALUATION_PRICE: 'Price',
       EVENT_NAME: 'Event name',
       EVENT_VENUE: 'Venue',
+      EVENT_LOCATION: 'Location',
       GAME_STATUS: 'Game status',
     },
     AdminOverrideSubject: {

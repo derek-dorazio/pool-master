@@ -74,6 +74,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
       externalId: 'pga-1',
       name: 'Alpha Open',
       venue: 'A Links',
+      location: null,
       startDate: new Date('2027-04-08T00:00:00.000Z'),
       end: { at: new Date('2027-04-11T00:00:00.000Z'), precision: StartPrecision.DATE_TIME },
     }]);

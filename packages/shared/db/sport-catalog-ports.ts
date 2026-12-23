@@ -282,8 +282,10 @@ export interface SportEventEdit {
 /** An event's own facts a root admin may correct (#3285): each given one is written, an omitted one kept. */
 export interface SportEventFactValues {
   name?: string;
-  /** Null clears it: a test event's alone, whose venue no feed writes. */
+  /** Null clears it: a test event's alone, whose venue no feed writes, or a fill's removal. */
   venue?: string | null;
+  /** Where the event is played (#3710); null clears it, as the venue. */
+  location?: string | null;
 }
 
 /** A write of an event's own facts, saying who writes them (#3285): a feed's carries what it did to the overrides it met. */

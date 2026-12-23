@@ -139,7 +139,7 @@ describe('an event\'s own writes give it a new results version (#3113)', () => {
   it('moves the version once with a root admin\'s edit of the event, and not when the same values are sent again', async () => {
     const { event } = await week();
     const admin = await createTestUser({ isRootAdmin: true });
-    const edit = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { location: 'Kansas City, MO' } });
+    const edit = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}`, headers: admin.headers, payload: { autoLifecycleEnabled: false } });
     const moved = await resultsVersionsSince([event.id]);
 
     expect((await edit()).statusCode).toBe(200);

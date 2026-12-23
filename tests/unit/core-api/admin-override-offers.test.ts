@@ -175,6 +175,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       // Nor an event's own name or venue.
       [AdminOverrideFact.EVENT_NAME]: reading('event name', 'The Open', false),
       [AdminOverrideFact.EVENT_VENUE]: reading('venue', 'Royal Troon', false),
+      [AdminOverrideFact.EVENT_LOCATION]: reading('location', 'Troon, Scotland', false),
       // A game's status settles its slot's contests, as a final does.
       [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true, true),
     }),

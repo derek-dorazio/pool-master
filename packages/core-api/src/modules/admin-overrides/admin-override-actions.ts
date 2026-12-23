@@ -289,6 +289,7 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], reads[AdminOverrideFact.SLOT_VALUATION_PRICE]),
     [AdminOverrideFact.EVENT_NAME]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME], reads[AdminOverrideFact.EVENT_NAME]),
     [AdminOverrideFact.EVENT_VENUE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE], reads[AdminOverrideFact.EVENT_VENUE]),
+    [AdminOverrideFact.EVENT_LOCATION]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_LOCATION], reads[AdminOverrideFact.EVENT_LOCATION]),
     [AdminOverrideFact.GAME_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS], reads[AdminOverrideFact.GAME_STATUS]),
   };
 }
@@ -316,6 +317,7 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], accesses[AdminOverrideFact.SLOT_VALUATION_PRICE]),
     [AdminOverrideFact.EVENT_NAME]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME], accesses[AdminOverrideFact.EVENT_NAME]),
     [AdminOverrideFact.EVENT_VENUE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE], accesses[AdminOverrideFact.EVENT_VENUE]),
+    [AdminOverrideFact.EVENT_LOCATION]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_LOCATION], accesses[AdminOverrideFact.EVENT_LOCATION]),
     [AdminOverrideFact.GAME_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS], accesses[AdminOverrideFact.GAME_STATUS]),
   };
 }
