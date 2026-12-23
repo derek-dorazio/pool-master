@@ -14,9 +14,12 @@
  * - the position is the league's position whose provider code is the feed's, and only one whose
  *   players can be picked into a field (`isFieldEligible`). A code with no row is not one of the
  *   league's positions (the provider codes are inclusion only), and a player with none, or with an
- *   ineligible position, is left off the roster. A player on a team whose feed sends no position
- *   raises one ROSTER_PLAYER_POSITION_UNSTATED warning (#2930), resolved by the first roster sync
- *   that gives them one or no longer lists them; a position is never guessed.
+ *   ineligible position, is left off the roster. A player on a team whose feed sends no position,
+ *   or its own spelling of none (a code whose row STATES_NO_POSITION), raises one
+ *   ROSTER_PLAYER_POSITION_UNSTATED warning (#2930), resolved by the first roster sync that gives
+ *   them one or no longer lists them; a position is never guessed. A code no row names is unknown:
+ *   the player is left off, and the code raises one POSITION_UNMAPPED warning (#3602), resolved by
+ *   the first roster sync that finds it mapped or no longer sent.
  * A player the feed names for the first time becomes an individual participant of the league with
  * its mapping, unless a provider switch's re-map left him for a root admin to map (#2032): he is
  * left off until that finding is mapped, resolved or waived; one it names differently is renamed. A player the feed no longer lists keeps their
@@ -34,6 +37,7 @@ import type { AdminOverrideRepository, ParticipantRepository, RosterRowWrite, Sp
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
+  PositionProviderCodeMeaning,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
@@ -166,15 +170,27 @@ export class LeagueRosterSync {
     const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
     const players = [...new Map(roster.map((player) => [player.externalId, player])).values()];
-    const eligible = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId))
-      .filter((code) => code.isFieldEligible)
-      .map((code) => [code.providerCode, code.sportLeaguePositionId]));
+    // What each of the feed's position codes means for the league (#3602): a position, pickable or
+    // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
+    const codes = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
+    const eligible = new Map([...codes.values()].flatMap((code) => (
+      code.meaning === PositionProviderCodeMeaning.NAMES_POSITION && code.isFieldEligible ? [[code.providerCode, code.sportLeaguePositionId] as const] : []
+    )));
+    /** The player's position code, or null where the feed sends none or its own spelling of none. */
+    const statedCode = (player: ProviderRosterPlayer): string | null => (
+      player.positionCode === null || codes.get(player.positionCode)?.meaning === PositionProviderCodeMeaning.STATES_NO_POSITION ? null : player.positionCode
+    );
+    /** Each code no row names, with the first player the feed sent with it. */
+    const unmappedCodes = new Map<string, string>();
+    for (const player of players) {
+      if (player.positionCode !== null && !codes.has(player.positionCode) && !unmappedCodes.has(player.positionCode)) unmappedCodes.set(player.positionCode, player.name);
+    }
     // A player the feed lists on several teams, stating none as theirs now, has no team to place
     // them on (#2777): left off, and named in a warning when their position can be picked.
     const teamsUnstated = players.filter((player) => player.teamsUnstated === true && player.positionCode !== null && eligible.has(player.positionCode));
     // A player on a team whose feed sends no position (#2930) is left off, never given a guessed
     // one, and named in a warning.
-    const positionUnstated = players.filter((player) => player.positionCode === null && player.teamExternalId !== null);
+    const positionUnstated = players.filter((player) => statedCode(player) === null && player.teamExternalId !== null);
     const placed = players.flatMap((player) => {
       const sportLeaguePositionId = player.positionCode === null ? undefined : eligible.get(player.positionCode);
       return sportLeaguePositionId === undefined || player.teamExternalId === null ? [] : [{ player, teamExternalId: player.teamExternalId, sportLeaguePositionId }];
@@ -345,6 +361,22 @@ export class LeagueRosterSync {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: positionUnstated.map((player) => player.externalId),
+    });
+    await this.options.findings.raise([...unmappedCodes].map(([code, firstPlayerName]) => ({
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerId: ids.providerId,
+      providerValue: code,
+      providerValueName: firstPlayerName,
+    })));
+    // A code now mapped, or no longer sent, has its warning resolved: only on a whole roster the
+    // feed answered, since a failed read throws before the roster is written.
+    await this.options.findings.resolveOfProviderExceptValues(provider, {
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      sportLeagueId: league.sportLeagueId,
+      exceptProviderValues: [...unmappedCodes.keys()],
     });
     return {
       counts: {

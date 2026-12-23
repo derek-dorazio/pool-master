@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
+import { JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -49,8 +49,9 @@ function providerRowOfLeague(league: SportLeague): ProviderRowRef {
 }
 
 const POSITION_CODES: RosterPositionCode[] = [
-  { providerCode: 'QB', sportLeaguePositionId: QB, isFieldEligible: true },
-  { providerCode: 'K', sportLeaguePositionId: K, isFieldEligible: false },
+  { providerCode: 'QB', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: QB, isFieldEligible: true },
+  { providerCode: 'K', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: K, isFieldEligible: false },
+  { providerCode: 'NA', meaning: PositionProviderCodeMeaning.STATES_NO_POSITION },
 ];
 
 function build(options: {
@@ -342,6 +343,55 @@ describe('LeagueRosterSync', () => {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
       sportLeagueId: league.id,
       exceptProviderValues: ['73'],
+    });
+  });
+
+  it('reads a position code the league states as the feed\'s spelling of none as no position, leaving the player off with the unstated-position warning (#3602)', async () => {
+    const { run, writes, findings } = build({
+      roster: [player('75', { positionCode: 'NA', name: 'Spelled None' }), player('76')],
+    });
+
+    await run();
+
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['76']);
+    expect(findings.raise).toHaveBeenCalledWith([expect.objectContaining({ kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED, providerValue: '75', providerValueName: 'Spelled None' })]);
+    expect(findings.raise).toHaveBeenCalledWith([]);
+  });
+
+  it('leaves off a player whose position code the league has no row for, raising one unmapped-position warning per code named by the first player sent with it (#3602)', async () => {
+    const { run, writes, findings, league } = build({
+      roster: [player('77', { positionCode: 'CB', name: 'First Corner' }), player('78', { positionCode: 'CB', name: 'Second Corner' }), player('79', { positionCode: 'Guard' }), player('80')],
+    });
+
+    await run();
+
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['80']);
+    expect(findings.raise).toHaveBeenCalledWith(['CB', 'Guard'].map((code) => ({
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId: 'provider-row',
+      providerValue: code,
+      providerValueName: code === 'CB' ? 'First Corner' : 'Player 79',
+    })));
+    expect(findings.resolveOfProviderExceptValues).toHaveBeenCalledWith(providerRowOfLeague(league), {
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      sportLeagueId: league.id,
+      exceptProviderValues: ['CB', 'Guard'],
+    });
+  });
+
+  it('raises no unmapped-position warning for a code that names a position no field picks, and resolves every open one when each code is mapped', async () => {
+    const { run, findings, league } = build({ roster: [player('81', { positionCode: 'K' }), player('82')] });
+
+    await run();
+
+    expect(findings.raise).not.toHaveBeenCalledWith([expect.objectContaining({ kind: ProviderSyncFindingKind.POSITION_UNMAPPED })]);
+    expect(findings.resolveOfProviderExceptValues).toHaveBeenCalledWith(providerRowOfLeague(league), {
+      kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
+      sportLeagueId: league.id,
+      exceptProviderValues: [],
     });
   });
 
