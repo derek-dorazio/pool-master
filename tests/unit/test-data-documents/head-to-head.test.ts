@@ -20,17 +20,17 @@ const season: HeadToHeadSeason = {
     slotKeys: ['SEMIFINAL', 'FINAL'],
     startDay: '2025-05-01',
     endDay: '2025-05-03',
-    field: [{ externalId: 't-1', ranking: 1 }, { externalId: 't-2' }, { externalId: 't-3' }, { externalId: 't-4', oddsToWin: 12 }],
+    field: [{ externalId: 't-1', ranking: 1 }, { externalId: 't-2' }, { externalId: 't-3' }, { externalId: 't-4' }],
     matches: [
-      { slotKey: 'SEMIFINAL', games: [{ externalId: 'sf1', gameNumber: 1, startsAt: '2025-05-01T17:00:00.000Z', homeTeam: 't-1', awayTeam: 't-4', final: { homeScore: 30, awayScore: 20, periods: [{ home: 14, away: 10 }, { home: 16, away: 10 }] } }] },
+      { slotKey: 'SEMIFINAL', games: [{ externalId: 'sf1', gameNumber: 1, start: { at: '2025-05-01T17:00:00.000Z' }, homeTeam: 't-1', awayTeam: 't-4', final: { homeScore: 30, awayScore: 20, periods: [{ home: 14, away: 10 }, { home: 16, away: 10 }] } }] },
       {
         slotKey: 'SEMIFINAL',
         games: [
-          { externalId: 'sf2-g1', gameNumber: 1, startsAt: '2025-05-01T20:00:00.000Z', homeTeam: 't-2', awayTeam: 't-3', final: { homeScore: 21, awayScore: 24 } },
-          { externalId: 'sf2-g2', gameNumber: 2, startsAt: '2025-05-02T20:00:00.000Z', homeTeam: 't-3', awayTeam: 't-2', final: { homeScore: 10, awayScore: 3 } },
+          { externalId: 'sf2-g1', gameNumber: 1, start: { at: '2025-05-01T20:00:00.000Z' }, homeTeam: 't-2', awayTeam: 't-3', final: { homeScore: 21, awayScore: 24 } },
+          { externalId: 'sf2-g2', gameNumber: 2, start: { at: '2025-05-02T20:00:00.000Z' }, homeTeam: 't-3', awayTeam: 't-2', final: { homeScore: 10, awayScore: 3 } },
         ],
       },
-      { slotKey: 'FINAL', games: [{ externalId: 'f', gameNumber: 1, startsAt: '2025-05-03T19:00:00.000Z', homeTeam: 't-1', awayTeam: 't-3' }] },
+      { slotKey: 'FINAL', games: [{ externalId: 'f', gameNumber: 1, start: { at: '2025-05-03T19:00:00.000Z' }, homeTeam: 't-1', awayTeam: 't-3' }] },
     ],
   }],
   roster: [{ externalId: 'p-1', name: 'Ada Stone', teamExternalId: 't-1', positionCode: 'G' }],
@@ -63,10 +63,14 @@ describe('a head-to-head Season as documents', () => {
     ]);
   });
 
-  it('lists in the first field only the matches whose teams are known, each team\'s ranking and odds but no seed (a game feed sends none; the seats carry it), and a series\' later games with their own start', () => {
+  it('states no odds for any team in any field, since no feed of ours sends them', () => {
+    expect(written.flatMap(({ document }) => (document.kind === 'FIELD' ? document.event.participants : [])).filter((team) => 'odds' in team)).toEqual([]);
+  });
+
+  it('lists in the first field only the matches whose teams are known, each team\'s ranking but no seed (a game feed sends none; the seats carry it), and a series\' later games with their own start', () => {
     const field = documentOf(2, 'FIELD');
     expect(field.event.participants.at(0)).toEqual({ externalId: 't-1', name: 'Owls', abbreviation: 'OWL', ranking: 1 });
-    expect(field.event.participants.at(3)).toEqual({ externalId: 't-4', name: 'Doves', odds: { toWin: 12, eventExternalId: 'playoffs' } });
+    expect(field.event.participants.at(3)).toEqual({ externalId: 't-4', name: 'Doves' });
     expect(written.filter(({ document }) => document.kind === 'FIELD').flatMap(({ document }) => (document.kind === 'FIELD' ? document.event.participants : [])).filter((team) => 'seed' in team)).toEqual([]);
     expect(field.event.games?.map((match) => [match.slotPlace, match.teams, match.games])).toEqual([
       [{ matchType: 'PROVIDER_CODE', code: 'SEMIFINAL' }, { homeExternalId: 't-1', awayExternalId: 't-4' }, [{ providerGameId: 'sf1', gameNumber: 1 }]],
@@ -103,8 +107,8 @@ describe('a head-to-head week with a game called off', () => {
       externalId: 'week-1', name: 'Week 1', slotKeys: ['WEEK_1'], startDay: '2025-09-06', endDay: '2025-09-06',
       field: [{ externalId: 't-1' }, { externalId: 't-2' }, { externalId: 't-3' }, { externalId: 't-4' }],
       matches: [
-        { slotKey: 'WEEK_1', games: [{ externalId: 'w1', gameNumber: 1, startsAt: '2025-09-06T12:00:00.000Z', homeTeam: 't-1', awayTeam: 't-2', cancelled: true }] },
-        { slotKey: 'WEEK_1', games: [{ externalId: 'w2', gameNumber: 1, startsAt: '2025-09-06T15:00:00.000Z', homeTeam: 't-3', awayTeam: 't-4', final: { homeScore: 2, awayScore: 1 } }] },
+        { slotKey: 'WEEK_1', games: [{ externalId: 'w1', gameNumber: 1, start: { at: '2025-09-06T12:00:00.000Z' }, homeTeam: 't-1', awayTeam: 't-2', cancelled: true }] },
+        { slotKey: 'WEEK_1', games: [{ externalId: 'w2', gameNumber: 1, start: { at: '2025-09-06T15:00:00.000Z' }, homeTeam: 't-3', awayTeam: 't-4', final: { homeScore: 2, awayScore: 1 } }] },
       ],
     }],
   });
@@ -115,5 +119,29 @@ describe('a head-to-head week with a game called off', () => {
     if (last?.kind !== 'SCORES' || last.scores.category !== 'GAME') throw new Error('Not a game SCORES document');
     expect(last.scores.games.map((game) => [game.providerGameId, game.state, game.homeScore, game.awayScore])).toEqual([['w1', 'CANCELLED', null, null], ['w2', 'FINAL', 2, 1]]);
     expect(week.filter(({ document }) => !zProviderDocument.safeParse(document).success)).toEqual([]);
+  });
+});
+
+describe('a head-to-head final whose source publishes its day and no time', () => {
+  const final = headToHeadDocuments({
+    ...season,
+    roster: [],
+    boxScores: [],
+    events: [{
+      externalId: 'cup', name: 'Cup', slotKeys: ['FINAL'], startDay: '2025-11-23', endDay: '2025-11-23',
+      field: [{ externalId: 't-1' }, { externalId: 't-2' }],
+      matches: [{ slotKey: 'FINAL', games: [{ externalId: 'f', gameNumber: 1, start: { day: '2025-11-23' }, homeTeam: 't-1', awayTeam: 't-2', final: { homeScore: 2, awayScore: 1 } }] }],
+    }],
+  });
+
+  it('states the game and its slot as starting on that day with precision DATE, never at an invented time, and settles it once the day is over', () => {
+    const events = final.find(({ document }) => document.kind === 'EVENTS')?.document;
+    if (events?.kind !== 'EVENTS') throw new Error('No EVENTS document');
+    expect(events.events.at(0)?.providerSlots.map((slot) => [slot.startsAt, slot.startsAtPrecision, slot.endsAtPrecision])).toEqual([['2025-11-23T00:00:00.000Z', 'DATE', 'DATE']]);
+    const field = final.find(({ document }) => document.kind === 'FIELD')?.document;
+    if (field?.kind !== 'FIELD') throw new Error('No FIELD document');
+    expect(field.event.games?.map((match) => match.scheduledAt)).toEqual([{ at: '2025-11-23T00:00:00.000Z', precision: 'DATE' }]);
+    expect(final.filter(({ document }) => document.kind === 'SCORES').map(({ dueAt }) => dueAt)).toEqual(['2025-11-24T00:00:00.000Z']);
+    expect(final.filter(({ document }) => !zProviderDocument.safeParse(document).success)).toEqual([]);
   });
 });

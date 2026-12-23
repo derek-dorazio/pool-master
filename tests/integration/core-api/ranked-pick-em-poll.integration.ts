@@ -27,7 +27,7 @@ import { predictionService } from '../season-of-two-weeks';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests, integrationEventResults } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
@@ -97,7 +97,7 @@ async function week({ polled }: { polled: boolean }) {
 }
 
 function tiebreakers() {
-  return calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobUnit });
+  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobUnit });
 }
 
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
@@ -189,7 +189,7 @@ describe('a polled week\'s tiebreaker game', () => {
   it('is not chosen while the week\'s poll is awaited, and is then the latest game with a ranked team', async () => {
     const { event, gameOf, slot, storePoll } = await week({ polled: true });
 
-    expect(await tiebreakers().refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await tiebreakers().refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(await storedTiebreaker(slot.id)).toBeNull();
 
     // Only the noon game has a ranked team, so it is chosen over the later night game.
@@ -209,35 +209,35 @@ describe('a polled week\'s tiebreaker game', () => {
 });
 
 describe('REFRESH_SLOT_TIEBREAKERS job', () => {
-  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobUnit });
+  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(), slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobUnit });
 
   it('[run-twice] a second refresh after the week\'s last kickoff was chosen chooses nothing again and queues no second rebuild', async () => {
     const { event, gameOf, slot } = await week({ polled: false });
-    await expect(refreshAt(POLL_OUT).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshAt(POLL_OUT).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
 
-    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
   });
 
   it('[late-data] waits for the week\'s poll, choosing nothing and writing nothing while it is awaited, chooses among the ranked games once it lands, and then writes nothing more', async () => {
     const { event, gameOf, slot, storePoll } = await week({ polled: true });
 
-    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(await storedTiebreaker(slot.id)).toBeNull();
 
     await storePoll([[1, 12]]);
-    await expect(refreshAt(POLL_OUT).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshAt(POLL_OUT).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
-    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(POLL_OUT).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
   });
 
   it('[late-data] stops waiting once the poll is overdue, an hour before the week\'s first kickoff, and chooses the last kickoff among every game', async () => {
     const { event, gameOf, slot } = await week({ polled: true });
     const overdue = new Date(SATURDAY_NOON.getTime() - 60 * 60_000);
 
-    await expect(refreshAt(overdue).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshAt(overdue).refresh([event.id])).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
-    await expect(expectSecondRunWritesNothing(() => refreshAt(overdue).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0 });
+    await expect(expectSecondRunWritesNothing(() => refreshAt(overdue).refresh([event.id]))).resolves.toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
   });
 });
 

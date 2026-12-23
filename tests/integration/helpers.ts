@@ -101,7 +101,7 @@ import { createContestService, createContestSettlementService } from '../../pack
 import { type EventSyncJobs } from '../../packages/core-api/src/modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/src/modules/ingestion/core';
-import { type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { FetchingJobRunMarks, type ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { ProviderWebhookSwitch } from '../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../../packages/core-api/src/modules/ingestion/provider-lookup';
@@ -135,7 +135,7 @@ import { type SlotStatusService } from '../../packages/core-api/src/modules/even
 import { type AdminSlotStatusService } from '../../packages/core-api/src/modules/events/admin-slot-status-service';
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
-import { EventDerivations } from '../../packages/core-api/src/modules/events/event-derivations';
+import { EventDerivations, EventResults } from '../../packages/core-api/src/modules/events/event-derivations';
 import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
@@ -391,13 +391,13 @@ export function integrationDueSweeps(prisma: PrismaClient, wiring: {
 export function integrationPredictionService(prisma: PrismaClient, wiring: IntegrationSelectionWiring): PredictionService {
   const adapters = integrationAdapters(prisma);
   const receipts = integrationEntryReceipts(prisma, wiring);
-  // As its entry points call it (#3414): a member's pick requests, and the void jobs.
+  // As its entry points call it (#3414): a member's pick requests, and the void jobs in their unit of work, where a void takes its event's lock (#3113).
   return calledVia(buildPredictionService(adapters, {
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,
     logger: wiring.logger ?? fakeLogger(),
-  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
+  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobUnit, reopenVoidedEntryWeeks: viaJobUnit });
 }
 
 /** The squares service (#1760), as index.ts builds it. */
@@ -592,7 +592,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+  return calledVia(new SlotTiebreakerService({ eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -612,9 +612,15 @@ export function integrationEventDerivations(
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
     competitions: integrationSeasonCompetitionStatuses(prisma),
+    results: integrationEventResults(prisma, domainEvents),
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
-  }), { afterWrite: viaJobHandler });
+  }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
+}
+
+/** The results step (#3113) as index.ts builds it: the one raiser of result changes, with each event's new results version. */
+export function integrationEventResults(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): EventResults {
+  return new EventResults({ domainEvents, sportEvents: integrationAdapters(prisma).sportEvents });
 }
 
 /**
@@ -649,7 +655,7 @@ export function integrationBoxScoreScoring(prisma: PrismaClient = getAppPrisma()
   const ports = integrationAdapters(prisma);
   return {
     scopeLocks: ports.scopeLocks,
-    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, domainEvents }),
+    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, scopeLocks: ports.scopeLocks, eventResults: integrationEventResults(prisma, domainEvents) }),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   };
 }
@@ -700,13 +706,13 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
   return {
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
-    matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
+    matchResults: calledVia(services.matchResults, { recordResult: inFieldSyncUnit }),
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }),
-    raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
+    raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaScoreSyncUnit }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
     // A seat write runs in its route's unit of work, and a seated field follows its seats in the
     // field sync's: both take the event's lock before they read the field (#3501).
-    seats: eachCallAsWriteRoute(calledVia(services.seats, { followLoadedBracket: inFieldSyncUnit }), ['setSeasonSlotSeats']),
+    seats: eachCallAsWriteRoute(calledVia(services.seats, { followLoadedBracket: inFieldSyncUnit }), ['setSeasonSlotSeats', 'setPlayInLinks']),
     field: calledVia(services.field, { followSeats: inFieldSyncUnit }),
   };
 }
@@ -774,10 +780,12 @@ export function integrationEventSyncJobs(
 ): EventSyncJobs {
   const prisma = options.prisma ?? getAppPrisma();
   const adapters = integrationAdapters(prisma);
+  const syncRunLedger = buildProviderSyncRunLedger(adapters, { now: () => new Date(), ...(options.findings && { findings: options.findings }) });
   return buildEventSyncJobs(adapters, {
     now: () => new Date(),
     feeds: new EventFeedSync(registry, callbacks, () => new Date()),
-    syncRunLedger: buildProviderSyncRunLedger(adapters, { now: () => new Date(), ...(options.findings && { findings: options.findings }) }),
+    syncRunLedger,
+    runMarks: new FetchingJobRunMarks(syncRunLedger, integrationJobUnitOfWork(prisma)),
     registry,
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });
@@ -845,6 +853,8 @@ const TEST_APP_JOB_TYPES = [
   'SCORE_GAME_PLAYERS',
   // A join's at-once email to its commissioners (#3446), sent inline before it was a job.
   'LEAGUE_MEMBER_JOINED_EMAIL',
+  // A joiner's welcome email (#3646), sent inline before it was a job.
+  'LEAGUE_JOIN_SUCCESS_EMAIL',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
 /**

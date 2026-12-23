@@ -40,4 +40,22 @@ describe('the head-to-head converter', () => {
     expect(periods).toHaveLength((match.periodScores?.length ?? 0) + 1);
     expect([periods.reduce((sum, period) => sum + period.home, 0), periods.reduce((sum, period) => sum + period.away, 0)]).toEqual([final.homeScore, final.awayScore]);
   });
+
+  it('writes a one-game final beside two-legged rounds as its one game, with its shoot-out, since a round, not the event, plays series or single games', () => {
+    const ucl = expectDefined(fileOf('soccer-2026-uefa-champions-league-test.json').sportLeagues.at(0), 'the Champions League');
+    const { events } = headToHeadSeasonOf(ucl, always);
+    const rounds = expectDefined(events.at(0), 'the knockout phase').matches;
+    const final = expectDefined(rounds.at(-1), 'the final');
+    expect(rounds.slice(0, -1).every((match) => match.games.length === 2)).toBe(true);
+    expect(final.games).toHaveLength(1);
+    expect(final.games.at(0)?.final?.shootout).toBeDefined();
+  });
+
+  it('refuses a round in which some matches give their games and another gives only a result, naming the match', () => {
+    const nhl = expectDefined(fileOf('hockey-2026-nhl-playoffs-test.json').sportLeagues.at(0), 'the NHL');
+    const event = expectDefined(nhl.events.at(0), 'the Stanley Cup Playoffs');
+    const matches = event.matches ?? [];
+    const gameless = matches.map((match, index) => (index === 0 ? { ...match, games: [] } : match));
+    expect(() => headToHeadSeasonOf({ ...nhl, events: [{ ...event, matches: gameless }] }, always)).toThrow(`${event.name}: 1 series give a result and no games (1/1)`);
+  });
 });

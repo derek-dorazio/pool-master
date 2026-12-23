@@ -15,7 +15,7 @@ import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adap
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaRootAdminWriteRoute } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -197,7 +197,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
       pair(4, rowOf('NFC', 2), rowOf('NFC', 3)),
     ]);
 
-    const saved = await asRootAdminRequest(() => bracket.setRoundMatchups(event.id, 2, proposal));
+    const saved = await viaRootAdminWriteRoute(() => bracket.setRoundMatchups(event.id, 2, proposal));
     const divisional = saved.filter((match) => match.roundNumber === 2).map((match) => [match.matchNumber, match.sides.map((side) => side.sportEventParticipantId)]);
     expect(divisional).toEqual(proposal.map((matchup) => [matchup.matchNumber, matchup.sides.map((side) => side.sportEventParticipantId)]));
     // Set, the 1 seeds hold their sides and are counted once: the same proposal again.

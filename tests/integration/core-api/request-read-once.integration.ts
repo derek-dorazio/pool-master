@@ -102,13 +102,14 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_round_matches', 3],
   // The result's own round read and the derivation's tiebreaker and slot reads; the event reads
   // join their Round rows into their own statement (#2008, #3290).
-  ['SELECT sport_event_rounds', 3],
+  ['SELECT sport_event_rounds', 5],
   // The slot the game's round is played in, read with the games (#2006), and the derivation's
   // tiebreaker and slot reads; the event reads join their slots (#2010, #3290).
-  ['SELECT sport_event_slots', 3],
+  ['SELECT sport_event_slots', 5],
   // The guard's hand-entry state (#3290: one joined statement reading the whole event, which the
-  // result's event read takes from the request's memo), the derivation's (#3117), and the
-  // tiebreaker step's lock on the event before it reads the slots (#3555).
+  // result's event read takes from the request's memo), the derivation's (#3117), and the result
+  // writer's lock on the event before its first write (#3113), which the tiebreaker step reads its
+  // slots under, taking none again.
   ['SELECT sport_events', 3],
   // The event covers a test slot, as every event an admin scores does (#2074): the event reads join
   // its slot, the slot's definition, its competition and phase (#2153, #3290). The games' round slot
@@ -131,8 +132,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['UPDATE sport_event_round_matches', 1],
   // The slots' tiebreaker games, in one write (#3117): no tiebreaker job waits.
   ['UPDATE sport_event_slots', 1],
-  // The event following its slot, in the request (#3111): no refresh job waits.
-  ['UPDATE sport_events', 1],
+  // The event following its slot, in the request (#3111): no refresh job waits; and the event's
+  // new results version, once for the request's results (#3113).
+  ['UPDATE sport_events', 2],
   // The slot the result completes, in the request (#3111). A test slot moves no competition, and
   // the event plays no FINAL, so no competition is read.
   ['UPDATE sport_league_season_competition_slots', 1],
@@ -267,17 +269,17 @@ describe('Joining a league by invitation (#1355)', () => {
     const { squadId } = await getPrisma().squadMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId: joiner.user.id } } });
     expect([pointReads(statements, 'users', joiner.user.id), pointReads(statements, 'squads', squadId)]).toEqual([1, 0]);
     expect(requestCounts(statements)).toEqual([
-      // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
+      // The joined notice and the joiner's welcome are two jobs queued in one insert, in the join's own
+      // transaction; what each reads (recipients, the team's name, open contests) is read when it runs (#3446, #3646).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
       ['INSERT squad_memberships', 1],
       ['INSERT squads', 1],
-      ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
       ['SELECT league_memberships', 1],
       ['SELECT leagues', 3], // two of them the league's row lock: taken before the membership read (#2948), and again by the membership writer (#3503)
-      ['SELECT squad_memberships', 2],
-      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
+      ['SELECT squad_memberships', 1],
+      ['SELECT squads', 1], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
       ['SELECT users', 2], // one of them the unit of work's hold on the joiner's account (#3580)
       ['UPDATE league_invitations', 1],
     ]);

@@ -113,6 +113,8 @@ export interface SportEventsWorld {
   mapEvent(sportEventId: string, externalId: string): Promise<void>;
   /** A pick of the field row by an entry of a contest on its event. */
   pick(sportEventParticipantId: string): Promise<void>;
+  /** The event's results version as stored (#3113). */
+  resultsVersionOf(sportEventId: string): Promise<number>;
 }
 
 const sportLeagueIds: string[] = [];
@@ -207,6 +209,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       return id;
     },
     mapEvent: (sportEventId, externalId) => mapEventToProvider(prisma, sportEventId, { providerCode: SOURCE, externalId }),
+    resultsVersionOf: async (sportEventId) => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { resultsVersion: true } })).resultsVersion,
     pick: async (sportEventParticipantId) => {
       const { sportEventId } = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: sportEventParticipantId }, select: { sportEventId: true } });
       const { leagueId, commissionerId } = await seedLeague('Events Contract');
@@ -295,6 +298,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       const event = store.events.find((row) => row.id === sportEventId);
       event?.providerMappings.push(providerMappingOf({ providerCode: SOURCE, externalId }));
     },
+    resultsVersionOf: (sportEventId) => Promise.resolve(store.resultsVersions.get(sportEventId) ?? 0),
     pick: async (sportEventParticipantId) => {
       store.picksByEntry.set(sportEventParticipantId, (store.picksByEntry.get(sportEventParticipantId) ?? 0) + 1);
     },

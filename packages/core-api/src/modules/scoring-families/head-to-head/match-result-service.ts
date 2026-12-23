@@ -43,8 +43,10 @@ import type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
 import {
+  AdminOverrideLockScope,
   MatchEnding,
   type EnterableFactsWrite,
   type FactSource,
@@ -87,7 +89,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
-import { DomainEventType, type DomainEvent, type DomainEvents } from '../../domain-events';
+import { DomainEventType, type DomainEvents, type ResultChange as EventResultChange } from '../../domain-events';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
 import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
 
@@ -130,6 +132,11 @@ export interface MatchResultServiceDeps {
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
+  /**
+   * The event's lock (#3113), each write's first step: two writers of one event's results come
+   * one after the other, each with its own results version.
+   */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /**
@@ -137,7 +144,7 @@ export interface MatchResultServiceDeps {
    * work as an admin's result (#3111). The feed's results derive once per batch in the score
    * publisher instead.
    */
-  derivations: Pick<EventDerivations, 'afterWrite'>;
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -325,13 +332,15 @@ export class MatchResultService {
    * held out (#3502), written with the same check and follow-ups once the override has closed.
    */
   private async enterWithFacts(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: EnterableFactsWrite): Promise<SportEventRoundMatch[]> {
+    await this.lockEvent(sportEventId);
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);
     if (match.status === MatchStatus.CANCELLED) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused an entered result for a cancelled game');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
-    const after = await this.writeResult(sportEvent, bracket, match, place, input, facts);
-    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, statusAt(after, match)));
+    const { after, decided } = await this.writeResult(sportEvent, bracket, match, place, input, facts);
+    // The same result entered again changes no result and moves no status: nothing to derive (#3113).
+    await this.deps.derivations.afterWrite([sportEventId], decided.length === 0 ? [] : resultWrote(match.status, statusAt(after, match)), [], decided);
     return after;
   }
 
@@ -349,8 +358,17 @@ export class MatchResultService {
    * the admin's entry does, and an event past its correction window 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
   async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: FedFactsWrite): Promise<SportEventRoundMatch[]> {
+    // The feed's batch holds the event's lock already (#3501); taken again here, it is the same lock.
+    await this.lockEvent(sportEventId);
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
-    return this.writeResult(sportEvent, bracket, match, place, input, facts);
+    // The match decided is the batch's to raise (#3113): the publisher's derivation records it, with
+    // the event's new results version, once for the batch (`writeGameScores` reports it).
+    return (await this.writeResult(sportEvent, bracket, match, place, input, facts)).after;
+  }
+
+  /** The event's lock, before any read a write is decided on (#3113). */
+  private lockEvent(sportEventId: string): Promise<void> {
+    return this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
   }
 
   private async loadResultMatch(
@@ -371,7 +389,7 @@ export class MatchResultService {
     place: MatchPlace,
     input: MatchResultInput,
     facts: EnterableFactsWrite,
-  ): Promise<SportEventRoundMatch[]> {
+  ): Promise<{ after: SportEventRoundMatch[]; decided: EventResultChange[] }> {
     const sportEventId = sportEvent.id;
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a result for a match whose teams are not both known');
@@ -424,14 +442,16 @@ export class MatchResultService {
       const changedGames = result.gameOne === null ? [] : [{ id: result.gameOne.gameId, seasonSlotId: match.slot.seasonSlotId }];
       await this.deps.settledSlots.raiseIfSettled(sportEvent.id, [match.slot.seasonSlotId], changedGames);
     }
-    // The game is decided: what follows (its squares contests' settling, the boards' rebuild) is
-    // written with its result.
-    const jobs = await this.decided(sportEventId, match.id, result.gameOne === null ? [] : [result.gameOne.gameId], now);
-    // Its contests past their cutoff go live by the GAME_DECIDED handler's job, written with it (#2914).
+    // The game is decided: what follows (its squares contests' settling) is written with its
+    // result, and the match's being decided (its contests past their cutoff going live, #2914) by
+    // the caller's results step (#3113).
+    const jobs = await this.gamesDecided(sportEventId, result.gameOne === null ? [] : [result.gameOne.gameId], now);
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
-    return after;
+    // A result the match already holds is written again (its overrides' effects with it) but
+    // decides nothing new: the event keeps its results version (#3113).
+    return { after, decided: winnerChanges || corrects ? [matchDecided(sportEventId, match.id, now)] : [] };
   }
 
   /**
@@ -451,6 +471,7 @@ export class MatchResultService {
    * an earlier game, or sits among games of several rounds), since a bracket cannot lose a game.
    */
   async enterGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+    await this.lockEvent(sportEventId);
     // A draft's games are edited freely, so only a released event's game is called off.
     const event = await this.requireReleasedBracketEvent(sportEventId);
     this.requireTakesScores(event);
@@ -462,6 +483,7 @@ export class MatchResultService {
    * restores, or the feed's it held out, on any released event, as every removal's write is.
    */
   async writeGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+    await this.lockEvent(sportEventId);
     await this.requireReleasedBracketEvent(sportEventId);
     return this.writeGameStatusOf(sportEventId, gameId, status);
   }
@@ -512,11 +534,13 @@ export class MatchResultService {
       gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: null },
     };
     // A squares contest on a cancelled game ends Final with no scores (#711, #743), in a job written
-    // with it; a game put back on the schedule decides nothing.
-    const jobs = cancels ? await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now()) : null;
+    // with it; a game put back on the schedule decides nothing, though its status move is still a
+    // new version of the event's results (`resultWrote`, #3113).
+    const now = this.deps.now();
+    const jobs = cancels ? await this.gamesDecided(sportEventId, gameOne === null ? [] : [gameOne.id], now) : null;
     const after = await this.write(sportEventId, bracket, result, [], jobs?.jobs ?? []);
     jobs?.queued();
-    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status));
+    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status), [], cancels ? [matchDecided(sportEventId, match.id, now)] : []);
     this.deps.logger?.info({ sportEventId, ...place, from: match.status, to: status }, cancels ? 'Cancelled a game' : 'Put a cancelled game back');
     return after;
   }
@@ -537,6 +561,7 @@ export class MatchResultService {
    * GAME_NOT_UNDER_WAY for a final on a Game not yet played. Returns the bracket.
    */
   async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: HandFactSource): Promise<SportEventRoundMatch[]> {
+    await this.lockEvent(sportEventId);
     // A root admin's entry takes what the feed would (`eventTakesScores`, #3284): never past the event's correction window.
     this.requireTakesScores(await this.requireBracketEvent(sportEventId));
     const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
@@ -579,6 +604,7 @@ export class MatchResultService {
   async saveSideFinal(sportEventId: string, gameId: string, sideNumber: number, final: SideFinalScoreWrite | null, source: FactSource): Promise<void> {
     // None clears the side's score: a root admin's removed fill.
     const written = final ?? { score: null, shootoutScore: null };
+    await this.lockEvent(sportEventId);
     const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
     if (match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED) {
       const sides = match.sides.map((side) => (side.sideNumber === sideNumber
@@ -588,11 +614,11 @@ export class MatchResultService {
       return;
     }
     const decided = game.status === MatchStatus.COMPLETED;
-    if (decided) await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
+    // The side's score as it stands already changes no result: written again, with nothing after it (#3113).
+    const same = gameScoreOf(game, sideNumber) === written.score && shootoutScoreOf(game, sideNumber) === written.shootoutScore;
+    if (decided && !same) await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
     const now = this.deps.now();
-    const jobs = await this.deps.domainEvents.collectAll(decided
-      ? decidedEvents(sportEventId, match.id, [gameId], now)
-      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    const jobs = await this.gamesDecided(sportEventId, decided && !same ? [gameId] : [], now);
     await this.deps.games.applySync({
       sportEventId, providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [],
       scores: [{
@@ -606,8 +632,8 @@ export class MatchResultService {
       }],
       enterableFacts: unheldFactsWriteOf(source, now),
     }, jobs.jobs);
-    if (decided) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
+    if (!same) await this.gameWritten(sportEventId, match.id, decided, now);
     this.deps.logger?.info({ sportEventId, gameId, sideNumber }, 'Saved one side\'s final score');
   }
 
@@ -619,16 +645,19 @@ export class MatchResultService {
    * are the caller's, already a set this Game held. 404 BRACKET_MATCH_NOT_FOUND for no such Game.
    */
   async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: FactSource): Promise<void> {
+    await this.lockEvent(sportEventId);
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     const change = sidePeriodScoresChangeOf(match, gameId);
     if (change !== null) await this.deps.settledSlots.raiseIfSettled(sportEventId, change.seasonSlotIds, change.changedGames);
-    const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
-      ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
-      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    const decided = match.status === MatchStatus.COMPLETED;
+    // The side's periods as they stand already change no result: written again, with nothing after them (#3113).
+    const same = holdsPeriodScores(match, gameId, sideNumber, periodScores);
+    const now = this.deps.now();
+    const jobs = await this.gamesDecided(sportEventId, decided && !same ? [gameId] : [], now);
     await this.deps.matches.saveGamePeriodScores({ sportEventRoundMatchId: match.id, gameId, sides: [{ sideNumber, periodScores }], source }, jobs.jobs);
-    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
+    if (!same) await this.gameWritten(sportEventId, match.id, decided, now);
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
   }
 
@@ -686,8 +715,17 @@ export class MatchResultService {
    * What follows a match's being decided (#711, #1946), and each of the Games the write decides
    * with it (#2019): a single game's Game 1, never a series' Games, which the score sync decides.
    */
-  private async decided(sportEventId: string, sportEventRoundMatchId: string, gameIds: readonly string[], decidedAt: Date): Promise<JobsForWrite> {
-    return this.deps.domainEvents.collectAll(decidedEvents(sportEventId, sportEventRoundMatchId, gameIds, decidedAt));
+  /**
+   * A Game's score or periods written (#3113): a decided Game decides its match again, with the
+   * statuses that moves; any other Game's write changes only its event's results.
+   */
+  private async gameWritten(sportEventId: string, sportEventRoundMatchId: string, decided: boolean, at: Date): Promise<void> {
+    if (decided) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED], [], [matchDecided(sportEventId, sportEventRoundMatchId, at)]);
+    else await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+  }
+
+  private async gamesDecided(sportEventId: string, gameIds: readonly string[], decidedAt: Date): Promise<JobsForWrite> {
+    return this.deps.domainEvents.collectAll(gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })));
   }
 
   private assertNextMatchOpen(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): void {
@@ -897,11 +935,8 @@ function describeWalkoverPeriods(match: SportEventRoundMatch, ending: MatchEndin
 }
 
 /** A game decided, and each of its Games named (#2019): what a result, a cancellation or a later period score says. */
-function decidedEvents(sportEventId: string, sportEventRoundMatchId: string, gameIds: readonly string[], decidedAt: Date): DomainEvent[] {
-  return [
-    { type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt },
-    ...gameIds.map((sportEventRoundMatchGameId) => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId, decidedAt })),
-  ];
+function matchDecided(sportEventId: string, sportEventRoundMatchId: string, decidedAt: Date): EventResultChange {
+  return { type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId, decidedAt };
 }
 
 /** The one Game whose periods a side's write changes, as the settled-slot rule names a changed Game. */
@@ -914,6 +949,13 @@ function periodsChangedOn(match: SportEventRoundMatch, gameId: string): ChangedG
  * null for nothing: a decided match's Game, in its own slot. What `saveSidePeriodScores` raises by,
  * and what a root admin is told before the write (the settled slot it leaves behind).
  */
+/** True when the Game's side holds exactly these periods already, in any order. */
+function holdsPeriodScores(match: SportEventRoundMatch, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[]): boolean {
+  const stored = match.games.find((game) => game.id === gameId)?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? [];
+  return stored.length === periodScores.length
+    && periodScores.every((period) => stored.some((each) => each.kind === period.kind && each.periodNumber === period.periodNumber && each.score === period.score));
+}
+
 export function sidePeriodScoresChangeOf(match: SportEventRoundMatch, gameId: string): ResultChange | null {
   return match.status === MatchStatus.COMPLETED ? { sportEventId: match.sportEventId, seasonSlotIds: [], changedGames: periodsChangedOn(match, gameId) } : null;
 }

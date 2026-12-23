@@ -18,8 +18,8 @@
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-20",
-    "gatheredBy": "load-sport-data, the 2026 Walter Cup playoffs as played: seeds, pairings and every series' games won from Wikipedia's 2026 Walter Cup playoffs page, whose bracket agrees with its game-by-game boxes; the champion is cross-checked against Wikipedia's 2025-26 PWHL season page. Montreal, first overall, chose Minnesota as its semifinal opponent, so the bracket pairs 1 with 3 and 2 with 4. A series is one match, its scores the games each side won. Ranking is the seed. Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The better seed hosts. Odds to win are made up.",
+    "gatheredAt": "2026-12-23",
+    "gatheredBy": "load-sport-data, the 2026 Walter Cup playoffs as played: seeds, pairings and every series' games won from Wikipedia's 2026 Walter Cup playoffs page, whose bracket agrees with its game-by-game boxes; the champion is cross-checked against Wikipedia's 2025-26 PWHL season page. Montreal, first overall, chose Minnesota as its semifinal opponent, so the bracket pairs 1 with 3 and 2 with 4. A series is one match, its scores the games each side won. Ranking is the seed. Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The better seed hosts. Odds to win are made up. Each match's games added on 2026-12-23 by fetch-missing-games.mjs (#3290) from the sources below marked \"games\", checked against each match's result already in the file.",
     "sources": [
       {
         "name": "2026 Walter Cup playoffs (Wikipedia)",
@@ -28,6 +28,10 @@
       {
         "name": "2025-26 PWHL season (Wikipedia)",
         "url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_PWHL_season"
+      },
+      {
+        "name": "games",
+        "url": "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&key=694cfeed58c932ee&client_code=pwhl&fmt=json&lang=en&view=schedule&season_id=9"
       }
     ]
   },
@@ -63,7 +67,10 @@
       "events": [
         {
           "key": "pwhl-playoffs-2026",
-          "roundSlotKeys": ["SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "Walter Cup Playoffs",
           "startDate": "2026-04-30",
           "endDate": "2026-05-20",
@@ -76,25 +83,25 @@
               "player": "pwhl-montreal-victoire",
               "ranking": 1,
               "seed": 1,
-              "oddsToWin": 4.0
+              "oddsToWin": 4
             },
             {
               "player": "pwhl-boston-fleet",
               "ranking": 2,
               "seed": 2,
-              "oddsToWin": 6.0
+              "oddsToWin": 6
             },
             {
               "player": "pwhl-minnesota-frost",
               "ranking": 3,
               "seed": 3,
-              "oddsToWin": 8.0
+              "oddsToWin": 8
             },
             {
               "player": "pwhl-ottawa-charge",
               "ranking": 4,
               "seed": 4,
-              "oddsToWin": 10.0
+              "oddsToWin": 10
             }
           ],
           "matches": [
@@ -114,7 +121,7 @@
                 }
               ],
               "isNeutralSite": false,
-              "scheduledAt": "2026-05-02T23:00:00Z",
+              "scheduledAt": "2026-05-02T18:00:00Z",
               "advancesTo": {
                 "roundNumber": 2,
                 "matchNumber": 1,
@@ -132,7 +139,89 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-02T18:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-05T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-07T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-09T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-05-12T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -168,7 +257,73 @@
                     "score": 1
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-04-30T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-02T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-08T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-10T19:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -200,7 +355,73 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-05-14T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-05-16T18:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-05-18T22:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-05-20T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 4,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }

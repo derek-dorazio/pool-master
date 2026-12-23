@@ -1,0 +1,75 @@
+{
+  "provenance": "PWHL, 2026: the whole season of hockey-2026-pwhl-playoffs-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-23\",\"gatheredBy\":\"load-sport-data, the 2026 Walter Cup playoffs as played: seeds, pairings and every series' games won from Wikipedia's 2026 Walter Cup playoffs page, whose bracket agrees with its game-by-game boxes; the champion is cross-checked against Wikipedia's 2025-26 PWHL season page. Montreal, first overall, chose Minnesota as its semifinal opponent, so the bracket pairs 1 with 3 and 2 with 4. A series is one match, its scores the games each side won. Ranking is the seed. Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The better seed hosts. Odds to win are made up. Each match's games added on 2026-12-23 by fetch-missing-games.mjs (#3290) from the sources below marked \\\"games\\\", checked against each match's result already in the file.\",\"sources\":[{\"name\":\"2026 Walter Cup playoffs (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_Walter_Cup_playoffs\"},{\"name\":\"2025-26 PWHL season (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_PWHL_season\"},{\"name\":\"games\",\"url\":\"https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&key=694cfeed58c932ee&client_code=pwhl&fmt=json&lang=en&view=schedule&season_id=9\"}]}",
+  "sportLeagueUrlSegment": "pwhl",
+  "providerLeague": {
+    "code": "test-pwhl",
+    "name": "PWHL test data",
+    "quietAfterMinutes": 90,
+    "typicalGameMinutes": 150,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-field.json"
+    },
+    {
+      "file": "03-scores.json",
+      "dueAt": "2026-05-01T01:30:00.000Z"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2026-05-02T20:30:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2026-05-03T01:30:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2026-05-06T01:30:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2026-05-08T01:30:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2026-05-09T01:30:00.000Z"
+    },
+    {
+      "file": "09-scores.json",
+      "dueAt": "2026-05-09T03:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2026-05-10T21:30:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2026-05-13T01:30:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2026-05-13T01:30:00.000Z"
+    },
+    {
+      "file": "13-scores.json",
+      "dueAt": "2026-05-15T01:30:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2026-05-16T20:30:00.000Z"
+    },
+    {
+      "file": "15-scores.json",
+      "dueAt": "2026-05-19T00:30:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2026-05-21T01:30:00.000Z"
+    }
+  ]
+}

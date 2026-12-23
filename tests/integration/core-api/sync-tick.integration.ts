@@ -1551,7 +1551,7 @@ async function seasonSlotOf(event: { sportEventSlotId: string }): Promise<string
 
 /** The event's rounds written by the one FIELD round writer, as the feed's or a root admin's score is, with no golfer's line. */
 async function scoreRounds(sportEventId: string, roundNumbers: readonly number[], status: MatchStatus, cancelUnfinished = false): Promise<void> {
-  await new PrismaFieldGameRepository(getAppPrisma()).applyResults(sportEventId, {
+  await new PrismaFieldGameRepository(getAppPrisma()).applyResults(sportEventId, { standingsBefore: await new PrismaFieldGameRepository(getAppPrisma()).findStandings(sportEventId),
     writtenAt: NOW,
     games: roundNumbers.map((roundNumber) => ({ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? NOW : null, sides: [] })),
     standings: [],

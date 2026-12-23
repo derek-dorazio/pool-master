@@ -4,6 +4,7 @@
  * its failures.
  */
 
+import { runEventFeeds } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { EventFeedSync } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
@@ -220,7 +221,7 @@ describe('EventFeedSync', () => {
       } });
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const [job] = await scheduler.runEventSync({
+      const [job] = await runEventFeeds(scheduler, {
         sport: 'GOLF',
         providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE,
@@ -318,7 +319,7 @@ describe('EventFeedSync', () => {
       });
       const scheduler = new EventFeedSync(createMockRegistry(provider), mockCallbacks, () => new Date());
 
-      const [job] = await scheduler.runEventSync({
+      const [job] = await runEventFeeds(scheduler, {
         sport: 'GOLF',
         providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'e1', sportEventId: 'sport-event-e1', scope: OWN_ID_SCOPE,
@@ -337,16 +338,16 @@ describe('EventFeedSync', () => {
       const provider = new DeferredPayloadCaptureProvider();
       const registry = createMockRegistry(provider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
-      const request: EventSyncRequest = {
+      const request: EventSyncRequest & { kinds: ['SCORES'] } = {
         sport: 'GOLF',
         providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'evt-ext', sportEventId: 'sport-event-evt-ext', scope: OWN_ID_SCOPE,
         kinds: ['SCORES'],
       };
 
-      const firstRun = scheduler.runEventSync(request);
+      const firstRun = runEventFeeds(scheduler, request);
       await provider.waitForCallCount(1);
-      const secondRun = scheduler.runEventSync(request);
+      const secondRun = runEventFeeds(scheduler, request);
       await provider.waitForCallCount(2);
 
       provider.release('second');
@@ -517,7 +518,7 @@ describe('EventFeedSync', () => {
       const registry = createMockRegistry(provider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const jobs = await scheduler.runEventSync({
+      const jobs = await runEventFeeds(scheduler, {
         sport: 'GOLF',
         providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: WEEK_SCOPE,
@@ -537,7 +538,7 @@ describe('EventFeedSync', () => {
       const registry = createMockRegistry(provider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const jobs = await scheduler.runEventSync({
+      const jobs = await runEventFeeds(scheduler, {
         sport: 'GOLF',
         providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'masters-2026', sportEventId: 'sport-event-masters-2026', scope: OWN_ID_SCOPE,
@@ -578,7 +579,7 @@ describe('EventFeedSync job outcomes', () => {
     const callbacks = createMockCallbacks();
     const scheduler = new EventFeedSync(createMockRegistry(null), callbacks, () => new Date());
 
-    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE, kinds: ['FIELD'] });
+    const [job] = await runEventFeeds(scheduler, { sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE, kinds: ['FIELD'] });
 
     expect(job).toMatchObject({ status: 'FAILED', providerCode: ProviderCode.BALLDONTLIE, errorLog: [expect.objectContaining({ error: 'No provider registered' })] });
     expect(callbacks.onEventDetail).not.toHaveBeenCalled();
@@ -588,7 +589,7 @@ describe('EventFeedSync job outcomes', () => {
     const provider = fakeSportDataProvider({ getEventDetails: jest.fn().mockResolvedValue(detail([])) });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
-    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE, kinds: ['FIELD'] });
+    const [job] = await runEventFeeds(scheduler, { sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE, kinds: ['FIELD'] });
 
     expect(job).toMatchObject({
       status: 'COMPLETED',
@@ -670,7 +671,7 @@ describe('EventFeedSync with a provider that keeps its own payloads', () => {
     });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
-    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'e1', sportEventId: 'sport-event-e1', scope: OWN_ID_SCOPE, kinds: ['SCORES'] });
+    const [job] = await runEventFeeds(scheduler, { sport: 'GOLF', providerCode: ProviderCode.BALLDONTLIE, eventId: 'e1', sportEventId: 'sport-event-e1', scope: OWN_ID_SCOPE, kinds: ['SCORES'] });
 
     expect(clearProviderPayloads).toHaveBeenCalledTimes(1);
     expect(job.providerPayload).toEqual({ rawCaptured: true, rawTruncated: false, raw: kept });

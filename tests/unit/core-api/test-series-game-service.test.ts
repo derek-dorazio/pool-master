@@ -14,6 +14,7 @@ import { SportEventError } from '../../../packages/core-api/src/modules/events/e
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import { recordingDerivations } from '../../support/event-derivations';
+import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 
 const GAME_ONE_AT = new Date('2026-05-22T00:00:00Z');
 const DECIDED_AT = new Date('2026-05-24T02:30:00Z');
@@ -29,7 +30,7 @@ function harness(match: SportEventRoundMatch) {
   // What the write had stored when each derivation ran: the event derives after the write (#3111).
   const writesAtDerive: number[] = [];
   const derivations = recordingDerivations(() => writesAtDerive.push(writes.length));
-  const service = new TestSeriesGameService({ derivations,
+  const service = new TestSeriesGameService({ derivations, ...UNCONTENDED_SCOPE_LOCKS,
     matches: { findBySportEvent: () => Promise.resolve([match]) },
     games: { applySync: (sync) => { writes.push(sync); return Promise.resolve(); } },
     domainEvents: { collect: (event) => { collected.push(event); return Promise.resolve({ jobs: [], queued: () => undefined }); } },
@@ -53,10 +54,10 @@ async function refusal(promise: Promise<unknown>): Promise<[string, number]> {
 }
 
 describe('TestSeriesGameService.write', () => {
-  it('creates the next Game in its match\'s slot and site with the time, status and scores sent, and collects its Games changed, Game decided and match Game decided events', async () => {
+  it('creates the next Game in its match\'s slot and site with the time, status and scores sent, collects its Games changed and match Game decided events, and hands the results step its match decided', async () => {
     const match = seriesMatch();
     const [gameOne] = match.games;
-    const { write, writes, collected } = harness(match);
+    const { write, writes, collected, derivations } = harness(match);
 
     const response = await write(2, gameTwo);
 
@@ -74,9 +75,10 @@ describe('TestSeriesGameService.write', () => {
     }]);
     expect(collected).toEqual([
       { type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: 'event-1' },
-      { type: DomainEventType.GAME_DECIDED, sportEventId: 'event-1', sportEventRoundMatchId: 'match-1', decidedAt: DECIDED_AT },
       { type: DomainEventType.MATCH_GAME_DECIDED, sportEventId: 'event-1', sportEventRoundMatchGameId: response.sportEventRoundMatchGameId, decidedAt: DECIDED_AT },
     ]);
+    // The match decided is a result change (#3113): raised by the results step, with the event's new results version.
+    expect(derivations.results).toEqual([{ type: DomainEventType.GAME_DECIDED, sportEventId: 'event-1', sportEventRoundMatchId: 'match-1', decidedAt: DECIDED_AT }]);
   });
 
   it('scores a Game already made in place, at its own time, and collects nothing for a Game still to finish', async () => {
@@ -103,7 +105,8 @@ describe('TestSeriesGameService.write', () => {
     await decided.write(1, { ...final, sides: [{ ...gameTwo.sides[0], score: 4 }, gameTwo.sides[1]] });
 
     expect(decided.writes).toHaveLength(2);
-    expect(decided.collected.map((event) => event.type)).toEqual([DomainEventType.GAME_DECIDED, DomainEventType.MATCH_GAME_DECIDED]);
+    expect(decided.collected.map((event) => event.type)).toEqual([DomainEventType.MATCH_GAME_DECIDED]);
+    expect(decided.derivations.results.map((change) => change.type)).toEqual([DomainEventType.GAME_DECIDED]);
     // The resend changes no Game, so derives its event's statuses only; the score change decides it again (#3117).
     expect(decided.derivations.calls.map((call) => call.wrote)).toEqual([[], [EventWrite.GAME_DECIDED]]);
   });

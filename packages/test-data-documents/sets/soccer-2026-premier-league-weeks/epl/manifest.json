@@ -1,0 +1,533 @@
+{
+  "provenance": "Premier League, 2026: the whole season of soccer-2026-premier-league-weeks-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-10-21\",\"gatheredBy\":\"load-sport-data, matchweeks 20 to 38 of the 2025-26 Premier League as played, each week its own event whose matches form no bracket, every week's field all 20 clubs. Kickoffs (UK local time, turned to UTC), home sides, full-time and half-time scores from openfootball; across the whole season every club's wins, draws, losses and goals for and against agree with Wikipedia's final table, and ESPN's scoreboards agree on kickoff, home side and score for the 17 matches of five dates. Clubs are ranked by their final 2025-26 table position, the same in both halves' files. Odds to win are made up from the ranking. The season is split by the year each matchweek starts in, as a file holds one season year. Two matchweek 31 matches were rescheduled weeks later (Wolverhampton Wanderers v Arsenal, played 18 February 2026, and Manchester City v Crystal Palace, played 13 May 2026), so they stay in matchweek 31 marked cancelled, with their original kickoff (both Saturday 21 March 2026, 15:00 UK, which is 15:00 UTC) and no result, as a feed sends a postponed game, and the load cancels them after the week is released, as an admin cancels a postponed game; neither is played in a later week, since a club plays once a week. Feed ids: each club's BALLDONTLIE id, read from the BALLDONTLIE Premier League teams endpoint for the 2025 season on 2026-12-05 and matched by name (Bournemouth by the vendor's short name for AFC Bournemouth).\",\"sources\":[{\"name\":\"openfootball, English Premier League 2025/26\",\"url\":\"https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/en.1.json\"},{\"name\":\"2025–26 Premier League (Wikipedia), final table\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League\"},{\"name\":\"ESPN Premier League scoreboard, 20250815\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20250815\"},{\"name\":\"ESPN Premier League scoreboard, 20251025\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20251025\"},{\"name\":\"ESPN Premier League scoreboard, 20260218\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20260218\"},{\"name\":\"ESPN Premier League scoreboard, 20260513\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20260513\"},{\"name\":\"ESPN Premier League scoreboard, 20260524\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20260524\"},{\"name\":\"Wolverhampton Wanderers, new date for Arsenal fixture confirmed (original kickoff of Wolves v Arsenal)\",\"url\":\"https://www.wolves.co.uk/news/mens-first-team/20260204-new-date-for-arsenal-fixture-confirmed/\"},{\"name\":\"Bolavip, why Man City vs Crystal Palace is not being played on 21 March (original kickoff of City v Palace)\",\"url\":\"https://bolavip.com/en/premier-league/why-is-man-city-vs-crystal-palace-not-being-played-today-mar-21-on-2025-26-premier-league-matchday-31\"}]}",
+  "sportLeagueUrlSegment": "epl",
+  "providerLeague": {
+    "code": "test-epl",
+    "name": "Premier League test data",
+    "quietAfterMinutes": 150,
+    "typicalGameMinutes": 120,
+    "statCorrectionHours": 1
+  },
+  "documents": [
+    {
+      "file": "001-events.json"
+    },
+    {
+      "file": "002-field.json"
+    },
+    {
+      "file": "003-field.json"
+    },
+    {
+      "file": "004-field.json"
+    },
+    {
+      "file": "005-field.json"
+    },
+    {
+      "file": "006-field.json"
+    },
+    {
+      "file": "007-field.json"
+    },
+    {
+      "file": "008-field.json"
+    },
+    {
+      "file": "009-field.json"
+    },
+    {
+      "file": "010-field.json"
+    },
+    {
+      "file": "011-field.json"
+    },
+    {
+      "file": "012-field.json"
+    },
+    {
+      "file": "013-field.json"
+    },
+    {
+      "file": "014-field.json"
+    },
+    {
+      "file": "015-field.json"
+    },
+    {
+      "file": "016-field.json"
+    },
+    {
+      "file": "017-field.json"
+    },
+    {
+      "file": "018-field.json"
+    },
+    {
+      "file": "019-field.json"
+    },
+    {
+      "file": "020-field.json"
+    },
+    {
+      "file": "021-scores.json",
+      "dueAt": "2026-01-03T14:30:00.000Z"
+    },
+    {
+      "file": "022-scores.json",
+      "dueAt": "2026-01-03T17:00:00.000Z"
+    },
+    {
+      "file": "023-scores.json",
+      "dueAt": "2026-01-03T19:30:00.000Z"
+    },
+    {
+      "file": "024-scores.json",
+      "dueAt": "2026-01-04T14:30:00.000Z"
+    },
+    {
+      "file": "025-scores.json",
+      "dueAt": "2026-01-04T17:00:00.000Z"
+    },
+    {
+      "file": "026-scores.json",
+      "dueAt": "2026-01-04T17:15:00.000Z"
+    },
+    {
+      "file": "027-scores.json",
+      "dueAt": "2026-01-04T19:30:00.000Z"
+    },
+    {
+      "file": "028-scores.json",
+      "dueAt": "2026-01-06T22:00:00.000Z"
+    },
+    {
+      "file": "029-scores.json",
+      "dueAt": "2026-01-07T21:30:00.000Z"
+    },
+    {
+      "file": "030-scores.json",
+      "dueAt": "2026-01-07T22:15:00.000Z"
+    },
+    {
+      "file": "031-scores.json",
+      "dueAt": "2026-01-08T22:00:00.000Z"
+    },
+    {
+      "file": "032-scores.json",
+      "dueAt": "2026-01-17T14:30:00.000Z"
+    },
+    {
+      "file": "033-scores.json",
+      "dueAt": "2026-01-17T17:00:00.000Z"
+    },
+    {
+      "file": "034-scores.json",
+      "dueAt": "2026-01-17T19:30:00.000Z"
+    },
+    {
+      "file": "035-scores.json",
+      "dueAt": "2026-01-18T16:00:00.000Z"
+    },
+    {
+      "file": "036-scores.json",
+      "dueAt": "2026-01-18T18:30:00.000Z"
+    },
+    {
+      "file": "037-scores.json",
+      "dueAt": "2026-01-19T22:00:00.000Z"
+    },
+    {
+      "file": "038-scores.json",
+      "dueAt": "2026-01-24T14:30:00.000Z"
+    },
+    {
+      "file": "039-scores.json",
+      "dueAt": "2026-01-24T17:00:00.000Z"
+    },
+    {
+      "file": "040-scores.json",
+      "dueAt": "2026-01-24T19:30:00.000Z"
+    },
+    {
+      "file": "041-scores.json",
+      "dueAt": "2026-01-25T16:00:00.000Z"
+    },
+    {
+      "file": "042-scores.json",
+      "dueAt": "2026-01-25T18:30:00.000Z"
+    },
+    {
+      "file": "043-scores.json",
+      "dueAt": "2026-01-26T22:00:00.000Z"
+    },
+    {
+      "file": "044-scores.json",
+      "dueAt": "2026-01-31T17:00:00.000Z"
+    },
+    {
+      "file": "045-scores.json",
+      "dueAt": "2026-01-31T19:30:00.000Z"
+    },
+    {
+      "file": "046-scores.json",
+      "dueAt": "2026-01-31T22:00:00.000Z"
+    },
+    {
+      "file": "047-scores.json",
+      "dueAt": "2026-02-01T16:00:00.000Z"
+    },
+    {
+      "file": "048-scores.json",
+      "dueAt": "2026-02-01T18:30:00.000Z"
+    },
+    {
+      "file": "049-scores.json",
+      "dueAt": "2026-02-02T22:00:00.000Z"
+    },
+    {
+      "file": "050-scores.json",
+      "dueAt": "2026-02-06T22:00:00.000Z"
+    },
+    {
+      "file": "051-scores.json",
+      "dueAt": "2026-02-07T14:30:00.000Z"
+    },
+    {
+      "file": "052-scores.json",
+      "dueAt": "2026-02-07T17:00:00.000Z"
+    },
+    {
+      "file": "053-scores.json",
+      "dueAt": "2026-02-07T19:30:00.000Z"
+    },
+    {
+      "file": "054-scores.json",
+      "dueAt": "2026-02-08T16:00:00.000Z"
+    },
+    {
+      "file": "055-scores.json",
+      "dueAt": "2026-02-08T18:30:00.000Z"
+    },
+    {
+      "file": "056-scores.json",
+      "dueAt": "2026-02-10T21:30:00.000Z"
+    },
+    {
+      "file": "057-scores.json",
+      "dueAt": "2026-02-10T22:15:00.000Z"
+    },
+    {
+      "file": "058-scores.json",
+      "dueAt": "2026-02-11T21:30:00.000Z"
+    },
+    {
+      "file": "059-scores.json",
+      "dueAt": "2026-02-11T21:40:00.000Z"
+    },
+    {
+      "file": "060-scores.json",
+      "dueAt": "2026-02-11T22:15:00.000Z"
+    },
+    {
+      "file": "061-scores.json",
+      "dueAt": "2026-02-12T22:00:00.000Z"
+    },
+    {
+      "file": "062-scores.json",
+      "dueAt": "2026-02-21T17:00:00.000Z"
+    },
+    {
+      "file": "063-scores.json",
+      "dueAt": "2026-02-21T19:30:00.000Z"
+    },
+    {
+      "file": "064-scores.json",
+      "dueAt": "2026-02-21T22:00:00.000Z"
+    },
+    {
+      "file": "065-scores.json",
+      "dueAt": "2026-02-22T16:00:00.000Z"
+    },
+    {
+      "file": "066-scores.json",
+      "dueAt": "2026-02-22T18:30:00.000Z"
+    },
+    {
+      "file": "067-scores.json",
+      "dueAt": "2026-02-23T22:00:00.000Z"
+    },
+    {
+      "file": "068-scores.json",
+      "dueAt": "2026-02-27T22:00:00.000Z"
+    },
+    {
+      "file": "069-scores.json",
+      "dueAt": "2026-02-28T14:30:00.000Z"
+    },
+    {
+      "file": "070-scores.json",
+      "dueAt": "2026-02-28T17:00:00.000Z"
+    },
+    {
+      "file": "071-scores.json",
+      "dueAt": "2026-02-28T19:30:00.000Z"
+    },
+    {
+      "file": "072-scores.json",
+      "dueAt": "2026-03-01T16:00:00.000Z"
+    },
+    {
+      "file": "073-scores.json",
+      "dueAt": "2026-03-01T18:30:00.000Z"
+    },
+    {
+      "file": "074-scores.json",
+      "dueAt": "2026-03-03T21:30:00.000Z"
+    },
+    {
+      "file": "075-scores.json",
+      "dueAt": "2026-03-03T22:15:00.000Z"
+    },
+    {
+      "file": "076-scores.json",
+      "dueAt": "2026-03-04T21:30:00.000Z"
+    },
+    {
+      "file": "077-scores.json",
+      "dueAt": "2026-03-04T22:15:00.000Z"
+    },
+    {
+      "file": "078-scores.json",
+      "dueAt": "2026-03-05T22:00:00.000Z"
+    },
+    {
+      "file": "079-scores.json",
+      "dueAt": "2026-03-14T17:00:00.000Z"
+    },
+    {
+      "file": "080-scores.json",
+      "dueAt": "2026-03-14T19:30:00.000Z"
+    },
+    {
+      "file": "081-scores.json",
+      "dueAt": "2026-03-14T22:00:00.000Z"
+    },
+    {
+      "file": "082-scores.json",
+      "dueAt": "2026-03-15T16:00:00.000Z"
+    },
+    {
+      "file": "083-scores.json",
+      "dueAt": "2026-03-15T18:30:00.000Z"
+    },
+    {
+      "file": "084-scores.json",
+      "dueAt": "2026-03-16T22:00:00.000Z"
+    },
+    {
+      "file": "085-scores.json",
+      "dueAt": "2026-03-20T22:00:00.000Z"
+    },
+    {
+      "file": "086-scores.json",
+      "dueAt": "2026-03-21T14:45:00.000Z"
+    },
+    {
+      "file": "087-scores.json",
+      "dueAt": "2026-03-21T15:00:00.000Z"
+    },
+    {
+      "file": "088-scores.json",
+      "dueAt": "2026-03-21T17:00:00.000Z"
+    },
+    {
+      "file": "089-scores.json",
+      "dueAt": "2026-03-21T19:30:00.000Z"
+    },
+    {
+      "file": "090-scores.json",
+      "dueAt": "2026-03-21T22:00:00.000Z"
+    },
+    {
+      "file": "091-scores.json",
+      "dueAt": "2026-03-22T14:00:00.000Z"
+    },
+    {
+      "file": "092-scores.json",
+      "dueAt": "2026-03-22T16:15:00.000Z"
+    },
+    {
+      "file": "093-scores.json",
+      "dueAt": "2026-04-10T21:00:00.000Z"
+    },
+    {
+      "file": "094-scores.json",
+      "dueAt": "2026-04-11T13:30:00.000Z"
+    },
+    {
+      "file": "095-scores.json",
+      "dueAt": "2026-04-11T16:00:00.000Z"
+    },
+    {
+      "file": "096-scores.json",
+      "dueAt": "2026-04-11T18:30:00.000Z"
+    },
+    {
+      "file": "097-scores.json",
+      "dueAt": "2026-04-12T15:00:00.000Z"
+    },
+    {
+      "file": "098-scores.json",
+      "dueAt": "2026-04-12T17:30:00.000Z"
+    },
+    {
+      "file": "099-scores.json",
+      "dueAt": "2026-04-13T21:00:00.000Z"
+    },
+    {
+      "file": "100-scores.json",
+      "dueAt": "2026-04-18T13:30:00.000Z"
+    },
+    {
+      "file": "101-scores.json",
+      "dueAt": "2026-04-18T16:00:00.000Z"
+    },
+    {
+      "file": "102-scores.json",
+      "dueAt": "2026-04-18T18:30:00.000Z"
+    },
+    {
+      "file": "103-scores.json",
+      "dueAt": "2026-04-18T21:00:00.000Z"
+    },
+    {
+      "file": "104-scores.json",
+      "dueAt": "2026-04-19T15:00:00.000Z"
+    },
+    {
+      "file": "105-scores.json",
+      "dueAt": "2026-04-19T17:30:00.000Z"
+    },
+    {
+      "file": "106-scores.json",
+      "dueAt": "2026-04-20T21:00:00.000Z"
+    },
+    {
+      "file": "107-scores.json",
+      "dueAt": "2026-04-21T21:00:00.000Z"
+    },
+    {
+      "file": "108-scores.json",
+      "dueAt": "2026-04-22T21:00:00.000Z"
+    },
+    {
+      "file": "109-scores.json",
+      "dueAt": "2026-04-24T21:00:00.000Z"
+    },
+    {
+      "file": "110-scores.json",
+      "dueAt": "2026-04-25T13:30:00.000Z"
+    },
+    {
+      "file": "111-scores.json",
+      "dueAt": "2026-04-25T16:00:00.000Z"
+    },
+    {
+      "file": "112-scores.json",
+      "dueAt": "2026-04-25T18:30:00.000Z"
+    },
+    {
+      "file": "113-scores.json",
+      "dueAt": "2026-04-27T21:00:00.000Z"
+    },
+    {
+      "file": "114-scores.json",
+      "dueAt": "2026-05-01T21:00:00.000Z"
+    },
+    {
+      "file": "115-scores.json",
+      "dueAt": "2026-05-02T16:00:00.000Z"
+    },
+    {
+      "file": "116-scores.json",
+      "dueAt": "2026-05-02T18:30:00.000Z"
+    },
+    {
+      "file": "117-scores.json",
+      "dueAt": "2026-05-03T15:00:00.000Z"
+    },
+    {
+      "file": "118-scores.json",
+      "dueAt": "2026-05-03T16:30:00.000Z"
+    },
+    {
+      "file": "119-scores.json",
+      "dueAt": "2026-05-03T20:00:00.000Z"
+    },
+    {
+      "file": "120-scores.json",
+      "dueAt": "2026-05-04T16:00:00.000Z"
+    },
+    {
+      "file": "121-scores.json",
+      "dueAt": "2026-05-04T21:00:00.000Z"
+    },
+    {
+      "file": "122-scores.json",
+      "dueAt": "2026-05-09T13:30:00.000Z"
+    },
+    {
+      "file": "123-scores.json",
+      "dueAt": "2026-05-09T16:00:00.000Z"
+    },
+    {
+      "file": "124-scores.json",
+      "dueAt": "2026-05-09T18:30:00.000Z"
+    },
+    {
+      "file": "125-scores.json",
+      "dueAt": "2026-05-10T15:00:00.000Z"
+    },
+    {
+      "file": "126-scores.json",
+      "dueAt": "2026-05-10T17:30:00.000Z"
+    },
+    {
+      "file": "127-scores.json",
+      "dueAt": "2026-05-11T21:00:00.000Z"
+    },
+    {
+      "file": "128-scores.json",
+      "dueAt": "2026-05-15T21:00:00.000Z"
+    },
+    {
+      "file": "129-scores.json",
+      "dueAt": "2026-05-17T13:30:00.000Z"
+    },
+    {
+      "file": "130-scores.json",
+      "dueAt": "2026-05-17T16:00:00.000Z"
+    },
+    {
+      "file": "131-scores.json",
+      "dueAt": "2026-05-17T18:30:00.000Z"
+    },
+    {
+      "file": "132-scores.json",
+      "dueAt": "2026-05-18T21:00:00.000Z"
+    },
+    {
+      "file": "133-scores.json",
+      "dueAt": "2026-05-19T20:30:00.000Z"
+    },
+    {
+      "file": "134-scores.json",
+      "dueAt": "2026-05-19T21:15:00.000Z"
+    },
+    {
+      "file": "135-scores.json",
+      "dueAt": "2026-05-24T17:00:00.000Z"
+    }
+  ]
+}

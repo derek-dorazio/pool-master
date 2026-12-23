@@ -8,7 +8,6 @@
 
 import { randomUUID } from 'node:crypto';
 import { PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/client';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { updateMatch, updateMatchesWhere } from './match-status';
 import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, ProviderSyncKind, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
@@ -412,16 +411,16 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     links: readonly PlayInLink[],
     advances: readonly PlayInMatchAdvances[],
     seatPickVoids: PlayInSeatPickVoids | null,
-  ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
       await writePlayInLinks(tx, target, links, advances);
-      if (seatPickVoids === null || seatPickVoids.seasonSeatIds.length === 0) return;
+      if (seatPickVoids === null || seatPickVoids.seasonSeatIds.length === 0) return 0;
       // A re-pointed seat's picks were made for other teams: voided, as a postponed game's are (#2016).
       const voided = await tx.contestEntryRoundMatchPrediction.updateMany({
         where: { fedSeasonSeatId: { in: [...seatPickVoids.seasonSeatIds] }, voidedAt: null },
         data: { voidedAt: seatPickVoids.at, voidReason: PrismaPredictionVoidReason.PLAY_IN_LINK_CHANGED },
       });
-      if (voided.count > 0) await insertBackgroundJobs(tx, seatPickVoids.jobs);
+      return voided.count;
     });
   }
 }
