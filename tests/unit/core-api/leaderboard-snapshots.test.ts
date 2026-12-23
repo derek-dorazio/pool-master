@@ -1,14 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import { ContestType } from '@poolmaster/shared/domain';
-import { LeaderboardRebuildSubject, rebuildLeaderboardsJobHandler } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
+import { rebuildLeaderboardsJobHandler } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { leaderboardKindOf, LeaderboardKind, nextKickoffAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 
 describe('rebuildLeaderboardsJobHandler (#3114)', () => {
   it('finishes a rebuild job queued before boards moved to the cache, changing nothing, since the next read computes each board from its inputs', async () => {
     const handler = rebuildLeaderboardsJobHandler();
 
-    await expect(handler({ subject: LeaderboardRebuildSubject.EVENT, id: 'event-1' })).resolves.toEqual({ changedCount: 0 });
-    await expect(handler({ subject: LeaderboardRebuildSubject.CONTEST, id: 'contest-1' })).resolves.toEqual({ changedCount: 0 });
+    await expect(handler({})).resolves.toEqual({ changedCount: 0 });
   });
 });
 

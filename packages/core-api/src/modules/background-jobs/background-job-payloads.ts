@@ -17,7 +17,7 @@ import {
 import { SettleContestJobPayloadSchema, SettleSlotContestsJobPayloadSchema } from '../contests/settle-slot-job-requests';
 import { SettleGameContestJobPayloadSchema, SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
 import { CloseResettledSlotFindingsJobPayloadSchema, ResettleContestJobPayloadSchema, ResettleSlotContestsJobPayloadSchema } from '../events/slot-resettle-job-requests';
-import { LeaderboardRebuildSubject, RebuildLeaderboardsJobPayloadSchema } from '../contests/leaderboard-rebuild-job-requests';
+import { RebuildLeaderboardsJobPayloadSchema } from '../contests/leaderboard-rebuild-job-requests';
 import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event-job';
 import { ValueSyncedFieldJobPayloadSchema } from '../events/value-synced-field-job';
 import { EventContestsJobPayloadSchema } from '../events/event-contests-job-requests';
@@ -143,7 +143,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: () => ({}),
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SETTLE_GAME_CONTEST]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REBUILD_LEADERBOARDS]: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? { sportEventId: id } : {}),
+  [BackgroundJobType.REBUILD_LEADERBOARDS]: () => ({}),
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.VALUE_SYNCED_FIELD]: ({ sportEventId }) => ({ sportEventId }),
@@ -258,7 +258,8 @@ const BACKGROUND_JOB_SUBJECTS: {
   // One contest on one Game: two things, so no one subject a later job shares.
   [BackgroundJobType.SETTLE_GAME_CONTEST]: nothing,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
-  [BackgroundJobType.REBUILD_LEADERBOARDS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? ofEvent(id) : ofContest(id)) },
+  // Retired (#3114): it changes nothing, so nothing replaces a failed one.
+  [BackgroundJobType.REBUILD_LEADERBOARDS]: nothing,
   [BackgroundJobType.VALUE_SYNCED_FIELD]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
   // Each carries its own mapped ids, and no other run resolves those findings.

@@ -8,19 +8,11 @@
 import { z } from 'zod';
 import type { BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
-/** What a rebuild job covered. */
-export const LeaderboardRebuildSubject = {
-  /** Every stored board of the contests on one event. */
-  EVENT: 'EVENT',
-  /** The stored boards of one contest. */
-  CONTEST: 'CONTEST',
-} as const;
-export type LeaderboardRebuildSubject = (typeof LeaderboardRebuildSubject)[keyof typeof LeaderboardRebuildSubject];
-
-export const RebuildLeaderboardsJobPayloadSchema = z.object({
-  subject: z.enum([LeaderboardRebuildSubject.EVENT, LeaderboardRebuildSubject.CONTEST]),
-  id: z.string().min(1),
-});
+/**
+ * Nothing: no code queues the job, and one queued before #3114 is finished whatever it named, so
+ * its old fields (`subject`, `id`) are dropped as the payload is read.
+ */
+export const RebuildLeaderboardsJobPayloadSchema = z.object({});
 export type RebuildLeaderboardsJobPayload = z.infer<typeof RebuildLeaderboardsJobPayloadSchema>;
 
 /**

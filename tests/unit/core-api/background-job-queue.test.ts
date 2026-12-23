@@ -109,9 +109,7 @@ describe('jobs a write carries (#1466)', () => {
     expect(scopeOf(queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: 'slot-1', sportEventId, settleAt: '2026-11-07T12:00:00.000Z' }, { dedupeKey: null }))).toEqual(onEvent);
     expect(scopeOf(queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null })))
       .toEqual({ sportEventId: undefined, sportLeagueId });
-    expect(scopeOf(queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: sportEventId }, { dedupeKey: null }))).toEqual(onEvent);
-    // A contest's rebuild or results email may span several events, so it names none.
-    expect(scopeOf(queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id: 'contest-1' }, { dedupeKey: null }))).toEqual(onNothing);
+    // A contest's results email may span several events, so it names none.
     expect(scopeOf(queue.request(BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId: 'contest-1' }, { dedupeKey: null }))).toEqual(onNothing);
     // An event sync names PoolMaster's event, which its payload always holds (#2009).
     expect(scopeOf(queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }))).toEqual(onEvent);

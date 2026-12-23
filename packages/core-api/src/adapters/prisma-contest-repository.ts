@@ -160,7 +160,7 @@ function contestsRunBySeasonSlotWhere(slot: { id: string; sportLeagueSeasonId: s
  * How many contests match, and how many leagues hold one of them, in two counts: a root admin
  * consequence's `ContestReach` (#3300), by the where the job that does the work reads by.
  */
-export async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league'>, where: Prisma.ContestWhereInput): Promise<ContestReach> {
+async function contestReachOf(prisma: Pick<RepositoryClient, 'contest' | 'league'>, where: Prisma.ContestWhereInput): Promise<ContestReach> {
   const [contests, leagues] = await Promise.all([
     prisma.contest.count({ where }),
     prisma.league.count({ where: { contests: { some: where } } }),
