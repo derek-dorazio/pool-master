@@ -187,13 +187,17 @@ function heritageTypes(checker, classNode) {
  */
 export function findTestOnlyMethods(program, { classFile, production = isProductionFile, relativeTo = repoRoot } = {}) {
   const checker = program.getTypeChecker();
+  // Only a reference by a checked method's name can count, and a member is read by its own name,
+  // so the compiler is asked about those names alone: asking it about every name costs as much
+  // as a whole type check.
+  const candidates = publicMethodNames(program, (fileName) => classFile(fileName) && production(fileName));
   const references = new Map();
   for (const source of program.getSourceFiles()) {
     if (source.isDeclarationFile || source.fileName.includes('/node_modules/')) continue;
     const fromProduction = production(source.fileName);
     const visit = (node) => {
       const name = referencedName(node);
-      if (name) {
+      if (name && candidates.has(name.text)) {
         for (const declaration of referencedDeclarations(checker, node, name)) {
           let counts = references.get(declaration);
           if (!counts) references.set(declaration, counts = { production: false, tests: new Set() });
@@ -247,6 +251,54 @@ export function findTestOnlyMethods(program, { classFile, production = isProduct
     visit(source);
   }
   return findings;
+}
+
+/** The names of the public methods of the classes in the files `checked` picks, read from the syntax alone. */
+function publicMethodNames(program, checked) {
+  const names = new Set();
+  for (const source of program.getSourceFiles()) {
+    if (source.isDeclarationFile || !checked(source.fileName)) continue;
+    const visit = (node) => {
+      if (ts.isClassDeclaration(node)) {
+        for (const member of node.members) {
+          if (!ts.isMethodDeclaration(member) || !ts.isIdentifier(member.name)) continue;
+          if (ts.getCombinedModifierFlags(member) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
+          names.add(member.name.text);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return names;
+}
+
+/**
+ * The names a call through a property (`a.name()`, `namespace.name()`) may use to reach one of
+ * `names`: each name itself and, from the syntax alone, every name an export renames one of them
+ * to (`export { name as alias }`), however many times over.
+ */
+export function callableNames(program, names) {
+  const callable = new Set(names);
+  const renames = [];
+  for (const source of program.getSourceFiles()) {
+    if (source.isDeclarationFile || source.fileName.includes('/node_modules/')) continue;
+    const visit = (node) => {
+      if (ts.isExportSpecifier(node) && node.propertyName) renames.push([node.propertyName.text, node.name.text]);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [from, to] of renames) {
+      if (callable.has(from) && !callable.has(to)) {
+        callable.add(to);
+        grew = true;
+      }
+    }
+  }
+  return callable;
 }
 
 /** A whole-program view: core-api source and its scripts, with the tests so test-only inputs are named. */
@@ -303,12 +355,17 @@ export function readRepositoryInputs({ methods = findQueryMethods(createProgram(
     for (const declaration of declarations) targets.set(declaration, entry);
   }
 
+  // A method call names the method, or a name it is re-exported under, so only calls by those
+  // names are resolved; a bare function call is resolved whatever its name, since an import may
+  // rename it.
+  const methodNames = callableNames(program, forked.map((method) => method.id.split('#')[1].split('.').pop()));
+  const mayCall = (call) => !ts.isPropertyAccessExpression(call.expression) || methodNames.has(call.expression.name.text);
   for (const source of program.getSourceFiles()) {
     if (source.isDeclarationFile || source.fileName.includes('node_modules')) continue;
     const file = relative(repoRoot, source.fileName);
     const production = isProductionFile(file);
     const visit = (node) => {
-      if (ts.isCallExpression(node)) {
+      if (ts.isCallExpression(node) && mayCall(node)) {
         const entry = calledDeclarations(checker, node).map((declaration) => targets.get(declaration)).find(Boolean);
         if (entry) {
           const sent = inputsSent(checker, node, entry.inputs);
@@ -541,8 +598,10 @@ function productionClientFiles() {
 }
 
 function main(argv) {
+  // One program for every half (#3676): the caller program holds core-api source too, so the
+  // query methods are read from it rather than from a second program built beside it.
   const program = createCallerProgram();
-  const entries = readRepositoryInputs({ program });
+  const entries = readRepositoryInputs({ methods: findQueryMethods(program), program });
   const document = JSON.parse(readFileSync(join(repoRoot, 'packages/contract/generated/openapi.json'), 'utf8'));
   const routes = readRouteQueryParameters(document);
   const clients = readClientQueryKeys(productionClientFiles(), routes);
