@@ -262,6 +262,30 @@ describe('Provider switch (#2032)', () => {
     ]);
   });
 
+  it('keeps the league on its provider when the old provider\'s warnings cannot be closed, the switch\'s second write, so a switch and its closed warnings land together or not at all (#3005)', async () => {
+    const league = await footballLeague();
+    const provider = await balldontlie();
+    await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([
+      { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null, providerId: provider.id, providerValue: 'w-1', providerValueName: null },
+    ], NOW);
+    const admin = await createTestUser({ isRootAdmin: true });
+    // A league that is off may leave its provider altogether; one that is on keeps its events provider.
+    expect((await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${league.id}`, headers: admin.headers, payload: { isActive: false } })).statusCode).toBe(200);
+    const syncRows = () => getPrisma().sportLeagueSyncProvider.findMany({ where: { sportLeagueId: league.id }, select: { syncKind: true, sportLeagueProviderMappingId: true }, orderBy: { syncKind: 'asc' } });
+    const before = await syncRows();
+    expect(before.length).toBeGreaterThan(0);
+
+    // Turning every sync off leaves the provider: the route removes the sync rows, then closes the
+    // provider's open warnings. The database refuses the close.
+    const response = await whileTableRefuses(getPrisma(), 'provider_sync_findings', 'UPDATE', () => getApp().inject({
+      method: 'PUT', url: `/api/v1/sport-leagues/${league.id}/sync-providers`, headers: admin.headers, payload: { providerLeagueId: null, syncKinds: before.map((row) => row.syncKind) },
+    }));
+
+    expect(response.statusCode).toBe(500);
+    expect(await syncRows()).toEqual(before);
+    await expect(getPrisma().providerSyncFinding.findFirstOrThrow({ where: { sportLeagueId: league.id, providerValue: 'w-1' }, select: { status: true } })).resolves.toEqual({ status: ProviderSyncFindingStatus.OPEN });
+  });
+
   it('refuses with 409, naming the contests, a switch to a feed that sends no poll while a ranked pick\'em of the league is open or set up, and allows it once the open one is final and the set up one counts every game', async () => {
     const league = await footballLeague({ from: 'ncaaf', to: 'nfl' });
     const ranked = await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Top 25 Saturdays', status: ContestStatus.OPEN, rankedTopN: 25 });
