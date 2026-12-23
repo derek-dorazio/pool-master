@@ -55,7 +55,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: load-old-test-data
+  # One group with "Load test data", so a run of each never writes to QA at the same time.
+  group: load-test-data
   cancel-in-progress: false
 
 jobs:
