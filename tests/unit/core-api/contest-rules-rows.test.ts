@@ -69,24 +69,22 @@ describe('contest rules rows (#2120)', () => {
       return { tx: asPrismaClient(tx), calls, update };
     }
 
-    it.each<[ContestRules, string[]]>([
-      [{ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, ['delete tierPicks', 'update configuration']],
-      [{ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 }, ['delete tierPicks', 'update configuration']],
-      [{ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, ['delete budgetPick', 'update configuration']],
-      [{ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }, ['delete randomDraw', 'update configuration']],
-      [{ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null }, ['delete pickEm', 'update configuration']],
-      [{ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, ['delete survivor', 'update configuration']],
-      [{ contestType: ContestType.SQUARES, maxSquaresPerEntry: 5 }, ['delete squares', 'update configuration']],
-      [{ contestType: ContestType.BRACKET }, ['update configuration']],
-    ])('deletes only the $contestType settings row and writes the new one under the configuration keyed by its id and type', async (rules, expected) => {
+    it.each<{ name: string; rules: ContestRules; deletes: string[]; settings: Record<string, unknown> }>([
+      { name: 'a tiered contest', rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, deletes: ['tierPicks'], settings: { tierPicks: { create: { picksPerTier: 2, countedScores: 4 } } } },
+      { name: 'a Clutch Card contest', rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 }, deletes: ['tierPicks'], settings: { tierPicks: { create: { picksPerTier: 1, countedScores: 3 } } } },
+      { name: 'a budget contest', rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, deletes: ['budgetPick'], settings: { budgetPick: { create: { rosterSize: 6, countedScores: 4 } } } },
+      { name: 'a random draw', rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }, deletes: ['randomDraw'], settings: { randomDraw: { create: { picksPerEntry: 3, countedScores: 2 } } } },
+      { name: 'a pick\'em', rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null }, deletes: ['pickEm'], settings: { pickEm: { create: { mode: PickEmMode.CONFIDENCE, rankedTopN: null } } } },
+      { name: 'a survivor', rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, deletes: ['survivor'], settings: { survivor: { create: { lives: 1, teamReuse: SurvivorTeamReuse.AGAIN_ONCE_ALL_USED } } } },
+      { name: 'a squares contest', rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5 }, deletes: ['squares'], settings: { squares: { create: { maxSquaresPerEntry: 5 } } } },
+      { name: 'a bracket, which has no settings row', rules: { contestType: ContestType.BRACKET }, deletes: [], settings: {} },
+    ])('deletes only $name\'s settings row and writes the new one under the configuration keyed by its id and type', async ({ rules, deletes, settings }) => {
       const { tx, calls, update } = transaction();
 
       await replaceRules(tx, 'rules-1', rules);
 
-      expect(calls).toEqual(expected);
-      const created: Record<string, unknown> = { ...rulesConfigurationCreate(rules) };
-      delete created.contestType;
-      expect(update).toHaveBeenCalledWith({ where: { id_contestType: { id: 'rules-1', contestType: rules.contestType } }, data: created });
+      expect(calls).toEqual([...deletes.map((table) => `delete ${table}`), 'update configuration']);
+      expect(update).toHaveBeenCalledWith({ where: { id_contestType: { id: 'rules-1', contestType: rules.contestType } }, data: settings });
     });
   });
 });
