@@ -1,0 +1,113 @@
+/**
+ * Golf fed by the committed test data sets (test code, #3291 S1): the PGA TOUR's and the LPGA
+ * Tour's last-season document sets, sent as they are by the sender in
+ * `@poolmaster/test-data-documents`, with no document written here and no vendor. Each set's
+ * league takes its syncs from the test data provider's league the set names, its events and fields
+ * come in as the set's documents, moved by whole weeks to start ahead, and a run with nothing due
+ * sends nothing. The first tournament is released and its scores, once due, are loaded and scored
+ * through the same sync as a vendor's. Contests and settlement on loaded documents are the
+ * `loaded-documents.season.ts` row's. See `season.season.ts` for what the suite proves and
+ * `README.md` for how a run is built.
+ */
+import { join } from 'node:path';
+import { createProviderLeague, createTestDataProvider, listEventParticipants, listEvents, listProviders, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
+import { awaitJobsIdle, must } from './harness';
+import { addSeasonSyncedFrom, championshipYearOfItsOwn, openFindings, SCHEDULE_AHEAD_MS, type SyncedLeague } from './journey';
+import { SeasonRun } from './run';
+import { runAutoReleaseSweep } from './sweeps';
+
+const SETS = join(__dirname, '..', '..', 'packages', 'test-data-documents', 'sets', 'golf-2026');
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A set spans about nine weeks; its Season covers that, the up to a week the move adds and some room. */
+const SEASON_DAYS_AHEAD = 100;
+
+let run: SeasonRun | undefined;
+
+afterAll(async () => {
+  await run?.stop();
+});
+
+/** Each document's kind and what the sender did with it. */
+const outcomes = (rows: readonly SendRow[]) => rows.map((row) => [row.kind, row.outcome] as const);
+
+/** The set's events, as its EVENTS document names them, first to start first. */
+function eventsOf(set: DocumentSet) {
+  const events = set.documents.find(({ document }) => document.kind === 'EVENTS')?.document;
+  if (events?.kind !== 'EVENTS') throw new Error(`${set.manifest.providerLeague.code} has no EVENTS document`);
+  return [...events.events].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
+}
+
+/** The field each FIELD document sends, by the event it is read for. */
+function fieldsOf(set: DocumentSet): Map<string, number> {
+  return new Map(set.documents.flatMap(({ document }) => (document.kind === 'FIELD' ? [[document.eventReadId, document.event.participants.length] as const] : [])));
+}
+
+/**
+ * The set's league synced from the test data provider's league the set names: made as the sender
+ * makes it, and the run's Season added on it, long enough to hold the set's events.
+ */
+async function leagueFor(set: DocumentSet, year: number): Promise<SyncedLeague> {
+  if (run === undefined) throw new Error('The run has not started');
+  const { providerId } = await must(createTestDataProvider({ client: run.admin }), 'Make the test data provider');
+  const settings = (await must(listProviders({ client: run.admin }), 'List the providers')).providers.map((each) => each.settings).find((each) => each.id === providerId);
+  const existing = settings?.leagues.find((each) => each.code === set.manifest.providerLeague.code);
+  const providerLeagueId = existing?.id ?? (await must(createProviderLeague({ client: run.admin, path: { providerId }, body: { ...set.manifest.providerLeague, sport: 'GOLF' } }), `Make ${set.manifest.providerLeague.code}`)).league.id;
+  const league = await addSeasonSyncedFrom(run, set.manifest.sportLeagueUrlSegment, { id: providerLeagueId, code: set.manifest.providerLeague.code }, year, { endsDaysAhead: SEASON_DAYS_AHEAD });
+  await must(writeSportLeagueProviderIdentityMappings({ client: run.admin, path: { sportLeagueId: league.id } }), `Write ${league.name}'s identity mappings`);
+  return league;
+}
+
+test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through the sender with their dates moved by whole weeks, a run with nothing due sends nothing, and the first tournament\'s scores, once due, are scored', async () => {
+  const started = await SeasonRun.start([], () => ({}));
+  run = started;
+  const year = await championshipYearOfItsOwn(started.admin);
+  const sets = ['pga', 'lpga'].map((folder) => readDocumentSet(join(SETS, folder)));
+  const startedAt = Date.now();
+  const sendAt = (set: DocumentSet, at: number) => sendDocumentSet(set, { client: started.admin, now: () => new Date(at), firstStartAfterMs: SCHEDULE_AHEAD_MS });
+
+  for (const set of sets) {
+    const league = await leagueFor(set, year);
+    const committed = eventsOf(set);
+    const fields = fieldsOf(set);
+
+    // The first run loads the Season's events and every field; no round is due yet.
+    const first = await sendAt(set, startedAt);
+    expect(outcomes(first)).toEqual(set.documents.map(({ document }) => [document.kind, document.kind === 'SCORES' ? SendOutcome.NOT_DUE : SendOutcome.LOADED]));
+    const { events } = await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
+    const loadedOf = (externalId: string) => events.find((event) => event.providerMappings.some((mapping) => mapping.providerCode === 'TEST_DATA' && mapping.externalId === externalId));
+    // Every event of the set is there, each moved by the same whole number of weeks, its first starting ahead.
+    const moves = committed.map((event) => {
+      const loaded = loadedOf(event.externalId);
+      if (loaded === undefined) throw new Error(`${event.externalId} was not loaded into ${league.name}`);
+      return Date.parse(loaded.startDate) - Date.parse(event.startDate);
+    });
+    expect(new Set(moves).size).toBe(1);
+    expect(moves[0] % WEEK_MS).toBe(0);
+    expect(Date.parse(committed[0].startDate) + moves[0]).toBeGreaterThanOrEqual(startedAt + SCHEDULE_AHEAD_MS);
+    expect(events.map((event) => event.participantCount)).toEqual(events.map((event) => fields.get(event.providerMappings.find((mapping) => mapping.providerCode === 'TEST_DATA')?.externalId ?? '')));
+    expect(await openFindings(run.admin)).toEqual([]);
+
+    // A second run with nothing due sends nothing: each document equals the one last loaded.
+    expect(outcomes(await sendAt(set, startedAt))).toEqual(set.documents.map(({ document }) => [document.kind, document.kind === 'SCORES' ? SendOutcome.NOT_DUE : SendOutcome.UNCHANGED]));
+
+    // The first tournament is released, and a run once its last round is due loads its final scores.
+    const since = new Date();
+    await run.whileStopped(runAutoReleaseSweep);
+    await awaitJobsIdle(run.admin, since);
+    const opening = loadedOf(committed[0].externalId);
+    if (opening === undefined) throw new Error(`${league.name}'s first tournament is gone`);
+    const openingRows = set.documents.flatMap(({ document, dueAt }, index) => (document.kind === 'SCORES' && document.eventReadId === committed[0].externalId ? [{ index, dueAt }] : []));
+    const lastDue = Math.max(...openingRows.map(({ dueAt }) => Date.parse(dueAt ?? '') + moves[0]));
+    const played = await sendAt(set, lastDue + DAY_MS / 24);
+    expect(openingRows.map(({ index }) => played[index].outcome)).toEqual(openingRows.map((_row, position) => (position === openingRows.length - 1 ? SendOutcome.LOADED : SendOutcome.SUPERSEDED)));
+    const { participants } = await must(listEventParticipants({ client: run.admin, path: { eventId: opening.id } }), `Read ${committed[0].externalId}'s field`);
+    // Every golfer of the field has a standing from the set's last scores.
+    expect(participants.length).toBe(fields.get(committed[0].externalId));
+    expect(participants.filter((row) => row.standing === null)).toEqual([]);
+    expect(await openFindings(run.admin)).toEqual([]);
+  }
+
+  // Nothing was read from a vendor: every fact of both leagues came in as a document.
+  expect([run.vendor.unscripted, run.vendor.violations, run.vendor.failures]).toEqual([[], [], []]);
+});
