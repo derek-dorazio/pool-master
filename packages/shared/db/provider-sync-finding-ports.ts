@@ -150,6 +150,8 @@ export interface ProviderSyncFindingRepository {
   resolveOpenOfProviderExceptValues(question: OpenOfKind & { provider: ProviderRowRef; exceptProviderValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A Provider's findings in every league but those naming one of `exceptSeasonSlotIds` (#2383): the slots that still hold one. A finding naming no subject always stays open (#2997). */
   resolveOpenOfProviderExceptSlots(question: OpenOfKind & { provider: ProviderRowRef; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /** A Provider's findings in every league but those naming one of `exceptSportLeagueSeasonIds` (#2644): the Seasons that still hold one. A finding naming no Season always stays open (#2997). */
+  resolveOpenOfProviderExceptSeasons(question: OpenOfKind & { provider: ProviderRowRef; exceptSportLeagueSeasonIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
    * A Provider's findings about these events, but those about an event and Season slot in `except`
    * (#3523): the events a check read, and the pairs still held. A finding about an event the check

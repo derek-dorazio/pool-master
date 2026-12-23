@@ -133,7 +133,8 @@ export const BACKGROUND_JOB_SCOPES: {
   // A contest's results may span several events, so the job names none.
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: () => ({}),
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.SETTLE_SLOT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
+  // A slot no event plays (#2644) names no event.
+  [BackgroundJobType.SETTLE_SLOT_CONTESTS]: (payload) => ('sportEventId' in payload ? { sportEventId: payload.sportEventId } : {}),
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.SETTLE_CONTEST]: () => ({}),
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),

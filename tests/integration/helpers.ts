@@ -570,6 +570,7 @@ export function integrationAdminSlotStatuses(
     now: () => new Date(),
     domainEvents,
     derivations: integrationEventDerivations(prisma, { ...wiring, domainEvents }),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
   }), viaRootAdminRequest);
 }
 

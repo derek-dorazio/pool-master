@@ -371,6 +371,38 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptSlots',
   });
 });
 
+describe('a Season\'s schedule not stated complete finding (#2644)', () => {
+  const seasonFinding = (sportLeagueId: string, sportLeagueSeasonId: string, provider: ProviderRowRef) => ({ kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueId, sportLeagueSeasonId, provider });
+
+  it('[leaves-others] PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptSeasons resolves the Provider\'s open Season findings of the kind but those of the Seasons that still hold one, leaving another kind', async () => {
+    const [first, second] = [await golfLeague(), await golfLeague()];
+    const provider = await providerRow();
+    const [cleared, held] = [await eventIn(first), await eventIn(second)];
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('cleared', seasonFinding(first, cleared.sportLeagueSeasonId, provider)),
+      labelled('held', seasonFinding(second, held.sportLeagueSeasonId, provider)),
+      labelled('other-kind', { sportLeagueId: first, provider }),
+    ], () => repository().resolveOpenOfProviderExceptSeasons({ kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, provider, exceptSportLeagueSeasonIds: [held.sportLeagueSeasonId] }, LATER));
+
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ cleared: RESOLVED, held: OPEN, 'other-kind': OPEN });
+  });
+
+  it('keeps one open finding per Season however often it is raised, and refuses the kind with no Season and a Season on another kind', async () => {
+    const league = await golfLeague();
+    const provider = await providerRow();
+    const { sportLeagueSeasonId } = await eventIn(league);
+
+    await repository().raise([labelled('first', seasonFinding(league, sportLeagueSeasonId, provider))], NOW);
+    await repository().raise([labelled('again', seasonFinding(league, sportLeagueSeasonId, provider))], LATER);
+
+    expect(await getPrisma().providerSyncFinding.count({ where: { sportLeagueSeasonId } })).toBe(1);
+    await expect(repository().raise([labelled('no-season', { kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueId: league, provider })], NOW)).rejects.toThrow('provider_sync_findings_season_check');
+    await expect(repository().raise([labelled('season-elsewhere', { sportLeagueId: league, sportLeagueSeasonId, provider })], NOW)).rejects.toThrow('provider_sync_findings_season_check');
+  });
+});
+
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfSeasonSlots', () => {
   async function threeSlots() {
     const league = await golfLeague();

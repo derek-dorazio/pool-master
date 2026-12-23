@@ -11,7 +11,7 @@ const UNPLACED: ProviderSyncFinding = {
   severity: ProviderSyncFindingSeverity.INFO,
   status: ProviderSyncFindingStatus.OPEN,
   sportLeague: { id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'College Football', sport: Sport.FOOTBALL, sportUrlSegment: 'football' },
-  sportEvent: null,
+  sportEvent: null, sportLeagueSeason: null,
   provider: null,
   providerValue: '2027',
   providerSeasonPlace: null,
