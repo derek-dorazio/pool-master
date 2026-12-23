@@ -44,6 +44,17 @@ export interface SlotFinishReach {
   finishes: ContestReach;
 }
 
+/** Shared part of finishing a slot by hand (#3505). */
+export interface SlotEventToComeConsequence {
+  /**
+   * Whether an event may still be made for the slot (#3505): false once an event plays it; for a
+   * slot no event plays, true until its Season's schedule is stated complete
+   * (`isSeasonScheduleComplete`). A finished slot takes no event, so a later one the feed lists for
+   * it is not played and raises EVENT_LISTED_FOR_FINISHED_SLOT.
+   */
+  eventMayStillBeMade: boolean;
+}
+
 /** A root admin starts a slot by hand. */
 export interface SlotStartConsequence extends ConsequenceBase, EventFollowsConsequence {
   toStatus: typeof SeasonSlotStatus.IN_PROGRESS;
@@ -57,7 +68,7 @@ export interface SlotStartConsequence extends ConsequenceBase, EventFollowsConse
 }
 
 /** A root admin completes a slot by hand: its contests settle on its results as they stand. */
-export interface SlotCompleteConsequence extends ConsequenceBase, EventFollowsConsequence, SlotFinishReach {
+export interface SlotCompleteConsequence extends ConsequenceBase, EventFollowsConsequence, SlotFinishReach, SlotEventToComeConsequence {
   toStatus: typeof SeasonSlotStatus.COMPLETED;
   /** Whether the slot's play is complete by its scoring family's own rule (`isSlotPlayComplete`). */
   resultsFinal: boolean;
@@ -68,7 +79,7 @@ export interface SlotCompleteConsequence extends ConsequenceBase, EventFollowsCo
 }
 
 /** A root admin cancels a slot by hand: it counts for nothing in the contests covering it. */
-export interface SlotCancelConsequence extends ConsequenceBase, EventFollowsConsequence, SlotFinishReach {
+export interface SlotCancelConsequence extends ConsequenceBase, EventFollowsConsequence, SlotFinishReach, SlotEventToComeConsequence {
   toStatus: typeof SeasonSlotStatus.CANCELLED;
 }
 

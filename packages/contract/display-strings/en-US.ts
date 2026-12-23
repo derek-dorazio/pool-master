@@ -558,6 +558,7 @@ export const enUS = {
       EVENT_ROUND_NOT_SCORED: 'Round neither scored nor called off',
       SEASON_SCHEDULE_NOT_COMPLETE: 'Season schedule not stated complete',
       SLOT_NOT_PLAYED: 'Slot no event plays',
+      EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',

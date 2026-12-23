@@ -241,6 +241,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
         <SyncFindingResettleConfirm
           onClose={() => setIsResettling(false)}
           open={isResettling}
+          queuedAt={finding.resettleQueuedAt}
           subject={resettleSubject}
           testId={`${testId}-resettle`}
         />

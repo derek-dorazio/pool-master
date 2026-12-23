@@ -413,6 +413,7 @@ export class LeagueEventsSync {
     })));
     await this.checkRoundsListed(sportLeagueId, providerRow, providerEvents, imported.skipped);
     await this.checkEventsNamed(sportLeagueId, providerRow, season, imported.unnamedSlots);
+    await this.checkFinishedSlotsListed(sportLeagueId, providerRow, season, imported.finishedSlotsListed);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
     await this.checkFormatsScored(sportLeagueId, providerRow, providerEvents, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates);
@@ -652,6 +653,36 @@ export class LeagueEventsSync {
       sportLeagueId,
       providerValue: season.providerSeasonId,
       exceptSeasonSlotIds: unnamed.map(({ seasonSlotId }) => seasonSlotId),
+    });
+  }
+
+  /**
+   * One WARNING EVENT_LISTED_FOR_FINISHED_SLOT per finished Season slot no event plays that a
+   * provider event would have taken (#3505): the slot is final, so no event was made on it. It names
+   * the Season by its provider id, so a slot is raised once however many of the feed's events list
+   * it, and the provider event in the value's name. Each of the Season's resolves once the feed no
+   * longer lists an event there.
+   */
+  private async checkFinishedSlotsListed(
+    sportLeagueId: string,
+    providerRow: ProviderRowRef,
+    season: { providerSeasonId: string },
+    listed: ProviderSeasonImport['finishedSlotsListed'],
+  ): Promise<void> {
+    if (listed.length > 0) await this.options.findings.raiseOfProvider(providerRow, listed.map(({ seasonSlotId, externalId }) => ({
+      kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: season.providerSeasonId,
+      providerValueName: externalId,
+      seasonSlotId,
+    })));
+    await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
+      kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
+      sportLeagueId,
+      providerValue: season.providerSeasonId,
+      exceptSeasonSlotIds: listed.map(({ seasonSlotId }) => seasonSlotId),
     });
   }
 

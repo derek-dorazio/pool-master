@@ -588,6 +588,48 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a-twin', name: 'Alpha Open', reason: 'SLOT_TAKEN' }]);
   });
 
+  it.each([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED])('makes no event on a %s slot no event plays, skipping the provider event as SLOT_FINISHED and reporting the slot once, however many of the feed\'s events list it (#3505)', async (status) => {
+    const { store, service, sportLeague } = setup();
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+    const slot = expectDefined(store.seasonSlots.find((each) => each.id === slotId));
+    slot.status = status;
+    const twin = { ...slate[0], externalId: 'pga-2026-a-twin' };
+
+    const result = await service.importProviderSeason(importOf(sportLeague, [slate[0], twin]));
+
+    expect(result.created).toEqual([]);
+    expect(result.skipped.map((row) => row.reason)).toEqual(['SLOT_FINISHED', 'SLOT_FINISHED']);
+    expect(result.finishedSlotsListed).toEqual([{ seasonSlotId: slot.id, externalId: 'pga-2026-a' }]);
+  });
+
+  it('reports no finished slot where the feed\'s event plays it already, or nothing lists it free', async () => {
+    const { store, service, sportLeague } = setup();
+    slotsFor(store, sportLeague, [slate[0]]);
+    await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+    const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === slate[0].startDate.getTime()));
+    slot.status = SeasonSlotStatus.COMPLETED;
+
+    const again = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    expect(again.finishedSlotsListed).toEqual([]);
+    expect(again.skipped.map((row) => row.reason)).toEqual(['ALREADY_LINKED']);
+  });
+
+  it('makes a one-event competition\'s event without a later round a root admin cancelled, which takes no event, and reports that round (#3505)', async () => {
+    const { store, service, sportLeague, sportEvents } = setup();
+    const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, post(1)), store.addSyncSlot(sportLeague, post(2))];
+    for (const id of [firstRound, secondRound]) store.slotCompetitions.set(id, 'playoffs');
+    store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
+    expectDefined(store.seasonSlots.find((each) => each.id === secondRound)).status = SeasonSlotStatus.CANCELLED;
+    const playoffs = { ...providerEvent('nba-2026-postseason', 'NBA Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [playOf(post(1), slate[0].startDate, slate[0].startDate), playOf(post(2), slate[1].startDate, slate[1].startDate)] };
+
+    const { created, finishedSlotsListed } = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
+    const eventId = created[0].event.id;
+
+    expect(expectDefined((await sportEvents.findSlots([eventId])).get(eventId)).map((slot) => slot.id)).toEqual([firstRound]);
+    expect(finishedSlotsListed).toEqual([{ seasonSlotId: secondRound, externalId: 'nba-2026-postseason' }]);
+  });
+
   it('makes a one-event competition\'s event over all its free slots at once, so a playoff\'s later rounds are its rounds before any game reaches them, and dates a later round once its games do (#2182)', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, post(1)), store.addSyncSlot(sportLeague, post(2))];

@@ -26,6 +26,7 @@ const eventBecomes = z.enum(SportEventStatus).nullable().describe('The status th
 /** Shared parts of an action that finishes a slot. */
 const settles = ConsequenceContestReachDtoSchema.describe('The contests the slot is settled for: those covering it that are open or live, but a contest played on one Game (squares), which settles with that Game.');
 const finishes = ConsequenceContestReachDtoSchema.describe('Those of `settles` the slot is the last unfinished slot of: they go Final with it, and their leagues are emailed the results. The others stay live for their later slots and nobody is emailed.');
+const eventMayStillBeMade = z.boolean().describe('Whether the feed may still list an event for the slot: false once an event plays it; for a slot no event plays, true until its Season\'s schedule is stated complete. When true, the admin is finishing a slot an event may yet arrive for: a finished slot takes no event, so such an event is not played and an EVENT_LISTED_FOR_FINISHED_SLOT finding is raised instead. Never present the move as final for the slot\'s play while this is true.');
 
 const SlotStartConsequenceDtoSchema = z.object({
   toStatus: z.literal(SeasonSlotStatus.IN_PROGRESS),
@@ -42,6 +43,7 @@ const SlotCompleteConsequenceDtoSchema = z.object({
   matchesNotDecided: z.number().int().min(0).describe('Those of `matches` not decided yet.'),
   settles,
   finishes,
+  eventMayStillBeMade,
   eventBecomes,
   undoable,
 }).describe('Completing the slot by hand: its contests settle on its results as they stand.');
@@ -50,6 +52,7 @@ const SlotCancelConsequenceDtoSchema = z.object({
   toStatus: z.literal(SeasonSlotStatus.CANCELLED),
   settles,
   finishes,
+  eventMayStillBeMade,
   eventBecomes,
   undoable,
 }).describe('Cancelling the slot by hand: it counts for nothing in the contests covering it.');

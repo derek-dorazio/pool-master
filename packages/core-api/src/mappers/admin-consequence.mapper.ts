@@ -46,11 +46,12 @@ export function toSlotStatusMoveConsequenceDto(consequence: SlotStatusMoveConseq
         matchesNotDecided: consequence.matchesNotDecided,
         settles: toContestReachDto(consequence.settles),
         finishes: toContestReachDto(consequence.finishes),
+        eventMayStillBeMade: consequence.eventMayStillBeMade,
         eventBecomes,
         undoable,
       };
     case SeasonSlotStatus.CANCELLED:
-      return { toStatus: consequence.toStatus, settles: toContestReachDto(consequence.settles), finishes: toContestReachDto(consequence.finishes), eventBecomes, undoable };
+      return { toStatus: consequence.toStatus, settles: toContestReachDto(consequence.settles), finishes: toContestReachDto(consequence.finishes), eventMayStillBeMade: consequence.eventMayStillBeMade, eventBecomes, undoable };
   }
 }
 
