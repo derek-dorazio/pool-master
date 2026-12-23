@@ -583,6 +583,17 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — the contests a vo
     await expect(repos().predictions.findContestsToVoid([], [ContestType.PICK_EM])).resolves.toEqual([]);
   });
 
+  it('counts the standing picks on a game and the contests they are in, leaving out voided picks and picks on other games, as a cancellation\'s confirm reads them (#3284)', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { entry: firstEntry } = await createPickEmEntry([event.id]);
+    const { entry: secondEntry } = await createPickEmEntry([event.id]);
+    const { contest: voided, entry: voidedEntry } = await createPickEmEntry([event.id]);
+    await Promise.all([firstEntry, secondEntry, voidedEntry].map((entry) => pickAll(entry.id, event.id, game)));
+    await repos().predictions.voidOnMatches([{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_POSTPONED }], [voided.id], AT, () => []);
+
+    await expect(repos().predictions.countStandingOnMatch(game(1).id)).resolves.toEqual({ contestCount: 2, pickCount: 2 });
+  });
+
   it('hands the jobs the contests a void voided in, once each, and writes what it answers with the void', async () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { contest: first, entry: firstEntry } = await createPickEmEntry([event.id]);

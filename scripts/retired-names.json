@@ -1031,7 +1031,7 @@
   "TestDataFactSource": 7,
   "testDataSourceOf": 5,
   "getParticipants": 0,
-  "requireTestEvent": 9,
+  "requireTestEvent": 8,
   "SPORT_EVENT_NOT_TEST_DATA": 5,
   "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS": 4,
   "selectedProviderMappingId": 0,

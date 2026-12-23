@@ -156,6 +156,10 @@ function setup() {
   const atGame = (gameId = gameOneId, overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.GAME_KICKOFF> => ({
     ...base, subjectId: gameId, ...overrides, fact: AdminOverrideFact.GAME_KICKOFF, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId },
   });
+  /** A status correction of the Game (Game 1 unless named). */
+  const atGameStatus = (gameId = gameOneId, overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>> = {}): AdminOverrideRecord<typeof AdminOverrideFact.GAME_STATUS> => ({
+    ...base, kind: AdminOverrideKind.CORRECTION, subjectId: gameId, ...overrides, fact: AdminOverrideFact.GAME_STATUS, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId },
+  });
   /** A correction of one side of Game 1's fact. */
   const sideOverride = <Fact extends SideFact>(fact: Fact, sideNumber: number, overrides: Partial<Omit<AdminOverrideRecord, 'fact' | 'where'>>): AdminOverrideRecord<Fact> => ({
     ...base, kind: AdminOverrideKind.CORRECTION, subjectId: 'side-result', ...overrides, fact,
@@ -185,7 +189,7 @@ function setup() {
     ...base, id, kind: AdminOverrideKind.CORRECTION, subjectId: participantId, fact,
     where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId, participantId },
   });
-  return { accesses, atParticipant, writeFacts, findParticipants, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
+  return { accesses, atGameStatus, writeGameStatus, atParticipant, writeFacts, findParticipants, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findResultsOfGames, correctRound, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -347,7 +351,7 @@ describe('an Event Field row\'s ranking, seed, odds and status, for the override
 
 describe('the settled slot an override\'s read answers', () => {
   it('is the slot settledSlotsOf answers for the same override, each fact, read from the bracket the read already holds and only when asked; a field row\'s fact settles nothing', async () => {
-    const { accesses, atGame, atSide, atSideFinal, atFieldRow, match, findBySportEvent } = setup();
+    const { accesses, atGame, atGameStatus, atSide, atSideFinal, atFieldRow, match, findBySportEvent } = setup();
 
     /** The read's settled slot and the batch's for the same override, and whether answering the read's read the bracket again. */
     const agreement = async <Value, Fact extends AdminOverrideFact>(fact: Fact, access: AdminOverrideFactAccess<Value, Fact>, one: AdminOverrideRecord<Fact>) => {
@@ -361,6 +365,7 @@ describe('the settled slot an override\'s read answers', () => {
       await agreement(AdminOverrideFact.GAME_PERIOD_SCORES, accesses[AdminOverrideFact.GAME_PERIOD_SCORES], atSide(1)),
       await agreement(AdminOverrideFact.GAME_SIDE_SCORE, accesses[AdminOverrideFact.GAME_SIDE_SCORE], atSideFinal(1)),
       await agreement(AdminOverrideFact.GAME_KICKOFF, accesses[AdminOverrideFact.GAME_KICKOFF], atGame()),
+      await agreement(AdminOverrideFact.GAME_STATUS, accesses[AdminOverrideFact.GAME_STATUS], atGameStatus()),
       await agreement(AdminOverrideFact.FIELD_ROW_RANKING, accesses[AdminOverrideFact.FIELD_ROW_RANKING], atFieldRow(AdminOverrideFact.FIELD_ROW_RANKING)),
       await agreement(AdminOverrideFact.FIELD_ROW_SEED, accesses[AdminOverrideFact.FIELD_ROW_SEED], atFieldRow(AdminOverrideFact.FIELD_ROW_SEED)),
       await agreement(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], atFieldRow(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN)),
@@ -372,11 +377,46 @@ describe('the settled slot an override\'s read answers', () => {
       settles(AdminOverrideFact.GAME_PERIOD_SCORES, match.slot.seasonSlotId),
       settles(AdminOverrideFact.GAME_SIDE_SCORE, match.slot.seasonSlotId),
       settles(AdminOverrideFact.GAME_KICKOFF, null),
+      settles(AdminOverrideFact.GAME_STATUS, match.slot.seasonSlotId),
       settles(AdminOverrideFact.FIELD_ROW_RANKING, null),
       settles(AdminOverrideFact.FIELD_ROW_SEED, null),
       settles(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, null),
       settles(AdminOverrideFact.FIELD_ROW_STATUS, null),
     ]);
+  });
+});
+
+describe('a Game\'s status, for the override actions (#3284)', () => {
+  it('reads a Game\'s status as its match\'s, for each override by id in one read, and refuses a Game the event does not hold with 404', async () => {
+    const { accesses, atGameStatus, match, findBySportEvents } = setup();
+    const status = accesses[AdminOverrideFact.GAME_STATUS];
+
+    const values = await status.readValues([atGameStatus(), atGameStatus(undefined, { id: 'override-2' })]);
+
+    expect((await status.read(atGameStatus())).value).toBe(match.status);
+    expect([...values]).toEqual([['override-1', match.status], ['override-2', match.status]]);
+    expect(findBySportEvents).toHaveBeenCalledTimes(1);
+    await expect(status.read(atGameStatus('no-such-game'))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('writes a status back through the match results\' status write, the admin\'s and the feed\'s held one alike, and refuses to clear one, since a Game always has a status', async () => {
+    const { accesses, atGameStatus, writeGameStatus } = setup();
+    const status = accesses[AdminOverrideFact.GAME_STATUS];
+    const one = atGameStatus();
+
+    await status.write(one, MatchStatus.SCHEDULED, ADMIN, AT);
+    await status.feed?.write(one, MatchStatus.CANCELLED, FEED, AT);
+
+    expect(writeGameStatus.mock.calls).toEqual([[EVENT_ID, one.where.gameId, MatchStatus.SCHEDULED], [EVENT_ID, one.where.gameId, MatchStatus.CANCELLED]]);
+    await expect(status.write(one, null, ADMIN, AT)).rejects.toThrow(/asked to clear it/);
+  });
+
+  it('comes back by the event\'s scores sync, which never moves a cancelled game back itself, so a removal first puts the game back on the schedule', () => {
+    const { accesses, atGameStatus } = setup();
+    const feed = accesses[AdminOverrideFact.GAME_STATUS].feed;
+    const returns = eventSyncReturn(feed?.returns);
+
+    expect([returns.syncKinds, returns.sportEventIdOf(atGameStatus()), feed?.unstatedValue, feed?.syncLeavesCorrectedValue]).toEqual([[ProviderSyncKind.SCORES], EVENT_ID, MatchStatus.SCHEDULED, true]);
   });
 });
 

@@ -31,6 +31,7 @@ import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 
 const PERIODS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
+const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 const FINAL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const KICKOFF_AT = { at: new Date('2027-01-12T18:00:00Z'), precision: StartPrecision.DATE_TIME };
@@ -277,6 +278,20 @@ describe('AdminOverrideOffers, a closed championship year', () => {
     expect(whileOpen.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: SETTLED_SLOT });
     expect(whileUnsettled.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: null });
     expect(unsettled.reads).not.toContain('countCandidatesOfSlots');
+  });
+
+  it('offers no Remove for a game\'s cancellation once its slot settled, in an open year too, since putting the game back then would mislead, keeping Keep; Remove stands while no slot is settled (#3284)', async () => {
+    const cancelled = record({ fact: AdminOverrideFact.GAME_STATUS, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, heldFeedValue: GAME_STATUS.toStored(MatchStatus.COMPLETED) });
+    const settled = offersOver([cancelled], { settled: { yearClosed: false } });
+    const unsettled = offersOver([cancelled]);
+
+    const [afterSettling, beforeSettling] = [
+      await settled.offers.offeredOf([{ override: cancelled, value: null, fillReplacedOpen: false }]),
+      await unsettled.offers.offeredOf([{ override: cancelled, value: null, fillReplacedOpen: false }]),
+    ];
+
+    expect(afterSettling.get('override-1')?.actions).toEqual([ProviderSyncFindingAction.KEEP_OVERRIDE]);
+    expect(beforeSettling.get('override-1')?.actions).toEqual([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE]);
   });
 });
 

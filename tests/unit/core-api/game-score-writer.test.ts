@@ -854,9 +854,9 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(applySync.mock.invocationCallOrder[0]).toBeLessThan(recordResult.mock.invocationCallOrder[0]);
     expect(result.resolvedGameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
     expect(result.gameFindings).toEqual([]);
-    // One read of the standing overrides, of both a side's facts, for the whole event under its lock (#3501), before the write.
+    // One read of the standing overrides, of both a side's facts and the Game's status (#3284), for the whole event under its lock (#3501), before the write.
     expect(standingOverridesToWrite).toHaveBeenCalledTimes(1);
-    expect(standingOverridesToWrite).toHaveBeenCalledWith({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT.id }, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
+    expect(standingOverridesToWrite).toHaveBeenCalledWith({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT.id }, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.GAME_STATUS]);
     expect(standingOverridesToWrite.mock.invocationCallOrder[0]).toBeLessThan(applySync.mock.invocationCallOrder[0]);
   });
 
@@ -877,6 +877,36 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
 
     expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
     expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+  });
+
+  describe('a game a root admin cancelled (#3284)', () => {
+    /** A root admin's correction of the first match's Game 1 status to cancelled. */
+    const cancellation = standingOverrideOn('m1-g1', { id: 'status-1', fact: AdminOverrideFact.GAME_STATUS, kind: AdminOverrideKind.CORRECTION, subjectId: 'm1-g1' });
+    const effectsOf = (applySync: ReturnType<typeof writer>['applySync']) => applySync.mock.calls.flatMap(([sync]) => sync.enterableFacts?.overrideEffects ?? []);
+
+    it('holds a cancelled game against the feed\'s final: no result or score is written for it, the feed\'s status is held out and flagged, and its row says held', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.CANCELLED });
+      const { deps, recordResult, applySync } = writer(matches, [], [], [cancellation]);
+
+      const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
+
+      expect(recordResult).not.toHaveBeenCalled();
+      expect(effectsOf(applySync)).toEqual([{ overrideId: 'status-1', effect: 'HOLD', heldFeedValue: MatchStatus.COMPLETED, reopens: false }]);
+      expect(result.overrideFlags).toEqual([{ overrideId: 'status-1', flag: AutoWriteFlag.FEED_DISAGREES }]);
+      expect(result.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.ADMIN_OVERRIDE)).toEqual([expect.objectContaining({ disposition: 'HELD', before: { status: MatchStatus.CANCELLED }, after: { status: MatchStatus.COMPLETED } })]);
+    });
+
+    it('closes the cancellation as agreed, raising nothing, once the feed cancels the game too', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.CANCELLED });
+      const { deps, applySync } = writer(matches, [], [], [cancellation]);
+
+      const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', null, null, ProviderGameState.CANCELLED)]);
+
+      expect(effectsOf(applySync)).toEqual([{ overrideId: 'status-1', effect: 'CLOSE', reason: 'FEED_AGREED', closedValue: null }]);
+      expect([result.overrideFlags, result.closedOverrideIds]).toEqual([[], ['status-1']]);
+    });
   });
 
   describe('a side whose final score a root admin entered (#3284)', () => {

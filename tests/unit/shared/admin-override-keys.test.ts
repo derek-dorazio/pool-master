@@ -15,9 +15,10 @@ describe('an admin override\'s key and location', () => {
     }
   });
 
-  it('holds each fact\'s subject in the one column for its kind of row: a kickoff by its Game, a side\'s period scores, final score and golf round by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a participant\'s own facts by the participant', () => {
+  it('holds each fact\'s subject in the one column for its kind of row: a kickoff and a status by its Game, a side\'s period scores, final score and golf round by the side result, a field row\'s facts by the row, a Season\'s stated schedule by the Season, a participant\'s own facts by the participant', () => {
     expect(Object.fromEntries(FACTS.map((fact) => [fact, [ADMIN_OVERRIDE_FACT_SUBJECTS[fact], adminOverrideSubjectKeyOf(fact)]]))).toEqual({
       [AdminOverrideFact.GAME_KICKOFF]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
+      [AdminOverrideFact.GAME_STATUS]: [AdminOverrideSubject.GAME, 'sportEventRoundMatchGameId'],
       [AdminOverrideFact.GAME_PERIOD_SCORES]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
       [AdminOverrideFact.GAME_SIDE_SCORE]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
       [AdminOverrideFact.STROKE_PLAY_ROUND]: [AdminOverrideSubject.GAME_SIDE, 'sportEventRoundMatchGameSideResultId'],
