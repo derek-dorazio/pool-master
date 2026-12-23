@@ -65,7 +65,7 @@ function replacedFill(overrides: OverrideFixture<AdminOverrideRecord> = {}): Adm
 }
 
 function findingOf(override: AdminOverrideRecord, kind: ProviderSyncFindingKind, overrides: Partial<FindingOfferInput> = {}): FindingOfferInput {
-  return { ...NO_SUBJECT, id: `finding-${override.id}`, kind, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact }, ...overrides };
+  return { ...NO_SUBJECT, id: `finding-${override.id}`, kind, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact, subjectId: override.subjectId }, ...overrides };
 }
 
 /** What a finding names besides its override: nothing, for an override finding. */

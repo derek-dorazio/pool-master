@@ -39,7 +39,7 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
       open: async (entry) => { opened.push(entry); return standingOverrideOn('unused'); },
       closeByAdmin: closed,
       openMany: async (many) => { opened.push(...many); },
-      closeManyByAdmin: async () => undefined,
+      closeManyByAdmin: async () => [],
     },
     scopeLocks: { lock: async (scope) => { locked.push(scope); } },
   });

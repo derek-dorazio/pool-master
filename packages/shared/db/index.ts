@@ -347,6 +347,7 @@ export type {
 export type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from './provider-ports';
 export type { LatestRemap, ProviderRemapRepository, RemapKickoffOverride, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
+  ProviderSyncFindingAboutOverride,
   ProviderSyncFindingLeagueCount,
   ProviderSyncFindingSubjectCounts,
   ProviderSyncFindingOpenCount,
@@ -374,7 +375,7 @@ export type {
   RatingWrite,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotCandidatesAsked } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentEventTarget,

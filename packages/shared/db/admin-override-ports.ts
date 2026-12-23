@@ -8,6 +8,7 @@ import type {
   AdminOverrideSubject,
   AdminOverrideKey,
   AdminOverrideNamedLocation,
+  AdminOverrideSubjectRef,
   BackgroundJobStarter,
   Sport,
   StandingAdminOverride,
@@ -36,6 +37,12 @@ export type ListedStandingAdminOverride = NamedStandingAdminOverride & {
   openFindingId: string | null;
 };
 
+/** An override of one of our rows as the row's read has it, with its open finding (null while none is open). */
+export interface SubjectAdminOverride {
+  override: AdminOverrideRecord;
+  openFindingId: string | null;
+}
+
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */
 export interface AdminOverrideEntry {
   subject: AdminOverrideKey;
@@ -52,6 +59,12 @@ export interface AdminOverrideAdminClose {
   closedAt: Date;
   /** What the override held, in its fact's stored form: after this close the fact's column no longer holds it. */
   closedValue: AdminOverrideStoredValue | null;
+}
+
+/** One correction a root admin keeps, with the feed value it is kept against. */
+export interface AdminOverrideHeldKeep {
+  overrideId: string;
+  keptAgainstFeedValue: AdminOverrideStoredValue;
 }
 
 /** A root admin's decision to keep a correction over the feed value it was held against. */
@@ -134,6 +147,12 @@ export interface AdminOverrideRepository {
    * Findings page's replaced fills check Put back against. One read, however many; none for none.
    */
   standingOverridesOf(subjects: readonly AdminOverrideKey[]): Promise<StandingAdminOverride[]>;
+  /**
+   * Every override a root admin can act on of one of our rows (#3284 slices 7+8): its standing
+   * overrides, and its fills the feed replaced while their finding is open, oldest entry first,
+   * each with its open finding. One read.
+   */
+  subjectOverrides(row: AdminOverrideSubjectRef): Promise<SubjectAdminOverride[]>;
   /** One override by its id, standing or closed; null for no such override. */
   find(overrideId: string): Promise<AdminOverrideRecord | null>;
   /**
@@ -145,10 +164,22 @@ export interface AdminOverrideRepository {
   open(entry: AdminOverrideEntry): Promise<StandingAdminOverride>;
   /** Opens new overrides in one statement (#3287: one save's hand placements). The database refuses a second standing one for a fact and subject. */
   openMany(entries: readonly AdminOverrideEntry[]): Promise<void>;
-  /** Keeps an OPEN correction over the feed; false when it no longer stood OPEN. */
-  keepOverFeed(overrideId: string, keep: AdminOverrideKeep): Promise<boolean>;
   /** Closes a standing override in a root admin's name; false when it no longer stood. */
   closeByAdmin(overrideId: string, close: AdminOverrideAdminClose): Promise<boolean>;
-  /** Closes standing overrides in a root admin's name, each with its own close (#3287: one save's superseded hand placements); one that no longer stood is left as it is. */
-  closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<void>;
+  /**
+   * Closes standing overrides in a root admin's name, each with its own close: a row's overrides
+   * Remove releases (#3284 slices 7+8), or one save's superseded hand placements (#3287). Answers
+   * the ids it closed, in the order given; one that no longer stood is left as it is and out of the
+   * answer. Each value is its own, so this is one guarded write per override, bounded by the facts
+   * of one subject (`ADMIN_OVERRIDE_FACT_SUBJECTS`, four at most) or a save's few superseded
+   * placements, until one statement can write different values (#2834).
+   */
+  closeManyByAdmin(closes: ReadonlyArray<{ overrideId: string; close: AdminOverrideAdminClose }>): Promise<string[]>;
+  /**
+   * Keeps each of a row's OPEN corrections over the feed value it is kept against (#3284 slices
+   * 7+8), with one note: what Keep does for one override or a row's together. Answers the ids it
+   * kept, in the order given; one no longer OPEN is left out. One guarded write per override, each
+   * its own feed value, bounded as `closeManyByAdmin` is.
+   */
+  keepEachOverFeed(keeps: readonly AdminOverrideHeldKeep[], keep: Omit<AdminOverrideKeep, 'keptAgainstFeedValue'>): Promise<string[]>;
 }

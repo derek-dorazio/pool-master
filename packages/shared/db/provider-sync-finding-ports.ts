@@ -1,4 +1,5 @@
 import type {
+  AdminOverrideFact,
   BackgroundJobRequest,
   ProviderSyncFinding,
   ProviderSyncFindingKind,
@@ -59,6 +60,13 @@ export interface ProviderSyncFindingLeagueCount {
   count: number;
 }
 
+/** An open finding about an override, as the count of what needs action groups it: its league, and its override's fact and row. */
+export interface ProviderSyncFindingAboutOverride {
+  id: string;
+  sportLeagueId: string;
+  adminOverride: { id: string; fact: AdminOverrideFact; subjectId: string };
+}
+
 /**
  * How many of one sport league's OPEN findings name each Season slot and each event (#3409): a
  * finding naming both counts for both; a slot or event with none is left out.
@@ -87,14 +95,22 @@ export interface ProviderSyncFindingRepository {
   /** How many OPEN findings of this severity a sport league has (#2032): one count. */
   countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number>;
   /**
-   * How many OPEN findings of these severities each sport league has (#3308, #3303), a league with
-   * none left out: the Findings menu's count is their sum, and a league's Issues number its own
-   * entry, so the two always agree. One grouped count.
+   * How many OPEN findings of these severities about no override each sport league has (#3308,
+   * #3303), a league with none left out: each is a Findings row of its own, so the Findings menu's
+   * count and a league's Issues number add these to the league's rows of `openAboutOverrides`
+   * (#3284 slices 7+8). One grouped count.
    */
-  countOpenOfSeveritiesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]>;
+  countOpenNotAboutOverridesByLeague(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingLeagueCount[]>;
+  /**
+   * Every OPEN finding of these severities about an override, with its league and its override's
+   * fact and row (#3284 slices 7+8): what the count of what needs action groups into the rows the
+   * Findings list shows, one per row however many of its facts have findings. One read; as many as
+   * there are open findings about overrides, which a root admin closes.
+   */
+  openAboutOverrides(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingAboutOverride[]>;
   /**
    * How many of one sport league's OPEN findings of these severities name each Season slot and each
-   * event (#3409): the same rule as `countOpenOfSeveritiesByLeague`, grouped by subject. One grouped count.
+   * event (#3409): the same severities as the Findings menu's count, one per finding, grouped by subject. One grouped count.
    */
   countOpenOfSeveritiesBySubject(sportLeagueId: string, severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingSubjectCounts>;
   /**

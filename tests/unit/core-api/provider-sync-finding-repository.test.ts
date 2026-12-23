@@ -21,6 +21,7 @@ function row(overrides: Record<string, unknown>) {
     providerValueName: null,
     syncKind: null,
     participant: null,
+    adminOverride: null,
     seasonSlot: null,
     cup: null,
     waiveNote: null,

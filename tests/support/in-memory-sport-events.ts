@@ -200,7 +200,7 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findById'
       open,
       openMany: async (many) => { for (const entry of many) await open(entry); },
       closeByAdmin: async () => false,
-      closeManyByAdmin: async () => undefined,
+      closeManyByAdmin: async () => [],
     },
     scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
   });
