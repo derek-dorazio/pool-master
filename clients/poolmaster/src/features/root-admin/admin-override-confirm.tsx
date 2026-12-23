@@ -4,6 +4,7 @@ import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideStatus, assertNev
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
+import { ResettleQueuedAt } from './resettle-queued-at';
 import { errorCodeMessage, extractErrorMessage } from '@/lib/errors';
 import { formText } from '@/features/shared/ui/form-text';
 import { useAdminOverrideAction, useAdminOverrideQuery, type AdminOverrideAction } from './use-admin-overrides';
@@ -52,6 +53,10 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{value.tierKey}</span>;
     case AdminOverrideFact.SLOT_VALUATION_PRICE:
       return <span>{String(value.price)}</span>;
+    case AdminOverrideFact.EVENT_NAME:
+      return <span>{value.name}</span>;
+    case AdminOverrideFact.EVENT_VENUE:
+      return <span>{value.venue}</span>;
     default:
       return assertNever(value);
   }
@@ -93,7 +98,7 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
         case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
           return (
             <>
-              Your correction is closed. The feed can no longer be asked for this event, so the value it last sent
+              Your correction is closed, and the value the feed last sent
               {' ('}<Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>, sent <DateDisplay value={consequence.feedValueAt} />) is written now.
               {automaticResettleText(consequence.automaticResettle)}
             </>
@@ -149,7 +154,7 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, sport,
       showToast({
         title: `${label}: done`,
         tone: 'success',
-        description: answer.resettleQueued === null ? undefined : <>{ADMIN_OVERRIDE_WORDS.resettleQueued} <DateDisplay value={answer.resettleQueued.dueAt} /></>,
+        description: answer.resettleQueued === null ? undefined : <ResettleQueuedAt at={answer.resettleQueued.dueAt} testId={`${testId}-resettle-queued`} />,
       });
     },
   });

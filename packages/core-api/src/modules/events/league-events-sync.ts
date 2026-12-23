@@ -137,6 +137,23 @@ export class LeagueEventsSync {
    * provider creates the league's events; 404 SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not
    * the league's; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
    */
+  /**
+   * The league's events sync of one of its Seasons, as a removed correction of an event's own name
+   * or venue brings the feed's value back (#3285): the provider its events sync reads, and the job,
+   * null where that provider has no id for the Season, so no run would read it. Null where no
+   * provider syncs the league's events, or the Season is not the league's. The same checks as
+   * `syncNowJob`, answered rather than refused.
+   */
+  async seasonSyncOf(sportLeagueId: string, sportLeagueSeasonId: string): Promise<{ providerCode: ProviderCode; job: BackgroundJobRequest | null } | null> {
+    const sportLeague = await this.options.sportLeagues.findById(sportLeagueId);
+    const eventsMapping = sportLeague === null ? null : syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
+    if (sportLeague === null || eventsMapping === null) return null;
+    const season = (await this.options.seasons.findForSync(sportLeague.id, eventsMapping.id)).find((each) => each.id === sportLeagueSeasonId);
+    if (season === undefined) return null;
+    const job = season.providerSeasonId === null ? null : syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId }, {});
+    return { providerCode: eventsMapping.providerCode, job };
+  }
+
   async syncNowJob(input: { sportLeagueId: string; sportLeagueSeasonId?: string }): Promise<BackgroundJobRequest> {
     const sportLeague = await this.options.sportLeagues.findById(input.sportLeagueId);
     if (!sportLeague) {
@@ -413,6 +430,7 @@ export class LeagueEventsSync {
     })));
     await this.checkRoundsListed(sportLeagueId, providerRow, providerEvents, imported.skipped);
     await this.checkEventsNamed(sportLeagueId, providerRow, season, imported.unnamedSlots);
+    await this.checkFinishedSlotsListed(sportLeagueId, providerRow, season, imported.finishedSlotsListed);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
     await this.checkFormatsScored(sportLeagueId, providerRow, providerEvents, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates);
@@ -652,6 +670,36 @@ export class LeagueEventsSync {
       sportLeagueId,
       providerValue: season.providerSeasonId,
       exceptSeasonSlotIds: unnamed.map(({ seasonSlotId }) => seasonSlotId),
+    });
+  }
+
+  /**
+   * One WARNING EVENT_LISTED_FOR_FINISHED_SLOT per finished Season slot no event plays that a
+   * provider event would have taken (#3505): the slot is final, so no event was made on it. It names
+   * the Season by its provider id, so a slot is raised once however many of the feed's events list
+   * it, and the provider event in the value's name. Each of the Season's resolves once the feed no
+   * longer lists an event there.
+   */
+  private async checkFinishedSlotsListed(
+    sportLeagueId: string,
+    providerRow: ProviderRowRef,
+    season: { providerSeasonId: string },
+    listed: ProviderSeasonImport['finishedSlotsListed'],
+  ): Promise<void> {
+    if (listed.length > 0) await this.options.findings.raiseOfProvider(providerRow, listed.map(({ seasonSlotId, externalId }) => ({
+      kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: season.providerSeasonId,
+      providerValueName: externalId,
+      seasonSlotId,
+    })));
+    await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
+      kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
+      sportLeagueId,
+      providerValue: season.providerSeasonId,
+      exceptSeasonSlotIds: listed.map(({ seasonSlotId }) => seasonSlotId),
     });
   }
 

@@ -8,7 +8,7 @@ import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-w
 import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
@@ -41,6 +41,7 @@ import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-playe
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
 import type { AdminOverrideOffers, FindingKickoffGame } from '../../admin-overrides/admin-override-offers';
+import { queuedResettlesOf } from '../../events/slot-resettle-job-requests';
 
 class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -63,6 +64,8 @@ export interface ProviderSyncFindingView {
   actions: ProviderSyncFindingAction[];
   /** The Game its kickoff entry fills (#3497): set exactly when it offers ENTER_KICKOFF. */
   kickoffGame: FindingKickoffGame | null;
+  /** When its slot's Re-settle waiting to run is due (#3088): set only on a finding that offers RESETTLE, while one waits. */
+  resettleQueuedAt: Date | null;
 }
 
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
@@ -95,6 +98,8 @@ export interface ProviderSyncFindingServiceDeps {
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** What each finding offers now: a finding about an override only what the override offers (#3349). */
   offers: Pick<AdminOverrideOffers, 'findingOffersOf'>;
+  /** The waiting jobs, read for the Re-settle each Re-settle finding's slot has queued (#3088). */
+  queuedJobs: Pick<BackgroundJobRepository, 'queuedRunAtOf'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -736,12 +741,24 @@ export class ProviderSyncFindingService {
    */
   async viewsOf(findings: readonly ProviderSyncFinding[]): Promise<ProviderSyncFindingView[]> {
     const offers = await this.deps.offers.findingOffersOf(findings);
-    return findings.map((finding) => ({ finding, actions: offers.get(finding.id)?.actions ?? [], kickoffGame: offers.get(finding.id)?.kickoffGame ?? null }));
+    const actionsOf = (finding: ProviderSyncFinding) => offers.get(finding.id)?.actions ?? [];
+    // A Re-settle finding says when its slot's waiting Re-settle is due (#3088): one read for the page.
+    const resettleSlotOf = (finding: ProviderSyncFinding) => (actionsOf(finding).includes(ProviderSyncFindingAction.RESETTLE) ? finding.seasonSlot?.id ?? null : null);
+    const queued = await queuedResettlesOf(this.deps.queuedJobs, findings.flatMap((finding) => resettleSlotOf(finding) ?? []));
+    return findings.map((finding) => {
+      const slotId = resettleSlotOf(finding);
+      return {
+        finding,
+        actions: actionsOf(finding),
+        kickoffGame: offers.get(finding.id)?.kickoffGame ?? null,
+        resettleQueuedAt: slotId === null ? null : queued.get(slotId) ?? null,
+      };
+    });
   }
 
   private async viewOf(finding: ProviderSyncFinding): Promise<ProviderSyncFindingView> {
     const [view] = await this.viewsOf([finding]);
-    return view ?? { finding, actions: [], kickoffGame: null };
+    return view ?? { finding, actions: [], kickoffGame: null, resettleQueuedAt: null };
   }
 
   private async require(findingId: string): Promise<ProviderSyncFinding> {

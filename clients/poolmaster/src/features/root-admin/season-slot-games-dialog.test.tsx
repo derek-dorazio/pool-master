@@ -41,7 +41,7 @@ const UNPLACED: ProviderSyncFindingDto = {
   sportLeague: { id: 'league-1', name: 'NCAAF', sport: 'FOOTBALL', sportUrlSegment: 'football' }, sportEvent: null, sportLeagueSeason: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
   providerValue: '2026', providerValueName: null, providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, competition: null, adminOverride: null, reason: null, reasonCount: null, waiveNote: null,
   firstSeenAt: '2026-12-01T12:00:00.000Z', lastSeenAt: '2026-12-03T12:00:00.000Z', seenCount: 3,
-  statusChangedAt: '2026-12-01T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null,
+  statusChangedAt: '2026-12-01T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null, resettleQueuedAt: null,
 };
 
 function games(overrides: Partial<SeasonSlotGamesDto> = {}): SeasonSlotGamesDto {

@@ -233,16 +233,12 @@ export class EmailService {
    * read of the suppressed addresses, one of who turned the email's category off, and one write
    * of every email, without reading the rows back. Answers each email's id and where it stands,
    * in the order given. A failed read or write is thrown for the caller to handle, and nothing
-   * is recorded then.
-   *
-   * `record` writes the outbox rows instead of this service's outbox, for a caller that writes
-   * them in a transaction with the rows they are about (#1357). The sender is woken once it
-   * resolves, after that transaction has committed.
+   * is recorded then. The rows are written in the caller's unit of work, with the rows they are
+   * about (#1357).
    */
   async sendMany<Key extends SystemEmailTemplateKey>(
     templateKey: Key,
     inputs: readonly EmailSendInput<Key>[],
-    record: (records: readonly EmailMessageRecord[]) => Promise<EmailMessageRecordState[]> = (records) => this.options.messages.recordMany(records),
   ): Promise<EmailMessageRecordState[]> {
     if (inputs.length === 0) return [];
     const config = this.options.readConfig();
@@ -259,7 +255,7 @@ export class EmailService {
     const records = emails.map((email, index) => this.recordOf(templateKey, itemAt(inputs, index, 'email input'), email, email.skipped
       ?? (suppressed.has(email.recipient.recipientEmail.toLowerCase()) ? EmailSkipReason.SUPPRESSED : undefined)
       ?? (email.recipient.recipientUserId !== undefined && optedOut.has(email.recipient.recipientUserId) ? EmailSkipReason.OPTED_OUT : undefined)));
-    const states = await record(records);
+    const states = await this.options.messages.recordMany(records);
     states.forEach((state, index) => this.logRecorded(itemAt(emails, index, 'email').refs, state, state.created));
     if (states.some((state) => state.created && state.status === EmailMessageStatus.QUEUED)) this.options.onQueued?.();
     return states;

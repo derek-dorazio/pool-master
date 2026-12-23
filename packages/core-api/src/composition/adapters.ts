@@ -23,7 +23,6 @@ import type {
   ContestSquaresRepository,
   CupRepository,
   CustomerReader,
-  EmailChangeTransaction,
   EmailChangeUndoTokenRepository,
   EmailMessageRepository,
   EmailOptOutRepository,
@@ -32,18 +31,14 @@ import type {
   FieldGameRepository,
   GamePlayerScoreRepository,
   GamePlayerStatRepository,
-  InvitationEmailTransaction,
   LeagueChampionshipYearRepository,
-  LeagueCupSettingsTransaction,
   LeagueFavoriteSportLeagueRepository,
   LeagueFeatureSwitchRepository,
   LeagueInvitationRepository,
-  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeaguePaymentRepository,
   LeagueRepository,
   LeagueSetupGuideRepository,
-  MembershipTransaction,
   ParticipantProviderMappingRepository,
   PasswordResetTokenRepository,
   ParticipantRepository,
@@ -109,7 +104,6 @@ import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaCupRepository } from '../adapters/prisma-cup-repository';
 import { PrismaCustomerReader } from '../adapters/prisma-customer-reader';
-import { PrismaEmailChangeTransaction } from '../adapters/prisma-email-change-transaction';
 import { PrismaEmailChangeUndoTokenRepository } from '../adapters/prisma-email-change-undo-token-repository';
 import { PrismaPasswordResetTokenRepository } from '../adapters/prisma-password-reset-token-repository';
 import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
@@ -121,19 +115,15 @@ import { PrismaEventPageRepository } from '../adapters/prisma-event-page-reposit
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaGamePlayerStatRepository } from '../adapters/prisma-game-player-stat-repository';
-import { PrismaInvitationEmailTransaction } from '../adapters/prisma-invitation-email-transaction';
 import { PrismaLeagueChampionshipYearRepository } from '../adapters/prisma-league-championship-year-repository';
-import { PrismaLeagueCupSettingsTransaction } from '../adapters/prisma-league-cup-settings-transaction';
 import { PrismaLeagueFavoriteSportLeagueRepository } from '../adapters/prisma-league-favorite-sport-league-repository';
 import { PrismaLeagueFeatureSwitchRepository } from '../adapters/prisma-league-feature-switch-repository';
 import { PrismaLeagueInvitationRepository } from '../adapters/prisma-league-invitation-repository';
-import { PrismaLeagueJoinTransaction } from '../adapters/prisma-league-join-transaction';
 import { PrismaLeagueMembershipRepository } from '../adapters/prisma-league-membership-repository';
 import { PrismaLeaguePaymentRepository } from '../adapters/prisma-league-payment-repository';
 import { PrismaLeagueRepository } from '../adapters/prisma-league-repository';
 import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setup-guide-repository';
 import { PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
-import { PrismaMembershipTransaction } from '../adapters/prisma-membership-transaction';
 import { PrismaParticipantProviderMappingRepository } from '../adapters/prisma-participant-provider-mapping-repository';
 import { PrismaParticipantRepository } from '../adapters/prisma-participant-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
@@ -207,11 +197,6 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const squads: SquadRepository = new PrismaSquadRepository(prisma, locks);
   const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(prisma, locks);
   const squadOwnerInvitations: SquadOwnerInvitationRepository = new PrismaSquadOwnerInvitationRepository(prisma);
-  const invitationEmailTransaction: InvitationEmailTransaction = new PrismaInvitationEmailTransaction(prisma);
-  const emailChangeTransaction: EmailChangeTransaction = new PrismaEmailChangeTransaction(prisma, locks);
-  const membershipTransaction: MembershipTransaction = new PrismaMembershipTransaction(prisma, leagueMembershipCache, locks);
-  const leagueJoinTransaction: LeagueJoinTransaction = new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache, locks);
-  const leagueCupSettingsTransaction: LeagueCupSettingsTransaction = new PrismaLeagueCupSettingsTransaction(prisma);
   const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
   const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
@@ -298,11 +283,6 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
     squads,
     squadMemberships,
     squadOwnerInvitations,
-    invitationEmailTransaction,
-    emailChangeTransaction,
-    membershipTransaction,
-    leagueJoinTransaction,
-    leagueCupSettingsTransaction,
     contests,
     contestConfigurations,
     contestConfigTemplates,

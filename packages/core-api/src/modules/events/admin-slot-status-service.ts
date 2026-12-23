@@ -18,6 +18,7 @@ import {
   CONTEST_SETTLES_FROM,
   declaredStatusMove,
   isMatchDecided,
+  isSeasonScheduleComplete,
   isSlotPlayComplete,
   isSlotStatusSettled,
   NO_CONTEST_REACH,
@@ -234,7 +235,8 @@ export class AdminSlotStatusService {
    */
   private async unplayedConsequencesOf(slot: SeasonSlotStatusState, targets: readonly AdminSlotStatusTarget[]): Promise<SlotStatusMoveConsequence[]> {
     const finish = targets.length === 0 ? null : await this.deps.contests.countFinishingWithSeasonSlot(slot, CONTEST_SETTLES_FROM);
-    const finishReach = finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH };
+    // Until its Season's schedule is stated complete, the feed may still list an event for it (#3505).
+    const finishReach = { ...(finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH }), eventMayStillBeMade: !isSeasonScheduleComplete(slot.seasonScheduleState) };
     const undoable = false;
     return targets.map((toStatus): SlotStatusMoveConsequence => {
       switch (toStatus) {
@@ -276,7 +278,8 @@ export class AdminSlotStatusService {
         ? this.deps.contests.countCoveringSeasonSlot(slot, CONTEST_GOES_LIVE_FROM)
         : NO_CONTEST_REACH,
     ]);
-    const finishReach = finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH };
+    // The event plays it, so no other event is made for it.
+    const finishReach = { ...(finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH }), eventMayStillBeMade: false };
     const eventBecomes = (toStatus: AdminSlotStatusTarget) =>
       sportEventStatusStepsOfSlots(event.status, slots.map((each) => (each.seasonSlotId === seasonSlotId ? toStatus : each.status))).at(-1) ?? null;
     // A slot a root admin moved is never moved back by one: COMPLETED and CANCELLED are final, and

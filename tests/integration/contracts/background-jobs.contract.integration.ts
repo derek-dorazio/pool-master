@@ -158,19 +158,22 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.queuedRunAt', () => {
-      it('[leaves-others] answers when the job waiting under the key is due, never another key\'s, and none once that job was claimed', async () => {
+    describe('BackgroundJobRepository.queuedRunAtOf', () => {
+      it('[leaves-others] answers when the job waiting under each key is due, never another key\'s, and none once that job was claimed', async () => {
         const { jobs } = world();
         const key = `slot:${randomUUID()}`;
+        const other = `slot:${randomUUID()}`;
+        const notAsked = `slot:${randomUUID()}`;
         await queued(jobs, { dedupeKey: key, runAt: minutesFromNow(-1) });
-        await queued(jobs, { dedupeKey: `slot:${randomUUID()}`, runAt: minutesFromNow(-2) });
+        await queued(jobs, { dedupeKey: other, runAt: minutesFromNow(5) });
+        await queued(jobs, { dedupeKey: notAsked, runAt: minutesFromNow(-2) });
         // A later request under the same key joins the waiting job, so its time stays.
         await queued(jobs, { dedupeKey: key, runAt: minutesFromNow(30) });
 
-        expect(await jobs.queuedRunAt(key)).toEqual(minutesFromNow(-1));
-        expect(await jobs.queuedRunAt(`slot:${randomUUID()}`)).toBeNull();
+        expect(Object.fromEntries(await jobs.queuedRunAtOf([key, other, `slot:${randomUUID()}`]))).toEqual({ [key]: minutesFromNow(-1), [other]: minutesFromNow(5) });
+        expect((await jobs.queuedRunAtOf([])).size).toBe(0);
         await jobs.claimDue({ now: NOW, limit: 10, leaseUntil: minutesFromNow(10) });
-        expect(await jobs.queuedRunAt(key)).toBeNull();
+        expect(Object.fromEntries(await jobs.queuedRunAtOf([key, other]))).toEqual({ [other]: minutesFromNow(5) });
       });
     });
 

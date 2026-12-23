@@ -114,7 +114,7 @@ describe('SDK Functional: Participants', () => {
     ]);
   });
 
-  it('refuses a root admin\'s correction of a fed participant\'s name, nationality or status with no note with 422, and one that changes nothing with 409, writing nothing either time (#3285)', async () => {
+  it('refuses a root admin\'s correction of a fed participant\'s name, nationality or status with no note with 422, and one that changes nothing with 409, writing nothing either time, and leaves a held name out of an edit that changes the short name (#3285)', async () => {
     const sportLeagueId = await syncedGolfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Correction Root Admin' });
     await promoteToRootAdmin(admin);
@@ -122,10 +122,13 @@ describe('SDK Functional: Participants', () => {
     const created = await createParticipant({ client: admin.client, body: { sportLeagueId, name, participantType: 'INDIVIDUAL', feedId: `fapi-${randomUUID()}` } });
     const participantId = created.data.participant.id;
     createdParticipantIds.push(participantId);
-    const update = (body: { name?: string; nationality?: string; status?: 'ACTIVE' | 'INACTIVE'; note?: string }) => updateParticipant({ throwOnError: false, client: admin.client, path: { id: participantId }, body });
+    const update = (body: { name?: string; shortName?: string; nationality?: string; status?: 'ACTIVE' | 'INACTIVE'; note?: string }) => updateParticipant({ throwOnError: false, client: admin.client, path: { id: participantId }, body });
 
     expectFunctionalError(await update({ nationality: 'USA' }), { status: 422, code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     expectFunctionalError(await update({ name, status: 'ACTIVE', note: 'No change.' }), { status: 409, code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
+    // A held name beside another field's change is left out: the short name is written, needing no note.
+    const beside = await update({ name, shortName: 'Short' });
+    expect([beside.response?.status, beside.data?.participant.shortName]).toEqual([200, 'Short']);
     await expect(getFunctionalPrisma().participant.findUniqueOrThrow({ where: { id: participantId }, select: { name: true, nationality: true, status: true } })).resolves.toEqual({ name, nationality: null, status: 'ACTIVE' });
     await expect(getFunctionalPrisma().adminOverride.count({ where: { participantId } })).resolves.toBe(0);
   });

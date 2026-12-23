@@ -162,10 +162,11 @@ export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Om
   });
 }
 
-export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
+    queuedJobs: adapters.backgroundJobs,
     slotNamePatterns: adapters.slotNamePatterns,
   });
 }
@@ -180,7 +181,7 @@ function buildPasswordResetService(adapters: Adapters, deps: Omit<PasswordResetS
   });
 }
 
-function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens' | 'emailChanges'>): EmailChangeUndoService {
+function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
   return new EmailChangeUndoService({
     ...deps,
     users: adapters.users,
@@ -188,7 +189,6 @@ function buildEmailChangeUndoService(adapters: Adapters, deps: Omit<EmailChangeU
     emailChangeUndoTokens: adapters.emailChangeUndoTokens,
     passwordResetTokens: adapters.passwordResetTokens,
     refreshTokens: adapters.refreshTokens,
-    emailChanges: adapters.emailChangeTransaction,
   });
 }
 
@@ -254,7 +254,7 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
 export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents })),
     resettles: adapters.contestResettles,
     startGames: adapters.upcomingStarts,
     now,

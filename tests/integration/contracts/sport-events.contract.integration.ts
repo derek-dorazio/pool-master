@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { newEventIds } from '../../support/sport-event-rows';
-import { ProviderCode, SeasonSlotStatus, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, unheldFactsWriteOf, ProviderCode, SeasonSlotStatus, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -179,6 +179,32 @@ describeRepositoryContract<SportEventsWorld>(
         const found = await w.events.findById(event);
         expect({ id: found?.id, name: found?.name, sportLeagueId: found?.sportLeagueId, championshipYear: found?.championshipYear }).toEqual({ id: event, name: 'The Open', sportLeagueId: league.id, championshipYear: YEAR });
         expect(await w.events.findById(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRepository.findNameShape', () => {
+      it('answers who names the event from its slot: a synced event of a competition with no proper name, a test event as one, and null for an id no event has (#3285)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const synced = await w.event(league, { name: 'The Open', startsAt: at(5) });
+        const test = await w.event(league, { name: 'Test Open', startsAt: at(12), testEvent: true });
+        expect(await w.events.findNameShape(synced)).toEqual({ isTestData: false, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+        expect(await w.events.findNameShape(test)).toEqual({ isTestData: true, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
+        expect(await w.events.findNameShape(randomUUID())).toBeNull();
+      });
+    });
+
+    describe('SportEventRepository.writeFacts', () => {
+      it('writes the named event\'s name and venue as sent, a venue cleared with null and an omitted fact kept, leaving another event as it was (#3285)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const written = await w.event(league, { name: 'The Open', startsAt: at(5) });
+        const other = await w.event(league, { name: 'The Other Open', startsAt: at(12) });
+        const enterableFacts = unheldFactsWriteOf({ kind: 'UNFED', userId: 'admin-1' }, NOW);
+        await w.events.writeFacts({ sportEventId: written, values: { name: 'The 153rd Open', venue: 'Royal Troon' }, enterableFacts });
+        await w.events.writeFacts({ sportEventId: written, values: { venue: null }, enterableFacts });
+        const [after, untouched] = [await w.events.findById(written), await w.events.findById(other)];
+        expect([after?.name, after?.venue ?? null, untouched?.name]).toEqual(['The 153rd Open', null, 'The Other Open']);
       });
     });
 

@@ -16,7 +16,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { emailServiceOver } from '../../support/email-service';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
-import type { EmailChangeRepositories, EmailMessageRecord, EmailMessageRecordState, EmailMessageRepository, UserRepository } from '@poolmaster/shared/db';
+import type { EmailChangeUndoTokenRepository, EmailMessageRecord, EmailMessageRecordState, EmailMessageRepository, UserRepository } from '@poolmaster/shared/db';
 import type { EmailChangeUndoRequest } from '@poolmaster/shared/dto';
 import { mockFn } from '../../support/mock-fn';
 import { buildUser } from '../../factories';
@@ -31,9 +31,6 @@ const DATA: EmailChangedEmailData = {
   undoUrl: 'https://app.example.test/undo-email-change#token=abc',
   undoDays: 7,
 };
-
-/** For a test that changes no address: a change would fail loudly. */
-const NO_EMAIL_CHANGES = { run: () => Promise.reject(new Error('no email change in this test')) };
 
 describe('EMAIL_CHANGED email', () => {
   it('tells the old address the new one and when, that it gets no more email, and links to put it back', () => {
@@ -79,7 +76,6 @@ describe('undo link rate limit', () => {
       passwordResetTokens: fakePasswordResetTokenRepo(),
       refreshTokens: fakeRefreshTokenRepo(),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
-      emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
       undosPerMinute: 2,
     });
@@ -124,7 +120,6 @@ describe('undo race for the old address', () => {
       passwordResetTokens: fakePasswordResetTokenRepo(),
       refreshTokens: fakeRefreshTokenRepo(),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
-      emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
     });
 
@@ -149,36 +144,34 @@ describe('changing an account\'s email address', () => {
     changedAt: new Date('2026-10-22T14:05:00.000Z'),
   };
 
-  /** The real email service's batch path, recording into a transaction whose steps are spies. */
+  /** The change's three writes as spies: the profile edit, the undo link, and the email batch's record. */
   function changingService(status: EmailMessageStatus = EmailMessageStatus.QUEUED, options: { writeFails?: boolean; recordsNothing?: boolean } = {}) {
     const repos = {
       users: { editProfile: mockFn<UserRepository['editProfile']>(async (_id, profile) => buildUser({ ...user, email: profile.email })) },
-      undoTokens: { issue: mockFn<EmailChangeRepositories['undoTokens']['issue']>(async () => { if (options.writeFails) throw new Error('database unavailable'); }) },
+      undoTokens: { issue: mockFn<EmailChangeUndoTokenRepository['issue']>(async () => { if (options.writeFails) throw new Error('database unavailable'); }) },
       emails: {
         recordMany: mockFn<EmailMessageRepository['recordMany']>(async (records) => records.map((record): EmailMessageRecordState => ({
           id: 'email-1', status: record.status, skipReason: record.status === EmailMessageStatus.SKIPPED ? record.skipReason : undefined, created: true,
         }))),
       },
-    } satisfies EmailChangeRepositories;
-    // The batch records each email in `status`, through the write the caller hands it.
+    };
+    // The batch records each email in `status`.
     const sent: { templateKey: EmailTemplateKey; inputs: { to: { email: string }; data: unknown; about: EmailSubject }[] }[] = [];
     async function sendMany<Key extends EmailTemplateKey>(
       templateKey: Key,
       inputs: readonly EmailSendInput<Key>[],
-      record?: (records: readonly EmailMessageRecord[]) => Promise<EmailMessageRecordState[]>,
     ): Promise<EmailMessageRecordState[]> {
       sent.push({ templateKey, inputs: inputs.map((input) => ({ to: input.to, data: input.data, about: input.about })) });
-      if (options.recordsNothing || record === undefined) return [];
-      return record(inputs.map((input) => emailRecord(templateKey, input.to.email, input.about, status)));
+      if (options.recordsNothing) return [];
+      return repos.emails.recordMany(inputs.map((input) => emailRecord(templateKey, input.to.email, input.about, status)));
     }
     const logger = fakeLogger();
     const service = new EmailChangeUndoService({ now: () => new Date(),
-      users: fakeUserRepo(),
+      users: fakeUserRepo({ editProfile: repos.users.editProfile }),
       userCredentials: fakeUserCredentialsRepo(),
-      emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo(),
+      emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({ issue: repos.undoTokens.issue }),
       passwordResetTokens: fakePasswordResetTokenRepo(),
       refreshTokens: fakeRefreshTokenRepo(),
-      emailChanges: { run: (work) => work(repos) },
       email: { sendMany },
       appBaseUrl: 'https://app.example.test',
       logger,
@@ -186,7 +179,7 @@ describe('changing an account\'s email address', () => {
     return { service, repos, sent, logger };
   }
 
-  it('writes the new address and a hashed undo link and queues the email to the old address about that link, in one transaction, logging it queued', async () => {
+  it('writes the new address and a hashed undo link and queues the email to the old address about that link, logging it queued', async () => {
     const { service, repos, sent, logger } = changingService();
 
     await expect(service.changeEmail(change)).resolves.toMatchObject({ id: 'user-1', email: 'riley.new@example.test' });
@@ -220,7 +213,7 @@ describe('changing an account\'s email address', () => {
   it('fails rather than answer an unchanged account when the email batch never ran its write', async () => {
     const { service } = changingService(EmailMessageStatus.QUEUED, { recordsNothing: true });
 
-    await expect(service.changeEmail(change)).rejects.toThrow('Recorded no email change for user user-1');
+    await expect(service.changeEmail(change)).rejects.toThrow('Recorded no email change notice for user user-1');
   });
 });
 
@@ -250,7 +243,6 @@ describe('using an undo link', () => {
       passwordResetTokens: fakePasswordResetTokenRepo({ cancelOpen: ports.cancelOpen }),
       refreshTokens: fakeRefreshTokenRepo({ revokeAllOfUser: ports.revokeAllOfUser }),
       email: { sendMany: jest.fn() },
-      emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
       logger,
     });

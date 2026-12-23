@@ -180,7 +180,7 @@ export async function forgettingReads<T>(prefixes: ReadMemoPrefix | readonly Rea
 }
 
 /** An interactive transaction's client has no `$transaction` of its own. */
-export function isRootClient(client: RepositoryClient | RepositoryTransactionClient): client is RepositoryClient {
+function isRootClient(client: RepositoryClient | RepositoryTransactionClient): client is RepositoryClient {
   return '$transaction' in client;
 }
 

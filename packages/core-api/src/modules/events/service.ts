@@ -19,12 +19,14 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
+  AdminOverrideRepository,
   ContestConfigTemplateRepository,
   ContestRepository,
   SportEventCreate,
   SportEventRoundSchedule,
   SportEventRepository,
   SportEventEdit,
+  SportEventFactValues,
   SportLeagueRepository,
   SportLeagueSeasonRepository,
   SportRepository,
@@ -61,6 +63,7 @@ import {
   ReleaseAttemptSkipReason,
   type ReleaseCheck,
   SeasonSlotStatus,
+  takesAnEvent,
   type ReleaseCheckKey,
   type Sport,
   type SportEvent,
@@ -87,7 +90,10 @@ import {
   SlotProviderMatchType,
   type ProviderPlace,
   TierSetKind,
-  isWeekEventSlot,
+  eventNameSourceOf,
+  EventNameSetBy,
+  AdminOverrideFact,
+  type StandingAdminOverride,
   hasSportEventStarted,
   hasSeasonSlotStarted,
   isTierSetEditable,
@@ -98,6 +104,11 @@ import {
   onlyOne,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import type { EventFactAdmin, EventFactEntries } from './event-fact-entries';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
+import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
@@ -165,6 +176,12 @@ export interface SportEventSummary {
    * the checks are.
    */
   releaseConsequence?: EventReleaseConsequence | null;
+  /**
+   * Who sets the event's own name (#3285; `eventNameSourceOf`), on a root admin's read of the one
+   * event only: a correction of the name is offered where the feed sets it. Absent where the
+   * release checks are, and null for an event that covers no slot.
+   */
+  nameSetBy?: EventNameSetBy | null;
 }
 
 /** What a root admin's release did: the event released and its consequence, as the event read offered it. */
@@ -236,7 +253,7 @@ export interface ProviderEventDetail {
  * a Season's slate whose games reach a competition with no name and plays the feed names none of
  * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 /**
@@ -312,6 +329,13 @@ export interface ProviderSeasonImport {
    * the slate's id: skipped as NO_EVENT_NAME, and raised as EVENT_NAME_MISSING.
    */
   unnamedSlots: Array<{ seasonSlotId: string; externalId: string }>;
+  /**
+   * The finished slots no event plays that a provider event would have taken (#3505), each once with
+   * the provider event's id: a finished slot is final, so no event is made on it (the provider event
+   * is skipped as SLOT_FINISHED when it takes nothing else), and each raises
+   * EVENT_LISTED_FOR_FINISHED_SLOT.
+   */
+  finishedSlotsListed: Array<{ seasonSlotId: string; externalId: string }>;
 }
 
 /** A covered event its feed no longer lists (#2431), by our id and the provider's, and whether it has started. */
@@ -361,6 +385,43 @@ const PROVIDER_DETAILS_BY_STATUS: Readonly<Record<SportEventStatus, ReadonlyArra
   [SportEventStatus.CANCELLED]: [],
 };
 
+/** Every detail the events sync keeps current, in the order its change rows list them. */
+const PROVIDER_DETAIL_FIELDS = ['name', 'venue', 'startDate', 'end', 'format'] as const satisfies ReadonlyArray<ProviderEventDetailsChange['changed'][number]>;
+
+/** An event's own facts a root admin may correct (#3285): its name and venue. */
+const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE] as const;
+type EventOwnFact = (typeof EVENT_OWN_FACTS)[number];
+
+/**
+ * The feed's own name and venue for a linked event (#3285): its name undefined where the model
+ * names the event (`eventNameSourceOf`), so no override of it is ever decided; null where the feed
+ * sends none this run.
+ */
+interface FedEventFacts {
+  name: string | null | undefined;
+  venue: string | null;
+}
+
+/**
+ * The feed's value of one of an event's own facts decided against its standing override
+ * (`decideAutoWrite`): the value to write, or null where none is written. A feed that sends no value
+ * leaves the stored one as it is.
+ */
+function decideEventFact(fact: EventOwnFact, standing: readonly StandingAdminOverride[], stored: string | null, incoming: string | null): { column: 'name' | 'venue'; override: StandingAdminOverride | null; outcome: AutoWriteOutcome; writes: string | null } {
+  const override = standing.find((each) => each.fact === fact) ?? null;
+  const outcome = decideAutoWrite(ADMIN_OVERRIDE_FACT_POLICIES[fact], override, stored, incoming);
+  const writes = outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE || (outcome.decision === AutoWriteDecision.WRITE && incoming !== stored) ? incoming : null;
+  return { column: eventFactColumnOf(fact), override, outcome, writes };
+}
+
+/** The event's column one of its own facts is. */
+function eventFactColumnOf(fact: EventOwnFact): 'name' | 'venue' {
+  switch (fact) {
+    case AdminOverrideFact.EVENT_NAME: return 'name';
+    case AdminOverrideFact.EVENT_VENUE: return 'venue';
+  }
+}
+
 /** A Prisma unique violation's target, or null. Duck-typed so the service does not depend on the Prisma client. */
 function uniqueViolationTarget(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null;
@@ -376,6 +437,12 @@ function isSlotConflict(error: unknown): boolean {
 
 export interface SportEventServiceDeps {
   sportEvents: SportEventRepository;
+  /** A root admin's edit of an event's own name and venue, through their one entry (#3285). */
+  eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf'>;
+  /** The standing overrides of the events' own name and venue the events sync meets (#3285). */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite' | 'standingOverridesOf'>;
+  /** Where the overrides the events sync flags or closes are told (#3285). */
+  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /**
    * The events sync's unit per event (#3069). The league events sync calls a provider, so its job
    * commits each write (`JOB_COMMITS_EACH_WRITE`) and opens no unit around this loop: each event's
@@ -664,7 +731,11 @@ export class SportEventService {
     const conflicted: ProviderSeasonImport['conflicted'] = [];
     const unnamedSlots: ProviderSeasonImport['unnamedSlots'] = [];
     /** Slots an event of this slate takes, so a second provider event cannot take one too. */
-    const taken = new Set(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.seasonSlotId])));
+    // A slot a root admin finished takes no event either (`takesAnEvent`, #3505).
+    const taken = new Set(slots.flatMap((slot) => (takesAnEvent(slot) ? [] : [slot.seasonSlotId])));
+    /** The finished slots no event plays: an event listed for one is reported, by slot. */
+    const finished = new Set(slots.flatMap((slot) => (slot.sportEventId === null && !takesAnEvent(slot) ? [slot.seasonSlotId] : [])));
+    const finishedSlotsListed = new Map<string, ProviderSeasonImport['finishedSlotsListed'][number]>();
     for (const providerEvent of providerEvents) {
       const { externalId, name } = providerEvent;
       const linkedIds = linkedIdsByExternalId.get(externalId) ?? [];
@@ -712,7 +783,13 @@ export class SportEventService {
       const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched)).flatMap((groupId) => {
         const linkedId = groupId === null ? undefined : linkedIn(groupId);
         const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        const finishedInGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId && finished.has(slot.seasonSlotId)).map(({ slot }) => slot);
+        const listFinished = () => {
+          for (const slot of finishedInGroup) if (!finishedSlotsListed.has(slot.seasonSlotId)) finishedSlotsListed.set(slot.seasonSlotId, { seasonSlotId: slot.seasonSlotId, externalId });
+        };
         if (linkedId !== undefined && groupId !== null) {
+          // The linked event would have taken them.
+          listFinished();
           groupsByEvent.set(linkedId, (groupsByEvent.get(linkedId) ?? new Set()).add(groupId));
           if (providerEvent.idKind === ProviderEventIdKind.SEASON_SLATE) slateEvents.set(linkedId, externalId);
           for (const { slot } of freeInGroup) {
@@ -723,7 +800,14 @@ export class SportEventService {
         }
         const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
-        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds) }];
+        const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds);
+        if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
+        // A finished slot is reported only where the event would have been made with it free: one
+        // whose start had passed, or that no template lists, was never to be made there (#3505).
+        const withFinished = [...freeSlots, ...finishedInGroup];
+        const reasonIfFree = unplayableReason(providerEvent, inGroup, withFinished, oneEventSlotsBeside(withFinished, slots, taken), now, ratingSlotIds);
+        if (reasonIfFree === null) listFinished();
+        return [{ plays: freeInGroup, reason: reason !== null && reasonIfFree === null ? 'SLOT_FINISHED' as const : reason }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
       const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);
@@ -850,7 +934,7 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
+    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots, finishedSlotsListed: [...finishedSlotsListed.values()] };
   }
 
   /**
@@ -968,26 +1052,37 @@ export class SportEventService {
       const providerEvent = externalId === undefined ? undefined : providerEventById.get(externalId);
       if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) return [];
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
-      const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, input.eventNames?.get(event.id));
+      const modelName = input.eventNames?.get(event.id);
+      const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, modelName);
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
       // The details as they were, read before the write (#3283).
       const before = Object.fromEntries(changed.map((field) => [field, eventDetailOf(event, field)]));
-      return [{ event, externalId, changed, before, name: event.name, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
+      // The feed's own name and venue, which a root admin may correct (#3285): the name only where
+      // the feed sets it (`eventNameSourceOf`, through the model's name the import gives), each
+      // decided under the event's lock in its unit below.
+      const fed: FedEventFacts = { name: modelName === undefined ? providerEvent.name ?? null : undefined, venue: providerEvent.venue };
+      return [{ event, externalId, changed, before, name: event.name, fed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
     });
-    const pending = listed.filter(({ changed }) => changed.length > 0);
+    // The listed events a root admin's name or venue stands on, read once: each is decided under its
+    // lock even where the feed changed nothing, so a feed that now agrees closes the override.
+    const overridden = new Set((await this.deps.overrides.standingOverridesOf(listed.flatMap(({ event }) => EVENT_OWN_FACTS.map((fact) => ({ fact, subjectId: event.id })))))
+      .map(({ subjectId }) => subjectId));
+    const pending = listed.filter(({ event, changed }) => changed.length > 0 || overridden.has(event.id));
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
     const changes: ProviderEventDetailsChange[] = [];
-    for (const { event, externalId, changed, before, name, update } of pending) {
+    for (const { event, externalId, changed, before, name, fed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        await this.deps.unitOfWork.run(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
+        const written = await this.deps.unitOfWork.run(() => this.writeProviderEventUpdate(event, input.providerCode, fed, update, { membersToldRecently }));
+        const writtenFields = PROVIDER_DETAIL_FIELDS.filter((field) => written[field] !== undefined);
+        if (writtenFields.length === 0) continue;
         changes.push({
           sportEventId: event.id,
           externalId,
           name,
-          changed,
-          before,
-          after: update,
+          changed: writtenFields,
+          before: Object.fromEntries(writtenFields.map((field) => [field, field in before ? before[field] : eventDetailOf(event, field)])),
+          after: Object.fromEntries(writtenFields.map((field) => [field, written[field]])),
           membersToldRecently,
         });
       } catch (error) {
@@ -1010,8 +1105,46 @@ export class SportEventService {
     const settledStartEventIds = await this.settledStartEventIds(listed
       .filter(({ event, changed }) => !changed.includes('startDate') && PROVIDER_DETAILS_BY_STATUS[event.status].includes('startDate'))
       .map(({ event }) => event));
-    const unchanged = listed.filter(({ changed }) => changed.length === 0).map(({ event, externalId }) => ({ sportEventId: event.id, externalId, name: event.name }));
+    const changedIds = new Set(changes.map(({ sportEventId }) => sportEventId));
+    const unchanged = listed.filter(({ event }) => !changedIds.has(event.id)).map(({ event, externalId }) => ({ sportEventId: event.id, externalId, name: event.name }));
     return { changes, unchanged, settledStartEventIds };
+  }
+
+  /**
+   * One linked event's update from its provider, in its own unit of work (#3069). The event's lock
+   * is taken first (#3285), by the lock-then-read of the standing overrides of its own name and
+   * venue, and the event is read again under it: the feed's name (where it sets it) and venue are
+   * decided against those overrides (`decideAutoWrite`) and written with what they did to them, in
+   * one write, and the overrides they flag or close reach the findings. The other details (the
+   * model's name, a format, the dates) go through the admin's path. Answers the details written.
+   */
+  private async writeProviderEventUpdate(
+    listed: SportEvent,
+    providerCode: ProviderCode,
+    fed: FedEventFacts,
+    update: SportEventEdit,
+    options: { membersToldRecently: boolean },
+  ): Promise<SportEventEdit> {
+    const standing = await standingOverridesToWrite(this.deps.overrides, EVENT_OWN_FACTS, { sportEventId: listed.id });
+    const event = await this.requireEvent(listed.id);
+    const allowed = PROVIDER_DETAILS_BY_STATUS[event.status];
+    const decided = [
+      ...(fed.name !== undefined && allowed.includes('name') ? [decideEventFact(AdminOverrideFact.EVENT_NAME, standing, event.name, fed.name)] : []),
+      ...(allowed.includes('venue') ? [decideEventFact(AdminOverrideFact.EVENT_VENUE, standing, event.venue ?? null, fed.venue)] : []),
+    ];
+    const values: SportEventFactValues = Object.fromEntries(decided.flatMap(({ column, writes }) => (writes === null ? [] : [[column, writes] as const])));
+    const effects = decided.flatMap(({ outcome }) => (outcome.effect === null ? [] : [outcome.effect]));
+    if (Object.keys(values).length > 0 || effects.length > 0) {
+      await this.deps.sportEvents.writeFacts({ sportEventId: event.id, values, enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.now(), overrideEffects: effects } });
+    }
+    const flags = decided.flatMap(({ override, outcome }) => (override === null || outcome.flag === null ? [] : [{ overrideId: override.id, flag: outcome.flag }]));
+    if (flags.length > 0) await this.deps.findings.raiseOverrideFlags({ sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags });
+    const closed = effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : []));
+    if (closed.length > 0) await this.deps.findings.resolveOfClosedOverrides(closed);
+    // The other details: the name the model gives, a format and the dates, as the admin's edit writes them.
+    const rest: SportEventEdit = Object.fromEntries(Object.entries(update).filter(([field]) => field !== 'venue' && (field !== 'name' || fed.name === undefined)));
+    if (Object.keys(rest).length > 0) await this.applyEventUpdate(event.id, rest, options);
+    return { ...rest, ...values };
   }
 
   /**
@@ -1042,8 +1175,13 @@ export class SportEventService {
    * not among them: every event plays Season slots, and its dates are its slots' (#2004), which
    * only the sync writes (#2625).
    */
-  async updateEvent(sportEventId: string, updates: SportEventAdminUpdate): Promise<SportEventAdminSummary> {
-    return this.applyEventUpdate(sportEventId, updates, { membersToldRecently: false });
+  async updateEvent(sportEventId: string, updates: SportEventAdminUpdate, admin: EventFactAdmin): Promise<SportEventAdminSummary> {
+    // The event's own name and venue go through their one entry (#3285): on an event its league's
+    // sync keeps, a correction held over the feed, with the admin's note.
+    const { name, venue, ...rest } = updates;
+    await this.deps.eventFacts.enter(sportEventId, { ...(name !== undefined && name !== null && { name }), ...(venue !== undefined && { venue }) }, admin, { sendsOtherFields: Object.keys(rest).length > 0 });
+    if (Object.keys(rest).length === 0) return this.requireAdminSummary(sportEventId);
+    return this.applyEventUpdate(sportEventId, rest, { membersToldRecently: false });
   }
 
   /**
@@ -1348,7 +1486,11 @@ export class SportEventService {
 
   /** Any event, a draft too, with a root admin's counts and its release checks: what a root admin reads (#431). */
   async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
-    return this.withReleaseChecks(onlyOne(await this.summarizeForAdmin([await this.requireEvent(sportEventId)]), 'event summary'));
+    const [summary, nameSource] = await Promise.all([
+      this.summarizeForAdmin([await this.requireEvent(sportEventId)]).then((summaries) => onlyOne(summaries, 'event summary')),
+      this.deps.eventFacts.nameSourceOf(sportEventId),
+    ]);
+    return { ...await this.withReleaseChecks(summary), nameSetBy: nameSource?.setBy ?? null };
   }
 
   /** The event with a root admin's counts: what every admin action answers with. */
@@ -1644,19 +1786,23 @@ function providerEdition(
 }
 
 /**
- * The name the model gives the event a slot's group makes (#2154, #2182, #2314): the slot's proper
- * name for a slot that is an event of its own (a bowl, or a week that has one); none for a nameless
- * WEEK slot of an EVENT_PER_SLOT competition (`isWeekEventSlot`), whose shown name is worked out when
- * read (`eventNameOf`); its competition's proper name for a ONE_EVENT competition. Undefined where the model gives
- * none, and the provider event's own name stands (a tournament). The one rule, for a new event and
- * an existing one alike.
+ * The name the model gives the event a slot's group makes (`eventNameSourceOf`, the one rule):
+ * undefined where the feed's own name for the event stands (a tournament). The sync reads only
+ * live slots, so none is a test slot's.
  */
 function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
-  // A slot's proper name comes first, a week's included; only a nameless week stores none.
-  if (slot.eventGrouping === EventGrouping.EVENT_PER_SLOT && slot.slotName !== null) return { name: slot.slotName };
-  if (isWeekEventSlot(slot)) return { name: null };
-  const name = slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? null : slot.competitionName;
-  return name === null ? undefined : { name };
+  // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition alone.
+  const source = eventNameSourceOf(slot.eventGrouping === EventGrouping.EVENT_PER_SLOT
+    ? { isTestData: false, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
+    : { isTestData: false, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
+  switch (source.setBy) {
+    case EventNameSetBy.COMPETITION:
+    case EventNameSetBy.SLOT_DEFINITION:
+      return { name: source.name };
+    case EventNameSetBy.FEED:
+    case EventNameSetBy.ADMIN:
+      return undefined;
+  }
 }
 
 /**

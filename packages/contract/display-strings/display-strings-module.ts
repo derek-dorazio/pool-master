@@ -31,6 +31,7 @@ export type SharedEnums = {
   SlotKind: Enums.SlotKind;
   SeriesFormat: Enums.SeriesFormat;
   EventGrouping: Enums.EventGrouping;
+  EventNameSetBy: Enums.EventNameSetBy;
   CompetitionFieldSource: Enums.CompetitionFieldSource;
   ProviderEventIdKind: Enums.ProviderEventIdKind;
   SlotPairing: Enums.SlotPairing;

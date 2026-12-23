@@ -4,7 +4,7 @@
  */
 import { expect } from '@jest/globals';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
-import { compareEventNames, EventGrouping, eventNameOf, isWeekEventSlot, SlotKind } from '@poolmaster/shared/domain';
+import { compareEventNames, EventGrouping, eventNameOf, eventNameSourceOf, EventNameSetBy, SlotKind } from '@poolmaster/shared/domain';
 
 const WEEK_5 = { slotKind: SlotKind.WEEK, weekNumber: 5 };
 
@@ -25,11 +25,24 @@ describe('eventNameOf', () => {
   });
 });
 
-describe('isWeekEventSlot', () => {
-  it('stores no name only for a WEEK slot of a competition that makes an event per slot', () => {
-    expect(isWeekEventSlot({ eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.WEEK })).toBe(true);
-    expect(isWeekEventSlot({ eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.FINAL })).toBe(false);
-    expect(isWeekEventSlot({ eventGrouping: EventGrouping.ONE_EVENT, slotKind: SlotKind.WEEK })).toBe(false);
+describe('eventNameSourceOf (#3285)', () => {
+  const perSlot = (slotKind: SlotKind, slotName: string | null, isTestData = false) => ({ isTestData, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind, slotName });
+  const oneEvent = (competitionName: string | null, isTestData = false) => ({ isTestData, eventGrouping: EventGrouping.ONE_EVENT, competitionName });
+
+  it('answers the feed for a tournament of a competition with no proper name and for a nameless slot that is no week, so only those names are a root admin\'s to correct', () => {
+    expect([eventNameSourceOf(oneEvent(null)), eventNameSourceOf(perSlot(SlotKind.FINAL, null))]).toEqual([{ setBy: EventNameSetBy.FEED }, { setBy: EventNameSetBy.FEED }]);
+  });
+
+  it('answers the competition with its name for a one-event competition that has one, and the slot definition for a bowl\'s proper name or a nameless week', () => {
+    expect([eventNameSourceOf(oneEvent('Ryder Cup')), eventNameSourceOf(perSlot(SlotKind.FINAL, 'Rose Bowl')), eventNameSourceOf(perSlot(SlotKind.WEEK, null))]).toEqual([
+      { setBy: EventNameSetBy.COMPETITION, name: 'Ryder Cup' },
+      { setBy: EventNameSetBy.SLOT_DEFINITION, name: 'Rose Bowl' },
+      { setBy: EventNameSetBy.SLOT_DEFINITION, name: null },
+    ]);
+  });
+
+  it('answers the admin for a test event whatever its competition or slot names, as the root admin who made it names it', () => {
+    expect([eventNameSourceOf(oneEvent('Ryder Cup', true)), eventNameSourceOf(perSlot(SlotKind.WEEK, null, true))]).toEqual([{ setBy: EventNameSetBy.ADMIN }, { setBy: EventNameSetBy.ADMIN }]);
   });
 });
 

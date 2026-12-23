@@ -12,11 +12,6 @@ export { PrismaLeagueInvitationRepository } from './prisma-league-invitation-rep
 export { PrismaSquadRepository } from './prisma-squad-repository';
 export { PrismaSquadMembershipRepository } from './prisma-squad-membership-repository';
 export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invitation-repository';
-export { PrismaInvitationEmailTransaction } from './prisma-invitation-email-transaction';
-export { PrismaEmailChangeTransaction } from './prisma-email-change-transaction';
-export { PrismaMembershipTransaction } from './prisma-membership-transaction';
-export { PrismaLeagueJoinTransaction } from './prisma-league-join-transaction';
-export { PrismaLeagueCupSettingsTransaction } from './prisma-league-cup-settings-transaction';
 export { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, PrismaContestRepository, coversEventWhere, inPlayOrder } from './prisma-contest-repository';
 export { PrismaParticipantRepository } from './prisma-participant-repository';
 export { PrismaParticipantProviderMappingRepository } from './prisma-participant-provider-mapping-repository';

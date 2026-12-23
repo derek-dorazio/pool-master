@@ -118,6 +118,7 @@ function findingsService() {
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     offers: integrationOverrideOffers(prisma),
+    queuedJobs: integrationAdapters(prisma).backgroundJobs,
     providers: providerRowsReading([{ ...provider, leagues: [] }]),
     participants: integrationParticipantService(prisma, testDomainEvents()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),

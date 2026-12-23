@@ -122,7 +122,7 @@ function lifecycleService(
     jobs: queue,
     activeJobs: jobTableOf(queue),
     slots: { findBySportEvents: async (sportEventIds) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => sportEventIds.includes(slot.sportEventId)),
-      findSeasonSlot: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? { seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', status: slotStatus, isTestData: false, sportEventId: null } : null),
+      findSeasonSlot: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? { seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', status: slotStatus, isTestData: false, sportEventId: null, seasonScheduleState: null } : null),
     },
   }, () => clockAt ?? new Date(), logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.

@@ -12,6 +12,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import '@poolmaster/shared/dto/leagues.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
+import type { ContestService } from '../contests/service';
 import type { LeagueService } from './service';
 import type { InvitationService } from './invitation-service';
 import type { MemberService } from './member-service';
@@ -53,6 +54,8 @@ export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedMod
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
   users: UserRepository;
+  /** What each league in the leagues list has open (#3169). */
+  openContests: Pick<ContestService, 'summarizeOpenContests'>;
 }
 
 export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptions): void {
@@ -64,7 +67,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
 
   const league = createLeagueHandlers(
-    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
+    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, opts.openContests, systemClock,
   );
   const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, leagueService, systemClock);
   const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(opts.leagueFeatureSwitchService, opts.planEntitlements, leagueService, systemClock);
