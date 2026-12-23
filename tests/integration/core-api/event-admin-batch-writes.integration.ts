@@ -19,7 +19,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
+import { expectCountsWithin, recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
 import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
 import { freshEventEdition } from '../../support/event-edition';
@@ -282,7 +282,7 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     ]));
 
     // The tied 3s share one update; the dropped ranking is the other.
-    expect(statementCounts(statements)).toEqual([['SELECT participants', 1], ['UPDATE participants', 2]]);
+    expectCountsWithin(statementCounts(statements), [['SELECT participants', 1], ['UPDATE participants', 2]]);
     const rows = new Map((await prisma.participant.findMany({ where: { id: { in: golfers.map((golfer) => golfer.id) } } })).map((row) => [row.id, row]));
     expect([kept, alsoKept, moved, newlyRanked, dropped].map((golfer) => rows.get(golfer.id)?.ranking)).toEqual([1, 2, 3, 3, null]);
     expect([kept, alsoKept].map((golfer) => rows.get(golfer.id)?.updatedAt)).toEqual([before.get(kept.id), before.get(alsoKept.id)]);

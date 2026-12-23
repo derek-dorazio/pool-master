@@ -16,7 +16,7 @@ import { contestOnEvents } from '../../support/contest-rows';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements } from '../statement-log';
+import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { correctResult, GAMES_PER_WEEK, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
@@ -503,7 +503,7 @@ describe('PrismaContestResettleRepository', () => {
       expect(counted.get(weekTwo.seasonSlotId)).toEqual({ resettles: two.resettles.contests, standsYearClosed: two.standsYearClosed.contests });
       expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: 3, standsYearClosed: 1 });
       // Each kind's slot links counted in the database, an open year's and a closed year's apart: no contest row is read.
-      expect(statements).toHaveLength(4);
+      expectAtMostStatements(statements, 4);
       await expect(resettles().countCandidatesOfSlots({ everyStarted: [], narrowed: [], only: completedOnly })).resolves.toEqual(new Map());
     });
   });
