@@ -1,0 +1,124 @@
+/**
+ * One-time converter (#3290): turns a test data file into document sets, one per sport league, in
+ * the shapes the load route takes, written by the shared writer
+ * (`@poolmaster/test-data-documents`). From then on the committed sets are the source; this
+ * converter is deleted with the rest of this folder in #3290's deletion PR.
+ *
+ * Usage:
+ *   node --import tsx packages/core-api/scripts/seed-golf/to-documents.ts <file> <out folder> \
+ *     --league "<file league name>=<sport league URL segment>" [--league ...] \
+ *     [--from YYYY-MM-DD] [--to YYYY-MM-DD] \
+ *     --quiet-after-minutes N --typical-game-minutes N --stat-correction-hours N \
+ *     --holes-per-round N
+ *
+ * `--from` and `--to` keep only the events that start in that window, so the set fits in one
+ * Season once moved; the window is written into the set's provenance.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { strokePlayDocuments, type StrokePlayEvent } from '@poolmaster/test-data-documents';
+import { ScoringFamily } from '@poolmaster/shared/domain';
+import { parseSportDataFile, type SportDataFile, type SportDataLeague } from './sport-data-file';
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    league: { type: 'string', multiple: true },
+    from: { type: 'string' },
+    to: { type: 'string' },
+    'quiet-after-minutes': { type: 'string' },
+    'typical-game-minutes': { type: 'string' },
+    'stat-correction-hours': { type: 'string' },
+    'holes-per-round': { type: 'string' },
+  },
+});
+if (positionals.length !== 2) throw new Error('Usage: to-documents.ts <file> <out folder> --league "<name>=<url segment>" ...');
+const [filePath, outFolder] = positionals as [string, string];
+const wholeNumber = (name: string) => {
+  const value = Number(values[name as keyof typeof values]);
+  if (!Number.isInteger(value)) throw new Error(`--${name} takes a whole number`);
+  return value;
+};
+const leagueSegments = new Map((values.league ?? []).map((pair) => {
+  const at = pair.lastIndexOf('=');
+  return [pair.slice(0, at), pair.slice(at + 1)] as const;
+}));
+const file = parseSportDataFile(JSON.parse(readFileSync(filePath, 'utf8')));
+const inWindow = (day: string) => (values.from === undefined || day >= values.from) && (values.to === undefined || day <= values.to);
+
+for (const league of file.sportLeagues) {
+  const urlSegment = leagueSegments.get(league.name);
+  if (urlSegment === undefined) throw new Error(`Name the URL segment of ${league.name} with --league "${league.name}=<segment>"`);
+  const source = { providerCode: 'TEST_DATA' as const, providerLeagueCode: `test-${urlSegment}` };
+  const written = writtenDocuments(file, league, source);
+  const folder = join(outFolder, urlSegment);
+  mkdirSync(folder, { recursive: true });
+  const width = String(written.length).length;
+  const documents = written.map(({ document, dueAt }, index) => {
+    const name = `${String(index + 1).padStart(width, '0')}-${document.kind.toLowerCase().replace('_', '-')}.json`;
+    // One line: a SCORES document restates every round so far, so the sets stay small on disk.
+    writeFileSync(join(folder, name), `${JSON.stringify(document)}\n`);
+    return { file: name, ...(dueAt !== null && { dueAt }) };
+  });
+  const window = values.from === undefined && values.to === undefined ? 'the whole season' : `the events starting ${values.from ?? 'at the season\'s start'} to ${values.to ?? 'its end'}`;
+  const manifest = {
+    provenance: `${league.name}, ${String(file.scope.season)}: ${window} of ${basename(filePath)}, converted to documents by to-documents.ts. That file's provenance: ${JSON.stringify(file.provenance)}`,
+    sportLeagueUrlSegment: urlSegment,
+    providerLeague: {
+      code: source.providerLeagueCode,
+      name: `${league.name} test data`,
+      quietAfterMinutes: wholeNumber('quiet-after-minutes'),
+      typicalGameMinutes: wholeNumber('typical-game-minutes'),
+      statCorrectionHours: wholeNumber('stat-correction-hours'),
+    },
+    documents,
+  };
+  writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`${league.name}: ${String(documents.length)} documents in ${folder}`);
+}
+
+/** The league's documents, written by the writer of its scoring family. */
+function writtenDocuments(whole: SportDataFile, league: SportDataLeague, source: { providerCode: 'TEST_DATA'; providerLeagueCode: string }) {
+  switch (whole.scope.scoringFamily) {
+    case ScoringFamily.STROKE_PLAY:
+      return strokePlayDocuments({ source, providerSeasonId: String(whole.scope.season), events: strokePlayEvents(league) });
+    case ScoringFamily.FINISH_POSITION:
+    case ScoringFamily.HEAD_TO_HEAD:
+      throw new Error(`No writer converts the ${whole.scope.scoringFamily} family yet`);
+  }
+}
+
+function strokePlayEvents(league: SportDataLeague): StrokePlayEvent[] {
+  const players = new Map(league.players.map((player) => [player.key, player]));
+  return league.events.filter((event) => inWindow(event.startDate)).map((event) => {
+    if (event.roundsPar === null) throw new Error(`${event.name} needs its par`);
+    if (event.slotKey === undefined) throw new Error(`${event.name} needs the key of the slot it is played in`);
+    return {
+      externalId: event.key,
+      name: event.name,
+      slotKey: event.slotKey,
+      startDay: event.startDate,
+      endDay: event.endDate,
+      ...(event.venue != null && { venue: event.venue }),
+      ...(event.location != null && { location: event.location }),
+      rounds: event.rounds,
+      par: event.roundsPar,
+      holesPerRound: wholeNumber('holes-per-round'),
+      field: event.field.map((entry) => {
+        const player = players.get(entry.player);
+        if (player === undefined) throw new Error(`${event.name}: no player ${entry.player}`);
+        return {
+          externalId: player.key,
+          name: player.name,
+          nationality: player.countryCode,
+          ...(entry.ranking !== undefined && { ranking: entry.ranking }),
+          ...(entry.oddsToWin !== undefined && { oddsToWin: entry.oddsToWin }),
+          rounds: entry.rounds ?? [],
+          ...(entry.finish === 'MC' && { finish: { kind: 'MISSED_CUT' as const } }),
+          ...(entry.finish === 'WD' && { finish: { kind: 'WITHDREW' as const, thru: entry.withdrawnThru ?? 0 } }),
+        };
+      }),
+    };
+  });
+}

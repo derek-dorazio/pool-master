@@ -1,0 +1,36 @@
+{
+  "name": "@poolmaster/test-data-documents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Test data as provider documents: the writer that builds them, the shift that dates them, and the sender that loads them through the API. Depends on the contract package only.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./shift": {
+      "types": "./src/shift.ts",
+      "default": "./src/shift.ts"
+    },
+    "./writer": {
+      "types": "./src/writer/index.ts",
+      "default": "./src/writer/index.ts"
+    },
+    "./read-set": {
+      "types": "./src/read-set.ts",
+      "default": "./src/read-set.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@poolmaster/contract": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}
