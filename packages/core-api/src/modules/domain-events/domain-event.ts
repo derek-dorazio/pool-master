@@ -412,3 +412,14 @@ export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | Spor
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;
+
+/**
+ * A change to a result a board reads (#3113): raised only by the event derivations' results step
+ * (`EventDerivations`), with the new version of each event's results in the same write, so a
+ * writer cannot raise one without the version moving, or move the version without raising it. A
+ * writer reports it to `afterWrite`; `DomainEvents.collect` does not take it.
+ */
+export type ResultChange = GameDecided | SportEventResultsChanged | GamePlayerScoresWritten;
+
+/** Every domain event a writer raises itself: all but a `ResultChange`. */
+export type WriterDomainEvent = Exclude<DomainEvent, ResultChange>;

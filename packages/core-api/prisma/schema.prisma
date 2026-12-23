@@ -4822,12 +4822,12 @@ model SportEvent {
   /// released before the column existed.
   /// Source: SYSTEM (the DRAFT to SCHEDULED move, by the release job or a root admin). Write: ONCE.
   releasedAt              DateTime?                      @map("released_at") @db.Timestamptz
-  /// Definitive for when this event's results last changed (#3113, epic #3089): a board's version of
-  /// the event's results. Stamped in the same unit of work by every write that changes a result a
-  /// board reads (scores, decided or cancelled Games, player scores, standings, the event's status,
-  /// a re-settle); a write that changes nothing leaves it. Null until the first such write.
-  /// Source: COMPUTED (each results writer). Write: UPDATED.
-  resultsChangedAt        DateTime?                      @map("results_changed_at") @db.Timestamptz
+  /// Definitive for the version of this event's results a board reads (#3113, epic #3089): one
+  /// more each time a write changes a result a board reads (scores, decided or cancelled Games,
+  /// player scores, standings, the event's status, a re-settle). A write that changes nothing
+  /// leaves it. A counter, not a time: two writes in the same millisecond still give two versions.
+  /// Source: COMPUTED (written only by the event derivations' results step, `EventDerivations`). Write: UPDATED.
+  resultsVersion          Int                            @default(0) @map("results_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 

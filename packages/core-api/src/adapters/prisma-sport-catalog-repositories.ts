@@ -789,6 +789,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
         where: { id: { in: [...ids] }, status: { in: [...move.from] } },
         data: {
           status: move.to,
+          // A board shows the event's status, so a status move is a new version of its results (#3113).
+          resultsVersion: { increment: 1 },
           ...(move.endDate && { endDate: move.endDate }),
           ...(move.release && {
             releasedAt: move.release.releasedAt,
@@ -803,6 +805,16 @@ export class PrismaSportEventRepository implements SportEventRepository {
       return moved;
     };
     return forgettingReads(ReadMemoKey.sportEvent, () => (jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma)));
+  }
+
+  async markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    if (ids.length === 0 && jobs.length === 0) return;
+    const write = async (db: RepositoryClient | RepositoryTransactionClient): Promise<void> => {
+      // One more, never a time: two writes in one millisecond still give two versions (#3113).
+      if (ids.length > 0) await db.sportEvent.updateMany({ where: { id: { in: [...ids] } }, data: { resultsVersion: { increment: 1 } } });
+      if (jobs.length > 0) await insertBackgroundJobs(db, jobs);
+    };
+    await (ids.length > 0 && jobs.length > 0 ? this.prisma.$transaction(write) : write(this.prisma));
   }
 
   async delete(id: string): Promise<void> {

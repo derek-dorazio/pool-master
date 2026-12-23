@@ -2259,10 +2259,10 @@ describe('ContestEntrySlotStandingRepository', () => {
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 9,
     };
-    await repos().slotStandings.upsertMany(contest.id, [{ ...write, contestSeasonSlotId: firstSlot }, { ...write, contestSeasonSlotId: secondSlot, totalScore: 11 }], []);
+    await repos().slotStandings.upsertMany(contest.id, [{ ...write, contestSeasonSlotId: firstSlot }, { ...write, contestSeasonSlotId: secondSlot, totalScore: 11 }]);
     const [first] = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id, contestSeasonSlotId: firstSlot } });
 
-    await repos().slotStandings.upsertMany(contest.id, [{ ...write, contestSeasonSlotId: firstSlot, position: 1, displayPosition: '1', totalScore: 12 }], []);
+    await repos().slotStandings.upsertMany(contest.id, [{ ...write, contestSeasonSlotId: firstSlot, position: 1, displayPosition: '1', totalScore: 12 }]);
 
     const rows = await repos().slotStandings.findByContest(contest.id);
     expect(rows.map((row) => [row.contestSeasonSlotId, row.position, row.totalScore]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
@@ -2282,10 +2282,10 @@ describe('ContestEntrySlotStandingRepository', () => {
       contestId: contest.id, contestEntryId, contestSeasonSlotId, position, displayPosition: String(position), scoredPickCount: 4,
       asOf: new Date('2026-06-07T21:00:00.000Z'), settledAt: new Date('2026-06-07T22:00:00.000Z'), totalScore: 10 - position,
     });
-    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)], []);
+    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1), write(dropped.id, firstSlot, 2), write(dropped.id, secondSlot, 1)]);
 
     // A corrected result puts the second entry out before the first week.
-    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1)], []);
+    await repos().slotStandings.upsertMany(contest.id, [write(kept.id, firstSlot, 1)]);
 
     const rows = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, contestSeasonSlotId: true } });
     expect(rows).toEqual(expect.arrayContaining([
@@ -2348,7 +2348,7 @@ describe('ContestEntrySlotStandingRepository', () => {
       const rows = await Promise.all(Array.from({ length: entries }, (_, index) => prisma.contestEntry.create({
         data: { contestId, squadId: squads[index % 2].id, entryNumber: index + 1, name: `Entry ${String(index + 1)}` },
       })));
-      await repos().slotStandings.upsertMany(contestId, rows.map((entry) => ({ ...write, contestId, contestEntryId: entry.id, contestSeasonSlotId })), []);
+      await repos().slotStandings.upsertMany(contestId, rows.map((entry) => ({ ...write, contestId, contestEntryId: entry.id, contestSeasonSlotId })));
       return contestSeasonSlotId;
     };
     const here = await settleOn(settledHere.id, event.id, 3);

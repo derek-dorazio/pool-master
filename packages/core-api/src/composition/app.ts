@@ -67,7 +67,7 @@ import { contestConfigTemplatesModule } from '../modules/contest-config-template
 import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
-import { EventDerivations } from '../modules/events/event-derivations';
+import { EventDerivations, EventResults } from '../modules/events/event-derivations';
 import { ChampionshipYearCloseService } from '../modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from '../modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
@@ -396,7 +396,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   const championshipCalendarService = new ChampionshipCalendarService({ now: now, years: adapters.leagueChampionshipYears, settleSeasons: adapters.championshipYears, cups: adapters.cups, planEntitlements, logger: app.log });
-  const contestSettlement = createContestSettlementService(adapters, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService, fieldCache: eventFieldCache });
+  // The one raiser of result changes (#3113), the derivations' results step, held by settlement too.
+  const eventResults = new EventResults({ domainEvents, sportEvents: adapters.sportEvents });
+  const contestSettlement = createContestSettlementService(adapters, app.log, { domainEvents, eventResults, jobs: backgroundJobs, findings: syncFindings, championship: championshipService, fieldCache: eventFieldCache });
   const eventLifecycleService = createEventLifecycleService(adapters, {
     now: now,
     domainEvents,
@@ -428,6 +430,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     tiebreakers: slotTiebreakers,
     slotStatuses,
     competitions: seasonCompetitionStatuses,
+    results: eventResults,
     unitOfWork: jobUnitOfWork,
   });
   // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).

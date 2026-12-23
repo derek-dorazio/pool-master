@@ -567,6 +567,12 @@ export interface SportEventRepository {
    */
   coversTestSlot(sportEventId: string): Promise<boolean>;
   /**
+   * A new version of each event's results (#3113, `SportEvent.resultsVersion`, one more each), with
+   * the jobs that follow the result changes, in one unit of work: written only by the event
+   * derivations' results step. An id with no event moves nothing.
+   */
+  markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
    * The numbers of the tiers no active field row is in, per event slot id (#2044), in tier order,
    * for each slot asked about (empty where none). An event can't be released while its first
    * slot's set has any: no entry could pick from them.

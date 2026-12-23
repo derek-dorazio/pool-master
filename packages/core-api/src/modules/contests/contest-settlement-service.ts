@@ -9,11 +9,12 @@ import type {
   SportEventRepository,
   SportEventRoundMatchRepository,
   PollRankReader,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
+import type { EventResults } from '../events/event-derivations';
 import {
   ContestStatus,
   MatchStatus,
-  type BackgroundJobRequest,
   ContestType,
   SurvivorWeekOutcome,
   survivorLivesOf,
@@ -34,6 +35,7 @@ import {
   CONTEST_SETTLES_FROM,
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
+  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
@@ -132,6 +134,10 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
    * the rebuild of its event's boards (#1435, #1973), each written with its write.
    */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
+  /** The settled events' new results versions, with what follows them (#3113). */
+  eventResults: Pick<EventResults, 'record'>;
+  /** The covered events' rows, taken before the contest's teams: an event sits above them in the lock order (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
   logger?: LifecycleLogger;
   /** When a settle runs, stamped as its standings' `settledAt` (#2690). */
   now: Clock;
@@ -194,7 +200,6 @@ interface ContestSettlementRun {
    */
   settledAt: Date;
   /** The rebuild of one event's boards, written with the standings of its slot that settles. */
-  rebuildOf: (sportEventId: string) => readonly BackgroundJobRequest[];
 }
 
 /** A covered slot played in an event. */
@@ -253,6 +258,7 @@ export class ContestSettlementService {
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
+    await this.lockEvents(contest);
     if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
@@ -267,9 +273,20 @@ export class ContestSettlementService {
   async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
+    await this.lockEvents(contest);
     if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
     if (contest.contestType === ContestType.SQUARES) return this.resettleSquares(contest, input.settleAt);
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
+  }
+
+  /**
+   * The rows of the events the contest's slots are played in, in one statement in id order, before
+   * its teams' (#3113): a settle ends by moving those events' results versions, and an event sits
+   * above a league, a team and a contest in the lock order (`rules/architecture-rules.md` §5).
+   */
+  private async lockEvents(contest: Contest): Promise<void> {
+    const eventIds = [...new Set(contest.coveredSlots.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
+    if (eventIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, eventIds);
   }
 
   /**
@@ -331,15 +348,11 @@ export class ContestSettlementService {
     const eventIds = [...new Set(contest.coveredSlots.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
     const events = await this.deps.sportEvents.findByIds(eventIds);
     const reads = this.sharedReads(events);
-    // The settled slots' standings are what their events' boards show, so every standings write
-    // carries those boards' rebuild (#1973). Its dedupe key keeps one waiting per event.
-    // A Re-settle may freeze later weeks again too (survivor), so it can rebuild any counted slot's board.
+    // The settled slots' standings are what their events' boards show, so the events' results
+    // move once the standings are written (#1973, #3113). A Re-settle may freeze later weeks again
+    // too (survivor), so it can move any counted slot's event.
     const rebuilt = input.resettleSeasonSlotId === null ? toSettle : counted.filter(isPlayedSlot);
     const settledEventIds = [...new Set(rebuilt.map((slot) => slot.sportEventId))];
-    const rebuild = await this.deps.domainEvents.collectEach(
-      settledEventIds.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
-      (event) => event.sportEventId,
-    );
     const run: ContestSettlementRun = {
       contest,
       reads,
@@ -352,11 +365,10 @@ export class ContestSettlementService {
       scoredEvent: events.find((event) => event.id === counted.find(isPlayedSlot)?.sportEventId) ?? null,
       settleAt: input.settleAt,
       settledAt: this.now(),
-      rebuildOf: (sportEventId) => rebuild.jobsFor([sportEventId]),
     };
     const settled = await this.settleByType(run, contestType);
-    // The standings writes have committed: wake the runner for the rebuild they carried.
-    if (settled.slotsSettled > 0) rebuild.queued();
+    // A settle that froze no slot changed no result: a retry moves no version (#3113).
+    if (settled.slotsSettled > 0) await this.deps.eventResults.record([], settledEventIds.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })));
     this.logger.info({
       contestId,
       contestType: contest.contestType,
@@ -499,7 +511,7 @@ export class ContestSettlementService {
       });
       // No board rebuild rides this write (#1973): a squares contest stores no board (its grid is
       // its board).
-      await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
+      await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })));
       await this.deps.standings.upsertMany(contest.id, frozen);
       standingsUpserted = holders.length;
     }
@@ -620,7 +632,7 @@ export class ContestSettlementService {
   ): Promise<number> {
     if (run.toSettle.length === 0) return 0;
     const contestSeasonSlotId = onlyEntrySlotOf(run.contest);
-    await this.deps.slotStandings.upsertMany(run.contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.rebuildOf(sportEvent.id));
+    await this.deps.slotStandings.upsertMany(run.contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId })));
     return 1;
   }
 
@@ -656,7 +668,7 @@ export class ContestSettlementService {
         asOf: settleAt,
         settledAt,
         totalScore: standing.score.points,
-      })), run.rebuildOf(slot.sportEventId));
+      })));
       this.logger.info({ contestId: contest.id, contestSeasonSlotId: slot.contestSeasonSlotId, entryCount: week.entries.length }, 'Settled one week of a pick\'em contest');
     }
     const slotsSettled = run.toSettle.length;
@@ -712,7 +724,7 @@ export class ContestSettlementService {
         asOf: settleAt,
         settledAt,
         totalScore: survived,
-      })), run.rebuildOf(week.event.id));
+      })));
       slotsSettled += 1;
       const survivorCount = decided.filter(({ survived }) => survived === 1).length;
       this.logger.info({ contestId: contest.id, contestSeasonSlotId: week.contestSeasonSlotId, entryCount: decided.length, survivorCount }, 'Settled one week of a survivor contest');

@@ -198,6 +198,8 @@ export class InMemorySportEvents {
   events: SportEvent[] = [];
   /** Each event's latest automatic release check (#1847); absent when none is stored. */
   autoReleaseChecks = new Map<string, AutoReleaseCheck>();
+  /** Each event's `resultsVersion` (#3113), where a results step moved it. */
+  resultsVersions = new Map<string, number>();
   contestsByEvent = new Map<string, number>();
   /** The Season slots each event covers, as `findSlots` answers them (#2004); a test sets them. */
   slotsByEvent = new Map<string, SportLeagueSeasonSlot[]>();
@@ -805,6 +807,7 @@ export class InMemorySportEvents {
         const moved = this.events.filter((row) => ids.includes(row.id) && (move.from as readonly string[]).includes(row.status));
         for (const row of moved) {
           row.status = move.to;
+          this.resultsVersions.set(row.id, (this.resultsVersions.get(row.id) ?? 0) + 1);
           if (move.endDate) row.endDate = move.endDate;
           if (move.release) {
             if (move.release.autoReleaseCheck === null) this.autoReleaseChecks.delete(row.id);
@@ -855,6 +858,10 @@ export class InMemorySportEvents {
         return { timeZone: league?.timeZone ?? 'UTC', slots };
       },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
+      markResultsChanged: async (ids, jobs) => {
+        for (const id of ids) if (this.events.some((event) => event.id === id)) this.resultsVersions.set(id, (this.resultsVersions.get(id) ?? 0) + 1);
+        this.backgroundJobs.push(...jobs);
+      },
       coversTestSlot: async (id) => (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData),
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
