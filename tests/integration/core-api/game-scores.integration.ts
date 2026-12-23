@@ -928,9 +928,9 @@ describe('game scores from a provider', () => {
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
       ['SELECT sport_event_slots', 8],
       // The event's lock, taken before the batch reads its standing overrides (#3501), and its reads.
-      // One more: the tiebreaker step locks the batch's events before it reads their slots (#3555).
-      // And each result takes the event's lock again before it reads its match (#3113): the same lock.
-      ['SELECT sport_events', 8],
+      // Each result takes the event's lock again before it reads its match (#3113): the same lock.
+      // The tiebreaker step takes none: the batch's writer of results holds it (#3113).
+      ['SELECT sport_events', 7],
       ['SELECT sport_league_competition_slots', 8],
       ['SELECT sport_league_competitions', 4],
       ['SELECT sport_league_phases', 3],
