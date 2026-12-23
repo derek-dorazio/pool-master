@@ -225,8 +225,8 @@ export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDep
   return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
-export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads'>): SportLeaguePageService {
-  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages, documentDownloads: buildProviderDocumentScopes(adapters) });
+export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads' | 'sportEvents'>): SportLeaguePageService {
+  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages, documentDownloads: buildProviderDocumentScopes(adapters), sportEvents: adapters.sportEvents });
 }
 
 /** Which provider document a sync asks for (#3283): the scope every download and the Syncs rows' offer of them resolve. */

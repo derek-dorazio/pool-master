@@ -22,7 +22,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'ROSE_BOWL', slotKind: 'TOURNAMENT', weekNumber: null, name: 'Rose Bowl',
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: false, placedByConfirmedGames: true, needsDates: false, bracketSeatCount: 0, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: false, placedByConfirmedGames: true, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
   };
 }
 
