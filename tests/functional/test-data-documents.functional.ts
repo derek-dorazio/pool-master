@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, listSportLeagueSyncs, loadProviderDocument, releaseEvent, type Client } from '@poolmaster/contract/sdk';
-import { documentSetOf, sendDocumentSet, SendOutcome, shiftedDocument, strokePlayDocuments, type DocumentSet, type StrokePlayEvent } from '@poolmaster/test-data-documents';
+import { documentSetOf, finishPositionDocuments, sendDocumentSet, SendOutcome, shiftedDocument, strokePlayDocuments, type DocumentSet, type FinishPositionEvent, type StrokePlayEvent } from '@poolmaster/test-data-documents';
 import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getFunctionalRunId } from './setup';
@@ -129,6 +129,27 @@ describe('SDK Functional: test data sent as documents', () => {
 
     const slot = await database.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueId, isTestData: true }, select: { startsAt: true, startsAtPrecision: true, lockSource: true } });
     expect([slot.startsAtPrecision, slot.lockSource]).toEqual(['DATE', 'START_DATE']);
+  });
+
+  it('stores a race described with a start time as a slot timed to that moment, so it locks the league\'s lead before the race (#3707)', async () => {
+    const client = await rootAdmin();
+    const database = getFunctionalPrisma();
+    const { startDay, firstStartAfterMs, now } = lastSeasonDay(3 * DAY);
+    const league = await testDataLeague(database, { sport: Sport.AUTO_RACING, name: `Test Data ${RUN} R${randomUUID().slice(0, 8)}` });
+    const slot = await unmappedSlotFor(database, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId] });
+    const race: FinishPositionEvent = {
+      externalId: `race-${randomUUID().slice(0, 8)}`, name: `Harbour 400 ${RUN}`, slotKey: slot.key, startDay, endDay: startDay, startsAt: `${startDay}T18:00:00.000Z`,
+      field: GOLFERS.map((name, index) => ({ externalId: `d-${String(index + 1)}`, name: `${name} ${RUN}`, result: { status: 'FINISHED', position: index + 1 } })),
+    };
+    const set = testDataSetOf(league, finishPositionDocuments({ source: league.source, providerSeasonId: league.providerSeasonId, sessionType: 'Race', events: [race] }), { typicalGameMinutes: 150 });
+
+    await sendDocumentSet(set, { client, now, firstStartAfterMs, jobsTimeoutMs: 30_000 });
+
+    // The race starts at 18:00 on the day the set moved to, three days from now.
+    const startsAt = new Date(Date.parse(`${dayOf(Date.parse(`${startDay}T00:00:00.000Z`) + 52 * WEEK)}T18:00:00.000Z`));
+    const { platformLockProfile } = await database.sportLeague.findUniqueOrThrow({ where: { id: league.sportLeagueId }, select: { platformLockProfile: { select: { leadMinutes: true } } } });
+    const stored = await database.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, isTestData: true }, select: { startsAt: true, startsAtPrecision: true, lockSource: true, locksAt: true } });
+    expect(stored).toEqual({ startsAt, startsAtPrecision: 'DATE_TIME', lockSource: 'START_TIME', locksAt: new Date(startsAt.getTime() - platformLockProfile.leadMinutes * 60_000) });
   });
 
   it('holds scores whose round is not due, and loads nothing into a league whose sync of a kind reads another provider, saying so for each document of that kind', async () => {
