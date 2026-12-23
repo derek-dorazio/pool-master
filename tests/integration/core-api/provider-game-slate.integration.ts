@@ -1,4 +1,3 @@
-import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -1180,7 +1179,7 @@ describe('Provider game slate (#1728)', () => {
       expect([final.scheduledDate, final.scheduledDatePrecision, final.sides.map((side) => side.sportEventParticipantId)]).toEqual([FINAL_KICKOFF, 'DATE_TIME', [null, null]]);
       // The teamless game's id is not mapped: the vendor may list the final under a new id once its teams are known.
       expect(final.games.flatMap((game) => game.providerMappings)).toEqual([]);
-      await viaJobHandler(() => integrationLockTimes().refreshEventLocks([event.id]));
+      await integrationLockTimes().refreshEventLocks([event.id]);
       const [finalGame] = (await finalOf(event.id)).games;
       expect(finalGame.locksAt).not.toBeNull();
       const choices = squaresGameChoices(await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id), new Date());

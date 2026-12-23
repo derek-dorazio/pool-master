@@ -428,6 +428,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     tiebreakers: slotTiebreakers,
     slotStatuses,
     competitions: seasonCompetitionStatuses,
+    scopeLocks: adapters.scopeLocks,
     unitOfWork: jobUnitOfWork,
   });
   // A root admin's slot status move by hand (#2013), derived through the same derivation (#3389).

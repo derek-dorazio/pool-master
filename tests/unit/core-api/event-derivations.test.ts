@@ -16,8 +16,9 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
   };
   const service = new EventDerivations({
     dates: { refreshFromGames: step('dates', 1) },
-    locks: { refreshEventLocks: step('locks', 1) },
-    tiebreakers: { refresh: step('tiebreakers', 1) },
+    locks: { refreshHeldEventLocks: step('locks', 1) },
+    tiebreakers: { refreshHeld: step('tiebreakers', 1) },
+    scopeLocks: { lockEach: async (_kind, ids) => { steps.push(`rowLocks(${JSON.stringify(ids)})`); } },
     slotStatuses: {
       refreshSlots: async (sportEventIds, held?: readonly SportEvent[], setByAdmin?: readonly SlotSetByAdmin[]) => {
         const heldIds = (held ?? []).map((event) => event.id);
@@ -68,19 +69,20 @@ describe('EventDerivations.afterWrite', () => {
     [EventWrite.MATCH_STATUS_MOVED, [], true],
     [EventWrite.GAMES_CANCELLED, ['locks'], true],
     [EventWrite.LIFECYCLE_RESUMED, [], false],
-  ])('a write that reports %s runs exactly %j before the statuses, and reads its FINAL competitions\' champion: %s', async (wrote, before, champion) => {
+  ])('a write that reports %s runs exactly %j before the statuses, after the event\'s row lock when a lock or tiebreaker step runs, and reads its FINAL competitions\' champion: %s', async (wrote, before, champion) => {
     const { service, steps } = derivations();
 
     await service.afterWrite(['event-1'], [wrote]);
 
-    expect(steps).toEqual([...before.map((name) => `${name}(["event-1"])`), ...statuses(champion)]);
+    const rowLocks = before.some((name: string) => name === 'locks' || name === 'tiebreakers') ? ['rowLocks(["event-1"])'] : [];
+    expect(steps).toEqual([...rowLocks, ...before.map((name) => `${name}(["event-1"])`), ...statuses(champion)]);
   });
 
-  it('runs each step once, in plan order, for a write that reports several changes, and the statuses last', async () => {
+  it('runs each step once, in plan order, for a write that reports several changes, taking the event\'s row lock once for the lock and tiebreaker steps, and the statuses last', async () => {
     const { service, steps } = derivations();
 
     await expect(service.afterWrite(['event-1'], [EventWrite.GAME_DECIDED, EventWrite.MATCH_STATUS_MOVED, EventWrite.GAMES_CHANGED, EventWrite.GAME_DECIDED])).resolves.toMatchObject({ dates: 1, locks: 1, tiebreakers: 1 });
-    expect(steps).toEqual(['dates(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', ...AFTER_A_RESULT]);
+    expect(steps).toEqual(['rowLocks(["event-1"])', 'dates(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', ...AFTER_A_RESULT]);
   });
 
   it('runs every step inside one unit of work, so they commit with the write or not at all', async () => {
@@ -100,7 +102,7 @@ describe('EventDerivations.afterWrite', () => {
 
     await service.afterWrite(['event-1'], [EventWrite.GAMES_CHANGED]);
 
-    expect(seen).toHaveLength(6);
+    expect(seen).toHaveLength(7);
     expect(seen.every(Boolean)).toBe(true);
   });
 
@@ -109,7 +111,7 @@ describe('EventDerivations.afterWrite', () => {
 
     await expect(service.afterWrite(['event-1', 'event-2'], [EventWrite.SLOTS_RESCHEDULED])).resolves.toMatchObject({ locks: 1, tiebreakers: 1, slotStatuses: 1 });
     expect(steps).toEqual([
-      'locks(["event-1","event-2"])', 'tiebreakers(["event-1","event-2"])',
+      'rowLocks(["event-1","event-2"])', 'locks(["event-1","event-2"])', 'tiebreakers(["event-1","event-2"])',
       'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions([], ["playoffs"])',
     ]);
   });
@@ -141,7 +143,7 @@ describe('EventDerivations.writeAndDerive', () => {
 
     expect(written).toEqual({ changed, games: 2 });
     expect(steps).toEqual([
-      'write', 'locks(["event-2"])', 'tiebreakers(["event-1"])',
+      'write', 'rowLocks(["event-1","event-2"])', 'locks(["event-2"])', 'tiebreakers(["event-1"])',
       // Only event-1 had a result, so only its FINAL competitions are read for a champion.
       'slots(["event-1","event-2"])', 'event(["event-1","event-2"])', 'competitions(["event-1"], ["playoffs"])',
     ]);
@@ -179,6 +181,6 @@ describe('EventDerivations.afterAdminSlotSet', () => {
 
     await service.afterAdminSlotSet(set, buildSportEvent({ id: 'event-1' }), { startsNow: true });
 
-    expect(steps.slice(0, 3)).toEqual(['locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
+    expect(steps.slice(0, 4)).toEqual(['rowLocks(["event-1"])', 'locks(["event-1"])', 'tiebreakers(["event-1"])', 'slots(["event-1"], held ["event-1"], set ["slot-1"])']);
   });
 });

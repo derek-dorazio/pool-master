@@ -109,6 +109,14 @@ export class LockTimeService {
    */
   async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
     await this.deps.locks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    return this.refreshHeldEventLocks(sportEventIds);
+  }
+
+  /**
+   * `refreshEventLocks` for a caller that already holds the events' row locks in its unit of work:
+   * the event derivation, which takes them once for every step that needs them.
+   */
+  async refreshHeldEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
     return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now) };
