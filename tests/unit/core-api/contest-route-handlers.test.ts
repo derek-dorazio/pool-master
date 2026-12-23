@@ -34,6 +34,7 @@ const boom = new Error('database down');
 const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: 'event-1' })] });
 const masters = buildSportEvent({ id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED });
 const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name: 'Mine' });
+const MY_PLACE = { entryId: 'entry-1', position: 3, tied: true, displayPosition: 'T3', isOut: false };
 const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
 const me = authUser('user-1');
 const read = <Board>(board: Board) => ({ version: 4, computedFrom: AT, board });
@@ -64,7 +65,7 @@ function contestService(overrides: Partial<ContestService> = {}) {
       isPickingOver: false,
     })),
     listFinishedYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
-    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], places: [{ entryId: entry.id, position: 3, tied: true, displayPosition: 'T3', isOut: false }] })),
+    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
@@ -149,7 +150,7 @@ describe('contest read handlers', () => {
 
     expect(years.body).toEqual({ years: [2026, 2025] });
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
-    expect(mine.body).toEqual({ entries: [entry], places: [{ entryId: entry.id, position: 3, tied: true, displayPosition: 'T3', isOut: false }] });
+    expect(mine.body).toEqual({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] });
   });
 
   it('answers a contest with its events, each with the slot whose set it picks from, its entry cap, the reader\'s entry summary, and each covered slot\'s pick window with whether picking is over', async () => {

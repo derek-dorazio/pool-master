@@ -84,8 +84,8 @@ export function useMyContestEntries(leagueId: string, enabled: boolean): MyConte
     ...listMyContestEntriesOptions({ path: { id: leagueId } }),
     enabled: enabled && Boolean(leagueId),
     retry: false,
-    // The web groups the answer by contest until the API answers by contest (#3317).
-    select: groupByContest,
+    // The API answers by contest, with each contest's best place (#3317): the web only indexes it.
+    select: indexByContest,
   });
   return {
     bestPlaceByContestId: query.data?.bestPlaceByContestId ?? NO_PLACES,
@@ -100,19 +100,10 @@ export function useMyContestEntries(leagueId: string, enabled: boolean): MyConte
 const EMPTY: ReadonlyMap<string, ContestEntryDto[]> = new Map();
 const NO_PLACES: ReadonlyMap<string, ContestEntryPlaceDto> = new Map();
 
-function groupByContest({ entries, places }: MyContestEntriesResponse) {
-  const entriesByContestId = new Map<string, ContestEntryDto[]>();
-  for (const entry of entries) {
-    entriesByContestId.set(entry.contestId, [...(entriesByContestId.get(entry.contestId) ?? []), entry]);
-  }
-  const contestOf = new Map(entries.map((entry) => [entry.id, entry.contestId]));
-  const bestPlaceByContestId = new Map<string, ContestEntryPlaceDto>();
-  for (const place of places) {
-    const contestId = contestOf.get(place.entryId);
-    const best = contestId === undefined ? undefined : bestPlaceByContestId.get(contestId);
-    if (contestId !== undefined && (best === undefined || place.position < best.position)) {
-      bestPlaceByContestId.set(contestId, place);
-    }
-  }
-  return { bestPlaceByContestId, entriesByContestId, placeByEntryId: new Map(places.map((place) => [place.entryId, place])) };
+function indexByContest({ contests }: MyContestEntriesResponse) {
+  return {
+    bestPlaceByContestId: new Map(contests.flatMap(({ contestId, bestPlace }) => (bestPlace === null ? [] : [[contestId, bestPlace] as const]))),
+    entriesByContestId: new Map(contests.map(({ contestId, entries }) => [contestId, entries.map(({ entry }) => entry)])),
+    placeByEntryId: new Map(contests.flatMap(({ entries }) => entries.flatMap(({ entry, place }) => (place === null ? [] : [[entry.id, place] as const])))),
+  };
 }
