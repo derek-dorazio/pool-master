@@ -11,6 +11,7 @@
  */
 import { join } from 'node:path';
 import { createProviderLeague, createTestDataProvider, listEventParticipants, listEvents, listProviders, writeSportLeagueProviderIdentityMappings } from '@poolmaster/contract/sdk';
+import { scoreRankOf } from '@poolmaster/shared/domain';
 import { readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS, type DocumentSet, type SendRow } from '@poolmaster/test-data-documents';
 import { awaitJobsIdle, must } from './harness';
 import { addSeasonSyncedFrom, championshipYearOfItsOwn, openFindings, SCHEDULE_AHEAD_MS, type SyncedLeague } from './journey';
@@ -41,6 +42,21 @@ function eventsOf(set: DocumentSet) {
 /** The field each FIELD document sends, by the event it is read for. */
 function fieldsOf(set: DocumentSet): Map<string, number> {
   return new Map(set.documents.flatMap(({ document }) => (document.kind === 'FIELD' ? [[document.eventReadId, document.event.participants.length] as const] : [])));
+}
+
+/**
+ * Each golfer's place as a SCORES document states it: the place on their latest round, shown as
+ * the API shows a stated place, or none where that round states none (a golfer who missed the cut).
+ */
+function statedPlacesOf(set: DocumentSet, index: number): Map<string, { position: number | null; displayPosition: string | null }> {
+  const { document } = set.documents[index];
+  if (document.kind !== 'SCORES' || document.scores.category !== 'GOLF') throw new Error(`Document ${String(index)} is not a golf SCORES document`);
+  const latest = new Map<string, (typeof document.scores.rounds)[number]>();
+  for (const row of document.scores.rounds) {
+    const seen = latest.get(row.participantExternalId);
+    if (seen === undefined || row.round > seen.round) latest.set(row.participantExternalId, row);
+  }
+  return new Map([...latest].map(([externalId, { place }]) => [externalId, place == null ? { position: null, displayPosition: null } : scoreRankOf(place.position, place.tied)]));
 }
 
 /**
@@ -102,9 +118,12 @@ test('the PGA TOUR\'s and the LPGA Tour\'s committed test data sets load through
     const played = await sendAt(set, lastDue + DAY_MS / 24);
     expect(openingRows.map(({ index }) => played[index].outcome)).toEqual(openingRows.map((_row, position) => (position === openingRows.length - 1 ? SendOutcome.LOADED : SendOutcome.SUPERSEDED)));
     const { participants } = await must(listEventParticipants({ client: run.admin, path: { eventId: opening.id } }), `Read ${committed[0].externalId}'s field`);
-    // Every golfer of the field has a standing from the set's last scores.
+    // Every golfer of the field stands at the place the set's last scores state for them (a
+    // stroke-play feed states each golfer's place, and the sync writes it as sent).
     expect(participants.length).toBe(fields.get(committed[0].externalId));
-    expect(participants.filter((row) => row.standing === null)).toEqual([]);
+    const placesOf = (pairs: ReadonlyArray<readonly [number | null, string | null]>) => [...pairs].sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity) || 0).map((pair) => pair.join(' '));
+    expect(placesOf(participants.map((row) => [row.standing?.position ?? null, row.standing?.displayPosition ?? null] as const)))
+      .toEqual(placesOf([...statedPlacesOf(set, openingRows[openingRows.length - 1].index).values()].map((place) => [place.position, place.displayPosition] as const)));
     expect(await openFindings(run.admin)).toEqual([]);
   }
 
