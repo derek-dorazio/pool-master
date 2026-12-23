@@ -110,7 +110,7 @@ describe('SlotTiebreakerService.refresh', () => {
   it('chooses the week\'s last kickoff, writing it with the jobs that rebuild the boards and tell live contests their standings, and no second run of the rule', async () => {
     const { event, gameOf, slot } = await week();
 
-    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId: event.id }, select: { type: true } });
@@ -124,7 +124,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
     await service(SUNDAY_EARLY).refresh([event.id]);
     await expect(moved()).resolves.toEqual([1]);
-    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     await expect(moved()).resolves.toEqual([1]);
   });
 
@@ -134,7 +134,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
     const { result, statements } = await recordStatements(() => service(SUNDAY_EARLY).refresh([event.id]));
 
-    expect(result).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(result).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     // Pinned: one read of the slots and one of their Games, each with its relations (a Game's match,
     // its sides' teams and its round; a slot's kind, its league's poll size and its poll, #2165);
     // no write. A league with no provider selected reads no provider league. Before them, one
@@ -160,13 +160,13 @@ describe('SlotTiebreakerService.refresh', () => {
     const one = await week();
     const two = await week();
 
-    expect(await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id])).toEqual({ changedCount: 2, replacedCount: 0 });
+    expect(await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id])).toEqual({ changedCount: 2, replacedCount: 0, changedEventIds: [one.event.id, two.event.id] });
 
     expect(await storedTiebreaker(one.slot.id)).toBe(one.gameOf(2));
     expect(await storedTiebreaker(two.slot.id)).toBe(two.gameOf(2));
     const single = await recordStatements(() => service(SUNDAY_EARLY).refresh([one.event.id]));
     const both = await recordStatements(() => service(SUNDAY_EARLY).refresh([one.event.id, two.event.id]));
-    expect(both.result).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(both.result).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(statementCounts(both.statements)).toEqual(statementCounts(single.statements));
     const slots = await new PrismaSlotTiebreakerRepository(getAppPrisma()).findBySportEvents([one.event.id, two.event.id]);
     expect(slots.map((slot) => ({ sportEventId: slot.sportEventId, games: slot.games.length }))).toEqual(expect.arrayContaining([
@@ -191,7 +191,7 @@ describe('SlotTiebreakerService.refresh', () => {
     await service(SATURDAY).refresh([event.id]);
 
     await matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
-    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
@@ -201,7 +201,7 @@ describe('SlotTiebreakerService.refresh', () => {
     await service(SUNDAY_EARLY).refresh([event.id]);
 
     await matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
-    expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
@@ -212,7 +212,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
     // The feed calls the game off.
     await cancelMatches(getAppPrisma(), [expectDefined(matchIds[2])]);
-    expect(await service(new Date('2027-01-12T02:00:00.000Z')).refresh([event.id])).toEqual({ changedCount: 1, replacedCount: 1 });
+    expect(await service(new Date('2027-01-12T02:00:00.000Z')).refresh([event.id])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [event.id] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
     const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id }, select: { kind: true, sportLeagueId: true, severity: true } });
@@ -229,7 +229,7 @@ describe('SlotTiebreakerService.refresh', () => {
     // The provider moves the chosen game to another week (#2007): its Game is kept, marked moved.
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameOf(1) }, data: { movedToGameId: gameOf(0) } });
     const { result, statements } = await recordStatements(() => tiebreakers.refresh([event.id]));
-    expect(result).toEqual({ changedCount: 1, replacedCount: 1 });
+    expect(result).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [event.id] });
 
     const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenAt: true, tiebreakerGameChosenByUserId: true } });
     expect(stored).toEqual({ tiebreakerGameId: gameOf(2), tiebreakerGameChosenAt: null, tiebreakerGameChosenByUserId: null });
@@ -262,7 +262,7 @@ describe('SlotTiebreakerService.refresh', () => {
 
     const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } });
     expect(stored).toEqual({ tiebreakerGameId: gameOf(1), tiebreakerGameChosenByUserId: admin.id });
-    expect(result).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(result).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
   });
 
   it('leaves a root admin\'s choice alone on a schedule change while it has not started', async () => {
@@ -272,7 +272,7 @@ describe('SlotTiebreakerService.refresh', () => {
     await asAdmin(admin.id)(() => tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id));
 
     await matches.edit(expectDefined(matchIds[0]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }, new Date());
-    expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
   });
@@ -349,7 +349,7 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     await reload.release();
 
     expect(waited).toBe(true);
-    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
@@ -396,7 +396,7 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     await step;
 
     expect(waited).toBe(true);
-    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 

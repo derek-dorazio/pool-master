@@ -593,8 +593,9 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { live, contest, viewerId, golfers } = await liveContest();
     const admin = await createTestUser({ isRootAdmin: true });
     await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
-    const save = () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { venue: 'Valhalla' } });
-    await holdingBackgroundJobs(save);
+    // Each save edits the event, so each moves its boards (#3113: an edit that changes nothing does not).
+    const save = (venue: string) => () => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${live.event.id}`, headers: admin.headers, payload: { venue } });
+    await holdingBackgroundJobs(save('Valhalla'));
 
     // The waiting job is claimed, as a runner starting it does, and the next save lands meanwhile.
     await getPrisma().backgroundJob.updateMany({
@@ -602,7 +603,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
       data: { status: 'RUNNING', dedupeKey: null, attempts: 1, leaseUntil: new Date(Date.now() + 60_000) },
     });
     await setScore(expectDefined(golfers[1]), -6);
-    await holdingBackgroundJobs(save);
+    await holdingBackgroundJobs(save('Medinah'));
 
     expect(await rebuildJobs(live)).toEqual([{ status: 'RUNNING' }, { status: 'QUEUED' }]);
     await drainBackgroundJobs();

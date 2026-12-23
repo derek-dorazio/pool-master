@@ -874,9 +874,9 @@ describe('game scores from a provider', () => {
       ['DELETE sport_event_participant_standings', 1],
       // Each final's Game 1 shoot-out taken off (#2046): one statement per result.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 2],
-      // Each final's jobs with its result, and the jobs the tiebreaker games' write carries.
-      // Each final's settling job, the derivation's, and the results step's rebuild (#3113).
-      ['INSERT background_jobs', 4],
+      // Each final's settling job, and the results step's jobs, which carry the tiebreaker games'
+      // changes with the finals', once (#3113).
+      ['INSERT background_jobs', 3],
       ['INSERT sport_event_participant_standings', 2],
       // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
       ['SELECT admin_overrides', 1],
@@ -929,8 +929,8 @@ describe('game scores from a provider', () => {
       ['UPDATE sport_event_round_matches', 2],
       // The slots' tiebreaker games, in one write.
       ['UPDATE sport_event_slots', 1],
-      // The event's status the batch moved, and its one new results version for the batch (#3113).
-      ['UPDATE sport_events', 2],
+      // The event's one new results version for the batch (#3113); the finals move no event status.
+      ['UPDATE sport_events', 1],
     ]);
   });
 });
