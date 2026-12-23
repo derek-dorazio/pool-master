@@ -436,7 +436,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       throwOnError: false,
       client: c,
       path: { sportLeagueId: ANY_UUID },
-      body: { slotDefinitionId: ANY_UUID, label: 'x', startsAt: '2030-01-01T00:00:00.000Z', startsAtPrecision: StartPrecision.DATE_TIME },
+      body: { slotDefinitionId: ANY_UUID, label: 'x', start: { at: '2030-01-01T00:00:00.000Z', precision: StartPrecision.DATE_TIME } },
     }), deny);
     expectFunctionalError(await createParticipant({ throwOnError: false, client: c, body: { sportLeagueId: ANY_UUID, participantType: 'INDIVIDUAL', name: `denied-${RUN}` } }), deny);
   });

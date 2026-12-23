@@ -134,7 +134,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       const slot = expectDefined((await createTestSlot({
         client: a,
         path: { sportLeagueId: majorsMen.id },
-        body: { slotDefinitionId, label: uniqueTestSlotLabel(), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME },
+        body: { slotDefinitionId, label: uniqueTestSlotLabel(), start: { at: startDate, precision: StartPrecision.DATE_TIME } },
       })).data).slot;
       const eventId = expectDefined((await createEvent({
         client: a,

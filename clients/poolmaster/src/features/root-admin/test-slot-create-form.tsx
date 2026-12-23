@@ -55,10 +55,9 @@ export function TestSlotCreateForm({ onCreated, sportLeagueId }: { onCreated: (s
         body: {
           slotDefinitionId: values.slotDefinitionId,
           label: values.label,
-          startsAt: dateTimeLocalValueToIso(values.startsAt, timeZone) ?? values.startsAt,
           // The form takes a date and a time of day, so both are stated to the minute.
-          startsAtPrecision: StartPrecision.DATE_TIME,
-          ...(endsAt === undefined ? {} : { endsAt, endsAtPrecision: StartPrecision.DATE_TIME }),
+          start: { at: dateTimeLocalValueToIso(values.startsAt, timeZone) ?? values.startsAt, precision: StartPrecision.DATE_TIME },
+          ...(endsAt === undefined ? {} : { end: { at: endsAt, precision: StartPrecision.DATE_TIME } }),
         },
       });
       return response.data.slot;

@@ -323,7 +323,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     /** A test slot of the definition its synced Season slot plays, made through the root admin's route. */
     const testSlotOf = async (sportLeagueId: string, seasonSlotId: string) => {
       const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
-      const made = await post(`/api/v1/sport-leagues/${sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', startsAt: new Date(Date.now() + 10 * DAY).toISOString(), startsAtPrecision: 'DATE_TIME', endsAt: new Date(Date.now() + 13 * DAY).toISOString(), endsAtPrecision: 'DATE_TIME' }, admin.headers);
+      const made = await post(`/api/v1/sport-leagues/${sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', start: { at: new Date(Date.now() + 10 * DAY).toISOString(), precision: 'DATE_TIME' }, end: { at: new Date(Date.now() + 13 * DAY).toISOString(), precision: 'DATE_TIME' } }, admin.headers);
       expect(made.statusCode).toBe(201);
       return made.json<{ slot: { id: string } }>().slot.id;
     };
@@ -394,7 +394,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: expectDefined(synced, 'the synced slot') }, select: { sportLeagueCompetitionSlotId: true } });
     // Past the Season: its span holds a month from today (`seasonHolds`).
     const [startsAt, endsAt] = [new Date(Date.now() + 40 * DAY), new Date(Date.now() + 43 * DAY)];
-    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Late test open', startsAt: startsAt.toISOString(), startsAtPrecision: 'DATE_TIME', endsAt: endsAt.toISOString(), endsAtPrecision: 'DATE_TIME' }, admin.headers);
+    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Late test open', start: { at: startsAt.toISOString(), precision: 'DATE_TIME' }, end: { at: endsAt.toISOString(), precision: 'DATE_TIME' } }, admin.headers);
     expect(made.statusCode).toBe(201);
     const testSlot = made.json<{ slot: { id: string } }>().slot.id;
     const late = (externalId: string, code: string) => {
@@ -420,7 +420,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
     const [syncedSlot] = await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor('the-open'), seasonIds: [league.sportLeagueSeasonId] });
     const { sportLeagueCompetitionSlotId: slotDefinitionId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: expectDefined(syncedSlot, 'the synced slot') }, select: { sportLeagueCompetitionSlotId: true } });
-    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', startsAt: new Date(Date.now() + 10 * DAY).toISOString(), startsAtPrecision: 'DATE_TIME', endsAt: new Date(Date.now() + 13 * DAY).toISOString(), endsAtPrecision: 'DATE_TIME' }, admin.headers);
+    const made = await post(`/api/v1/sport-leagues/${league.sportLeagueId}/test-slots`, { slotDefinitionId, label: 'Test open', start: { at: new Date(Date.now() + 10 * DAY).toISOString(), precision: 'DATE_TIME' }, end: { at: new Date(Date.now() + 13 * DAY).toISOString(), precision: 'DATE_TIME' } }, admin.headers);
     const testSlotId = made.json<{ slot: { id: string } }>().slot.id;
     const documents = tournamentDocuments(providerLeague.code, `open-${randomUUID().slice(0, 8)}`, testSlotId);
     await load(documents.events, admin.headers);

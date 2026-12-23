@@ -368,7 +368,7 @@ describe('sport league handlers', () => {
   });
 
   it('creates a test slot with 201, its dates read from the request\'s strings and an omitted end as none, and deletes one with 204', async () => {
-    const created = await callHandler(handlers.createTestSlot, stubRequest({ params, body: { slotDefinitionId: 'def-1', label: 'QA run', startsAt: AT.toISOString(), startsAtPrecision: StartPrecision.DATE_TIME } }));
+    const created = await callHandler(handlers.createTestSlot, stubRequest({ params, body: { slotDefinitionId: 'def-1', label: 'QA run', start: { at: AT.toISOString(), precision: StartPrecision.DATE_TIME } } }));
     const deleted = await callHandler(handlers.deleteTestSlot, stubRequest({ params: { sportLeagueId: 'sl1', seasonSlotId: 'slot-1' } }));
 
     expect(created.statusCode).toBe(201);

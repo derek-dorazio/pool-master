@@ -397,7 +397,7 @@ class Loader {
     const { slot } = await must(createTestSlot({
       client,
       path: { sportLeagueId },
-      body: { slotDefinitionId: definition.id, label, startsAt: dates.startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: dates.endDate, endsAtPrecision: StartPrecision.DATE_TIME },
+      body: { slotDefinitionId: definition.id, label, start: { at: dates.startDate, precision: StartPrecision.DATE_TIME }, end: { at: dates.endDate, precision: StartPrecision.DATE_TIME } },
     }), `Add a test slot for ${event.name}`);
     return slot.id;
   }

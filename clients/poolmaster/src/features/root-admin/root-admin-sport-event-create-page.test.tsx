@@ -114,7 +114,8 @@ async function slotOptions(): Promise<string[]> {
 }
 
 /** A sent test slot body, as far as these tests read it; loose so its other fields stay for toMatchObject. */
-const TestSlotBodySchema = z.looseObject({ startsAt: z.string(), endsAt: z.string().optional() });
+const TestSlotMomentSchema = z.object({ at: z.string(), precision: z.string() });
+const TestSlotBodySchema = z.looseObject({ start: TestSlotMomentSchema, end: TestSlotMomentSchema.optional() });
 
 describe('RootAdminSportEventCreatePage', () => {
   afterEach(() => {
@@ -236,9 +237,9 @@ describe('RootAdminSportEventCreatePage', () => {
     await waitFor(() => expect(createTestSlotMock).toHaveBeenCalledTimes(1));
     const call = z.object({ path: z.object({ sportLeagueId: z.string() }), body: TestSlotBodySchema }).parse(createTestSlotMock.mock.calls[0][0]);
     expect(call.path).toEqual({ sportLeagueId: 'league-1' });
-    expect(call.body).toMatchObject({ slotDefinitionId: 'def-masters', label: 'QA B', startsAtPrecision: 'DATE_TIME' });
-    expect(call.body.startsAt).toContain('2026-04-09T');
-    expect(call.body).not.toHaveProperty('endsAt');
+    expect(call.body).toMatchObject({ slotDefinitionId: 'def-masters', label: 'QA B', start: { precision: 'DATE_TIME' } });
+    expect(call.body.start.at).toContain('2026-04-09T');
+    expect(call.body).not.toHaveProperty('end');
     await waitFor(() => expect(screen.getByTestId('root-admin-sport-event-create-slot')).toHaveValue('added'));
   });
 
@@ -255,7 +256,7 @@ describe('RootAdminSportEventCreatePage', () => {
     fireEvent.click(screen.getByTestId('root-admin-test-slot-create-submit'));
 
     expect(await screen.findByText('This Season already has a test slot with that label for that slot.')).toBeInTheDocument();
-    expect(z.object({ body: TestSlotBodySchema }).parse(createTestSlotMock.mock.calls[0][0]).body.endsAt).toContain('2026-04-12T');
+    expect(z.object({ body: TestSlotBodySchema }).parse(createTestSlotMock.mock.calls[0][0]).body.end?.at).toContain('2026-04-12T');
   });
 
   it('offers only the test event form, with no way to browse or link a provider\'s events', async () => {
