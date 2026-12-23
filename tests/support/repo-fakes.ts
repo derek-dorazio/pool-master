@@ -54,7 +54,6 @@ import type {
   ContestCreate,
   ContestEntryCreate,
   ContestConfigTemplateRepository,
-  LeagueCupSettingsWriter,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntrySlotStandingRepository,
@@ -63,15 +62,9 @@ import type {
   ContestHead,
   ContestRepository,
   ContestSquaresRepository,
-  EmailMessageRepository,
-  InvitationEmailTransaction,
   LeagueInvitationRepository,
-  LeagueJoinRepositories,
-  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
-  MembershipRepositories,
-  MembershipTransaction,
   ParticipantProviderMappingRepository,
   ParticipantRepository,
   SportEventParticipantRepository,
@@ -224,6 +217,7 @@ export function fakePasswordResetTokenRepo(overrides: Partial<PasswordResetToken
 /** An undo-link store with no live link. */
 export function fakeEmailChangeUndoTokenRepo(overrides: Partial<EmailChangeUndoTokenRepository> = {}): EmailChangeUndoTokenRepository {
   return {
+    issue: nothing(),
     findLive: one(),
     claim: one(),
     cancelIssuedFrom: nothing(),
@@ -241,11 +235,6 @@ export function fakeUserCredentialsRepo(overrides: Partial<UserCredentialsReposi
   };
 }
 
-/** The cup settings write's fake: answers the league with the settings written. */
-export function fakeLeagueCupSettingsWriter(): LeagueCupSettingsWriter {
-  return { replaceCupSettings: echoUpdate() };
-}
-
 export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {
   return {
     findById: one(),
@@ -256,6 +245,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     create: echoCreate('league'),
     deleteLeagueCascade: jest.fn().mockResolvedValue(true),
     replaceDetails: echoUpdate(),
+    replaceCupSettings: echoUpdate(),
     inactivate: echoChange(() => ({ status: LeagueStatus.INACTIVE })),
     activate: echoChange(() => ({ status: LeagueStatus.ACTIVE })),
     changePlan: jest.fn().mockImplementation(async (id: string, change: { toPlan: string }) => ({ id, plan: change.toPlan })),
@@ -351,62 +341,14 @@ export function fakeSquadOwnerInvitationRepo(
 }
 
 /**
- * A `MembershipTransaction` that runs its work straight against the service's own fakes, for
- * service tests that assert results rather than atomicity. It commits everything and rolls back
- * nothing; the in-memory league world's `transaction` is the one that rolls back.
+ * A league or invitation service's deps with the team repositories its join writes through: the
+ * `squads` and `squadMemberships` given, or neutral fakes that take the joiner's team.
  */
-export function passThroughMembershipTransaction<D extends MembershipRepositories>(
-  deps: D,
-): D & { membershipTransaction: MembershipTransaction } {
-  return {
-    ...deps,
-    membershipTransaction: {
-      run: async (work) => work({
-        leagueMemberships: deps.leagueMemberships,
-        squads: deps.squads,
-        squadMemberships: deps.squadMemberships,
-        squadOwnerInvitations: deps.squadOwnerInvitations,
-      }),
-    },
-  };
-}
-
-/**
- * A league or invitation service's deps with a pass-through `joins` over their own fakes, for
- * service tests that assert results rather than atomicity. The `squads` and `squadMemberships`
- * given, or neutral fakes, take the joiner's team; the in-memory league world's `joins` is the
- * one that rolls back.
- */
-export function withPassThroughJoins<D extends {
-  leagues: Pick<LeagueRepository, 'create'>;
-  memberships: Pick<LeagueMembershipRepository, 'create' | 'rejoinAsMember' | 'lockLeague' | 'findByLeagueAndUser'>;
-  invitations?: Pick<LeagueInvitationRepository, 'recordUse' | 'findById'>;
-  squads?: SquadRepository;
-  squadMemberships?: SquadMembershipRepository;
-}>(deps: D): Omit<D, 'squads' | 'squadMemberships'> & { joins: LeagueJoinTransaction } {
+export function withTeamRepos<D extends object>(
+  deps: D & { squads?: SquadRepository; squadMemberships?: SquadMembershipRepository },
+): Omit<D, 'squads' | 'squadMemberships'> & { squads: SquadRepository; squadMemberships: SquadMembershipRepository } {
   const { squads = fakeSquadRepo(), squadMemberships = fakeSquadMembershipRepo(), ...rest } = deps;
-  return {
-    ...rest,
-    joins: passThroughLeagueJoins({
-      leagues: deps.leagues,
-      leagueMemberships: deps.memberships,
-      squads,
-      squadMemberships,
-      leagueInvitations: deps.invitations ?? fakeLeagueInvitationRepo(),
-    }),
-  };
-}
-
-/**
- * An `InvitationEmailTransaction` that writes straight to the invitations and outbox given, for
- * service tests that assert results rather than atomicity. It rolls back nothing; the in-memory
- * league world's `invitationEmails` is the one that rolls back.
- */
-export function passThroughInvitationEmails(
-  invitations: Pick<LeagueInvitationRepository, 'createMany'>,
-  emails: Pick<EmailMessageRepository, 'recordMany'>,
-): InvitationEmailTransaction {
-  return { run: async (work) => work({ invitations, emails }) };
+  return { ...rest, squads, squadMemberships };
 }
 
 /**
@@ -445,15 +387,6 @@ export function fakeLeagueInvitationRepo(
     ...overrides,
   };
   return repo;
-}
-
-/**
- * A `LeagueJoinTransaction` that runs its work straight against the service's own fakes, for
- * service tests that assert results rather than atomicity. It rolls back nothing; the in-memory
- * league world's `joins` is the one that rolls back.
- */
-export function passThroughLeagueJoins(repos: LeagueJoinRepositories): LeagueJoinTransaction {
-  return { run: async (work) => work(repos) };
 }
 
 const noCounts = () => jest.fn().mockResolvedValue(new Map());
@@ -519,6 +452,8 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findSlotStartTiming: jest.fn().mockResolvedValue(null),
     isTestEvent: jest.fn().mockResolvedValue(null),
     coversTestSlot: jest.fn().mockResolvedValue(false),
+    findNameShape: jest.fn().mockResolvedValue(null),
+    writeFacts: one(),
     findEmptyTierNumbers: noCounts(),
     countContests: noCounts(),
     countBySportLeagues: noCounts(),

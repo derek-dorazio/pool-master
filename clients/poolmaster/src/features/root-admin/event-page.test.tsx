@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { EventNameSetBy } from '@poolmaster/contract';
 import type {
   ActivityJobDto,
   SportEventContestDto,
@@ -816,12 +817,12 @@ describe('Event page ⚙ dialog Edit', () => {
     expect(await within(dialog).findByTestId('root-admin-event-settings-dialog-facts')).toBeInTheDocument();
   });
 
-  it('leaves a provider-synced event\'s name, venue and dates out of the form, and saves only what an admin still owns', async () => {
-    updateEventMock.mockResolvedValue({ data: { event: tournament({ isTestData: false, location: 'Hoylake' }) } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ isTestData: false }) });
+  it('leaves a synced event\'s dates, and a name its competition sets, out of the form, and saves a location alone with no note', async () => {
+    updateEventMock.mockResolvedValue({ data: { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION, location: 'Hoylake' }) } });
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION }) });
 
     const dialog = await openSettingsEdit();
-    for (const field of ['name', 'venue', 'start', 'end']) {
+    for (const field of ['name', 'start', 'end', 'note']) {
       expect(within(dialog).queryByTestId(`root-admin-sport-event-edit-${field}`)).not.toBeInTheDocument();
     }
     await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-location'));
@@ -830,6 +831,21 @@ describe('Event page ⚙ dialog Edit', () => {
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
     expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { location: 'Hoylake' });
+  });
+
+  it('saves a synced event\'s changed name and venue as a correction only once it has a note, where the feed sets the name', async () => {
+    updateEventMock.mockResolvedValue({ data: { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.FEED, venue: 'Royal Troon' }) } });
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.FEED }) });
+
+    const dialog = await openSettingsEdit();
+    await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-venue'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-venue'), 'Royal Troon');
+    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-save')).toBeDisabled();
+    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-note'), 'The feed has last year\'s course');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
+
+    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
+    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { venue: 'Royal Troon', note: 'The feed has last year\'s course' });
   });
 
   it('refuses a blank name before saving, and offers no rounds or par: they are the event\'s slots\' and its scores\'', async () => {

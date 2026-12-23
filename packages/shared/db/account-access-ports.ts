@@ -119,11 +119,31 @@ export interface LiveEmailChangeUndoLink {
   oldEmail: string;
 }
 
+/** An undo link for one email change (#903 A5), stored only as its hash. */
+export interface EmailChangeUndoTokenIssue {
+  /** Chosen by the caller, so the email about the link can name it before the write. */
+  id: string;
+  userId: string;
+  tokenHash: string;
+  oldEmail: string;
+  expiresAt: Date;
+  createdAt: Date;
+  /** The account's undo rows created before this are deleted. */
+  pruneBefore: Date;
+}
+
 /**
- * Email-change undo links. A link is issued with the change it undoes, in that change's own
- * transaction (`EmailChangeTransaction`); this port is the undo's side.
+ * Email-change undo links. A link is issued in the unit of work of the change it undoes (#2680),
+ * with the account's new address and the notice to the old one, so the address never changes
+ * without the old one being told and given the way back.
  */
 export interface EmailChangeUndoTokenRepository {
+  /**
+   * Stores the link, and deletes the account's undo rows created before `pruneBefore`.
+   * Due: retention: the user's undo links older than the kept window are deleted as a new one is issued.
+   */
+  issue(token: EmailChangeUndoTokenIssue): Promise<void>;
+
   /**
    * The link stored under this hash, when it can still be used at `now`, or null.
    * Due: a link's expiry has not come.

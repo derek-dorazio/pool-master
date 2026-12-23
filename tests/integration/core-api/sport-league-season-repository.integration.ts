@@ -503,7 +503,7 @@ describe('PrismaSportLeagueSeasonRepository Season slots', () => {
       data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: `Synced slot event ${randomUUID()}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2028-03-01T00:00:00.000Z'), endsAt: null, endsAtPrecision: null }])).startDate },
     });
     const repository = new PrismaSportLeagueSeasonRepository(getPrisma());
-    const record = () => repository.recordSyncedSlots({ eventSlots: [{ sportEventId: event.id, sportLeagueSeasonId: seasonId, seasonSlotId: slotOf(definitions.week) }], slotDates: [], confirmedWindows: [] });
+    const record = () => repository.recordSyncedSlots({ eventSlots: [{ sportEventId: event.id, sportLeagueSeasonId: seasonId, seasonSlotId: slotOf(definitions.week) }], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] } });
 
     await record();
     await record();

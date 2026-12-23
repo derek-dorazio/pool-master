@@ -4,16 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
   PrismaContestRepository,
-  PrismaInvitationEmailTransaction,
   PrismaSquadMembershipRepository,
+  PrismaSquadRepository,
   PrismaLeagueInvitationRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaMembershipTransaction,
   PrismaUserRepository,
-  PrismaLeagueJoinTransaction,
   PrismaChampionshipProfileRepository,
-  PrismaLeagueCupSettingsTransaction,
   PrismaPointsProfileRepository,
 } from '../../../packages/core-api/src/adapters';
 import { InvitationService } from '../../../packages/core-api/src/modules/leagues/invitation-service';
@@ -74,7 +71,8 @@ function task() {
     cache,
     // Its writes take the league's membership lock, which holds only inside a unit of work (#3503).
     memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())), ['create', 'changeRole', 'rejoinAsMember', 'inactivate']),
-    transaction: new PrismaMembershipTransaction(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
+    /** The same repository for a test that opens the unit of work itself, to act while it is open. */
+    inOpenUnit: new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
   };
 }
 
@@ -104,9 +102,9 @@ describe('league membership cache: "not a member" is never kept', () => {
     const b = task();
 
     const refused = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
-    await request(() => b.transaction.run((repos) => repos.leagueMemberships.create({
+    await request(() => b.memberships.create({
       leagueId: league.id, userId: joiner.id, role: LeagueRole.MEMBER, joinedAt: new Date(),
-    })));
+    }));
     const next = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
 
     expect(refused).toBeNull();
@@ -195,22 +193,22 @@ describe('league membership cache: a task forgets on its own writes', () => {
     const a = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
-    await request(() => a.transaction.run((repos) => repos.leagueMemberships.inactivate({ id: commissionerMembershipId, leagueId: league.id })));
+    await request(() => a.memberships.inactivate({ id: commissionerMembershipId, leagueId: league.id }));
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(after?.status).toBe(LeagueMembershipStatus.INACTIVE);
   });
 
-  it('does not keep the row from before a membership transaction committed, read while it ran', async () => {
+  it('does not keep the row from before a unit of work committed, read while it was open', async () => {
     const { league, commissioner, commissionerMembershipId } = await seedLeague();
     const a = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
     a.cache.forget(league.id, commissioner.id);
 
     const seen: { during?: Awaited<ReturnType<typeof a.memberships.findByLeagueAndUser>> } = {};
-    await a.transaction.run(async (repos) => {
-      await repos.leagueMemberships.changeRole({ id: commissionerMembershipId, leagueId: league.id }, LeagueRole.MEMBER);
-      // Another request on this task, outside the transaction, still sees the committed row.
+    await asWriteRoute(async () => {
+      await a.inOpenUnit.changeRole({ id: commissionerMembershipId, leagueId: league.id }, LeagueRole.MEMBER);
+      // Another request on this task, outside the unit of work, still sees the committed row.
       seen.during = await outsideUnitOfWork(() => request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id)));
     });
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
@@ -235,18 +233,16 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
       leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache, rowLocksOver(getAppPrisma())),
+      squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       domainEvents: testDomainEvents(),
-      squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       email: emailServiceInto(),
-      invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),
     }), viaMemberRequest);
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => b.memberships.inactivate(row));
-    const rejoined = await request(() => invitations.acceptInvitation(invite.inviteCode, joiner.id));
+    const rejoined = await request(() => asWriteRoute(() => invitations.acceptInvitation(invite.inviteCode, joiner.id)));
 
     expect(cachedOnA?.status).toBe(LeagueMembershipStatus.ACTIVE);
     expect(rejoined.status).toBe(LeagueMembershipStatus.ACTIVE);
@@ -277,11 +273,10 @@ describe('league membership cache: deleting a league', () => {
     const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
       leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       memberships,
-      joins: new PrismaLeagueJoinTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
+      squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       pointsProfiles: new PrismaPointsProfileRepository(getAppPrisma()),
       championshipProfiles: new PrismaChampionshipProfileRepository(getAppPrisma()),
-      cupSettings: new PrismaLeagueCupSettingsTransaction(getAppPrisma()),
       contests: integrationAdapters().contests,
     });
 

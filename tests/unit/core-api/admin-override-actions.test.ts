@@ -28,6 +28,7 @@ import {
   type StartWithPrecision,
   type AdminOverrideScope,
   AdminOverrideLockScope,
+  MatchStatus,
 } from '@poolmaster/shared/domain';
 import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -56,6 +57,7 @@ const FIELD_ROW_ONE = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: '
 const SEASON_ONE = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
 const PARTICIPANT_ONE = { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: 'league-1', participantId: 'participant-1' } as const;
 const VALUATION_ONE = { subject: AdminOverrideSubject.SLOT_VALUATION, sportEventId: 'event-1', sportEventParticipantId: 'field-row-1', seasonSlotId: 'slot-1', valuationId: 'valuation-1' } as const;
+const EVENT_ONE = { subject: AdminOverrideSubject.EVENT, sportEventId: 'event-1', sportLeagueId: 'league-1' } as const;
 
 function record(overrides: OverrideFixture<AdminOverrideRecord> = {}): AdminOverrideRecord {
   return {
@@ -111,7 +113,7 @@ function eventOf(state: EventSyncState) {
   };
 }
 
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; tierKey?: string | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[]; event?: EventSyncState; leagueProvider?: ProviderCode | null; eventsSync?: { providerCode: ProviderCode; runs: boolean } | null; gameStatus?: MatchStatus | null } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   // Each scope lock taken, with how many overrides had been read when it was: an action reads its fact under the lock.
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
@@ -120,16 +122,24 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   // write, read by the league's selected provider), a calculation runs again, or (null) the value clears.
   const bySync = <Fact extends AdminOverrideFact>(syncKinds: readonly [EventSyncKind, ...EventSyncKind[]]): AdminOverrideFeedReturnOf<Fact> => ({ by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds, sportEventIdOf: () => 'event-1' });
   const byNextWrite = <Fact extends AdminOverrideFact>(): AdminOverrideFeedReturnOf<Fact> => ({ by: AdminOverrideFeedReturn.NEXT_FEED_WRITE, selectedProviderOf: () => Promise.resolve(state.leagueProvider === undefined ? ProviderCode.BALLDONTLIE : state.leagueProvider) });
-  const access = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, returns: AdminOverrideFeedReturnOf<Fact> | 'RECALCULATES' | null, unstatedValue: Value | null = null): AdminOverrideFactAccess<Value, Fact> => ({
+  // An event's own fact comes back by its league's events sync of the event's Season (#3285), queued while one can run.
+  const byLeagueEventsSync = <Fact extends AdminOverrideFact>(): AdminOverrideFeedReturnOf<Fact> => ({
+    by: AdminOverrideFeedReturn.LEAGUE_EVENTS_SYNC,
+    syncOf: () => Promise.resolve(state.eventsSync === undefined ? { providerCode: ProviderCode.BALLDONTLIE, runs: true } : state.eventsSync),
+    queueSync: (override) => { calls.push(['queueLeagueEventsSync', override.id]); return Promise.resolve(); },
+  });
+  const access = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, returns: AdminOverrideFeedReturnOf<Fact> | 'RECALCULATES' | null, unstatedValue: Value | null = null, syncLeavesCorrectedValue = false): AdminOverrideFactAccess<Value, Fact> => ({
     read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
     settledSlotsOf: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.settled === undefined ? null : SETTLED_SLOT] as const))),
+    // These cases end no removal: the offers' own cases decide one that does.
+    removalsEndedOf: () => Promise.resolve(new Set<string>()),
     readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
     afterRemoval: returns === null
       ? { kind: 'CLEARS' }
       : returns === 'RECALCULATES'
         ? { kind: 'RECALCULATES', recalculate: (override) => { calls.push([`${name}.recalculate`, override.id]); return Promise.resolve(); } }
-        : { kind: 'FEED', returns, write: (_override, written, source) => { calls.push([`${name}.feedWrite`, written, source]); return Promise.resolve(); }, unstatedValue },
+        : { kind: 'FEED', returns, write: (_override, written, source) => { calls.push([`${name}.feedWrite`, written, source]); return Promise.resolve(); }, unstatedValue, syncLeavesCorrectedValue },
   });
   // The one set of fact accesses both the actions and the offers read through, as the composition root wires them.
   const facts = storedFactAccesses({
@@ -142,11 +152,16 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: access<number, typeof AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN>('odds', null, null),
     [AdminOverrideFact.FIELD_ROW_STATUS]: access<SportEventParticipantStatus, typeof AdminOverrideFact.FIELD_ROW_STATUS>('status', state.status ?? null, bySync([ProviderSyncKind.FIELD]), SportEventParticipantStatus.ACTIVE),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: access<SeasonScheduleState, typeof AdminOverrideFact.SEASON_SCHEDULE_STATE>('schedule', null, null),
+    [AdminOverrideFact.SEASON_SLOT_START]: access<StartWithPrecision, typeof AdminOverrideFact.SEASON_SLOT_START>('slotStart', null, null),
     [AdminOverrideFact.PARTICIPANT_NAME]: access<ParticipantName, typeof AdminOverrideFact.PARTICIPANT_NAME>('name', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: access<string, typeof AdminOverrideFact.PARTICIPANT_NATIONALITY>('nationality', null, byNextWrite()),
     [AdminOverrideFact.PARTICIPANT_STATUS]: access<ParticipantStatus, typeof AdminOverrideFact.PARTICIPANT_STATUS>('participant status', null, byNextWrite()),
     [AdminOverrideFact.SLOT_VALUATION_TIER]: access<string, typeof AdminOverrideFact.SLOT_VALUATION_TIER>('tier', state.tierKey ?? null, 'RECALCULATES'),
     [AdminOverrideFact.SLOT_VALUATION_PRICE]: access<number, typeof AdminOverrideFact.SLOT_VALUATION_PRICE>('price', null, 'RECALCULATES'),
+    [AdminOverrideFact.EVENT_NAME]: access<string, typeof AdminOverrideFact.EVENT_NAME>('event name', null, byLeagueEventsSync()),
+    [AdminOverrideFact.EVENT_VENUE]: access<string, typeof AdminOverrideFact.EVENT_VENUE>('venue', 'Royal Troon', byLeagueEventsSync()),
+    // A game's status: the score sync never moves a cancelled game back, so a removal writes the unstated status first.
+    [AdminOverrideFact.GAME_STATUS]: access<MatchStatus, typeof AdminOverrideFact.GAME_STATUS>('game status', state.gameStatus ?? null, bySync([ProviderSyncKind.SCORES]), MatchStatus.SCHEDULED, true),
   });
   const actions = new AdminOverrideActions({
     overrides: {
@@ -163,7 +178,9 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
         findByIds: () => Promise.resolve(override === null ? [] : [override]),
         standingOverridesOf: () => Promise.resolve(state.standingNow === true ? [STANDING] : []),
         standingOverridesForGames: () => Promise.resolve([]),
+        standingOverridesOn: () => Promise.resolve([]),
       },
+      slots: { findSlotStartTargets: () => Promise.resolve([]) },
       startGames: { findStartFindingGames: () => Promise.resolve(new Map()) },
       now: () => new Date(),
       facts,
@@ -394,6 +411,78 @@ describe('AdminOverrideActions', () => {
     expect(calls).toEqual([]);
   });
 
+  describe('removing a correction of an event\'s own venue, which its league\'s events sync writes (#3285)', () => {
+    const venueCorrection = (held: { heldFeedValue: AdminOverrideStoredValue; heldFeedValueAt: Date } | null) => record({
+      fact: AdminOverrideFact.EVENT_VENUE, subjectId: 'event-1', where: EVENT_ONE, heldFeedValue: held?.heldFeedValue ?? null, heldFeedValueAt: held?.heldFeedValueAt ?? null,
+    });
+
+    it('writes the feed\'s venue the correction held at once, as the events sync\'s provider\'s, queueing no sync', async () => {
+      const { actions, calls } = setup(venueCorrection({ heldFeedValue: 'Royal Portrush', heldFeedValueAt: HELD_AT }));
+
+      const result = await actions.remove('override-1', ADMIN);
+
+      expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: 'Royal Portrush', feedValueAt: HELD_AT, providerCode: ProviderCode.BALLDONTLIE, automaticResettle: null });
+      expect(calls).toEqual([
+        ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, 'Royal Troon'],
+        ['venue.feedWrite', 'Royal Portrush', { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }],
+        ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+      ]);
+    });
+
+    it('with no feed value held, queues the league\'s events sync of the event\'s Season and leaves the admin\'s venue until it writes the feed\'s', async () => {
+      const { actions, calls } = setup(venueCorrection(null));
+
+      const result = await actions.remove('override-1', ADMIN);
+
+      expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: null, automaticResettle: null });
+      expect(calls).toEqual([
+        ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, 'Royal Troon'],
+        ['queueLeagueEventsSync', 'override-1'],
+        ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+      ]);
+    });
+
+    it('offers no Remove where no feed value is held and no events sync can run for the event\'s Season, nor where no provider syncs the league\'s events', async () => {
+      for (const eventsSync of [{ providerCode: ProviderCode.BALLDONTLIE, runs: false }, null]) {
+        const { actions, calls } = setup(venueCorrection(null), { eventsSync });
+
+        const view = await actions.get('override-1');
+
+        expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+        expect(calls.filter(([call]) => call === 'queueLeagueEventsSync')).toEqual([]);
+      }
+    });
+  });
+
+  describe('removing a game\'s cancellation, which the score sync never moves back by itself (#3284)', () => {
+    const cancellation = (heldFeedValue: AdminOverrideStoredValue | null) => record({
+      fact: AdminOverrideFact.GAME_STATUS, subjectId: 'game-1', where: GAME_ONE, heldFeedValue, heldFeedValueAt: heldFeedValue === null ? null : HELD_AT,
+    });
+
+    it('puts the game back on the schedule and queues the scores sync while the sync runs, whatever the feed held out', async () => {
+      const { actions, calls } = setup(cancellation(MatchStatus.COMPLETED), { gameStatus: MatchStatus.CANCELLED });
+
+      const view = await actions.get('override-1');
+      await actions.remove('override-1', ADMIN);
+
+      expect(view.consequences.find(({ action }) => action === ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: MatchStatus.SCHEDULED, syncQueued: true });
+      expect(calls.filter(([call]) => call === 'game status.write')).toEqual([['game status.write', MatchStatus.SCHEDULED]]);
+    });
+
+    it('offers no Remove, and refuses it 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED writing nothing, where the sync cannot run to follow it, held feed status or none: neither would be the feed\'s again', async () => {
+      for (const held of [MatchStatus.COMPLETED, null]) {
+        const { actions, calls } = setup(cancellation(held), { gameStatus: MatchStatus.CANCELLED, event: EventSyncState.PAST_WINDOW });
+
+        const view = await actions.get('override-1');
+
+        expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+        expect(calls.filter(([call]) => call.startsWith('game status.') && call !== 'game status.readValues')).toEqual([]);
+      }
+    });
+  });
+
   describe('removing a correction of a participant\'s own fact, which no run can be queued for (#3285)', () => {
     const FED_NAME = { name: 'Ludvig Aberg', firstName: 'Ludvig', lastName: 'Aberg' };
     const nameCorrection = (held: { heldFeedValue: AdminOverrideStoredValue; heldFeedValueAt: Date } | null) => record({
@@ -449,11 +538,15 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: { fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, where: FIELD_ROW_ONE },
       [AdminOverrideFact.FIELD_ROW_STATUS]: { fact: AdminOverrideFact.FIELD_ROW_STATUS, where: FIELD_ROW_ONE },
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_ONE },
+      [AdminOverrideFact.SEASON_SLOT_START]: { fact: AdminOverrideFact.SEASON_SLOT_START, where: { ...SEASON_ONE, subject: AdminOverrideSubject.SEASON_SLOT, seasonSlotId: 'slot-1' } },
       [AdminOverrideFact.PARTICIPANT_NAME]: { fact: AdminOverrideFact.PARTICIPANT_NAME, where: PARTICIPANT_ONE },
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: { fact: AdminOverrideFact.PARTICIPANT_NATIONALITY, where: PARTICIPANT_ONE },
       [AdminOverrideFact.PARTICIPANT_STATUS]: { fact: AdminOverrideFact.PARTICIPANT_STATUS, where: PARTICIPANT_ONE },
       [AdminOverrideFact.SLOT_VALUATION_TIER]: { fact: AdminOverrideFact.SLOT_VALUATION_TIER, where: VALUATION_ONE },
       [AdminOverrideFact.SLOT_VALUATION_PRICE]: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, where: VALUATION_ONE },
+      [AdminOverrideFact.EVENT_NAME]: { fact: AdminOverrideFact.EVENT_NAME, where: EVENT_ONE },
+      [AdminOverrideFact.EVENT_VENUE]: { fact: AdminOverrideFact.EVENT_VENUE, where: EVENT_ONE },
+      [AdminOverrideFact.GAME_STATUS]: { fact: AdminOverrideFact.GAME_STATUS, where: GAME_ONE },
     };
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);

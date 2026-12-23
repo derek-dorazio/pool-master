@@ -322,3 +322,43 @@ export function kickoffGameOfStartFinding<T extends StartFindingGame>(games: rea
     : dated.filter(({ start }) => start.at.getTime() === first.at.getTime() && start.precision === first.precision).map(({ game }) => game);
   return [...candidates].sort((left, right) => left.matchNumber - right.matchNumber || left.gameNumber - right.gameNumber)[0] ?? null;
 }
+
+/** Why a root admin may not enter a Season slot's start now (#3498). */
+export const SlotStartEntryRefusal = {
+  /** A test slot's dates are a root admin's own, set with the slot. */
+  TEST_SLOT: 'TEST_SLOT',
+  /** A Game is placed on the slot: its start follows its Games, and a Game's kickoff is entered instead (#3497). */
+  GAMES_PLACED: 'GAMES_PLACED',
+  /** The slot is under way, finished or cancelled: its start is what it was. */
+  NOT_SCHEDULED: 'NOT_SCHEDULED',
+  /** The feed sent the slot's start with its time: it is the feed's. */
+  FED: 'FED',
+} as const;
+export type SlotStartEntryRefusal = (typeof SlotStartEntryRefusal)[keyof typeof SlotStartEntryRefusal];
+
+/** A Season slot as the start entry offer reads it (#3498). */
+export interface SlotStartEntryFacts {
+  isTestData: boolean;
+  status: SeasonSlotStatus;
+  /** Whether a Game of the slot's event is placed on it. */
+  hasPlacedGames: boolean;
+  /** Its start now, with its precision; null with none. */
+  start: StartWithPrecision | null;
+  /** A standing SEASON_SLOT_START fill is on it: the start is a root admin's. */
+  startEntered: boolean;
+}
+
+/**
+ * Whether a root admin may enter a Season slot's start now (#3498), and if not why: the one offer
+ * rule, for the entry itself and for the Findings row of the start finding that names the slot. A
+ * scheduled slot that is no test slot and has no Game placed, whose start is missing or a day only,
+ * or is a root admin's entry that can still be corrected. A slot with a Game takes the Game's
+ * kickoff entry instead, so the two never date one slot differently.
+ */
+export function slotStartEntryRefusalOf(slot: SlotStartEntryFacts): SlotStartEntryRefusal | null {
+  if (slot.isTestData) return SlotStartEntryRefusal.TEST_SLOT;
+  if (slot.hasPlacedGames) return SlotStartEntryRefusal.GAMES_PLACED;
+  if (slot.status !== SeasonSlotStatus.SCHEDULED) return SlotStartEntryRefusal.NOT_SCHEDULED;
+  if (slot.start?.precision === StartPrecision.DATE_TIME && !slot.startEntered) return SlotStartEntryRefusal.FED;
+  return null;
+}

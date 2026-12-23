@@ -87,7 +87,7 @@ describe('sync findings routes', () => {
   });
 
   it('passes no waive note to the service when a status change sends none, naming the admin who made it', async () => {
-    changeStatus.mockResolvedValue({ finding, actions: [], kickoffGame: null, resettleQueuedAt: null });
+    changeStatus.mockResolvedValue({ finding, actions: [], kickoffGame: null, slotStart: null, resettleQueuedAt: null });
 
     const response = await app.inject({ method: 'POST', url: `/${FINDING_ID}/status`, headers, payload: { action: 'RESOLVE', seenStatus: 'OPEN' } });
 

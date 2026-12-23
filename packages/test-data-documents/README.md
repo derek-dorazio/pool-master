@@ -1,0 +1,54 @@
+# @poolmaster/test-data-documents
+
+Test data as provider documents (#3290): the documents the `TEST_DATA` provider's leagues are
+loaded with, and the code that writes, dates and sends them. It depends on the contract package
+alone (the SDK and the document schemas), with no Prisma and no API import, so tests and the
+sender share it and neither can reach the database through it.
+
+## What is here
+
+| Part | What it does |
+|---|---|
+| `src/writer/` | Builds a league's documents from a description of its events, one module per scoring family (`stroke-play.ts` first). It names no league: every value comes from the description. A writer states every value its family's real feed states, so test data runs the fed path (stroke play: each golfer's leaderboard place). |
+| `src/shift.ts` | Moves every instant of a document by a whole number of weeks. Which values are instants is read from the contract's schema of a load, never from a list of field names. |
+| `src/document-set.ts`, `src/read-set.ts` | A document set: a folder with a `manifest.json` (provenance, the sport league by URL segment, the provider league, the documents in load order, each SCORES document's due moment) and its documents. Any document the contract would refuse fails when the set is read. |
+| `src/sender.ts` | Loads a set into a running PoolMaster through its API as a root admin. Routes only. |
+| `sets/` | The committed sets, one folder per test data file and sport league, with last season's dates. |
+
+## How the sender runs
+
+1. It makes the test data provider and the set's provider league where they are missing.
+2. For each kind the set holds, it looks at what the sport league's sync of that kind reads:
+   - nothing: it selects the test data provider league for it and writes the identity mappings;
+   - the set's provider league: nothing to set up;
+   - another provider: it sends no document of that kind, and says so on each one's row
+     (`OTHER_PROVIDER`). The sender never changes a selection that exists; switching a fed league
+     to test data is a root admin's action on the switch screen.
+3. It gives the league's current Season the documents' Season id, unless the Season already has an
+   id at the provider league (selecting a provider that names our keys gives it one), and loads
+   Season-wide documents under the id it has.
+4. It works out the move once: at the first load, the whole weeks that start the set's first event
+   `firstStartAfterMs` from now (never earlier); on every later run, read back from the EVENTS
+   document as last loaded (`getNewestProviderDocument`), never from the time of the run. A day-only
+   date stays at the start of its day and every game keeps its weekday; across a clock change a
+   local start drifts by an hour, which test data accepts.
+5. It sends each document in order, unless:
+   - its moment has not passed (`NOT_DUE`);
+   - a later document of the same sync and event is due too, which restates all of it
+     (`SUPERSEDED`): a run never sends an event's scores backwards;
+   - it equals the document last loaded for its sync (`UNCHANGED`).
+
+   A load the API answers with `PROVIDER_DOCUMENT_NOTHING_TO_SYNC` (its event takes no sync of
+   the kind now, such as scores for a draft) stores nothing and is recorded as `NOT_TAKEN_NOW`; a
+   later run sends it again. Whether an event takes a sync is the API's to say, never the sender's.
+   It waits for the league's jobs each load queues before the next, and no other league's.
+
+A run is safe to repeat and to resume after a run that stopped half way: what was loaded is not
+sent again. The events sync makes no event that has already started, so a set's EVENTS and FIELD
+documents load ahead of the first event, and its scores on later runs.
+
+## Converting a test data file
+
+`packages/core-api/scripts/seed-golf/to-documents.ts` converts a file of the old loader into sets,
+one per sport league; its usage is at its top. It is used once per file and is deleted with the old
+loader, after which the committed sets are the source.

@@ -93,6 +93,19 @@ describe('AdminOverrideConfirm', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('removes a Season slot\'s entered start on Yes, and closes once the API answers its slot', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
+    const slot = { subject: 'SEASON_SLOT' as const, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'slot-1' };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'SEASON_SLOT_START', where: slot, value: { fact: 'SEASON_SLOT_START', startsAt: '2027-04-08T12:40:00.000Z', precision: 'DATE_TIME' }, actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: slot, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('Your value is cleared');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
   it('words the automatic Re-settle the API names for clearing a fill on a settled result, with its counts and who is emailed, and toasts when the Re-settle it queued is due', async () => {
     const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: RESETTLE };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
@@ -130,14 +143,14 @@ describe('AdminOverrideConfirm', () => {
     expect(screen.getByTestId(`${TEST_ID}-who`)).not.toHaveTextContent('Ada Admin');
   });
 
-  it('says a removed correction on an event the feed can no longer be asked for writes the value the feed last sent, with when, and the Re-settle it causes', async () => {
+  it('says a removed correction whose feed value is held writes the value the feed last sent, with when, and the Re-settle it causes', async () => {
     mocks.getAdminOverride.mockResolvedValue({
       data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), actions: [{ action: 'REMOVE_OVERRIDE', removal: 'WRITES_HELD_FEED_VALUE' as const, feedValue: quarters(7, 3, 12), feedValueAt: '2026-11-22T18:30:00.000Z', automaticResettle: RESETTLE }] }),
     });
     openConfirm('REMOVE_OVERRIDE');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
-    expect(consequence).toHaveTextContent('Your correction is closed. The feed can no longer be asked for this event, so the value it last sent');
+    expect(consequence).toHaveTextContent('Your correction is closed, and the value the feed last sent');
     expect(consequence).toHaveTextContent(/sent .*2026.*\) is written now\./);
     expect(consequence).toHaveTextContent('its slot settles again by itself after the change, reaching 3 contests in 2 leagues.');
     expect(consequence).not.toHaveTextContent('the feed is asked for this event now');
@@ -158,6 +171,29 @@ describe('AdminOverrideConfirm', () => {
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('says a removed correction of an event\'s venue writes the venue the feed last sent, naming it, and removes it on Yes', async () => {
+    const event = { subject: 'EVENT' as const, sportLeagueId: 'league-1', sportEventId: 'event-1' };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'WRITES_HELD_FEED_VALUE' as const, feedValue: { fact: 'EVENT_VENUE' as const, venue: 'Royal Portrush' }, feedValueAt: '2026-11-22T18:30:00.000Z', automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'EVENT_VENUE', kind: 'CORRECTION', where: event, value: { fact: 'EVENT_VENUE', venue: 'Royal Troon' }, actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: event, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('the value the feed last sent (Royal Portrush, sent');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('says a removed correction of an event\'s name asks the feed now, naming the name it last sent', async () => {
+    const event = { subject: 'EVENT' as const, sportLeagueId: 'league-1', sportEventId: 'event-1' };
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'EVENT_NAME', kind: 'CORRECTION', where: event, value: { fact: 'EVENT_NAME', name: 'The 153rd Open' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: { fact: 'EVENT_NAME' as const, name: 'The Open' }, automaticResettle: null }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE', vi.fn(), Sport.GOLF);
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('which last sent The Open.');
   });
 
   it.each([
@@ -184,6 +220,17 @@ describe('AdminOverrideConfirm', () => {
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent('Your correction is closed and Active, the value it started with, is written now.');
     expect(consequence.textContent.includes('The feed is asked for this event too')).toBe(asksFeed);
+  });
+
+  it('says a removed cancellation of a game writes Scheduled now and asks the feed for the event too', async () => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'GAME_STATUS', kind: 'CORRECTION', value: { fact: 'GAME_STATUS', status: 'CANCELLED' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'WRITES_UNSTATED_VALUE' as const, valueBecomes: { fact: 'GAME_STATUS' as const, status: 'SCHEDULED' as const }, syncQueued: true, automaticResettle: null }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your correction is closed and Scheduled, the value it started with, is written now.');
+    expect(consequence).toHaveTextContent('The feed is asked for this event too');
   });
 
   it.each([

@@ -14,6 +14,7 @@ import type {
   LockTime,
   StartPrecision,
   StartWithPrecision,
+  AdminOverrideSyncEffect,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -35,6 +36,7 @@ import type {
   SportLeagueFeedMapping,
   SportEventParticipantStatus,
   EnterableFactsWrite,
+  EventNameShape,
   FedFactsWrite,
   CalculatedFactsWrite,
   Participant,
@@ -255,6 +257,20 @@ export interface SportEventEdit {
   /** Its end with its precision (#3570): a day-only end stored at 00:00 UTC of its day; null clears it. */
   end?: StartWithPrecision | null;
   autoLifecycleEnabled?: boolean;
+}
+
+/** An event's own facts a root admin may correct (#3285): each given one is written, an omitted one kept. */
+export interface SportEventFactValues {
+  name?: string;
+  /** Null clears it: a test event's alone, whose venue no feed writes. */
+  venue?: string | null;
+}
+
+/** A write of an event's own facts, saying who writes them (#3285): a feed's carries what it did to the overrides it met. */
+export interface SportEventFactsWrite {
+  sportEventId: string;
+  values: SportEventFactValues;
+  enterableFacts: EnterableFactsWrite;
 }
 
 /**
@@ -572,6 +588,18 @@ export interface SportEventRepository {
    * a row on it) asks this. One read, for a route that only says whether an entry needs a note.
    */
   coversTestSlot(sportEventId: string): Promise<boolean>;
+  /**
+   * What says who sets the event's own name (#3285; `eventNameSourceOf`): whether it is a test
+   * event, and its first Season slot's definition and competition. Null for an unknown event, or one
+   * that covers no slot. One read.
+   */
+  findNameShape(sportEventId: string): Promise<EventNameShape | null>;
+  /**
+   * Writes an event's own name and venue (#3285), saying who writes them: a root admin's entry
+   * (whose override the entry records itself), a test event's, or the events sync's, which carries
+   * what it did to the standing overrides it met, applied in the same write.
+   */
+  writeFacts(write: SportEventFactsWrite): Promise<void>;
   /**
    * The numbers of the tiers no active field row is in, per event slot id (#2044), in tier order,
    * for each slot asked about (empty where none). An event can't be released while its first
@@ -1639,6 +1667,41 @@ export interface SportLeagueSeasonRepository {
    * events sync places by it.
    */
   setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
+  /**
+   * The Season slots as a root admin's start entry reads them (#3498): each with its league, Season,
+   * start and end, status, event and whether a Game is placed on it. Slots not found are left out.
+   * One read however many.
+   */
+  findSlotStartTargets(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartTarget[]>;
+  /**
+   * Writes one Season slot's start and end as a root admin's fill or its removal (#3498): a null
+   * start clears it. Its locks follow in the writer's unit of work (#3111). One statement.
+   */
+  writeSlotStart(write: SeasonSlotStartWrite): Promise<void>;
+}
+
+/** A Season slot as a root admin's start entry reads it (#3498): `findSlotStartTargets`. */
+export interface SeasonSlotStartTarget {
+  seasonSlotId: string;
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+  isTestData: boolean;
+  status: SeasonSlotStatus;
+  /** Its start with its precision; null with none. */
+  start: StartWithPrecision | null;
+  /** Its end with its precision; null with none. */
+  end: StartWithPrecision | null;
+  /** The event playing the slot; null while none does. */
+  sportEventId: string | null;
+  /** Whether a Game of its event is placed on it (one not moved to another). */
+  hasPlacedGames: boolean;
+}
+
+/** One Season slot's start and end as a root admin's fill writes them (#3498); a null start clears it. */
+export interface SeasonSlotStartWrite {
+  seasonSlotId: string;
+  start: StartWithPrecision | null;
+  end: StartWithPrecision | null;
 }
 
 /**
@@ -1782,6 +1845,11 @@ export interface SyncedSlotsRecord {
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
+  /**
+   * What the slots' new starts did to the root admins' standing start fills (#3498), written in the
+   * same transaction: a fill a timed start replaced or agreed with closes. None where no fill stood.
+   */
+  startFills: { at: Date; effects: readonly AdminOverrideSyncEffect[] };
 }
 
 /** What adding a test slot did: the slot, or why there is none. */

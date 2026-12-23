@@ -158,7 +158,7 @@ export async function writeGameScores(
   // The standing overrides of the event's side scores and periods (#3281, #3284), read first, under
   // the event's lock in the batch's unit of work (#3501): no root admin's entry or action comes
   // between this read, the stored values read next, and the write. One read, however many Games.
-  const standing = await standingOverridesToWrite(deps.overrides, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
+  const standing = await standingOverridesToWrite(deps.overrides, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.GAME_STATUS], { sportEventId });
   const [loaded, storedGames] = await Promise.all([
     deps.matches.findBySportEvent(sportEventId),
     deps.games.findBySportEvent(sportEventId, providerCode),
@@ -194,7 +194,7 @@ export async function writeGameScores(
       'Linked a provider game to the Game its teams play',
     );
   }
-  const placed: PlacedGame[] = [
+  const placedByFeed: PlacedGame[] = [
     ...games.flatMap((feed) => {
       const stored = mappedHere.get(feed.providerGameId);
       const match = stored === undefined ? undefined : matchById.get(stored.sportEventRoundMatchId);
@@ -202,6 +202,9 @@ export async function writeGameScores(
     }),
     ...placement.placed,
   ];
+  // A game whose status a root admin's correction holds (#3284) takes nothing from the feed while it differs: no score, result or status.
+  const statuses = decideGameStatuses(deps.providerCode, standing, placedByFeed);
+  const placed = placedByFeed.filter(({ gameId }) => !statuses.heldGameIds.has(gameId));
 
   const now = deps.now();
   const standingOf: StandingOf = (fact, gameId, sideNumber) => standing.find(({ fact: standingFact, where }) => standingFact === fact && where.subject === AdminOverrideSubject.GAME_SIDE && where.gameId === gameId && where.sideNumber === sideNumber) ?? null;
@@ -235,7 +238,7 @@ export async function writeGameScores(
     ]),
   ]));
   await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes,
-    enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: [...periods.overrideEffects, ...sideScoreOverrides.effects] },
+    enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...statuses.effects] },
   }, gamesChanged.jobs);
   gamesChanged.queued();
 
@@ -376,11 +379,11 @@ export async function writeGameScores(
       },
     ],
     updatesSkipped: games.length - persisted,
-    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows, ...sideScoreOverrides.rows, ...finalOverrides.rows]),
+    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows, ...sideScoreOverrides.rows, ...finalOverrides.rows, ...statuses.rows]),
     gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],
     resolvedGameFindings: periods.agree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
-    overrideFlags: [...periods.overrideFlags, ...sideScoreOverrides.flags, ...finalOverrides.flags],
-    closedOverrideIds: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...finalOverrides.effects].flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
+    overrideFlags: [...periods.overrideFlags, ...sideScoreOverrides.flags, ...finalOverrides.flags, ...statuses.flags],
+    closedOverrideIds: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...finalOverrides.effects, ...statuses.effects].flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
   };
 }
 
@@ -559,6 +562,38 @@ function decideSideScores(
     return outcome.decision === AutoWriteDecision.KEEP_ENTRY && held !== null ? { ...side, score: held.score, shootoutScore: held.shootoutScore } : side;
   });
   return { ...outcomes, sides: decided };
+}
+
+const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
+
+/**
+ * Each placed game's status against a root admin's standing correction of it (#3284), decided by
+ * `decideAutoWrite`: while the feed's status differs the game is held, and takes nothing from the
+ * feed (no score, result or status); the feed's same status closes the correction. A single game's
+ * status is its match's, which its Game 1 takes with it. With what the write does to each override
+ * it reached, the flag the findings list hears, and one change row per such game.
+ */
+function decideGameStatuses(
+  providerCode: ProviderCode,
+  standing: readonly StandingAdminOverride[],
+  placed: readonly PlacedGame[],
+): OverrideOutcomes & { heldGameIds: ReadonlySet<string> } {
+  const outcomes = emptyOverrideOutcomes();
+  const heldGameIds = new Set<string>();
+  for (const { feed, gameId, match } of placed) {
+    const override = standing.find(({ fact, where }) => fact === AdminOverrideFact.GAME_STATUS && where.gameId === gameId);
+    if (override === undefined) continue;
+    const incoming = GAME_STATUS_BY_STATE[feed.state];
+    const outcome = decideAutoWrite(GAME_STATUS, override, match.status, incoming);
+    if (outcome.effect !== null) outcomes.effects.push(outcome.effect);
+    if (outcome.flag !== null) outcomes.flags.push({ overrideId: override.id, flag: outcome.flag });
+    outcomes.rows.push({
+      id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, externalId: feed.providerGameId, internalId: gameId,
+      before: { status: match.status }, after: { status: incoming }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+    });
+    if (outcome.decision === AutoWriteDecision.KEEP_ENTRY) heldGameIds.add(gameId);
+  }
+  return { ...outcomes, heldGameIds };
 }
 
 /** A match's final result in this batch, read against the match as the batch last wrote it. */

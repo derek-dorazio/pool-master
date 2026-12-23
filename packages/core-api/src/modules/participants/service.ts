@@ -185,7 +185,7 @@ export class ParticipantService {
 
     try {
       const { shortName, ranking, ...facts } = input;
-      await this.factEntries.enter(id, facts, admin);
+      await this.factEntries.enter(id, facts, admin, { sendsOtherFields: shortName !== undefined || ranking !== undefined });
       const participant = await this.participantRepo.edit(id, { ...(shortName !== undefined && { shortName }), ...(ranking !== undefined && { ranking }) });
       this.logger?.info(
         {

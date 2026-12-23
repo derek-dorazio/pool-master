@@ -12,9 +12,11 @@ import {
   AdminOverrideSubject,
   GameSideStatus,
   ParticipantStatus,
+  MatchStatus,
   PeriodKind,
   ProviderSyncFindingAction,
   SeasonScheduleState,
+  SlotKind,
   Sport,
   SportEventParticipantStatus,
   StartPrecision,
@@ -71,6 +73,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while more is to be announced.'),
   }).describe('Whether a Season\'s schedule is complete.'),
   z.object({
+    fact: z.literal(AdminOverrideFact.SEASON_SLOT_START),
+    startsAt: DateTimeSchema.describe('The Season slot\'s start.'),
+    precision: z.enum(StartPrecision).describe('Whether the start is a time of day or a day only.'),
+  }).describe('A Season slot\'s start where no Game carries it (#3498).'),
+  z.object({
     fact: z.literal(AdminOverrideFact.PARTICIPANT_NAME),
     name: z.string().describe('The participant\'s name as screens show it.'),
     firstName: z.string().nullable().describe('Its first name, where it is a person who has one.'),
@@ -92,6 +99,18 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.SLOT_VALUATION_PRICE),
     price: z.number().describe('The field row\'s price in one slot\'s tier set.'),
   }).describe('A field row\'s price in one slot\'s tier set.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.EVENT_NAME),
+    name: z.string().describe('The event\'s own name, as its league\'s events sync writes it from the feed.'),
+  }).describe('An event\'s own name, where the feed sets it (#3285).'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.EVENT_VENUE),
+    venue: z.string().describe('Where the event is played.'),
+  }).describe('An event\'s venue (#3285).'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_STATUS),
+    status: z.enum(MatchStatus).describe('The Game\'s status: CANCELLED when an admin calls the game off.'),
+  }).describe('A Game\'s status.'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 
@@ -99,9 +118,9 @@ export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
  * Where an override's value is, by the kind of row it is keyed by (#3286): the ids a screen links
  * out by, each subject's own. `event` is how a member names the event its subject is in, `season`
  * how the Season's member names its Season (#2644), `participant` how the participant's member
- * names its participant (#3285); those two are in no event.
+ * names its participant (#3285), `slot` how a Season slot's member names its slot (#3498); those three are in no event. An event's own member is named as its event.
  */
-function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.ZodRawShape, Participant extends z.ZodRawShape>(event: Event, season: Season, participant: Participant) {
+function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.ZodRawShape, Slot extends z.ZodRawShape, Participant extends z.ZodRawShape>(event: Event, season: Season, slot: Slot, participant: Participant) {
   return z.discriminatedUnion('subject', [
     // The side's branch first: its fields are a superset of the Game's, so no generated client's
     // union strips its side number.
@@ -128,6 +147,12 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       ...event,
       sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose fact it is.'),
     }).describe('A fact of one row of an event\'s field: its ranking, seed, odds or status.'),
+    // The slot's branch before the Season's: its fields are a superset of the Season's, so no
+    // generated client's union strips its slot.
+    z.object({
+      subject: z.literal(AdminOverrideSubject.SEASON_SLOT),
+      ...slot,
+    }).describe('A Season slot\'s fact (#3498): its start, where no Game carries it. It is in no event.'),
     z.object({
       subject: z.literal(AdminOverrideSubject.SEASON),
       ...season,
@@ -137,12 +162,21 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       sportLeagueId: z.uuid().describe('The participant\'s sport league.'),
       ...participant,
     }).describe('A participant\'s own fact: its name, nationality or status. It is in no event.'),
+    z.object({
+      subject: z.literal(AdminOverrideSubject.EVENT),
+      ...event,
+    }).describe('An event\'s own fact: its name or venue (#3285).'),
   ]).describe('Where the override\'s value is, by the kind of row it is keyed by.');
 }
 
 const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema(
   { sportEventId: z.uuid().describe('The event its row is in.') },
   { sportLeagueId: z.uuid().describe('The Season\'s sport league.'), sportLeagueSeasonId: z.uuid().describe('The Season (SportLeagueSeasonDto id) whose fact it is.') },
+  {
+    sportLeagueId: z.uuid().describe('The slot\'s sport league.'),
+    sportLeagueSeasonId: z.uuid().describe('The slot\'s Season (SportLeagueSeasonDto id).'),
+    seasonSlotId: z.uuid().describe('The Season slot whose fact it is.'),
+  },
   { participantId: z.uuid().describe('The participant (ParticipantDto id) whose fact it is.') },
 );
 
@@ -150,6 +184,15 @@ const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema(
 export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema(
   { sportEvent: z.object({ id: z.uuid().describe('The event (SportEventDto id).'), ...EVENT_NAME_FIELDS }).describe('The event its row is in, with its shown name: where its value is seen and changed.') },
   { sportLeagueSeason: z.object({ id: z.uuid().describe('The Season (SportLeagueSeasonDto id).'), name: z.string().describe('The Season\'s name ("2026").') }).describe('The Season whose fact it is, with its name: where its value is seen and changed.') },
+  {
+    sportLeagueSeason: z.object({ id: z.uuid().describe('The Season (SportLeagueSeasonDto id).'), name: z.string().describe('The Season\'s name ("2026").') }).describe('The slot\'s Season, with its name.'),
+    seasonSlot: z.object({
+      id: z.uuid().describe('The Season slot whose fact it is.'),
+      name: z.string().nullable().describe('The league\'s proper name for the slot, or a test slot\'s label; null: screens use the word for its kind.'),
+      slotKind: z.enum(SlotKind).describe('What kind of slot it is, for the word a screen shows when it has no name.'),
+      weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
+    }).describe('The Season slot whose fact it is, with its name: where its value is seen and changed.'),
+  },
   { participant: z.object({ id: z.uuid().describe('The participant (ParticipantDto id).'), name: z.string().describe('The participant\'s name as screens show it.') }).describe('The participant whose fact it is, with its name: where its value is seen and changed.') },
 );
 export type AdminOverrideNamedWhereDto = z.infer<typeof AdminOverrideNamedWhereDtoSchema>;
@@ -179,7 +222,7 @@ const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
-    removal: z.literal(AdminOverrideRemoval.SYNCS_FEED).describe('A correction whose event\'s sync would run now: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
+        removal: z.literal(AdminOverrideRemoval.SYNCS_FEED).describe('A correction whose sync would run now (the event\'s, or for an event\'s own name or venue with no feed value held, its league\'s events sync of the event\'s Season): the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
     feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against the correction; null where no sync has held a value out.'),
     automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle that follows once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
   }),

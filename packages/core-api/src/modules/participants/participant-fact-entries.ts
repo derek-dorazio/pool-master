@@ -9,7 +9,7 @@
 import type { AdminOverrideRepository, ParticipantFactValues, ParticipantProviderMappingRepository, ParticipantRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, editChangesNothing, refusalError, type AdminEditBeside, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
 import { participantNameOf } from './participant-fact-overrides';
@@ -51,10 +51,11 @@ export class ParticipantFactEntries {
    * which override stands on it is read: a feed's write of the participant waits for the entry, or
    * the entry for it. A fact sent as it stands is not entered. A participant no feed writes (added
    * by hand, with no provider mapping) takes the facts as a plain write: no note, no override.
-   * 404 PARTICIPANT_NOT_FOUND; 422 ADMIN_OVERRIDE_NOTE_REQUIRED without a note on a fed participant; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every fact
-   * sent is the one the participant already holds, and nothing is written.
+   * 404 PARTICIPANT_NOT_FOUND; 422 ADMIN_OVERRIDE_NOTE_REQUIRED without a note on a fed participant
+   * for a fact that changes; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every fact sent is the one the
+   * participant already holds and the edit sends nothing else (`editChangesNothing`), and nothing is written.
    */
-  async enter(participantId: string, entry: ParticipantFactEntry, admin: ParticipantFactAdmin): Promise<void> {
+  async enter(participantId: string, entry: ParticipantFactEntry, admin: ParticipantFactAdmin, beside: AdminEditBeside): Promise<void> {
     // An edit of no fact takes no lock and enters nothing.
     if (Object.values(entry).every((value) => value === undefined)) return;
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS], { participantId });
@@ -70,12 +71,24 @@ export class ParticipantFactEntries {
       if (changed.length > 0) await this.writeFacts(participantId, changed.reduce<ParticipantFactValues>((values, each) => ({ ...values, ...columnsOf(each) }), {}), { kind: 'UNFED', userId: admin.userId }, this.deps.now());
       return;
     }
+    // A fact sent as held is left out: it needs no note, and only an edit that changes nothing at all is refused.
+    const changed = sent.filter((each) => !sameAsHeld(each));
+    if (editChangesNothing(changed.length, beside)) throw new ParticipantFactEntryError(`Participant ${participantId} already holds every value sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (changed.length === 0) return;
     if (admin.note === null) throw new ParticipantFactEntryError('A correction of a participant\'s name, nationality or status needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
-    const standing = await this.deps.overrides.standingOverridesOf(sent.map(({ fact }) => ({ fact, subjectId: participantId })));
-    const decided = sent.map((each) => ({ each, decision: decide(each, standing.find((override) => override.fact === each.fact) ?? null) }));
-    const accepted = decided.flatMap(({ each, decision }) => (decision.refused === null ? [{ each, decision }] : []));
-    if (accepted.length === 0) throw new ParticipantFactEntryError(`Participant ${participantId} already holds every value sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    const standing = await this.deps.overrides.standingOverridesOf(changed.map(({ fact }) => ({ fact, subjectId: participantId })));
+    const decided = changed.map((each) => ({ each, decision: decide(each, standing.find((override) => override.fact === each.fact) ?? null) }));
+    const accepted = decided.flatMap(({ each, decision }) => {
+      if (decision.refused === null) return [{ each, decision }];
+      throw refusalError(decision.refused, {
+        // A fact sent as held was left out above.
+        [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Participant ${participantId}'s ${each.fact} was refused as held after the held facts were left out.`),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new ParticipantFactEntryError(`The ${each.fact} entered is the feed's value the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        // A participant's facts may always be corrected.
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Participant ${participantId}'s ${each.fact} was refused as fed in full, which a correctable fact never is.`),
+      });
+    });
     const at = this.deps.now();
     await this.writeFacts(participantId, accepted.reduce<ParticipantFactValues>((values, { each }) => ({ ...values, ...columnsOf(each) }), {}), source, at);
     for (const { each, decision } of accepted) await this.deps.entries.record(lock, { fact: each.fact, subjectId: participantId }, decision, source, at);

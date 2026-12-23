@@ -67,6 +67,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     findByEntriesAndEvent: (...args) => real.findByEntriesAndEvent(...args),
     findByEntriesAndEvents: (...args) => real.findByEntriesAndEvents(...args),
     hasAnyOnMatch: (...args) => real.hasAnyOnMatch(...args),
+    countStandingOnMatch: (...args) => real.countStandingOnMatch(...args),
     findContestsToVoid: (...args) => real.findContestsToVoid(...args),
     voidOnMatches: (...args) => real.voidOnMatches(...args),
     findVoidedOnMatches: (...args) => real.findVoidedOnMatches(...args),

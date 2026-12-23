@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import type { SlotStatusState, StartFindingGameView } from '@poolmaster/shared/db';
+import type { SeasonSlotStartTarget, SlotStatusState, StartFindingGameView } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
@@ -31,6 +31,7 @@ import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 
 const PERIODS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
+const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 const FINAL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const KICKOFF_AT = { at: new Date('2027-01-12T18:00:00Z'), precision: StartPrecision.DATE_TIME };
@@ -94,11 +95,21 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
   startGames?: ReadonlyMap<string, StartFindingGameView[]>;
   /** The Games holding a root admin's standing kickoff. */
   enteredKickoffs?: readonly string[];
+  /** Each Season slot as a start entry reads it (#3498). */
+  slotTargets?: readonly SeasonSlotStartTarget[];
+  /** The Season slots holding a root admin's standing start. */
+  enteredStarts?: readonly string[];
 } = {}) {
   const reads: string[] = [];
-  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Fact> => ({
+  /** A fact's reads; `endsRemoval` for a fact whose removal is not offered once its slot settled (a game's cancellation). */
+  const reading = <Value, Fact extends AdminOverrideFact>(name: string, value: Value | null, settles: boolean, endsRemoval = false): AdminOverrideFactReads<Value, Fact> => ({
     readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
     settledSlotsOf: (asked) => { reads.push(`${name} settled`); return Promise.resolve(new Map(asked.map(({ id }) => [id, settles && state.settled !== undefined ? SETTLED_SLOT : null] as const))); },
+    removalsEndedOf: (asked, settled) => {
+      if (!endsRemoval) return Promise.resolve(new Set<string>());
+      reads.push(`${name} removals ended`);
+      return Promise.resolve(new Set(asked.filter(({ id }) => (settled.get(id) ?? null) !== null).map(({ id }) => id)));
+    },
   });
   const offers = new AdminOverrideOffers({
     overrides: {
@@ -113,6 +124,19 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
           ...record({ id: `kickoff-${gameId}`, ...factAt(AdminOverrideFact.GAME_KICKOFF, { gameId }), kind: AdminOverrideKind.FILL, subjectId: gameId }),
           status: AdminOverrideStatus.OPEN,
         })));
+      },
+      standingOverridesOn: (_subject, seasonSlotIds) => {
+        reads.push('standingOverridesOn');
+        return Promise.resolve((state.enteredStarts ?? []).filter((seasonSlotId) => seasonSlotIds.includes(seasonSlotId)).map((seasonSlotId): StandingAdminOverride => ({
+          ...record({ id: `start-${seasonSlotId}`, ...factAt(AdminOverrideFact.SEASON_SLOT_START, { seasonSlotId }), kind: AdminOverrideKind.FILL, subjectId: seasonSlotId }),
+          status: AdminOverrideStatus.OPEN,
+        })));
+      },
+    },
+    slots: {
+      findSlotStartTargets: (seasonSlotIds) => {
+        reads.push('findSlotStartTargets');
+        return Promise.resolve((state.slotTargets ?? []).filter((target) => seasonSlotIds.includes(target.seasonSlotId)));
       },
     },
     startGames: {
@@ -137,6 +161,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       [AdminOverrideFact.FIELD_ROW_STATUS]: reading('status', SportEventParticipantStatus.ACTIVE, false),
       // A Season's stated schedule settles nothing either.
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: reading('schedule', SeasonScheduleState.COMPLETE, false),
+      [AdminOverrideFact.SEASON_SLOT_START]: reading('slotStart', KICKOFF_AT, false),
       // Nor does a participant's own fact.
       [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
@@ -144,6 +169,11 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
       // A tier and a price settle nothing either: a released event's are locked.
       [AdminOverrideFact.SLOT_VALUATION_TIER]: reading('tier', 'TIER_1', false),
       [AdminOverrideFact.SLOT_VALUATION_PRICE]: reading('price', 900, false),
+      // Nor an event's own name or venue.
+      [AdminOverrideFact.EVENT_NAME]: reading('event name', 'The Open', false),
+      [AdminOverrideFact.EVENT_VENUE]: reading('venue', 'Royal Troon', false),
+      // A game's status settles its slot's contests, as a final does.
+      [AdminOverrideFact.GAME_STATUS]: reading('game status', MatchStatus.CANCELLED, true, true),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {
@@ -279,6 +309,20 @@ describe('AdminOverrideOffers, a closed championship year', () => {
     expect(whileUnsettled.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: null });
     expect(unsettled.reads).not.toContain('countCandidatesOfSlots');
   });
+
+  it('offers no Remove where the fact says removing can no longer undo the entry (a cancellation once its slot settled), in an open year too, keeping Keep; Remove stands while it can (#3284)', async () => {
+    const cancelled = record({ fact: AdminOverrideFact.GAME_STATUS, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, heldFeedValue: GAME_STATUS.toStored(MatchStatus.COMPLETED) });
+    const settled = offersOver([cancelled], { settled: { yearClosed: false } });
+    const unsettled = offersOver([cancelled]);
+
+    const [afterSettling, beforeSettling] = [
+      await settled.offers.offeredOf([{ override: cancelled, value: null, fillReplacedOpen: false }]),
+      await unsettled.offers.offeredOf([{ override: cancelled, value: null, fillReplacedOpen: false }]),
+    ];
+
+    expect(afterSettling.get('override-1')?.actions).toEqual([ProviderSyncFindingAction.KEEP_OVERRIDE]);
+    expect(beforeSettling.get('override-1')?.actions).toEqual([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE]);
+  });
 });
 
 describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry (#3497)', () => {
@@ -306,6 +350,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
     expect(offer).toEqual({
       actions: [ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE],
       kickoffGame: { id: 'game-1', sportEventId: 'event-1', kickoff: new Date('2027-01-12T00:00:00Z'), kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: null },
+      slotStart: null,
     });
   });
 
@@ -314,7 +359,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
 
     const offer = (await offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING)])).get('missing');
 
-    expect(offer).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null });
+    expect(offer).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null, slotStart: null });
   });
 
   it('offers a slot\'s missing start entry on its earliest placed Game, by kickoff with an undated Game last', async () => {
@@ -348,7 +393,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
 
     const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
 
-    expect(offer).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null });
+    expect(offer).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null, slotStart: null });
   });
 
   it('offers correcting a kickoff the admin entered while its Game is not under way, naming the standing entry, as Starting soon does', async () => {
@@ -362,7 +407,7 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
     ];
 
     expect(whileEntered?.kickoffGame?.kickoffOverrideId).toBe('kickoff-game-1');
-    expect(whileFed).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null });
+    expect(whileFed).toEqual({ actions: [ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], kickoffGame: null, slotStart: null });
   });
 
   it('asks a page\'s start findings\' Games in one read and their standing kickoffs in one more, however many, and nothing for a page with none', async () => {
@@ -381,6 +426,59 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
 
     const offer = (await offers.findingOffersOf([startFinding('missing', ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { status: ProviderSyncFindingStatus.RESOLVED })])).get('missing');
 
-    expect([offer, reads]).toEqual([{ actions: [ProviderSyncFindingAction.REOPEN], kickoffGame: null }, []]);
+    expect([offer, reads]).toEqual([{ actions: [ProviderSyncFindingAction.REOPEN], kickoffGame: null, slotStart: null }, []]);
+  });
+
+  describe('a Season slot\'s start entry (#3498)', () => {
+    const DAY_ONLY = { at: new Date('2027-01-12T00:00:00Z'), precision: StartPrecision.DATE };
+    function slotTarget(overrides: Partial<SeasonSlotStartTarget> = {}): SeasonSlotStartTarget {
+      return {
+        seasonSlotId: 'slot-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', isTestData: false, status: SeasonSlotStatus.SCHEDULED,
+        start: DAY_ONLY, end: DAY_ONLY, sportEventId: 'event-1', hasPlacedGames: false, ...overrides,
+      };
+    }
+
+    it('offers entering the start of a start finding\'s slot with no Game placed and a day-only start, naming the slot and its start', async () => {
+      const { offers } = offersOver([], { startGames: new Map([['slot', []]]), slotTargets: [slotTarget()] });
+
+      const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
+
+      expect(offer).toEqual({
+        actions: [ProviderSyncFindingAction.ENTER_SLOT_START, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE],
+        kickoffGame: null,
+        slotStart: { seasonSlotId: 'slot-1', start: DAY_ONLY, startOverrideId: null },
+      });
+    });
+
+    it('offers the Game\'s kickoff and not the slot\'s start once a Game is placed in the slot, so the two never date one slot differently', async () => {
+      const { offers } = offersOver([], { startGames: new Map([['slot', [startGame()]]]), slotTargets: [slotTarget({ hasPlacedGames: true })] });
+
+      const offer = (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot');
+
+      expect([offer?.actions, offer?.slotStart]).toEqual([[ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE], null]);
+    });
+
+    it('offers no start entry for a slot its feed timed, a test slot, or one under way, and offers correcting a start the admin entered, naming the standing entry', async () => {
+      const timed = { at: new Date('2027-01-12T13:00:00Z'), precision: StartPrecision.DATE_TIME };
+      const cases = [
+        offersOver([], { slotTargets: [slotTarget({ start: timed })] }),
+        offersOver([], { slotTargets: [slotTarget({ isTestData: true })] }),
+        offersOver([], { slotTargets: [slotTarget({ status: SeasonSlotStatus.IN_PROGRESS })] }),
+        offersOver([], { slotTargets: [slotTarget({ start: timed })], enteredStarts: ['slot-1'] }),
+      ];
+
+      const offered = await Promise.all(cases.map(async ({ offers }) => (await offers.findingOffersOf([startFinding('slot', ProviderSyncFindingKind.START_TIME_MISSING)])).get('slot')?.slotStart ?? null));
+
+      expect(offered).toEqual([null, null, null, { seasonSlotId: 'slot-1', start: timed, startOverrideId: 'start-slot-1' }]);
+    });
+
+    it('asks a page\'s start findings\' slots in one read and their standing starts in one more, however many', async () => {
+      const findings = Array.from({ length: 5 }, (_, index) => startFinding(`slot-${index}`, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlot: { id: `slot-${index}` } }));
+      const { offers, reads } = offersOver([], { slotTargets: findings.map((_, index) => slotTarget({ seasonSlotId: `slot-${index}` })) });
+
+      await offers.findingOffersOf(findings);
+
+      expect(reads.filter((read) => read === 'findSlotStartTargets' || read === 'standingOverridesOn')).toEqual(['findSlotStartTargets', 'standingOverridesOn']);
+    });
   });
 });
