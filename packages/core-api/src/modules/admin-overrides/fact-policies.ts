@@ -76,6 +76,10 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: string;
   /** A participant's status in its sport league (#3285). */
   [AdminOverrideFact.PARTICIPANT_STATUS]: ParticipantStatus;
+  /** A field row's tier in one slot's tier set, by the tier's key (#3287): where in the tier the calculation orders it is not part of the value. */
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: string;
+  /** A field row's price in one slot's tier set (#3287). */
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: number;
 }
 
 /** The parts of a participant's name, each compared on its own (#3285). */
@@ -240,6 +244,25 @@ const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
 };
 
 /**
+ * A field row's tier or price in a slot's tier set (#3287): written by the tiering or pricing
+ * calculation, which re-runs with each field sync, and a correction when a root admin places the
+ * row by hand, so the calculation's differing value is held out until it agrees or the admin
+ * removes the entry. Written by the event's valuation run, so its lock is the event's.
+ */
+function slotValuation<Value extends string | number>(fact: AdminOverrideFact, schema: z.ZodType<Value>): AdminOverrideFactPolicy<Value> {
+  return {
+    policy: AdminOverridePolicy.CORRECT,
+    // The field sync's write is followed by the valuation run that writes it (#1822).
+    syncKinds: [ProviderSyncKind.FIELD],
+    lockScope: AdminOverrideLockScope.SPORT_EVENT,
+    isFull: () => true,
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(schema, fact, stored, overrideId),
+  };
+}
+
+/**
  * The syncs that send a sport league's participants (#3285): an event's field, a Season's teams
  * with its events, and the roster's players. Each writes a participant's name, nationality and
  * status as its feed states them, under the participants' own row locks, as nothing else is
@@ -288,6 +311,9 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
     toStored: (value) => value,
     fromStored: (stored, overrideId) => readStored(z.enum(ParticipantStatus), AdminOverrideFact.PARTICIPANT_STATUS, stored, overrideId),
   }),
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: slotValuation(AdminOverrideFact.SLOT_VALUATION_TIER, z.string().min(1)),
+  // A price is a decimal (two places): the number, never its spelling.
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

@@ -8,6 +8,7 @@
 import type {
   ContestConfigurationWrite,
   EnterableFactsWrite,
+  FedFactsWrite,
   ContestTiebreaker,
   ProviderCode,
   BackgroundJobRequest,
@@ -877,7 +878,7 @@ export type FedParticipantChange = Partial<Pick<FedParticipantValues, 'name' | '
 export interface FedParticipantsRefresh {
   changed: ReadonlyArray<{ participantId: string; values: FedParticipantChange }>;
   /** The feed's write of participants' own facts, and what it did to their standing overrides (#3285). */
-  enterableFacts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
+  enterableFacts: FedFactsWrite;
   seenMappingIds: readonly string[];
   seenAt: Date;
 }

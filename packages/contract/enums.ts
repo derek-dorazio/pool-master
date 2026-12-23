@@ -2877,7 +2877,6 @@ export const ValuationSource = {
   AUTO_SEED: 'AUTO_SEED',
   AUTO_RANKING: 'AUTO_RANKING',
   AUTO_RATING: 'AUTO_RATING',
-  MANUAL: 'MANUAL',
 } as const;
 export type ValuationSource = (typeof ValuationSource)[keyof typeof ValuationSource];
 /** The order the values are declared in. */
@@ -2886,7 +2885,6 @@ export const ValuationSourceOrder = explicitOrder<ValuationSource>({
   [ValuationSource.AUTO_SEED]: 1,
   [ValuationSource.AUTO_RANKING]: 2,
   [ValuationSource.AUTO_RATING]: 3,
-  [ValuationSource.MANUAL]: 4,
 });
 
 /**
@@ -4383,6 +4381,10 @@ export const AdminOverrideFact = {
   PARTICIPANT_NATIONALITY: 'PARTICIPANT_NATIONALITY',
   /** A participant's status in its sport league: active or inactive (#3285); not a field row's status in an event. The subject is the participant. */
   PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
+  /** A field row's tier in one slot's tier set, as its tier key (#3287). The subject is the row's valuation in that set. */
+  SLOT_VALUATION_TIER: 'SLOT_VALUATION_TIER',
+  /** A field row's price in one slot's tier set (#3287). The subject is the row's valuation in that set. */
+  SLOT_VALUATION_PRICE: 'SLOT_VALUATION_PRICE',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4399,6 +4401,8 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.PARTICIPANT_NAME]: 9,
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 10,
   [AdminOverrideFact.PARTICIPANT_STATUS]: 11,
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: 12,
+  [AdminOverrideFact.SLOT_VALUATION_PRICE]: 13,
 });
 
 /**
@@ -4416,6 +4420,8 @@ export const AdminOverrideSubject = {
   SEASON: 'SEASON',
   /** A sport league's participant (#3285): its name, nationality and status. In no event and no Season. */
   PARTICIPANT: 'PARTICIPANT',
+  /** A field row's valuation in one slot's tier set: its tier and its price (#3287). */
+  SLOT_VALUATION: 'SLOT_VALUATION',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4425,6 +4431,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
   [AdminOverrideSubject.PARTICIPANT]: 4,
+  [AdminOverrideSubject.SLOT_VALUATION]: 5,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
@@ -4498,6 +4505,8 @@ export const AdminOverrideRemoval = {
    * unstated value is written now, and the feed's sync of the event queued where it would still run.
    */
   WRITES_UNSTATED_VALUE: 'WRITES_UNSTATED_VALUE',
+  /** A value a calculation writes (a tier or a price, #3287): the calculation runs again for the value's set now, and writes what it gives. */
+  RECALCULATES: 'RECALCULATES',
 } as const;
 export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
 /** The order the values are declared in. */
@@ -4507,6 +4516,24 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
   [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
   [AdminOverrideRemoval.WRITES_UNSTATED_VALUE]: 4,
+  [AdminOverrideRemoval.RECALCULATES]: 5,
+});
+
+/**
+ * Which calculation wrote a value a root admin may also enter (#3287): the SYSTEM source of a
+ * fact, named so an override's change rows and logs say what replaced or held out the admin's value.
+ */
+export const FactCalculation = {
+  /** Placing an event's field in its tier set's tiers, in the field's one order. */
+  FIELD_TIERING: 'FIELD_TIERING',
+  /** Pricing an event's field on its pricing curve, in the field's one order. */
+  FIELD_PRICING: 'FIELD_PRICING',
+} as const;
+export type FactCalculation = (typeof FactCalculation)[keyof typeof FactCalculation];
+/** The order the values are declared in. */
+export const FactCalculationOrder = explicitOrder<FactCalculation>({
+  [FactCalculation.FIELD_TIERING]: 0,
+  [FactCalculation.FIELD_PRICING]: 1,
 });
 
 /**
