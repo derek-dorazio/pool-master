@@ -13,7 +13,7 @@
  * (`tsconfig.sources.json`), so the task needs an install and nothing built. That is what lets
  * the API's own build read these types: the export only strips types, it never checks them.
  */
-import { rmSync } from 'node:fs';
+import { renameSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -25,15 +25,16 @@ import { errorMessage, runStep, STEP_TIMEOUT_MS, withTimeout } from './steps.mjs
 const packageDir = resolve(import.meta.dirname, '..');
 const root = resolve(packageDir, '../..');
 const generatedDir = resolve(packageDir, 'generated');
-const specPath = resolve(generatedDir, 'openapi.json');
+// Built beside the output and moved into place at the end, so a reader (a test run, an editor)
+// never meets a half-written folder, and a failed build leaves the last good output.
+const nextDir = resolve(packageDir, '.generated-next');
+const specPath = resolve(nextDir, 'openapi.json');
 // `--no-install`: a tool that is not installed fails the step. npx would otherwise fetch its
 // latest version, which is not the one the lockfile pins.
 
 async function main() {
-  // hey-api reads the paths in `openapi-ts.config.ts` from the working directory.
-  process.chdir(packageDir);
   // Start from nothing: a file a removed plugin once wrote must not outlive it.
-  rmSync(generatedDir, { recursive: true, force: true });
+  rmSync(nextDir, { recursive: true, force: true });
 
   runStep('npx', ['--no-install', 'prisma', 'generate', '--schema', resolve(root, 'packages/core-api/prisma/schema.prisma')], { cwd: root });
 
@@ -43,11 +44,19 @@ async function main() {
   });
 
   const { default: config } = await import(pathToFileURL(resolve(packageDir, 'openapi-ts.config.ts')).href);
-  await withTimeout(createClient(config), STEP_TIMEOUT_MS, 'hey-api client generation');
+  // The config's own plugins; only the input and output move to the folder being built.
+  await withTimeout(
+    createClient({ ...config, input: specPath, output: { path: resolve(nextDir, 'hey-api') } }),
+    STEP_TIMEOUT_MS,
+    'hey-api client generation',
+  );
 
-  runStep('npx', ['--no-install', 'openapi-typescript', specPath, '-o', resolve(generatedDir, 'api-types.ts')], { cwd: root });
+  runStep('npx', ['--no-install', 'openapi-typescript', specPath, '-o', resolve(nextDir, 'api-types.ts')], { cwd: root });
 
-  writeApiRoutes(specPath, resolve(generatedDir, 'api-routes.ts'));
+  writeApiRoutes(specPath, resolve(nextDir, 'api-routes.ts'));
+
+  rmSync(generatedDir, { recursive: true, force: true });
+  renameSync(nextDir, generatedDir);
 }
 
 try {

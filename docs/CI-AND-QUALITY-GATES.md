@@ -874,7 +874,8 @@ Three things it deliberately does not do:
   covers what to do when the hook fails.
 
 How it is wired: husky points git's `core.hooksPath` at `.husky/`, and
-`.husky/pre-commit` runs `lint-staged --quiet`, which prints errors only and so keeps
+`.husky/pre-commit` first builds the contract output (`npm run api:refresh`, cached), which
+the type-aware rules read, then runs `lint-staged --quiet`, which prints errors only and so keeps
 agent transcripts short. The globs are in `lint-staged.config.mjs` and must match the `lint` script's scope. `npm install` and `npm ci` install the
 hook through the root `prepare` script. That script skips quietly where husky is
 not installed (the `--omit=dev` image stage) and where there is no `.git` (a

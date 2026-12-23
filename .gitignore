@@ -68,4 +68,5 @@ clients/poolmaster/storybook-static/
 
 # Built from the route schemas by each package's `generate` task, never committed (#3632)
 packages/contract/generated/
+packages/contract/.generated-next/
 packages/mock-contest-feed-provider/generated/
