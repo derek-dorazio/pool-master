@@ -6,10 +6,8 @@ import type { PrismaClient } from '@prisma/client';
  * warning, and the functional suite fails on one. Most of what the perf audit (#1158) found was
  * too many queries per request, not slow ones: a route that reads in a loop shows up here first.
  * 26 since #3580: every write route with a signed-in actor holds the actor's row first, one query.
- * 28 since #3113: every write of an event's results holds the event's row first and moves its
- * results version, two queries (the golf round upload, at 28, is the largest).
  */
-export const REQUEST_QUERY_BUDGET = 28;
+export const REQUEST_QUERY_BUDGET = 26;
 
 /** The Prisma queries one request made, and the time spent waiting on them. */
 export class RequestQueryUsage {

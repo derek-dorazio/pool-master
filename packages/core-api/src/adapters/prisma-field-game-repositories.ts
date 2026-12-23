@@ -9,7 +9,7 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
@@ -123,6 +123,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       asOf: row.asOf,
       total: row.total,
       scoreToPar: row.scoreToPar,
+      createdAt: row.createdAt,
     }));
   }
 
@@ -152,7 +153,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         }
         await writeSideResults(tx, sportEventId, rounds, apply.writtenAt);
       }
-      await rewriteStandings(tx, apply.standings.map(({ sportEventParticipantId, ...standing }) => ({ sportEventParticipantId, standing })));
+      await rewriteStandings(tx, apply.standings.map(({ sportEventParticipantId, ...standing }) => ({ sportEventParticipantId, standing })), apply.standingsBefore);
       if (apply.cancelUnfinished) {
         // A round never played has no FIELD Match yet: it gets one, CANCELLED, with no side.
         const unplayed = await tx.sportEventRound.findMany({ where: { sportEventId, NOT: { matches: { some: FIELD_MATCH_WHERE } } }, select: { roundNumber: true } });
@@ -174,13 +175,17 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
   }
 }
 
+const byMatchNumber = (left: { matchNumber: number }, right: { matchNumber: number }): number => left.matchNumber - right.matchNumber;
+
 /**
  * Each round's FIELD Match and its Game 1, in the order of `games`, created for a round that has
  * none yet: four statements at most. Ids are chosen here, so a new Match and Game go in one
  * insert each. Also answers whether the event is a test event.
  */
 async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[], writtenAt: Date): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testEvent: boolean }> {
-  // One joined statement: the rounds, their first FIELD match with its Game 1 and sides, and their slot's test flag.
+  // One joined statement: the rounds, their slot's match format, every match of each with its Game 1
+  // and sides (a FIELD round holds one; its last number is the next match's too), and the event's
+  // slots' test flags.
   const eventRounds = await tx.sportEventRound.findMany({
     relationLoadStrategy: 'join',
     where: { sportEventId, roundNumber: { in: games.map((game) => game.roundNumber) } },
@@ -191,11 +196,11 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
       // The event's slots' test flags, read in the same statement, so isTestEvent decides the test
       // event as NOT_TEST_EVENT does on the raise side: a test event's writes resolve no finding.
       sportEvent: { select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } } } },
+      // What FIELD_MATCH_WHERE reads: a match is FIELD when its round's slot plays the FIELD format.
+      eventSlot: { select: { seasonSlot: { select: { definition: { select: { matchFormat: true } } } } } },
       matches: {
-        where: FIELD_MATCH_WHERE,
         orderBy: { matchNumber: 'asc' },
-        take: 1,
-        select: { id: true, games: { where: { gameNumber: 1 }, select: { id: true, gameNumber: true } }, sides: { select: { id: true, sideNumber: true, sportEventParticipantId: true } } },
+        select: { id: true, matchNumber: true, games: { where: { gameNumber: 1 }, select: { id: true, gameNumber: true } }, sides: { select: { id: true, sideNumber: true, sportEventParticipantId: true } } },
       },
     },
   });
@@ -211,8 +216,8 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
   // The round's first FIELD match holds its results; a round with none gets one, numbered after the round's last match.
   const toCreate: Array<{ round: (typeof eventRounds)[number]; game: FieldGameWrite; match: FieldMatch }> = [];
   const resolved = found.map(({ round, game }) => {
-    // The read takes (`take: 1`) the round's first FIELD match by matchNumber, the one that holds its results.
-    const existing = atMostOne(round.matches, 'FIELD match of the round');
+    // The round's first FIELD match by matchNumber is the one that holds its results.
+    const existing = round.eventSlot.seasonSlot.definition.matchFormat === MatchFormat.FIELD ? firstAndLastBy(round.matches, byMatchNumber)?.first : undefined;
     if (!existing) {
       const match: FieldMatch = { id: randomUUID(), roundNumber: round.roundNumber, gameId: randomUUID(), sides: [] };
       toCreate.push({ round, game, match });
@@ -223,15 +228,9 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
     return { game, match: { id: existing.id, roundNumber: round.roundNumber, gameId: gameOne.id, sides: existing.sides } };
   });
   if (toCreate.length > 0) {
-    const lastMatchNumbers = await tx.sportEventRoundMatch.groupBy({
-      by: ['sportEventRoundId'],
-      where: { sportEventRoundId: { in: toCreate.map(({ round }) => round.id) } },
-      _max: { matchNumber: true },
-    });
-    const lastMatchNumberOf = (roundId: string): number => Math.max(0, ...lastMatchNumbers
-      .filter((group) => group.sportEventRoundId === roundId)
-      .map((group) => group._max.matchNumber ?? 0));
-    await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })));
+    // The round's last match number, from the matches read above: the round is not read again.
+    const lastMatchNumberOf = (round: (typeof eventRounds)[number]): number => firstAndLastBy(round.matches, byMatchNumber)?.last.matchNumber ?? 0;
+    await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round) + 1, status: game.status })));
     await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })), writtenAt);
   }
   const event = eventRounds[0]?.sportEvent;

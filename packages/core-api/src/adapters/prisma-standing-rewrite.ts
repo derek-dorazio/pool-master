@@ -15,6 +15,8 @@ type StandingColumns = Pick<
   'position' | 'displayPosition' | 'status' | 'asOf' | 'total' | 'scoreToPar'
 >;
 type StandingRow = Prisma.SportEventParticipantStandingGetPayload<object>;
+/** A standing as stored, with every column a rewrite keeps. */
+type StoredStanding = Pick<StandingRow, 'id' | 'sportEventParticipantId' | 'createdAt' | 'position' | 'displayPosition' | 'status' | 'asOf' | 'total' | 'scoreToPar'>;
 
 /** One field row's standing change: the columns it sets. */
 export interface StandingRewrite {
@@ -23,10 +25,11 @@ export interface StandingRewrite {
 }
 
 /**
- * Runs inside the caller's transaction: three statements at most, whatever the number of rows.
- * Answers each field row's standing as written, in the order first named.
+ * Runs inside the caller's transaction: three statements at most, whatever the number of rows,
+ * and two when the caller passes the standings it already read under the event's lock (`stored`,
+ * any superset of those named). Answers each field row's standing as written, in the order first named.
  */
-export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[]): Promise<StandingRow[]> {
+export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[], stored?: readonly StoredStanding[]): Promise<StandingRow[]> {
   // A row changed twice keeps the later change, as two upserts in a row would leave it.
   const rewriteById = new Map<string, StandingRewrite>();
   for (const rewrite of rewrites) {
@@ -37,9 +40,9 @@ export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites
     });
   }
   if (rewriteById.size === 0) return [];
-  const existing = await tx.sportEventParticipantStanding.findMany({
-    where: { sportEventParticipantId: { in: [...rewriteById.keys()] } },
-  });
+  const existing = stored === undefined
+    ? await tx.sportEventParticipantStanding.findMany({ where: { sportEventParticipantId: { in: [...rewriteById.keys()] } } })
+    : stored.filter((row) => rewriteById.has(row.sportEventParticipantId));
   const existingById = new Map(existing.map((row) => [row.sportEventParticipantId, row]));
   if (existing.length > 0) {
     await tx.sportEventParticipantStanding.deleteMany({ where: { id: { in: existing.map((row) => row.id) } } });

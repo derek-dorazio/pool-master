@@ -65,12 +65,20 @@ export interface FieldStandingWrite {
 export interface FieldStanding extends Omit<FieldStandingWrite, 'asOf'> {
   id: string;
   asOf: Date | null;
+  /** When the standing was first written: a rewrite keeps it. */
+  createdAt: Date;
 }
 
 export interface FieldResultsApply {
   games: readonly FieldGameWrite[];
   /** Created or replaced, one per competitor named. */
   standings: readonly FieldStandingWrite[];
+  /**
+   * The event's standings as the writer read them, under the event's lock in this unit of work
+   * (`findStandings`): the write keeps what each leaves alone from them and reads none again.
+   * Absent for a writer that read none (a race): the write reads the ones it names.
+   */
+  standingsBefore?: readonly FieldStanding[];
   /** Background jobs the results cause (the event's leaderboard rebuild, #1466), written with them. */
   jobs?: readonly BackgroundJobRequest[];
   /** The moment of the write (#3082): a side it adds takes it as the time its competitor was set. */
