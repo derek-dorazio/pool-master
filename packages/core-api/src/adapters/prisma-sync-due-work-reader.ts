@@ -5,8 +5,8 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, DAY_MS, DAY_ONLY_BAND_MS, sportEventEndsBy } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
+import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, SeasonScheduleState, SeasonSlotStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, DAY_MS, DAY_ONLY_BAND_MS, sportEventEndsBy } from '@poolmaster/shared/domain';
 import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
@@ -101,6 +101,46 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     return slots.flatMap((slot) => {
       const endsAt = slotEndsByOf(slot);
       return slot.startsAt === null || endsAt === null ? [] : [{ sportLeagueId: slot.sportLeagueId, seasonSlotId: slot.id, startsAt: slot.startsAt, endsAt }];
+    });
+  }
+
+  async findSeasonsWithNoSlotToStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<SeasonScheduleUnstatedView[]> {
+    if (input.leagues.length === 0) return [];
+    // A real slot an event plays: what the Season's schedule is measured by.
+    const playedByEvent = { isTestData: false, eventSlot: { isNot: null } } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;
+    const seasons = await this.prisma.sportLeagueSeason.findMany({
+      where: {
+        sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
+        // Not stated COMPLETE: no source has said, or the feed says INCOMPLETE.
+        OR: [{ scheduleState: null }, { scheduleState: { not: SeasonScheduleState.COMPLETE } }],
+        AND: [{ slots: { some: playedByEvent } }, { slots: { none: { ...playedByEvent, status: SeasonSlotStatus.SCHEDULED } } }],
+      },
+      select: { id: true, sportLeagueId: true },
+      orderBy: [{ sportLeagueId: 'asc' }, { id: 'asc' }],
+    });
+    return seasons.map((season) => ({ sportLeagueId: season.sportLeagueId, sportLeagueSeasonId: season.id }));
+  }
+
+  async findSlotsNoEventPlays(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SlotNoEventPlaysView[]> {
+    if (input.leagues.length === 0) return [];
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
+        isTestData: false,
+        status: SeasonSlotStatus.SCHEDULED,
+        eventSlot: null,
+        // A covered slot with no Games is SLOT_HAS_NO_GAMES.
+        contestSlots: { none: { contest: ACTIVE_CONTEST } },
+        // A day-only end is stored at its day's 00:00 UTC, never after the end it reads as, so this
+        // narrows the read and the end as a time (#3570) decides.
+        endsAt: { lt: input.now },
+      },
+      select: { id: true, sportLeagueId: true, ...SLOT_END_SELECT },
+      orderBy: [{ sportLeagueId: 'asc' }, { id: 'asc' }],
+    });
+    return slots.flatMap((slot) => {
+      const endsAt = slotEndsByOf(slot);
+      return endsAt === null || endsAt >= input.now ? [] : [{ sportLeagueId: slot.sportLeagueId, seasonSlotId: slot.id, endsAt }];
     });
   }
 

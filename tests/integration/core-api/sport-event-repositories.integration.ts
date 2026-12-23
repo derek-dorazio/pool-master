@@ -829,7 +829,7 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(fieldGames.findResults(event.id)).resolves.toEqual([expect.objectContaining({ score: 69, scoreToPar: -3 })]);
   });
 
-  it('rewrites a side result an override holds in place, keeping its id, the override and the score a standing final-score override set, while a closed one no longer holds the score (#3500)', async () => {
+  it('rewrites a side result an override holds in place with the values it is sent, keeping its id and the override: which value stands is the service\'s decision, not the write\'s (#3500, #3284)', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
     const held = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { game: { sportEventId: event.id } }, select: { id: true } });
@@ -846,7 +846,7 @@ describe('FIELD Game repository (#2008)', () => {
     await rewrite(69, -3);
 
     await expect(getPrisma().sportEventRoundMatchGameSideResult.findMany({ where: { game: { sportEventId: event.id } }, select: { id: true, score: true, scoreToPar: true, periodsCompleted: true } }))
-      .resolves.toEqual([{ id: held.id, score: 70, scoreToPar: -3, periodsCompleted: 17 }]);
+      .resolves.toEqual([{ id: held.id, score: 69, scoreToPar: -3, periodsCompleted: 17 }]);
     await expect(getPrisma().adminOverride.count({ where: { id: override.id } })).resolves.toBe(1);
 
     await getPrisma().adminOverride.update({ where: { id: override.id }, data: { status: AdminOverrideStatus.CLOSED, closedAt: new Date(), closeReason: 'RELEASED_BY_ADMIN', closedValue: { score: 70, shootoutScore: null } } });

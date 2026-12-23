@@ -11,7 +11,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { zErrorEnvelope, zSportEventResponse } from '@poolmaster/contract/sdk/schemas';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
-import { createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork } from '../helpers';
+import { createTestUser, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventFieldCache, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -106,7 +106,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     integrationAdapters(prisma), undefined, integrationTiers(prisma),
     createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
-    undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma),
+    undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
     passThroughUnitOfWork,
   );
   const leagueEventsSync = new LeagueEventsSync({
@@ -399,7 +399,7 @@ describe('Synced event creation', () => {
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
       createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
-      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), passThroughUnitOfWork);
+      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), passThroughUnitOfWork);
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });

@@ -1,6 +1,6 @@
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import type { SeasonSlotOfSeason, SlotStatusRepository, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
+import type { SeasonSlotOfSeason, SlotStatusRepository, SeasonSlotStatusState, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
@@ -33,8 +33,16 @@ function slotStore(slots: SlotStatusState[]) {
   /** Slots no event plays and no contest covers, by id: the ones the feed may cancel as unplayed. */
   const unplayed = new Map<string, UnplayedSlotCandidate>();
   const cancelled: Array<{ seasonSlotId: string; cancelledAt: Date }> = [];
+  /** Slots no event plays, as the root admin's move from their Season reads them (#2644). */
+  const noEventPlays = new Map<string, SeasonSlotStatusState>();
   const repo: SlotStatusRepository = {
     findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
+    findSeasonSlot: async (seasonSlotId) => {
+      const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
+      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId };
+      const lone = noEventPlays.get(seasonSlotId);
+      return lone === undefined ? null : { ...lone };
+    },
     findUnplayedCandidate: async (seasonSlotId) => unplayed.get(seasonSlotId) ?? null,
     cancelUnplayed: async (seasonSlotId, cancelledAt) => {
       if (!unplayed.has(seasonSlotId) || movedElsewhere.has(seasonSlotId)) return false;
@@ -44,7 +52,7 @@ function slotStore(slots: SlotStatusState[]) {
     },
     // Guarded by the move's `from`, as the adapter is; `from` here is the status the slot moved from.
     moveStatus: async (seasonSlotId, { from: froms, to, setBy, startsNow }, jobs) => {
-      const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
+      const slot = slots.find((each) => each.seasonSlotId === seasonSlotId) ?? noEventPlays.get(seasonSlotId);
       if (!slot || !(froms as readonly SeasonSlotStatus[]).includes(slot.status) || movedElsewhere.has(seasonSlotId)) return false;
       const from = slot.status;
       slot.status = to;
@@ -52,7 +60,7 @@ function slotStore(slots: SlotStatusState[]) {
       return true;
     },
   };
-  return { repo, written, movedElsewhere, unplayed, cancelled };
+  return { repo, written, movedElsewhere, unplayed, noEventPlays, cancelled };
 }
 
 const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ sportEventId: EVENT_ID, seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
@@ -109,6 +117,7 @@ function service(slots: SlotStatusState[], event: SportEvent | null = eventOf(),
     sportEvents: { findById: async () => current },
     domainEvents: testDomainEvents(),
     derivations,
+    competitions,
   }), viaAdmin());
   return { slotStatuses, admin, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions };
 }
@@ -487,6 +496,85 @@ describe('AdminSlotStatusService.statusMoves: what each move of a slot by hand w
     expect(offered).toBeDefined();
     expect(answered).toEqual({ changedCount: 1, consequence: offered });
     expect(counted).toEqual([1]);
+  });
+});
+
+describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () => {
+  const SET_AT = new Date('2026-11-28T06:00:00.000Z');
+  const WHERE = { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonSlotId: 'lone-1' };
+  /** The service with one real slot of the Season that no event plays, in `status`. */
+  function withLoneSlot(status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) {
+    const built = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], undefined, () => SET_AT);
+    built.store.noEventPlays.set('lone-1', { seasonSlotId: 'lone-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-2', status, isTestData: false, sportEventId: null });
+    return built;
+  }
+  const set = (admin: AdminSlotStatusService, toStatus: SeasonSlotStatus, where: typeof WHERE = WHERE) =>
+    admin.setUnplayedSlotStatus({ ...where, toStatus, actorUserId: 'admin-1' });
+
+  it('offers a scheduled slot no event plays only its completion and its cancellation, never its start, each with the contests its finish reaches and no event to move', async () => {
+    const { admin, contests } = withLoneSlot();
+
+    await expect(admin.unplayedSlotMoves(WHERE)).resolves.toEqual([
+      { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 0, matchesNotDecided: 0, ...FINISH, eventBecomes: null, undoable: false },
+      { toStatus: SeasonSlotStatus.CANCELLED, ...FINISH, eventBecomes: null, undoable: false },
+    ]);
+    expect(contests.countFinishingWithSeasonSlot.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: 'lone-1', sportLeagueSeasonId: 'season-1' }), CONTEST_SETTLES_FROM]]);
+  });
+
+  it('offers nothing once the slot is completed or cancelled, and counts no contest', async () => {
+    const { admin, contests } = withLoneSlot(SeasonSlotStatus.CANCELLED);
+
+    await expect(admin.unplayedSlotMoves(WHERE)).resolves.toEqual([]);
+    expect(contests.countFinishingWithSeasonSlot).not.toHaveBeenCalled();
+  });
+
+  it('completes the slot, keeping who set it, with the slot-changed follow-ups in the same write, refreshes its competition in the request and moves no event', async () => {
+    const { admin, store, transitions, competitions } = withLoneSlot();
+
+    await expect(set(admin, SeasonSlotStatus.COMPLETED)).resolves.toEqual({
+      changedCount: 1,
+      consequence: { toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: false, matches: 0, matchesNotDecided: 0, ...FINISH, eventBecomes: null, undoable: false },
+    });
+
+    expect(store.written.map(({ jobs: _jobs, ...write }) => write)).toEqual([{
+      seasonSlotId: 'lone-1', from: SeasonSlotStatus.SCHEDULED, to: SeasonSlotStatus.COMPLETED, setBy: { userId: 'admin-1', at: SET_AT },
+    }]);
+    expect(store.written[0]?.jobs.map((job) => job.type)).toEqual(expect.arrayContaining([BackgroundJobType.SETTLE_SLOT_CONTESTS, BackgroundJobType.CROWN_DUE_CUPS]));
+    expect(store.written[0]?.jobs.find((job) => job.type === BackgroundJobType.SETTLE_SLOT_CONTESTS)?.payload).toEqual({ seasonSlotId: 'lone-1', settleAt: SET_AT.toISOString() });
+    expect(competitions.refreshCompetition).toHaveBeenCalledWith('competition-2');
+    expect(transitions).toEqual([]);
+  });
+
+  it('refuses a start with 409, since nothing starts a slot no event plays, and setting the status it has changes nothing', async () => {
+    const { admin, store } = withLoneSlot();
+
+    await expect(set(admin, SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    await expect(set(admin, SeasonSlotStatus.SCHEDULED)).resolves.toEqual({ changedCount: 0, consequence: null });
+    expect(store.written).toEqual([]);
+  });
+
+  it('refuses with 409 SEASON_SLOT_HAS_EVENT a slot an event plays, whose event\'s route is the way in', async () => {
+    const { admin, store } = withLoneSlot();
+
+    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, seasonSlotId: 'slot-1' })).rejects.toMatchObject({ code: 'SEASON_SLOT_HAS_EVENT', statusCode: 409 });
+    await expect(admin.unplayedSlotMoves({ ...WHERE, seasonSlotId: 'slot-1' })).rejects.toMatchObject({ code: 'SEASON_SLOT_HAS_EVENT', statusCode: 409 });
+    expect(store.written).toEqual([]);
+  });
+
+  it('refuses with 404 a slot of another Season or league, or none', async () => {
+    const { admin } = withLoneSlot();
+
+    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, sportLeagueSeasonId: 'season-2' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, sportLeagueId: 'league-2' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(admin.unplayedSlotMoves({ ...WHERE, seasonSlotId: 'none' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('refuses with 409 a slot that moved elsewhere while the move ran, and refreshes no competition', async () => {
+    const { admin, store, competitions } = withLoneSlot();
+    store.movedElsewhere.add('lone-1');
+
+    await expect(set(admin, SeasonSlotStatus.CANCELLED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    expect(competitions.refreshCompetition).not.toHaveBeenCalled();
   });
 });
 

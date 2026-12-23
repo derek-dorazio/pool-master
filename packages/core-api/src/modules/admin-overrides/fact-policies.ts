@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -39,6 +39,18 @@ export interface SideFinalScore {
   shootoutScore: number | null;
 }
 
+/**
+ * One competitor's round of stroke play in a FIELD Game (#3284): the strokes and to-par the feed or
+ * the admin states, the holes played so far, and how the round ended (null while it is being
+ * played). The four are one value: a corrected round is corrected whole.
+ */
+export interface StrokePlayRound {
+  strokes: number;
+  scoreToPar: number;
+  thru: number | null;
+  status: GameSideStatus | null;
+}
+
 /** The value of each fact, as its writer and the decision function hold it. */
 export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_KICKOFF]: StartWithPrecision;
@@ -46,6 +58,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_PERIOD_SCORES]: readonly SidePeriodScore[];
   /** One side's final score in one Game. */
   [AdminOverrideFact.GAME_SIDE_SCORE]: SideFinalScore;
+  /** One competitor's round of stroke play. */
+  [AdminOverrideFact.STROKE_PLAY_ROUND]: StrokePlayRound;
   /** A field row's ranking in its event (1 is best). */
   [AdminOverrideFact.FIELD_ROW_RANKING]: number;
   /** A field row's seed in its event. */
@@ -167,6 +181,26 @@ const sideScore: AdminOverrideFactPolicy<SideFinalScore> = {
   fromStored: (stored, overrideId) => readStored(storedSideScore, AdminOverrideFact.GAME_SIDE_SCORE, stored, overrideId),
 };
 
+/** A round of stroke play as an override stores it; a number read back as text is the number, as for period scores. */
+const storedStrokePlayRound = z.object({
+  strokes: z.coerce.number().int(),
+  scoreToPar: z.coerce.number().int(),
+  thru: z.coerce.number().int().nullable(),
+  status: z.enum(GameSideStatus).nullable(),
+});
+
+const strokePlayRound: AdminOverrideFactPolicy<StrokePlayRound> = {
+  policy: AdminOverridePolicy.CORRECT,
+  // The score sync writes each competitor's rounds of a FIELD event.
+  syncKinds: [ProviderSyncKind.SCORES],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  // A round still being played is less than the whole round: a fill stands until the feed's round has ended.
+  isFull: (value) => value.status !== null,
+  equal: (a, b) => a.strokes === b.strokes && a.scoreToPar === b.scoreToPar && a.thru === b.thru && a.status === b.status,
+  toStored: (value) => ({ strokes: value.strokes, scoreToPar: value.scoreToPar, thru: value.thru, status: value.status }),
+  fromStored: (stored, overrideId) => readStored(storedStrokePlayRound, AdminOverrideFact.STROKE_PLAY_ROUND, stored, overrideId),
+};
+
 /** A whole number as an override stores it; one read back as text (`"3"`) is the number. */
 const storedWholeNumber = z.coerce.number().int();
 
@@ -252,6 +286,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
   [AdminOverrideFact.GAME_SIDE_SCORE]: sideScore,
+  [AdminOverrideFact.STROKE_PLAY_ROUND]: strokePlayRound,
   [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_RANKING, storedWholeNumber),
   [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_SEED, storedWholeNumber),
   // Odds are a decimal (two places): the number, never its spelling.

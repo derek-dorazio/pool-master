@@ -1507,7 +1507,10 @@ export class InMemorySportEvents {
       findResults: async (sportEventId) => this.fieldSideRows
         .filter((row) => row.sportEventId === sportEventId)
         .sort((left, right) => left.roundNumber - right.roundNumber || left.sportEventParticipantId.localeCompare(right.sportEventParticipantId))
-        .map(({ sportEventId: _event, sportEventRoundId: _round, gameCompletedAt: _completed, ...row }) => ({ ...row })),
+        .map(({ sportEventId: _event, sportEventRoundId: _round, ...row }) => ({ ...row })),
+      findResultsOfGames: async (gameIds) => this.fieldSideRows
+        .filter((row) => gameIds.includes(row.gameId))
+        .map(({ sportEventId: _event, sportEventRoundId: _round, ...row }) => ({ ...row })),
       findStandings: async (sportEventId) => {
         const entryIds = entryIdsOf(sportEventId);
         return this.standingRows
@@ -1533,8 +1536,11 @@ export class InMemorySportEvents {
           if (!round) throw new Error(`no round ${game.roundNumber}`);
           this.fieldMatchStatusByRound.set(round.id, game.status);
           for (const side of game.sides) {
-            const row = { ...side, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             const index = this.fieldSideRows.findIndex((candidate) => candidate.sportEventParticipantId === side.sportEventParticipantId && candidate.roundNumber === game.roundNumber);
+            const existing = index === -1 ? undefined : this.fieldSideRows[index];
+            const sideResultId = existing?.sideResultId ?? this.id('side-result');
+            const sideNumber = existing?.sideNumber ?? this.fieldSideRows.filter((candidate) => candidate.sportEventRoundId === round.id).length + 1;
+            const row = { ...side, sideResultId, gameId: `field-game-${round.id}`, sideNumber, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, seasonSlotId: round.slot.seasonSlotId, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             if (index === -1) this.fieldSideRows.push(row);
             else this.fieldSideRows[index] = row;
           }

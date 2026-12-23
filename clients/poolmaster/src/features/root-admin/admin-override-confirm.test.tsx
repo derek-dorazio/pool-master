@@ -184,6 +184,18 @@ describe('AdminOverrideConfirm', () => {
   });
 
   it.each([
+    [{ fact: 'STROKE_PLAY_ROUND' as const, strokes: 69, scoreToPar: -3, thru: 18, status: 'FINISHED' as const }, { fact: 'STROKE_PLAY_ROUND' as const, strokes: 70, scoreToPar: -2, thru: null, status: null }, 'Your value stays over the feed\'s 70 strokes · -2 to par.'],
+    [{ fact: 'STROKE_PLAY_ROUND' as const, strokes: 69, scoreToPar: -3, thru: 18, status: 'FINISHED' as const }, { fact: 'STROKE_PLAY_ROUND' as const, strokes: 35, scoreToPar: -1, thru: 9, status: null }, 'Your value stays over the feed\'s 35 strokes · -1 to par · thru 9.'],
+  ])('words a golfer\'s round kept over the feed\'s %o as its strokes, to par and the holes played while it is being played', async (value, keptAgainst, sentence) => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'STROKE_PLAY_ROUND', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value, heldFeedValue: keptAgainst, actions: [{ action: 'KEEP_OVERRIDE' as const, keptAgainst }] }),
+    });
+    openConfirm('KEEP_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent(sentence);
+  });
+
+  it.each([
     [true, true],
     [false, false],
   ])('says a removed status correction the feed holds nothing against writes the starting status now, naming it (sync queued: %s)', async (syncQueued, asksFeed) => {

@@ -7,7 +7,7 @@
  * included), a tournament survivor, team rosters, a random draw, a second survivor started at the
  * round of 32 once the round of 64 has begun, squares on the championship game, and Clutch Cards on
  * the semifinals and the championship, each once its round's teams are known and its players rated
- * on the rounds before (#2930). The better seed
+ * on the rounds before (#2930), which make each league's Clutch Cup. The better seed
  * wins every game (the bracket's first team of a First Four game, whose seeds are level). The
  * vendor then corrects the championship's score, and the root admin re-settles it. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built. One row file
@@ -20,6 +20,7 @@ import {
   getSeasonSlotBracketSeats,
   getSquaresBoard,
   listEventParticipants,
+  listCups,
   listEventSquaresGames,
   runContestDraw,
   setSeasonSlotBracketSeats,
@@ -301,6 +302,16 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
       // each Clutch Card to every member who picked the best-rated players: shared where two did.
       expect([...survivorIds, ...decided.map((contest) => contest.id)].map(winners)).toEqual([...survivorIds, ...decided].map(() => keysLeaning(castLeague, 'BEST')));
       expect(cards.map((card) => [card.name, winners(card.id)])).toEqual(cards.map((card) => [card.name, keysLeaning(castLeague, 'BEST')]));
+      // The league's Clutch Cards make its Clutch Cup, the one cup the tournament's league has. It
+      // covers every slot of the Season, and this row plays only the tournament, so the cup stands
+      // open: it counts both cards, and first place is shared by exactly the BEST members, who won
+      // both. The championship's correction leaves its first place as it was.
+      const { cups } = await must(listCups({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId }, query: { championshipYear: year } }), `List ${castLeague.name}'s cups`);
+      expect(cups.map((cup) => [cup.nameKind, cup.status])).toEqual([['CLUTCH', 'OPEN']]);
+      const [clutchCup] = cups;
+      expect(clutchCup.contests.map((contest) => contest.contestId).sort()).toEqual(cards.map((card) => card.id).sort());
+      const leaders = clutchCup.standings.filter((row) => row.position === 1).map((row) => castLeague.members.find((member) => member.squadId === row.squadId)?.key ?? row.squadId);
+      expect(leaders.sort()).toEqual([...keysLeaning(castLeague, 'BEST')].sort());
       // The random draw deals every team to some entry, so a member holds the champion.
       const dealt = winners(drawn.id) ?? [];
       expect(dealt.length).toBeGreaterThan(0);
@@ -452,12 +463,17 @@ function earliest(matches: readonly WaveMatch[]): WaveMatch[] {
 /**
  * The open findings the row does not expect: the conference tournaments, which this row does not
  * play, wait for their dates and their conferences' teams (a warning about each of their slots);
+ * the question whether the Season's schedule is complete, once the tournament is over (#2644);
  * anything else is unexpected.
  */
 function unexpected(findings: Awaited<ReturnType<typeof openFindings>>, tournament: readonly SeasonSlot[]) {
   const tournamentSlotIds = new Set(tournament.map((slot) => slot.id));
   return findings.flatMap((finding) => {
     const waiting = (finding.kind === 'SLOT_DATES_NEEDED' || finding.kind === 'CONFERENCE_TEAMS_MISSING') && finding.seasonSlot !== null && !tournamentSlotIds.has(finding.seasonSlot.id);
-    return waiting ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
+    // The row plays only the tournament: the Season's other slots never get an event, so once the
+    // tournament's slots have finished the root admin is asked whether the Season's schedule is
+    // complete (#2644), on the findings check's next run. It is not, and the row leaves it open.
+    const scheduleAsked = finding.kind === 'SEASON_SCHEDULE_NOT_COMPLETE';
+    return waiting || scheduleAsked ? [] : [{ kind: finding.kind, severity: finding.severity, value: finding.providerValue, names: finding.providerValueName, slot: finding.seasonSlot?.name ?? finding.seasonSlot?.id, event: finding.sportEvent?.id }];
   });
 }
