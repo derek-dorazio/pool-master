@@ -27,6 +27,7 @@ import {
   documentSetOf,
   headToHeadDocuments,
   oneEventOfSet,
+  playedThrough,
   readDocumentSet,
   setForLeague,
   sendDocumentSet,
@@ -39,6 +40,7 @@ import {
   type HeadToHeadSeason,
   type SendRow,
   type TestDataDocument,
+  type WeekOffset,
 } from '@poolmaster/test-data-documents';
 import type { Sport } from '@poolmaster/shared/domain';
 import { unmappedSlotFor } from './sync-slots';
@@ -131,6 +133,8 @@ export type TestDataCalendar = {
   at(offset: number, hours: number, minutes?: number): string;
   /** Where the sender moves an instant of last season to. */
   moved(lastSeasonInstant: string): Date;
+  /** The whole weeks the sender moves the calendar's instants by. */
+  readonly offset: WeekOffset;
   /** The moment the first load is sent at: now, when the calendar was made. */
   readonly madeAt: Date;
   /** How far ahead of `madeAt` day 0 starts once moved. */
@@ -146,6 +150,7 @@ export function testDataCalendar(daysAhead = 3): TestDataCalendar {
     day: (offset) => instant(offset).slice(0, 10),
     at: instant,
     moved: (lastSeasonInstant) => new Date(Date.parse(lastSeasonInstant) + 52 * WEEK_MS),
+    offset: { weeks: 52 },
     madeAt,
     firstStartAfterMs: thisSeason - madeAt.getTime(),
   };
@@ -247,8 +252,18 @@ export function headToHeadSeason(
     { seats: description.seats, typicalGameMinutes: gameMinutes },
   );
   const settled = (game: HeadToHeadGame) => game.final !== undefined || game.cancelled === true;
-  const kickedOff = new Set<string>();
+  /** The latest start, in last season's dates, of a game the feed has stated as kicked off; null before any has. */
+  let startedThrough: string | null = null;
   const keyOf = (game: DescribedGame) => JSON.stringify([game.eventExternalId, game.gameExternalId]);
+  const startOf = (game: HeadToHeadGame) => ('at' in game.start ? game.start.at : game.start.day);
+  /**
+   * The written set with every game that starts by the latest kicked-off game's start restated as
+   * just past, by the package's one function for it (`playedThrough`): a later game has kicked off
+   * only once every earlier one has.
+   */
+  /** The instant just past that those games are stated as started at: it moves only when a later game kicks off, so a load that states nothing new restates nothing. */
+  let startedAt = new Date();
+  const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt }));
   /** Rewrites the games named, each through `change`; refuses a game the Season does not describe. */
   const restate = (named: readonly DescribedGame[], change: (game: HeadToHeadGame, at: number) => HeadToHeadGame) => {
     const keys = named.map(keyOf);
@@ -268,19 +283,20 @@ export function headToHeadSeason(
     const missing = named.find((game) => !found.has(keyOf(game)));
     if (missing !== undefined) throw new Error(`The Season describes no game "${missing.gameExternalId}" of "${missing.eventExternalId}"`);
   };
-  /** The games named that have not kicked off start a minute ago, in the order named. */
+  /** The games named have kicked off, and with them every game that starts no later. */
   const startNow = (named: readonly DescribedGame[]) => {
-    const fresh = named.filter((game) => !kickedOff.has(keyOf(game)));
-    const justPast = Date.now() - 60_000 - fresh.length;
-    const backBy = calendar.moved(calendar.at(0, 0)).getTime() - Date.parse(calendar.at(0, 0));
-    restate(fresh, (game, at) => ({ ...game, start: { at: new Date(justPast + at - backBy).toISOString() } }));
-    for (const game of fresh) kickedOff.add(keyOf(game));
+    const starts = events.flatMap((event) => event.matches.flatMap((match) => match.games.filter((game) => named.some((each) => keyOf(each) === keyOf({ eventExternalId: event.externalId, gameExternalId: game.externalId }))).map(startOf)));
+    if (starts.length !== named.length) throw new Error('The Season describes no such game to kick off');
+    const through = [...starts, ...(startedThrough === null ? [] : [startedThrough])].sort().at(-1) ?? null;
+    if (through === startedThrough) return;
+    startedThrough = through;
+    startedAt = new Date(Date.now() - 60_000);
   };
   return {
     load: (client) => sendTestData(client, set(), calendar),
     kickOff: (client, games) => {
       startNow(games);
-      return sendTestData(client, set(), calendar);
+      return sendTestData(client, stated(), calendar);
     },
     play: (client, results) => {
       startNow(results.filter((result) => 'final' in result));
@@ -290,8 +306,8 @@ export function headToHeadSeason(
         return 'final' in result ? { ...unplayed, final: result.final } : { ...unplayed, cancelled: true as const };
       });
       // Every game stated so far stands once the last of them is over.
-      const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map((game) => Date.parse('at' in game.start ? game.start.at : game.start.day) + gameMinutes * 60_000));
-      return sendTestData(client, set(), calendar, new Date(lastEnd).toISOString());
+      const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map((game) => Date.parse(startOf(game)) + gameMinutes * 60_000));
+      return sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString());
     },
   };
 }

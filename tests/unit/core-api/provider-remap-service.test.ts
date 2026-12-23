@@ -274,6 +274,24 @@ describe('ProviderRemapService.parts', () => {
     expect(retry.resolved).toHaveLength(3);
   });
 
+  it('answers no finished re-map when a Season it planned no part for gains a Game to re-map during the run, so the retry plans again, and resolves nothing (#3684)', async () => {
+    const seasons: RemapSeasonGames[] = [];
+    const { service, resolved } = harness({ seasons });
+
+    const plan = await service.parts(TO_NEXT);
+    for (const part of plan.parts) await (part.fetch === undefined ? part.write() : (await part.fetch())());
+    seasons.push({ sportLeagueSeasonId: 'season-2027', providerSeasonIdAtTarget: 'S2027', games: [game('g1', 'week-1', '2027-09-12T17:00:00Z', ['n-kc', 'n-buf'])] });
+
+    await expect(plan.close([])).rejects.toBeInstanceOf(ServerBusyError);
+    expect(resolved).toEqual([]);
+  });
+
+  it('answers a finished re-map when the Seasons it planned no part for still have nothing to re-map by its close', async () => {
+    const { service } = harness({ seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: 'S2026', games: [] }] });
+
+    await expect(runRemap(service, TO_NEXT)).resolves.toEqual(expect.objectContaining({ changedCount: 0 }));
+  });
+
   it('raises an ERROR naming the current provider\'s value for each data mapping the new provider league lacks, and resolves the rest', async () => {
     const { service, raised, resolved } = harness({ missing: [
       { providerValue: 'QB', providerSeasonPlace: null, reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET, participantId: null },

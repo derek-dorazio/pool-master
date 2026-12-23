@@ -391,5 +391,6 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       [entries.bob, 7, '2'],
       [entries.cara, 6, '3'],
     ]);
-  });
+  // Each result is a load of the Season's documents and its sync jobs, a dozen in all.
+  }, 90_000);
 });

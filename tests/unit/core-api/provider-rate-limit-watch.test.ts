@@ -40,16 +40,22 @@ function watch(options: { leagues?: ProviderLeagueSettings[]; hasRow?: boolean; 
   let failNextRaise = false;
   let nextRaiseGate: ((resolve: () => void) => void) | undefined;
   const logger = fakeLogger();
+  // The writes made with no unit of work open, which the app's client refuses (#3683).
+  let openUnits = 0;
+  let units = 0;
+  const outsideUnit: string[] = [];
   const subject = new ProviderRateLimitWatch({
+    unitOfWork: { run: async <T>(work: () => Promise<T>) => { units += 1; openUnits += 1; try { return await work(); } finally { openUnits -= 1; } } },
     findings: {
       raiseProviderRateLimited: async (input) => {
         if (failNextRaise) { failNextRaise = false; throw new Error('database down'); }
         const gate = nextRaiseGate;
         nextRaiseGate = undefined;
         if (gate !== undefined) await new Promise<void>((resolve) => { gate(resolve); });
+        if (openUnits === 0) outsideUnit.push('raise');
         raised.push({ providerId: input.provider.id, leagues: [...input.leagues] });
       },
-      resolveProviderRateLimited: async (provider) => { resolved.push(provider.id); return 1; },
+      resolveProviderRateLimited: async (provider) => { if (openUnits === 0) outsideUnit.push('resolve'); resolved.push(provider.id); return 1; },
     },
     providers: {
       findIdsByCodes: () => Promise.resolve(new Map(options.hasRow === false ? [] : [[ProviderCode.BALLDONTLIE, PROVIDER.id]])),
@@ -69,7 +75,7 @@ function watch(options: { leagues?: ProviderLeagueSettings[]; hasRow?: boolean; 
   const refusedAt = async (minutes: number) => { clock = minutes * MINUTE; observer.refused(); await subject.settled(); };
   const answeredAt = async (minutes: number) => { clock = minutes * MINUTE; observer.answered(); await subject.settled(); };
   return {
-    raised, resolved, logger, refusedAt, answeredAt, refuseAt, answerAt, settled: () => subject.settled(),
+    raised, resolved, logger, units: () => units, outsideUnit, refusedAt, answeredAt, refuseAt, answerAt, settled: () => subject.settled(),
     leagueReads: () => leagueReads,
     failNextRaise: () => { failNextRaise = true; },
     slowNextRaise: (gate: (resolve: () => void) => void) => { nextRaiseGate = gate; },
@@ -236,6 +242,18 @@ describe('ProviderRateLimitWatch', () => {
 
     await w.refusedAt(16);
     expect(w.raised).toHaveLength(1);
+  });
+
+  it('commits each raise and each resolve in a unit of work of its own, since a provider call\'s ending is in no request or job (#3683)', async () => {
+    const { raised, resolved, units, outsideUnit, refusedAt, answeredAt } = watch();
+
+    await refusedAt(0);
+    await refusedAt(16);
+    await answeredAt(17);
+
+    expect([raised.length, resolved.length]).toEqual([1, 1]);
+    expect(units()).toBe(2);
+    expect(outsideUnit).toEqual([]);
   });
 
   it('raises and resolves nothing for a provider with no Provider row', async () => {
