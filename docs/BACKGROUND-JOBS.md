@@ -318,7 +318,7 @@ two steps; the write reads again every row of ours it decides on. A job of sever
 parts registers `{ parts }` (`InParts`): the runner runs each part's fetch and write in turn, each
 write in a unit of its own, then a closing write, and fails the job after the close when any part
 failed. The
-box score sync and the rating box score backfill run this way; the job types not yet split are
+box score sync, the rating box score backfill and the roster sync run this way; the job types not yet split are
 `JOB_COMMITS_EACH_WRITE` (`job-units-of-work.ts`). The rule is `rules/architecture-rules.md` §5
 *What shares a transaction*.
 

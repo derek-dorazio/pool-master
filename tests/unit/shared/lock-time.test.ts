@@ -4,7 +4,7 @@
  * moves; `isLocked` is what every reader asks.
  */
 import { expect } from '@jest/globals';
-import { DAY_ONLY_BAND_MS, dayOnlyDay, earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
+import { DAY_ONLY_BAND_MS, dayOnlyDay, earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, slotShareOfGameLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
 
 const STANDARD: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 };
 const EARLY_START: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 0 };
@@ -105,6 +105,15 @@ describe('nextLock', () => {
     expect(nextLock(admin('2027-10-08T00:10:00Z'), timed('2027-10-07T20:55:00Z'), now)).toEqual(timed('2027-10-07T20:55:00Z'));
   });
 
+  it('keeps a root admin\'s lock against an earlier date window fallback: the admin set it where the fallback did not fit (#3080)', () => {
+    expect(nextLock(admin('2027-10-08T11:00:00Z'), window('2027-10-07T16:00:00Z'), now)).toBeNull();
+  });
+
+  it('lets an earlier day-only start win over a root admin\'s lock, as a timed one does (#3080)', () => {
+    const dayOnly: LockTime = { locksAt: at('2027-10-07T16:00:00Z'), lockSource: LockSource.START_DATE };
+    expect(nextLock(admin('2027-10-08T00:10:00Z'), dayOnly, now)).toEqual(dayOnly);
+  });
+
   it('writes nothing when the lock is already the start\'s', () => {
     expect(nextLock(timed('2027-10-08T00:10:00Z'), timed('2027-10-08T00:10:00Z'), now)).toBeNull();
   });
@@ -114,6 +123,18 @@ describe('earliestLock', () => {
   it('takes the earliest of a slot\'s Game locks, with its source, and none from none', () => {
     expect(earliestLock([timed('2027-10-08T00:10:00Z'), admin('2027-10-07T23:00:00Z'), timed('2027-10-10T17:00:00Z')])).toEqual(admin('2027-10-07T23:00:00Z'));
     expect(earliestLock([])).toBeNull();
+  });
+});
+
+describe('slotShareOfGameLock', () => {
+  it('passes a root admin\'s Game lock up to its slot with the source the Game\'s kickoff gives, so the slot is never ADMIN from its Games (#3080)', () => {
+    expect(slotShareOfGameLock(admin('2027-10-07T23:00:00Z'), { precision: StartPrecision.DATE_TIME })).toEqual(timed('2027-10-07T23:00:00Z'));
+    expect(slotShareOfGameLock(admin('2027-10-07T23:00:00Z'), { precision: StartPrecision.DATE })).toEqual({ locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.START_DATE });
+    expect(slotShareOfGameLock(admin('2027-10-07T23:00:00Z'), null)).toEqual({ locksAt: at('2027-10-07T23:00:00Z'), lockSource: LockSource.START_DATE });
+  });
+
+  it('passes a computed Game lock up as it is', () => {
+    expect(slotShareOfGameLock(timed('2027-10-08T00:10:00Z'), { precision: StartPrecision.DATE_TIME })).toEqual(timed('2027-10-08T00:10:00Z'));
   });
 });
 

@@ -5,7 +5,7 @@
 
 import { expect } from '@jest/globals';
 import type { UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchHorizon, StartWatchState } from '@poolmaster/shared/domain';
+import { LockSource, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchHorizon, StartWatchState } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { toUpcomingStartsResponse } from '../../../packages/core-api/src/mappers/upcoming-starts.mapper';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
@@ -13,6 +13,7 @@ import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 
 const NOW = new Date('2026-12-10T18:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 const at = (offsetMs: number) => new Date(NOW.getTime() + offsetMs);
 
 const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotView => ({
@@ -28,6 +29,7 @@ const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotV
   placedByConfirmedGames: false,
   covered: true,
   openFindings: [],
+  lock: null,
   games: [],
   ...overrides,
 });
@@ -46,7 +48,7 @@ function serviceReading(views: UpcomingStartSlotView[], entered: readonly string
   return { calls, asked, service: new UpcomingStartsService({ reader, overrides, now: () => NOW }) };
 }
 
-const MAPPED = { sportEventId: '00000000-0000-4000-8000-000000000003' };
+const MAPPED = { sportEventId: '00000000-0000-4000-8000-000000000003', lock: null };
 
 describe('UpcomingStartsService.list', () => {
   it('asks the reader for 12 hours back to 48 ahead of the one moment it judges every row at', async () => {
@@ -68,8 +70,10 @@ describe('UpcomingStartsService.list', () => {
   });
 
   it('judges a slot and its Games by its event: a Game whose kickoff passed with the feed scheduled is NOT_LIVE_AFTER_START, minutes since negative', async () => {
-    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], ...MAPPED };
-    const { service } = serviceReading([slotView({ startsAt: at(-HOUR), games: [game] })]);
+    // Its lock passed five minutes before its kickoff, so the lock is not offered to move.
+    const passed = { locksAt: at(-HOUR - 5 * MINUTE), lockSource: LockSource.START_TIME };
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], ...MAPPED, lock: passed };
+    const { service } = serviceReading([slotView({ startsAt: at(-HOUR), lock: passed, games: [game] })]);
 
     const [slot] = (await service.list()).slots;
 
@@ -86,8 +90,8 @@ describe('UpcomingStartsService.list', () => {
 
     expect(asked).toEqual([['g1', 'g2']]);
     expect(slot.games).toEqual([
-      { ...game, kickoffOverrideId: `override-${game.id}`, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.ENTER_KICKOFF, StartWatchAction.OPEN_EVENT] },
-      { ...other, kickoffOverrideId: null, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.OPEN_EVENT] },
+      { ...game, kickoffOverrideId: `override-${game.id}`, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.ENTER_KICKOFF, StartWatchAction.ADJUST_LOCK, StartWatchAction.OPEN_EVENT] },
+      { ...other, kickoffOverrideId: null, watchState: StartWatchState.UPCOMING, minutesToStart: 180, actions: [StartWatchAction.ADJUST_LOCK, StartWatchAction.OPEN_EVENT] },
     ]);
   });
 
@@ -103,8 +107,28 @@ describe('UpcomingStartsService.list', () => {
     expect(undated).toMatchObject({
       watchState: StartWatchState.START_MISSING,
       minutesToStart: null,
-      actions: [StartWatchAction.SYNC_SCHEDULE, StartWatchAction.SET_SLOT_WINDOW, StartWatchAction.WAIVE_FINDING, StartWatchAction.OPEN_EVENT],
+      actions: [StartWatchAction.SYNC_SCHEDULE, StartWatchAction.SET_SLOT_WINDOW, StartWatchAction.ADJUST_LOCK, StartWatchAction.WAIVE_FINDING, StartWatchAction.OPEN_EVENT],
     });
+  });
+
+  it('offers adjusting a lock only while it has not passed, never on a cancelled Game or a slot no event plays (#3080)', async () => {
+    const ahead = { locksAt: at(2 * HOUR - 5 * MINUTE), lockSource: LockSource.START_TIME };
+    const passed = { locksAt: at(-5 * MINUTE), lockSource: LockSource.START_TIME };
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(2 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], ...MAPPED, lock: ahead };
+    const cancelled = { ...game, id: 'g2', status: MatchStatus.CANCELLED };
+    const { service } = serviceReading([
+      slotView({ lock: ahead, games: [game, cancelled] }),
+      slotView({ lock: passed, startsAt: at(5 * MINUTE) }),
+      slotView({ event: null, lock: ahead }),
+    ]);
+
+    const [open, locked, unmade] = (await service.list()).slots;
+
+    expect(open.actions).toContain(StartWatchAction.ADJUST_LOCK);
+    expect(open.games.map((each) => each.actions.includes(StartWatchAction.ADJUST_LOCK))).toEqual([true, false]);
+    expect(open.lock).toEqual(ahead);
+    expect(locked.actions).not.toContain(StartWatchAction.ADJUST_LOCK);
+    expect(unmade.actions).not.toContain(StartWatchAction.ADJUST_LOCK);
   });
 });
 

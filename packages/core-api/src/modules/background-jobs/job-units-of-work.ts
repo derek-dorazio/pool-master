@@ -11,7 +11,7 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: true,
   [BackgroundJobType.SYNC_EVENT_SCORES]: true,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: false,
-  [BackgroundJobType.SYNC_LEAGUE_ROSTER]: true,
+  [BackgroundJobType.SYNC_LEAGUE_ROSTER]: false,
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: false,
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: false,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: false,

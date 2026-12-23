@@ -1,0 +1,270 @@
+{
+  "provenance": "MLB, 2026: the whole season of baseball-2026-mlb-postseason-test.json, converted to documents by to-documents.ts. That file's provenance: {\"gatheredAt\":\"2026-12-04\",\"gatheredBy\":\"load-sport-data, the 2026 MLB postseason as played (the Milwaukee Brewers beat the Tampa Bay Rays 4-1 in the World Series): seeds and each club's regular-season record from Wikipedia's 2026 MLB postseason page; every game of every series, its first pitch, home side and score, from MLB's Stats API postseason series feed (leaving out the ALCS Game 4 it lists as postponed, played the next day), which agrees with Wikipedia's bracket on every series result. A series is one match, its score the games each side won, carrying every Game; Game 1's first pitch is the match's. Each league's seeds run 1 to 6, the top two on byes into the Division Series. Ranking is regular-season wins; odds to win are made up. Box scores (#2031) for the League Championship Series and the World Series: each player's total bases, runs, RBI, walks and stolen bases from the MLB Stats API, cross-checked player by player against ESPN's box scores on runs, RBI and walks, and on each side's total bases and stolen bases, which agree in every game; each side's runs add up to its score. Only a player with a counted stat has a line, a pinch runner who scored included. A player's country is his birth country from the MLB Stats API club rosters. Feed ids: each club's and box-score player's BALLDONTLIE id, read from the BALLDONTLIE MLB games and players endpoints on 2026-12-04 and matched by name.\",\"sources\":[{\"name\":\"MLB Stats API, 2026 postseason series\",\"url\":\"https://statsapi.mlb.com/api/v1/schedule/postseason/series?season=2026&sportId=1\"},{\"name\":\"2026 Major League Baseball postseason (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2026_Major_League_Baseball_postseason\"},{\"name\":\"BALLDONTLIE MLB postseason games, 2026\",\"url\":\"https://api.balldontlie.io/mlb/v1/games?seasons[]=2026&postseason=true\"},{\"name\":\"BALLDONTLIE MLB players\",\"url\":\"https://api.balldontlie.io/mlb/v1/players\"},{\"name\":\"MLB Stats API, ALCS Game 1 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849820/boxscore\"},{\"name\":\"ESPN MLB, ALCS Game 1 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908023\"},{\"name\":\"MLB Stats API, ALCS Game 2 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849813/boxscore\"},{\"name\":\"ESPN MLB, ALCS Game 2 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908024\"},{\"name\":\"MLB Stats API, ALCS Game 3 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849818/boxscore\"},{\"name\":\"ESPN MLB, ALCS Game 3 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908025\"},{\"name\":\"MLB Stats API, ALCS Game 4 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849816/boxscore\"},{\"name\":\"ESPN MLB, ALCS Game 4 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908027\"},{\"name\":\"MLB Stats API, ALCS Game 5 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849817/boxscore\"},{\"name\":\"ESPN MLB, ALCS Game 5 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401930515\"},{\"name\":\"MLB Stats API, ALCS Game 6 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849815/boxscore\"},{\"name\":\"ESPN MLB, ALCS Game 6 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908028\"},{\"name\":\"MLB Stats API, NLCS Game 1 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849809/boxscore\"},{\"name\":\"ESPN MLB, NLCS Game 1 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908030\"},{\"name\":\"MLB Stats API, NLCS Game 2 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849812/boxscore\"},{\"name\":\"ESPN MLB, NLCS Game 2 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908031\"},{\"name\":\"MLB Stats API, NLCS Game 3 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849811/boxscore\"},{\"name\":\"ESPN MLB, NLCS Game 3 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908032\"},{\"name\":\"MLB Stats API, NLCS Game 4 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849810/boxscore\"},{\"name\":\"ESPN MLB, NLCS Game 4 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908033\"},{\"name\":\"MLB Stats API, Dodgers League Championship Series roster with 2026 hitting\",\"url\":\"https://statsapi.mlb.com/api/v1/teams/119/roster?rosterType=active&date=2026-10-11&hydrate=person(stats(type=season,season=2026,group=hitting))\"},{\"name\":\"MLB Stats API, Brewers League Championship Series roster with 2026 hitting\",\"url\":\"https://statsapi.mlb.com/api/v1/teams/158/roster?rosterType=active&date=2026-10-11&hydrate=person(stats(type=season,season=2026,group=hitting))\"},{\"name\":\"MLB Stats API, Guardians League Championship Series roster with 2026 hitting\",\"url\":\"https://statsapi.mlb.com/api/v1/teams/114/roster?rosterType=active&date=2026-10-12&hydrate=person(stats(type=season,season=2026,group=hitting))\"},{\"name\":\"MLB Stats API, Rays League Championship Series roster with 2026 hitting\",\"url\":\"https://statsapi.mlb.com/api/v1/teams/139/roster?rosterType=active&date=2026-10-12&hydrate=person(stats(type=season,season=2026,group=hitting))\"},{\"name\":\"MLB Stats API, World Series Game 1 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849805/boxscore\"},{\"name\":\"ESPN MLB, World Series Game 1 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908042\"},{\"name\":\"MLB Stats API, World Series Game 2 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849802/boxscore\"},{\"name\":\"ESPN MLB, World Series Game 2 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908043\"},{\"name\":\"MLB Stats API, World Series Game 3 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849804/boxscore\"},{\"name\":\"ESPN MLB, World Series Game 3 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908044\"},{\"name\":\"MLB Stats API, World Series Game 4 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849803/boxscore\"},{\"name\":\"ESPN MLB, World Series Game 4 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908045\"},{\"name\":\"MLB Stats API, World Series Game 5 box score\",\"url\":\"https://statsapi.mlb.com/api/v1/game/849799/boxscore\"},{\"name\":\"ESPN MLB, World Series Game 5 box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/summary?event=401908046\"}]}",
+  "sportLeagueUrlSegment": "mlb",
+  "providerLeague": {
+    "code": "test-mlb",
+    "name": "MLB test data",
+    "quietAfterMinutes": 210,
+    "typicalGameMinutes": 180,
+    "statCorrectionHours": 48
+  },
+  "documents": [
+    {
+      "file": "01-events.json"
+    },
+    {
+      "file": "02-roster.json"
+    },
+    {
+      "file": "03-field.json"
+    },
+    {
+      "file": "04-scores.json",
+      "dueAt": "2026-09-29T21:00:00.000Z"
+    },
+    {
+      "file": "05-scores.json",
+      "dueAt": "2026-09-30T00:00:00.000Z"
+    },
+    {
+      "file": "06-scores.json",
+      "dueAt": "2026-09-30T03:00:00.000Z"
+    },
+    {
+      "file": "07-scores.json",
+      "dueAt": "2026-09-30T05:00:00.000Z"
+    },
+    {
+      "file": "08-scores.json",
+      "dueAt": "2026-09-30T21:00:00.000Z"
+    },
+    {
+      "file": "09-field.json",
+      "dueAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "file": "10-scores.json",
+      "dueAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "file": "11-field.json",
+      "dueAt": "2026-10-01T03:00:00.000Z"
+    },
+    {
+      "file": "12-scores.json",
+      "dueAt": "2026-10-01T03:00:00.000Z"
+    },
+    {
+      "file": "13-field.json",
+      "dueAt": "2026-10-01T05:00:00.000Z"
+    },
+    {
+      "file": "14-scores.json",
+      "dueAt": "2026-10-01T05:00:00.000Z"
+    },
+    {
+      "file": "15-field.json",
+      "dueAt": "2026-10-02T03:00:00.000Z"
+    },
+    {
+      "file": "16-scores.json",
+      "dueAt": "2026-10-02T03:00:00.000Z"
+    },
+    {
+      "file": "17-scores.json",
+      "dueAt": "2026-10-03T20:00:00.000Z"
+    },
+    {
+      "file": "18-scores.json",
+      "dueAt": "2026-10-03T23:00:00.000Z"
+    },
+    {
+      "file": "19-scores.json",
+      "dueAt": "2026-10-04T01:30:00.000Z"
+    },
+    {
+      "file": "20-scores.json",
+      "dueAt": "2026-10-04T03:30:00.000Z"
+    },
+    {
+      "file": "21-scores.json",
+      "dueAt": "2026-10-04T23:00:00.000Z"
+    },
+    {
+      "file": "22-scores.json",
+      "dueAt": "2026-10-05T03:00:00.000Z"
+    },
+    {
+      "file": "23-scores.json",
+      "dueAt": "2026-10-06T00:00:00.000Z"
+    },
+    {
+      "file": "24-scores.json",
+      "dueAt": "2026-10-06T03:00:00.000Z"
+    },
+    {
+      "file": "25-scores.json",
+      "dueAt": "2026-10-07T01:00:00.000Z"
+    },
+    {
+      "file": "26-scores.json",
+      "dueAt": "2026-10-07T04:30:00.000Z"
+    },
+    {
+      "file": "27-scores.json",
+      "dueAt": "2026-10-07T23:00:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2026-10-08T01:00:00.000Z"
+    },
+    {
+      "file": "29-scores.json",
+      "dueAt": "2026-10-08T03:00:00.000Z"
+    },
+    {
+      "file": "30-field.json",
+      "dueAt": "2026-10-08T05:00:00.000Z"
+    },
+    {
+      "file": "31-scores.json",
+      "dueAt": "2026-10-08T05:00:00.000Z"
+    },
+    {
+      "file": "32-scores.json",
+      "dueAt": "2026-10-09T03:00:00.000Z"
+    },
+    {
+      "file": "33-field.json",
+      "dueAt": "2026-10-11T03:00:00.000Z"
+    },
+    {
+      "file": "34-scores.json",
+      "dueAt": "2026-10-11T03:00:00.000Z"
+    },
+    {
+      "file": "35-scores.json",
+      "dueAt": "2026-10-12T03:00:00.000Z"
+    },
+    {
+      "file": "36-box-scores.json",
+      "dueAt": "2026-10-12T03:00:00.000Z"
+    },
+    {
+      "file": "37-scores.json",
+      "dueAt": "2026-10-13T00:00:00.000Z"
+    },
+    {
+      "file": "38-box-scores.json",
+      "dueAt": "2026-10-13T00:00:00.000Z"
+    },
+    {
+      "file": "39-scores.json",
+      "dueAt": "2026-10-13T03:00:00.000Z"
+    },
+    {
+      "file": "40-box-scores.json",
+      "dueAt": "2026-10-13T03:00:00.000Z"
+    },
+    {
+      "file": "41-scores.json",
+      "dueAt": "2026-10-14T03:00:00.000Z"
+    },
+    {
+      "file": "42-box-scores.json",
+      "dueAt": "2026-10-14T03:00:00.000Z"
+    },
+    {
+      "file": "43-scores.json",
+      "dueAt": "2026-10-15T03:00:00.000Z"
+    },
+    {
+      "file": "44-box-scores.json",
+      "dueAt": "2026-10-15T03:00:00.000Z"
+    },
+    {
+      "file": "45-scores.json",
+      "dueAt": "2026-10-15T20:00:00.000Z"
+    },
+    {
+      "file": "46-box-scores.json",
+      "dueAt": "2026-10-15T20:00:00.000Z"
+    },
+    {
+      "file": "47-scores.json",
+      "dueAt": "2026-10-16T03:00:00.000Z"
+    },
+    {
+      "file": "48-box-scores.json",
+      "dueAt": "2026-10-16T03:00:00.000Z"
+    },
+    {
+      "file": "49-scores.json",
+      "dueAt": "2026-10-18T03:08:00.000Z"
+    },
+    {
+      "file": "50-box-scores.json",
+      "dueAt": "2026-10-18T03:08:00.000Z"
+    },
+    {
+      "file": "51-scores.json",
+      "dueAt": "2026-10-19T00:08:00.000Z"
+    },
+    {
+      "file": "52-box-scores.json",
+      "dueAt": "2026-10-19T00:08:00.000Z"
+    },
+    {
+      "file": "53-field.json",
+      "dueAt": "2026-10-20T03:08:00.000Z"
+    },
+    {
+      "file": "54-scores.json",
+      "dueAt": "2026-10-20T03:08:00.000Z"
+    },
+    {
+      "file": "55-box-scores.json",
+      "dueAt": "2026-10-20T03:08:00.000Z"
+    },
+    {
+      "file": "56-scores.json",
+      "dueAt": "2026-10-24T03:00:00.000Z"
+    },
+    {
+      "file": "57-box-scores.json",
+      "dueAt": "2026-10-24T03:00:00.000Z"
+    },
+    {
+      "file": "58-scores.json",
+      "dueAt": "2026-10-25T03:00:00.000Z"
+    },
+    {
+      "file": "59-box-scores.json",
+      "dueAt": "2026-10-25T03:00:00.000Z"
+    },
+    {
+      "file": "60-scores.json",
+      "dueAt": "2026-10-27T03:00:00.000Z"
+    },
+    {
+      "file": "61-box-scores.json",
+      "dueAt": "2026-10-27T03:00:00.000Z"
+    },
+    {
+      "file": "62-scores.json",
+      "dueAt": "2026-10-28T03:00:00.000Z"
+    },
+    {
+      "file": "63-box-scores.json",
+      "dueAt": "2026-10-28T03:00:00.000Z"
+    },
+    {
+      "file": "64-scores.json",
+      "dueAt": "2026-10-29T03:00:00.000Z"
+    },
+    {
+      "file": "65-box-scores.json",
+      "dueAt": "2026-10-29T03:00:00.000Z"
+    }
+  ]
+}

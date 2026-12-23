@@ -1,0 +1,93 @@
+[
+  {
+    "eventExternalId": "mlb-postseason-2026",
+    "seats": [
+      {
+        "teamExternalId": "mlb-milwaukee-brewers",
+        "seedGroupCode": null,
+        "conferenceCode": "NL",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-tampa-bay-rays",
+        "seedGroupCode": null,
+        "conferenceCode": "AL",
+        "seed": 1,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-los-angeles-dodgers",
+        "seedGroupCode": null,
+        "conferenceCode": "NL",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-cleveland-guardians",
+        "seedGroupCode": null,
+        "conferenceCode": "AL",
+        "seed": 2,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-atlanta-braves",
+        "seedGroupCode": null,
+        "conferenceCode": "NL",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-houston-astros",
+        "seedGroupCode": null,
+        "conferenceCode": "AL",
+        "seed": 3,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-new-york-yankees",
+        "seedGroupCode": null,
+        "conferenceCode": "AL",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-san-diego-padres",
+        "seedGroupCode": null,
+        "conferenceCode": "NL",
+        "seed": 4,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-chicago-cubs",
+        "seedGroupCode": null,
+        "conferenceCode": "NL",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-boston-red-sox",
+        "seedGroupCode": null,
+        "conferenceCode": "AL",
+        "seed": 5,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-philadelphia-phillies",
+        "seedGroupCode": null,
+        "conferenceCode": "NL",
+        "seed": 6,
+        "playIn": null
+      },
+      {
+        "teamExternalId": "mlb-chicago-white-sox",
+        "seedGroupCode": null,
+        "conferenceCode": "AL",
+        "seed": 6,
+        "playIn": null
+      }
+    ],
+    "seedGroupNames": [],
+    "playInLinks": []
+  }
+]
