@@ -436,6 +436,7 @@ export function createSportEventServices(
     sportEvents: events,
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
+    scopeLocks: ports.scopeLocks,
     sportLeagues,
     sports,
     templates: ports.contestConfigTemplates,

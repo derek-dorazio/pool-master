@@ -29,6 +29,7 @@ import type {
   SportLeagueSeasonRepository,
   SportRepository,
   SyncedSlotsRecord,
+  ScopeLocks,
   UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
@@ -96,6 +97,7 @@ import {
   type EventReleaseConsequence,
   type TestDataFactSource,
   onlyOne,
+  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
@@ -385,6 +387,8 @@ export interface SportEventServiceDeps {
   unitOfWork: Pick<UnitOfWork, 'run'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
+  /** The event's lock, taken before an edit reads the event it decides on: the edit ends by moving its results version (#3113). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   sportLeagues: SportLeagueRepository;
   sports: SportRepository;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
@@ -1093,6 +1097,7 @@ export class SportEventService {
     updates: SportEventEdit,
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
     const startDate = updates.startDate ?? startedAt;
     const shiftMs = startDate.getTime() - startedAt.getTime();
@@ -1109,7 +1114,7 @@ export class SportEventService {
     await this.deps.sportEvents.edit(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
     // The edit can change what the event's contests' boards show (#1466): a new version of its
-    // results, on the event's row the edit has just written, so it holds that row already (#3113).
+    // results, under the event's lock it took first (#3113).
     await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);

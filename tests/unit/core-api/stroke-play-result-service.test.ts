@@ -556,6 +556,20 @@ describe('StrokePlayResultService — provider sync', () => {
     expect(store.feedFinalAtByEvent.get(event.id)).toBe(firstCall);
   });
 
+  it('writes nothing, queues no job and moves no results version on a later tick that repeats the feed\'s final call with only a golfer it cannot place', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [1, 2, 3, 4].map((round) => update('ext-ana', round, -1)), ProviderCode.BALLDONTLIE, { final: true });
+    const version = (store.resultsVersions.get(event.id) ?? 0);
+    store.backgroundJobs.length = 0;
+
+    const repeated = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-unknown', 1, -1)], ProviderCode.BALLDONTLIE, { final: true });
+
+    expect(repeated.changed).toEqual([{ sportEventId: event.id, wrote: [], results: [] }]);
+    expect(store.backgroundJobs).toEqual([]);
+    expect((store.resultsVersions.get(event.id) ?? 0)).toBe(version);
+  });
+
   /** Each of the event's rounds, by number, with its FIELD Match status (none before it has one). */
   const roundStatuses = (store: InMemorySportEvents, sportEventId: string) => store.roundRows
     .filter((round) => round.sportEventId === sportEventId)

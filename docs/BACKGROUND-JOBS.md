@@ -73,6 +73,8 @@ collected, and the job types it may queue. A handler only collects jobs (it may 
 write); its `when` filters on the event's own model fields. An event type with no handler says
 so on purpose.
 
+Result changes (`GAME_DECIDED`, `SPORT_EVENT_RESULTS_CHANGED`, `GAME_PLAYER_SCORES_WRITTEN`) are raised only by the event derivations' results step (`EventResults`, #3113): a writer hands its changes to `EventDerivations.afterWrite` or `afterResults` in its unit of work, after taking the event's lock, and the step adds one to each event's `resultsVersion` and queues the handlers' jobs in one write. A write that changes nothing raises nothing, and a feed batch raises an event's changes once.
+
 <!-- domain-event-handlers:start (generated from DOMAIN_EVENT_HANDLERS by `npm run docs:domain-events`; edit the map, not this table) -->
 | Domain event | Handler | Queues |
 |---|---|---|

@@ -96,6 +96,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   const derivations = recordingDerivations(undefined, { results });
   const service = calledVia(new SportEventService({
     derivations,
+    ...UNCONTENDED_SCOPE_LOCKS,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),

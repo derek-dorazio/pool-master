@@ -4844,7 +4844,8 @@ model SportEvent {
   /// more each time a write changes a result a board reads (scores, decided or cancelled Games,
   /// player scores, standings, the event's status, a re-settle). A write that changes nothing
   /// leaves it. A counter, not a time: two writes in the same millisecond still give two versions.
-  /// Source: COMPUTED (written only by the event derivations' results step, `EventDerivations`). Write: UPDATED.
+  /// Source: COMPUTED (written only by the event derivations' results step, `EventResults`, and in the
+  /// same UPDATE as a status move, under the event's lock). Write: UPDATED.
   resultsVersion          Int                            @default(0) @map("results_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
