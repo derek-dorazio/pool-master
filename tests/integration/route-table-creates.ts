@@ -143,7 +143,7 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     return {
       caller: world.rootAdmin,
       url: `/api/v1/sport-leagues/${sportLeagueId}/test-slots`,
-      payload: { slotDefinitionId: await testSlotDefinitionId(getPrisma(), sportLeagueId, currentSeasonId ?? ''), label: uniqueTestSlotLabel(), startsAt: '2084-07-16T08:00:00.000Z', endsAt: '2084-07-19T20:00:00.000Z' },
+      payload: { slotDefinitionId: await testSlotDefinitionId(getPrisma(), sportLeagueId, currentSeasonId ?? ''), label: uniqueTestSlotLabel(), startsAt: '2084-07-16T08:00:00.000Z', startsAtPrecision: 'DATE_TIME', endsAt: '2084-07-19T20:00:00.000Z', endsAtPrecision: 'DATE_TIME' },
     };
   },
   createSportLeagueSeason: async ({ world }) => {

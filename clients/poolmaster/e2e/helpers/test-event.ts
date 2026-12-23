@@ -129,7 +129,7 @@ export async function createTestEventThroughApi(
     const slotDefinitionId = definition.id;
     const startsAt = new Date(Date.parse(input.startsAt) + index * 24 * 60 * 60 * 1000).toISOString();
     const slotResponse = await expectOk(
-      api.post(`/api/v1/sport-leagues/${input.sportLeagueId}/test-slots`, { headers, data: { slotDefinitionId, label: input.slotLabel, startsAt } }),
+      api.post(`/api/v1/sport-leagues/${input.sportLeagueId}/test-slots`, { headers, data: { slotDefinitionId, label: input.slotLabel, startsAt, startsAtPrecision: 'DATE_TIME' } }),
       `add test slot ${input.slotLabel} (${slotKind})`,
     );
     seasonSlotIds.push(((await slotResponse.json()) as { slot: { id: string } }).slot.id);

@@ -65,7 +65,7 @@ describe('an environment that allows no test data', () => {
     const slots = () => getPrisma().sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueId: league.id } });
     const before = await slots();
 
-    const res = await staging.inject({ method: 'POST', url: `/api/v1/sport-leagues/${league.id}/test-slots`, headers: admin.headers, payload: { slotDefinitionId: randomUUID(), label: 'A test slot', startsAt: '2027-01-10T00:00:00.000Z' } });
+    const res = await staging.inject({ method: 'POST', url: `/api/v1/sport-leagues/${league.id}/test-slots`, headers: admin.headers, payload: { slotDefinitionId: randomUUID(), label: 'A test slot', startsAt: '2027-01-10T00:00:00.000Z', startsAtPrecision: 'DATE_TIME' } });
 
     expect(res.statusCode).toBe(403);
     expect(zErrorEnvelope.parse(res.json()).error.code).toBe('TEST_DATA_NOT_ALLOWED');

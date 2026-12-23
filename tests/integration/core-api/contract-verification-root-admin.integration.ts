@@ -1420,7 +1420,9 @@ describe('Contract verification (root admin)', () => {
           slotDefinitionId: await testSlotDefinitionId(getPrisma(), leagueId, currentSeasonId),
           label: `Z3L ${stamp}`,
           startsAt: '2081-07-16T08:00:00.000Z',
+          startsAtPrecision: 'DATE_TIME',
           endsAt: '2081-07-19T20:00:00.000Z',
+          endsAtPrecision: 'DATE_TIME',
         },
       });
       expect(testSlotRes.statusCode).toBe(201);
