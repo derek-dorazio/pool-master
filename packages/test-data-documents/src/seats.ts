@@ -4,7 +4,8 @@
  * root admin keys them in (the set-bracket-seeds skill); the sender does the same through the same
  * routes, once the EVENTS document has made the events and before their FIELD and SCORES load.
  * A run that finds every seat, name and link already right writes nothing, and no seat is ever
- * removed: a seat whose team changes is emptied, then filled.
+ * removed: a seat whose team changes is emptied, then filled. A set whose seats leave the bracket
+ * short fails the event's SEATS_FILLED ready check, and the run stops there, saying so.
  */
 import { z } from 'zod';
 import {
@@ -114,6 +115,11 @@ export async function seatEvent(client: Client, options: {
     await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${name}`);
   }
   const linksWritten = await linkPlayIns(client, name, slots, options.seats);
+  // The set's seats must fill the bracket: an empty seat or an unnamed group is a set to fix, never a run to go on with.
+  const { event: seatedEvent } = await must(getEvent({ client, path: { eventId: options.sportEventId } }), `Read event ${name}`);
+  // A released event has no ready checks left; its seats were filled before it was.
+  const seatsCheck = seatedEvent.releaseChecks?.find((check) => check.key === 'SEATS_FILLED');
+  if (seatsCheck !== undefined && !seatsCheck.passed) throw new Error(`${name}: seats.json leaves its bracket's seats unfilled; the SEATS_FILLED ready check fails`);
   return { event: name, seatsWritten: seated.reduce((count, slot) => count + slot.seats.length, 0), namesWritten, linksWritten };
 }
 

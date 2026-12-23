@@ -56,9 +56,10 @@ const dayOf = (instant: number) => new Date(instant).toISOString().slice(0, 10);
 /**
  * A basketball league of the test's own with a four-team postseason, its semifinal seated in one
  * league-wide group, and the set of last season's playoff for it: a best-of-`seriesGames` series a
- * round, or one game a round when it is 1, starting three days from now once moved 52 weeks.
+ * round, or one game a round when it is 1, starting three days from now once moved 52 weeks. The
+ * set's seats seat the first `seatedTeams` teams.
  */
-async function seatedPlayoffAndItsSet(seriesGames: number): Promise<{ sportLeagueId: string; set: DocumentSet; firstStartAfterMs: number; now: () => Date }> {
+async function seatedPlayoffAndItsSet(seriesGames: number, { seatedTeams = TEAMS.length }: { seatedTeams?: number } = {}): Promise<{ sportLeagueId: string; set: DocumentSet; firstStartAfterMs: number; now: () => Date }> {
   const database = getFunctionalPrisma();
   const league = await insertTestSportLeague(database, { sport: Sport.BASKETBALL, name: `Seated Test Data ${RUN} L${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
   sportLeagueIds.push(league.id);
@@ -102,7 +103,7 @@ async function seatedPlayoffAndItsSet(seriesGames: number): Promise<{ sportLeagu
   });
   const seats: EventSeats[] = [{
     eventExternalId: event.externalId,
-    seats: TEAMS.map((_, index) => ({ teamExternalId: teamId(index), seedGroupCode: 'LEAGUE', conferenceCode: null, seed: index + 1, playIn: null })),
+    seats: TEAMS.slice(0, seatedTeams).map((_, index) => ({ teamExternalId: teamId(index), seedGroupCode: 'LEAGUE', conferenceCode: null, seed: index + 1, playIn: null })),
     seedGroupNames: [],
     playInLinks: [],
   }];
@@ -166,5 +167,13 @@ describe('SDK Functional: a seated postseason sent as test data documents', () =
     const second = outcomesOf(await send());
     expect(second.slice(0, 3)).toEqual([['EVENTS', SendOutcome.UNCHANGED], ['SEATS', SendOutcome.UNCHANGED], ['FIELD', SendOutcome.UNCHANGED]]);
     await expect(seatsAndField(client, sportLeagueId)).resolves.toEqual({ seats: seededTeams, field: seededTeams });
+  });
+
+  it('stops a run whose seats leave a seat of the bracket empty, naming the event and its failing ready check, before its FIELD document loads', async () => {
+    const client = await rootAdmin();
+    const { set, firstStartAfterMs, now } = await seatedPlayoffAndItsSet(1, { seatedTeams: 3 });
+
+    await expect(sendDocumentSet(set, { client, now, firstStartAfterMs, jobsTimeoutMs: 30_000 })).rejects.toThrow(`Playoffs ${RUN}: seats.json leaves its bracket's seats unfilled; the SEATS_FILLED ready check fails`);
+    await expect(getFunctionalPrisma().providerDocument.count({ where: { providerLeague: { code: set.manifest.providerLeague.code }, syncKind: 'FIELD' } })).resolves.toBe(0);
   });
 });
