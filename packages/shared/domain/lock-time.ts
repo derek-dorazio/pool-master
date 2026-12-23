@@ -190,7 +190,7 @@ function isFedLock(lock: LockTime): boolean {
  * with the source the Game's own kickoff gives (its day only, or its time; its day only with none),
  * so the slot is ADMIN only when the admin set the slot itself, and keeps following its Games.
  */
-export function slotShareOfGameLock(lock: LockTime, kickoff: { precision: StartPrecision } | null): LockTime {
+function slotShareOfGameLock(lock: LockTime, kickoff: { precision: StartPrecision } | null): LockTime {
   if (lock.lockSource !== LockSource.ADMIN) return lock;
   const lockSource = kickoff !== null && kickoff.precision !== StartPrecision.DATE ? LockSource.START_TIME : LockSource.START_DATE;
   return { locksAt: lock.locksAt, lockSource };
