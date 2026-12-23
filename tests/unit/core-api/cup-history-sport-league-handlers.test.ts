@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 /**
  * The cup, history and sport league route handlers (#1482), called with a stand-in service: the
  * status each service error is sent with, what the plan hides, and that an error the handler does
@@ -320,7 +321,7 @@ describe('sport league handlers', () => {
   const consequence = { openCupCount: 2, unfinishedSlotCount: 1 };
   const seasonSchedules = {
     read: jest.fn((..._args: unknown[]) => Promise.resolve({ scheduleState: null, adminOverrideId: null, completeConsequence: consequence })),
-    enterComplete: jest.fn((..._args: unknown[]) => Promise.resolve({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'ov-9', consequence })),
+    enterComplete: jest.fn((..._args: unknown[]) => Promise.resolve({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'ov-9', entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...consequence } })),
   } satisfies Partial<SeasonScheduleStateService>;
   const cancelled = { toStatus: SeasonSlotStatus.CANCELLED, settles: { contests: 1, leagues: 1 }, finishes: { contests: 0, leagues: 0 }, eventBecomes: null, undoable: false } as const;
   const slotStatuses = {
@@ -500,7 +501,7 @@ describe('sport league handlers', () => {
 
     expect(read.body).toEqual({ scheduleState: null, adminOverrideId: null, completeConsequence: consequence });
     expect(seasonSchedules.read).toHaveBeenCalledWith('sl1', 's1');
-    expect(entered.body).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'ov-9', consequence });
+    expect(entered.body).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: 'ov-9', entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...consequence } });
     expect(seasonSchedules.enterComplete).toHaveBeenCalledWith('sl1', 's1', { kind: 'ADMIN', userId: 'admin-1', note: body.note });
   });
 

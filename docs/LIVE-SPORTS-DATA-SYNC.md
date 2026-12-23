@@ -1423,7 +1423,7 @@ which the sync leaves standing, that side left out of its write, until the feed'
 side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
 it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
 raised. A side's final score is its own fact (`GAME_SIDE_SCORE`, #3284), decided the same way
-below, so a corrected final stands beside the feed's periods and is never worked out from them. A decided Game whose periods change queues its Game's settling again, so a squares pool
+below, so a corrected final stands beside the feed's periods and is never worked out from them. A golfer's round is one fact (`STROKE_PLAY_ROUND`, #3284) on the round's FIELD Game side result: the golf score sync reads the standing round overrides once per write, keeps a corrected round while the feed differs (raising `FEED_DISAGREES_WITH_OVERRIDE`), writes the feed's round over a fill and closes it, and closes a correction the feed agrees with. A root admin enters a round through `updateGolfRoundScore` (one golfer's round, a note on a synced event). A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 
@@ -1432,7 +1432,7 @@ slot has already completed (a root admin re-settles it).
 The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
 ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
 `fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
-side's whole set of periods, and for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+side's whole set of periods, for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, and for `STROKE_PLAY_ROUND`, a golfer's round of stroke play (strokes, to par, holes thru and status together), #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
 where it had), who and why. The value itself stays in the fact's own column, written by the fact's
 own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
 a kickoff takes a fill only, a side's periods and a side's final score each take a fill or a

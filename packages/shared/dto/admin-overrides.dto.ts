@@ -10,6 +10,7 @@ import {
   AdminOverrideRemoval,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  GameSideStatus,
   ParticipantStatus,
   PeriodKind,
   ProviderSyncFindingAction,
@@ -42,6 +43,13 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
     shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
   }).describe('One side\'s final score in a Game.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.STROKE_PLAY_ROUND),
+    strokes: z.number().int().min(0).describe('The competitor\'s strokes in the round.'),
+    scoreToPar: z.number().int().describe('The round\'s score to par: negative under par.'),
+    thru: z.number().int().min(0).nullable().describe('The holes played so far; null when not stated.'),
+    status: z.enum(GameSideStatus).nullable().describe('How the round ended; null while it is being played.'),
+  }).describe('One competitor\'s round of stroke play.'),
   z.object({
     fact: z.literal(AdminOverrideFact.FIELD_ROW_RANKING),
     ranking: z.number().int().describe('The field row\'s ranking in its event (1 is best).'),

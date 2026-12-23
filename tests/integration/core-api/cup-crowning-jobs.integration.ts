@@ -203,7 +203,7 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
       payload: { scheduleState: SeasonScheduleState.COMPLETE, note: 'The tour published its last event.' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ scheduleState: SeasonScheduleState.COMPLETE, consequence: { openCupCount: 1, unfinishedSlotCount: 0 } });
+    expect(res.json()).toMatchObject({ scheduleState: SeasonScheduleState.COMPLETE, entry: { reach: 'SEASON_SCHEDULE', openCupCount: 1, unfinishedSlotCount: 0 } });
     await drainBackgroundJobs();
 
     await expect(prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { status: true } })).resolves.toEqual({ status: CupStatus.CROWNED });

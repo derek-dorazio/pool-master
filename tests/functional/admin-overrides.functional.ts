@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, SeasonScheduleState, SeasonSlotStatus, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import {
@@ -216,7 +217,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
 
     expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     expect(offered).toMatchObject({ scheduleState: null, adminOverrideId: null });
-    expect(stated).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: standing?.id, consequence: offered.completeConsequence });
+    expect(stated).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: standing?.id, entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...offered.completeConsequence } });
     expect(standing).toMatchObject({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, where: { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: event.sportLeagueSeasonId } }, value: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, scheduleState: SeasonScheduleState.COMPLETE } });
     expect(after).toEqual({ scheduleState: null, adminOverrideId: null, completeConsequence: offered.completeConsequence });
   });

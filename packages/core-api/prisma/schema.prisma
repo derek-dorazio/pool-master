@@ -781,6 +781,7 @@ enum PrismaAdminOverrideFact {
   GAME_KICKOFF
   GAME_PERIOD_SCORES
   GAME_SIDE_SCORE
+  STROKE_PLAY_ROUND
   FIELD_ROW_RANKING
   FIELD_ROW_SEED
   FIELD_ROW_ODDS_TO_WIN
@@ -7490,7 +7491,7 @@ model AdminOverride {
   /// The Game whose kickoff this is; set exactly for GAME_KICKOFF.
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Game side whose period scores or final score this is; set exactly for GAME_PERIOD_SCORES and GAME_SIDE_SCORE.
+  /// The Game side whose period scores, final score or round of stroke play this is; set exactly for GAME_PERIOD_SCORES, GAME_SIDE_SCORE and STROKE_PLAY_ROUND.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
   /// The field row whose ranking, seed, odds or status this is (#3286); set exactly for the FIELD_ROW_ facts.
