@@ -20,7 +20,6 @@
  * Scaffolding only: no assertions and no test-specific data here.
  */
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 import { listEvents, type Client } from '@poolmaster/contract/sdk';
 import {
@@ -28,7 +27,7 @@ import {
   headToHeadDocuments,
   oneEventOfSet,
   playedThrough,
-  readDocumentSet,
+  readCommittedSet,
   setForLeague,
   sendDocumentSet,
   type DocumentSet,
@@ -124,7 +123,9 @@ export async function deleteTestDataLeagues(database: PrismaClient): Promise<voi
 /**
  * Last season's days, dated so that the sender moves them a whole 52 weeks: day 0 is 52 weeks
  * before the day `daysAhead` from now, so the Season's first event starts `daysAhead` days out.
- * The sender's clock is held at a moment of this calendar on every run (`sendTestData`).
+ * The sender's clock is held at a moment of this calendar on every run (`sendTestData`). The sender
+ * chooses the move from the set's first event, so a set dated by this calendar starts its first
+ * event on one of days 0 to 6 (`headToHeadSeason` refuses another).
  */
 export type TestDataCalendar = {
   /** YYYY-MM-DD of last season's day `offset` days after day 0. */
@@ -187,8 +188,9 @@ export function sendTestData(client: Client, set: DocumentSet, calendar: TestDat
 
 /** The id of the league's event its documents name `externalId`. */
 export async function loadedEventId(client: Client, league: TestDataLeague, externalId: string): Promise<string> {
-  const { data } = await listEvents({ throwOnError: false, client, query: { sportLeagueId: league.sportLeagueId } });
-  const event = data?.events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === league.source.providerCode && mapping.externalId === externalId));
+  const { data, error } = await listEvents({ throwOnError: false, client, query: { sportLeagueId: league.sportLeagueId } });
+  if (data === undefined) throw new Error(`Listing the league's events failed: ${JSON.stringify(error)}`);
+  const event = data.events.find((each) => each.providerMappings.some((mapping) => mapping.providerCode === league.source.providerCode && mapping.externalId === externalId));
   if (event === undefined) throw new Error(`No event of the league is read by "${externalId}"`);
   return event.id;
 }
@@ -245,6 +247,12 @@ export function headToHeadSeason(
   description: Pick<HeadToHeadSeason, 'teams' | 'events' | 'roster' | 'boxScores'> & { gameMinutes?: number; seats?: readonly EventSeats[] },
 ): TestHeadToHeadSeason {
   const gameMinutes = description.gameMinutes ?? 150;
+  // The sender moves a set by the whole weeks that bring its first event's start to the calendar's
+  // first day: 52 only while that event starts in the calendar's first week.
+  const firstStartDay = [...description.events.map((event) => event.startDay)].sort().at(0);
+  if (firstStartDay === undefined || firstStartDay < calendar.day(0) || firstStartDay > calendar.day(6)) {
+    throw new Error(`A described Season's first event starts on one of the calendar's days 0 to 6, not ${String(firstStartDay)}`);
+  }
   let events: readonly HeadToHeadEvent[] = description.events;
   const set = () => testDataSetOf(
     league,
@@ -256,13 +264,13 @@ export function headToHeadSeason(
   let startedThrough: string | null = null;
   const keyOf = (game: DescribedGame) => JSON.stringify([game.eventExternalId, game.gameExternalId]);
   const startOf = (game: HeadToHeadGame) => ('at' in game.start ? game.start.at : game.start.day);
+  /** The instant just past that those games are stated as started at: it moves only when a later game kicks off, so a load that states nothing new restates nothing. */
+  let startedAt = new Date();
   /**
    * The written set with every game that starts by the latest kicked-off game's start restated as
    * just past, by the package's one function for it (`playedThrough`): a later game has kicked off
    * only once every earlier one has.
    */
-  /** The instant just past that those games are stated as started at: it moves only when a later game kicks off, so a load that states nothing new restates nothing. */
-  let startedAt = new Date();
   const stated = () => (startedThrough === null ? set() : playedThrough(set(), { through: startedThrough, offset: calendar.offset, startedAt }));
   /** Rewrites the games named, each through `change`; refuses a game the Season does not describe. */
   const restate = (named: readonly DescribedGame[], change: (game: HeadToHeadGame, at: number) => HeadToHeadGame) => {
@@ -312,9 +320,6 @@ export function headToHeadSeason(
   };
 }
 
-/** The repository's committed sets (`packages/test-data-documents/sets/<file>/<league>`). */
-const COMMITTED_SETS = join(__dirname, '../../packages/test-data-documents/sets');
-
 /**
  * One event of a committed set, addressed to a league of the test's own that copies the
  * definitions the event is placed by from the set's real league: each of `slotKeys` is a
@@ -327,7 +332,7 @@ export async function committedEventLeague(
   database: PrismaClient,
   input: { setFolder: string; eventExternalId: string; slotKeys: readonly string[]; name: string },
 ): Promise<{ league: TestDataLeague; set: DocumentSet }> {
-  const committed = oneEventOfSet(readDocumentSet(join(COMMITTED_SETS, input.setFolder)), input.eventExternalId);
+  const committed = oneEventOfSet(readCommittedSet(input.setFolder), input.eventExternalId);
   const real = await database.sportLeague.findUniqueOrThrow({
     where: { urlSegment: committed.manifest.sportLeagueUrlSegment },
     select: { timeZone: true, sport: { select: { sport: true } }, competitionSlots: { where: { key: { in: [...input.slotKeys] } }, select: { key: true, slotKind: true, weekNumber: true, canEndTied: true } } },
