@@ -1810,8 +1810,10 @@ function playsHeadToHead(slots: ReadonlyArray<{ matchFormat: MatchFormat }>): bo
 /**
  * A provider event as a new edition, with the provider's id for it (#2004), on the Season slots its
  * games matched (#2005): its dates are those slots', which are their games'. Its rounds are its
- * sessions where it lists them, one per head-to-head slot (#2355), else the feed's round count on
- * sequential days, so `rounds` always matches the rounds created; never a guessed count.
+ * sessions where it lists them; one per slot of a head-to-head event over several (#2355); for a
+ * head-to-head event in one slot the rounds its feed states there, else one (#3653); else the
+ * feed's round count on sequential days, so `rounds` always matches the rounds created; never a
+ * guessed count.
  */
 function providerEdition(
   input: Omit<ProviderEventDetail, 'name'> & {
@@ -1832,10 +1834,10 @@ function providerEdition(
 ): NewEdition {
   const dates = eventDatesFromSlots(input.plays);
   if (dates === null) throw new Error(`Provider event ${input.externalId} matched no slot.`);
-  // A head-to-head slot is one round of its event (#2355): two sides meet in it, so its model, not
-  // the feed, says how many rounds it is; an event over several slots has a round per slot. A
-  // field's rounds are the feed's, and the import makes none before the feed lists them.
-  const roundCount = playsHeadToHead(input.plays) ? 1 : input.rounds;
+  // An event over several slots has a round per slot (#2355). A head-to-head event in one slot
+  // plays there the rounds its feed states, a draw's seven in one place (#3653), else one: two
+  // sides meet in it. A field's rounds are the feed's, and the import makes none before the feed lists them.
+  const roundCount = playsHeadToHead(input.plays) ? (input.plays.length === 1 ? input.rounds ?? 1 : 1) : input.rounds;
   if (input.sessionRounds === undefined && roundCount === undefined) throw new Error(`Provider event ${input.externalId} lists no rounds.`);
   const schedule = input.sessionRounds !== undefined
     ? input.sessionRounds.map(({ roundNumber, session }) => ({ roundNumber, scheduledDate: session.startsAt }))

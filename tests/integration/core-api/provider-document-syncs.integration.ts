@@ -706,6 +706,102 @@ describe('a race whose sessions come from a provider that names our keys (#3290)
   });
 });
 
+describe('an event whose one Season slot plays two of its rounds, loaded as documents (#3653)', () => {
+  // A made-up league whose one slot plays a draw's two rounds; the rule is the same for every league.
+  const PLAYERS = ['Ida Moss', 'Jo Vale', 'Kit Rowe', 'Lu Park'] as const;
+
+  /** The draw's EVENTS and FIELD documents: two first-round matches and a final, each stating its round within the slot as `roundOf` gives it. */
+  function drawDocuments(providerLeagueCode: string, externalId: string, roundOf: (roundNumber: number, matchNumber: number) => number | undefined) {
+    const startDate = new Date(Date.now() + 10 * DAY).toISOString();
+    const endDate = new Date(Date.now() + 12 * DAY).toISOString();
+    const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
+    const draw = {
+      idKind: 'EVENT' as const, externalId, name: 'Harbour Open', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 2,
+      providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }],
+      teams: PLAYERS.map((_name, index) => `p-${String(index + 1)}`),
+    };
+    const match = (roundNumber: number, matchNumber: number, home: number, away: number, hoursIn: number) => {
+      const roundInPlace = roundOf(roundNumber, matchNumber);
+      return {
+        games: [{ providerGameId: `${externalId}-r${String(roundNumber)}-m${String(matchNumber)}`, gameNumber: 1 }],
+        slotPlace: vendor(externalId),
+        ...(roundInPlace !== undefined && { roundInPlace }),
+        teams: { homeExternalId: `p-${String(home)}`, awayExternalId: `p-${String(away)}` },
+        scheduledAt: { at: new Date(Date.parse(startDate) + hoursIn * HOUR).toISOString(), precision: StartPrecision.DATE_TIME },
+      };
+    };
+    return {
+      events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [draw] },
+      field: {
+        ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId,
+        event: { ...draw, participants: PLAYERS.map((name, index) => ({ externalId: `p-${String(index + 1)}`, name, ranking: index + 1 })), games: [match(1, 1, 1, 4, 1), match(1, 2, 2, 3, 2), match(2, 1, 1, 2, 30)] },
+      },
+    } satisfies Record<string, ProviderDocumentWire>;
+  }
+
+  async function drawLeague(headers: Record<string, string>, externalId: string) {
+    const providerLeague = await documentLeague(headers, Sport.TENNIS);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER, Sport.TENNIS);
+    await syncSlotsFor(getPrisma(), { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    return { ...league, providerLeagueCode: providerLeague.code };
+  }
+
+  /** The draw's matches, each as its round, its match number and its home player. */
+  async function matchesLeftIn(sportLeagueId: string) {
+    const matches = await getPrisma().sportEventRoundMatch.findMany({
+      where: { sportEvent: { sportLeagueId } },
+      select: { matchNumber: true, sportEventRound: { select: { roundNumber: true } }, sides: { select: { sideNumber: true, sportEventParticipant: { select: { participant: { select: { name: true } } } } }, orderBy: { sideNumber: 'asc' } } },
+    });
+    return matches.map((match) => [match.sportEventRound.roundNumber, match.matchNumber, match.sides.map((side) => side.sportEventParticipant?.participant.name ?? null)] as const)
+      .sort((left, right) => left[0] - right[0] || left[1] - right[1]);
+  }
+
+  const gamesFindings = async (sportLeagueId: string) => Object.fromEntries(Object.entries(await findingsOf(sportLeagueId)).filter(([key]) => key.startsWith('GAMES_')));
+
+  it('places each loaded game in the round it states within the slot', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const documents = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+
+    await load(documents.events, admin.headers);
+    await load(documents.field, admin.headers);
+
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber, matchNumber]) => [roundNumber, matchNumber])).toEqual([[1, 1], [1, 2], [2, 1]]);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({});
+  });
+
+  it('leaves out a game that states no round while the rest load, raising GAMES_UNPLACED, which a later load stating the round resolves', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const noFinalRound = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => (roundNumber === 2 ? undefined : roundNumber));
+
+    await load(noFinalRound.events, admin.headers);
+    await load(noFinalRound.field, admin.headers);
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber]) => roundNumber)).toEqual([1, 1]);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_UNPLACED: ProviderSyncFindingStatus.OPEN });
+
+    await load(drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber).field, admin.headers);
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber]) => roundNumber)).toEqual([1, 1, 2]);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_UNPLACED: ProviderSyncFindingStatus.RESOLVED });
+  });
+
+  it('refuses the slate for a round the slot does not have, loading no game and keeping the field, with GAMES_NOT_SYNCED', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `draw-${randomUUID().slice(0, 8)}`;
+    const league = await drawLeague(admin.headers, externalId);
+    const thirdRound = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => (roundNumber === 2 ? 3 : roundNumber));
+
+    await load(thirdRound.events, admin.headers);
+    await load(thirdRound.field, admin.headers);
+
+    expect(await matchesLeftIn(league.sportLeagueId)).toEqual([]);
+    expect(await getPrisma().sportEventParticipant.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } })).toBe(PLAYERS.length);
+    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_NOT_SYNCED: ProviderSyncFindingStatus.OPEN });
+  });
+});
+
 describe('a provider and a provider league written after the app started (#3383)', () => {
   it('are served at once, with no restart and nothing read again on a timer: the league is offered for sync, sync turns on with it, its loaded document is taken and the job that names the new provider makes the event', async () => {
     const prisma = getPrisma();

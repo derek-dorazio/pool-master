@@ -153,7 +153,7 @@ export interface SyncSeasonSlot {
   status: SeasonSlotStatus;
   /**
    * Whether its definition's games are two sides meeting or a whole field ranked (#2043): a
-   * head-to-head slot is one round of its event (#2355).
+   * head-to-head event in one slot plays there the rounds its feed states, else one (#2355, #3653).
    */
   matchFormat: MatchFormat;
 }

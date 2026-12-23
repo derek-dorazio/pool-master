@@ -444,6 +444,17 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created.map(({ event }) => event.roundCount)).toEqual([1]);
   });
 
+  it('gives a one-slot head-to-head event whose feed states seven rounds its seven rounds, every one on that slot, as a draw played in one place has (#3653)', async () => {
+    const { store, service, sportLeague } = setup();
+    const draw = { ...providerEvent('draw-2026', 'Harbour Open', null, new Date('2027-08-30T15:00:00.000Z'), new Date('2027-09-13T18:00:00.000Z')), rounds: 7 };
+    const [slotId] = slotsFor(store, sportLeague, [draw]);
+    store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [draw]));
+
+    expect(created.map(({ event }) => event.roundCount)).toEqual([7]);
+  });
+
   it('makes no event from a Season\'s slate whose games reach a competition with no name and carry no play name, skipping it as NO_EVENT_NAME and reporting its slot as unnamed, and names one by its competition once it has one (#2442)', async () => {
     const unnamed = setup();
     const slateOfBowl = { ...providerEvent('2026', 'unused', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE), name: null, rounds: undefined };

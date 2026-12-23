@@ -607,6 +607,17 @@ playoff slot's window then seats stays where it was confirmed and raises a
 confirmed game whose teams are not both in the slot's conference is unplaced. A slot's games are
 locked once the event playing it is released (409 `SPORT_EVENT_GAMES_LOCKED`). A CFP game is placed
 in its CFP slot only by its seats, so before they are set it is in no slot, and never in the bowls.
+
+**A slot that plays several rounds (#3653).** A head-to-head event in one Season slot plays
+there the rounds its feed states (a tennis draw's seven in one place), or one where it states
+none; an event across several slots has one round per slot. A scheduled game in a slot that plays
+several of its event's rounds states `roundInPlace`, the round within that place from 1 in play
+order, and the slate puts it in that round of the slot (`slotRoundsOf`, the one owner from slot to
+round, for every way a game finds its slot). A game there that states none is left out and the
+event's `GAMES_UNPLACED` finding is raised, resolved by the load that states it; a round the slot
+does not have refuses the slate (`GAME_ROUND_NOT_IN_SLOT`, recorded as `GAMES_NOT_SYNCED`), and so
+does any value but 1 on a one-round slot. The round is never worked out from dates or winners.
+
 One provider event's games can reach several competitions (a
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its

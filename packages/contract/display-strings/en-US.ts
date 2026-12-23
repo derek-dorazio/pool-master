@@ -1609,6 +1609,7 @@ export const enUS = {
     GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
     GAME_KICKOFF_TEST_EVENT: 'This is a test event: set its kickoffs in its bracket.',
     GAME_NOT_UNDER_WAY: 'This game has not been played yet, so it has no score.',
+    GAME_ROUND_NOT_IN_SLOT: 'This game names a round its slot does not have, so the provider\'s games were not synced.',
     GAME_STATUS_INVALID: 'That status cannot be set by hand for this game: only a single game can be called off, and it is put back only from cancelled.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',

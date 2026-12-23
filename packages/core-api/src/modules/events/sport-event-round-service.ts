@@ -15,6 +15,49 @@ import { SportEventError } from './errors';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/**
+ * Which of the event's rounds a game is in, by its Season slot and the round it states within the
+ * slot (#3653): the one step from a slot to a round, for every way a sync finds a game's slot.
+ * - `NO_ROUND`: the slot plays none of the event's rounds;
+ * - `ROUND`: the round, the slot's nth in round order;
+ * - `ROUND_NOT_STATED`: the slot plays several rounds and the game names none of them;
+ * - `NOT_IN_SLOT`: the game names a round the slot does not have (a one-round slot has only 1).
+ */
+export type SlotRound =
+  | { kind: 'NO_ROUND' }
+  | { kind: 'ROUND'; roundNumber: number }
+  | { kind: 'ROUND_NOT_STATED'; roundsInSlot: number }
+  | { kind: 'NOT_IN_SLOT'; roundsInSlot: number };
+
+/** The event's rounds by Season slot, each slot's in round order: what `roundInSlot` answers from. */
+export interface SlotRounds {
+  roundInSlot(seasonSlotId: string, roundInPlace: number | undefined): SlotRound;
+}
+
+/**
+ * An event's rounds by the Season slot each is played in (#3653). A round's own number within its
+ * slot is its place among the slot's rounds in round order, from 1: rounds 3 to 9 of a slot are its
+ * 1 to 7. A slot that plays one round needs no number, and takes only 1.
+ */
+export function slotRoundsOf(rounds: ReadonlyArray<Pick<SportEventRound, 'roundNumber' | 'slot'>>): SlotRounds {
+  const bySlot = new Map<string, number[]>();
+  for (const round of [...rounds].sort((left, right) => left.roundNumber - right.roundNumber)) {
+    bySlot.set(round.slot.seasonSlotId, [...(bySlot.get(round.slot.seasonSlotId) ?? []), round.roundNumber]);
+  }
+  return {
+    roundInSlot(seasonSlotId, roundInPlace) {
+      const inSlot = bySlot.get(seasonSlotId) ?? [];
+      if (inSlot.length === 0) return { kind: 'NO_ROUND' };
+      if (roundInPlace === undefined) {
+        const sole = soleItem(inSlot);
+        return sole === undefined ? { kind: 'ROUND_NOT_STATED', roundsInSlot: inSlot.length } : { kind: 'ROUND', roundNumber: sole };
+      }
+      const roundNumber = inSlot.at(roundInPlace - 1);
+      return roundNumber === undefined ? { kind: 'NOT_IN_SLOT', roundsInSlot: inSlot.length } : { kind: 'ROUND', roundNumber };
+    },
+  };
+}
+
 /** A round with where it stands (#1889): what the rounds read answers with. */
 export type SportEventRoundView = SportEventRound & { progress: RoundProgress };
 
