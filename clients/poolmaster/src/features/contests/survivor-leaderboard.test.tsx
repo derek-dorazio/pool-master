@@ -222,6 +222,21 @@ describe('Survivor contest leaderboard', () => {
     expect(screen.getByTestId('survivor-leaderboard-earlier-entry-1')).toHaveTextContent('Week 1 – Week 2 ›');
   });
 
+  it('asks the API for the viewer\'s entries with My entries on and shows the rows it answers', async () => {
+    primeMocks();
+    const board = survivorLeaderboardFixture();
+    // The API's answer to My entries: the viewer's entry-1 alone; its narrowing has its own tests.
+    getSurvivorLeaderboardMock.mockImplementation((options: unknown) => Promise.resolve({
+      data: JSON.stringify(options).includes('"mine"') ? { ...board, entries: board.entries.filter((entry) => entry.entryId === 'entry-1') } : board,
+    }));
+    renderLeaderboard('?mine=1');
+
+    expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
+    expect(await screen.findByTestId('survivor-leaderboard-row-entry-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('survivor-leaderboard-row-entry-2')).not.toBeInTheDocument();
+    expect(JSON.stringify(getSurvivorLeaderboardMock.mock.calls)).toContain('"mine":"true"');
+  });
+
   it('marks live the week the API names as current and live, and no other: the board works out neither itself', async () => {
     primeMocks(survivorLeaderboardFixture({ currentWeekId: 'slot-week-1', currentWeekLive: true }));
     renderLeaderboard();

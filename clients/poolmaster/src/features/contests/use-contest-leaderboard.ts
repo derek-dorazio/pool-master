@@ -30,6 +30,14 @@ export function leaderboardReads(contestId: string) {
   ];
 }
 
+/**
+ * A prediction board's My entries (#3173): asked only when on, so with it off the read is the
+ * whole board's, one query with the board that heads the page; kept while the next answer loads.
+ */
+function mineQuery(mine: boolean | undefined) {
+  return mine ? { query: { mine: true } } : {};
+}
+
 /** Every leaderboard's cadence: read while enabled, polled while the contest is live, no retry. */
 function leaderboardCadence(contestId: string, status: ContestStatus | null | undefined, enabled = true) {
   return {
@@ -67,17 +75,28 @@ export function useContestLeaderboardQuery(
 }
 
 /**
+ * A board's cadence, and, for a read narrowed to My entries, its last answer kept on screen
+ * while the next one loads.
+ */
+function narrowableCadence(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean }) {
+  return {
+    ...leaderboardCadence(contestId, status, options.enabled),
+    ...(options.mine ? { placeholderData: keepPreviousData } : {}),
+  };
+}
+
+/**
  * A bracket contest's leaderboard (#721), on the same cadence as the roster board: a bracket's
  * standings are their own read, since its entries are picks of games rather than a lineup.
  */
 export function useBracketLeaderboardQuery(
   contestId: string,
   status: ContestStatus | null | undefined,
-  options: { enabled?: boolean } = {},
+  options: { enabled?: boolean; mine?: boolean } = {},
 ) {
   return useQuery({
-    ...getBracketLeaderboardOptions({ path: { contestId } }),
-    ...leaderboardCadence(contestId, status, options.enabled),
+    ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
+    ...narrowableCadence(contestId, status, options),
   });
 }
 
@@ -85,10 +104,10 @@ export function useBracketLeaderboardQuery(
  * A pick'em contest's season leaderboard (#718): every week's points and places in one read, on
  * the same cadence, so a week under way moves as its games are played.
  */
-export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
+export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean } = {}) {
   return useQuery({
-    ...getPickEmLeaderboardOptions({ path: { contestId } }),
-    ...leaderboardCadence(contestId, status, options.enabled),
+    ...getPickEmLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
+    ...narrowableCadence(contestId, status, options),
   });
 }
 
@@ -96,9 +115,9 @@ export function usePickEmLeaderboardQuery(contestId: string, status: ContestStat
  * A survivor contest's leaderboard (#719): who is still in and when each entry went out, on the
  * same cadence, so a week under way moves as its games are played.
  */
-export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
+export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean } = {}) {
   return useQuery({
-    ...getSurvivorLeaderboardOptions({ path: { contestId } }),
-    ...leaderboardCadence(contestId, status, options.enabled),
+    ...getSurvivorLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
+    ...narrowableCadence(contestId, status, options),
   });
 }

@@ -332,13 +332,22 @@ export const ContestLeaderboardResponseSchema = z.object({
   'Member-facing contest leaderboard. Live, entry standings are computed from the events\' standings; a completed event answers from the standings frozen when it settled, and a COMPLETED contest\'s totals are the ones frozen at its settlement.',
 );
 
+/** My entries on a leaderboard read (#3173): every board takes it, with the same meaning. */
+const LeaderboardMineSchema = z.boolean().optional().describe('True answers only the entries of the viewer\'s team (My entries, #3173), each at its place on the whole board. A viewer with no entry on the board gets the whole board, so a My entries filter left on never shows an empty one.');
+
+/** The query of the bracket, pick'em and survivor leaderboards: My entries (#3173). Their search is the grid's own. */
+const PredictionLeaderboardQuerySchema = z.object({
+  mine: LeaderboardMineSchema,
+}).describe('Optional query parameters for the bracket, pick\'em and survivor leaderboards. Entries keep their places on the whole board and come in board order.');
+export type PredictionLeaderboardQuery = z.infer<typeof PredictionLeaderboardQuerySchema>;
+
 /** The longest search text a leaderboard read takes (#3173). */
 const LEADERBOARD_SEARCH_MAX_LENGTH = 100;
 
 export const ContestLeaderboardQuerySchema = z.object({
   sportEventId: z.uuid().optional().describe('The contest event whose field and picks to show; its picks must be revealed. Defaults to the contest\'s latest event whose picks are revealed.'),
-  mine: z.boolean().optional().describe('True answers only the entries of the viewer\'s team (My entries, #3173), each at its place on the whole board. A viewer with no entry on the board gets the whole board, so a My entries filter left on never shows an empty one.'),
-  search: z.string().max(LEADERBOARD_SEARCH_MAX_LENGTH).optional().describe('Answers only the entries whose entry name or team name holds this text, ignoring case and outer spaces (#3173), each at its place on the whole board; within the viewer\'s entries when `mine` is true too. Blank answers every entry.'),
+  mine: LeaderboardMineSchema,
+  search: z.string().max(LEADERBOARD_SEARCH_MAX_LENGTH).optional().describe('At most 100 characters. Answers only the entries whose entry name or team name holds this text, ignoring case and outer spaces (#3173), each at its place on the whole board; within the viewer\'s entries when `mine` is true too. Blank answers every entry.'),
 }).describe('Optional query parameters for the contest leaderboard. Entries always keep their places on the whole board and come in board order, however they are narrowed.');
 export type ContestLeaderboardQuery = z.infer<typeof ContestLeaderboardQuerySchema>;
 export type ContestLeaderboardResponse = z.infer<typeof ContestLeaderboardResponseSchema>;
@@ -426,6 +435,7 @@ registerSchema('ContestCoveredSlotDto', ContestCoveredSlotDtoSchema);
 registerSchema('ContestEntrySlotDto', ContestEntrySlotDtoSchema);
 registerSchema('ContestEntryEventResultDto', ContestEntryEventResultDtoSchema);
 registerSchema('ContestLeaderboardQuery', ContestLeaderboardQuerySchema);
+registerSchema('PredictionLeaderboardQuery', PredictionLeaderboardQuerySchema);
 registerSchema('ContestDto', ContestDtoSchema);
 registerSchema('ContestProgressDto', ContestProgressDtoSchema);
 registerSchema('ContestEntryDto', ContestEntryDtoSchema);

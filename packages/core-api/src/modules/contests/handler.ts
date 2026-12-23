@@ -11,6 +11,7 @@ import {
   type ContestFinishedYearsResponse,
   type ContestListResponse,
   type ContestLeaderboardQuery,
+  type PredictionLeaderboardQuery,
   type ListContestsQuery,
   type MyContestEntriesResponse,
   type ListSportLeaguesUsedQuery,
@@ -282,14 +283,14 @@ export function createContestHandlers(contestService: ContestService) {
   }
 
   async function getBracketLeaderboard(
-    request: FastifyRequest<{ Params: { contestId: string } }>,
+    request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'bracket leaderboard route start');
     try {
-      const leaderboard = await contestService.getBracketLeaderboard(request.params.contestId, userId);
+      const leaderboard = await contestService.getBracketLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
       logger.info({ contestId: request.params.contestId, userId, version: leaderboard.version, entryCount: leaderboard.board.entries.length }, 'bracket leaderboard route completed');
       return sendLeaderboard(request, reply, leaderboard, toBracketLeaderboardSnapshotResponse);
     } catch (err) {
@@ -307,14 +308,14 @@ export function createContestHandlers(contestService: ContestService) {
   }
 
   async function getPickEmLeaderboard(
-    request: FastifyRequest<{ Params: { contestId: string } }>,
+    request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route start');
     try {
-      const leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId);
+      const leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
       logger.info({ contestId: request.params.contestId, userId, version: leaderboard.version, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'pick\'em leaderboard route completed');
       return sendLeaderboard(request, reply, leaderboard, toPickEmLeaderboardSnapshotResponse);
     } catch (err) {
@@ -332,14 +333,14 @@ export function createContestHandlers(contestService: ContestService) {
   }
 
   async function getSurvivorLeaderboard(
-    request: FastifyRequest<{ Params: { contestId: string } }>,
+    request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
     logger.debug({ contestId: request.params.contestId, userId }, 'survivor leaderboard route start');
     try {
-      const leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId);
+      const leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
       logger.info({ contestId: request.params.contestId, userId, version: leaderboard.version, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'survivor leaderboard route completed');
       return sendLeaderboard(request, reply, leaderboard, toSurvivorLeaderboardSnapshotResponse);
     } catch (err) {

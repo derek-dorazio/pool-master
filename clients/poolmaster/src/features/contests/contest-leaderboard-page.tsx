@@ -44,7 +44,7 @@ import { useMyEntriesFilter } from './use-my-entries-filter';
 import { EntryDetailsToggle } from './entry-details-toggle';
 import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
-import { useLeaderboardFallback } from './use-leaderboard-fallback';
+import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { upperFirst } from '@/lib/upper-first';
 import { useEventRoundNames } from './use-bracket-round-label';
@@ -351,11 +351,8 @@ export function ContestLeaderboardPage() {
   // The board waits for its event's round names, so its round never shows as "Round N" first (#2200).
   const leaderboardFallback = useLeaderboardFallback(
     {
-      data: leaderboardQuery.data && shownQuery.data,
-      error: leaderboardQuery.error ?? shownQuery.error,
-      isError: leaderboardQuery.isError || shownQuery.isError,
+      ...bothReads(leaderboardQuery, shownQuery),
       isLoading: leaderboardQuery.isLoading || shownQuery.isLoading || rounds.isLoading,
-      refetch: async () => (await Promise.all([leaderboardQuery.refetch(), shownQuery.refetch()]))[0],
     },
     { action: 'contestLeaderboard.load.failed', contestId },
   );
