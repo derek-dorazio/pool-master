@@ -22,7 +22,7 @@ function drawCard({ contests = [open], finals = [], hasHeroes }: { contests?: Co
           hasHeroes={hasHeroes}
           hasTeam
           leagueCode="BIGDAWGS"
-          myEntries={{ bestPlaceByContestId: new Map(), entriesByContestId: new Map(), isError: false, isLoading: false, placeByEntryId: new Map(), state: 'ready' }}
+          myEntries={{ contests: [], isError: false, isLoading: false, state: 'ready' }}
         />
       </MemoryRouter>
     </QueryClientProvider>,
