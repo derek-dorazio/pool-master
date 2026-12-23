@@ -1,7 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
-import type { SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, GameCancelledEntryConsequenceDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { GameCancelledEntryConsequence, SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideSubjectRowView, AdminOverrideTogetherResult, AdminOverrideView, StandingAdminOverrideRowView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -34,6 +34,10 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, scheduleState: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.SEASON_SLOT_START: {
+      const start = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
+      return { fact, startsAt: start.at.toISOString(), precision: start.precision };
+    }
     case AdminOverrideFact.PARTICIPANT_NAME: {
       const { name, firstName, lastName } = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
       return { fact, name, firstName, lastName };
@@ -50,6 +54,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, name: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.EVENT_VENUE:
       return { fact, venue: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.GAME_STATUS:
+      return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -73,6 +79,11 @@ export function toSettledResultEntryDto(entry: SettledResultEntryConsequence): S
 /** What a root admin's statement of a Season's schedule did (#2644): the Season member of every entry's one answer. */
 export function toSeasonScheduleEntryDto(entry: SeasonScheduleEntryConsequence): SeasonScheduleEntryConsequenceDto {
   return { reach: entry.reach, openCupCount: entry.openCupCount, unfinishedSlotCount: entry.unfinishedSlotCount };
+}
+
+/** What a root admin's cancellation of a game reached (#3284): the cancelled game's member of every entry's one answer. */
+export function toGameCancelledEntryDto(entry: GameCancelledEntryConsequence): GameCancelledEntryConsequenceDto {
+  return { reach: entry.reach, pickContestCount: entry.pickContestCount, pickCount: entry.pickCount, squaresContestCount: entry.squaresContestCount };
 }
 
 /** What a removal does, member by member: each carries only what its removal has (#3502). */
@@ -199,6 +210,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
     case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, sideNumber: where.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId };
+    case AdminOverrideSubject.SEASON_SLOT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId };
     case AdminOverrideSubject.PARTICIPANT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, participantId: where.participantId };
     case AdminOverrideSubject.SLOT_VALUATION: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId, seasonSlotId: where.seasonSlotId };
     case AdminOverrideSubject.EVENT: return { subject: where.subject, sportEventId: where.sportEventId };
@@ -213,6 +225,11 @@ export function toAdminOverrideNamedWhereDto(named: AdminOverrideNamedLocation):
     case AdminOverrideSubject.FIELD_ROW: return { subject: named.subject, sportEvent: sportEventOf(named), sportEventParticipantId: named.sportEventParticipantId };
     case AdminOverrideSubject.SLOT_VALUATION: return { subject: named.subject, sportEvent: sportEventOf(named), sportEventParticipantId: named.sportEventParticipantId, seasonSlotId: named.seasonSlotId };
     case AdminOverrideSubject.SEASON: return { subject: named.subject, sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName } };
+    case AdminOverrideSubject.SEASON_SLOT: return {
+      subject: named.subject,
+      sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName },
+      seasonSlot: { id: named.seasonSlotId, name: named.seasonSlot.name, slotKind: named.seasonSlot.slotKind, weekNumber: named.seasonSlot.weekNumber },
+    };
     case AdminOverrideSubject.PARTICIPANT: return { subject: named.subject, sportLeagueId: named.sportLeagueId, participant: { id: named.participantId, name: named.participantName } };
     case AdminOverrideSubject.EVENT: return { subject: named.subject, sportEvent: sportEventOf(named) };
   }

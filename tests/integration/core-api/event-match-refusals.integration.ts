@@ -17,7 +17,6 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders,
 } from '../helpers';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createSlottedEvent } from '../../support/slotted-events';
@@ -95,9 +94,9 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
   });
 
   it('refuses to cancel a game of a bracket with 422 MATCH_IN_BRACKET: a bracket cannot lose a game', async () => {
-    const { event, rootAdmin } = await footballEvent({ rounds: 2 });
+    const { event, gameOf, rootAdmin } = await footballEvent({ rounds: 2 });
 
-    const refused = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/cancel`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+    const refused = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
 
     expect(errorOf(refused)).toEqual([422, 'MATCH_IN_BRACKET']);
     expect((await matchStatuses(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
@@ -105,7 +104,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
 
   it('cancels a game of a week, then refuses a result or a period score for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 422 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
     const { event, seasonSlotId, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
-    const cancelled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/cancel`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+    const cancelled = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
     expect([cancelled.statusCode, cancelled.statusCode === 200 ? '' : cancelled.body]).toEqual([200, '']);
 
     const result = await getApp().inject({

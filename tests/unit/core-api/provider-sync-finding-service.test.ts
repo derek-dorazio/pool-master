@@ -220,7 +220,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     domainEvents: testDomainEvents(),
     slotNamePatterns: patterns.repository,
     // Every finding offers its kind's actions here; what an override offers is AdminOverrideOffers' own test.
-    offers: { findingOffersOf: async (rows) => new Map(rows.map((row) => [row.id, { actions: providerSyncFindingActions(row), kickoffGame: null }])) },
+    offers: { findingOffersOf: async (rows) => new Map(rows.map((row) => [row.id, { actions: providerSyncFindingActions(row), kickoffGame: null, slotStart: null }])) },
     // No Re-settle waits unless a test queues one.
     queuedJobs: { queuedRunAtOf: async () => new Map() },
     now: () => NOW,
@@ -992,7 +992,7 @@ describe('ProviderSyncFindingService reads', () => {
   it('lists every finding and answers one by id, each with the actions it offers now', async () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
-    const view = { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, resettleQueuedAt: null };
+    const view = { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, slotStart: null, resettleQueuedAt: null };
 
     await expect(findings.list()).resolves.toEqual([view]);
     await expect(findings.get('finding-1')).resolves.toEqual(view);
@@ -1003,7 +1003,7 @@ describe('ProviderSyncFindingService reads', () => {
     const asked: string[][] = [];
     const { findings } = service({
       repository: table.repository,
-      offers: { findingOffersOf: async (rows) => { asked.push(rows.map((row) => row.id)); return new Map([['one', { actions: [ProviderSyncFindingAction.RESOLVE], kickoffGame: null }]]); } },
+      offers: { findingOffersOf: async (rows) => { asked.push(rows.map((row) => row.id)); return new Map([['one', { actions: [ProviderSyncFindingAction.RESOLVE], kickoffGame: null, slotStart: null }]]); } },
     });
 
     const listed = await findings.list();
@@ -1017,7 +1017,7 @@ describe('ProviderSyncFindingService reads', () => {
     const game = { id: 'game-1', sportEventId: 'event-1', kickoff: null, kickoffPrecision: null, kickoffOverrideId: null };
     const { findings } = service({
       repository: table.repository,
-      offers: { findingOffersOf: async () => new Map([['kickoff', { actions: [ProviderSyncFindingAction.ENTER_KICKOFF], kickoffGame: game }]]) },
+      offers: { findingOffersOf: async () => new Map([['kickoff', { actions: [ProviderSyncFindingAction.ENTER_KICKOFF], kickoffGame: game, slotStart: null }]]) },
     });
 
     const listed = await findings.list();

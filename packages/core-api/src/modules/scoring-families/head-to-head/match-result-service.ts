@@ -68,6 +68,7 @@ import {
   rankSortedScores,
   eventPlaysMatches,
   eventTakesScores,
+  isMatchUnplayed,
   sideOfParticipant,
   winnerParticipantId,
   type BackgroundJobRequest,
@@ -434,19 +435,56 @@ export class MatchResultService {
   }
 
   /**
-   * Cancels one game of a released event that was never played (#715, design Q5.9): a postponed
-   * regular-season game is cancelled in its week and added to the week it moves to while that week
-   * is still a draft. A cancelled game counts for no pick and no standing. Cancelling a cancelled
-   * game changes nothing. 404 BRACKET_MATCH_NOT_FOUND; 409 MATCH_ALREADY_PLAYED for a game with a
+   * Writes one Game's status by hand (#3284): the owner of a Game status a root admin enters
+   * (`ADMIN_ENTERED_GAME_STATUSES`) and of the status a removed entry restores. CANCELLED calls off
+   * a game never played (#715, design Q5.9), such as a postponed regular-season game, which is then
+   * added to the week it moves to while that week is still a draft: it counts for no pick and no
+   * standing. Any status of a game not under way puts a cancelled game back: the status its entry's
+   * removal writes, or the feed's it held out. Writing the status the match holds changes nothing.
+   * Only a single game's status is written here: its Game 1 is the match, and a series' Games take
+   * their status from the score sync. A root admin's entry, asking `eventTakesScores`, as the feed's result does. 404
+   * EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET; 409 SPORT_EVENT_NOT_RELEASED for a draft, whose
+   * games are edited freely; 409 SPORT_EVENT_TAKES_NO_SCORES past the event's correction window; 404
+   * BRACKET_MATCH_NOT_FOUND for no such Game; 422 GAME_STATUS_INVALID for a Game of a series, or
+   * IN_PROGRESS or COMPLETED, which follow from scores; 409 MATCH_ALREADY_PLAYED for a game with a
    * result; 422 MATCH_IN_BRACKET for a game of a bracket (it sends its winner on, takes a team from
    * an earlier game, or sits among games of several rounds), since a bracket cannot lose a game.
    */
-  async cancelMatch(sportEventId: string, place: MatchPlace): Promise<SportEventRoundMatch[]> {
+  async enterGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+    // A draft's games are edited freely, so only a released event's game is called off.
+    const event = await this.requireReleasedBracketEvent(sportEventId);
+    this.requireTakesScores(event);
+    return this.writeGameStatusOf(sportEventId, gameId, status);
+  }
+
+  /**
+   * `enterGameStatus` as a removed override's write takes it (#3502): the status its removal
+   * restores, or the feed's it held out, on any released event, as every removal's write is.
+   */
+  async writeGameStatus(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
     await this.requireReleasedBracketEvent(sportEventId);
+    return this.writeGameStatusOf(sportEventId, gameId, status);
+  }
+
+  private async writeGameStatusOf(sportEventId: string, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
-    const match = this.requireMatch(sportEventId, bracket, place);
-    if (match.status === MatchStatus.CANCELLED) {
-      return bracket;
+    const { match } = this.requireGame(sportEventId, bracket, gameId);
+    const place = matchPlaceOf(match);
+    if (match.slot.seriesGames !== 1 || (!isMatchUnplayed(status) && status !== MatchStatus.CANCELLED)) {
+      this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a Game status written by hand');
+      throw new SportEventError(
+        match.slot.seriesGames === 1
+          ? `${describeMatchPlace(place, { sentenceStart: true })} is put ${status} by its scores, never by hand.`
+          : `${describeMatchPlace(place, { sentenceStart: true })} is a series, whose Games take their status from the score sync.`,
+        'GAME_STATUS_INVALID',
+        422,
+      );
+    }
+    if (match.status === status) return bracket;
+    const cancels = status === MatchStatus.CANCELLED;
+    if (!cancels && match.status !== MatchStatus.CANCELLED) {
+      this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a scheduled status for a game that is not cancelled');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} is not cancelled: its status follows the score sync.`, 'GAME_STATUS_INVALID', 422);
     }
     if (match.status === MatchStatus.COMPLETED) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused to cancel a game that has a result');
@@ -457,7 +495,7 @@ export class MatchResultService {
       );
     }
     // A reseeded bracket links no games, but its games still span several rounds.
-    if (!formsNoBracket(bracket, linksOn)) {
+    if (cancels && !formsNoBracket(bracket, linksOn)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused to cancel a bracket game');
       throw new SportEventError(
         `${describeMatchPlace(place, { sentenceStart: true })} is part of a bracket, which cannot lose a game: change its time instead.`,
@@ -465,21 +503,21 @@ export class MatchResultService {
         422,
       );
     }
-    // Only an admin cancels a match.
-    // A single game's one Game is cancelled with it, with no score (#2019). Its number is the model's
-    // own fact for a single game: SeriesFormat SINGLE_GAME holds exactly Game 1, and only a single
-    // game takes squares (the squares slot check), so this names the Game a squares contest is on.
-    const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
+    // A single game's one Game takes the match's status, with no score (#2019). Its number is the
+    // model's own fact for a single game: SeriesFormat SINGLE_GAME holds exactly Game 1, and only a
+    // single game takes squares (the squares slot check), so this names the Game a squares contest is on.
+    const gameOne = gameNumbered(match, 1);
     const result: MatchResultWrite = {
-      id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
+      id: match.id, status, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
       gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: null },
     };
-    // A squares contest on the game ends Final with no scores (#711, #743), in a job written with it.
-    const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
-    const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
-    jobs.queued();
+    // A squares contest on a cancelled game ends Final with no scores (#711, #743), in a job written
+    // with it; a game put back on the schedule decides nothing.
+    const jobs = cancels ? await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now()) : null;
+    const after = await this.write(sportEventId, bracket, result, [], jobs?.jobs ?? []);
+    jobs?.queued();
     await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status));
-    this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
+    this.deps.logger?.info({ sportEventId, ...place, from: match.status, to: status }, cancels ? 'Cancelled a game' : 'Put a cancelled game back');
     return after;
   }
 
@@ -491,14 +529,16 @@ export class MatchResultService {
    * through its result (`writeResult`, every check the feed's result passes), any other Game's
    * through the Game's score write. Nothing is worked out from another value: a final that the
    * periods do not add up to is saved as sent. 404 EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET;
-   * 409 SPORT_EVENT_NOT_RELEASED; 404 BRACKET_MATCH_NOT_FOUND for no such Game or side; 422
+   * 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket; 409 SPORT_EVENT_TAKES_NO_SCORES past
+   * the event's correction window (`eventTakesScores`); 404 BRACKET_MATCH_NOT_FOUND for no such Game or side; 422
    * MATCH_SIDES_NOT_SET while a side waits for its team; 409 MATCH_CANCELLED for a cancelled game;
    * 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps none, a walkover, a shoot-out
    * row, a period of regulation past the slot's count, or a period sent twice; 409
    * GAME_NOT_UNDER_WAY for a final on a Game not yet played. Returns the bracket.
    */
   async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: HandFactSource): Promise<SportEventRoundMatch[]> {
-    await this.requireReleasedBracketEvent(sportEventId);
+    // A root admin's entry takes what the feed would (`eventTakesScores`, #3284): never past the event's correction window.
+    this.requireTakesScores(await this.requireBracketEvent(sportEventId));
     const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
     const place = matchPlaceOf(match);
     if (!match.sides.some((side) => side.sideNumber === sideNumber)) {
@@ -888,4 +928,13 @@ export function sideFinalChangeOf(match: SportEventRoundMatch, gameId: string): 
   const decidesSlot = match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED;
   if (!decidesSlot && match.games.find((game) => game.id === gameId)?.status !== MatchStatus.COMPLETED) return null;
   return { sportEventId: match.sportEventId, seasonSlotIds: decidesSlot ? [match.slot.seasonSlotId] : [], changedGames: periodsChangedOn(match, gameId) };
+}
+
+/**
+ * What a write of the Game's status changes of settled play (#3284): its slot, which a cancelled
+ * game counts for nothing in, and the Game a squares contest may be played on. What the Game
+ * status entry and its removal are told before the write (the settled slot it leaves behind).
+ */
+export function gameStatusChangeOf(match: SportEventRoundMatch, gameId: string): ResultChange {
+  return { sportEventId: match.sportEventId, seasonSlotIds: [match.slot.seasonSlotId], changedGames: periodsChangedOn(match, gameId) };
 }

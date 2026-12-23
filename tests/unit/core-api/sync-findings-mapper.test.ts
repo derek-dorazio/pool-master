@@ -21,7 +21,7 @@ import { toFindingsRowDto, toProviderSyncFindingCountsDto, toProviderSyncFinding
 import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 
 /** A finding with its kind's actions, as the service hands a finding no override decides to the mapper. */
-const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each), kickoffGame: null, resettleQueuedAt: null });
+const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each), kickoffGame: null, slotStart: null, resettleQueuedAt: null });
 
 const AT = new Date('2027-04-15T12:00:00.000Z');
 const GAME_ID = '0b6d6c2e-3f1a-4d8b-9c2e-5a7f1e2d3c4b';
@@ -64,7 +64,7 @@ describe('toProviderSyncFindingDto', () => {
       finding: finding({ kind: ProviderSyncFindingKind.START_TIME_MISSING }),
       actions: [ProviderSyncFindingAction.ENTER_KICKOFF],
       kickoffGame: { id: GAME_ID, sportEventId: EVENT_ID, kickoff: AT, kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: OVERRIDE_ID },
-      resettleQueuedAt: null,
+      slotStart: null, resettleQueuedAt: null,
     });
 
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
@@ -76,6 +76,7 @@ describe('toProviderSyncFindingDto', () => {
       finding: finding({ kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT }),
       actions: [ProviderSyncFindingAction.RESETTLE],
       kickoffGame: null,
+      slotStart: null,
       resettleQueuedAt: AT,
     });
 
@@ -88,14 +89,23 @@ describe('toProviderSyncFindingDto', () => {
       finding: finding({ kind: ProviderSyncFindingKind.START_TIME_MISSING }),
       actions: [ProviderSyncFindingAction.ENTER_KICKOFF],
       kickoffGame: { id: GAME_ID, sportEventId: EVENT_ID, kickoff: null, kickoffPrecision: null, kickoffOverrideId: null },
-      resettleQueuedAt: null,
+      slotStart: null, resettleQueuedAt: null,
     });
 
     expect(dto.kickoffGame).toEqual({ id: GAME_ID, sportEventId: EVENT_ID, kickoff: null, kickoffPrecision: null, kickoffOverrideId: null });
   });
 
+  it('sends a start finding\'s Season slot with its start as an ISO string and its precision, and with a null start where the feed sent none (#3498)', () => {
+    const slot = (start: { at: Date; precision: typeof StartPrecision.DATE } | null) => toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null, slotStart: { seasonSlotId: 'slot-1', start, startOverrideId: null }, resettleQueuedAt: null }).slotStart;
+
+    expect([slot({ at: AT, precision: StartPrecision.DATE }), slot(null)]).toEqual([
+      { seasonSlotId: 'slot-1', startsAt: '2027-04-15T12:00:00.000Z', startsAtPrecision: StartPrecision.DATE, startOverrideId: null },
+      { seasonSlotId: 'slot-1', startsAt: null, startsAtPrecision: null, startOverrideId: null },
+    ]);
+  });
+
   it('sends the actions the service gives, as given, deciding none itself', () => {
-    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null, resettleQueuedAt: null });
+    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null, slotStart: null, resettleQueuedAt: null });
 
     expect(dto.actions).toEqual([]);
   });
@@ -191,7 +201,7 @@ describe('toFindingsRowDto (#3309)', () => {
   const JOB_ID = '00000000-0000-4000-8000-000000000031';
 
   it('maps a sync finding row with its finding and no failed job, and a failed job row with its Activity row and no finding, both passing the contract schema', () => {
-    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, resettleQueuedAt: null } });
+    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, slotStart: null, resettleQueuedAt: null } });
     const jobRow = toFindingsRowDto({
       source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {

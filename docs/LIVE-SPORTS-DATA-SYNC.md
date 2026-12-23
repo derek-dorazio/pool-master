@@ -1124,6 +1124,12 @@ posted start, so the same check watches the starts themselves, under the same ru
   the one rule Starting soon offers its Game row's entry by (`gameKickoffEnterable`): scheduled
   with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot
   with no placed Game offers none; its start takes the slot start override (#3498).
+- A `START_TIME_MISSING` whose slot has no Game placed offers the slot's own start instead
+  (`ENTER_SLOT_START`, #3498) and names the slot (`slotStart`): a golf tournament or a race before
+  its first results, which has no Game to carry a kickoff. It is offered by the one rule the entry
+  refuses by (`slotStartEntryRefusalOf`): a synced, scheduled slot with no Game placed and no start
+  its feed sent with a time, or holding a root admin's start. See *A Season slot's entered start*
+  below.
 - `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A
@@ -1557,6 +1563,24 @@ after the Season's events through its owner (`SeasonScheduleStateService.fromFee
 document that does not say changes nothing; one that agrees closes the fill; one that differs
 replaces it and raises `ADMIN_FILL_REPLACED` (naming no event), and the run's change rows show the
 override it met. An all-slots cup crowns only once its Season's schedule is complete.
+
+**A Season slot's entered start (#3498).** A slot's start (`startsAt`, `SEASON_SLOT_START`) has one
+order of sources: its placed Games' kickoffs where a Game has one (`SeasonSlotDatesService`), else
+the feed's start for it (the league events sync), with a root admin's fill standing in for the
+fed start. The override is keyed by the slot (`seasonSlotId`, subject `SEASON_SLOT`, in no event),
+and its lock is its Season's row, the events sync's scope. A root admin enters it through
+`enterSeasonSlotStart` after `previewSeasonSlotStart` states what it does (the contests on the
+slot's event and when the slot then locks). The entry takes the Season's lock and then the slot's
+event's, which every writer of its Games holds, and is refused once a Game is placed (that Game's
+kickoff is entered instead). Both feed writers decide by one rule (`fedSlotStarts`, by
+`decideAutoWrite`): a timed start closes the fill (flagged `ADMIN_FILL_REPLACED` where it differs),
+and a day only keeps it, the slot keeping the entered start with an end no earlier
+(`playKeepingFilledStart`). A placed Game's timed kickoff counts as the feed's timed start. A Game
+placed with no kickoff (a tournament's first results) leaves the fill standing. The events sync
+reads the fills under the Season's lock in its unit of work, and the slot-dates write reads them
+unlocked (the event's lock is held there, and the entry is refused while a Game is placed).
+Removing the fill clears the start; the next events sync writes what the feed states. Deleting the
+league removes the slots' overrides first, as a named step.
 
 **A participant's own facts (#3285).** A participant's name (`PARTICIPANT_NAME`, one value of its
 name with its first and last names), its nationality (`PARTICIPANT_NATIONALITY`) and its status

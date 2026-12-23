@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGridDate, type DisplayPreferences } from "./date-time-format";
+import { formatGridDate, startToDateTimeLocalValue, type DisplayPreferences } from "./date-time-format";
 
 const US: DisplayPreferences = { timeZone: "America/New_York", locale: "en-US", hour12: true };
 const UK: DisplayPreferences = { timeZone: "Europe/London", locale: "en-GB", hour12: false };
@@ -28,5 +28,16 @@ describe("formatGridDate", () => {
   it("writes nothing for no date or one that cannot be read", () => {
     expect(formatGridDate(null, WORDS, US)).toBe("");
     expect(formatGridDate("not a date", WORDS, US)).toBe("");
+  });
+});
+
+describe("startToDateTimeLocalValue", () => {
+  it("puts a day-only start on its own day west of UTC, where its 00:00 UTC instant is the evening before", () => {
+    expect(startToDateTimeLocalValue("2027-04-08T00:00:00.000Z", "DATE", "America/New_York")).toBe("2027-04-08T00:00");
+  });
+
+  it("puts a timed start at its wall clock in the member's zone, and none as blank", () => {
+    expect(startToDateTimeLocalValue("2027-04-08T12:40:00.000Z", "DATE_TIME", "America/New_York")).toBe("2027-04-08T08:40");
+    expect(startToDateTimeLocalValue(null, null, "America/New_York")).toBe("");
   });
 });

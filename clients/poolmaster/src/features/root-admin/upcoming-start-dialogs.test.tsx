@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sport } from '@poolmaster/contract';
 import type { AdminOverrideResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { upcomingGame } from './test/upcoming-starts-fixtures';
-import { EnterKickoffDialog } from './upcoming-start-dialogs';
+import { EnterKickoffDialog, EnterSlotStartDialog } from './upcoming-start-dialogs';
 
 // Enter kickoff's view of a kickoff already entered (#3281): the override is read only when the
 // Game has one, and its removal is offered only when the API's answer offers it.
@@ -13,6 +13,8 @@ import { EnterKickoffDialog } from './upcoming-start-dialogs';
 const mocks = vi.hoisted(() => ({
   getAdminOverride: vi.fn(),
   enterGameKickoff: vi.fn(),
+  previewSeasonSlotStart: vi.fn(),
+  enterSeasonSlotStart: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -82,5 +84,71 @@ describe('EnterKickoffDialog', () => {
 
     expect(await screen.findByText(/could not load the kickoff entered|boom/i)).toBeInTheDocument();
     expect(screen.getByTestId(`${TEST_ID}-note`)).toBeInTheDocument();
+  });
+});
+
+describe('EnterSlotStartDialog', () => {
+  const SLOT_TEST_ID = 'root-admin-slot-start';
+
+  function openSlotDialog() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <EnterSlotStartDialog name="The Masters" onClose={vi.fn()} slot={{ seasonSlotId: 'slot-1', startsAt: '2027-04-08T00:00:00.000Z', startsAtPrecision: 'DATE' }} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('states what the API says entering the start does before it is entered: how many contests lock, and that they lock at once', async () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 3, locksAt: '2027-04-08T12:35:00.000Z', locksAtOnce: true } });
+
+    openSlotDialog();
+
+    expect(await screen.findByTestId(`${SLOT_TEST_ID}-consequence-text`)).toHaveTextContent('3 contests lock at once.');
+    expect(mocks.previewSeasonSlotStart).toHaveBeenCalledWith(expect.objectContaining({ path: { seasonSlotId: 'slot-1' } }));
+  });
+
+  it('starts the entry on the day-only start\'s own day, not the evening before, so typing the tee time enters the right day', () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 0, locksAt: null, locksAtOnce: false } });
+
+    openSlotDialog();
+
+    expect(screen.getByTestId(`${SLOT_TEST_ID}-value`)).toHaveValue('2027-04-08T00:00');
+  });
+
+  it('names one contest and the time it locks when it does not lock at once', async () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 1, locksAt: '2027-04-08T12:35:00.000Z', locksAtOnce: false } });
+
+    openSlotDialog();
+
+    expect(await screen.findByTestId(`${SLOT_TEST_ID}-consequence-text`)).toHaveTextContent(/^1 contest locks at .+\.$/);
+  });
+
+  it('says what entering the start does could not be worked out when the preview fails', async () => {
+    mocks.previewSeasonSlotStart.mockRejectedValue(new Error('boom'));
+
+    openSlotDialog();
+
+    expect(await screen.findByText(/could not work out what entering this start does|boom/i)).toBeInTheDocument();
+  });
+
+  it('says no contest locks by a slot no event plays yet', async () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 0, locksAt: null, locksAtOnce: false } });
+
+    openSlotDialog();
+
+    expect(await screen.findByTestId(`${SLOT_TEST_ID}-consequence-text`)).toHaveTextContent('No event plays this slot yet');
+  });
+
+  it('enters the start with the note once a note is written, sending the slot, the instant and the trimmed note', async () => {
+    mocks.previewSeasonSlotStart.mockResolvedValue({ data: { contestCount: 0, locksAt: null, locksAtOnce: false } });
+    mocks.enterSeasonSlotStart.mockResolvedValue({ data: {} });
+    openSlotDialog();
+
+    fireEvent.change(screen.getByTestId(`${SLOT_TEST_ID}-note`), { target: { value: '  First tee time published  ' } });
+    fireEvent.click(await screen.findByTestId(`${SLOT_TEST_ID}-confirm`));
+
+    await waitFor(() => expect(mocks.enterSeasonSlotStart).toHaveBeenCalledWith(expect.objectContaining({ path: { seasonSlotId: 'slot-1' } })));
+    expect(mocks.enterSeasonSlotStart).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ note: 'First tee time published' }) as unknown }));
   });
 });
