@@ -257,7 +257,7 @@ export interface ParticipantRanking {
  * mapping, which must be that provider's. A test event has none. It names no status: an event is
  * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders' | 'endDate' | 'endDatePrecision' | 'endsBy'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'holdsUndecidedGame'> & {
   providerRef?: ProviderEventRef;
   /** Its end with its precision (#3570), where it has one. */
   end?: StartWithPrecision;
@@ -389,7 +389,7 @@ export interface FieldSyncTarget {
 /** `SportEventRepository.findHandEntryState`'s answer: whether the event is a test event, and the kinds a provider feeds it by. */
 export type SportEventHandEntryState = HandEntryState;
 
-export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'endDatePrecision' | 'endsBy' | 'syncProviderCode' | 'syncCorrectionHours' | 'holdsUndecidedGame' | 'providerMappings' | 'kindSyncProviders'> & {
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
   readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
 };
@@ -402,6 +402,8 @@ export interface LiveScoreTargetRead {
   endsBy: Date | null;
   /** How long after it completes its provider still corrects it (#2357); null when its league is not synced. */
   syncCorrectionHours: number | null;
+  /** Whether a Game of it is not decided: a completed event still takes its scores past its window (`eventTakesScores`, #3786). */
+  holdsUndecidedGame: boolean;
   sportLeagueId: string;
   sport: Sport;
   scoringFamily: ScoringFamily;
@@ -425,6 +427,17 @@ export interface SportEventAutoReleaseCandidate {
  * code of its league's sync provider when that provider has an id for it, else null (#2004).
  */
 export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerCode: ProviderCode | null };
+
+/**
+ * The versions an event's field is kept at (#3688): any of them moving means the field may read
+ * differently. Counters that only grow; `participantVersions` is the sum over the field's rows, and
+ * a row joining or leaving the field moves `resultsVersion` with it.
+ */
+export interface EventFieldKey {
+  resultsVersion: number;
+  fieldVersion: number;
+  participantVersions: number;
+}
 
 /**
  * One of a Season's events an OPEN or ACTIVE contest covers, by the id the league's selected
@@ -616,11 +629,18 @@ export interface SportEventRepository {
    */
   markResultsChanged(ids: readonly string[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * Each named event's results version (#3114, `SportEvent.resultsVersion`), in one statement:
-   * what the event field read keys its kept copy by, so the field moves with the board. An id with
-   * no event is left out.
+   * What the event field read keys its kept copy by (#3688), in one statement: the event's results
+   * and field versions and the sum of its field's participants' versions, so a write on any task to
+   * a result, a valuation, a hand value or a participant's own fact gives every task's next poll a
+   * new key. Null for an unknown event.
    */
-  findResultsVersions(ids: readonly string[]): Promise<{ sportEventId: string; resultsVersion: number }[]>;
+  findFieldKey(sportEventId: string): Promise<EventFieldKey | null>;
+  /**
+   * A new version of each event's field (#3688, `SportEvent.fieldVersion`, one more each): a write
+   * changed its valuation or hand values. Written only by the event derivations' field step, in the
+   * writer's unit of work. An id with no event moves nothing.
+   */
+  markFieldChanged(ids: readonly string[]): Promise<void>;
   /**
    * A new version of each event's schedule (#3114, `SportEvent.scheduleVersion`, one more each):
    * a write moved, or may have moved, when one of its picks is revealed. In the writer's unit of

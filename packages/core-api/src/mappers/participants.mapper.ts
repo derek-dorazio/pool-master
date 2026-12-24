@@ -15,8 +15,6 @@ export function mapParticipantToDto(participant: Participant): ParticipantDto {
     nationality: participant.nationality,
     abbreviation: participant.abbreviation ?? null,
     status: participant.status,
-    // Deprecated and always empty (#2040): kept so the response keeps its shape.
-    externalIds: {},
     createdAt: participant.createdAt.toISOString(),
     updatedAt: participant.updatedAt.toISOString(),
   };

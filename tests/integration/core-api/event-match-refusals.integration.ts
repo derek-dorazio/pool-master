@@ -19,6 +19,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import type { RoundCallOffResponse } from '@poolmaster/shared/dto';
 import { createSlottedEvent } from '../../support/slotted-events';
 
 beforeAll(() => setupIntegrationTests());
@@ -143,5 +144,71 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${golf.id}/bracket`, headers: rootAdmin.headers });
 
     expect(errorOf(refused)).toEqual([422, 'SPORT_EVENT_NOT_BRACKET']);
+  });
+});
+
+describe('a root admin\'s call-off of a test event\'s round, and its refusals (#3700)', () => {
+  const callOff = (sportEventId: string, roundNumber: number, headers: Record<string, string>) => getApp().inject({
+    method: 'POST', url: `/api/v1/events/${sportEventId}/rounds/${String(roundNumber)}/call-off`, headers, payload: { note: null },
+  });
+  const statusesByRound = async (sportEventId: string) => (await getPrisma().sportEventRoundMatch.findMany({
+    where: { sportEventId }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }], select: { status: true },
+  })).map(({ status }) => status);
+  const readCallOff = async (sportEventId: string, roundNumber: number, headers: Record<string, string>) => (await getApp().inject({
+    method: 'GET', url: `/api/v1/events/${sportEventId}/rounds/${String(roundNumber)}/call-off`, headers,
+  })).json<RoundCallOffResponse>();
+
+  it('calls off a test event\'s last round, whose one match sends no winner on, with no note and no override, cancelling its Game and leaving round 1 to play', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 2 });
+
+    const offered = await readCallOff(event.id, 2, rootAdmin.headers);
+    const called = await callOff(event.id, 2, rootAdmin.headers);
+
+    expect([offered.refusal, offered.noteRequired, offered.consequence.gameCount]).toEqual([null, false, 1]);
+    expect(called.statusCode).toBe(200);
+    expect(await statusesByRound(event.id)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.CANCELLED]);
+    await expect(getPrisma().adminOverride.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+  });
+
+  it('refuses a round whose matches send their winners on with 422 MATCH_IN_BRACKET, offering it with that refusal and cancelling nothing: a knockout cannot lose a round', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 2 });
+    const semis = await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, select: { id: true }, orderBy: { matchNumber: 'asc' } });
+    const final = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 2 } }, select: { id: true } });
+    // Each semifinal's winner takes a side of the final.
+    for (const [index, semi] of semis.entries()) await getPrisma().sportEventRoundMatch.update({ where: { id: semi.id }, data: { advancesToMatchId: final.id, advancesToSideNumber: index + 1 } });
+
+    expect((await readCallOff(event.id, 1, rootAdmin.headers)).refusal).toBe('MATCH_IN_BRACKET');
+    expect(errorOf(await callOff(event.id, 1, rootAdmin.headers))).toEqual([422, 'MATCH_IN_BRACKET']);
+    expect(await statusesByRound(event.id)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
+  });
+
+  it('refuses a round with a game under way with 409 MATCH_ALREADY_PLAYED, and a head-to-head round with no Games with 422 ROUND_HOLDS_NO_GAMES, cancelling nothing', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 2 });
+    const first = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, select: { id: true }, orderBy: { matchNumber: 'asc' } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: first.id }, data: { status: MatchStatus.IN_PROGRESS } });
+    const final = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 2 } }, select: { id: true } });
+    await getPrisma().sportEventRoundMatchGame.deleteMany({ where: { sportEventRoundMatchId: final.id } });
+    await getPrisma().sportEventRoundMatchSide.deleteMany({ where: { sportEventRoundMatchId: final.id } });
+    await getPrisma().sportEventRoundMatch.delete({ where: { id: final.id } });
+
+    expect(errorOf(await callOff(event.id, 1, rootAdmin.headers))).toEqual([409, 'MATCH_ALREADY_PLAYED']);
+    expect((await readCallOff(event.id, 2, rootAdmin.headers)).refusal).toBe('ROUND_HOLDS_NO_GAMES');
+    expect(errorOf(await callOff(event.id, 2, rootAdmin.headers))).toEqual([422, 'ROUND_HOLDS_NO_GAMES']);
+    expect(await statusesByRound(event.id)).toEqual([MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]);
+  });
+
+  it('refuses a round the event does not have with 404 ROUND_NOT_FOUND', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 1 });
+
+    expect(errorOf(await callOff(event.id, 9, rootAdmin.headers))).toEqual([404, 'ROUND_NOT_FOUND']);
+  });
+
+  it('refuses a race\'s round with 422 ROUND_CALL_OFF_NOT_SUPPORTED, and offers it with that refusal: a race\'s feed has no called-off round', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const race = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.AUTO_RACING })), name: `Grand Prix ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: KICKOFF }], isTestData: true, rounds: 1 });
+
+    expect((await readCallOff(race.id, 1, rootAdmin.headers)).refusal).toBe('ROUND_CALL_OFF_NOT_SUPPORTED');
+    expect(errorOf(await callOff(race.id, 1, rootAdmin.headers))).toEqual([422, 'ROUND_CALL_OFF_NOT_SUPPORTED']);
   });
 });

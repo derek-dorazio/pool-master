@@ -1645,8 +1645,18 @@ describe('period scores from the feed (#2476)', () => {
         await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
-      /** Completes the event a month ago, past any correction window, so no sync of it runs again (set-up only). */
-      const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000), endDatePrecision: StartPrecision.DATE_TIME } });
+      /**
+       * Completes the event a month ago, past any correction window, so no sync of it runs again
+       * (set-up only): every Game of it decided, since one still to be decided keeps its scores
+       * taken (#3786); a Game without a final is cancelled.
+       */
+      const pastItsSyncWindow = async (eventId: string) => {
+        const prisma = getPrisma();
+        const undecided = { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] };
+        await prisma.sportEventRoundMatchGame.updateMany({ where: { eventSlot: { sportEventId: eventId }, status: undecided }, data: { status: MatchStatus.CANCELLED } });
+        await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: eventId, status: undecided }, data: { status: MatchStatus.CANCELLED } });
+        await prisma.sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000), endDatePrecision: StartPrecision.DATE_TIME } });
+      };
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
 
       // An admin's action and the feed's write of the same event never interleave (#3501): the action

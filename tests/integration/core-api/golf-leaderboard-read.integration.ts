@@ -13,7 +13,7 @@ import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaste
 import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { forgetKeptLeaderboard, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
+import { forgetKeptFields, forgetKeptLeaderboard } from '../../support/kept-reads';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -21,13 +21,13 @@ import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../supp
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
+import { scoreOfText } from '../../support/score-text';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
-afterEach(() => restoreReadCacheClock());
 
 describe('pool-master-eux.4: Golf leaderboard read API', () => {
   it('returns a Golf leaderboard ranked from event standings with counting and dropped picks', async () => {
@@ -183,18 +183,17 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     const parsed = ContestLeaderboardResponseSchema.parse(response.json());
     expect(parsed.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
     expect(parsed.sport).toBe(Sport.GOLF);
-    expect(parsed.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([
+    expect(parsed.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
       [entryTwo.id, -9, 1],
       [entryOne.id, -7, 2],
     ]);
     expect(parsed.entries[0].picks.map((pick) => ({
       participantId: pick.sportEventParticipantId,
-      isCounting: pick.isCounting,
       isDropped: pick.isDropped,
     }))).toEqual([
-      { participantId: participants[3].id, isCounting: true, isDropped: false },
-      { participantId: participants[1].id, isCounting: true, isDropped: false },
-      { participantId: participants[2].id, isCounting: false, isDropped: true },
+      { participantId: participants[3].id, isDropped: false },
+      { participantId: participants[1].id, isDropped: false },
+      { participantId: participants[2].id, isDropped: true },
     ]);
     // The field is published as the event's own rows (#248): the standing and each round carry
     // their golf extension, and the client renders a round through the named definition.
@@ -227,7 +226,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     // Settlement freezes the event's own standing alongside the contest total (#713).
     await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, event.id), places);
     // The next viewer poll, after standings the test froze without a write that tells (#1435).
-    passReadCacheTtl();
+    forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);
     const settledResponse = await getApp().inject({
       method: 'GET',
@@ -236,17 +235,16 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     });
     expect(settledResponse.statusCode).toBe(200);
     const settled = ContestLeaderboardResponseSchema.parse(settledResponse.json());
-    expect(settled.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position])).toEqual([
+    expect(settled.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
       [entryOne.id, -11, 1],
       [entryTwo.id, -4, 2],
     ]);
-    expect(settled.entries[0].countingPickLimit).toBe(2);
     expect(settled.countingRule.count).toBe(2);
     expect(settled.asOf).toBe(settledAt.toISOString());
 
     // #246 — no fallback: a configuration scoring no participant is refused with its own code.
     await scoreContestByCorrectPick(prisma, contest.id);
-    passReadCacheTtl();
+    forgetKeptFields();
     await forgetKeptLeaderboard(prisma, contest.id);
     const noRuleResponse = await getApp().inject({
       method: 'GET',

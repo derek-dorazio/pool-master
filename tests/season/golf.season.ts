@@ -13,6 +13,7 @@ import { addSyncedSeason, championshipYearOfItsOwn, stateScheduleComplete, conte
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { GolfWorld, vendorDay } from './world/golf-world';
+import { scoreOfText } from '../support/score-text';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Time the row needs from its start to the last pick, with room to spare (it takes about a minute). */
@@ -122,7 +123,7 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
       };
       expect([26, 27, 28, 29].map(outcome)).toEqual([['ELIMINATED', 'FINISHED'], ['ELIMINATED', 'FINISHED'], ['WITHDRAWN', 'DID_NOT_FINISH'], ['WITHDRAWN', 'DISQUALIFIED']]);
       expect([1, 2].map((index) => byName(golfers[index])?.standing?.displayPosition)).toEqual(['T2', 'T2']);
-      for (const entry of entries) totals.set(entry.entryId, entry.totalScore ?? null);
+      for (const entry of entries) totals.set(entry.entryId, scoreOfText(entry.totalScoreText));
       if (contest === budget) {
         const worst = new Set(castLeague.leans.filter(([, lean]) => lean === 'WORST').map(([member]) => member.squadId));
         expect(entries.filter((entry) => worst.has(entry.squadId)).some((entry) => entry.picks.some((pick) => (pick.golf?.unplayedRoundNumbers.length ?? 0) > 0))).toBe(true);
@@ -162,7 +163,7 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
     const best = new Set(keysLeaning(castLeague, 'BEST').map((key) => castLeague.members.find((member) => member.key === key)?.squadId));
     for (const contest of [tiered, budget]) {
       const { entries } = await board(castLeague, contest.id);
-      expect(entries.map((entry) => [entry.squadName, entry.totalScore])).toEqual(entries.map((entry) => [entry.squadName, (totals.get(entry.entryId) ?? Number.NaN) + (best.has(entry.squadId) ? 1 : 0)]));
+      expect(entries.map((entry) => [entry.squadName, scoreOfText(entry.totalScoreText)])).toEqual(entries.map((entry) => [entry.squadName, (totals.get(entry.entryId) ?? Number.NaN) + (best.has(entry.squadId) ? 1 : 0)]));
     }
     const winners = await settledWinners(castLeague, year, [tiered.id, budget.id], 0);
     expect(winners(budget.id)).toEqual(keysLeaning(castLeague, 'BEST'));

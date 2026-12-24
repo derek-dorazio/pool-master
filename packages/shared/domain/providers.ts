@@ -146,6 +146,10 @@ const FIELD_SYNC_STATUSES: readonly SportEventStatus[] = [...PRE_PLAY_FIELD_SYNC
  * draft that plays only rounds of games (`eventPlaysOnlyRoundsOfGames`, #3278), whose pairings are
  * the feed's own games: its slots follow its Games while it stays a draft, so a week a rating
  * window reads completes. A draft with a knockout round or a field slot takes none until released.
+ * A completed event that still holds a Game not decided (`isMatchDecided`) takes them past its
+ * window too (#3786): the window answers whether a finished result may still change, not whether
+ * a game is still to be played, so a game called off and played after its week completed has its
+ * final taken (and a settled slot's Re-settle raised, #3766). It reopens neither event nor slot.
  */
 export function eventTakesScores(event: {
   status: SportEventStatus;
@@ -153,10 +157,12 @@ export function eventTakesScores(event: {
   /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
   endsBy?: Date;
   syncCorrectionHours?: number;
+  /** Whether a Game of it is not decided (`isMatchDecided`): the feed still has its result to state (#3786). */
+  holdsUndecidedGame: boolean;
 }, now: Date): boolean {
   if (event.status === SportEventStatus.SCHEDULED || event.status === SportEventStatus.IN_PROGRESS) return true;
   if (event.status === SportEventStatus.DRAFT) return eventPlaysOnlyRoundsOfGames(event);
-  return event.status === SportEventStatus.COMPLETED && withinCorrectionWindow(event, now);
+  return event.status === SportEventStatus.COMPLETED && (event.holdsUndecidedGame || withinCorrectionWindow(event, now));
 }
 
 /**
@@ -177,6 +183,8 @@ export function eventSyncKindsOf(event: {
   /** The provider each kind it takes is synced from: a test event only the kinds loaded as documents (#3290). */
   kindSyncProviders: readonly { syncKind: ProviderSyncKind }[];
   syncCorrectionHours?: number;
+  /** Whether a Game of it is not decided, so its SCORES are still taken (`eventTakesScores`, #3786). */
+  holdsUndecidedGame: boolean;
 }, now: Date): EventSyncKind[] {
   return EVENT_SYNC_KINDS.filter((kind) => event.kindSyncProviders.some((each) => each.syncKind === kind) && (kind === ProviderSyncKind.SCORES
     ? eventTakesScores(event, now)
