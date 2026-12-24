@@ -4,15 +4,21 @@
  * handler maps any of them the same way.
  */
 import type { ApiErrorCode } from '@poolmaster/contract';
-export class SportEventError extends Error {
+export class SportEventError<Code extends ApiErrorCode = ApiErrorCode> extends Error {
   constructor(
     message: string,
-    readonly code: ApiErrorCode,
+    /** Typed by the literal it is made with, so a caller can name the codes a function answers (#3833). */
+    readonly code: Code,
     readonly statusCode: number,
   ) {
     super(message);
     this.name = 'SportEventError';
   }
+}
+
+/** Whether `error` is a SportEventError of any code: `instanceof` alone would type its code as `any`. */
+export function isSportEventError(error: unknown): error is SportEventError {
+  return error instanceof SportEventError;
 }
 
 /**

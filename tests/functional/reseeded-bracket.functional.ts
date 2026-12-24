@@ -10,11 +10,12 @@ import {
   proposeEventRoundMatchups,
   recordEventMatchResult,
   getEvent,
+  listProviderSyncFindings,
   releaseEvent,
   setEventRoundMatchups,
 } from '@poolmaster/contract/sdk';
-import { HomeAway, isAtPlace, MatchSideOutcome, type MatchPlace, MatchStatus, ParticipantStandingStatus, Sport } from '@poolmaster/shared/domain';
-import { SportEventBracketResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
+import { HomeAway, isAtPlace, MatchSideOutcome, type MatchPlace, MatchStatus, ParticipantStandingStatus, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingListResponseSchema, SportEventBracketResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -53,7 +54,7 @@ import { loadedKnockout } from './loaded-knockout';
 // played (409 BRACKET_ROUND_ALREADY_PLAYED, tests/unit/core-api/bracket-reseed.test.ts), and a
 // hand-entered winner once the next game has a result (409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED,
 // tests/unit/core-api/match-result-service.test.ts). The feed's late correction is refused by the
-// same check, and in the first test leaves the stored result as it stood.
+// same check, and in the first test leaves the stored result as it stood and raises a finding.
 
 const RUN = `reseed-${Date.now()}`;
 const at = (roundNumber: number, matchNumber: number): MatchPlace => ({ roundNumber, matchNumber });
@@ -169,11 +170,15 @@ describe('SDK Functional: Reseeded bracket', () => {
     // --- The Divisional round is played, which locks Wild Card weekend and the reseed -------------
     await play([{ place: at(2, 1), seed: 1, winnerScore: 27, loserScore: 14 }, { place: at(2, 2), seed: 5, winnerScore: 19, loserScore: 16 }]);
     // The feed's late correction back to the 3 is refused: the 6 has played its next game. The
-    // Wild Card result and the 6's place stand. Only a log records the refusal today; #3833 reports
-    // it through the API, and this case then asserts that report too.
+    // Wild Card result and the 6's place stand, and the refusal is raised on that match as a
+    // finding with its reason (#3833), never a log only.
     await play([{ place: at(1, 2), seed: 3, winnerScore: 31, loserScore: 10 }]);
     const played = await bracketNow();
     expect([winnerOf(played, at(1, 2)), sidesOf(played, at(2, 2))]).toEqual([6, [6, 5]]);
+    const findings = expectMatchesSchema(ProviderSyncFindingListResponseSchema, (await listProviderSyncFindings({ client: a })).data).findings;
+    expect(findings.filter((finding) => finding.sportEvent?.id === eventId && finding.kind === ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED).map((finding) => [finding.status, finding.reason, finding.match?.roundNumber, finding.match?.matchNumber])).toEqual([
+      [ProviderSyncFindingStatus.OPEN, ProviderSyncFindingReason.RESULT_LOCKED_BY_NEXT_MATCH, 1, 2],
+    ]);
 
     // --- The conference final, fed by links ------------------------------------------------------
     // The final's teams come by its links; its game names the 1 at home.
