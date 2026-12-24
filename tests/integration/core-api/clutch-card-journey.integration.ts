@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse } from '@poolmaster/shared/dto';
+import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse, type ContestLeaderboardResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
@@ -38,6 +38,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { scoreOfText } from '../../support/score-text';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -307,7 +308,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
     async liveTotal() {
       const live = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard`, headers: commissioner.headers });
       expect(live.statusCode).toBe(200);
-      return expectDefined(live.json<{ entries: { entryId: string; totalScore: number | null }[] }>().entries.find((entry) => entry.entryId === entryId)).totalScore;
+      return scoreOfText(expectDefined(live.json<ContestLeaderboardResponse>().entries.find((entry) => entry.entryId === entryId)).totalScoreText);
     },
     /** An entry's frozen total and place: the commissioner's unless another is named. */
     async frozen(contestEntryId = entryId) {

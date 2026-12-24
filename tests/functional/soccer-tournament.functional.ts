@@ -39,6 +39,7 @@ import { standardPricingFor } from './standard-pricing';
 import { deleteRunParticipants } from './season-seats';
 import { putBackCurrentSeasons } from '../support/current-season';
 import { MatchSide } from '../support/match-sides';
+import { scoreOfText } from '../support/score-text';
 
 // A soccer tournament as one event (#2241): the FIFA World Cup's group matchday and its knockout
 // rounds are one event of its one competition, as its feed fields them. The event here plays the
@@ -266,7 +267,7 @@ describe('SDK Functional: a soccer tournament\'s group matchday and knockout rou
     const knockoutWins: Record<Team, number> = { Atlas: 1, Borealis: 0, Cobalt: 2, Dune: 0 };
     expect(expectDefined((await getContest({ client: member.client, path: { contestId: sweepstakesId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId: sweepstakesId } })).data).entries;
-    expect(Object.fromEntries(board.map((entry) => [expectDefined(teamOfEntry.get(entry.entryId)), entry.totalScore]))).toEqual(knockoutWins);
+    expect(Object.fromEntries(board.map((entry) => [expectDefined(teamOfEntry.get(entry.entryId)), scoreOfText(entry.totalScoreText)]))).toEqual(knockoutWins);
 
     // The matchday pick'em settles on matchday 1 alone: a point for Cobalt, nothing for the draw.
     expect(expectDefined((await getContest({ client: member.client, path: { contestId: pickEmId } })).data).contest.status).toBe(ContestStatus.COMPLETED);

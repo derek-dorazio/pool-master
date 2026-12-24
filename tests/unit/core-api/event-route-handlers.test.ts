@@ -9,7 +9,7 @@ import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderSyncKind, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncKind, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, type UpcomingSportEvent, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -40,6 +40,8 @@ import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/ev
 import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/game-status-entry';
+import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events/round-call-off-entry';
+import type { RoundCalledOffEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
@@ -65,6 +67,9 @@ const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true };
 
+/** A round called off (#3700): one Game, and two contests in one league on the event. */
+const ROUND_CALLED_OFF: RoundCalledOffEntryConsequence = { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 1, contests: { contests: 2, leagues: 1 } };
+
 const CANCEL_CONSEQUENCE: SlotStatusMoveConsequence = {
   toStatus: 'CANCELLED', settles: { contests: 3, leagues: 2 }, finishes: { contests: 1, leagues: 1 }, eventMayStillBeMade: false, eventBecomes: null, undoable: false,
 };
@@ -75,6 +80,7 @@ const member = authUser('member');
 function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
   return {
     id: EVENT_ID,
+    holdsUndecidedGame: false,
     providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'masters-2026' }],
     syncProviderCode: ProviderCode.BALLDONTLIE,
     kindSyncProviders: eventSyncedBy(ProviderCode.BALLDONTLIE),
@@ -203,6 +209,10 @@ function fakes() {
     kickoffEntries: { enter: fn([]) },
     seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
     gameStatusEntries: { enter: fn({ matches: [], entry: null }) },
+    roundCallOffs: {
+      read: fn({ roundNumber: 4, refusal: null, noteRequired: true, consequence: ROUND_CALLED_OFF }),
+      callOff: fn(ROUND_CALLED_OFF),
+    },
     golfRoundEntries: { enter: fn(null) },
     raceResultEntries: { enter: fn(null) },
     boxScoreStatEntries: { enter: fn({ entry: null, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
@@ -250,6 +260,8 @@ function fakes() {
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
     seasonSlotStarts: stubInstance(SeasonSlotStartService, services.seasonSlotStarts),
     gameStatusEntries: stubInstance(GameStatusEntry, services.gameStatusEntries),
+    roundCallOffs: stubInstance(RoundCallOffEntry, services.roundCallOffs),
+    roundCallOffOwners: { [ScoringFamily.HEAD_TO_HEAD]: null, [ScoringFamily.STROKE_PLAY]: null, [ScoringFamily.FINISH_POSITION]: null },
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
     raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),
     boxScoreStatEntries: stubInstance(BoxScoreStatEntry, services.boxScoreStatEntries),
@@ -262,7 +274,7 @@ function fakes() {
   };
   const handlers = createEventHandlers({
     now: () => new Date(),
-    fieldCache: createEventFieldCache({}),
+    fieldCache: createEventFieldCache(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,
@@ -671,6 +683,20 @@ describe('bracket', () => {
     expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }), TEST_DATA_SOURCE);
     // A game's status reaches the game status entry with the root admin and the note.
     expect(services.gameStatusEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', MatchStatus.CANCELLED, { userId: admin.userId, note: 'Called off for weather.' });
+  });
+
+  it('answers a round\'s call-off read as the entry reads it, and passes the call-off on with the root admin and the note, answering what it reached (#3700)', async () => {
+    const { handlers, services } = fakes();
+    const params = { eventId: EVENT_ID, roundNumber: 4 };
+
+    const read = await callHandler(handlers.getEventRoundCallOff, stubRequest({ params, authUser: admin }));
+    const called = await callHandler(handlers.callOffEventRound, stubRequest({ params, body: { note: 'Rain washed it out.' }, authUser: admin }));
+
+    const entry = { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 1, contests: { contests: 2, leagues: 1 } };
+    expect(read.body).toEqual({ roundNumber: 4, refusal: null, noteRequired: true, consequence: entry });
+    expect(called.body).toEqual({ roundNumber: 4, entry });
+    expect(services.roundCallOffs.read).toHaveBeenCalledWith(EVENT_ID, 4);
+    expect(services.roundCallOffs.callOff).toHaveBeenCalledWith(EVENT_ID, 4, { userId: admin.userId, note: 'Rain washed it out.' });
   });
 
   it('passes on only the values a side\'s line sends, so a line of periods alone keeps the stored final', async () => {

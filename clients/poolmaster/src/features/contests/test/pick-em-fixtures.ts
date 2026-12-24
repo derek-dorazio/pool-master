@@ -438,7 +438,6 @@ export function pickEmEventFieldFixture(sportEventId: string): SportEventPartici
       shortName: NFL_TEAMS[key].shortName,
       participantType: 'TEAM',
       status: 'ACTIVE',
-      externalIds: {},
       createdAt: '2099-01-01T00:00:00.000Z',
       updatedAt: '2099-01-01T00:00:00.000Z',
     },

@@ -51,6 +51,7 @@ import type {
   SetMatchSpreadRequest,
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
+import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffResponse } from '@poolmaster/shared/dto/round-call-off.dto';
 import { ProviderSyncKind, StartPrecision, gameKickoffOf, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapSportEventRoundMatchToDto,
@@ -70,7 +71,7 @@ import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
 import type { AdminLockOptionsResponse, LockMoveResponse, SetLockRequest, ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SportEventUnplacedGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
-import { toGameCancelledEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
+import { toGameCancelledEntryDto, toRoundCalledOffEntryDto, toSettledResultEntryDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toAdminLockOptionsResponse, toLockMoveResponse, toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
@@ -148,7 +149,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, seasonSlotStarts, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, matchResults, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -717,6 +718,21 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, gameId } = request.params;
       const { matches, entry } = await gameStatusEntries.enter(eventId, gameId, request.body.status, { userId: rootAdminUserId(request), note: request.body.note });
       return { matches: matches.map(mapSportEventRoundMatchToDto), entry: entry === null ? null : toGameCancelledEntryDto(entry) };
+    },
+
+    getEventRoundCallOff: async (
+      request: FastifyRequest<{ Params: { eventId: string; roundNumber: number } }>,
+    ): Promise<RoundCallOffResponse> => {
+      const read = await roundCallOffs.read(request.params.eventId, request.params.roundNumber);
+      return { roundNumber: read.roundNumber, refusal: read.refusal, noteRequired: read.noteRequired, consequence: toRoundCalledOffEntryDto(read.consequence) };
+    },
+
+    callOffEventRound: async (
+      request: FastifyRequest<{ Params: { eventId: string; roundNumber: number }; Body: CallOffEventRoundRequest }>,
+    ): Promise<CallOffEventRoundResponse> => {
+      const { eventId, roundNumber } = request.params;
+      const entry = await roundCallOffs.callOff(eventId, roundNumber, { userId: rootAdminUserId(request), note: request.body.note });
+      return { roundNumber, entry: toRoundCalledOffEntryDto(entry) };
     },
 
     proposeEventRoundMatchups: async (

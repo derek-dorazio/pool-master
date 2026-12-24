@@ -42,6 +42,7 @@ import { type SettledPlace, writeSettledSlotStandings, writeSettledStandings } f
 import { okBody } from '../list-route-seeds';
 import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
+import { scoreOfText } from '../../support/score-text';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -253,13 +254,13 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     expect(pickReadsOf(statements, majorIds(season))).toEqual([[season.majors[3]?.event.id]]);
     // The settled majors answer from their frozen standings; the live one lists every entry unscored.
     const first = leaderboard.entries.find((entry) => entry.entryId === season.entries[0]?.id);
-    expect(first?.events.map((event) => [event.sportEventId, event.position, event.totalScore])).toEqual([
+    expect(first?.events.map((event) => [event.sportEventId, event.position, scoreOfText(event.totalScoreText)])).toEqual([
       [season.majors[0]?.event.id, 1, -3],
       [season.majors[1]?.event.id, 1, -3],
       [season.majors[2]?.event.id, 1, -3],
       [season.majors[3]?.event.id, null, null],
     ]);
-    expect(leaderboard.entries.map((entry) => [entry.entryName, entry.totalScore, entry.position])).toEqual([
+    expect(leaderboard.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
       ['Entry 1', -9, 1],
       ['Entry 2', -6, 2],
       ['Entry 3', -3, 3],
@@ -291,7 +292,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
 
     expect(pickReadsOf(statements, majorIds(season))).toEqual([[season.majors[1]?.event.id]]);
     expect(leaderboard.sportEventId).toBe(season.majors[1]?.event.id);
-    expect(leaderboard.entries.map((entry) => [entry.entryName, entry.totalScore, entry.position])).toEqual([
+    expect(leaderboard.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
       ['Entry 1', -12, 1],
       ['Entry 2', -8, 2],
       ['Entry 3', -4, 3],
@@ -329,13 +330,13 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const { board: leaderboard } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId);
 
     // Entry 3: -1 + (-5 - 2) = -8. Entries 1 and 2: -3 + (-2 + 0) and -2 + (-3 + 0), both -5.
-    expect(leaderboard.entries.map((entry) => [entry.entryName, entry.totalScore, entry.position, entry.displayPosition])).toEqual([
+    expect(leaderboard.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText), entry.position, entry.displayPosition])).toEqual([
       ['Entry 3', -8, 1, '1'],
       ['Entry 1', -5, 2, 'T2'],
       ['Entry 2', -5, 2, 'T2'],
     ]);
     const eventsOf = (entryId: string) => expectDefined(leaderboard.entries.find((entry) => entry.entryId === entryId)).events
-      .map((event) => [event.sportEventId, event.position, event.totalScore]);
+      .map((event) => [event.sportEventId, event.position, scoreOfText(event.totalScoreText)]);
     expect(eventsOf(one.id)).toEqual([[settled.event.id, 1, -3], [live.event.id, 3, -2]]);
     expect(eventsOf(two.id)).toEqual([[settled.event.id, 2, -2], [live.event.id, 2, -3]]);
     expect(eventsOf(three.id)).toEqual([[settled.event.id, 3, -1], [live.event.id, 1, -7]]);
@@ -351,7 +352,9 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const { board: leaderboard } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId, cancelled.event.id);
 
     expect(leaderboard.sportEventId).toBe(cancelled.event.id);
-    expect(leaderboard.entries.map((entry) => [entry.entryId, entry.totalScore])).toEqual([[played.id, null]]);
+    // Nobody scored, so the live board stands level: its one entry reads the level score (#2632).
+    expect(leaderboard.standsLevel).toBe(true);
+    expect(leaderboard.entries.map((entry) => [entry.entryId, entry.totalScoreText])).toEqual([[played.id, 'E']]);
   });
 
   it('counts a cancelled major for nothing and reads neither its field nor its picks, while its entries stay on the board', async () => {
@@ -372,7 +375,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
       .filter((statement) => /^SELECT (sport_event_participant|contest_entry_picks)/.test(statementTarget(statement) ?? ''))
       .filter((statement) => statementParams(statement).includes(cancelled.event.id))).toEqual([]);
     expect(leaderboard.sportEventId).toBe(live.event.id);
-    expect(leaderboard.entries.map((entry) => [entry.entryId, entry.totalScore, entry.events.map((event) => event.sportEventId)])).toEqual([
+    expect(leaderboard.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.events.map((event) => event.sportEventId)])).toEqual([
       [both.id, -8, [live.event.id]],
       // A roster entry's one row enters it for every major (#2016): with no picks in the live one it scores nothing.
       [onlyCancelled.id, null, [live.event.id]],
@@ -479,10 +482,10 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
     const second = await addEntry('Second Pair', [cancelledPicks, { eventId: live.event.id, fieldRowIds: [golfer(live, 1), golfer(live, 2)] }]);
 
     const { board } = await serviceOn(getAppPrisma()).getLeaderboard(contest.id, viewerId, live.event.id);
-    const liveTotals = board.entries.map((entry) => [entry.entryId, entry.totalScore, entry.displayPosition]);
+    const liveTotals = board.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.displayPosition]);
     const liveEvent = board.entries.map((entry) => {
       const result = expectDefined(entry.events.find((event) => event.sportEventId === live.event.id));
-      return [entry.entryId, result.totalScore, result.position];
+      return [entry.entryId, scoreOfText(result.totalScoreText), result.position];
     });
     expect(liveTotals.map(([entryId, , place]) => [entryId, place])).toEqual([[first.id, 'T1'], [second.id, 'T1']]);
 
@@ -523,7 +526,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
     return { live, contest, viewerId, viewerHeaders, golfers, entry, addEntry };
   }
 
-  const totals = (read: { board: { entries: readonly { entryName: string; totalScore?: number | null }[] } }) => read.board.entries.map((entry) => [entry.entryName, entry.totalScore]);
+  const totals = (read: { board: { entries: readonly { entryName: string; totalScoreText: string | null }[] } }) => read.board.entries.map((entry) => [entry.entryName, scoreOfText(entry.totalScoreText)]);
 
   /** Reads the board on `service` until `done` holds of it: a late board's new one is computed behind the read that found it late. */
   async function readUntil(service: ReturnType<typeof serviceOn>, contestId: string, viewerId: string, done: (read: Awaited<ReturnType<ContestService['getLeaderboard']>>) => boolean) {
@@ -634,7 +637,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
 
       expect(after.statusCode).toBe(200);
       expect(after.headers.etag).not.toBe(etag);
-      expect((after.json<{ entries: { totalScore: number }[] }>()).entries.map((entry) => entry.totalScore)).toEqual([-12]);
+      expect((after.json<{ entries: { totalScoreText: string | null }[] }>()).entries.map((entry) => scoreOfText(entry.totalScoreText))).toEqual([-12]);
     });
 
     it('sends the board again with a new tag and the newly revealed picks once the next event locks, never a 304 for the old board', async () => {

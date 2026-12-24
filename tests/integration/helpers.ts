@@ -221,7 +221,7 @@ let backgroundJobsHeld = false;
 /** The test process's one league membership cache, as index.ts builds the app's: the test app and every adapter a test builds share it. */
 export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), () => new Date());
 /** The event field cache every integration service and route reads through, as index.ts builds one for the app. */
-export const integrationEventFieldCache = createEventFieldCache(process.env);
+export const integrationEventFieldCache = createEventFieldCache();
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {

@@ -4628,6 +4628,8 @@ export const AdminEntryReach = {
   SEASON_SCHEDULE: 'SEASON_SCHEDULE',
   /** A cancelled game (#3284): the picks on it that then count for nothing, and the squares contests on it that end. */
   GAME_CANCELLED: 'GAME_CANCELLED',
+  /** A round called off (#3700): its Games cancelled, and the contests on the event whose scoring then leaves it out. */
+  ROUND_CALLED_OFF: 'ROUND_CALLED_OFF',
 } as const;
 export type AdminEntryReach = (typeof AdminEntryReach)[keyof typeof AdminEntryReach];
 /** The order the values are declared in. */
@@ -4635,4 +4637,5 @@ export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
   [AdminEntryReach.SETTLED_RESULT]: 0,
   [AdminEntryReach.SEASON_SCHEDULE]: 1,
   [AdminEntryReach.GAME_CANCELLED]: 2,
+  [AdminEntryReach.ROUND_CALLED_OFF]: 3,
 });

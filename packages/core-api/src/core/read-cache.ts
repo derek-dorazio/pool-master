@@ -40,8 +40,6 @@ export function readMillisecondsSetting(env: NodeJS.ProcessEnv, name: string, de
 
 interface CachedRead<T> {
   expiresAt: number;
-  /** The version of its inputs the value was computed at, when the caller keys by one. */
-  version: number | null;
   value: Promise<T>;
 }
 
@@ -50,22 +48,18 @@ export class ReadCache<T> {
 
   constructor(private readonly ttlMs: number = READ_CACHE_TTL_MS) {}
 
-  /**
-   * The value for `key` computed within the TTL as of `now`, else `compute`'s, kept. With
-   * `version`, a value computed at another version is never answered: a write elsewhere that moved
-   * the inputs' version misses at once, without waiting out the TTL.
-   */
-  get(key: string, now: Date, compute: () => Promise<T>, version: number | null = null): Promise<T> {
+  /** The value for `key` computed within the TTL as of `now`, else `compute`'s, kept. */
+  get(key: string, now: Date, compute: () => Promise<T>): Promise<T> {
     // A read inside a unit of work sees its uncommitted writes, which no one else may share (#3005).
     if (inUnitOfWork()) return compute();
     const at = now.getTime();
     const cached = this.reads.get(key);
-    if (cached && cached.expiresAt > at && cached.version === version) {
+    if (cached && cached.expiresAt > at) {
       return cached.value;
     }
     this.dropExpired(at);
     const value = compute();
-    const entry = { expiresAt: at + this.ttlMs, version, value };
+    const entry = { expiresAt: at + this.ttlMs, value };
     this.reads.set(key, entry);
     value.catch(() => {
       if (this.reads.get(key) === entry) this.reads.delete(key);
@@ -93,5 +87,65 @@ export class ReadCache<T> {
     for (const [key, cached] of this.reads) {
       if (cached.expiresAt <= at) this.reads.delete(key);
     }
+  }
+}
+
+interface VersionedRead<T> {
+  /** The version of its inputs the value was computed at. */
+  version: string;
+  value: Promise<T>;
+}
+
+/**
+ * A read this container computed lately, kept at the version of its inputs and for no time at all
+ * (#3688): a value is answered only while its inputs' version is the one it was computed at, so a
+ * write on any container that moves the version misses at once, and nothing is ever answered stale
+ * by a clock. It keeps at most `maxKeys` keys, dropping the least recently read first, so a task
+ * that reads many keys holds only those read lately.
+ *
+ * As `ReadCache`: a computation in flight is shared, one that fails is not kept, a read inside a
+ * unit of work computes afresh and keeps nothing, and `forget` and `clear` drop a key or every key
+ * at once and again at the commit.
+ */
+export class VersionedReadCache<T> {
+  private readonly reads = new Map<string, VersionedRead<T>>();
+
+  constructor(private readonly maxKeys: number) {}
+
+  /** The value for `key` computed at `version`, else `compute`'s, kept at it. */
+  get(key: string, version: string, compute: () => Promise<T>): Promise<T> {
+    if (inUnitOfWork()) return compute();
+    const cached = this.reads.get(key);
+    if (cached && cached.version === version) {
+      // Read again: the most recently read key, the last to be dropped.
+      this.reads.delete(key);
+      this.reads.set(key, cached);
+      return cached.value;
+    }
+    const value = compute();
+    const entry = { version, value };
+    this.reads.delete(key);
+    this.reads.set(key, entry);
+    while (this.reads.size > this.maxKeys) {
+      const oldest = this.reads.keys().next();
+      if (oldest.done === true) break;
+      this.reads.delete(oldest.value);
+    }
+    value.catch(() => {
+      if (this.reads.get(key) === entry) this.reads.delete(key);
+    });
+    return value;
+  }
+
+  /** Drops `key`, so the next read of it computes afresh; again at the commit inside a unit of work. */
+  forget(key: string): void {
+    this.reads.delete(key);
+    afterCommit(() => { this.reads.delete(key); });
+  }
+
+  /** Drops every key, for a write that touches values under many keys at once; again at the commit. */
+  clear(): void {
+    this.reads.clear();
+    afterCommit(() => { this.reads.clear(); });
   }
 }

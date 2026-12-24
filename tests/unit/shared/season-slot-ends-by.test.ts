@@ -42,7 +42,7 @@ describe('sportEventEndsBy (#3570)', () => {
 
   it('keeps a completed event with a day-only end in its correction window until the window passes the end of its last local day, not 00:00 UTC', () => {
     const endsBy = sportEventEndsBy({ endDate: lastDay, endDatePrecision: StartPrecision.DATE }, 'America/New_York') ?? undefined;
-    const event = { status: SportEventStatus.COMPLETED, endsBy, syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES }], syncCorrectionHours: 24, slotDefinitions: [] };
+    const event = { status: SportEventStatus.COMPLETED, endsBy, syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES }], syncCorrectionHours: 24, slotDefinitions: [], holdsUndecidedGame: false };
 
     // 24 hours after 00:00 UTC the stored instant would have closed the window; the local day's end keeps it open.
     expect(eventSyncKindsOf(event, new Date('2027-04-12T06:00:00Z'))).toContain(ProviderSyncKind.SCORES);

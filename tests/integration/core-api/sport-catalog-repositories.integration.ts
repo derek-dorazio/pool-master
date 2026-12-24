@@ -496,6 +496,20 @@ describe('ParticipantRepository — a sport league\'s roster (#1853)', () => {
 
     expect((await participants.findBySportLeague(pga.id)).map((row) => [row.name, row.ranking])).toEqual([['Al', 1], ['Ben', 3], ['Cy', null]]);
   });
+
+  it('[leaves-others] moves the version of each participant whose ranking changed by one, and leaves a participant ranked as it was, one not named and a run again alone (#3688)', async () => {
+    const { pga, ben, al, cy, participants } = await setup();
+    const versions = async () => Object.fromEntries((await getPrisma().participant.findMany({ where: { id: { in: [ben.id, al.id, cy.id] } }, select: { id: true, version: true } })).map((row) => [row.id, row.version]));
+    await participants.updateRankings(pga.id, [{ participantId: al.id, ranking: 5 }]);
+    const before = await versions();
+
+    await participants.updateRankings(pga.id, [{ participantId: ben.id, ranking: 2 }, { participantId: al.id, ranking: 5 }]);
+    const after = await versions();
+    await participants.updateRankings(pga.id, [{ participantId: ben.id, ranking: 2 }, { participantId: al.id, ranking: 5 }]);
+
+    expect(after).toEqual({ [ben.id]: before[ben.id] + 1, [al.id]: before[al.id], [cy.id]: before[cy.id] });
+    expect(await versions()).toEqual(after);
+  });
 });
 
 describe('PrismaSportEventRepository event lists (#2983)', () => {
@@ -969,6 +983,23 @@ describe('ParticipantRepository — listing and writes', () => {
       status: 'INACTIVE', ranking: 4,
     }));
     await expect(participants.findById(created.id)).resolves.toEqual(updated);
+  });
+
+  it('[leaves-others] moves the participant\'s version by one for each edit and facts write, leaving every other participant\'s alone (#3688)', async () => {
+    const sport = await golfSport();
+    const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const leagueId = await participantLeagueId(getPrisma(), sport.id);
+    const created = await participants.create({ sportLeagueId: leagueId, ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false });
+    const other = await participants.create({ sportLeagueId: leagueId, ranking: null, name: 'Other Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false });
+    const versionOf = async (id: string) => (await getPrisma().participant.findUniqueOrThrow({ where: { id }, select: { version: true } })).version;
+
+    await participants.edit(created.id, { shortName: 'N. Name' });
+    const edited = await versionOf(created.id);
+    await participants.writeFacts({ participantId: created.id, values: { name: 'New Name' }, enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-05-01T00:00:00.000Z'), overrideEffects: [] } });
+
+    expect(edited).toBe(1);
+    expect(await versionOf(created.id)).toBe(2);
+    expect(await versionOf(other.id)).toBe(0);
   });
 
   it('[leaves-others] PrismaParticipantRepository.deleteUnlessOnAField deletes a participant on no field with its provider identities, keeps one on a field with its own and says how many rows hold it, and answers null for no participant', async () => {

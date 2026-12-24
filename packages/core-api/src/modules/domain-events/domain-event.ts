@@ -40,8 +40,9 @@ export const DomainEventType = {
   GAMES_PLACED_PAST_SCORES_WINDOW: 'GAMES_PLACED_PAST_SCORES_WINDOW',
   /**
    * A results write left a feed-synced event with a match its field sync can now place (#3724,
-   * #3734): the round before an open reseeded round is complete, or a winner set the last open side
-   * of a match whose Game holds no id at the field's provider (`matchesPlaceableAfter`). A match is
+   * #3734): the round before an open reseeded round is complete, a winner set the last open side
+   * of a match whose Game holds no id at the field's provider, or a corrected result replaced a team
+   * on a match, whose game a feed may re-issue under a new id (#3770) (`matchesPlaceableAfter`). A match is
    * linked to a feed game only by a field sync, once both its sides are set, so the event's field
    * is read again. Said by the match result write, a provider's or an admin's alike.
    */

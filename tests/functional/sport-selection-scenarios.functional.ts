@@ -43,6 +43,7 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteRunParticipants } from './season-seats';
 import { putBackCurrentSeasons } from '../support/current-season';
+import { scoreOfText } from '../support/score-text';
 
 // One journey for every sport x contest type (#748), through the SDK. Each row loads one played
 // event of its sport from a test seed (real results), creates a contest from the sport league's preset for that contest type, enters
@@ -190,7 +191,7 @@ function lineupFor(room: SelectionStateResponse, order: 'FIRST' | 'SECOND'): str
 
 /** The pick's score in its sport's block. */
 function scoreOf(pick: ScoredContestEntryPickDto): number | null {
-  return pick.golf?.scoreToPar ?? pick.race?.points ?? pick.knockout?.points ?? null;
+  return scoreOfText(pick.golf?.scoreToParText) ?? pick.race?.points ?? pick.knockout?.points ?? null;
 }
 
 /** An entry's best N pick scores summed, N the counting rule's count, best by the definition's direction. */
@@ -281,18 +282,19 @@ describe('SDK Functional: one journey per sport and contest type', () => {
         if (drawnRosterSize === undefined) expect(picked).toEqual(expectDefined(lineups.get(entry.entryId), entry.entryId).slice().sort());
         else expect(new Set(picked).size).toBe(drawnRosterSize);
         expect(entry.picks.some((pick) => scoreOf(pick) !== null)).toBe(true);
-        expect(entry.totalScore).toBe(expectedTotal(entry, board.countingRule.count, direction));
-        expect(entry.picks.filter((pick) => pick.isCounting)).toHaveLength(Math.min(board.countingRule.count, expectDefined(entry.scoredPickCount)));
+        expect(scoreOfText(entry.totalScoreText)).toBe(expectedTotal(entry, board.countingRule.count, direction));
+        const scored = entry.picks.filter((pick) => scoreOf(pick) !== null);
+        expect(scored.filter((pick) => !pick.isDropped)).toHaveLength(Math.min(board.countingRule.count, scored.length));
       }
       // Best total first, and the positions follow the totals.
       const [first, second] = board.entries;
-      expect(compareScores(direction, first.totalScore ?? null, second.totalScore ?? null)).toBeLessThanOrEqual(0);
+      expect(compareScores(direction, scoreOfText(first.totalScoreText), scoreOfText(second.totalScoreText))).toBeLessThanOrEqual(0);
       expect(expectDefined(first.position)).toBeLessThanOrEqual(expectDefined(second.position));
-      expect(first.position === second.position).toBe(first.totalScore === second.totalScore);
+      expect(first.position === second.position).toBe(scoreOfText(first.totalScoreText) === scoreOfText(second.totalScoreText));
 
       const settled = await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId } });
       expect(Object.fromEntries(settled.map((standing) => [standing.contestEntryId, standing.totalScore])))
-        .toEqual(Object.fromEntries(board.entries.map((entry) => [entry.entryId, entry.totalScore])));
+        .toEqual(Object.fromEntries(board.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText)])));
     },
     60_000,
   );
