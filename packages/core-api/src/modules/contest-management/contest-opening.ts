@@ -14,6 +14,8 @@ import {
   slotToLockNext,
   ContestType,
   ScoringDefinition,
+  nonKnockoutWinPoints,
+  type ContestScoring,
   SportEventStatus,
   TierSetKind,
   tierSetKindOf,
@@ -28,8 +30,8 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
 export interface ContestOpeningSetup {
   contestType: ContestType;
-  /** How a contest of the setup scores (its template's): knockout round points ask for a knockout round (`scoresKnockoutRounds`). */
-  scoringDefinition: ScoringDefinition;
+  /** How a contest of the setup scores (its template's): knockout round points alone ask for a knockout round (`scoresKnockoutRounds`). */
+  scoring: ContestScoring;
   /** The Season slot a contest of the setup would start at (an event page's next slot), with its definition; omitted, its event's own. */
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
@@ -163,7 +165,7 @@ export async function contestOpening(
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
   }
   // Knockout round points on an event that plays no knockout round never open there (#3836): Create contest refuses them.
-  if (scoresKnockoutRounds(setup.contestType, setup.scoringDefinition) && ((await reader.findKnockoutProblems([sportEvent.id])).get(sportEvent.id) ?? null) !== null) {
+  if (scoresKnockoutRounds(setup.contestType, setup.scoring) && ((await reader.findKnockoutProblems([sportEvent.id])).get(sportEvent.id) ?? null) !== null) {
     return CLOSED_NO_REASON;
   }
   let closesAt: Date | null;
@@ -210,10 +212,12 @@ export function picksWholeBracket(contestType: ContestType): boolean {
 /**
  * Whether a setup scores how far each team goes (#715), so Create contest takes it only on an
  * event that plays a knockout round (`findKnockoutProblem`): knockout round points on any setup
- * but a bracket, which asks for its whole bracket instead (`picksWholeBracket`).
+ * but a bracket, which asks for its whole bracket instead (`picksWholeBracket`), and that scores
+ * no win before the knockout rounds; one that does (#2971) has a week's or a matchday's wins to
+ * score, so it is asked nothing.
  */
-export function scoresKnockoutRounds(contestType: ContestType, scoringDefinition: ScoringDefinition): boolean {
-  return scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && !picksWholeBracket(contestType);
+export function scoresKnockoutRounds(contestType: ContestType, scoring: ContestScoring): boolean {
+  return scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && !picksWholeBracket(contestType) && nonKnockoutWinPoints(scoring.settings) === null;
 }
 
 /**

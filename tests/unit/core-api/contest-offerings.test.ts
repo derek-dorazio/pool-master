@@ -182,6 +182,30 @@ describe('offeringsOf', () => {
     expect(offerings.map((offering) => offering.startingSlotId)).toEqual(['slot-week-2']);
   });
 
+  it('offers a whole-Season template once, from the Season\'s first listed slot, covering every listed slot across its competitions, one no event holds yet included', () => {
+    const sweepstake = template('sweepstake', ContestType.RANDOM_DRAW, TemplateCoverageMode.SEASON, [WEEK_1, WEEK_2, SUPER_BOWL]);
+    const offerings = offeringsOf([sweepstake], [
+      seasonSlot(SUPER_BOWL, null),
+      seasonSlot(WEEK_2, 'event-2', { startsAt: new Date(NOW.getTime() + 8 * 86_400_000) }),
+      seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() + 86_400_000) }),
+    ], eventsOf(event('event-1', 1), event('event-2', 8)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => [offering.sportEventId, offering.startingSlotId, offering.seasonSlotIds, offering.label])).toEqual([
+      ['event-1', 'slot-week-1', ['slot-week-1', 'slot-week-2', 'slot-super-bowl'], 'Week 1 to Super Bowl'],
+    ]);
+  });
+
+  it('offers no whole-Season template once the Season\'s first listed slot has locked, as no entry may be dealt a team after its first game', () => {
+    const sweepstake = template('sweepstake', ContestType.RANDOM_DRAW, TemplateCoverageMode.SEASON, [WEEK_1, WEEK_2, SUPER_BOWL]);
+    const offerings = offeringsOf([sweepstake], [
+      seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() - 60_000), status: SeasonSlotStatus.IN_PROGRESS }),
+      seasonSlot(WEEK_2, 'event-2', { startsAt: new Date(NOW.getTime() + 7 * 86_400_000) }),
+      seasonSlot(SUPER_BOWL, 'event-3'),
+    ], eventsOf(event('event-1', 0), event('event-2', 7), event('event-3', 60)), NO_TEAMS, NOW);
+
+    expect(offerings).toEqual([]);
+  });
+
   it('offers an all-listed template once per event, covering every listed slot of it', () => {
     const tiered = template('tiered', ContestType.TIERED, TemplateCoverageMode.ALL_LISTED, [WEEK_1, WEEK_2]);
     const offerings = offeringsOf([tiered], [seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-1')], eventsOf(event('event-1', 5)), NO_TEAMS, NOW);

@@ -15,9 +15,12 @@ import { compareInPlayOrder } from './play-order';
 export const TemplateCoverageProblem = {
   /**
    * No contest crosses competitions (#2153): ALL_LISTED and FROM_SLOT list slots of one competition.
-   * ONE_SLOT is exempt, as each of its contests covers a single slot.
+   * ONE_SLOT is exempt, as each of its contests covers a single slot, and SEASON is the one
+   * coverage that crosses them (#2971): every listed slot of a Season, in play order.
    */
   SPANS_COMPETITIONS: 'SPANS_COMPETITIONS',
+  /** SEASON coverage on a contest type that does not allow it (`allowsSeasonCoverage`, #2971). */
+  SEASON_NOT_ALLOWED: 'SEASON_NOT_ALLOWED',
   /** ALL_LISTED covers one event: a TOURNAMENT slot (an event of its own) is listed alone. */
   ALL_LISTED_SPANS_EVENTS: 'ALL_LISTED_SPANS_EVENTS',
   /** A bracket lists a slot where a side need not advance: a field, or a week of a season's games. */
@@ -46,8 +49,44 @@ export function playsKnockoutRounds(slotKind: SlotKind): boolean {
 }
 
 /**
- * The first problem with a template's listed slots, or null when they are fine. ALL_LISTED and
- * FROM_SLOT list slots of one competition (a ONE_SLOT contest covers one slot, so never crosses); ALL_LISTED covers one event's slots, so a TOURNAMENT slot (an event of
+ * Whether a slot of this kind is played before any knockout round (#2971): a WEEK slot, a week of
+ * a season's games or a tournament's group matchday. What a contest's points for a win before the
+ * knockout rounds score (`nonKnockoutWinPoints`). The third-place play-off is neither this nor a
+ * knockout round, and scores nothing.
+ */
+export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
+  return slotKind === SlotKind.WEEK;
+}
+
+/**
+ * Whether a contest type may cover a whole Season (`SEASON` coverage, #2971): every listed slot of
+ * its Season, across competitions, in play order. A fact about our own contest types, stated once
+ * for each, so a new type must say. A random draw deals the Season's teams before the first
+ * covered slot, and each scores slot by slot until it is out. Survivor and pick'em take it in
+ * their own slice, and tiered and budget once a Season holds tiers and prices (#3075). A bracket,
+ * squares and a Clutch Card each need one event's bracket, game or player set.
+ */
+const ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: false,
+  [ContestType.BUDGET_PICK]: false,
+  [ContestType.RANDOM_DRAW]: true,
+  [ContestType.PICK_EM]: false,
+  [ContestType.BRACKET]: false,
+  [ContestType.SURVIVOR]: false,
+  [ContestType.SQUARES]: false,
+  [ContestType.CLUTCH_CARD]: false,
+} as const satisfies Readonly<Record<ContestType, boolean>>;
+
+/** Whether a template of this contest type may take `SEASON` coverage. */
+export function allowsSeasonCoverage(contestType: ContestType): boolean {
+  return ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE[contestType];
+}
+
+/**
+ * The first problem with a template's listed slots, or null when they are fine. SEASON is for the
+ * contest types that allow it. ALL_LISTED and
+ * FROM_SLOT list slots of one competition (a ONE_SLOT contest covers one slot, so never crosses,
+ * and SEASON covers a Season's listed slots across its competitions); ALL_LISTED covers one event's slots, so a TOURNAMENT slot (an event of
  * its own) is listed alone; and a bracket lists only slots where one side always advances.
  * Knockout round points give every covered round its value (#2018), so any slots fit them.
  */
@@ -55,7 +94,11 @@ export function templateCoverageProblem(
   template: { coverageMode: TemplateCoverageMode; contestType: ContestType },
   slots: readonly Pick<ContestTemplateSlot, 'sportLeagueCompetitionId' | 'slotKind' | 'matchFormat'>[],
 ): TemplateCoverageProblem | null {
-  if (template.coverageMode !== TemplateCoverageMode.ONE_SLOT && new Set(slots.map((slot) => slot.sportLeagueCompetitionId)).size > 1) {
+  if (template.coverageMode === TemplateCoverageMode.SEASON && !allowsSeasonCoverage(template.contestType)) {
+    return TemplateCoverageProblem.SEASON_NOT_ALLOWED;
+  }
+  const oneCompetition = template.coverageMode === TemplateCoverageMode.ALL_LISTED || template.coverageMode === TemplateCoverageMode.FROM_SLOT;
+  if (oneCompetition && new Set(slots.map((slot) => slot.sportLeagueCompetitionId)).size > 1) {
     return TemplateCoverageProblem.SPANS_COMPETITIONS;
   }
   if (template.coverageMode === TemplateCoverageMode.ALL_LISTED) {
@@ -188,7 +231,10 @@ export function compareSlotStarts(left: Date | null, right: Date | null): number
  * slots ∩ the chosen events' Season slots under ONE_SLOT (the one chosen) and ALL_LISTED (all of
  * them); under FROM_SLOT the listed Season slots from the starting slot on, ending with the
  * starting slot's competition (a survivor started in the last regular week never runs into the
- * postseason), whether or not an event holds them yet. A test starting slot runs on only through
+ * postseason), whether or not an event holds them yet; under SEASON every listed slot of the
+ * Season, across its competitions (#2971), whether or not an event holds them yet, so a contest
+ * made before a knockout's event exists covers its rounds; it is made on the event holding the
+ * Season's first listed slot, and a test slot's Season is the Season's test slots. A FROM_SLOT test starting slot runs on only through
  * the test slots the chosen events hold (#2855): QA holds many test slots of one definition, one
  * per test-data load, and a contest never covers another load's. The starting slot is the one
  * chosen, or the events' first listed slot. Resolved once, at creation: no later slot joins a
@@ -225,6 +271,15 @@ export function resolveCoveredSeasonSlots(
       const runsThrough = start.isTestData ? ofEvent : listed;
       const competition = runsThrough.filter((slot) => slot.seasonCompetitionId === start.seasonCompetitionId && slot.isTestData === start.isTestData);
       return { seasonSlotIds: competition.slice(competition.indexOf(start)).map((slot) => slot.id) };
+    }
+    case TemplateCoverageMode.SEASON: {
+      // The whole Season, so no start is chosen: the contest is made on the event holding the
+      // Season's first listed slot, and covers every listed slot of the Season's own kind, real or
+      // test. A Season's test slots are its test season, whichever load made them.
+      const season = listed.filter((slot) => slot.isTestData === firstOfEvent.isTestData);
+      const [firstOfSeason] = season;
+      if (firstOfEvent !== firstOfSeason || (chosen !== undefined && chosen !== firstOfSeason)) return { problem: ContestCoverageProblem.SLOT_NOT_COVERABLE };
+      return { seasonSlotIds: season.map((slot) => slot.id) };
     }
   }
 }

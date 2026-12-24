@@ -232,6 +232,7 @@ function buildWorld(options: WorldOptions = {}) {
   const deps = {
     sportEvents: { findByIds: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
     matches: { findBySportEvent: async () => [] },
+    seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,
     contests: fakeContestRepo({ findById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
     configurations: fakeContestConfigurationRepo({ findByContest: async () => configuration }),

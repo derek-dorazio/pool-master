@@ -79,6 +79,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     tied: false, displayPosition: '1',
     totalScoreText: '6',
     events: [{ sportEventId: 'event-1', totalScoreText: '6', position: 1, displayPosition: '1' }],
+    picksOutsideField: [],
     picks,
   };
   return {

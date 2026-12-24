@@ -1173,7 +1173,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
       maxEntriesPerSquad: null,
       scoring: FINISH,
     }, null);
-    const knockout: ContestScoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 1 } };
+    const knockout: ContestScoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 2, roundMultiplier: 2, upsetBonusPerSeed: 1, nonKnockoutPointsPerWin: null } };
 
     const updated = await repository.editSettings(created.id, { rules: created.rules, maxEntriesPerSquad: null, scoring: knockout });
 

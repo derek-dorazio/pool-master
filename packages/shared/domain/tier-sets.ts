@@ -41,12 +41,14 @@ export function tierSetContestTypes(kind: TierSetKind): ContestType[] {
  * Whether a contest of a template with each coverage may start at any slot the template lists
  * (#2044): ONE_SLOT covers the one slot the commissioner picks, FROM_SLOT a starting slot the
  * commissioner picks and every later one; ALL_LISTED covers every listed slot of one event at
- * once, so it starts only at the first of them.
+ * once, so it starts only at the first of them, and SEASON every listed slot of the Season, so
+ * it starts only at the first too.
  */
 const STARTS_AT_EACH_LISTED_SLOT_BY_COVERAGE = {
   [TemplateCoverageMode.ONE_SLOT]: true,
   [TemplateCoverageMode.ALL_LISTED]: false,
   [TemplateCoverageMode.FROM_SLOT]: true,
+  [TemplateCoverageMode.SEASON]: false,
 } as const satisfies Readonly<Record<TemplateCoverageMode, boolean>>;
 
 /** An active template that lists a slot and picks from one of its tier sets (`tierSetContestTypes`), as the tier-set rules read it. */

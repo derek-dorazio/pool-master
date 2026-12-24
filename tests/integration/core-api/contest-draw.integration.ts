@@ -22,6 +22,7 @@ import { integrationJobUnitOfWork, asJobUnit,
 import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
+import { DrawPool } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
@@ -135,10 +136,11 @@ function drawOf(fixture: DrawFixture) {
     fieldOrder: [c, a, d, b] as string[],
     entryOrder: [second, first],
     drawnByUserId: fixture.userId,
+    pool: DrawPool.EVENT_FIELD,
     sportEventId: fixture.sportEventId,
     entries: [
-      { entryId: second, sportEventParticipantIds: [c, d] as string[] },
-      { entryId: first, sportEventParticipantIds: [a, b] as string[] },
+      { entryId: second, dealtIds: [c, d] as string[] },
+      { entryId: first, dealtIds: [a, b] as string[] },
     ],
   };
 }
@@ -781,8 +783,9 @@ describe('ContestEntryPickWriter', () => {
       entryOrder: draw.entryOrder,
       drawnByUserId: draw.drawnByUserId,
       receiptsPendingContestSeasonSlotId: fixture.contestSeasonSlotId,
-      picks: draw.entries.flatMap((entry, entryIndex) => entry.sportEventParticipantIds.map((sportEventParticipantId, round) => ({
-        entryId: entry.entryId, sportEventParticipantId, lineupSlot: round + 1, pickSequence: round * draw.entries.length + entryIndex + 1,
+      pool: draw.pool,
+      picks: draw.entries.flatMap((entry, entryIndex) => entry.dealtIds.map((dealtId, round) => ({
+        entryId: entry.entryId, dealtId, lineupSlot: round + 1, pickSequence: round * draw.entries.length + entryIndex + 1,
       }))),
     };
   };

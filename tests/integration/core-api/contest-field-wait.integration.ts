@@ -100,7 +100,7 @@ describe('createContestOpeningReader.isSlotFieldDecided against Postgres (#2015)
     const { event, semifinalStart, finalStart } = await knockout();
     const reader = createContestOpeningReader(integrationAdapters());
     const now = new Date();
-    const open = (contestType: ContestType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { contestType, scoringDefinition: ScoringDefinition.CORRECT_PICK, startSlot }, now);
+    const open = (contestType: ContestType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { contestType, scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null }, startSlot }, now);
 
     expect(await open(ContestType.TIERED, finalStart)).toMatchObject({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED });
     expect(await open(ContestType.PICK_EM, finalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });

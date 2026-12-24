@@ -262,9 +262,9 @@ describe('EventPageService', () => {
     await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(asked.map((each) => each.setup)).toEqual([
-      { contestType: ContestType.TIERED, scoringDefinition: TEST_SCORING.scoringDefinition, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { contestType: ContestType.BRACKET, scoringDefinition: TEST_SCORING.scoringDefinition, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { contestType: ContestType.SQUARES, scoringDefinition: TEST_SCORING.scoringDefinition, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.TIERED, scoring: TEST_SCORING, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.BRACKET, scoring: TEST_SCORING, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.SQUARES, scoring: TEST_SCORING, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
     ]);
   });
 

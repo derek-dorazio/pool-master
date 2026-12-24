@@ -49,6 +49,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
     const contests = await this.prisma.contest.findMany({ where: { leagueId: id }, select: { id: true } });
     await this.locks.contests(contests.map((contest) => contest.id));
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
+    await this.prisma.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
     await this.prisma.contestEntry.deleteMany({ where: { contest: { leagueId: id } } });
     await deleteContestConfigurations(this.prisma, { contest: { leagueId: id } });
     await this.prisma.contest.deleteMany({ where: { leagueId: id } });

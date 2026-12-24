@@ -240,6 +240,8 @@ export interface BracketSeatRepository {
    * their teams' participant ids. A fixed number of statements however many teams.
    */
   addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<string[]>;
+  /** The Season's teams, by their Season team ids (#2971): what a draw over a whole Season deals. One read. */
+  findSeasonTeamIds(sportLeagueSeasonId: string): Promise<string[]>;
   /** Whether the Season has any team row yet (#2907). */
   hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean>;
   /**
