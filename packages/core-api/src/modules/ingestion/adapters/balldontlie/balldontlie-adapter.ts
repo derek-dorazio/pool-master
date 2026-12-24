@@ -37,7 +37,7 @@
 
 import type { Clock } from '../../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type ProviderTimedStart, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type ProviderTimedStart, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { eventReadSelectionOf } from '../../core/event-read-selection';
 import {
@@ -133,6 +133,8 @@ interface LeagueReader {
   regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
   /** The first timed start of each of its events the codes name (#2781); absent for a league whose feed times none. */
   timedStarts?(codes: readonly string[]): Promise<ProviderTimedStart[]>;
+  /** The season's poll for each week the places name (#2165); absent for a league whose feed sends none. */
+  weekPolls?(season: number, places: readonly ProviderPlace[]): Promise<ProviderWeekPoll[]>;
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
   /**
@@ -294,6 +296,7 @@ function leagueReaders(client: BalldontlieClient, now: () => number): LeagueRead
         events: (_providerSeasonId, season) => reader.seasonEvents(season),
         participants: () => reader.teams(),
         roster: () => reader.roster(),
+        weekPolls: (season, places) => reader.weekPolls(season, places),
         seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
       };
     },
@@ -493,6 +496,22 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     if (reader.timedStarts === undefined || codes.length === 0) return [];
     try {
       return await reader.timedStarts(codes);
+    } catch (error) {
+      if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
+      throw error;
+    }
+  }
+
+  /**
+   * The weekly polls of some weeks of one league's Season (#2165), by the places the events sync
+   * names them by: the league the code names, of the sport; none for a league whose feed sends no
+   * poll. Errors as `getPlayoffSeeds`: a refused read is never answered as no poll.
+   */
+  async getWeekPolls(sport: Sport, places: readonly ProviderPlace[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderWeekPoll[]> {
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
+    if (reader.weekPolls === undefined || places.length === 0) return [];
+    try {
+      return await reader.weekPolls(seasonOfId(options.providerSeasonId), places);
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;

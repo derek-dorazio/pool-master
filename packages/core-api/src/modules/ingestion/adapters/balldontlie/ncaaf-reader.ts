@@ -5,11 +5,12 @@
  * built for it. The games and teams endpoints name no paid tier in the vendor's document.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
-import { ncaafGameListSchema, ncaafPlayerListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
+import { ncaafGameListSchema, ncaafPlayerListSchema, ncaafRankingListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
+import { participantFeedId } from './participant-feed-id';
 import { readRoster } from './roster-read';
 import {
   teamsOfGames,
@@ -29,6 +30,8 @@ export interface SlateLeaguePaths {
   readonly games: string;
   readonly teams: string;
   readonly activePlayers: string;
+  /** The season's weekly poll, by week (#2165). */
+  readonly rankings: string;
 }
 
 export class NcaafReader {
@@ -79,6 +82,23 @@ export class NcaafReader {
       lastName: player.last_name,
       positionCode: player.position_abbreviation ?? undefined,
       team: player.team === undefined ? undefined : { id: player.team.id, name: player.team.full_name },
+    }));
+  }
+
+  /**
+   * The season's poll for each week asked for (#2165), by the place its games are placed in: the
+   * week of the season the vendor numbers its games by (`WHOLE_SEASON`). A week the vendor lists no
+   * ranking for has none published; a place that names no such week has none either. Built from the
+   * vendor's document only, and inert until a licensed key reads it: which poll the vendor sends,
+   * and whether its week N is the poll published before week N's games, are checked on #2165.
+   */
+  async weekPolls(season: number, places: readonly ProviderPlace[]): Promise<ProviderWeekPoll[]> {
+    return Promise.all(places.map(async (place): Promise<ProviderWeekPoll> => {
+      const week = place.matchType === SlotProviderMatchType.SEASON_PLACE && place.seasonType === ProviderSeasonType.WHOLE_SEASON ? place.place : null;
+      if (week === null) return { place, published: false };
+      const page = await this.client.get(this.paths.rankings, { season, week }, ncaafRankingListSchema);
+      const ranks = page.data.filter((ranking) => ranking.week === week).map((ranking) => ({ externalId: participantFeedId(ranking.team.id), rank: ranking.rank }));
+      return ranks.length === 0 ? { place, published: false } : { place, published: true, ranks };
     }));
   }
 

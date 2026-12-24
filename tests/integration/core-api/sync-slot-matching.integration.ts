@@ -51,6 +51,7 @@ import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/event
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -158,6 +159,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
     now,
   });

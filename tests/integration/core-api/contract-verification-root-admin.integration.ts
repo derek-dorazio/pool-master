@@ -144,6 +144,7 @@ import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-e
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -359,6 +360,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(getAppPrisma())),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),

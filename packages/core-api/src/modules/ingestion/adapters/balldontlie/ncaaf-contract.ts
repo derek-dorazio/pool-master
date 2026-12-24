@@ -87,3 +87,19 @@ export const ncaafGameListSchema = z.object({
   data: z.array(ncaafGameSchema),
   meta: balldontliePaginationSchema.optional(),
 });
+
+/**
+ * `NCAAFRanking` from `/ncaaf/v1/rankings` (#2165): one team's rank in a season's week's poll. The
+ * document names no field required; the team's id, the week and the rank are, since a rank names
+ * no team or week without them. Unproven: the free key answers 401, and no response is recorded.
+ * The document does not say which poll it is, or what a week with none answers.
+ */
+const ncaafRankingSchema = z.object({
+  team: ncaafTeamSchema.extend({ id: z.number().int() }),
+  week: z.number().int(),
+  rank: z.number().int().min(1),
+});
+
+export const ncaafRankingListSchema = z.object({
+  data: z.array(ncaafRankingSchema),
+});

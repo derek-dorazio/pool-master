@@ -1,0 +1,93 @@
+/**
+ * A week's poll as the events sync reads and writes it (#2165): which of a Season's weeks it asks
+ * its provider for a poll, which of those count as missing one, and which ranks of a published poll
+ * are stored. The adapters only answer; every "should we ask" decision is here, in the sync core.
+ * A poll is written once, whole, and fixes the week's ranked slate for good (`rankedSlate`).
+ */
+import { SeasonSlotStatus, SlotKind } from '@poolmaster/contract';
+import { isPollOverdue } from './ranked-slate';
+import type { ProviderPlace, SyncSeasonSlot } from './slot-matching';
+
+/**
+ * Whether a Season slot takes a weekly poll: a week of a league whose provider league's poll ranks
+ * teams (`ProviderLeague.pollRankCount`). The one rule, read by the sync's ask and the tiebreaker
+ * game's wait alike.
+ */
+export function slotTakesPoll(slotKind: SlotKind, pollRankCount: number | null): boolean {
+  return slotKind === SlotKind.WEEK && pollRankCount !== null;
+}
+
+/** A week the sync asks its provider for a poll: its Season slot, its event and the place the provider names it by. */
+export interface WeekPollAsk {
+  seasonSlotId: string;
+  sportEventId: string;
+  place: ProviderPlace;
+  /** The week's first game's start, from its placed Games; null while none has one. */
+  startsAt: Date | null;
+}
+
+/** What the sync does about a Season's weeks' polls this run. */
+export interface WeekPollPlan {
+  /** The weeks to ask the provider for a poll: once each, however many places name them. */
+  ask: WeekPollAsk[];
+  /** Every week Season slot that takes a poll and is not waiting for one: its POLL_MISSING finding, if any, resolves. */
+  notWaitingSeasonSlotIds: string[];
+}
+
+/**
+ * The weeks of a Season the events sync asks a poll for: those that take one (`slotTakesPoll`),
+ * are still SCHEDULED, hold no stored poll (`polledSeasonSlotIds`), and have an event whose Games
+ * are placed, by the place the league's provider names them by. A week with no event or no placed
+ * Games is asked on a later run, once its games are placed. Any other week that takes a poll is not
+ * waiting: it has its poll, or it has started or been cancelled.
+ */
+export function weekPollPlan(
+  slots: ReadonlyArray<Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'sportEventId' | 'datedByGames' | 'providerPlace' | 'startsAt'>>,
+  polledSeasonSlotIds: ReadonlySet<string>,
+  pollRankCount: number | null,
+): WeekPollPlan {
+  const ask: WeekPollAsk[] = [];
+  const notWaitingSeasonSlotIds: string[] = [];
+  const asked = new Set<string>();
+  for (const slot of slots) {
+    if (!slotTakesPoll(slot.slotKind, pollRankCount)) continue;
+    if (slot.status !== SeasonSlotStatus.SCHEDULED || polledSeasonSlotIds.has(slot.seasonSlotId)) {
+      notWaitingSeasonSlotIds.push(slot.seasonSlotId);
+      continue;
+    }
+    if (slot.sportEventId === null || !slot.datedByGames || slot.providerPlace === null || asked.has(slot.seasonSlotId)) continue;
+    asked.add(slot.seasonSlotId);
+    ask.push({ seasonSlotId: slot.seasonSlotId, sportEventId: slot.sportEventId, place: slot.providerPlace, startsAt: slot.startsAt });
+  }
+  return { ask, notWaitingSeasonSlotIds };
+}
+
+/** The asked weeks still with no poll after this run whose poll counts as missing (`isPollOverdue`): each raises POLL_MISSING. */
+export function weeksMissingPoll(stillWaiting: readonly WeekPollAsk[], now: Date): WeekPollAsk[] {
+  return stillWaiting.filter((week) => isPollOverdue(week.startsAt, now));
+}
+
+/** A team's rank in a published poll, by the feed's own id for the team. */
+export interface FedPollRank {
+  externalId: string;
+  rank: number;
+}
+
+/**
+ * The ranks of a published poll that are stored: those within the league's poll size
+ * (`pollRankCount`), so a feed that lists teams past it (others receiving votes) stores only the
+ * ranked ones. A poll with none is no poll.
+ */
+export function pollRanksToStore(ranks: readonly FedPollRank[], pollRankCount: number): FedPollRank[] {
+  return ranks.filter((rank) => rank.rank >= 1 && rank.rank <= pollRankCount);
+}
+
+/**
+ * A provider's answer for one week it was asked a poll for, by the place it names the week by: the
+ * poll as published, or none published for that week yet. A read that failed is neither: the
+ * provider's read throws, and the sync fails as for any failed read, so a refused request never
+ * looks like a quiet week.
+ */
+export type ProviderWeekPoll =
+  | { place: ProviderPlace; published: true; ranks: FedPollRank[] }
+  | { place: ProviderPlace; published: false };

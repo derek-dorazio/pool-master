@@ -771,6 +771,7 @@ enum PrismaProviderSyncFindingReason {
   RESULT_LOCKED_BY_NEXT_MATCH
   MATCH_SIDES_NOT_SET
   MATCH_RESULT_INVALID
+  WEEK_POLL_WAITING
 }
 
 /// Where a sync finding stands (#1999).
@@ -910,6 +911,7 @@ enum PrismaProviderSyncFindingKind {
   EVENT_LISTED_FOR_FINISHED_SLOT
   SERIES_GAMES_DO_NOT_FIT
   FEED_RESULT_NOT_APPLIED
+  POLL_MISSING
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

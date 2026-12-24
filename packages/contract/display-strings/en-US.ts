@@ -361,6 +361,7 @@ export const enUS = {
       SportEventRoundMatchGameSideResult: 'Game result',
       SportEventRoundMatchGamePlayerStat: 'Box score',
       AdminOverride: 'Admin override',
+      SportLeagueSeasonCompetitionSlotPollRank: 'Weekly poll',
     },
     SyncSeasonState: {
       IN_SEASON: 'In season',
@@ -426,6 +427,7 @@ export const enUS = {
       RESULT_LOCKED_BY_NEXT_MATCH: 'Its winner already played the next match',
       MATCH_SIDES_NOT_SET: 'Its teams are not both known yet',
       MATCH_RESULT_INVALID: 'Its scores cannot be saved for the match',
+      WEEK_POLL_WAITING: 'A week\'s poll waits on this team being mapped',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',
@@ -571,6 +573,7 @@ export const enUS = {
       EVENT_LISTED_FOR_FINISHED_SLOT: 'Feed lists an event for a finished slot',
       SERIES_GAMES_DO_NOT_FIT: 'Series games that do not fit the series',
       FEED_RESULT_NOT_APPLIED: 'Feed result not applied',
+      POLL_MISSING: 'Weekly poll missing',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',

@@ -39,6 +39,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { recordStatements } from '../statement-log';
+import { NO_WEEK_POLLS } from '../../support/poll-ranks';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -128,6 +129,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     findings,
     sportEvents,
     runLedger,
+    weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
     now: clock,
   });
