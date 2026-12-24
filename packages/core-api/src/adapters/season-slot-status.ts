@@ -4,6 +4,12 @@
  * calls it, and a result writer that works a slot's status out in its own transaction (#3116)
  * calls it there. A slot is created by leaving the column out: the schema default,
  * SCHEDULED, is the first row of the table.
+ *
+ * Every write here forgets the request's remembered contest reads (#3834): a contest read joins its
+ * covered slots' status, lock, start, end and label, so a slot write makes it stale. A helper that
+ * answers an unsent statement forgets when it builds the statement, which its caller sends next:
+ * read no contest between building a slot write and sending it, or the read remembers the old
+ * slot again. A created slot is covered by no contest yet, so a create forgets nothing.
  */
 
 import type { Prisma } from '@prisma/client';
@@ -11,7 +17,14 @@ import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
 import { isSlotStatusSettled, type SeasonSlotStatusMove, type SlotWindow, type SlotWindowStatusMove, type StartPrecision } from '@poolmaster/shared/domain';
 import { resolveSlotFinishFindingsIn } from './prisma-provider-sync-finding-repository';
+import { forgetReads, ReadMemoKey } from '../core/request-read-memo';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+
+/** Forgets the request's remembered contest reads, which join their covered slots, and answers `write`. */
+function forgettingContests<T>(write: T): T {
+  forgetReads(ReadMemoKey.contest);
+  return write;
+}
 
 /**
  * Moves every one of the slots still in one of the move's `from` statuses, in one guarded write,
@@ -34,6 +47,7 @@ export async function moveSeasonSlotStatus(
     data: { status: move.to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
     select: { id: true, isTestData: true },
   });
+  forgetReads(ReadMemoKey.contest);
   // Only a real slot is covered, so only a real one can hold the finding: a test slot's settle reads nothing more.
   const realSettled = rows.filter((row) => !row.isTestData).map((row) => row.id);
   if (isSlotStatusSettled(move.to)) await resolveSlotFinishFindingsIn(tx, realSettled, movedAt);
@@ -46,11 +60,11 @@ export async function moveSeasonSlotStatus(
  * any status follow any. Answers the unsent statement.
  */
 export function writeSlotWindow(db: RepositoryClient | RepositoryTransactionClient, seasonSlotId: string, window: SlotWindow): Prisma.PrismaPromise<{ id: string }> {
-  return db.sportLeagueSeasonCompetitionSlot.update({
+  return forgettingContests(db.sportLeagueSeasonCompetitionSlot.update({
     where: { id: seasonSlotId },
     data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
     select: { id: true },
-  });
+  }));
 }
 
 /**
@@ -63,10 +77,10 @@ export function moveSlotWindowStatus(
   seasonSlotIds: readonly string[],
   move: SlotWindowStatusMove,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
-  return db.sportLeagueSeasonCompetitionSlot.updateMany({
+  return forgettingContests(db.sportLeagueSeasonCompetitionSlot.updateMany({
     where: { id: { in: [...seasonSlotIds] }, windowStatus: { in: [...move.from] } },
     data: { windowStatus: move.to },
-  });
+  }));
 }
 
 /** Data for a Season slot's columns other than its status and its window status. */
@@ -112,7 +126,7 @@ export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionS
 
 /** Writes one Season slot's other columns; answers the unsent statement. */
 export function updateSeasonSlot(db: RepositoryClient | RepositoryTransactionClient, id: string, data: SeasonSlotColumns): Prisma.PrismaPromise<{ id: string }> {
-  return db.sportLeagueSeasonCompetitionSlot.update({ where: { id }, data, select: { id: true } });
+  return forgettingContests(db.sportLeagueSeasonCompetitionSlot.update({ where: { id }, data, select: { id: true } }));
 }
 
 /** Writes the other columns of the Season slots the caller's filter picks; answers the unsent statement. */
@@ -121,5 +135,5 @@ export function updateSeasonSlotsWhere(
   where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput,
   data: SeasonSlotColumns,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
-  return db.sportLeagueSeasonCompetitionSlot.updateMany({ where, data });
+  return forgettingContests(db.sportLeagueSeasonCompetitionSlot.updateMany({ where, data }));
 }
