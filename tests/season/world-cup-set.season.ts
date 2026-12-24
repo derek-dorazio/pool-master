@@ -85,7 +85,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect(picked.games.every((game) => game.pick !== null)).toBe(true);
 
   // --- The group stage is played, then the pick'em settles -----------------------------------------
-  await playCommittedSet(a, committed, new Date(Date.now() - 60_000), dueMomentsOf(committed).filter((due) => due < KNOCKOUT_STARTS));
+  await playCommittedSet(a, committed, dueMomentsOf(committed).filter((due) => due < KNOCKOUT_STARTS));
   // Nothing is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');

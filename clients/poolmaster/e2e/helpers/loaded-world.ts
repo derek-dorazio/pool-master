@@ -66,7 +66,10 @@ async function senderClient(baseURL: string, credentials: AdminCredentials): Pro
  * adds a step taken after the load before it, so a game never kicks off before the load that set
  * its teams (#3734), and a game an earlier play started keeps its start. The specs play a set from
  * several helpers and test steps, so the run keeps the steps here rather than threading them through
- * each caller, as `playCommittedSet` answers them; a play that adds nothing new adds no step.
+ * each caller, as `playCommittedSet` answers them; a play that adds nothing new adds no step. The
+ * map lives in the worker: the moves-world project runs one worker with no retries, so one process
+ * holds it for the whole phase. Giving that project retries or more workers would restart a set's
+ * steps and restate games that had already started.
  */
 const playedSteps = new Map<string, PlayStep[]>();
 
