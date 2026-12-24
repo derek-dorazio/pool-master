@@ -13,7 +13,7 @@ import type {
   SportEventRepository,
   BracketSeatRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, openingRoundNumber, type ContestRoundCoverage, type SportEventParticipant, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, openingRoundNumber, type ContestRoundCoverage, type SportEventParticipant, type SportEventRound, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { reseededRounds, type ReseedBye } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames, type FedSeat } from '../scoring-families/head-to-head/bracket-picks';
@@ -43,7 +43,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   /** Which slots hold a player tier set (#2030). */
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
-  rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+  rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749) and the seats a play-in feeds (#2778). */
   seats: Pick<BracketSeatRepository, 'findSeatsForEvent' | 'findForEvent'>;
 }): ContestCreateSportEventReader {
@@ -153,12 +153,17 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       const slot = (await tiers.findTierSlots([sportEventId])).get(sportEventId)?.find((each) => each.seasonSlotId === seasonSlotId);
       return slot !== undefined && (await playerSets.findBuiltSlotIds([slot.id])).has(slot.id);
     },
-    findKnockoutProblem: async (sportEventId) => {
+    findKnockoutProblems: async (sportEventIds) => {
       // Knockout round points read each win's round, never a link between games (#3722). An event
       // with a knockout game plays a knockout round, so only one without reads its rounds (#2241):
-      // whether it plays none, or its knockout games are not placed yet.
-      const played = (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED);
-      return findKnockoutProblem(knockoutGames(played).length > 0 ? played : await rounds.findBySportEvent(sportEventId));
+      // whether it plays none, or its knockout games are not placed yet. One read of every event's
+      // games, and one of the rounds of those with none, however many events (#3745).
+      const gamesOf = await gamesOfEvents(sportEventIds);
+      const playedOf = new Map(sportEventIds.map((sportEventId) => [sportEventId, coveredGames(gamesOf.get(sportEventId) ?? [], null)] as const));
+      const unplaced = sportEventIds.filter((sportEventId) => knockoutGames(playedOf.get(sportEventId) ?? []).length === 0);
+      const knockoutRoundsOf = new Map<string, SportEventRound[]>(unplaced.map((sportEventId) => [sportEventId, []]));
+      if (unplaced.length > 0) for (const round of await rounds.findBySportEvents(unplaced)) knockoutRoundsOf.get(round.sportEventId)?.push(round);
+      return new Map(sportEventIds.map((sportEventId) => [sportEventId, findKnockoutProblem(knockoutRoundsOf.get(sportEventId) ?? playedOf.get(sportEventId) ?? [])] as const));
     },
     findSquaresGameChoices: async (sportEventId, now) => squaresGameChoices(await matches.findBySportEvent(sportEventId), now),
     findCutoffTimings: async (sportEvents, cutoff) => {
@@ -177,7 +182,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   matches: SportEventRoundMatchRepository;
-  rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+  rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   seats: Pick<BracketSeatRepository, 'findSeatsForEvent' | 'findForEvent'>;
 }): ContestOpeningReader {
   const eventsById = batchedByIds((ids) => sportEvents.findByIds(ids), (event) => event.id);

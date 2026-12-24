@@ -8,7 +8,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldSideResult, FieldSideResultWritten, FieldStanding } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -133,15 +133,16 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
    * side results are deleted and inserted again. A round's status is the feed's value, moved by
    * the one writer of Match and Game status (`match-status.ts`).
    */
-  async applyResults(sportEventId: string, apply: FieldResultsApply): Promise<void> {
+  async applyResults(sportEventId: string, apply: FieldResultsApply): Promise<FieldResultsWritten> {
     // A round named twice keeps the later write, and in it a competitor named twice the later result.
     const games = [...new Map(apply.games.map((game) => [game.roundNumber, game])).values()].map((game) => ({
       ...game,
       sides: [...new Map(game.sides.map((side) => [side.sportEventParticipantId, side])).values()],
     }));
-    await forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
+    return forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
       // A test event never holds EVENT_ROUND_NOT_SCORED: the check reads only events that count as real (REAL_EVENT).
       let onTestEvent = false;
+      let sideResults: FieldSideResultWritten[] = [];
       if (games.length > 0) {
         const { rounds, testEvent } = await findOrCreateFieldMatches(tx, sportEventId, games, apply.writtenAt);
         onTestEvent = testEvent;
@@ -150,7 +151,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
           await moveMatchStatus(tx, [match.id], matchStatusMoveTo(game.status));
           await moveGameStatus(tx, [match.gameId], matchStatusMoveTo(game.status), apply.writtenAt, game.completedAt);
         }
-        await writeSideResults(tx, sportEventId, rounds, apply.writtenAt);
+        sideResults = await writeSideResults(tx, sportEventId, rounds, apply.writtenAt);
       }
       await rewriteStandings(tx, apply.standings.map(({ sportEventParticipantId, ...standing }) => ({ sportEventParticipantId, standing })), apply.standingsBefore);
       if (apply.cancelUnfinished) {
@@ -170,6 +171,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       // reads one), so its writes send no resolve.
       if ((games.length > 0 || apply.cancelUnfinished) && !onTestEvent) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
       await insertBackgroundJobs(tx, apply.jobs ?? []);
+      return { sideResults };
     }));
   }
 }
@@ -241,9 +243,10 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
  * an override holds (#3500): its key refuses the delete, so it is written in place with the values sent.
  * Whether the feed's value is written over an override is the writer's decision (`decideAutoWrite`,
  * #3284), never this adapter's. Three statements with none held; with any, one
- * read of the held rows and one more per held row.
+ * read of the held rows and one more per held row. Answers each named side's result as written:
+ * the inserted row's new id, or the held row's own (#3731).
  */
-async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyArray<{ match: FieldMatch; game: FieldGameWrite }>, now: Date): Promise<void> {
+async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyArray<{ match: FieldMatch; game: FieldGameWrite }>, now: Date): Promise<FieldSideResultWritten[]> {
   const added: Prisma.SportEventRoundMatchSideCreateManyInput[] = [];
   const results = rounds.flatMap(({ match, game }) => {
     let nextSideNumber = Math.max(0, ...match.sides.map((side) => side.sideNumber)) + 1;
@@ -254,7 +257,7 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
       return { match, side, sideId };
     });
   });
-  if (results.length === 0) return;
+  if (results.length === 0) return [];
   if (added.length > 0) await tx.sportEventRoundMatchSide.createMany({ data: added });
   const named: Prisma.SportEventRoundMatchGameSideResultWhereInput = {
     sportEventRoundMatchGameId: { in: rounds.map(({ match }) => match.gameId) },
@@ -278,8 +281,13 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
     homeAway: HomeAway.NONE,
     ...columnsOf(side),
   })));
-  if (inserted.length === results.length) return;
-  const insertedSides = new Set(inserted.map((row) => row.sportEventRoundMatchSideId));
+  const insertedBySide = new Map(inserted.map((row) => [row.sportEventRoundMatchSideId, row.id]));
+  const writtenOf = (resultIdOf: (sideId: string) => string | undefined): FieldSideResultWritten[] => results.flatMap(({ match, side, sideId }) => {
+    const sideResultId = resultIdOf(sideId);
+    return sideResultId === undefined ? [] : [{ roundNumber: match.roundNumber, sportEventParticipantId: side.sportEventParticipantId, sideResultId }];
+  });
+  if (inserted.length === results.length) return writtenOf((sideId) => insertedBySide.get(sideId));
+  const insertedSides = new Set(insertedBySide.keys());
   const heldResults = results.filter((result) => !insertedSides.has(result.sideId));
   const held = await tx.sportEventRoundMatchGameSideResult.findMany({
     where: { sportEventRoundMatchGameId: { in: heldResults.map(({ match }) => match.gameId) }, sportEventRoundMatchSideId: { in: heldResults.map((result) => result.sideId) } },
@@ -295,6 +303,7 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
     // round that decision writes.
     await updateSideResult(tx, row.id, columnsOf(result.side));
   }
+  return writtenOf((sideId) => insertedBySide.get(sideId) ?? heldBySide.get(sideId)?.id);
 }
 
 /** A standing row as the field results read it. */

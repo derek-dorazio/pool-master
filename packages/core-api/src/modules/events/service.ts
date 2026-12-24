@@ -1968,10 +1968,11 @@ const FED_BY_EVENTS_SYNC: HandEntryState = { testEvent: false, fedKinds: EVENT_F
  * feeds the event it names, a test slot's included (#3290).
  */
 function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
-  // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition alone.
-  const source = eventNameSourceOf(slot.eventGrouping === EventGrouping.EVENT_PER_SLOT
-    ? { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
-    : { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.eventGrouping, competitionName: slot.competitionName });
+  // The sync reads one slot at a time: a ONE_EVENT competition's event is named by the competition
+  // alone, a test slot's too (#3747), by its competition's own grouping, never the one it groups by.
+  const source = eventNameSourceOf(slot.competitionGrouping === EventGrouping.EVENT_PER_SLOT
+    ? { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.competitionGrouping, slotKind: slot.slotKind, slotName: slot.slotName }
+    : { handEntry: FED_BY_EVENTS_SYNC, eventGrouping: slot.competitionGrouping, competitionName: slot.competitionName });
   switch (source.setBy) {
     case EventNameSetBy.COMPETITION:
     case EventNameSetBy.SLOT_DEFINITION:
