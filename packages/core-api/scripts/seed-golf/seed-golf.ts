@@ -134,8 +134,9 @@ function found<T>(value: T | undefined, what: string): T {
 }
 
 /** A provider identity as one key: the provider's id and its feed id for the participant. */
-function feedKey(providerCode: ProviderCode, externalId: string): string {
-  return `${providerCode}:${externalId}`;
+/** A feed id's key: a provider numbers its teams and its players apart, so team 22 and player 22 are two participants (#3721). */
+function feedKey(providerCode: ProviderCode, participantType: ParticipantType, externalId: string): string {
+  return `${providerCode}:${participantType}:${externalId}`;
 }
 
 /** A player the loader finds or makes a participant for: a league's team (or golfer), or one of its roster players. */
@@ -173,17 +174,17 @@ async function playersOnSite(client: Client, leagueName: string, players: Readon
     for (const code of codes) found(providerIds.get(code), `${leagueName}: provider ${code}'s Provider row`);
     for (const [providerCode, providerId] of providerIds) {
       const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId, sportLeagueId } }), `List ${providerCode} feed ids`);
-      for (const mapping of providerMappings) byFeedId.set(feedKey(providerCode, mapping.externalId), mapping.participantId);
+      for (const mapping of providerMappings) byFeedId.set(feedKey(providerCode, mapping.participantType, mapping.externalId), mapping.participantId);
     }
   }
   return { byName, byFeedId, testIds, providerIds };
 }
 
 /** The player's participant on the site: by a feed id, else by name; null for none. Two feed ids on two participants stop the load. */
-function existingParticipantId(leagueName: string, player: LoadedPlayer, onSite: PlayersOnSite): string | null {
+function existingParticipantId(leagueName: string, player: LoadedPlayer, participantType: ParticipantType, onSite: PlayersOnSite): string | null {
   const feedIds = Object.entries(player.feedIds ?? {}) as Array<[ProviderCode, string]>;
   const mapped = feedIds.flatMap(([providerCode, externalId]) => {
-    const participantId = onSite.byFeedId.get(feedKey(providerCode, externalId));
+    const participantId = onSite.byFeedId.get(feedKey(providerCode, participantType, externalId));
     return participantId === undefined ? [] : [participantId];
   });
   if (new Set(mapped).size > 1) {
@@ -193,10 +194,13 @@ function existingParticipantId(leagueName: string, player: LoadedPlayer, onSite:
 }
 
 /** The participant of each of a league's players and roster players already on the site, by key, for a later run that writes none. */
-async function participantIdsOnSite(client: Client, league: SportDataLeague, sportLeagueId: string): Promise<Map<string, string | null>> {
-  const players: LoadedPlayer[] = [...league.players, ...(league.rosterPlayers ?? [])];
-  const onSite = await playersOnSite(client, league.name, players, sportLeagueId);
-  return new Map(players.map((player) => [player.key, existingParticipantId(league.name, player, onSite)]));
+async function participantIdsOnSite(client: Client, league: SportDataLeague, sportLeagueId: string, playerType: ParticipantType): Promise<Map<string, string | null>> {
+  const rosterPlayers = league.rosterPlayers ?? [];
+  const onSite = await playersOnSite(client, league.name, [...league.players, ...rosterPlayers], sportLeagueId);
+  return new Map([
+    ...league.players.map((player): [string, string | null] => [player.key, existingParticipantId(league.name, player, playerType, onSite)]),
+    ...rosterPlayers.map((player): [string, string | null] => [player.key, existingParticipantId(league.name, player, ParticipantType.INDIVIDUAL, onSite)]),
+  ]);
 }
 
 function splitName(name: string): { firstName: string; lastName: string } {
@@ -438,7 +442,7 @@ class Loader {
     const binds: Array<{ participantId: string | null; player: LoadedPlayer; providerCode: ProviderCode; externalId: string }> = [];
     for (const player of players) {
       const feedIds = Object.entries(player.feedIds ?? {}) as Array<[ProviderCode, string]>;
-      let id = existingParticipantId(league.name, player, onSite);
+      let id = existingParticipantId(league.name, player, participantType, onSite);
       // A test participant, made here or by an earlier run, never takes a feed id (#2096).
       let isTestParticipant = id !== null && testIds.has(id);
       if (id === null) {
@@ -453,7 +457,7 @@ class Loader {
               ...('ranking' in player && { ranking: player.ranking }),
               participantType,
               name: player.name,
-              nationality: player.countryCode,
+              ...(player.countryCode !== undefined && { nationality: player.countryCode }),
               ...splitName(player.name),
               // A synced league takes a player with its sync provider's feed id, or as test data.
               ...(feedId !== undefined ? { feedId } : { isTestData: isTestParticipant }),
@@ -461,13 +465,13 @@ class Loader {
           }), `Create player ${player.name}`);
           id = created.participant.id;
           // The create mapped the sync provider's feed id with the player.
-          if (feedId !== undefined && syncProviderCode !== null) byFeedId.set(feedKey(syncProviderCode, feedId), id);
+          if (feedId !== undefined && syncProviderCode !== null) byFeedId.set(feedKey(syncProviderCode, participantType, feedId), id);
         }
       } else {
         this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.SKIP, name: player.name, detail: null });
       }
       for (const [providerCode, externalId] of isTestParticipant ? [] : feedIds) {
-        if (!byFeedId.has(feedKey(providerCode, externalId))) binds.push({ participantId: id, player, providerCode, externalId });
+        if (!byFeedId.has(feedKey(providerCode, participantType, externalId))) binds.push({ participantId: id, player, providerCode, externalId });
       }
       ids.set(player.key, id);
     }
@@ -1294,7 +1298,7 @@ export async function catchUpTestEvents(
           if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEventOnSite(fileEvent, eventStart), name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
           if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
-            const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
+            const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id, sportLeagueDefinitionOf(file.scope.sport, file.scope).participantType)) : 0;
             if (apply && written > 0) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
           }
         }

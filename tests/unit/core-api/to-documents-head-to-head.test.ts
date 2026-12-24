@@ -31,11 +31,11 @@ describe('the head-to-head converter', () => {
 
   it('states every regular period of a game with period scores, the last being the result less the file\'s last period end, so the periods sum to the final as the game score writer requires', () => {
     const nfl = expectDefined(fileOf('american-football-2026-nfl-playoffs-test.json').sportLeagues.at(0), 'the NFL');
-    const match = expectDefined(nfl.events.flatMap((event) => event.matches ?? []).find((each) => (each.periodScores ?? []).length > 0), 'an NFL match with period scores');
+    const match = expectDefined(nfl.events.flatMap((event) => event.matches ?? []).find((each) => each.roundNumber === 4), 'the Super Bowl');
     const games = headToHeadSeasonOf(nfl, always).events.flatMap((event) => event.matches).flatMap((each) => each.games);
     const scored = games.filter((game) => game.final?.periods !== undefined);
-    expect(scored).toHaveLength(1);
-    const final = expectDefined(scored.at(0)?.final, 'the game\'s final');
+    expect(scored).toHaveLength(13);
+    const final = expectDefined(scored.find((game) => game.externalId.endsWith('-r4-m1-g1'))?.final, 'the Super Bowl\'s final');
     const periods = expectDefined(final.periods, 'its periods');
     expect(periods).toHaveLength((match.periodScores?.length ?? 0) + 1);
     expect([periods.reduce((sum, period) => sum + period.home, 0), periods.reduce((sum, period) => sum + period.away, 0)]).toEqual([final.homeScore, final.awayScore]);

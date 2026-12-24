@@ -118,10 +118,16 @@ export async function unmappedSlotFor(
 
 /** A postseason round's slot definition a test asks for: its kind and, for a seated round, its bracket seats as `[seed, matchNumber, startingSideNumber]` in one league-wide seed group. */
 export interface TestRoundDefinition {
-  slotKind: 'PLAY_IN' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL';
+  slotKind: 'PLAY_IN' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL';
   /** A best-of series of this many games; by default one game. */
   seriesGames?: number;
-  seats?: readonly (readonly [number, number, number])[];
+  /**
+   * A seat with no match and side is a bye: its team waits out the reseeded pairing of the round before.
+   * A seat with no seed is a play-in game's, which has no seed line and is in no group.
+   */
+  seats?: readonly (readonly [seed: number | null, matchNumber: number | null, startingSideNumber: number | null])[];
+  /** How its winners meet in the next round: by the bracket's fixed links (the default), or reseeded, the best seed left against the worst. */
+  pairing?: 'FIXED' | 'RESEEDED';
   /** Whether a squares pool can be played on its games; by default not. */
   squaresEligible?: boolean;
   /** What its games are played in; by default none. */
@@ -148,7 +154,7 @@ export async function unmappedRoundSlotsFor(
   const keys: string[] = [];
   let seedGroupId: string | undefined;
   for (const round of input.rounds) {
-    const { definitionId, seasonSlotIds } = await slotDefinitionFor(prisma, { sportLeagueId, seasonIds: input.seasonIds, mapping: null, competition, slotKind: round.slotKind, seriesGames: round.seriesGames, scoring: input.scoring, coverageMode: input.coverageMode, squaresEligible: round.squaresEligible, periods: round.periods });
+    const { definitionId, seasonSlotIds } = await slotDefinitionFor(prisma, { sportLeagueId, seasonIds: input.seasonIds, mapping: null, competition, slotKind: round.slotKind, seriesGames: round.seriesGames, pairing: round.pairing, scoring: input.scoring, coverageMode: input.coverageMode, squaresEligible: round.squaresEligible, periods: round.periods });
     const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { key: true, sportLeagueCompetitionId: true } });
     keys.push(definition.key);
     if (round.seats === undefined) continue;
@@ -158,7 +164,7 @@ export async function unmappedRoundSlotsFor(
     })).id;
     const groupId = seedGroupId;
     await prisma.sportLeagueCompetitionSlotBracketSeat.createMany({
-      data: round.seats.map(([seed, matchNumber, startingSideNumber]) => ({ sportLeagueCompetitionId: definition.sportLeagueCompetitionId, sportLeagueCompetitionSlotId: definitionId, seedGroupId: groupId, seed, matchNumber, startingSideNumber })),
+      data: round.seats.map(([seed, matchNumber, startingSideNumber]) => ({ sportLeagueCompetitionId: definition.sportLeagueCompetitionId, sportLeagueCompetitionSlotId: definitionId, seedGroupId: seed === null ? null : groupId, seed, matchNumber, startingSideNumber })),
     });
     const definitionSeats = await prisma.sportLeagueCompetitionSlotBracketSeat.findMany({ where: { sportLeagueCompetitionSlotId: definitionId }, select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } });
     const seasonSlots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: seasonSlotIds } }, select: { id: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true } });
@@ -209,6 +215,8 @@ async function slotDefinitionFor(
     slotKind?: TestRoundDefinition['slotKind'];
     /** A best-of series of this many games; by default one game. */
     seriesGames?: number;
+    /** How its winners meet in the next round; by default by the bracket's fixed links. */
+    pairing?: TestRoundDefinition['pairing'];
     /** The competition the definition is in, when the caller made it; otherwise found by `competitionCode`. */
     competition?: TestCompetition;
     /** Whether its games can end level (#2046); they cannot unless asked. */
@@ -240,7 +248,7 @@ async function slotDefinitionFor(
       ...(input.periods !== undefined && { periodUnit: input.periods.unit, periodCount: input.periods.count }),
       isNeutralSite: false,
       ...seriesOf(input.seriesGames),
-      pairing: 'FIXED',
+      pairing: input.pairing ?? 'FIXED',
       matchFormat,
       canEndTied: input.canEndTied ?? false,
     },
@@ -285,7 +293,7 @@ async function slotDefinitionFor(
     ids.push((await prisma.sportLeagueSeasonCompetitionSlot.create({
       data: {
         sportLeagueId, sportLeagueSeasonId, sportLeagueSeasonCompetitionId: seasonCompetitionId, sportLeagueCompetitionSlotId: definition.id,
-        ...seriesOf(input.seriesGames), pairing: 'FIXED',
+        ...seriesOf(input.seriesGames), pairing: input.pairing ?? 'FIXED',
         ...(input.window && { windowStartsAt: input.window.startsAt, windowEndsAt: input.window.endsAt, windowStatus: input.window.status }),
       },
       select: { id: true },

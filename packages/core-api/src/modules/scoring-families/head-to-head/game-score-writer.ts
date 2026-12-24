@@ -53,6 +53,7 @@ import { type ProviderCode,
   gameScoreOf as storedGameScoreOf,
   gameWinnerSideNumber,
   homeAwayOf,
+  isMatchDecided,
   isMatchUnplayed,
   shootoutScoreOf,
   winningSide,
@@ -109,7 +110,7 @@ export interface GameScoreWriterDeps {
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
-  results: Pick<MatchResultService, 'recordResult'>;
+  results: Pick<MatchResultService, 'recordResult' | 'writeFedGameStatus'>;
   /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
@@ -246,7 +247,14 @@ async function writeGameScoresOnce(
   ];
   // A game whose status a root admin's correction holds (#3284) takes nothing from the feed while it differs: no score, result or status.
   const statuses = decideGameStatuses(deps.providerCode, standing, placedByFeed);
-  const placed = placedByFeed.filter(({ gameId }) => !statuses.heldGameIds.has(gameId));
+  // A single game's status the feed states apart from its scores (#3748): a game it calls off is
+  // cancelled with its match, and one it called off and lists again is put back where it lists it,
+  // each through the single game's status owner, as a root admin's entry is: never a bracket's
+  // game, nor a played one. A game a root admin's status holds takes nothing from the feed. Written
+  // before the scores, so a game put back takes its live score in the same batch.
+  const fedStatuses = await writeFedGameStatuses(deps, sportEventId, placedByFeed.filter(({ gameId }) => !statuses.heldGameIds.has(gameId)));
+  const placed = placedByFeed.filter(({ gameId }) => !statuses.heldGameIds.has(gameId))
+    .map((each) => ({ ...each, match: fedStatuses.matches.get(each.match.id) ?? each.match }));
 
   const now = deps.now();
   const standingOf: StandingOf = (fact, gameId, sideNumber) => standing.find(({ fact: standingFact, where }) => standingFact === fact && where.subject === AdminOverrideSubject.GAME_SIDE && where.gameId === gameId && where.sideNumber === sideNumber) ?? null;
@@ -298,13 +306,13 @@ async function writeGameScoresOnce(
   /** Each match as the latest result in this batch wrote it. */
   const rewritten = new Map<string, SportEventRoundMatch>();
 
-  const rows: SyncWriteDetailRow[] = [];
+  const rows: SyncWriteDetailRow[] = [...fedStatuses.rows];
   /** What the finals did to the standing overrides of their side scores: each written with its result, or after the loop where no result was written. */
   const finalOverrides = emptyOverrideOutcomes();
   const unwrittenFinalEffects: AdminOverrideSyncEffect[] = [];
   let resultsRecorded = false;
   // Each match a final decided, raised by the publisher's derivation with the batch's results (#3113).
-  const matchesDecided: string[] = [];
+  const matchesDecided: string[] = [...fedStatuses.decidedMatchIds];
   // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
   // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
   let cancelMoved = false;
@@ -425,6 +433,7 @@ async function writeGameScoresOnce(
           ...(resultsRecorded || periods.decided.length > 0 ? [EventWrite.GAME_DECIDED] : []),
           ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [EventWrite.GAMES_POSTPONED_OR_MOVED] : []),
           ...(cancelMoved ? [EventWrite.GAMES_CANCELLED] : []),
+          ...fedStatuses.wrote,
         ])],
         // The results the batch changed (#3113), raised by the derivations' results step: each match
         // a final decided, a decided Game's periods, and any Game's score or periods the write moved.
@@ -1016,6 +1025,58 @@ function gameScoreOf(
 function defaultHomeAway(match: SportEventRoundMatch, sideNumber: number): HomeAway {
   const gameOne = gameNumbered(match, 1);
   return gameOne === null ? HomeAway.NONE : homeAwayOf(gameOne, sideNumber);
+}
+
+/**
+ * The status the feed's game moves a single game's match into by its status owner (#3748):
+ * CANCELLED once the feed calls off a game not decided; the status the feed lists a game the match
+ * holds cancelled in, scheduled, postponed or under way, once it no longer calls it off. Null
+ * otherwise: every other move is a score's or a live status's, and the feed's final is the result
+ * writer's, which takes it on a cancelled game too (`recordResult`).
+ */
+function fedGameStatusOf(game: GameScoreUpdate, match: SportEventRoundMatch): MatchStatus | null {
+  if (game.state === ProviderGameState.CANCELLED) return isMatchDecided(match.status) ? null : MatchStatus.CANCELLED;
+  if (match.status !== MatchStatus.CANCELLED || game.state === ProviderGameState.FINAL) return null;
+  return GAME_STATUS_BY_STATE[game.state];
+}
+
+/**
+ * Each single game's status the feed states apart from its scores, written by the status owner
+ * (#3748): each match as its write left it, what the writes raise, the matches they decided, and a
+ * change row per game. A status the owner refuses (a bracket's game) leaves the game as it was,
+ * warned and rowed as unchanged.
+ */
+async function writeFedGameStatuses(
+  deps: GameScoreWriterDeps,
+  sportEventId: string,
+  placed: readonly PlacedGame[],
+): Promise<{ matches: ReadonlyMap<string, SportEventRoundMatch>; wrote: EventWrite[]; decidedMatchIds: string[]; rows: SyncWriteDetailRow[] }> {
+  const matches = new Map<string, SportEventRoundMatch>();
+  const wrote: EventWrite[] = [];
+  const decidedMatchIds: string[] = [];
+  const rows: SyncWriteDetailRow[] = [];
+  for (const { feed, gameId, match: placedMatch } of placed) {
+    if (placedMatch.slot.seriesGames !== 1) continue;
+    const match = matches.get(placedMatch.id) ?? placedMatch;
+    const status = fedGameStatusOf(feed, match);
+    if (status === null) continue;
+    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId: feed.providerGameId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before: { status: match.status }, after: { status } };
+    try {
+      const moved = await deps.results.writeFedGameStatus(sportEventId, gameId, status, { source: { kind: 'FEED', providerCode: deps.providerCode }, at: deps.now(), overrideEffects: [] });
+      for (const each of moved.after) matches.set(each.id, each);
+      wrote.push(...moved.wrote);
+      if (moved.decided) decidedMatchIds.push(match.id);
+      rows.push({ ...row, disposition: 'UPDATED' });
+    } catch (error) {
+      if (!(error instanceof SportEventError)) throw error;
+      deps.logger?.warn(
+        { action: 'liveScore.game.statusRefused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: feed.providerGameId, status, code: error.code } },
+        'The match refused the status a provider states for its game',
+      );
+      rows.push({ ...row, after: { status: match.status }, disposition: 'UNCHANGED' });
+    }
+  }
+  return { matches, wrote, decidedMatchIds, rows };
 }
 
 /**

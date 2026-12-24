@@ -267,6 +267,8 @@ export function headToHeadSeason(
   let startedThrough: string | null = null;
   const keyOf = (game: DescribedGame) => JSON.stringify([game.eventExternalId, game.gameExternalId]);
   const startOf = (game: HeadToHeadGame) => ('at' in game.start ? game.start.at : game.start.day);
+  /** When a game is over, as the writer dates its score: its minutes after its start, or the end of its day where only the day is stated. */
+  const endOf = (game: HeadToHeadGame) => ('at' in game.start ? Date.parse(game.start.at) + gameMinutes * 60_000 : Date.parse(game.start.day) + 86_400_000);
   /** The instant just past that those games are stated as started at: it moves only when a later game kicks off, so a load that states nothing new restates nothing. */
   let startedAt = new Date();
   /**
@@ -317,7 +319,7 @@ export function headToHeadSeason(
         return 'final' in result ? { ...unplayed, final: result.final } : { ...unplayed, cancelled: true as const };
       });
       // Every game stated so far stands once the last of them is over.
-      const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map((game) => Date.parse(startOf(game)) + gameMinutes * 60_000));
+      const lastEnd = Math.max(...events.flatMap((event) => event.matches.flatMap((match) => match.games)).filter(settled).map(endOf));
       return sendTestData(client, stated(), calendar, new Date(lastEnd).toISOString());
     },
   };

@@ -71,7 +71,8 @@ import {
   rankSortedScores,
   eventPlaysMatches,
   eventTakesScores,
-  isMatchUnplayed,
+  ADMIN_WRITTEN_GAME_STATUSES,
+  FEED_WRITTEN_GAME_STATUSES,
   sideOfParticipant,
   winnerParticipantId,
   type BackgroundJobRequest,
@@ -495,12 +496,36 @@ export class MatchResultService {
     return this.writeGameStatusOf(await this.requireReleasedBracketEvent(sportEventId), gameId, status);
   }
 
+  /**
+   * `writeGameStatus` as the score sync takes it (#3748): the feed calling off a single game, or
+   * listing one it called off again, scheduled, postponed or under way (`FEED_WRITTEN_GAME_STATUSES`),
+   * on a released event, with the event locked in the sync's unit of work; `facts` the feed's, its
+   * moment the play start of a game it puts back under way. The same refusals as a root admin's entry. It
+   * raises nothing itself: the sync's batch reports what it wrote (`wrote`) and the match it
+   * decided (`decided`), as it does for the results it records (#3113).
+   */
+  async writeFedGameStatus(sportEventId: string, gameId: string, status: MatchStatus, facts: EnterableFactsWrite): Promise<{ after: SportEventRoundMatch[]; wrote: EventWrite[]; decided: boolean }> {
+    await this.lockEvent(sportEventId);
+    const { after, moved } = await this.moveGameStatus(await this.requireReleasedBracketEvent(sportEventId), gameId, status, FEED_WRITTEN_GAME_STATUSES, facts);
+    return { after, wrote: moved === null ? [] : resultWrote(moved.from, status), decided: moved?.cancels ?? false };
+  }
+
   private async writeGameStatusOf(event: SportEvent, gameId: string, status: MatchStatus): Promise<SportEventRoundMatch[]> {
+    const { after, moved } = await this.moveGameStatus(event, gameId, status, ADMIN_WRITTEN_GAME_STATUSES, null);
+    if (moved !== null) await this.deps.derivations.afterWrite([event.id], resultWrote(moved.from, status), [], moved.cancels ? [matchDecided(event.id, moved.matchId, moved.now)] : []);
+    return after;
+  }
+
+  /**
+   * The one write of a single game's status (#3284, #3748): the match and its Game 1 together, the
+   * squares job a cancel queues with it. `moved` is null when the match already holds the status.
+   */
+  private async moveGameStatus(event: SportEvent, gameId: string, status: MatchStatus, writable: readonly MatchStatus[], facts: EnterableFactsWrite | null): Promise<{ after: SportEventRoundMatch[]; moved: { from: MatchStatus; cancels: boolean; matchId: string; now: Date } | null }> {
     const sportEventId = event.id;
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const { match } = this.requireGame(sportEventId, bracket, gameId);
     const place = matchPlaceOf(match);
-    if (match.slot.seriesGames !== 1 || (!isMatchUnplayed(status) && status !== MatchStatus.CANCELLED)) {
+    if (match.slot.seriesGames !== 1 || !writable.includes(status)) {
       this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a Game status written by hand');
       throw new SportEventError(
         match.slot.seriesGames === 1
@@ -510,7 +535,7 @@ export class MatchResultService {
         422,
       );
     }
-    if (match.status === status) return bracket;
+    if (match.status === status) return { after: bracket, moved: null };
     const cancels = status === MatchStatus.CANCELLED;
     if (!cancels && match.status !== MatchStatus.CANCELLED) {
       this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a scheduled status for a game that is not cancelled');
@@ -539,7 +564,7 @@ export class MatchResultService {
     const gameOne = gameNumbered(match, 1);
     const result: MatchResultWrite = {
       id: match.id, status, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
-      gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: null },
+      gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: facts },
     };
     // A squares contest on a cancelled game ends Final with no scores (#711, #743), in a job written
     // with it; a game put back on the schedule decides nothing, though its status move is still a
@@ -548,9 +573,8 @@ export class MatchResultService {
     const jobs = cancels ? await this.gamesDecided(sportEventId, gameOne === null ? [] : [gameOne.id], now) : null;
     const after = await this.write(event, bracket, result, [], jobs?.jobs ?? []);
     jobs?.queued();
-    await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, result.status), [], cancels ? [matchDecided(sportEventId, match.id, now)] : []);
     this.deps.logger?.info({ sportEventId, ...place, from: match.status, to: status }, cancels ? 'Cancelled a game' : 'Put a cancelled game back');
-    return after;
+    return { after, moved: { from: match.status, cancels, matchId: match.id, now } };
   }
 
   /**

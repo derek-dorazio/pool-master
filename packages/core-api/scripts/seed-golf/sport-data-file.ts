@@ -101,7 +101,11 @@ const RosterPlayerSchema = z.object({
   /** As a player's `feedIds`: the loader finds or binds the participant by it. */
   feedIds: z.partialRecord(z.enum(ProviderCode), z.string().min(1)).optional(),
   name: z.string().min(1),
-  countryCode: z.string().length(2),
+  /**
+   * The player's birth country, where the file's sources state it. A ROSTER document carries none
+   * (no player feed of ours sends it), so a player whose sources do not state it leaves it out (#3721).
+   */
+  countryCode: z.string().length(2).optional(),
   /** The `key` of the league's team (one of its `players`) the player played for in the file's games. */
   team: z.string().min(1),
   /**
@@ -275,12 +279,13 @@ const MatchSchema = z.object({
    * the match as played, from Game 1 in order, with its start and each side's score and home or
    * away (NONE at a neutral site). Entered with the match's result, Game by Game, through the test
    * series Game route; the result stays the series' own, as the file gives it. Game 1 starts at the
-   * match's `scheduledAt`. Left out for a single game, whose result is its Game 1's.
+   * match's `scheduledAt`. Left out for a single game, whose result is its Game 1's. A drawn game
+   * of a series settled by a shoot-out (MLS round one, #3703) gives each side's `shootoutScore`.
    */
   games: z.array(z.object({
     gameNumber: z.number().int().min(1),
     scheduledAt: z.iso.datetime({ offset: true }),
-    sides: bothSides(z.object({ sideNumber: SideNumberSchema, score: z.number().int().min(0), homeAway: z.enum(HomeAway) }).strict()),
+    sides: bothSides(z.object({ sideNumber: SideNumberSchema, score: z.number().int().min(0), shootoutScore: z.number().int().min(0).optional(), homeAway: z.enum(HomeAway) }).strict()),
   }).strict()).optional(),
 }).strict().refine((match) => match.scheduledAt === undefined || match.scheduledOn === undefined, { error: 'state the start as scheduledAt or scheduledOn, not both' });
 
