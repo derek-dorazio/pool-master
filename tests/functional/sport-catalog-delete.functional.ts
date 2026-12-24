@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { deleteTestSportLeagues, testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
 import { withCurrentSeason } from '../support/event-edition';
 import { createTestSlot, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
@@ -65,6 +66,21 @@ async function loadedRace(client: Client, name: string): Promise<{ sportLeagueId
   return { sportLeagueId: season.league.sportLeagueId, eventId: expectDefined(eventId), participantId };
 }
 
+/**
+ * Takes away the contest setup the load gave the series (its covering template), so the series is
+ * used only by what the case names.
+ */
+async function withoutContestSetup(sportLeagueId: string): Promise<void> {
+  const db = getFunctionalPrisma();
+  await db.contestConfigTemplateSlot.deleteMany({ where: { sportLeagueId } });
+  await db.contestConfigTemplate.deleteMany({ where: { sportLeagueId } });
+}
+
+/** The words of a refused delete: what the API says still uses the series. */
+function refusalMessage(result: { error: unknown }): string | undefined {
+  return z.object({ error: z.object({ message: z.string() }) }).safeParse(result.error).data?.error.message;
+}
+
 /** A loaded race's driver once the root admin has deleted the race: a participant on no event field. */
 async function fieldlessDriver(client: Client, name: string): Promise<{ sportLeagueId: string; participantId: string }> {
   const { sportLeagueId, eventId, participantId } = await loadedRace(client, name);
@@ -100,11 +116,20 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
   it('refuses to delete a sport league that still has a participant with 409 SPORT_LEAGUE_IN_USE, and keeps both (#1853)', async () => {
     const { client } = await rootAdmin();
     const { sportLeagueId, participantId } = await fieldlessDriver(client, 'Rostered Series');
+    await withoutContestSetup(sportLeagueId);
 
-    expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
+    const refused = await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } });
+    expectFunctionalError(refused, { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
+    // Its drivers are all that use it.
+    expect(refusalMessage(refused)).toBe(`Rostered Series ${RUN} still has 6 participants, so it cannot be deleted.`);
 
     expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
     expect((await getParticipant({ throwOnError: false, client, path: { id: participantId } })).response?.status).toBe(200);
+    // With its drivers deleted, nothing holds it back.
+    for (const { id } of await getFunctionalPrisma().participant.findMany({ where: { sportLeagueId }, select: { id: true } })) {
+      expect((await deleteParticipant({ throwOnError: false, client, path: { id } })).response?.status).toBe(204);
+    }
+    expect((await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(204);
   });
 
   it('takes a deleted sport league out of every league\'s favorites, keeping its other favorites, so the league can still save its settings', async () => {
@@ -136,11 +161,18 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
   it('refuses to delete a sport league that still has an event with 409 SPORT_LEAGUE_IN_USE, and keeps it', async () => {
     const { client } = await rootAdmin();
-    const { sportLeagueId } = await loadedRace(client, 'Busy Series');
+    const { sportLeagueId, eventId } = await loadedRace(client, 'Busy Series');
+    await withoutContestSetup(sportLeagueId);
 
-    expectFunctionalError(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
+    const refused = await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } });
+    expectFunctionalError(refused, { status: 409, code: 'SPORT_LEAGUE_IN_USE' });
+    // The race is named as what uses it, beside its drivers.
+    expect(refusalMessage(refused)).toBe(`Busy Series ${RUN} still has 1 event, 6 participants, so it cannot be deleted.`);
 
     expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
+    // With the race deleted, only its drivers are left to name.
+    expect((await deleteEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(204);
+    expect(refusalMessage(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }))).toBe(`Busy Series ${RUN} still has 6 participants, so it cannot be deleted.`);
   });
 
   it('deletes a participant on no event field, taking its provider identities with it, and leaves its sport league', async () => {
