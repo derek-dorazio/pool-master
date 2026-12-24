@@ -20,11 +20,15 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-12-04",
-    "gatheredBy": "load-sport-data, the 2025-26 College Football Playoff as played: seeds, pairings, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Rankings are the final CFP rankings. The National Championship at Hard Rock Stadium (Miami's own stadium) is marked neutral, with Indiana the designated home team as the higher seed. Odds to win are made up. Box scores (#2031): the semifinals' and National Championship's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE college football teams and players endpoints on 2026-12-04 and matched by name and team; five players have since transferred (Cayden Lee to Missouri, Jay Harris to Kansas State, Joshisa Trader to NC State, Roger Saleapaga II to BYU, Winston Watkins Jr. to LSU) and are matched by name and position on their new team. Birth countries from ESPN's athlete records.",
+    "gatheredBy": "load-sport-data, the 2025-26 College Football Playoff as played: seeds, pairings, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Rankings are the final CFP rankings. The National Championship at Hard Rock Stadium (Miami's own stadium) is marked neutral, with Indiana the designated home team as the higher seed. Odds to win are made up. Box scores (#2031): the semifinals' and National Championship's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE college football teams and players endpoints on 2026-12-04 and matched by name and team; five players have since transferred (Cayden Lee to Missouri, Jay Harris to Kansas State, Joshisa Trader to NC State, Roger Saleapaga II to BYU, Winston Watkins Jr. to LSU) and are matched by name and position on their new team. Birth countries from ESPN's athlete records. Quarter scores (#3790): each game's points by quarter from ESPN's postseason scoreboard, which add up to every final score here; no game went to overtime.",
     "sources": [
       {
         "name": "ESPN college football scoreboard, CFP games",
         "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&groups=80&limit=100&dates=20251219"
+      },
+      {
+        "name": "ESPN college football postseason scoreboard, quarter scores of every CFP game",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=2025&seasontype=3&week=1&groups=80&limit=300"
       },
       {
         "name": "2025-26 College Football Playoff (Wikipedia)",
@@ -653,7 +657,48 @@
                     "score": 24
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 17
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 27
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -689,7 +734,48 @@
                     "score": 51
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 13
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 34
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 20
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 48
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 3,
@@ -725,7 +811,48 @@
                     "score": 41
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 27
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 4,
@@ -761,7 +888,48 @@
                     "score": 3
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -797,7 +965,48 @@
                     "score": 38
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -833,7 +1042,48 @@
                     "score": 0
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 13
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 3,
@@ -869,7 +1119,48 @@
                     "score": 34
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 6
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 12
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 21
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 19
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 24
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 4,
@@ -905,7 +1196,48 @@
                     "score": 14
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 14
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 17
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 7
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -941,7 +1273,48 @@
                     "score": 56
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 14
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 35
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 15
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 42
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 2,
@@ -977,7 +1350,48 @@
                     "score": 27
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 17
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 13
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 17
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 16
+                    }
+                  ]
+                }
+              ]
             },
             {
               "matchNumber": 1,
@@ -1009,7 +1423,48 @@
                     "score": 27
                   }
                 ]
-              }
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 2,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 10
+                    }
+                  ]
+                },
+                {
+                  "periodNumber": 3,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 7
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 17
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "boxScores": [
