@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { addEventParticipants, createContest, createParticipant, deleteContest, getContest, listContestConfigTemplates, listEventParticipants, openContest, updateContestConfigTemplate, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, createTestEvent, inCurrentSeason, promoteToRootAdmin } from './builders';
+import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, deleteContest, getContest, getEventBracket, listContestConfigTemplates, listEventParticipants, openContest, releaseEvent, removeEventParticipant, updateContestConfigTemplate, updateEvent, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { ContestFormat, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
+import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, inCurrentSeason, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { createMatchRow } from '../support/match-rows';
-import { deleteTestSportLeagues } from '../support/test-slots';
-import { insertTestSportLeague } from '../support/test-sport-league';
-import { deleteRunParticipants } from './season-seats';
 import { loadedRaces, RACE_DRIVERS, raceDrivers, releaseRace } from './loaded-race';
+import { squaresGameIdOf } from './squares-games';
+import { standardPricingFor } from './standard-pricing';
+import { tierSetSlotPath } from './tier-set-slot';
 import { raceSeason } from '../support/test-data-races';
-import { deleteTestDataLeagues } from '../support/test-data-league';
-import type { TestRoundSlot } from '../support/event-edition';
+import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
+import { unmappedRoundSlotsFor, unmappedSlotFor, type TestRoundDefinition } from '../support/sync-slots';
+import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 
 // A commissioner's Create contest is refused, each rule with its own code, before anything is
 // written (#2684): the events must be released with a field, of one sport league and one Season,
@@ -22,59 +22,21 @@ import type { TestRoundSlot } from '../support/event-edition';
 // Every refusal row names the rule it proves.
 
 const RUN = `setup-refusals-${Date.now()}`;
-const YEAR = 2099;
-
-const created = {
-  sportEventIds: new Set<string>(),
-  participantIds: new Set<string>(),
-  sportLeagueIds: new Set<string>(),
-};
-
-async function cleanup(): Promise<void> {
-  const db = getFunctionalPrisma();
-  const eventIds = [...created.sportEventIds];
-  if (eventIds.length) {
-    await unlinkContestsFromSportEvents(db, eventIds);
-    await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
-    await db.sportEventParticipant.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
-    await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
-    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
-  }
-  if (created.participantIds.size) {
-    await deleteRunParticipants(db, [...created.participantIds], { unfieldedOnly: false });
-  }
-  // The run's own leagues take their contest types (the copies made for them) with them.
-  if (created.sportLeagueIds.size) {
-    await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
-  }
-}
 
 afterAll(async () => {
   await cleanupFunctionalData();
-  await cleanup();
   await deleteTestDataLeagues(getFunctionalPrisma());
   await disconnectFunctionalPrisma();
 });
 
-/**
- * A test event made through the API and then marked released in the database, standing in for an
- * event a root admin released: a refusal decided before its field, tiers or prices are read
- * needs none of them. `driverIds` puts that field on it.
- */
-async function markedReleased(client: Client, event: { sportLeagueId: string; name: string; startDate: string; driverIds?: readonly string[]; roundSlots?: TestRoundSlot[]; rounds?: number; year?: number }): Promise<string> {
-  const made = await createTestEvent({
-    client,
-    body: { sportLeagueId: event.sportLeagueId, championshipYear: event.year ?? YEAR, name: `${event.name} ${RUN}`, startDate: event.startDate, autoLifecycleEnabled: false, ...(event.roundSlots && { roundSlots: event.roundSlots }), ...(event.rounds !== undefined && { rounds: event.rounds }) },
-  });
-  const eventId = expectDefined(made.data, `event ${event.name}`).event.id;
-  created.sportEventIds.add(eventId);
-  if (event.driverIds) {
-    expect((await addEventParticipants({ client, path: { eventId }, body: { participantIds: [...event.driverIds] } })).data.added).toBe(event.driverIds.length);
-  }
-  await getFunctionalPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.SCHEDULED } });
-  return eventId;
+/** Releases a loaded event of games as a root admin sets one up: its automatic lifecycle held, tiered by the league's split, and priced by the Standard profile. */
+async function releaseGames(client: Client, eventId: string): Promise<void> {
+  expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
+  const slotPath = await tierSetSlotPath(client, eventId);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: {} })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: await standardPricingFor(client) })).response?.status).toBe(200);
+  const released = await releaseEvent({ throwOnError: false, client, path: { eventId } });
+  expect([released.error, released.response?.status]).toEqual([undefined, 200]);
 }
 
 type CreateBody = CreateContestData['body'];
@@ -94,36 +56,47 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     await promoteToRootAdmin(admin);
     const a = admin.client;
     const db = getFunctionalPrisma();
-    // The run's own series, its races loaded as test data a few days ahead and released by hand.
-    const series = await loadedRaces(a, db, { leagueName: `Refusal Cup ${RUN}`, suffix: RUN, races: [{ externalId: 'harbour', name: `Harbour 400 ${RUN}`, day: 0 }, { externalId: 'valley', name: `Valley 500 ${RUN}`, day: 7 }] });
-    const seriesId = series.season.league.sportLeagueId;
-    const [first, second] = series.eventIds.map((id) => expectDefined(id));
-    const { championshipYear } = await db.sportLeagueSeason.findUniqueOrThrow({ where: { id: series.season.league.seasonId }, select: { championshipYear: true } });
+    // The run's own series, its races loaded as test data a few days ahead and released by hand:
+    // two run in slots of their own, one whose drivers the root admin then takes off its field, and
+    // one on a final, a slot of its own kind listed by a contest type of its own.
+    const league = await testDataLeague(db, { sport: Sport.AUTO_RACING, name: `Refusal Cup ${RUN}` });
+    const seriesId = league.sportLeagueId;
+    const { key: finalKey } = await unmappedSlotFor(db, { sportLeagueId: seriesId, seasonIds: [league.seasonId], slotKind: 'FINAL', coveringTemplateKey: 'refusal-playoff-cover' });
+    const field = raceDrivers(RUN);
+    const series = await raceSeason(db, league, [
+      { externalId: 'harbour', name: `Harbour 400 ${RUN}`, day: 0, field },
+      { externalId: 'valley', name: `Valley 500 ${RUN}`, day: 7, field },
+      { externalId: 'empty-grid', name: `Empty Grid 200 ${RUN}`, day: 14, field },
+      { externalId: 'playoff', name: `Playoff 350 ${RUN}`, day: 21, field, slotKey: finalKey },
+    ]);
+    await series.load(a);
+    const [first, second, unloaded, playoff] = await Promise.all(['harbour', 'valley', 'empty-grid', 'playoff'].map((externalId) => series.eventIdOf(a, externalId)));
+    const { championshipYear } = await db.sportLeagueSeason.findUniqueOrThrow({ where: { id: league.seasonId }, select: { championshipYear: true } });
     // The same series' race of the Season before, loaded into that Season while it is the current one.
     await inCurrentSeason(seriesId, championshipYear - 1);
     const lastSeasonId = expectDefined((await db.sportLeague.findUniqueOrThrow({ where: { id: seriesId }, select: { currentSeasonId: true } })).currentSeasonId ?? undefined);
-    const before = await raceSeason(db, { ...series.season.league, seasonId: lastSeasonId, providerSeasonId: `${series.season.league.providerSeasonId}-before` }, [
-      { externalId: 'old-mill', name: `Old Mill 300 ${RUN}`, day: 14, field: raceDrivers(RUN) },
+    const before = await raceSeason(db, { ...league, seasonId: lastSeasonId, providerSeasonId: `${league.providerSeasonId}-before` }, [
+      { externalId: 'old-mill', name: `Old Mill 300 ${RUN}`, day: 14, field },
     ]);
     await before.load(a);
     const lastSeason = await before.eventIdOf(a, 'old-mill');
     await inCurrentSeason(seriesId, championshipYear);
     const other = await loadedRaces(a, db, { leagueName: `Refusal Series ${RUN}`, suffix: `other ${RUN}`, races: [{ externalId: 'elsewhere-250', name: `Elsewhere 250 ${RUN}`, day: 0 }, { externalId: 'elsewhere-260', name: `Elsewhere 260 ${RUN}`, day: 7 }] });
     const [otherLeague, otherLeagueCapped] = other.eventIds.map((id) => expectDefined(id));
-    for (const eventId of [first, second, lastSeason, otherLeague]) await releaseRace(a, eventId);
+    for (const eventId of [first, second, unloaded, playoff, lastSeason, otherLeague]) await releaseRace(a, eventId);
     await releaseRace(a, otherLeagueCapped, 60_000);
-    const seriesDrivers = expectDefined((await listEventParticipants({ client: a, path: { eventId: first } })).data).participants.map((row) => row.participantId);
+    // A released race whose every driver the root admin has taken off its field.
+    for (const row of expectDefined((await listEventParticipants({ client: a, path: { eventId: unloaded } })).data).participants) {
+      const removed = await removeEventParticipant({ throwOnError: false, client: a, path: { eventId: unloaded, sportEventParticipantId: row.id } });
+      expect([removed.error, removed.response?.status]).toEqual([undefined, 204]);
+    }
 
     races = {
       first,
       second,
       lastSeason,
-      unloaded: await markedReleased(a, { sportLeagueId: seriesId, name: 'Empty Grid 200', startDate: '2099-04-19T19:30:00.000Z', year: championshipYear }),
-      // A race on a slot of its own kind, which no contest type of the series lists.
-      playoff: await markedReleased(a, {
-        sportLeagueId: seriesId, name: 'Playoff 350', startDate: '2099-04-26T19:30:00.000Z', driverIds: seriesDrivers, year: championshipYear,
-        roundSlots: [{ slotKind: SlotKind.FINAL }],
-      }),
+      unloaded,
+      playoff,
       otherLeague,
       otherLeagueCapped,
     };
@@ -151,7 +124,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
 
   // Each row: the rule, the request, and the refusal it answers.
   const rows: [string, () => CreateBody, { status: number; code: string }][] = [
-    ['an event released with no field yet', () => tiered([races.unloaded]), { status: 422, code: 'SPORT_EVENT_FIELD_NOT_LOADED' }],
+    ['an event released whose field is now empty', () => tiered([races.unloaded]), { status: 422, code: 'SPORT_EVENT_FIELD_NOT_LOADED' }],
     ['a template that does not exist', () => tiered([races.first], { templateId: randomUUID() }), { status: 422, code: 'CONTEST_CONFIGURATION_INVALID' }],
     ['an event that does not exist', () => tiered([randomUUID()]), { status: 404, code: 'SPORT_EVENT_NOT_FOUND' }],
     ['events of two sport leagues', () => tiered([races.first, races.otherLeague]), { status: 422, code: 'CONTEST_EVENTS_LEAGUE_MISMATCH' }],
@@ -204,7 +177,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
 describe('SDK Functional: Create contest refuses a game contest its event or game cannot make', () => {
   let commissioner: Client;
   let leagueId: string;
-  let events: { title: string; emptyWeek: string; undecidedWeek: string };
+  let events: { title: string; emptyWeek: string; undecided: string };
   let titleGameId: string;
   let templates: { squares: string; bracket: string; pickEm: string; tiered: string };
 
@@ -213,45 +186,56 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
     await promoteToRootAdmin(admin);
     const a = admin.client;
     const db = getFunctionalPrisma();
-    const { id: sportLeagueId } = await insertTestSportLeague(db, { sport: Sport.FOOTBALL, name: `Refusal Football ${RUN}` });
-    created.sportLeagueIds.add(sportLeagueId);
-    const teamIds: string[] = [];
-    for (const team of ['Owls', 'Hawks', 'Wolves', 'Bears']) {
-      const participant = await createParticipant({ client: a, body: { sportLeagueId, participantType: 'TEAM', name: `${team} ${RUN}` } });
-      const id = expectDefined(participant.data, team).participant.id;
-      created.participantIds.add(id);
-      teamIds.push(id);
-    }
-    const teams = { driverIds: teamIds };
-    events = {
-      // A title game in four quarters on a slot that takes squares, not yet kicked off.
-      title: await markedReleased(a, {
-        sportLeagueId, name: 'Title Game', startDate: '2099-02-07T23:30:00.000Z', ...teams,
-        roundSlots: [{ slotKind: SlotKind.FINAL, squaresEligible: true, periods: { unit: PeriodUnit.QUARTER, count: 4 } }],
-      }),
-      emptyWeek: await markedReleased(a, { sportLeagueId, name: 'Week With No Games', startDate: '2099-09-10T17:00:00.000Z', rounds: 1, ...teams }),
-      undecidedWeek: await markedReleased(a, { sportLeagueId, name: 'Week Still Waiting', startDate: '2099-09-17T17:00:00.000Z', rounds: 1, ...teams }),
+    // The run's own football league, its games loaded as test data documents a few days ahead: a
+    // title slot of games in four quarters that takes squares, none kicked off; a week whose every
+    // game is called off; and a knockout whose later rounds' teams are still to be decided.
+    const league = await testDataLeague(db, { sport: Sport.FOOTBALL, name: `Refusal Football ${RUN}` });
+    const slotOf = async (round: Partial<Pick<TestRoundDefinition, 'squaresEligible' | 'periods'>> = {}) =>
+      (await unmappedSlotFor(db, { sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId], ...round })).key;
+    const titleSlot = await slotOf({ squaresEligible: true, periods: { unit: PeriodUnit.QUARTER, count: 4 } });
+    const emptySlot = await slotOf();
+    const calendar = testDataCalendar();
+    // Eight teams to each event's field, so that it fills the league's tiers.
+    const teams = ['owls', 'hawks', 'wolves', 'bears', 'foxes', 'stags', 'otters', 'herons'];
+    const field = teams.map((team, index) => ({ externalId: team, ranking: index + 1 }));
+    const title = weekOfGames({ externalId: 'title', name: `Title Game ${RUN}`, slotKey: titleSlot, teams, kickoffs: [20, 21, 22, 23].map((hour) => calendar.at(0, hour)) });
+    const emptyWeek = weekOfGames({ externalId: 'empty-week', name: `Week With No Games ${RUN}`, slotKey: emptySlot, teams, kickoffs: [17, 18, 19, 20].map((hour) => calendar.at(1, hour)) });
+    // A seated knockout whose quarter-finals are stated: its semi-finals and final wait on their results.
+    const knockoutKeys = await unmappedRoundSlotsFor(db, {
+      sportLeagueId: league.sportLeagueId, seasonIds: [league.seasonId], competitionCode: 'KNOCKOUT',
+      rounds: [{ slotKind: 'QUARTERFINAL', seats: [1, 8, 4, 5, 2, 7, 3, 6].map((seed, index) => [seed, Math.floor(index / 2) + 1, index % 2 === 0 ? HOME_SIDE : AWAY_SIDE] as const) }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }],
+    });
+    const seedOf = (team: string) => teams.indexOf(team) + 1;
+    const undecided: HeadToHeadEvent = {
+      externalId: 'knockout', name: `Knockout Still Waiting ${RUN}`, slotKeys: knockoutKeys, startDay: calendar.day(1), endDay: calendar.day(3), field,
+      matches: [['owls', 'herons'], ['bears', 'foxes'], ['hawks', 'otters'], ['wolves', 'stags']].map(([home, away], index) => ({
+        slotKey: expectDefined(knockoutKeys[0]),
+        games: [{ externalId: `quarter-final ${String(index + 1)}`, gameNumber: 1, start: { at: calendar.at(1, 21) }, homeTeam: expectDefined(home), awayTeam: expectDefined(away) }],
+      })),
     };
-    // The games, as the events sync writes them: the title game's two teams, and a week game one
-    // of whose teams is still to be decided.
-    const fieldOf = async (sportEventId: string) => db.sportEventParticipant.findMany({ where: { sportEventId }, orderBy: { id: 'asc' }, select: { id: true } });
-    const placeOf = async (sportEventId: string) => db.sportEventRound.findFirstOrThrow({ where: { sportEventId }, select: { id: true, sportEventSlotId: true } });
-    const [titleField, titleRound, weekField, weekRound] = await Promise.all([fieldOf(events.title), placeOf(events.title), fieldOf(events.undecidedWeek), placeOf(events.undecidedWeek)]);
-    await createMatchRow(db, {
-      sportEventId: events.title, sportEventRoundId: titleRound.id, sportEventSlotId: expectDefined(titleRound.sportEventSlotId), matchNumber: 1,
-      teams: [expectDefined(titleField[0]).id, expectDefined(titleField[1]).id], isNeutralSite: true, scheduledDate: new Date('2099-02-07T23:30:00.000Z'),
+    const season = headToHeadSeason(league, calendar, { teams: teams.map((team) => ({ externalId: team, name: `${team} ${RUN}` })), events: [title, emptyWeek, undecided],
+      seats: [{
+        eventExternalId: undecided.externalId,
+        seats: teams.map((team) => ({ teamExternalId: team, seedGroupCode: 'LEAGUE', conferenceCode: null, seed: seedOf(team), playIn: null, unseeded: null, groupSetSeat: null })),
+        seedGroupNames: [],
+        playInLinks: [],
+      }],
     });
-    await createMatchRow(db, {
-      sportEventId: events.undecidedWeek, sportEventRoundId: weekRound.id, sportEventSlotId: expectDefined(weekRound.sportEventSlotId), matchNumber: 1,
-      teams: [expectDefined(weekField[0]).id, null], isNeutralSite: false, scheduledDate: new Date('2099-09-17T17:00:00.000Z'),
-    });
-    titleGameId = (await db.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: events.title }, select: { id: true } })).id;
+    await season.load(a);
+    const [titleId, emptyWeekId, undecidedId] = await Promise.all([title, emptyWeek, undecided].map((event) => loadedEventId(a, league, event.externalId)));
+    for (const eventId of [titleId, emptyWeekId, undecidedId]) await releaseGames(a, eventId);
+    // Every game of the empty week is called off once it is released, as the feed states a postponement.
+    await season.play(a, [1, 2, 3, 4].map((matchNumber) => ({ eventExternalId: emptyWeek.externalId, gameExternalId: weekGameKey(emptyWeek.externalId, matchNumber), cancelled: true as const })));
+    expect(expectDefined((await getEventBracket({ client: a, path: { eventId: emptyWeekId } })).data).matches.map((game) => game.status)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED', 'CANCELLED']);
+    events = { title: titleId, emptyWeek: emptyWeekId, undecided: undecidedId };
+    const [titleGame] = expectDefined((await getEventBracket({ client: a, path: { eventId: titleId } })).data).matches;
+    titleGameId = await squaresGameIdOf(a, titleId, expectDefined(titleGame).id);
     // The league's contest types, as a migration gives a new league (copies of a seeded league's).
     templates = {
       squares: await contestTemplateFor([events.title], ContestType.SQUARES),
       bracket: await contestTemplateFor([events.title], ContestType.BRACKET),
       tiered: await contestTemplateFor([events.title], ContestType.TIERED),
-      pickEm: await contestTemplateFor([events.emptyWeek, events.undecidedWeek], ContestType.PICK_EM),
+      pickEm: await contestTemplateFor([events.emptyWeek, events.undecided], ContestType.PICK_EM),
     };
 
     const built = await buildLeagueWithCommissioner({ displayName: 'Game Chief', leagueName: `Game Row ${RUN}` });
@@ -278,7 +262,7 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
       name: `Bracket ${RUN}`, sportEventIds: [events.title, events.emptyWeek], contestType: ContestType.BRACKET, templateId: templates.bracket,
     }), { status: 422, code: 'CONTEST_BRACKET_SINGLE_EVENT' }],
     ['a pick\'em on a week with no games to pick', () => pickEm(events.emptyWeek), { status: 422, code: 'CONTEST_EVENT_HAS_NO_GAMES' }],
-    ['a pick\'em on a week with a game whose team is still to be decided', () => pickEm(events.undecidedWeek), { status: 422, code: 'CONTEST_EVENT_GAME_UNDECIDED' }],
+    ['a pick\'em on a knockout with a game whose teams are still to be decided', () => pickEm(events.undecided), { status: 422, code: 'CONTEST_EVENT_GAME_UNDECIDED' }],
   ];
 
   it.each(rows)('refuses %s, and writes no contest', async (_rule, body, refusal) => {
