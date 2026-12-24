@@ -38,8 +38,9 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   league's event now asks by where the event is in the schedule, its **feed scope**
   (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
   of the event's Season slots (`REG:12`), with how its competition groups its slots. An event of
-  a league with a row in the **games endpoint table** (the NFL's
-  and the Premier League's: `NFL_GAMES_ENDPOINT`, `EPL_MATCHES_ENDPOINT`) is read by one generic
+  a league with a row in the **games endpoint table** (the NFL's, `NFL_GAMES_ENDPOINT`, and every
+  soccer league read by matchweek, `soccerMatchweekEndpoint(paths)` built from the league's row of
+  `BALLDONTLIE_PATHS`: the Premier League and MLS share one reader, #3857) is read by one generic
   read (`readSlotGames`). It reads the Season's games from the row's path and keeps those whose
   code is one asked for. `gameSlotCodeOf`, the one builder of a code from a game, builds that code
   from the row's season-type field and spelling and its place field, and compares it whole,

@@ -215,6 +215,14 @@ export const BALLDONTLIE_RECORDINGS: readonly BalldontlieRecording[] = [
     codes: [],
     covers: 'the 2025 season\'s twenty teams',
   },
+  {
+    file: 'mls/recorded-teams-2025.json',
+    path: BALLDONTLIE_PATHS.mls.teams,
+    query: { season: 2025 },
+    schema: soccerTeamListSchema,
+    codes: [],
+    covers: 'the 2025 season\'s thirty clubs',
+  },
 ];
 
 /** A recording's query as the vendor receives it: an array is sent once per item, under its key. */
