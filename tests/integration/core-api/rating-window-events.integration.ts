@@ -41,6 +41,7 @@ import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters
 import { testDomainEvents } from '../../support/domain-events';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { recordStatements } from '../statement-log';
+import { expectSameStatementCount } from '../query-scaling';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
@@ -516,5 +517,38 @@ describe('the events sync\'s rating-window events', () => {
     expect([...new Set(queued.map((job) => job.type))].sort()).toEqual(RATING_WEEK_FOLLOW_UPS);
     // No contest covers the week, so the settle and crown jobs find nothing to move.
     expect(await getPrisma().contestSeasonSlot.count({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } })).toBe(0);
+  });
+});
+
+describe('a week\'s finals cost the same statements for 2 Games as for 20', () => {
+  /** A rating week of `rows` games, each between two teams of its own, loaded as the events and field syncs load it, its games ids of this seed's own. */
+  async function weekOfGames(rows: number) {
+    const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const seed = randomUUID().slice(0, 6);
+    const games: ProviderRegularSeasonGame[] = Array.from({ length: rows }, (_unused, index) => ({
+      providerGameId: `${seed}-${String(index)}`,
+      startsAt: new Date(week.startsAt.getTime() + DAY + index * MINUTE),
+      startsAtPrecision: StartPrecision.DATE_TIME,
+      completed: true,
+      teams: [String(100 + 2 * index), String(101 + 2 * index)],
+    }));
+    const seasonSlotId = weeks[2027].get(2) ?? '';
+    await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, games).sync, league.id);
+    const sportEventId = (await eventOnSlot(seasonSlotId)).event?.id ?? '';
+    await fieldTeams(league.id, sportEventId, games.flatMap((game) => game.teams));
+    await integrationSportEventServices(getAppPrisma()).providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
+    return { sportEventId, games };
+  }
+
+  it('SYNC_EVENT_SCORES writes the finals of a week of 2 Games and of 20 in the same statements: its Games, side results and follow-up jobs are read and written in batches', async () => {
+    await expectSameStatementCount({
+      seed: weekOfGames,
+      call: async ({ sportEventId, games }) => {
+        await publishFinals(sportEventId, games.map((game, index) => ({ game, scores: [80 + index, 70] as const })));
+        return getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId, status: 'COMPLETED' } });
+      },
+      rowsShown: (finals) => finals,
+    });
   });
 });
