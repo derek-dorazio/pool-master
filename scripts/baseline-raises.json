@@ -3569,6 +3569,12 @@
       "key": "rebuildsBoards",
       "now": 0,
       "reason": "retired by #3687"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "notEligible",
+      "now": 0,
+      "reason": "retired by #3715"
     }
   ]
 }

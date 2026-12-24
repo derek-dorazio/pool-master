@@ -42,6 +42,29 @@ export class PrismaParticipantRepository implements ParticipantRepository {
     return rows.map(mapToParticipant);
   }
 
+  async findFieldCandidates(input: { sportLeagueId: string; sportLeagueSeasonId: string; testData: boolean }): Promise<Participant[]> {
+    const rows = await this.prisma.participant.findMany({
+      // A player the Season's roster holds at a position no field picks is the league's, but no field's (#3715).
+      where: {
+        sportLeagueId: input.sportLeagueId,
+        isTestData: input.testData,
+        rosterRows: { none: atPositionNoFieldPicks(input.sportLeagueSeasonId) },
+      },
+      orderBy: [{ ranking: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
+    });
+    return rows.map(mapToParticipant);
+  }
+
+  async findNotPickable(input: { sportLeagueSeasonId: string; participantIds: readonly string[] }): Promise<string[]> {
+    if (input.participantIds.length === 0) return [];
+    const rows = await this.prisma.participant.findMany({
+      where: { id: { in: [...input.participantIds] }, rosterRows: { some: atPositionNoFieldPicks(input.sportLeagueSeasonId) } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  }
+
   /**
    * Writes only the rankings that change, one update per ranking value, in one transaction (#3122,
    * as the participants grid save does, #1308). Scoped to the sport league so a participant of
@@ -273,4 +296,9 @@ function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdA
     status: participant.status,
     isTestData: participant.isTestData,
   };
+}
+
+/** A roster row in the Season at a position no field picks (#3715): the one rule of who is no field's. */
+function atPositionNoFieldPicks(sportLeagueSeasonId: string) {
+  return { sportLeagueSeasonId, position: { isFieldEligible: false } };
 }

@@ -12,6 +12,8 @@ import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/module
 import { PrismaParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
+import { PrismaParticipantRepository } from '../../../packages/core-api/src/adapters/prisma-participant-repository';
+import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
@@ -24,9 +26,11 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
 import { fetchThenWrite } from '../../support/fetch-then-write';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
+import { createSportEventRow } from '../../support/sport-event-rows';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 
 /** A roster write that met no standing override of a player's name (#3285). */
 const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
@@ -104,7 +108,7 @@ const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLe
 });
 
 describe('the roster sync', () => {
-  it('rosters each player with an eligible position on a mapped team as a new player of the league, and leaves off the rest', async () => {
+  it('rosters each player whose code names a position on a mapped team as a new player of the league, one no field picks too, and leaves off the rest (#3715)', async () => {
     const { league, seasonId } = await rosteredLeague();
     const { run } = rosterSync(() => [
       { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
@@ -115,10 +119,60 @@ describe('the roster sync', () => {
 
     await run(league.id);
 
+    // The kicker's position is no field's, but he is the Chiefs' player: he is rostered, so his box score lines map.
+    // The linebacker's code names no position of the league, and the free agent has no team.
     expect(await rowsOf(seasonId)).toEqual([
+      { player: { name: 'Harrison Butker', participantType: ParticipantType.INDIVIDUAL }, team: { name: 'Kansas City Chiefs' }, position: { code: 'K' }, lastSeenAt: expect.any(Date) },
       { player: { name: 'Patrick Mahomes', participantType: ParticipantType.INDIVIDUAL }, team: { name: 'Kansas City Chiefs' }, position: { code: 'QB' }, lastSeenAt: expect.any(Date) },
     ]);
-    await expect(getPrisma().participantProviderMapping.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(1);
+    await expect(getPrisma().participantProviderMapping.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
+  });
+
+  it('offers a player the roster holds at a position no field picks to no field: not in an event\'s player rows, not among the candidates to add, and not rated (#3715)', async () => {
+    const { league, seasonId, chiefs } = await rosteredLeague();
+    const prisma = getPrisma();
+    const { run } = rosterSync(() => [
+      { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+      { externalId: '35', name: 'Harrison Butker', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'K' },
+    ]);
+    await run(league.id);
+    const locks = rowLocksOver(prisma);
+    const names = async (ids: readonly string[]) => (await prisma.participant.findMany({ where: { id: { in: [...ids] } }, select: { name: true } })).map((row) => row.name);
+
+    const fieldRows = await new PrismaSportLeagueRosterRepository(prisma, locks).findPlayersOfTeams({ sportLeagueId: league.id, sportLeagueSeasonId: seasonId, teamIds: [chiefs.id] });
+    const candidates = await new PrismaParticipantRepository(prisma, locks).findFieldCandidates({ sportLeagueId: league.id, sportLeagueSeasonId: seasonId, testData: false });
+    const rated = await new PrismaPlayerRatingRepository(prisma, locks).findRosterRows(seasonId);
+
+    expect(await names(fieldRows.map((row) => row.playerParticipantId))).toEqual(['Patrick Mahomes']);
+    expect(candidates.filter((row) => row.participantType === ParticipantType.INDIVIDUAL).map((row) => row.name)).toEqual(['Patrick Mahomes']);
+    expect(await names(rated.map((row) => row.participantId))).toEqual(['Patrick Mahomes']);
+    // The add-to-field refusal asks the same rule of the ids it is sent, on the app's client.
+    const everyone = (await prisma.participant.findMany({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } })).map((row) => row.id);
+    expect(await names(await new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findNotPickable({ sportLeagueSeasonId: seasonId, participantIds: everyone }))).toEqual(['Harrison Butker']);
+  });
+
+  it('refuses adding a player the roster holds at a position no field picks to an event of its Season with 409 FIELD_PARTICIPANT_NOT_PICKABLE, and leaves the field as it was (#3715)', async () => {
+    const { league, seasonId } = await rosteredLeague();
+    const prisma = getPrisma();
+    const { run } = rosterSync(() => [
+      { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+      { externalId: '35', name: 'Harrison Butker', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'K' },
+    ]);
+    await run(league.id);
+    const idOf = async (name: string) => (await prisma.participant.findFirstOrThrow({ where: { sportLeagueId: league.id, name }, select: { id: true } })).id;
+    const [quarterback, kicker] = [await idOf('Patrick Mahomes'), await idOf('Harrison Butker')];
+    const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+      sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: `Roster Week ${randomUUID()}`, startDate: new Date('2084-09-10T17:00:00.000Z'), status: 'DRAFT', autoLifecycleEnabled: false,
+    });
+    const { headers } = await createTestUser({ displayName: 'Roster Field Admin', isRootAdmin: true });
+
+    const refused = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/participants`, headers, payload: { participantIds: [quarterback, kicker] } });
+
+    expect(refused.statusCode).toBe(409);
+    expect(zErrorEnvelope.parse(refused.json())).toMatchObject({ error: { code: 'FIELD_PARTICIPANT_NOT_PICKABLE' } });
+    await expect(prisma.sportEventParticipant.count({ where: { sportEventId: event.id } })).resolves.toBe(0);
+    const added = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/participants`, headers, payload: { participantIds: [quarterback] } });
+    expect(added.statusCode).toBe(200);
   });
 
   it('makes no player for one a provider switch\'s re-map left for a root admin to map while that finding is open, and rosters him once it is resolved', async () => {
@@ -448,7 +502,7 @@ describe('the roster sync', () => {
     await expect(row(PositionProviderCodeMeaning.NAMES_POSITION, null)).rejects.toThrow(/sport_league_position_provider_mappings_meaning_position_check/);
   });
 
-  it('leaves off a player whose position code the league has no row for, raising one unmapped-position warning per code, and resolves it on the next full sync once the code is mapped (#3602)', async () => {
+  it('leaves off a player whose position code the league has no row for, raising one unmapped-position warning per code, and rosters him and resolves it on the next full sync once the code is mapped (#3602, #3715)', async () => {
     const { league, seasonId, providerId } = await rosteredLeague();
     const prisma = getPrisma();
     const { run } = rosterSync(() => [
@@ -471,7 +525,8 @@ describe('the roster sync', () => {
     await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: corner.id, sportLeagueProviderMappingId: mapping.sportLeagueProviderMappingId, providerCode: 'CB' } });
     await run(league.id);
 
-    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Patrick Mahomes']);
+    // A corner is no field's pick, but the league's player (#3715): once his code is mapped he is rostered.
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Jaylen Watson', 'Patrick Mahomes', 'Trent McDuffie']);
     expect((await unmapped()).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 
@@ -494,7 +549,7 @@ describe('the roster sync', () => {
     })).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
   });
 
-  it('maps each position by the identity mapping action, the ones no field picks too, so a roster naming positions by our own codes raises no unmapped warning and resolves the open ones', async () => {
+  it('maps each position by the identity mapping action, the ones no field picks too, so a roster naming positions by our own codes rosters every player, raises no unmapped warning and resolves the open ones', async () => {
     const prisma = getPrisma();
     const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Own Codes ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
     const mappingId = await syncLeagueTo(prisma, league.id, 'nfl');
@@ -525,7 +580,7 @@ describe('the roster sync', () => {
     expect(await openUnmapped()).toEqual([]);
     await run(league.id);
     expect(await openUnmapped()).toEqual([]);
-    expect((await rowsOf(expectDefined(seasonId))).map((row) => row.player.name)).toEqual(['Patrick Mahomes']);
+    expect((await rowsOf(expectDefined(seasonId))).map((row) => row.player.name)).toEqual(['Patrick Mahomes', 'Trent McDuffie']);
     expect(await prisma.sportLeaguePositionProviderMapping.findMany({
       where: { sportLeagueId: league.id },
       select: { providerCode: true, meaning: true },
