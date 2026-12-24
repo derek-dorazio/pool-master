@@ -205,7 +205,7 @@ export type RosterPickPool = (typeof RosterPickPool)[keyof typeof RosterPickPool
 
 /**
  * The one answer to which table holds a contest's roster picks (#3075), from its coverage
- * (`ContestRepository.findCoverageMode`): a contest covering a whole Season picks Season teams;
+ * (`ContestConfiguration.coverageMode`): a contest covering a whole Season picks Season teams;
  * any other, its event's field rows. The draw, a member's pick change and the locked entry read
  * all take it from here.
  */

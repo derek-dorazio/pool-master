@@ -553,7 +553,6 @@ export function fakeParticipantProviderMappingRepo(
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   const repo: Omit<ContestRepository, 'findHeadById' | 'findByIds'> & Partial<ContestRepository> = {
     findById: one(),
-    findCoverageMode: one(),
     findSquadsYetToEnter: many(),
     // Each contest asked about, with results newer on every read: a fake service computes every
     // board it reads, as the in-memory world's does (#3114).

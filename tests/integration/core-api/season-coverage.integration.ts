@@ -340,16 +340,15 @@ describe('a contest\'s coverage once made (#2971)', () => {
 });
 
 describe('the reads a whole-Season contest adds (#2971)', () => {
-  it('ContestRepository.findCoverageMode reads the mode of the template the contest was made from, and null for a contest with no configuration or no contest', async () => {
+  it('ContestConfigurationRepository.findByContest reads the coverage mode of the template the contest was made from with its configuration, and no configuration for a contest with none', async () => {
     const fixture = await seedSeasonContest();
     const bare = await seedSeasonContest();
-    const contests = integrationAdapters().contests;
+    const configurations = integrationAdapters().contestConfigurations;
     const configuration = await withFixtureConfiguration(getPrisma(), { id: fixture.contestId, contestType: ContestType.RANDOM_DRAW });
     const template = await getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: configuration.templateId }, select: { coverageMode: true } });
 
-    await expect(contests.findCoverageMode(fixture.contestId)).resolves.toBe(template.coverageMode);
-    await expect(contests.findCoverageMode(bare.contestId)).resolves.toBeNull();
-    await expect(contests.findCoverageMode(randomUUID())).resolves.toBeNull();
+    await expect(configurations.findByContest(fixture.contestId)).resolves.toMatchObject({ coverageMode: template.coverageMode });
+    await expect(configurations.findByContest(bare.contestId)).resolves.toBeNull();
   });
 
   it('BracketSeatRepository.findSeasonTeamIds lists the Season\'s teams by id, and none of another Season\'s', async () => {

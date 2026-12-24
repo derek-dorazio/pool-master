@@ -22,7 +22,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach, type TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -231,16 +231,6 @@ export class PrismaContestRepository implements ContestRepository {
         return event === undefined ? [] : [[event.id, { sportEventId: event.id, resultsVersion: event.resultsVersion, scheduleVersion: event.scheduleVersion }] as const];
       })).values()],
     }));
-  }
-
-  async findCoverageMode(id: string): Promise<TemplateCoverageMode | null> {
-    const row = await this.prisma.contest.findUnique({
-      where: { id },
-      select: { configuration: { select: { template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } } },
-      // One statement: a roster room reads it with every pick change (#3075).
-      relationLoadStrategy: 'join',
-    });
-    return row?.configuration?.template.coverageMode ?? null;
   }
 
   async findById(id: string): Promise<Contest | null> {

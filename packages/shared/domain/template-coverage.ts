@@ -80,7 +80,7 @@ const ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE = {
 } as const satisfies Readonly<Record<ContestType, boolean>>;
 
 /** Whether a template of this contest type may take `SEASON` coverage. */
-export function allowsSeasonCoverage(contestType: ContestType): boolean {
+function allowsSeasonCoverage(contestType: ContestType): boolean {
   return ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE[contestType];
 }
 

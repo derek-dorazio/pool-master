@@ -35,7 +35,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestType,
-  allowsSeasonCoverage,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
@@ -876,7 +875,7 @@ export class SelectionService {
     const sportEventId = sportEvent.id;
     // The window reads the event's games only where it closes at one Game's lock: a squares grid's.
     const windowReadsGames = contest.contestType === ContestType.SQUARES && contest.squaresGame !== undefined;
-    const [configuration, entries, eventField, matches, seatedTeams, coverageMode] = await Promise.all([
+    const [configuration, entries, eventField, matches, seatedTeams] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
@@ -884,8 +883,6 @@ export class SelectionService {
       windowReadsGames ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
       // A random draw on a seated event deals only its seated teams (#2971).
       contest.contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEventId) : Promise.resolve(null),
-      // Where its roster picks live (#3075): read only for a type that may cover a whole Season.
-      allowsSeasonCoverage(contestType) ? this.deps.contests.findCoverageMode(contestId) : Promise.resolve(null),
     ]);
     const field = randomDrawField(eventField, seatedTeams);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
@@ -902,7 +899,8 @@ export class SelectionService {
     return {
       contest,
       contestType,
-      pool: rosterPickPoolOf(coverageMode),
+      // Where its roster picks live (#3075): its configuration's coverage.
+      pool: rosterPickPoolOf(configuration?.coverageMode ?? null),
       sportEvent,
       entrySlotId,
       configuration,

@@ -126,6 +126,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
   return {
     id: 'config-1',
     templateId: 'template-1',
+    coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
     scoring: TEST_SCORING,
     contestId: CONTEST_ID,
@@ -310,7 +311,6 @@ function setup(options: SetupOptions = {}) {
     now: () => new Date(),
     seasonTeams: { findSeasonTeamIds: jest.fn().mockResolvedValue(options.seasonTeamIds ?? []) },
     contests: fakeContestRepo({
-      findCoverageMode: jest.fn().mockResolvedValue(options.coverageMode ?? null),
       // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
       findById: jest.fn().mockImplementation(async () => testSlotsLockedAtEventStart(
         options.contest === undefined ? contest() : contest(options.contest),
@@ -319,7 +319,7 @@ function setup(options: SetupOptions = {}) {
     }),
     configurations: fakeContestConfigurationRepo({
       findByContest: jest.fn().mockResolvedValue(
-        options.configuration === null ? null : configuration(options.configuration ?? {}),
+        options.configuration === null ? null : configuration({ ...(options.coverageMode !== undefined && { coverageMode: options.coverageMode }), ...options.configuration }),
       ),
     }),
     entries: fakeContestEntryRepo({
