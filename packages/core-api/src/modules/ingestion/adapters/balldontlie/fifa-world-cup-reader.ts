@@ -1,7 +1,8 @@
 /**
  * The BALLDONTLIE FIFA World Cup reads behind the adapter (#1496, 10h.3a): an edition's matches as
- * one event under its season id, the edition's teams as a slot event's field, the current
- * edition's teams, and an edition's group standings as its seeds. Every match is read by its
+ * one slate under its season id, from which the sync makes the group matchdays' events and the
+ * knockout's (#2971), the edition's teams as a slot event's field, the current edition's teams,
+ * and an edition's group standings as its seeds. Every match is read by its
  * Season slots' codes through `WORLD_CUP_MATCHES_ENDPOINT`, never by an event id.
  * The matches endpoint needs the GOAT tier; the standings endpoint the ALL-STAR tier; the teams
  * endpoint names no paid tier.
