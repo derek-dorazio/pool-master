@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test';
+import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
 import { expectOk, type AuthHeaders } from './admin-api';
 
 /**
@@ -17,4 +18,34 @@ export async function squaresGameIdsThroughApi(api: APIRequestContext, headers: 
     return gameIds.size;
   }, { message: `GET ${path} offers the event's Games once their locks are worked out`, timeout: 30_000 }).toBeGreaterThan(0);
   return gameIds;
+}
+
+/** The first Game a loaded event offers squares on, which the picker starts on, and how the picker bills its teams. */
+export type FirstSquaresGame = { gameId: string; teams: string };
+
+/**
+ * The first Game 1 the event offers squares on (#2050), and its teams as the picker bills them, read
+ * from the bracket and the field: the away team at the home team, or, at a neutral site, where
+ * neither side is home or away, side 1 against side 2.
+ */
+export async function firstSquaresGameThroughApi(api: APIRequestContext, headers: AuthHeaders, eventId: string): Promise<FirstSquaresGame> {
+  const [first] = [...(await squaresGameIdsThroughApi(api, headers, eventId))];
+  const [matchId, gameId] = first;
+  const { matches } = (await (await expectOk(api.get(`/api/v1/events/${eventId}/bracket`, { headers }), 'read the bracket')).json()) as SportEventBracketResponse;
+  const match = matches.find((candidate) => candidate.id === matchId);
+  if (!match) throw new Error(`the bracket has no match ${matchId}`);
+  const { participants } = (await (await expectOk(api.get(`/api/v1/events/${eventId}/participants`, { headers }), 'read the field')).json()) as {
+    participants: Array<{ id: string; participant: { name: string } }>;
+  };
+  const sides = match.games[0].sideResults;
+  const teamOf = (sideNumber: number | undefined) => {
+    const rowId = match.sides.find((side) => side.sideNumber === sideNumber)?.sportEventParticipantId;
+    const name = participants.find((row) => row.id === rowId)?.participant.name;
+    if (!name) throw new Error(`the first squares match has no team on side ${String(sideNumber)} in the field`);
+    return name;
+  };
+  const away = sides.find((side) => side.homeAway === 'AWAY')?.sideNumber;
+  const home = sides.find((side) => side.homeAway === 'HOME')?.sideNumber;
+  const teams = away !== undefined && home !== undefined ? `${teamOf(away)} @ ${teamOf(home)}` : `${teamOf(1)} vs ${teamOf(2)}`;
+  return { gameId, teams };
 }

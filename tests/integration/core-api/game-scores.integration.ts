@@ -1132,7 +1132,9 @@ describe('game scores from a provider', () => {
       ['INSERT sport_event_participant_standings', 2],
       // The standing overrides of the event's side scores and periods and of its Games' statuses (#3284), under its lock (#3501): one indexed read per subject, a Game side's and a Game's.
       ['SELECT admin_overrides', 2],
-      // No contest is read: contests past cutoff go live in the job each result queues (#2914).
+      // Contests past cutoff go live in the job each result queues (#2914). The one read of contests is
+      // the batch's settled-slot ask (#3766): the COMPLETED squares contests on the finals' Games, once for every final.
+      ['SELECT contests', 1],
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
       // read of the event names its provider ids' providers (#2004), one more each. The batch's
@@ -1150,13 +1152,14 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_round_match_game_side_results', 6],
       ['SELECT sport_event_round_match_games', 5],
       ['SELECT sport_event_round_match_sides', 10],
-      ['SELECT sport_event_round_matches', 4],
+      // The batch's settled-slot ask (#3766) reads the event's slots with their matches' statuses once: one more of each below.
+      ['SELECT sport_event_round_matches', 5],
       // The batch's round reads, and each full read of the event counting its Round rows by event
       // id (#2008): a fixed cost per read, not per round.
-      ['SELECT sport_event_rounds', 4],
+      ['SELECT sport_event_rounds', 5],
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
-      ['SELECT sport_event_slots', 5],
+      ['SELECT sport_event_slots', 6],
       // The event's lock, taken first, before the event's status is read (#3005), and its reads. The
       // batch's read of its standing overrides (#3501) and each result (#3113) ask for the lock again:
       // the unit already holds it, so that sends nothing (#3731). The tiebreaker step takes none:
@@ -1168,7 +1171,7 @@ describe('game scores from a provider', () => {
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       // The tiebreaker step reads the slots' poll ranks, which pick a slot's game (#2048).
       ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
-      ['SELECT sport_league_season_competition_slots', 5],
+      ['SELECT sport_league_season_competition_slots', 6],
       ['SELECT sport_league_seasons', 2],
       ['SELECT sport_league_sync_providers', 2],
       ['SELECT sport_leagues', 2],

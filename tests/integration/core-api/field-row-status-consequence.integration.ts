@@ -65,12 +65,12 @@ describe('a root admin is told what a field row\'s status move will do before ma
     const admin = await createTestUser({ displayName: 'Field Row Moves Admin', isRootAdmin: true });
     const rowId = await fieldRowOf(season);
     // While the contest is open its board shows no picks, so no board is reached yet.
-    expect((await offered(admin, season.event.id, rowId))[0]?.rebuildsBoards).toEqual({ contests: 0, leagues: 0 });
+    expect((await offered(admin, season.event.id, rowId))[0]?.boardsShowingIt).toEqual({ contests: 0, leagues: 0 });
     await liveBoardFor(season);
 
     const fromActive = await offered(admin, season.event.id, rowId);
     expect(fromActive.map((each) => each.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
-    expect(fromActive[0]).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 1, leagues: 1 }, undoable: true });
+    expect(fromActive[0]).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 1, leagues: 1 }, undoable: true });
 
     const withdrawn = await move(admin, season.event.id, rowId, SportEventParticipantStatus.WITHDRAWN);
     expect(withdrawn).toEqual({ sportEventParticipantId: rowId, consequence: fromActive[0] });
@@ -130,7 +130,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
       rowsShown: (response) => {
         expect(response.statusCode).toBe(200);
         const { moves } = response.json<FieldRowStatusMovesResponse>();
-        expect(moves.every((each) => each.rebuildsBoards.contests === 1)).toBe(true);
+        expect(moves.every((each) => each.boardsShowingIt.contests === 1)).toBe(true);
         return moves.length;
       },
       statements: 5,

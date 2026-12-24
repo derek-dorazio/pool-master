@@ -1,38 +1,37 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { adminApiHeaders, expectOk, type AuthHeaders } from './helpers/admin-api';
+import { adminApiHeaders } from './helpers/admin-api';
 import { readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
-import { createTestEventThroughApi, findSeededSportLeagueThroughApi } from './helpers/test-event';
+import { loadedEvent, type LoadedEventName } from './helpers/loaded-world';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
-import { bracketLoadMatch } from './helpers/match-sides';
-import { squaresGameIdsThroughApi } from './helpers/squares-games';
+import { firstSquaresGameThroughApi } from './helpers/squares-games';
 
 /**
- * #2154 — the bowl games journey: the root admin releases a bowls event of NCAA men's football
- * through the API, two bowl games on the league's BOWLS slot, with no seeds, tiers or prices, since
- * no tiered or budget setup covers the bowls (act 1: the setting, not the thing under test); and a
- * new commissioner creates a Pick'em contest on the bowls from the bowls' straight-up preset, then
- * a Squares contest on one bowl game (act 2).
+ * #2154 — the bowl games journey: the root admin finds the loaded 2025-26 bowl games of NCAA men's
+ * football, one event on the league's BOWLS slot, released for contests with no seeds, tiers or
+ * prices, since no tiered or budget setup covers the bowls (act 1: the setting, not the thing under
+ * test); and a new commissioner creates a Pick'em contest on the bowls from the bowls' straight-up
+ * preset, then a Squares contest on the first bowl game (act 2).
  *
  * The golden journey's shape and safety rules, for the same reasons (its header has them in full):
  * a serial file sharing module state between acts, run-unique names, assertions only about what
- * this run created, and teardown of every attempt in `afterAll`. The bowls are on fixed far-future
- * dates, so nothing depends on the day the suite runs. Not tagged `@smoke`.
+ * this run created, and teardown of every attempt in `afterAll`. The event is the loaded world's
+ * (#3291, `helpers/loaded-world.ts`): this spec only adds its own league and contests to it, so it
+ * runs in the first phase. Not tagged `@smoke`.
  */
 
-/** The two bowls, away team first. */
-const BOWLS: ReadonlyArray<{ kickoff: string; away: string; home: string }> = [
-  { kickoff: '2099-12-30T20:00:00.000Z', away: 'Hoosiers', home: 'Ducks' },
-  { kickoff: '2099-12-31T20:00:00.000Z', away: 'Bulldogs', home: 'Buckeyes' },
-];
+/** The 2025-26 bowl games, one event on the league's BOWLS slot, as the committed set loads them. */
+const BOWL_GAMES: LoadedEventName = { set: 'american-football-2025-ncaa-bowls/ncaamf', eventExternalId: 'ncaaf-bowl-games-2025-26' };
 
 type BowlJourneyState = {
   run: JourneyRun;
   eventId?: string;
-  /** Each bowl's game id, in BOWLS order. */
-  gameIds?: string[];
+  eventName?: string;
+  /** The first bowl game, which the squares picker starts on, and its teams as the picker bills them. */
+  gameId?: string;
+  teams?: string;
   leagueId?: string;
 };
 
@@ -71,17 +70,7 @@ function requireJourney(): Required<BowlJourneyState> {
   return journey as Required<BowlJourneyState>;
 }
 
-function teamName(run: JourneyRun, name: string): string {
-  return `${run.playerNamePrefix} ${name}`;
-}
-
-async function postJson<T>(api: APIRequestContext, headers: AuthHeaders, path: string, data: unknown, method: 'post' | 'put' | 'patch' = 'post'): Promise<T> {
-  const options = data === undefined ? { headers } : { headers, data };
-  const response = await expectOk(api[method](path, options), `${method.toUpperCase()} ${path}`);
-  return (await response.json()) as T;
-}
-
-test('act 1: the root admin releases two bowl games on the BOWLS slot, with no seeds, tiers or prices', async ({ playwright }, testInfo) => {
+test('act 1: the root admin finds the loaded bowl games released for contests, with no seeds, tiers or prices', async ({ playwright }, testInfo) => {
   test.setTimeout(120_000);
   const credentials = readAdminCredentials();
   admin = credentials;
@@ -89,10 +78,6 @@ test('act 1: the root admin releases two bowl games on the BOWLS slot, with no s
   const runId = newRunId();
   const run: JourneyRun = {
     runId,
-    sport: 'FOOTBALL',
-    tourUrlSegment: 'ncaamf',
-    playerNamePrefix: e2eName('Bowl Club', runId),
-    tournamentName: e2eName('Bowl Games', runId),
     commissioner: {
       username: e2eUsername('bc', runId),
       email: e2eEmail('bc', runId),
@@ -112,7 +97,7 @@ test('act 1: the root admin releases two bowl games on the BOWLS slot, with no s
   };
   runs.push(run);
   journey = { run };
-  console.log(`[bowl games journey ${runId}] event="${run.tournamentName}" league=${run.leagueCode}`);
+  console.log(`[bowl games journey ${runId}] league=${run.leagueCode}`);
 
   const api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
   try {
@@ -120,58 +105,15 @@ test('act 1: the root admin releases two bowl games on the BOWLS slot, with no s
     if (!headers) {
       throw new Error('the root admin could not sign in to the API');
     }
-
-    // A league is added by migration, so a journey plays in a seeded one, on its own test slots (#2004).
-    const sportLeague = await findSeededSportLeagueThroughApi(api, headers, 'FOOTBALL', run.tourUrlSegment);
-    const event = await createTestEventThroughApi(api, headers, {
-      sportLeagueId: sportLeague.id,
-      slotKind: 'TOURNAMENT',
-      slotKey: 'BOWLS',
-      slotLabel: run.tournamentName,
-      name: run.tournamentName,
-      startsAt: BOWLS[0].kickoff,
-      autoLifecycleEnabled: false,
-    });
+    const event = await loadedEvent(api, headers, BOWL_GAMES);
+    // Released as it loaded, though no tiered or budget setup covers the bowls, so it has no tiers or prices.
+    expect(event.status).toBe('SCHEDULED');
     journey.eventId = event.id;
-    const teams = BOWLS.flatMap((bowl) => [bowl.away, bowl.home]);
-    const participantIds: string[] = [];
-    for (const name of teams) {
-      const { participant } = await postJson<{ participant: { id: string } }>(api, headers, '/api/v1/participants/', {
-        isTestData: true,
-        sportLeagueId: sportLeague.id,
-        participantType: 'TEAM',
-        name: teamName(run, name),
-      });
-      participantIds.push(participant.id);
-    }
-    await postJson(api, headers, `/api/v1/events/${event.id}/participants`, { participantIds });
-
-    const { participants } = await (await expectOk(api.get(`/api/v1/events/${event.id}/participants`, { headers }), 'read the field')).json() as {
-      participants: Array<{ id: string; participant: { name: string } }>;
-    };
-    const rowOf = (name: string) => {
-      const row = participants.find((candidate) => candidate.participant.name === teamName(run, name));
-      if (!row) {
-        throw new Error(`${name} is not in the field`);
-      }
-      return row.id;
-    };
-    const { matches } = await postJson<{ matches: Array<{ id: string; matchNumber: number }> }>(api, headers, `/api/v1/events/${event.id}/bracket`, {
-      matches: BOWLS.map((bowl, index) => bracketLoadMatch({
-        matchNumber: index + 1, roundNumber: 1, home: rowOf(bowl.home), away: rowOf(bowl.away), isNeutralSite: false, scheduledDate: bowl.kickoff, advancesTo: null,
-      })),
-    }, 'put');
-    // No tiered or budget setup covers the bowls, so release asks for no tiers or prices.
-    const released = await postJson<{ consequence: { eventBecomes: string } }>(api, headers, `/api/v1/events/${event.id}/release`, undefined);
-    expect(released.consequence.eventBecomes).toBe('SCHEDULED');
-    // The squares picker offers each bowl's Game 1 (#2050).
-    const squaresGames = await squaresGameIdsThroughApi(api, headers, event.id);
-    journey.gameIds = BOWLS.map((_, index) => {
-      const game = matches.find((match) => match.matchNumber === index + 1);
-      const gameId = game === undefined ? undefined : squaresGames.get(game.id);
-      if (gameId === undefined) throw new Error(`bowl ${index + 1} is not a squares game choice`);
-      return gameId;
-    });
+    if (event.name === null) throw new Error('the loaded bowl games have no name');
+    journey.eventName = event.name;
+    const first = await firstSquaresGameThroughApi(api, headers, event.id);
+    journey.gameId = first.gameId;
+    journey.teams = first.teams;
   } finally {
     await api.dispose();
   }
@@ -181,7 +123,6 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
   test.setTimeout(120_000);
   const state = requireJourney();
   const { run } = state;
-  const [firstBowl] = BOWLS;
 
   await test.step('a fresh commissioner registers and creates a league', async () => {
     await page.goto('/');
@@ -201,7 +142,7 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-sport-FOOTBALL').click();
     const bowls = page.getByTestId(`contest-event-${state.eventId}`);
-    await expect(bowls).toContainText(run.tournamentName);
+    await expect(bowls).toContainText(state.eventName);
     await bowls.click();
     await expect(bowls).toBeChecked();
     await page.getByTestId('contest-format-PICK_EM').click();
@@ -227,10 +168,9 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await expect(bowls).toBeChecked();
     await page.getByTestId('contest-format-SQUARES').click();
     const game = page.getByTestId('contest-squares-game');
-    await game.selectOption(state.gameIds[0]);
-    await expect(game).toHaveValue(state.gameIds[0]);
-    // Not a neutral site, so the away team is at the home team.
-    await expect(game).toContainText(`${teamName(run, firstBowl.away)} @ ${teamName(run, firstBowl.home)}`);
+    await game.selectOption(state.gameId);
+    await expect(game).toHaveValue(state.gameId);
+    await expect(game).toContainText(state.teams);
     await page.getByTestId('contest-name').fill(e2eName('Bowl Squares', run.runId));
     const created = await submitAndRead<{ contest: { contestFormat: string; contestType: string } }>(
       page,

@@ -31,12 +31,12 @@ export const FIELD_ROW_STATUS_WORDS: Record<MoveStatus, MoveWords> = {
 
 /** One paragraph saying what the move will do, from the API's answer alone. */
 export function fieldRowStatusText(consequence: FieldRowStatusConsequenceDto): string {
-  const boards = consequence.rebuildsBoards;
+  const boards = consequence.boardsShowingIt;
   return [
     FIELD_ROW_STATUS_WORDS[consequence.toStatus].does,
     boards.contests === 0
-      ? 'No contest has a leaderboard to rebuild.'
-      : `The leaderboards of ${plural(boards.contests, 'contest')} in ${plural(boards.leagues, 'league')} are rebuilt.`,
+      ? 'No contest has a leaderboard that shows it.'
+      : `The leaderboards of ${plural(boards.contests, 'contest')} in ${plural(boards.leagues, 'league')} show the new status.`,
     consequence.undoable ? 'This can be undone.' : 'This cannot be undone.',
   ].join(' ');
 }

@@ -596,7 +596,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     expect(noteRequired).toBe(false);
     expect(moves.map((move) => move.toStatus)).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED, SportEventParticipantStatus.DISQUALIFIED]);
     const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
-    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true });
+    expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true });
 
     await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).resolves.toEqual(offered);
     expect(entry.status).toBe(SportEventParticipantStatus.WITHDRAWN);

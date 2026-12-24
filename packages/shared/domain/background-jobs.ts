@@ -36,7 +36,7 @@ export interface BackgroundJob {
   startedAt?: Date;
   /**
    * How many rows a SUCCEEDED job created or changed (#1861): events, field participants,
-   * contests settled, boards rebuilt, emails queued. Unset until it succeeds.
+   * contests settled, emails queued. Unset until it succeeds.
    */
   changedCount?: number;
   /**

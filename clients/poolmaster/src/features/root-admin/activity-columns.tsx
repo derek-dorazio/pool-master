@@ -75,7 +75,7 @@ export function activityColumns({ showSportLeague, showEvent }: { showSportLeagu
     }),
     columnHelper.accessor('changedCount', {
       header: 'Changed',
-      meta: { info: 'How many rows a finished job created or changed: events, field participants, contests settled, boards rebuilt, emails queued.', type: { kind: 'number' } },
+      meta: { info: 'How many rows a finished job created or changed: events, field participants, contests settled, emails queued.', type: { kind: 'number' } },
     }),
     columnHelper.accessor('errorType', {
       header: 'Error',
