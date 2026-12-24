@@ -122,7 +122,7 @@ describeRepositoryContract<JobsWorld>(
       it('finds a queued provider sync once it is due, of any provider, and not one due later or a job that is no provider sync', async () => {
         const { jobs } = world();
         await queued(jobs, { type: BackgroundJobType.SYNC_EVENT_FIELD, runAt: minutesFromNow(30) });
-        await queued(jobs, { type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'CONTEST', id: randomUUID() } });
+        await queued(jobs, { type: BackgroundJobType.RECHECK_ALL_REMINDERS, payload: {} });
         expect(await jobs.hasDueProviderSync(NOW)).toBe(false);
         expect(await jobs.hasDueProviderSync(minutesFromNow(30))).toBe(true);
       });

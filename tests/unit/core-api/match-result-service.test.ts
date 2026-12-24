@@ -8,7 +8,7 @@ import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, 
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
-import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventContestsActivationJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -194,7 +194,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     ]);
   }
   event.status = status;
-  // The bracket's loading carried a rebuild of its own; each test asserts only the jobs its writes carry.
+  // The bracket's loading carried a live standings job of its own; each test asserts only the jobs its writes carry.
   store.backgroundJobs.length = 0;
   const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
   const standingOf = (rowId: string) => store.standingRows.find((row) => row.sportEventParticipantId === rowId);
@@ -228,7 +228,7 @@ async function week() {
     bracketInput({ matchNumber: 2, roundNumber: 1, homeSportEventParticipantId: chiefs.id, awaySportEventParticipantId: raiders.id, isNeutralSite: false, scheduledDate: null, advancesTo: null }),
   ]);
   event.status = SportEventStatus.SCHEDULED;
-  // The games' loading carried a rebuild of its own; each test asserts only the jobs its writes carry.
+  // The games' loading carried a live standings job of its own; each test asserts only the jobs its writes carry.
   store.backgroundJobs.length = 0;
   const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF });
   const standingOf = (rowId: string) => store.standingRows.find((row) => row.sportEventParticipantId === rowId);
@@ -1463,17 +1463,17 @@ describe('MatchResultService on a bracket numbered within each round (#2161)', (
 describe('MatchResultService — leaderboard rebuild (#1466)', () => {
   /**
    * The context's store, with a service whose results step (#3113) writes the event's new results
-   * version and its rebuild to the store, after each write's own jobs.
+   * version and its live standings job to the store, after each write's own jobs.
    */
-  function rebuilding(store: InMemorySportEvents) {
+  function withResultsStep(store: InMemorySportEvents) {
     const domainEvents = new RecordingDomainEvents();
     const service = new HomeAwayResults({ sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), domainEvents, eventResults: testEventResults(domainEvents, store.sportEventRepo()), now: () => AS_OF });
     return { service, domainEvents };
   }
 
-  it('writes the game\'s settling job with a fed result and leaves its rebuild and new results version to the batch\'s derivation, waking the runner once the result is written (#3113)', async () => {
+  it('writes the game\'s settling job with a fed result and leaves its live standings job and new results version to the batch\'s derivation, waking the runner once the result is written (#3113)', async () => {
     const { store, event } = await setup();
-    const { service, domainEvents } = rebuilding(store);
+    const { service, domainEvents } = withResultsStep(store);
 
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
@@ -1481,12 +1481,12 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     expect(domainEvents.changedSportEventIds).toEqual([]);
   });
 
-  it('writes the settling job with a fed result, and the rebuild job too with a cancelled game', async () => {
+  it('writes the settling job with a fed result, and the live standings job too with a cancelled game', async () => {
     const context = await setup();
-    const { service, domainEvents } = rebuilding(context.store);
+    const { service, domainEvents } = withResultsStep(context.store);
     await service.recordResult(context.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
     const games = await week();
-    const weekly = rebuilding(games.store);
+    const weekly = withResultsStep(games.store);
     await weekly.service.enterGameStatus(games.event.id, { roundNumber: 1, matchNumber: 1 });
 
     // The result and the cancellation decide their games, so each also settles the game's squares contests.
@@ -1496,9 +1496,9 @@ describe('MatchResultService — leaderboard rebuild (#1466)', () => {
     expect(weekly.domainEvents.changedSportEventIds).toEqual([games.event.id]);
   });
 
-  it('writes the rebuild job with a quarter score saved', async () => {
+  it('writes the live standings job with a quarter score saved', async () => {
     const { store, event } = await setup({ sport: Sport.FOOTBALL });
-    const { service, domainEvents } = rebuilding(store);
+    const { service, domainEvents } = withResultsStep(store);
 
     await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] });
 

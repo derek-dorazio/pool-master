@@ -57,7 +57,7 @@ async function job(input: { scope: { sportLeagueId: string } | { sportEventId: s
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const { scope } = input;
   const request = asTestLaidJob(() => scope === 'none'
-    ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, {}, { dedupeKey: null })
+    ? queue.request(BackgroundJobType.RECHECK_ALL_REMINDERS, {}, { dedupeKey: null })
     : 'sportLeagueId' in scope
       ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: scope.sportLeagueId }, { dedupeKey: null })
       : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: scope.sportEventId }, { dedupeKey: null }));

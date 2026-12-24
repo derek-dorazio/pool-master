@@ -8,7 +8,7 @@ import {
 } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { eventStoresRaceResults } from '../../../packages/core-api/src/modules/scoring-families/race-results';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
-import { eventLiveStandingsJob } from '../../support/recording-leaderboard-rebuilds';
+import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { FieldGameRepository } from '@poolmaster/shared/db';
@@ -323,7 +323,7 @@ describe('RaceResultService — clock', () => {
 });
 
 describe('RaceResultService — leaderboard rebuild (#1466)', () => {
-  it('writes the event\'s leaderboard rebuild job with the finishing order and wakes the runner after it', async () => {
+  it('writes the event\'s live standings job with the finishing order and wakes the runner after it', async () => {
     const { store, service, event, domainEvents } = await setup();
 
     await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
