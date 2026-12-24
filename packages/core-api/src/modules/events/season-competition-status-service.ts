@@ -104,13 +104,7 @@ export class SeasonCompetitionStatusService {
     return { changedCount: 1 };
   }
 
-  /** Moves one Season phase to the status its played competitions give it; nothing follows from the move. */
-  async refreshPhase(seasonPhaseId: string): Promise<StatusRefreshResult> {
-    const state = await this.deps.statuses.findPhase(seasonPhaseId);
-    return state === null ? { changedCount: 0 } : this.movePhase(state);
-  }
-
-  /** Moves a phase read as `state` to the status its played competitions give it. */
+  /** Moves a phase, read with its competition, to the status its played competitions give it; nothing follows from the move. */
   private async movePhase(state: SeasonPhaseStatusState): Promise<StatusRefreshResult> {
     const { seasonPhaseId } = state;
     const status = seasonPhaseStatusOf(state.playedCompetitionStatuses);

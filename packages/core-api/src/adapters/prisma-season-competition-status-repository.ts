@@ -8,7 +8,6 @@ import type {
   SeasonCompetitionMove,
   SeasonCompetitionStatusRepository,
   SeasonCompetitionStatusState,
-  SeasonPhaseStatusState,
 } from '@poolmaster/shared/db';
 import { SlotKind, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from './season-competition-status';
@@ -97,28 +96,6 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
 
   async moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove): Promise<boolean> {
     return moveSeasonCompetitionStatus(this.prisma, seasonCompetitionId, move);
-  }
-
-  async findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null> {
-    const row = await this.prisma.sportLeagueSeasonPhase.findUnique({
-      where: { id: seasonPhaseId },
-      select: {
-        id: true,
-        sportLeagueId: true,
-        sportLeagueSeasonId: true,
-        status: true,
-        // A competition with no real slot has nothing to play, and never holds its phase open.
-        competitions: { where: { slots: { some: REAL_SLOT } }, select: { status: true }, orderBy: { id: 'asc' } },
-      },
-    });
-    if (row === null) return null;
-    return {
-      seasonPhaseId: row.id,
-      sportLeagueId: row.sportLeagueId,
-      sportLeagueSeasonId: row.sportLeagueSeasonId,
-      status: row.status,
-      playedCompetitionStatuses: row.competitions.map((competition) => competition.status),
-    };
   }
 
   async movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean> {

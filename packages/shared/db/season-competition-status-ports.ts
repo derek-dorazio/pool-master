@@ -11,8 +11,8 @@ export interface SeasonCompetitionStatusState {
   seasonPhaseId: string;
   /**
    * Its phase as read with it (#3830), so a competition that moves moves its phase with no second
-   * read: the phase as `findPhase` gives it, but with the statuses of its OTHER played competitions,
-   * since this one's status is the one the refresh works out.
+   * read: the phase with the statuses of its OTHER played competitions, since this one's status
+   * is the one the refresh works out. A phase moves only with a competition of it.
    */
   phase: Omit<SeasonPhaseStatusState, 'playedCompetitionStatuses'> & { otherPlayedCompetitionStatuses: SeasonCompetitionStatus[] };
   status: SeasonCompetitionStatus;
@@ -54,7 +54,6 @@ export interface SeasonCompetitionStatusRepository {
   findCompetitionIdsOfEventFinals(sportEventIds: readonly string[]): Promise<string[]>;
   /** The one write of a competition's status and champion: false when the row had moved on. Its phase follows in the writer's unit of work (#3111). */
   moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove): Promise<boolean>;
-  findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null>;
   /** The one write of a phase's status: a declared move; false when the row had moved on. Nothing follows from it (#2666). */
   movePhaseStatus(seasonPhaseId: string, move: SeasonCompetitionStatusMove): Promise<boolean>;
 }

@@ -233,19 +233,16 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     const semi = await fixture.slot(SlotKind.SEMIFINAL);
     const quarter = await fixture.slot(SlotKind.QUARTERFINAL);
     const phaseId = await fixture.phaseOf(fixture.playoffs);
-    // The competition's refresh moves its phase with it; the phase's own refresh then finds it moved.
-    const refreshAll = async () => {
-      await statuses().refreshCompetition(fixture.playoffs);
-      return statuses().refreshPhase(phaseId);
-    };
+    // The competition's refresh moves its phase with it (#3830).
+    const refreshAll = () => statuses().refreshCompetition(fixture.playoffs);
 
     await setSlot(quarter, SeasonSlotStatus.COMPLETED);
-    await expect(refreshAll()).resolves.toEqual({ changedCount: 0 });
+    await expect(refreshAll()).resolves.toEqual({ changedCount: 1 });
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
 
     // BOWLS has no slot, so PLAYOFFS completing completes the phase.
     await setSlot(semi, SeasonSlotStatus.COMPLETED);
-    await expect(refreshAll()).resolves.toEqual({ changedCount: 0 });
+    await expect(refreshAll()).resolves.toEqual({ changedCount: 1 });
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
 
     // The sync adds a round the competition had not scheduled yet.
@@ -259,9 +256,8 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
 describe('the Season competition status reads and writes (#2158)', () => {
   const repository = () => eachCallAsWriteRoute(new PrismaSeasonCompetitionStatusRepository(getAppPrisma()), ['moveCompetitionStatus', 'movePhaseStatus']);
 
-  it('reads no competition and no phase for an id that has none', async () => {
+  it('reads no competition for an id that has none', async () => {
     await expect(repository().findCompetition(randomUUID())).resolves.toBeNull();
-    await expect(repository().findPhase(randomUUID())).resolves.toBeNull();
   });
 
   it('reads a FINAL slot not yet on an event with no event and no Match, and a FINAL side with no team yet with no participant', async () => {
@@ -522,22 +518,6 @@ describe('a Season competition\'s and phase\'s refresh run twice (#2810)', () =>
       expect((await competitionRow(fixture.playoffs)).status).toBe(SeasonCompetitionStatus.COMPLETED);
 
       await expect(expectSecondRunWritesNothing(() => statuses().refreshCompetition(fixture.playoffs))).resolves.toEqual({ changedCount: 0 });
-    });
-  });
-
-  describe('a phase refresh', () => {
-    it('[run-twice] a refresh of a phase its competition already moved live, run twice, moves nothing and queues nothing', async () => {
-      const fixture = await season();
-      await fixture.slot(SlotKind.SEMIFINAL);
-      const quarter = await fixture.slot(SlotKind.QUARTERFINAL);
-      const phaseId = await fixture.phaseOf(fixture.playoffs);
-      await setSlot(quarter, SeasonSlotStatus.COMPLETED);
-      await statuses().refreshCompetition(fixture.playoffs);
-      expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
-
-      await expect(statuses().refreshPhase(phaseId)).resolves.toEqual({ changedCount: 0 });
-
-      await expect(expectSecondRunWritesNothing(() => statuses().refreshPhase(phaseId))).resolves.toEqual({ changedCount: 0 });
     });
   });
 });
