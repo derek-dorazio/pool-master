@@ -24,6 +24,18 @@ describe('supersedingDocument (#3715)', () => {
     expect(skipped.length).toBeGreaterThan(0);
   });
 
+  it('leaves every document an earlier run sent to the last due one of its sync, so a run at each moment sends no older score again', () => {
+    const set = nflPlayoffs();
+    const lastDue = [...new Set(set.documents.flatMap(({ dueAt }) => (dueAt === null ? [] : [dueAt])))].sort().at(-1) ?? null;
+    const isDue = (dueAt: string | null) => dueAt === null || (lastDue !== null && dueAt <= lastDue);
+    // The run before this moment sent everything but the last document.
+    const sentThrough = set.documents.length - 2;
+    const kept = set.documents.flatMap((entry, index) => (supersedingDocument(set.documents, index, isDue, sentThrough) === null ? [entry.file] : []));
+    const lastOfEachSync = new Set(set.documents.map((entry) => JSON.stringify([entry.document.kind, 'eventReadId' in entry.document ? entry.document.eventReadId : entry.document.providerSeasonId])));
+
+    expect(kept).toHaveLength(lastOfEachSync.size);
+  });
+
   it('skips nothing for a document whose next document of its own sync is not due yet', () => {
     const set = nflPlayoffs();
     const firstScores = set.documents.findIndex((entry) => entry.file.endsWith('-scores.json'));

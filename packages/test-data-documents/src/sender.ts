@@ -121,6 +121,31 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
   const isDue = (dueAt: string | null) => { const at = movedDueAt(dueAt); return at === null || at <= options.now().getTime(); };
   const rows: SendRow[] = [];
   let seated = set.seats.length === 0;
+  // What the API last took for each document's sync, read once a document's event can exist.
+  const loadedStates = new Map<number, LoadedState>();
+  const loadedStateOf = async (index: number): Promise<LoadedState> => {
+    const known = loadedStates.get(index);
+    if (known !== undefined) return known;
+    const committed = set.documents[index]?.document;
+    if (committed === undefined) throw new Error(`The set has no document ${String(index)}`);
+    const document = forLeague(shiftedDocument(committed, offset), seasonId, testSlots);
+    const event = await eventOf(client, league.id, document);
+    // An event's document whose event is not made yet has nothing loaded before it.
+    const newest = 'eventReadId' in document && event === undefined ? null : await newestLoaded(client, league.id, committed.kind, event?.id);
+    const state = { document, sent: newest !== null && sameDocument(newest, document) };
+    loadedStates.set(index, state);
+    return state;
+  };
+  // The last document an earlier run sent: the latest due one the API holds as its sync's newest.
+  let sentThrough = -1;
+  for (let index = set.documents.length - 1; index >= 0; index -= 1) {
+    const entry = set.documents[index];
+    if (entry === undefined || !isDue(entry.dueAt) || others.has(entry.document.kind)) continue;
+    if ((await loadedStateOf(index)).sent) {
+      sentThrough = index;
+      break;
+    }
+  }
   for (const [index, { file, dueAt, document: committed }] of set.documents.entries()) {
     const { kind } = committed;
     if (!seated && kind !== 'EVENTS' && kind !== 'ROSTER') {
@@ -139,16 +164,13 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
       rows.push({ file, kind, outcome: SendOutcome.NOT_DUE, detail: `due ${new Date(movedDueAt(dueAt) ?? 0).toISOString()}` });
       continue;
     }
-    const later = supersedingDocument(set.documents, index, isDue);
+    const later = supersedingDocument(set.documents, index, isDue, sentThrough);
     if (later !== null) {
       rows.push({ file, kind, outcome: SendOutcome.SUPERSEDED, detail: `${later.file} is due too and states all of it` });
       continue;
     }
-    const document = forLeague(shiftedDocument(committed, offset), seasonId, testSlots);
-    const event = await eventOf(client, league.id, document);
-    // An event's document whose event is not made yet has nothing loaded before it.
-    const newest = 'eventReadId' in document && event === undefined ? null : await newestLoaded(client, league.id, kind, event?.id);
-    if (newest !== null && sameDocument(newest, document)) {
+    const { document, sent } = await loadedStateOf(index);
+    if (sent) {
       rows.push({ file, kind, outcome: SendOutcome.UNCHANGED, detail: 'equal to the document last loaded for its sync' });
       // A run that loaded the field without releasing leaves its event to a later run that releases.
       if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, league.id, file, document));
@@ -165,6 +187,8 @@ export async function sendDocumentSet(set: DocumentSet, options: SendOptions): P
       continue;
     }
     const loaded = await must(Promise.resolve(answer), `Load ${file}`);
+    // A load changes what the API last took (and can make events), so later states are read again.
+    loadedStates.clear();
     await awaitJobsIdle(client, league.id, since, options.jobsTimeoutMs ?? 300_000);
     rows.push({ file, kind, outcome: SendOutcome.LOADED, detail: `${String(loaded.syncsQueued)} syncs queued` });
     if (options.release === true && document.kind === 'FIELD') rows.push(...await released(client, league.id, file, document));
@@ -349,7 +373,12 @@ async function newestLoaded(client: Client, sportLeagueId: string, kind: Documen
   return data;
 }
 
-/** Whether two documents of one kind are for the same Season or event. */
+/** A document as this run sends it, and whether it is what the API last took for its sync. */
+interface LoadedState {
+  document: TestDataDocument;
+  sent: boolean;
+}
+
 /** Equal as the API stores them: the same keys and values, whatever their order. */
 function sameDocument(a: unknown, b: unknown): boolean {
   return canonical(a) === canonical(b);
