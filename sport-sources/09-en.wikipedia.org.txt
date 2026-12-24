@@ -1,0 +1,1451 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2028
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2028
+HTTP 200
+Fetched: 2026-12-24T02:15:25.091Z
+
+{{Short description|18th edition of UEFA European Championship}}
+{{EngvarB|date=November 2020}}
+{{Use dmy dates|date=October 2026}}
+{{Infobox international football competition
+| name = UEFA Euro 2028
+| other_titles =
+| image = UEFA Euro 2028 Logo.svg
+| image_size = 180
+| caption =
+| host_country = England
+| host_country2 = Republic of Ireland
+| host_country3 = Scotland
+| host_country4 = Wales
+| dates = 9 June {{endash}} 9 July
+| num_teams = 24
+| champions =
+| runners-up =
+| venues = 9
+| cities = 8
+| prev_season = [[UEFA Euro 2024|2024]]
+| next_season = ''[[UEFA Euro 2032|2032]]''
+}}
+The '''2028 UEFA European Football Championship''', commonly referred to as '''UEFA Euro 2028''' or simply '''Euro 2028''', will be the 18th [[UEFA European Championship]], the quadrennial international [[association football|football]] championship for European teams. It will be co-hosted by [[England]], [[Scotland]], [[Wales]], and the [[Republic of Ireland]], {{Cite web |date=10 October 2023 |title=UEFA Euro 2028 and 2032 hosts confirmed |url=https://www.uefa.com/euro2028/news/0286-1923eef9a9a6-68c007509a1b-1000/ |website=[[UEFA]] |access-date=13 November 2025}} and will take place from 9 June to 9 July 2028. {{cite news |url=https://www.uefa.com/euro2028/news/028f-1b599fe02d18-0c758142f5e4-1000/ |title=Euro 2028: All you need to know |publisher=[[UEFA|Union of European Football Associations]] |date=11 November 2025 |access-date=11 November 2025 }}
+[[Spain national football team|Spain]] are the defending champions after winning the [[UEFA Euro 2024 final|2024 final]] against [[England national football team|England]], one of the upcoming hosts.
+==Bid process==
+{{main|UEFA Euro 2028 bids}}
+[[File:The Prime Minister at St George's Park with Gareth Southgate on October 10, 2023.jpg|thumb|The then-[[Prime Minister of the United Kingdom|UK Prime Minister]] [[Rishi Sunak]] (centre), with England captain [[Harry Kane]] (left) and then-England manager [[Gareth Southgate]] (right), at [[St George's Park National Football Centre|St George's Park]] in October 2023.]]
+On 23 March 2022, UEFA announced that they had received three proposals from countries declaring an interest in hosting the tournament: one from Russia, one from Turkey and a joint bid by all five UEFA members from the UK and Ireland, including [[Northern Ireland]]. {{cite press release |url=https://www.uefa.com/news-media/news/0273-14bc33f7da5d-6b636cc7fc20-1000/ |title=Declarations of interest in hosting UEFA EURO 2028 and 2032 received from four potential bids |publisher=UEFA |location=Nyon|date=23 March 2022 |access-date=23 March 2022}} Russia and Turkey were simultaneously bidding to host [[UEFA Euro 2032|Euro 2032]].{{fact|date=November 2026}}
+Russia submitted its bids despite the ongoing ban by UEFA on Russian clubs and national teams due to [[Russian invasion of Ukraine|the country's invasion of Ukraine]], {{Cite news |last=Brown |first=Luke |title=Euro 2028: Russia to rival UK and Ireland for tournament despite football ban |work=The New York Times |url=https://www.nytimes.com/athletic/3501115/2022/03/23/euro-2028-russia-to-rival-uk-and-ireland-for-tournament-despite-football-ban/ |access-date=12 March 2024 }} {{Cite web |date=23 March 2022 |title=Russia intends to bid for Euros as invasion of Ukraine continues: UEFA reacts to the move |url=https://www.sportingnews.com/us/soccer/news/russia-bids-euros-invasion-ukraine/n9ouifxktr7wlkgc40wo45yh |access-date=12 March 2024 |website=SportingNews.com }} {{Cite news |last=MacInnes |first=Paul |date=23 March 2022 |title=Russia warned by Uefa it could face more sanctions if it bids to host Euros |url=https://www.theguardian.com/football/2022/mar/23/russia-declares-interest-in-hosting-euro-2028-or-2032-despite-football-ban-uefa-fifa |access-date=12 March 2024 |work=The Guardian |issn=0261-3077}} {{Cite web |date=24 March 2022 |title=Russia wants to host Euro 2028 or 2032 despite international ban |url=https://www.sportspro.com/major-events/bidding-and-hosting/russia-euro-2028-2032-bid-uk-ireland-italy-turkey-uefa/ |access-date=12 March 2024 |website=SportsPro }} {{Cite news |date=24 March 2022 |title=Football: Russia to bid to host Euro 2028 or 2032 despite ban |url=https://www.straitstimes.com/sport/football/football-russia-to-bid-to-host-euro-2028-or-2032-despite-ban |access-date=12 March 2024 |work=The Straits Times |issn=0585-3923}} and in May 2022 its bids for both 2028 and 2032 were declared ineligible. {{Cite web |last=UEFA.com |date=2 May 2022 |title=UEFA decisions for upcoming competitions relating to the ongoing suspension of Russian national teams and clubs |url=https://www.uefa.com/news-media/news/0275-150c9887cacb-882c686f407f-1000--uefa-decisions-for-upcoming-competitions-relating-to-the/ |access-date=12 March 2024 |website=[[UEFA]]}} {{Cite news |title=Russia handed further sanctions by Uefa |url=https://www.bbc.co.uk/sport/football/61301238 |access-date=12 March 2024 |work=BBC Sport }} {{Cite web |date=2 May 2022 |title=UEFA bans Russia bid to host Euro 2028, 2032 |url=https://www.espn.com/soccer/story/_/id/37628093/uefa-bans-russia-euro-bids-uk-turkey-host-28 |access-date=12 March 2024 |website=ESPN.com}} In early October 2023, Turkey withdrew its submission to focus on bidding for Euro 2032 together with Italy. {{cite web |url=https://www.independent.co.uk/sport/football/euro-2028-hosts-uk-ireland-turkey-b2423669.html |title=UK and Ireland set to host Euro 2028 after Turkey withdraw bid |last=Rathborn |first=Jack |website=[[The Independent]] |date=4 October 2023 }}
+The joint bid thus remained unopposed, and was selected unanimously on 10 October 2023 in [[Nyon]], Switzerland, {{Cite web |url=https://www.uefa.com/news-media/news/0286-192e549c1d40-e31d3ee8a335-1000--hosts-appointed-for-uefa-euro-2028-and-2032/ |title=Hosts appointed for UEFA EURO 2028 and 2032 |publisher=UEFA |location=Nyon |date=10 October 2023 |access-date=12 October 2023}} meaning that the tournament would be organised by the Republic of Ireland and the four Home Nations of football, England, Northern Ireland, Scotland and Wales. By late 2024, the proposed Northern Irish venue of [[Casement Park]] in [[Belfast]] was dropped, and it was confirmed that Northern Ireland would not host any games as originally planned, nor would it be eligible for automatic qualification. {{cite news |title=Casement Park: IFA disappointed but accepts decision - CEO Patrick Nelson |url=https://www.bbc.co.uk/sport/football/articles/cdrjjpyrzneo |website=BBC Sport |date=16 September 2024 }} {{cite web |title=NI will not have automatic Euro 2028 spot – FAI |url=https://www.bbc.co.uk/sport/football/articles/cvg4r1z8zjdo |website=BBC Sport |date=26 November 2024 |access-date=27 November 2024 }}
+Euro 2028 will be the fifth European Championship since 2000 to take place in multiple nations, and the second to take place in more than two countries. England will be hosting the tournament for the third time, having previously hosted [[UEFA Euro 1996|Euro 1996]] and eight matches (including the final) of the pan-European [[UEFA Euro 2020|Euro 2020]]. Scotland will be doing so for the second time, after hosting four matches of Euro 2020. For the first time, matches of the competition will be played in the Republic of Ireland and Wales. The Republic of Ireland was initially selected to host matches in Euro 2020, but due to [[COVID-19]] restrictions it was removed as a host, as the country was unable to confirm spectators could attend. {{cite web|title=Change of venues for some UEFA EURO 2020 matches announced|url=https://www.uefa.com/news-media/news/0268-121bc78c82d5-1ba16401b4f0-1000/|website=UEFA|date=23 April 2021}}
+==Qualification==
+{{main|UEFA Euro 2028 qualifying}}
+UEFA bid regulations state that only up to two host associations can qualify automatically. {{cite news |url=https://www.uefa.com/news-media/news/026e-1375f6486ffc-184f03226503-1000/ |title=UEFA announces bidding process for potential UEFA EURO 2028 hosts |website=[[UEFA]] |date=12 October 2021 |access-date=13 October 2021}} Therefore, UEFA decided that all four host teams ([[England national football team|England]], [[Republic of Ireland national football team|Republic of Ireland]], [[Scotland national football team|Scotland]], and [[Wales national football team|Wales]]) will enter qualifying, with two automatic spots held in reserve for hosts which fail to qualify via the group stage. Should more than two host teams fail to qualify, the spots will be decided based on qualifying ranking. {{cite web |url=https://www.uefa.com/news-media/news/0299-1dcf36ade17c-099c9d4b7d85-1000/ |title=UEFA Euro 2028 qualification system approved |website=UEFA.com |date=21 May 2025 |access-date=21 May 2025}}
+A revised qualification format was confirmed by the [[UEFA Executive Committee]] in January 2023, {{cite web |url=https://www.uefa.com/news-media/news/027d-1727b3b1e199-61019185e2c8-1000/ |title=New formats for UEFA men's national team competitions approved |publisher=[[UEFA]] |date=25 January 2023 |access-date=26 January 2023}} modified from the [[UEFA Euro 2024 qualifying|previous cycle]], with the exact format confirmed in May 2025. The qualifying group stage will feature twelve groups of four or five teams. The winner of each group will qualify for the European Championship, along with the eight best-ranked runners-up. The four remaining runners-up, along with teams from the Nations League, will advance to the play-offs. The exact play-off format is dependent on how many of the host slots are used. The qualifying group stage draw took place on 6 December 2026 in [[Belfast]], Northern Ireland. {{cite web |url=https://www.uefa.com/euro2028/news/029f-1f2ff991e87b-345fffcd69c3-1000/ |title=UEFA EURO 2028 qualifying draw to take place in Belfast |publisher=[[UEFA]] |date=12 November 2025 |access-date=12 November 2025}}
+== Venues ==
+{{OSM Location map|nolabels=1|width=330|height=360|coord={{Coord|54.7|-4.2}}|zoom=5|shapeD=circle|mark-sizeD=8|label-sizeD=12,background,outline|caption=Location of the host cities of the UEFA Euro 2028.|label1='''[[Birmingham]]'''|mark-coord1={{coord|52.5091|-1.8848}}|mark-title1=[[Birmingham]]|mark-image1=Birmingham aston villa park stadium.jpg|mark-description1=[[Villa Park]]|label2='''[[Cardiff]]'''|mark-coord2={{coord|51.4782|-3.1826}}|label-pos2=west|mark-title2=[[Cardiff]]|mark-image2=Principality Stadium May 3, 2016.jpg|mark-description2=[[Millennium Stadium]]|label3='''[[Dublin]]'''|mark-coord3={{coord|53.3352|-6.2282}}|label-pos3=west|mark-title3=[[Dublin]]|mark-image3=Dublin aviva stadium.jpg|mark-description3=[[Aviva Stadium]]|label4='''[[Glasgow]]'''|mark-coord4={{coord|55.8259|-4.252}}|label-pos4=west|mark-title4=[[Glasgow]]|mark-image4=Hampden Park (Glasgow) aerial view cropped.jpg|mark-description4=[[Hampden Park]]|label5='''[[Liverpool]]'''|mark-coord5={{coord|53.425|-3.0027}}|ldx5=-67|ldy5=-10|mark-title5=[[Liverpool]]|mark-image5=Hilldickinsonstadium.jpg|mark-description5=[[Everton Stadium]]|label6='''[[London]]'''|mark-coord6={{coord|51.556|-0.2796}}|mark-title6=[[London]]|mark-image6=London Wembley.jpg|mark-description6=[[Wembley Stadium]]|label7='''[[Manchester]]'''|mark-coord7={{coord|53.4832|-2.2004}}|mark-title7=[[Manchester]]|mark-image7=Manchester city etihad stadium (cropped).jpg|mark-description7=[[City of Manchester Stadium]]|label8='''[[Newcastle upon Tyne|Newcastle]]'''|mark-coord8={{coord|54.9755|-1.6215}}|mark-title8=[[Newcastle upon Tyne|Newcastle]]|mark-image8=Newcastle st-james-park stadium.jpg |mark-description8=[[Newcastle United Stadium]]}}
+On 12 April 2023, ten host stadiums for the Euro 2028 bid were revealed, with the list being confirmed by UEFA on 10 October 2023. {{Cite news |url=https://www.bbc.com/sport/football/65245224/|title=Euro 2028: Casement Park and Everton's Bramley-Moore Dock among 10 stadiums for UK & Ireland bid|work=BBC Sport|date=12 April 2023|access-date=10 October 2023}} Notable omissions include [[Anfield]] in [[Liverpool]], which was ineligible to host games due to its pitch dimensions falling 4 metres short of UEFA's requirements, and [[Old Trafford]] in [[Manchester]], which was ruled out after [[Manchester United F.C.|Manchester United]] were unable to guarantee whether the stadium would be ready at that time. {{cite news |title=Euro 2028 stadiums: Why Anfield and Old Trafford will not host any games |url=https://www.givemesport.com/euro-2028-stadiums-the-bizarre-reason-anfield-has-been-banned-from-hosting/ |work=Give Me Sport |access-date=10 October 2023 |date=10 October 2023 |archive-date=18 July 2024 |archive-url=https://web.archive.org/web/20240718014303/https://www.givemesport.com/euro-2028-stadiums-the-bizarre-reason-anfield-has-been-banned-from-hosting/ |url-status=dead }} [[Arsenal F.C.|Arsenal]] opted to forgo hosting matches at the [[Emirates Stadium]] in order to prioritise commercial activities and a potential stadium expansion. {{cite web |url=https://sports.yahoo.com/article/arsenal-declined-host-euro-2028-180100555.html |title=Arsenal declined to host Euro 2028 games |publisher=Yahoo! Sports |date=14 March 2025 }} [[Stadium of Light]] in [[Sunderland]], [[London Stadium]] in [[London]], [[Celtic Park]] and [[Ibrox Stadium]] in [[Glasgow]], [[Murrayfield Stadium]] in [[Edinburgh]] and [[Croke Park]] in [[Dublin]] were also shortlisted, but were not chosen. {{Cite news |url=https://www.nytimes.com/athletic/4404128/2023/04/12/euro-2028-stadiums-uk-ireland//|title=UK and Ireland announce final list of stadiums for Euro 2028 bid|website=The Athletic |last1=Bosher |first1=Luke }} In Birmingham, [[Villa Park]]’s capacity is planned to be raised to over 50,000 in time for the tournament with a redevelopment of its North Stand. {{Cite web |date=24 April 2025 |title=Aston Villa announce redevelopment of the iconic North Stand |url=https://www.avfc.co.uk/news/2025/april/24/aston-villa-announce-redevelopment-of-the-iconic-north-stand/ |access-date=24 April 2025 |website=Aston Villa Football Club}} {{Cite web |date=24 April 2025 |title=Aston Villa announce plans to increase Villa Park capacity to over 50,000 |url=https://www.bbc.co.uk/sport/football/articles/cn91e9yxd95o |access-date=24 April 2025 |website=BBC Sport |language=en-GB}}
+[[Casement Park]] in [[Belfast]] was also included in the bid instead of [[Northern Ireland national football team|Northern Ireland]]'s [[List of national stadiums|national football stadium]], [[Windsor Park]], as the latter does not have a capacity large enough to comply with UEFA rules for hosting European Championship matches. {{cite web | url=https://www.rte.ie/sport/soccer/2023/1016/1411205-oneil-urges-ni-fans-to-get-behind-casement-park-plans/ | title=O'Neill urges NI fans to get behind Casement Park plans | website=[[RTÉ.ie]] | date=16 October 2023 }} {{Cite news |title=Will controversial Casement Park be ready for Euro 2028? |language=en-GB |work=BBC Sport |url=https://www.bbc.com/sport/football/66992640 |access-date=9 November 2023}} {{Cite web |date=4 October 2023 |title='We have to get our heads around' NI at Casement |url=https://www.bbc.com/sport/football/67007435 |access-date=9 November 2023 |website=BBC Sport |language=en-GB}} With the redevelopment of Casement Park being delayed and budget increased, it was dropped as a host venue; thus the tournament will have nine stadiums and four host nations, excluding Northern Ireland.
+{{further|Casement Park#UEFA Euro 2028 issues}}
+{|
+|-
+|
+{{Anchor|Cities}}
+{| class="wikitable sortable" style="text-align:center"
+|+List of host cities and stadiums
+|-
+!Country
+! City
+! Stadium
+! Capacity
+! Image
+|-
+! rowspan="6" |{{Flag|England}}
+! rowspan="2" | [[London]]
+| [[Wembley Stadium]]
+| '''86,000'''
+| [[File:Wembley Stadium, illuminated.jpg|200x200px]]
+|-
+| [[Tottenham Hotspur Stadium]]
+| '''62,850'''
+| [[File:London Tottenham Hotspur Stadium.jpg|200x200px]]
+|-
+! [[Manchester]]
+| [[City of Manchester Stadium|Etihad Stadium]]
+'''{{small|(Manchester City Stadium)}}'''
+| '''61,038'''
+| [[File:Manchester city etihad stadium (cropped).jpg|200x200px]]
+|-
+! [[Liverpool]]
+| [[Hill Dickinson Stadium]]
+'''{{small|(Everton Stadium)}}'''
+| '''52,769'''
+| [[File:Hill Dickinson Stadium, Liverpool Waterfront - geograph.org.uk - 8170881.jpg|200x200px]]
+|-
+! [[Newcastle upon Tyne|Newcastle]]
+| [[St James' Park]]
+| '''52,719'''
+| [[File:Newcastle_st-james-park_stadium.jpg|200x200px]]
+|-
+! [[Birmingham]]
+| [[Villa Park]]
+| '''50,000'''
+(after renovation)
+| [[File:Birmingham aston villa park stadium.jpg|200x200px]]
+|-
+!{{Flag|Scotland}}
+! [[Glasgow]]
+| [[Hampden Park]]
+| '''51,866'''
+| [[File:Hampden Park (Glasgow) aerial view cropped.jpg|200x200px]]
+|-
+!{{Flag|Wales}}
+![[Cardiff]]
+| [[Principality Stadium]]
+'''{{small|(National Stadium of Wales)}}'''
+| '''73,931'''
+| [[File:Principality Stadium May 3, 2016.jpg|200x200px]]
+|-
+!{{Flag|Republic of Ireland}}
+![[Dublin]]
+| [[Aviva Stadium]]
+'''{{small|(Dublin Arena)}}'''
+| '''51,711'''
+| [[File:Dublin aviva stadium.jpg|200x200px]]
+|}
+|}{{Notelist-ua}}
+==Match schedule==
+UEFA announced the tournament schedule on 12 November 2025, which did not include kick-off times. All matches will kick off at 14:00, 17:00 and 20:00 local time, with the exact times to be confirmed following the final draw. {{cite web |url=https://www.uefa.com/euro2028/news/029f-1f2f36424d97-2486810a0d57-1000/ |title=EURO 2028 tournament schedule confirmed: When and where are the fixtures? |publisher=[[UEFA]] |date=12 November 2025 |access-date=12 November 2025}} {{cite web |url=https://editorial.uefa.com/resources/029f-1f2fc43d4317-f03cbd48c4b4-1000/euro2028_match_schedule_rvb.pdf |title=UEFA Euro 2028 match schedule |publisher=[[UEFA]] |date=12 November 2025 |access-date=12 November 2025}}
+The opening match of the tournament will be played at [[Millennium Stadium]] in [[Cardiff]] on 9 June 2028, to involve hosts [[Wales national football team|Wales]] should they qualify. Stadiums will host matches in at least two groups in order to "provide local fans with a variety of teams playing in their host city". The round of 16 will be played in all host venues apart from Wembley, while each host country will stage a quarter-final fixture. To ensure sporting fairness and equal treatment, the winners of the round of 16 will play their quarter-final fixtures in a different venue. The semi-finals (4 and 5 July) and final (9 July) will be played at [[Wembley Stadium]] in London.
+In each of the groups, position 1 in the schedule is reserved for the "group head", who are scheduled to play their group matches at one or more pre-selected venues. The four host nations and Northern Ireland have a group head position reserved should they be qualified by the time of the final draw. The remaining group head position(s) will be randomly assigned to Pot 1 team(s) in the final draw. The group head positions were allocated as follows:
+*{{fb|WAL}}: [[#Group A|Group A]] (all 3 matches at [[Principality Stadium]], [[Cardiff]])
+*{{fb|ENG}}: [[#Group B|Group B]] (first match at [[City of Manchester Stadium]], [[Manchester]]; last two matches at [[Wembley Stadium]], [[London]])
+*{{fb|NIR}}: [[#Group D|Group D]] (first match at [[Tottenham Hotspur Stadium]], [[London]]; second match at [[Wembley Stadium]], [[London]]; third match at [[Villa Park]], [[Birmingham]])
+*{{fb|IRL}}: [[#Group E|Group E]] (all 3 matches at [[Aviva Stadium]], [[Dublin]])
+*{{fb|SCO}}: [[#Group F|Group F]] (all 3 matches at [[Hampden Park]], [[Glasgow]])
+Apart from Group B, should a group head finish first, they will play in the round of 16 at the same venue as their third group stage fixture. Should the Group B head (reserved for England) win the group, they will play their round of 16 match at [[St James' Park]] in [[Newcastle upon Tyne|Newcastle]], with any subsequent matches returning to Wembley. Should the heads of Groups A, E or F (reserved for Wales, Republic of Ireland and Scotland, respectively) finish as runners-up of their group, their potential quarter-final fixture would be played at the same venue as their group fixtures.
+==Group stage==
+Group winners, runners-up and the [[#Ranking of third-placed teams|best four third-placed teams]] will advance to the round of 16.
+===Group A===
+{{#invoke:Sports table|main|style=WDL
+|source=UEFA
+|team_order=A1, A2, A3, A4
+|update=future |start_date=9 June 2028
+|win_A1=0 |draw_A1=0 |loss_A1=0 |gf_A1=0 |ga_A1=0 |status_A1=
+|win_A2=0 |draw_A2=0 |loss_A2=0 |gf_A2=0 |ga_A2=0 |status_A2=
+|win_A3=0 |draw_A3=0 |loss_A3=0 |gf_A3=0 |ga_A3=0 |status_A3=
+|win_A4=0 |draw_A4=0 |loss_A4=0 |gf_A4=0 |ga_A4=0 |status_A4=
+|name_A1=A1 ([[Wales national football team|Wales]], if qualified)
+|name_A2=A2
+|name_A3=A3
+|name_A4=A4
+|res_col_header=Q
+|result1=KO |result2=KO |result3=3rd
+|col_KO=green1 |text_KO=Advance to [[#Knockout stage|knockout stage]]
+|col_3rd=blue1 |text_3rd=Possible [[#Knockout stage|knockout stage]] based on [[#Ranking of third-placed teams|ranking]]
+}}
+{{Football box
+| date = {{Start date|2028|6|9|df=y}}
+| time =
+| team1 = {{fb-rt|Wales}} (if qualified)
+| score = Match 1
+| report =
+| team2 = A2
+| goals1 =
+| goals2 =
+| stadium = [[Millennium Stadium|National Stadium of Wales]], [[Cardiff]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|10|df=y}}
+| time =
+| team1 = A3
+| score = Match 2
+| report =
+| team2 = A4
+| goals1 =
+| goals2 =
+| stadium = [[Hampden Park]], [[Glasgow]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|14|df=y}}
+| time =
+| team1 = {{fb-rt|Wales}} (if qualified)
+| score = Match 13
+| report =
+| team2 = A3
+| goals1 =
+| goals2 =
+| stadium = [[Millennium Stadium|National Stadium of Wales]], [[Cardiff]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|14|df=y}}
+| time =
+| team1 = A2
+| score = Match 14
+| report =
+| team2 = A4
+| goals1 =
+| goals2 =
+| stadium = [[Hill Dickinson Stadium|Everton Stadium]], [[Liverpool]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|18|df=y}}
+| time =
+| team1 = A4
+| score = Match 25
+| report =
+| team2 = {{fb|Wales}} (if qualified)
+| goals1 =
+| goals2 =
+| stadium = [[Millennium Stadium|National Stadium of Wales]], [[Cardiff]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|18|df=y}}
+| time =
+| team1 = A2
+| score = Match 26
+| report =
+| team2 = A3
+| goals1 =
+| goals2 =
+| stadium = [[Tottenham Hotspur Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+===Group B===
+{{#invoke:Sports table|main|style=WDL
+|source=UEFA
+|team_order=B1, B2, B3, B4
+|update=future |start_date=10 June 2028
+|win_B1=0 |draw_B1=0 |loss_B1=0 |gf_B1=0 |ga_B1=0 |status_B1=
+|win_B2=0 |draw_B2=0 |loss_B2=0 |gf_B2=0 |ga_B2=0 |status_B2=
+|win_B3=0 |draw_B3=0 |loss_B3=0 |gf_B3=0 |ga_B3=0 |status_B3=
+|win_B4=0 |draw_B4=0 |loss_B4=0 |gf_B4=0 |ga_B4=0 |status_B4=
+|name_B1=B1 ([[England national football team|England]], if qualified)
+|name_B2=B2
+|name_B3=B3
+|name_B4=B4
+|res_col_header=Q
+|result1=KO |result2=KO |result3=3rd
+|col_KO=green1 |text_KO=Advance to [[#Knockout stage|knockout stage]]
+|col_3rd=blue1 |text_3rd=Possible [[#Knockout stage|knockout stage]] based on [[#Ranking of third-placed teams|ranking]]
+}}
+{{Football box
+| date = {{Start date|2028|6|10|df=y}}
+| time =
+| team1 = {{fb-rt|England}} (if qualified)
+| score = Match 3
+| report =
+| team2 = B2
+| goals1 =
+| goals2 =
+| stadium = [[City of Manchester Stadium]], [[Manchester]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|10|df=y}}
+| time =
+| team1 = B3
+| score = Match 4
+| report =
+| team2 = B4
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|14|df=y}}
+| time =
+| team1 = {{fb-rt|England}} (if qualified)
+| score = Match 15
+| report =
+| team2 = B3
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|15|df=y}}
+| time =
+| team1 = B2
+| score = Match 16
+| report =
+| team2 = B4
+| goals1 =
+| goals2 =
+| stadium = [[Villa Park]], [[Birmingham]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|19|df=y}}
+| time =
+| team1 = B4
+| score = Match 27
+| report =
+| team2 = {{fb|England}} (if qualified)
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|19|df=y}}
+| time =
+| team1 = B2
+| score = Match 28
+| report =
+| team2 = B3
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+}}
+===Group C===
+{{#invoke:Sports table|main|style=WDL
+|source=UEFA
+|team_order=C1, C2, C3, C4
+|update=future |start_date=11 June 2028
+|win_C1=0 |draw_C1=0 |loss_C1=0 |gf_C1=0 |ga_C1=0 |status_C1=
+|win_C2=0 |draw_C2=0 |loss_C2=0 |gf_C2=0 |ga_C2=0 |status_C2=
+|win_C3=0 |draw_C3=0 |loss_C3=0 |gf_C3=0 |ga_C3=0 |status_C3=
+|win_C4=0 |draw_C4=0 |loss_C4=0 |gf_C4=0 |ga_C4=0 |status_C4=
+|name_C1=C1
+|name_C2=C2
+|name_C3=C3
+|name_C4=C4
+|res_col_header=Q
+|result1=KO |result2=KO |result3=3rd
+|col_KO=green1 |text_KO=Advance to [[#Knockout stage|knockout stage]]
+|col_3rd=blue1 |text_3rd=Possible [[#Knockout stage|knockout stage]] based on [[#Ranking of third-placed teams|ranking]]
+}}
+{{Football box
+| date = {{Start date|2028|6|11|df=y}}
+| time =
+| team1 = C1
+| score = Match 5
+| report =
+| team2 = C2
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+{{Football box
+| date = {{Start date|2028|6|11|df=y}}
+| time =
+| team1 = C3
+| score = Match 6
+| report =
+| team2 = C4
+| goals1 =
+| goals2 =
+| stadium = [[Villa Park]], [[Birmingham]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|15|df=y}}
+| time =
+| team1 = C1
+| score = Match 17
+| report =
+| team2 = C3
+| goals1 =
+| goals2 =
+| stadium = [[Tottenham Hotspur Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+{{Football box
+| date = {{Start date|2028|6|15|df=y}}
+| time =
+| team1 = C2
+| score = Match 18
+| report =
+| team2 = C4
+| goals1 =
+| goals2 =
+| stadium = [[St James' Park]], [[Newcastle upon Tyne]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|20|df=y}}
+| time =
+| team1 = C4
+| score = Match 29
+| report =
+| team2 = C1
+| goals1 =
+| goals2 =
+| stadium = [[City of Manchester Stadium]], [[Manchester]]
+| attendance =
+| referee =
+}}
+{{Football box
+| date = {{Start date|2028|6|20|df=y}}
+| time =
+| team1 = C2
+| score = Match 30
+| report =
+| team2 = C3
+| goals1 =
+| goals2 =
+| stadium = [[Hill Dickinson Stadium|Everton Stadium]], [[Liverpool]]
+| attendance =
+| referee =
+}}
+===Group D===
+{{#invoke:Sports table|main|style=WDL
+|source=UEFA
+|team_order=D1, D2, D3, D4
+|update=future |start_date=11 June 2028
+|win_D1=0 |draw_D1=0 |loss_D1=0 |gf_D1=0 |ga_D1=0 |status_D1=
+|win_D2=0 |draw_D2=0 |loss_D2=0 |gf_D2=0 |ga_D2=0 |status_D2=
+|win_D3=0 |draw_D3=0 |loss_D3=0 |gf_D3=0 |ga_D3=0 |status_D3=
+|win_D4=0 |draw_D4=0 |loss_D4=0 |gf_D4=0 |ga_D4=0 |status_D4=
+|name_D1=D1 ([[Northern Ireland national football team|Northern Ireland]], if qualified)
+|name_D2=D2
+|name_D3=D3
+|name_D4=D4
+|res_col_header=Q
+|result1=KO |result2=KO |result3=3rd
+|col_KO=green1 |text_KO=Advance to [[#Knockout stage|knockout stage]]
+|col_3rd=blue1 |text_3rd=Possible [[#Knockout stage|knockout stage]] based on [[#Ranking of third-placed teams|ranking]]
+}}
+{{Football box
+| date = {{Start date|2028|6|11|df=y}}
+| time =
+| team1 = D3
+| score = Match 7
+| report =
+| team2 = D4
+| goals1 =
+| goals2 =
+| stadium = [[Hill Dickinson Stadium|Everton Stadium]], [[Liverpool]]
+| attendance =
+| referee =
+}}
+{{Football box
+| date = {{Start date|2028|6|12|df=y}}
+| time =
+| team1 = {{fb-rt|NIR}} (if qualified)
+| score = Match 8
+| report =
+| team2 = D2
+| goals1 =
+| goals2 =
+| stadium = [[Tottenham Hotspur Stadium]], [[London]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|16|df=y}}
+| time =
+| team1 = {{fb-rt|NIR}} (if qualified)
+| score = Match 19
+| report =
+| team2 = D3
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|16|df=y}}
+| time =
+| team1 = D2
+| score = Match 20
+| report =
+| team2 = D4
+| goals1 =
+| goals2 =
+| stadium = [[City of Manchester Stadium]], [[Manchester]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|20|df=y}}
+| time =
+| team1 = D4
+| score = Match 31
+| report =
+| team2 = {{fb|NIR}} (if qualified)
+| goals1 =
+| goals2 =
+| stadium = [[Villa Park]], [[Birmingham]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|20|df=y}}
+| time =
+| team1 = D2
+| score = Match 32
+| report =
+| team2 = D3
+| goals1 =
+| goals2 =
+| stadium = [[St James' Park]], [[Newcastle upon Tyne]]
+| attendance =
+| referee =
+}}
+===Group E===
+{{#invoke:Sports table|main|style=WDL
+|source=UEFA
+|team_order=E1, E2, E3, E4
+|update=future |start_date=12 June 2028
+|win_E1=0 |draw_E1=0 |loss_E1=0 |gf_E1=0 |ga_E1=0 |status_E1=
+|win_E2=0 |draw_E2=0 |loss_E2=0 |gf_E2=0 |ga_E2=0 |status_E2=
+|win_E3=0 |draw_E3=0 |loss_E3=0 |gf_E3=0 |ga_E3=0 |status_E3=
+|win_E4=0 |draw_E4=0 |loss_E4=0 |gf_E4=0 |ga_E4=0 |status_E4=
+|name_E1=E1 ([[Republic of Ireland national football team|Republic of Ireland]], if qualified)
+|name_E2=E2
+|name_E3=E3
+|name_E4=E4
+|res_col_header=Q
+|result1=KO |result2=KO |result3=3rd
+|col_KO=green1 |text_KO=Advance to [[#Knockout stage|knockout stage]]
+|col_3rd=blue1 |text_3rd=Possible [[#Knockout stage|knockout stage]] based on [[#Ranking of third-placed teams|ranking]]
+}}
+{{Football box
+| date = {{Start date|2028|6|12|df=y}}
+| time =
+| team1 = {{fb-rt|IRL}} (if qualified)
+| score = Match 9
+| report =
+| team2 = E2
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|12|df=y}}
+| time =
+| team1 = E3
+| score = Match 10
+| report =
+| team2 = E4
+| goals1 =
+| goals2 =
+| stadium = [[St James' Park]], [[Newcastle upon Tyne]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|16|df=y}}
+| time =
+| team1 = {{fb-rt|IRL}} (if qualified)
+| score = Match 21
+| report =
+| team2 = E3
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|17|df=y}}
+| time =
+| team1 = E2
+| score = Match 22
+| report =
+| team2 = E4
+| goals1 =
+| goals2 =
+| stadium = [[Hill Dickinson Stadium|Everton Stadium]], [[Liverpool]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|21|df=y}}
+| time =
+| team1 = E4
+| score = Match 33
+| report =
+| team2 = {{fb|IRL}} (if qualified)
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|21|df=y}}
+| time =
+| team1 = E2
+| score = Match 34
+| report =
+| team2 = E3
+| goals1 =
+| goals2 =
+| stadium = [[Tottenham Hotspur Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+===Group F===
+{{#invoke:Sports table|main|style=WDL
+|source=UEFA
+|team_order=F1, F2, F3, F4
+|update=future |start_date=13 June 2028
+|win_F1=0 |draw_F1=0 |loss_F1=0 |gf_F1=0 |ga_F1=0 |status_F1=
+|win_F2=0 |draw_F2=0 |loss_F2=0 |gf_F2=0 |ga_F2=0 |status_F2=
+|win_F3=0 |draw_F3=0 |loss_F3=0 |gf_F3=0 |ga_F3=0 |status_F3=
+|win_F4=0 |draw_F4=0 |loss_F4=0 |gf_F4=0 |ga_F4=0 |status_F4=
+|name_F1=F1 ([[Scotland national football team|Scotland]], if qualified)
+|name_F2=F2
+|name_F3=F3
+|name_F4=F4
+|res_col_header=Q
+|result1=KO |result2=KO |result3=3rd
+|col_KO=green1 |text_KO=Advance to [[#Knockout stage|knockout stage]]
+|col_3rd=blue1 |text_3rd=Possible [[#Knockout stage|knockout stage]] based on [[#Ranking of third-placed teams|ranking]]
+}}
+{{Football box
+| date = {{Start date|2028|6|13|df=y}}
+| time =
+| team1 = {{fb-rt|SCO}} (if qualified)
+| score = Match 11
+| report =
+| team2 = F2
+| goals1 =
+| goals2 =
+| stadium = [[Hampden Park]], [[Glasgow]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|13|df=y}}
+| time =
+| team1 = F3
+| score = Match 12
+| report =
+| team2 = F4
+| goals1 =
+| goals2 =
+| stadium = [[City of Manchester Stadium]], [[Manchester]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|17|df=y}}
+| time =
+| team1 = {{fb-rt|SCO}} (if qualified)
+| score = Match 23
+| report =
+| team2 = F3
+| goals1 =
+| goals2 =
+| stadium = [[Hampden Park]], [[Glasgow]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|17|df=y}}
+| time =
+| team1 = F2
+| score = Match 24
+| report =
+| team2 = F4
+| goals1 =
+| goals2 =
+| stadium = [[St James' Park]], [[Newcastle upon Tyne]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|21|df=y}}
+| time =
+| team1 = F4
+| score = Match 35
+| report =
+| team2 = {{fb|SCO}} (if qualified)
+| goals1 =
+| goals2 =
+| stadium = [[Hampden Park]], [[Glasgow]]
+| attendance =
+| referee =
+| event =
+| round =
+| score1 =
+| score2 =
+}}
+{{Football box
+| date = {{Start date|2028|6|21|df=y}}
+| time =
+| team1 = F2
+| score = Match 36
+| report =
+| team2 = F3
+| goals1 =
+| goals2 =
+| stadium = [[Millennium Stadium|National Stadium of Wales]], [[Cardiff]]
+| attendance =
+| referee =
+}}
+===Ranking of third-placed teams===
+{{#invoke:Sports table|main|style=WDL
+|section=3rd place
+|source=UEFA
+|team_order=GrA, GrB, GrC, GrD, GrE, GrF
+|update=future |start_date=9 June 2028
+|win_GrA=0 |draw_GrA=0 |loss_GrA=0 |gf_GrA=0 |ga_GrA=0 |status_GrA=
+|win_GrB=0 |draw_GrB=0 |loss_GrB=0 |gf_GrB=0 |ga_GrB=0 |status_GrB=
+|win_GrC=0 |draw_GrC=0 |loss_GrC=0 |gf_GrC=0 |ga_GrC=0 |status_GrC=
+|win_GrD=0 |draw_GrD=0 |loss_GrD=0 |gf_GrD=0 |ga_GrD=0 |status_GrD=
+|win_GrE=0 |draw_GrE=0 |loss_GrE=0 |gf_GrE=0 |ga_GrE=0 |status_GrE=
+|win_GrF=0 |draw_GrF=0 |loss_GrF=0 |gf_GrF=0 |ga_GrF=0 |status_GrF=
+|name_GrA=Third place Group A
+|name_GrB=Third place Group B
+|name_GrC=Third place Group C
+|name_GrD=Third place Group D
+|name_GrE=Third place Group E
+|name_GrF=Third place Group F
+|show_groups=T
+|group_GrA=[[UEFA Euro 2028#Group A|A]]
+|group_GrB=[[UEFA Euro 2028#Group B|B]]
+|group_GrC=[[UEFA Euro 2028#Group C|C]]
+|group_GrD=[[UEFA Euro 2028#Group D|D]]
+|group_GrE=[[UEFA Euro 2028#Group E|E]]
+|group_GrF=[[UEFA Euro 2028#Group F|F]]
+|res_col_header=Q
+|result1=KO |result2=KO |result3=KO |result4=KO
+|col_KO=green1 |text_KO=Advance to [[UEFA Euro 2028#Knockout stage|knockout stage]]
+}}
+==Knockout stage==
+In the knockout stage, if a match is level at the end of normal playing time, [[Overtime (sports)#Association football|extra time]] is played (two periods of 15 minutes each). If still tied after extra time, the match is decided by a [[Penalty shoot-out (association football)|penalty shoot-out]].
+As with every tournament since [[UEFA Euro 1984]], there is no [[third place play-off]].
+The specific match-ups involving the third-placed teams depended on which four third-placed teams qualify for the round of 16:
+{| class="wikitable" style="text-align:center"
+|-
+! colspan=6 | Third-placed teams
+qualify from groups
+! rowspan=16 |
+! 1B
+vs
+! 1C
+vs
+! 1E
+vs
+! 1F
+vs
+|-
+| '''A''' || '''B''' || '''C''' || '''D''' || || || 3A || 3D || 3B || 3C
+|-
+| '''A''' || '''B''' || '''C''' || || '''E''' || || 3A || 3E || 3B || 3C
+|-
+| '''A''' || '''B''' || '''C''' || || || '''F''' || 3A || 3F || 3B || 3C
+|-
+| '''A''' || '''B''' || || '''D''' || '''E''' || || 3D || 3E || 3A || 3B
+|-
+| '''A''' || '''B''' || || '''D''' || || '''F''' || 3D || 3F || 3A || 3B
+|-
+| '''A''' || '''B''' || || || '''E''' || '''F''' || 3E || 3F || 3B || 3A
+|-
+| '''A''' || || '''C''' || '''D''' || '''E''' || || 3E || 3D || 3C || 3A
+|-
+| '''A''' || || '''C''' || '''D''' || || '''F''' || 3F || 3D || 3C || 3A
+|-
+| '''A''' || || '''C''' || || '''E''' || '''F''' || 3E || 3F || 3C || 3A
+|-
+| '''A''' || || || '''D''' || '''E''' || '''F''' || 3E || 3F || 3D || 3A
+|-
+| || '''B''' || '''C''' || '''D''' || '''E''' || || 3E || 3D || 3B || 3C
+|-
+| || '''B''' || '''C''' || '''D''' || || '''F''' || 3F || 3D || 3C || 3B
+|-
+| || '''B''' || '''C''' || || '''E''' || '''F''' || 3F || 3E || 3C || 3B
+|-
+| || '''B''' || || '''D''' || '''E''' || '''F''' || 3F || 3E || 3D || 3B
+|-
+| || || '''C''' || '''D''' || '''E''' || '''F''' || 3F || 3E || 3D || 3C
+|}
+''All times are local, [[British Summer Time|BST]]/[[Time in the Republic of Ireland|IST]] ([[UTC+01:00|UTC+1]]).''
+===Bracket===
+{{#invoke:RoundN|N16
+|style=white-space:nowrap|widescore=yes|bold_winner=high|3rdplace=no
+|RD1=[[#Round of 16|Round of 16]]
+|RD2=[[#Quarter-finals|Quarter-finals]]
+|RD3=[[#Semi-finals|Semi-finals]]
+|RD4=[[#Final|Final]]
+|25 June – [[St James' Park|Newcastle upon Tyne]]| Winner Group B|| 3rd Group A/D/E/F|
+|24 June – [[Millennium Stadium|Cardiff]]| Winner Group A|| Runner-up Group C|
+|26 June – [[Hampden Park|Glasgow]]| Winner Group F|| 3rd Group A/B/C|
+|26 June – [[Tottenham Hotspur Stadium|London (Tottenham)]]| Runner-up Group D|| Runner-up Group E|
+|27 June – [[Aviva Stadium|Dublin]]| Winner Group E|| 3rd Group A/B/C/D|
+|27 June – [[Villa Park|Birmingham]]| Winner Group D|| Runner-up Group F|
+|25 June – [[City of Manchester Stadium|Manchester]]| Winner Group C|| 3rd Group D/E/F|
+|24 June – [[Hill Dickinson Stadium|Liverpool]]| Runner-up Group A|| Runner-up Group B|
+|30 June – [[Wembley Stadium|London (Wembley)]]| Winner Match 39|| Winner Match 37|
+|30 June – [[Aviva Stadium|Dublin]]| Winner Match 41|| Winner Match 42|
+|1 July – [[Hampden Park|Glasgow]]| Winner Match 44|| Winner Match 43|
+|1 July – [[Millennium Stadium|Cardiff]]| Winner Match 40|| Winner Match 38|
+|4 July – [[Wembley Stadium|London (Wembley)]]| Winner Match 45|| Winner Match 46|
+|5 July – [[Wembley Stadium|London (Wembley)]]| Winner Match 47|| Winner Match 48|
+|9 July – [[Wembley Stadium|London (Wembley)]]| Winner Match 49|| Winner Match 50|
+}}
+===Round of 16===
+{{Football box
+| date = {{Start date|2028|6|24|df=y}}
+| time =
+| team1 = Winner Group A
+| score = Match 37
+| report =
+| team2 = Runner-up Group C
+| goals1 =
+| goals2 =
+| stadium = [[Millennium Stadium|National Stadium of Wales]], [[Cardiff]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|24|df=y}}
+| time =
+| team1 = Runner-up Group A
+| score = Match 38
+| report =
+| team2 = Runner-up Group B
+| goals1 =
+| goals2 =
+| stadium = [[Hill Dickinson Stadium|Everton Stadium]], [[Liverpool]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|25|df=y}}
+| time =
+| team1 = Winner Group B
+| score = Match 39
+| report =
+| team2 = 3rd Group A/D/E/F
+| goals1 =
+| goals2 =
+| stadium = [[St James' Park]], [[Newcastle upon Tyne]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|25|df=y}}
+| time =
+| team1 = Winner Group C
+| score = Match 40
+| report =
+| team2 = 3rd Group D/E/F
+| goals1 =
+| goals2 =
+| stadium = [[City of Manchester Stadium]], [[Manchester]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|26|df=y}}
+| time =
+| team1 = Winner Group F
+| score = Match 41
+| report =
+| team2 = 3rd Group A/B/C
+| goals1 =
+| goals2 =
+| stadium = [[Hampden Park]], [[Glasgow]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|26|df=y}}
+| time =
+| team1 = Runner-up Group D
+| score = Match 42
+| report =
+| team2 = Runner-up Group E
+| goals1 =
+| goals2 =
+| stadium = [[Tottenham Hotspur Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|27|df=y}}
+| time =
+| team1 = Winner Group D
+| score = Match 43
+| report =
+| team2 = Runner-up Group F
+| goals1 =
+| goals2 =
+| stadium = [[Villa Park]], [[Birmingham]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|27|df=y}}
+| time =
+| team1 = Winner Group E
+| score = Match 44
+| report =
+| team2 = 3rd Group A/B/C/D
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+}}
+===Quarter-finals===
+{{Football box
+| date = {{Start date|2028|6|30|df=y}}
+| time =
+| team1 = Winner Match 39
+| score = Match 45
+| report =
+| team2 = Winner Match 37
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|6|30|df=y}}
+| time =
+| team1 = Winner Match 41
+| score = Match 46
+| report =
+| team2 = Winner Match 42
+| goals1 =
+| goals2 =
+| stadium = [[Aviva Stadium|Dublin Arena]], [[Dublin]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|7|1|df=y}}
+| time =
+| team1 = Winner Match 44
+| score = Match 47
+| report =
+| team2 = Winner Match 43
+| goals1 =
+| goals2 =
+| stadium = [[Hampden Park]], [[Glasgow]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|7|1|df=y}}
+| time =
+| team1 = Winner Match 40
+| score = Match 48
+| report =
+| team2 = Winner Match 38
+| goals1 =
+| goals2 =
+| stadium = [[Millennium Stadium|National Stadium of Wales]], [[Cardiff]]
+| attendance =
+| referee =
+}}
+===Semi-finals===
+{{Football box
+| date = {{Start date|2028|7|4|df=y}}
+| time =
+| team1 = Winner Match 45
+| score = Match 49
+| report =
+| team2 = Winner Match 46
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+----
+{{Football box
+| date = {{Start date|2028|7|5|df=y}}
+| time =
+| team1 = Winner Match 47
+| score = Match 50
+| report =
+| team2 = Winner Match 48
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+===Final===
+{{main|UEFA Euro 2028 final}}
+{{Football box
+| date = {{Start date|2028|7|9|df=y}}
+| time = 17:00
+| team1 = Winner Match 49
+| score = Match 51
+| report =
+| team2 = Winner Match 50
+| goals1 =
+| goals2 =
+| stadium = [[Wembley Stadium]], [[London]]
+| attendance =
+| referee =
+}}
+==Marketing==
+===Logo===
+The official logo was unveiled on 12 November 2025 at local events across the United Kingdom and Ireland. This included the brand being showcased on the screens of the [[Piccadilly Circus]] at 20:28 local time. The logo, designed by Portuguese agency [[VML (agency)|VML Branding]], depicts the [[Henri Delaunay Trophy]], with the uppercase text "UEFA Euro 28" and "UK & Ireland" wrapped around the trophy in "vibrant colours inspired by the host nations". {{cite web |url=https://www.uefa.com/euro2028/news/029f-1f2ffa4aa0e1-87bfaf548dc4-1000/ |title=UEFA EURO 2028 tournament brand launched in London |publisher=[[UEFA]] |date=12 November 2025 |access-date=13 November 2025}} The four host nations and eight host cities each have their own unique logo, including local variants in [[Welsh language|Welsh]] and [[Irish language|Irish]]. The city logos feature the following local sights: {{cite web |url=https://www.uefa.com/news-media/news/029f-1f2ff9f10005-31f0ec36424c-1000/ |title=UEFA EURO 2028 tournament launch celebrated across the United Kingdom and Ireland |publisher=[[UEFA]] |date=12 November 2025 |access-date=13 November 2025}}
+* [[Birmingham]]: [[Library of Birmingham]]
+* [[Cardiff]]: [[Cardiff Castle]]
+* [[Dublin]]: [[Samuel Beckett Bridge]]
+* [[Glasgow]]: [[SEC Armadillo]]
+* [[Liverpool]]: [[Royal Liver Building]]
+* [[London]]: [[London Eye]], [[Palace of Westminster]], [[Big Ben]]
+* [[Manchester]]: [[Manchester Town Hall]]
+* [[Newcastle upon Tyne]]: [[Tyne Bridge]]
+===Broadcasting rights===
+====UEFA====
+{| class=wikitable
+|-
+!Territory
+!Rights holders
+!Ref
+|-
+|Albania
+|{{flatlist|
+*[[SuperSport (Albanian TV network)|SuperSport]]
+*[[Televizioni Klan|TV Klan]]
+}}
+| {{cite news|title=ISO UEFA EURO 2028|url=https://editorial.uefa.com/resources/029d-1ed8bc80d6b5-4f5c0ed96bc8-1000/iso_uefa_euro_2028_-_20250929.pdf|access-date=6 February 2025|date=23 May 2024}} {{cite web|title=Euro 2028 në TV Klan! Futbolli elitar mbetet në shtëpi|url=https://tvklan.al/euro-2028-ne-tv-klan|access-date=20 July 2026|date=20 July 2026}}
+|-
+|Armenia
+|[[Armenia TV]]
+|
+|-
+|Austria
+|{{flatlist|
+*[[ServusTV]]
+*[[ORF (broadcaster)|ORF]]
+}}
+| {{cite web|title=UEFA EURO 2024, UEFA EURO 2028 und European Qualifiers LIVE bei ServusTV!|date=April 2021|url=https://www.servustv.com/sport/a/uefa-euro-2024-uefa-euro-2028-und-european-qualifiers-live-bei-servustv/22834/|access-date=1 April 2021|publisher=Servus TV|archive-date=18 April 2024|archive-url=https://web.archive.org/web/20240418005259/https://www.servustv.com/sport/a/uefa-euro-2024-uefa-euro-2028-und-european-qualifiers-live-bei-servustv/22834/|url-status=dead}} {{cite web|title=ORF und ServusTV kooperieren bei FIFA Fußball-WM 2026™ und UEFA EURO 2028|url=https://der.orf.at/unternehmen/aktuell/fussball_rechte106.html|access-date=27 October 2025|publisher=ORF}}
+|-
+|Belgium
+|{{flatlist|
+*[[RTBF]]
+*[[VRT (broadcaster)|VRT]]
+}}
+| {{Cite web|title=Les Diables sur la RTBF jusqu'en 2028!|url=https://www.rtbf.be/sport/football/euro/detail_les-diables-sur-la-rtbf-jusqu-en-2028?id=10802321|access-date=23 July 2021|website=rtbf.be|date=12 July 2021}} {{cite news|title=Kijk deze zomer en de komende jaren naar het EK voetbal|url=https://sporza.be/nl/2021/04/28/kijk-deze-zomer-en-de-komende-jaren-naar-het-ek-voetbal-basketbal-en-hockey-op-sporza~1619624477083/|access-date=27 May 2021|publisher=Sporza|date=29 April 2021}}
+|-
+|Bosnia and Herzegovina
+|[[Radio and Television of Bosnia and Herzegovina|BHRT]]
+|
+|-
+|Bulgaria
+|[[Nova (Bulgarian TV channel)|Nova]]
+| {{cite news|title=Nova Broadcasting Group secures broadcasting rights to UEFA EURO 2024 and UEFA EURO 2028|url=https://nova.bg/accents/view/2022/02/17/357421/nova-broadcasting-group-secures-broadcasting-rights-touefa-euro-2024-and-uefa-euro-2028/|access-date=17 February 2022|work=Nova|date=17 February 2022}}
+|-
+|Croatia
+|[[Hrvatska radiotelevizija|HRT]]
+| {{Cite web|title=Vrhunski nogomet i dalje u programu Hrvatske radiotelevizije!|url=https://sport.hrt.hr/medunarodni-nogomet/vrhunski-nogomet-i-dalje-u-programu-hrvatske-radiotelevizije-7517359|access-date=23 May 2022|website=sport.hrt.hr|publisher=HRT}}
+|-
+|Cyprus
+|[[Cyprus Broadcasting Corporation|CyBC]]
+| {{cite news|title=Μεγάλες αθλητικές διοργανώσεις από το ΡΙΚ|url=https://riknews.com.cy/article/2022/11/14/megales-athletikes-diorganoseis-apo-to-rik-7955314|access-date=1 February 2023|publisher=CyBC|date=14 November 2022}}
+|-
+|Czech Republic
+|{{flatlist|*[[Czech Television|ČT]]}}
+| {{Cite web|title=Reprezentační fotbal bude do roku 2028 na České televizi, práva má na další dvě Eura|url=https://sport.ceskatelevize.cz/clanek/fotbal/reprezentacni-fotbal-bude-do-roku-2028-na-ceske-televizi-prava-ma-na-dalsi-dve-eura/61602595d60dfef4a41f85da|access-date=11 October 2021|website=sport.ceskatelevise.cz|date=8 October 2021}}
+|-
+|Denmark
+|{{flatlist|
+*[[DR (broadcaster)|DR]]
+*[[TV 2 (Denmark)|TV 2]]
+}}
+| {{Cite news|title=Herrelandsholdets kampe vises fra 2022 igen på TV2|url=https://www.dbu.dk/nyheder/2020/september/herrelandsholdets-kampe-vises-fra-2022-igen-paa-tv2/|access-date=10 September 2020|publisher=[[Dansk Boldspil-Union|DBU]]|language=da}} {{cite news|last1=Svenson|first1=David|title=TV2 Denmark dislodges Discovery by acquiring all Uefa national team rights|url=https://www.sportbusiness.com/news/tv2-denmark-dislodges-discovery-by-acquiring-all-uefa-national-team-rights/|access-date=10 September 2020|work=SportBusiness|date=10 September 2020}}
+|-
+|Estonia
+|[[Postimees Group|Postimees]]
+| {{cite web |title=Duo Media secures Estonia broadcasting rights for Euro 2028 football |url=https://news.err.ee/1609564819/duo-media-secures-estonia-broadcasting-rights-for-euro-2028-football |website=ERR |publisher=ERR |access-date=6 February 2025}}
+|-
+|Finland
+|[[Yle]]
+| {{Cite news|title=Yle varmistaa jalkapallon huippuhetkiä kaikkien saataville – Huuhkajien ottelut ja EM-lopputurnaukset Ylellä vuoteen 2028|url=https://yle.fi/aihe/artikkeli/2020/09/23/yle-varmistaa-jalkapallon-huippuhetkia-kaikkien-saataville-huuhkajien-ottelut|access-date=23 September 2020|publisher=[[Yle]]|language=fi}} {{cite news|last1=Ross|first1=Martin|title=YLE regains Finnish national team rights in six-year Uefa deal|url=https://www.sportbusiness.com/news/yle-regains-finnish-national-team-rights-in-six-year-uefa-deal/|access-date=23 September 2020|work=SportBusiness|date=23 September 2020}}
+|-
+|France
+|{{flatlist|
+*[[TF1]]
+*[[beIN Sports (French TV channel)|beIN Sports]]
+}}
+| {{cite web|title=Evenement: Le Groupe TF1 de Nouveau Partenaire Exclusif des Bleus Jusqu'en 2028!|date=22 July 2022 |url=https://groupe-tf1.fr/fr/communiques/evenement-le-groupe-tf1-de-nouveau-partenaire-exclusif-des-bleus-jusqu-en-2028|access-date=9 October 2023|publisher=TF1}} {{cite news|title=Euro 2024 : L'UEFA Euro 2024™ et l'UEFA Euro 2028™ diffusés en intégralité sur beIN Sports!|url=https://www.beinsports.com/fr-fr/football/euro/articles/euro-2024-l-uefa-euro-2024-et-l-uefa-euro-2028-diffus%C3%A9s-en-int%C3%A9gralit%C3%A9-sur-bein-sports-2024-06-07|access-date=7 June 2024|publisher=beIN Sports|date=7 June 2024}}
+|-
+|Georgia
+|[[Georgian Public Broadcaster|GPB]]
+|
+|-
+|Germany
+|{{flatlist|
+*[[ARD (broadcaster)|ARD]]
+*[[ZDF]]
+*Magenta TV
+}}
+| {{cite web |title=ARD und ZDF übertragen die UEFA EURO 2028 |url=https://presseportal.zdf.de/pressemitteilung/ard-und-zdf-uebertragen-die-uefa-euro-2028 |website=ZDF-Presseportal |publisher=ZDF |access-date=6 February 2025 |language=German}} {{Cite web |title=EM 2028: Sportschau überträgt alle Spiele live auf allen Kanälen |url=https://www.sportschau.de/fussball/alle-spiele-der-em-2028-live-in-ard-und-zdf,em-2028-rechte-sportschau-100.html |access-date=11 October 2025 |website=sportschau.de |language=de}} {{cite web |title=Die größten Fußball-Events weiterhin komplett bei MagentaTV: Telekom erhält Medienrechte an allen Spielen der UEFA EURO 2028|url=https://www.telekom.com/de/medien/medieninformationen/detail/telekom-erhaelt-medienrechte-an-allen-spielen-der-uefa-euro-2028-1097506|publisher=Deutsche Telekom|access-date=31 October 2025|language=German}}
+|-
+|Greece
+|[[Hellenic Broadcasting Corporation|ERT]]
+| {{Cite web|title=Οι διοργανώσεις UEFA EURO 2024 και UEFA EURO 2028 αποκλειστικά στην ΕΡΤ|url=https://press.ert.gr/deltia-typou/oi-diorganoseis-uefa-euro-2024-kai-uefa-euro-2028-apokleistika-stin-ert/|access-date=11 November 2023|publisher=ERT|date=1 December 2021}} {{cite news|title=Η ΕΡΤ «κατέκτησε» το Euro 2024 και το Euro 2028|url=https://www.newsbeast.gr/media/arthro/7469083/i-ert-katektise-to-euro-2024-kai-to-euro-2028|access-date=14 July 2021|work=Newsbeast.gr|date=5 February 2021|language=el}}
+|-
+|Hungary
+|[[MTVA (Hungary)|MTVA]]
+| {{Cite web|title=Újabb történelmi bejelentés: 2028-ig az M4 Sport a magyar labdarúgó-válogatott és a következő két Eb kizárólagos otthona|url=https://m4sport.hu/magyar-foci/cikk/2021/11/15/ujabb-tortenelmi-bejelentes-2028-ig-az-m4-sport-a-magyar-labdarugo-valogatott-es-a-kovetkezo-ket-eb-kizarolagos-otthona/|access-date=18 November 2021|website=m4sport.hu|date=15 November 2021 |publisher=MTVA|language=hu}}
+|-
+|Iceland
+|[[RÚV]]
+| {{cite news|last1=Örn Jónsson|first1=Einar|title=EM í fótbolta 2024 og 2028 á RÚV|url=https://www.ruv.is/frett/2021/02/05/em-i-fotbolta-2024-og-2028-a-ruv|access-date=25 March 2021|work=RÚV|date=2 June 2021|language=is}}
+|-
+|Ireland
+|[[RTÉ]]
+|
+|-
+|Italy
+|
+{{flatlist|*[[RAI]]
+*[[Sky Sport Italia|Sky Sport]]
+}}
+| {{cite web|title=Su Sky Euro 2028, Qualificazioni e Nations League: sempre più la Casa delle Stelle!|url=https://sport.sky.it/calcio/europei/2026/09/16/europei-calcio-2028-nations-league-2026-2027-su-sky|access-date=16 September 2026|work=[[Sky Italia]]|date=16 September 2026|language=it}}
+|-
+|Kosovo
+|[[Artmotion (Kosovo)|Artmotion]]
+| {{Cite web|title=Kosova, Nations League, Kampionatet Evropiane, Kualifikimet për Botërorin dhe Ndeshjet Miqesore në Futboll i Bashkohen Familjes ARTMOTION|url=https://www.artmotion.net/2022/06/10/kosova-nations-league-kampionatet-evropiane-kualifikimet-per-boterorin-dhe-ndeshjet-miqesore-ne-futboll-i-bashkohen-familjes-artmotion/|access-date=17 June 2022|publisher=Artmotion|language=sq|archive-date=25 June 2022|archive-url=https://web.archive.org/web/20220625232416/https://www.artmotion.net/2022/06/10/kosova-nations-league-kampionatet-evropiane-kualifikimet-per-boterorin-dhe-ndeshjet-miqesore-ne-futboll-i-bashkohen-familjes-artmotion/|url-status=dead}}
+|-
+|Latvia
+|[[TV3 (Latvia)|TV3]]
+|
+|-
+|Liechtenstein
+|[[Swiss Broadcasting Corporation|SRG SSR]]
+|
+|-
+|Lithuania
+|[[TV3 (Lithuania)|TV3]]
+|
+|-
+|Malta
+|[[Public Broadcasting Services|PBS]]
+|
+|-
+|Moldova
+|[[Teleradio-Moldova|TRM]]
+| {{Cite news|title=Teleradio-Moldova a încheiat un acord cu UEFA care îi permite să transmită în următorii 5 ani meciurile echipei naţionale de fotbal şi două campionate europene de fotbal|url=https://trm.md/ro/comunicate-trm/teleradio-moldova-a-incheiat-un-acord-cu-uefa-care-ii-permite-sa-transmita-in-urmatorii-5-ani-meciurile-echipei-nationale-de-fotbal-si-doua-campionate-europene-de-fotbal|access-date=17 November 2023|newspaper=TRM|date=16 November 2023}}
+|-
+|Montenegro
+|[[Arena Sport]]
+|
+|-
+|Netherlands
+|[[Nederlandse Omroep Stichting|NOS]]
+| {{Cite news|title= Ook EK voetbal in 2028 bij de NOS te zien, net als Oranje de komende vier jaar |url= https://nos.nl/artikel/2527033-ook-ek-voetbal-in-2028-bij-de-nos-te-zien-net-als-oranje-de-komende-vier-jaar |access-date=2 July 2024|newspaper=NOS|date=2 July 2024}}
+|-
+|North Macedonia
+|[[Arena Sport]]
+|
+|-
+|Norway
+|{{flatlist|
+*[[NRK]]
+*[[TV 2 Group|TV 2]]
+}}
+| {{cite web|last=Skjerdingstad|first=Anders|date=7 September 2020|title=NRK og TV 2 sikret nye rettigheter – skal vise fotball-EM til 2028|url=https://www.nrk.no/sport/nrk-og-tv-2-sikret-nye-rettigheter-_-skal-vise-fotball-em-til-2028-1.15150778|access-date=9 September 2020|publisher=[[NRK]]|language=nb-NO}} {{cite news|last1=Svenson|first1=David|title=TV2, NRK secure Uefa national team rights in long-term deal|url=https://www.sportbusiness.com/news/tv2-nrk-secure-uefa-national-team-rights-in-long-term-deal/|access-date=10 September 2020|work=SportBusiness|date=8 September 2020}}
+|-
+|Poland
+|[[Telewizja Polska|TVP]]
+| {{cite news|title=Mecze reprezentacji Polski do 2028 roku w Telewizji Polskiej. W tym Euro 2024 i Euro 2028!|url=https://sport.tvp.pl/52924516/reprezentacja-polski-w-tvp-do-2028-roku-euro-2024-i-euro-2028-w-telewizji-polskiej-prawa-transmisyjne|access-date=23 March 2021|work=TVP|date=23 March 2021|language=pl}}
+|-
+|Romania
+|[[Pro TV]]
+| {{cite news|last1=Boerescu|first1=Gabriela|title=PRO TV anunță achiziționarea drepturilor de difuzare pentru UEFA EURO 2024 și 2028!|url=https://www.protv.ro/exclusiv/pro-tv-anunta-achizitionarea-drepturilor-de-difuzare-pentru-uefa-euro-2024-si-2028.html|access-date=12 July 2021|work=Pro TV|date=11 July 2021|language=ro}}
+|-
+|Russia
+|Okko Sport
+|
+|-
+|San Marino
+|[[RAI]]
+|
+|-
+|Serbia
+|{{flatlist|
+*[[Radio Television of Serbia|RTS]]
+*[[Arena Sport]]
+}}
+| {{cite news|title=Vest koja će obradovati sve navijače: Cela Srbija će od sada MOĆI DA GLEDA fudbalsku reprezentaciju|url=https://sport.blic.rs/a-m-p-article?uuid=eee5b1f2-cfa4-44fb-8ceb-da2fe773c147&type=article&id=PULS_CMS-Article-eee5b1f2-cfa4-44fb-8ceb-da2fe773c147&gem_id=zDhAsjBAM4sJJDzrazyWz8eAj8L85kOpLV2.bu1DJkv.g7&tpv=SPORT_MOBILE_FUDBAL/DOMACI_FUDBAL&tdv=SPORT_BLIC_RS/sportblic/fudbal/domaci_fudbal/ART|access-date=24 March 2022|work=Blic|publisher=sport.blic.rs|date=24 March 2022|language=sr}}
+|-
+|Slovakia
+|[[Markíza|TV Markíza]]
+| {{Cite web|title=Skupina Markíza získala exkluzívne vysielacie práva na futbalové EURO 2024 a EURO 2028|url=https://www.tvnoviny.sk/sport/futbal/2044581_skupina-markiza-ziskala-exkluzivne-vysielacie-prava-na-futbalove-euro-2024-a-euro-2028|access-date=17 November 2021|website=tvnoviny.sk|publisher=TV Noviny}} {{cite news|title=EURO 2024 a 2028 nebudú na RTVS. Vysielacie práva získala iná televízia|url=https://sportnet.sme.sk/spravy/futbal-markiza-ziskala-vysielacie-prava-na-euro-2024-aj-euro-2028/|access-date=16 November 2021|work=SME|date=16 November 2021|language=sk}}
+|-
+|Slovenia
+|{{flatlist|
+*[[Radiotelevizija Slovenija|RTV]]
+*[[Sport Klub]]
+}}
+|
+|-
+|Spain
+|[[RTVE]]
+| {{cite web |title=RTVE emitirá la Eurocopa 2028 |url=https://www.rtve.es/rtve/20250130/rtve-emitira-eurocopa-2028/16429095.shtml |website=RTVE.es |publisher=RTVE |access-date=6 February 2025 |language=es-ES}}
+|-
+|Sweden
+|{{flatlist|
+*[[Sveriges Television|SVT]]
+*[[TV4 (Sweden)|TV4]]
+}}
+| {{cite web|title=Fotbolls-EM 2024 och 2028 – direkt i SVT och TV4|date=10 November 2020 |url=https://www.svt.se/sport/fotboll/europas-basta-fotbollsspelare-direkt-i-svt-och-tv4|publisher=SVT}} {{cite web|title=Mästerskapssomrarna fortsätter på TV4 - säkrar rättigheter till fotbolls-EM 2024 och 2028|url=https://press.tv4.se/post/masterskapssomrarna-fortsatter-pa-tv4-sakrar-rattigheter-till-fo|publisher=TV4}} {{cite news|last1=Ross|first1=Martin|title=TV4 and SVT retain Uefa European Championships rights|url=https://www.sportbusiness.com/news/tv4-and-svt-retain-uefa-european-championships-rights/|access-date=10 November 2020|work=SportBusiness|date=10 November 2020}}
+|-
+|Switzerland
+|[[Swiss Broadcasting Corporation|SRG SSR]]
+| {{Cite web|title=Nationalmannschafts-Fussball bis 2028 bei der SRG|url=https://www.srgssr.ch/de/news-medien/news/nationalmannschafts-fussball-bis-2028-bei-der-srg|access-date=24 June 2021|website=srgssr.ch|date=24 June 2021}}
+|-
+|Turkey
+|[[Saran Holding|Saran Media]]
+|
+|-
+|United Kingdom
+|{{flatlist|*[[BBC]]
+*[[ITV (TV network)|ITV]]
+*[[S4C]] (Select games in [[Welsh language|Welsh]])
+}}
+| {{cite news|title=The BBC and ITV to show UEFA Euro 2024 and UEFA Euro 2028|url=https://www.bbc.co.uk/mediacentre/2022/bbc-itv-uefa-euro-2024-euro-2028|access-date=9 November 2022|work=BBC|date=9 November 2022}}
+|}
+====Rest of the world====
+{| class=wikitable
+|-
+!Territory
+!Rights holders
+!Ref
+|-
+|Brazil
+|[[CazéTV]]
+| {{cite news|title=CazéTV anuncia transmissão de todos os jogos da Eurocopa 2028|url=https://www.cnnbrasil.com.br/esportes/futebol/futebol-internacional/cazetv-anuncia-transmissao-de-todos-os-jogos-da-eurocopa-2028/|access-date=5 July 2026|publisher=[[CNN Brasil]]|date=4 July 2026}}
+|-
+|Canada
+|{{flatlist|*[[The Sports Network|TSN]] (English)
+*[[TVA Sports]] (French)
+}}
+| {{cite news|title=L'Euro de Retour À TVA Sports|url=https://www.tvasports.ca/2022/12/19/leuro-de-retour-a-tva-sports|access-date=23 December 2022|date=19 December 2022}}
+|-
+|[[Central America]]
+|[[ESPN (Latin America)|ESPN]]
+|
+|-
+|China
+|[[iQIYI]]
+|
+|-
+|[[Indian subcontinent]]
+|[[Sony Sports Network]]
+| {{cite news|last1=Mahadik|first1=Gauresh|title=Sony Sports Network signs renewal with UEFA|url=https://sportsmintmedia.com/sony-sports-network-signs-renewal-with-uefa/|access-date=11 April 2023|work=Sports Mint|date=11 April 2023}}
+|-
+|Indonesia
+|[[Media Nusantara Citra|MNC Media]]
+| {{cite news|last1=Arie Harnoko|first1=Rizqi|title=MNC Group Amankan Hak Siar Euro 2024 dan Euro 2028, Cetak Rekor 9 Edisi Nonstop Sejak 1996|url=https://www.kabarrakyat.id/hiburan/028760591/mnc-group-amankan-hak-siar-euro-2024-dan-euro-2028-cetak-rekor-9-edisi-nonstop-sejak-1996|access-date=13 May 2023|work=KabarRakyat.ID|date=12 May 2023|language=id}}
+|-
+|Mexico
+|[[Sky México]]
+|
+|-
+|New Zealand
+|[[TVNZ]]
+| {{cite news|title=Spark Sport closure|url=https://www.spark.co.nz/getmore/spark-sport-closure/|access-date=7 December 2023|date=30 June 2023}}
+|-
+|[[Pacific Islands]]
+|[[Digicel]]
+|
+|-
+|[[South America]]{{Efn|Excluding Brazil.|name=|group=lower-alpha}}
+|[[ESPN (Latin America)|ESPN]]
+| {{Cite web|title=ESPN trae el sábado 2 el sorteo de la UEFA EURO 2024 por STAR+|url=https://espnpressroom.com/latinamerica/press-releases/2023/11/espn-trae-el-sabado-2-el-sorteo-de-la-uefa-euro-2024-por-star/|access-date=7 December 2023|publisher=ESPN|date=30 November 2023}}
+|-
+|South Korea
+|{{flatlist|*[[TVING]]
+*[[tvN Sports]]
+}}
+|
+|-
+|[[Sub-Saharan Africa]]
+|{{Flatlist|
+*New World TV
+*[[SuperSport (South African broadcaster)|SuperSport]]
+}}
+| {{cite news|title=New World TV diffuseur officiel de l'UEFA pour six saisons|url=https://www.newworldtv.com/new-world-tv-diffuseur-officiel-de-luefa-pour-six-saisons/|access-date=1 December 2023|publisher=New World TV|date=16 March 2022}} {{cite news|title=New World TV lands Uefa national team rights in long-term deal|url=https://www.sportcal.com/News/FeaturedNews/137211|access-date=8 January 2022|work=Sportcal|date=7 January 2022|archive-date=8 January 2022|archive-url=https://web.archive.org/web/20220108230159/https://www.sportcal.com/News/FeaturedNews/137211|url-status=dead}}
+|-
+|Taiwan
+|ELTA
+| {{cite news|title=世界級足球盛宴不用等四年 愛爾達取得 EURO 2028台灣轉播總代理 ELTA.tv網路獨家直播|url=https://tw.sports.yahoo.com/news/%E4%B8%96%E7%95%8C%E7%B4%9A%E8%B6%B3%E7%90%83%E7%9B%9B%E5%AE%B4%E4%B8%8D%E7%94%A8%E7%AD%89%E5%9B%9B%E5%B9%B4-%E6%84%9B%E7%88%BE%E9%81%94%E5%8F%96%E5%BE%97-euro-2028%E5%8F%B0%E7%81%A3%E8%BD%89%E6%92%AD%E7%B8%BD%E4%BB%A3%E7%90%86-elta-150147834.html|access-date=29 July 2026|date=19 July 2026}}
+|-
+|Thailand
+|[[MONOMAX Sports]]
+| {{Cite web |date=27 March 2026 |title=JAS Soars as Asia’s Leading Sports & Entertainment Platform With 7-Year Volleyball and 3-Year UEFA Euro Deals, Positioning Monomax as Global Content Hub |url=https://www.jasmine.com/en/updates/corporate-news/460/jas-%E0%B8%9C%E0%B8%87%E0%B8%B2%E0%B8%94-%E0%B8%AA%E0%B8%B9%E0%B9%88%E0%B8%9C%E0%B8%B9%E0%B9%89%E0%B8%99%E0%B8%B3%E0%B9%81%E0%B8%9E%E0%B8%A5%E0%B8%95%E0%B8%9F%E0%B8%AD%E0%B8%A3%E0%B9%8C%E0%B8%A1%E0%B8%81%E0%B8%B5%E0%B8%AC%E0%B8%B2%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%9A%E0%B8%B1%E0%B8%99%E0%B9%80%E0%B8%97%E0%B8%B4%E0%B8%87%E0%B9%81%E0%B8%AB%E0%B9%88%E0%B8%87%E0%B9%80%E0%B8%AD%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2-%E0%B8%84%E0%B8%A7%E0%B9%89%E0%B8%B2%E0%B8%A5%E0%B8%B4%E0%B8%82%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4%E0%B9%8C-%E0%B8%A7%E0%B8%AD%E0%B8%A5%E0%B9%80%E0%B8%A5%E0%B8%A2%E0%B9%8C%E0%B8%9A%E0%B8%AD%E0%B8%A5%E0%B8%A3%E0%B8%B0%E0%B8%94%E0%B8%B1%E0%B8%9A%E0%B9%82%E0%B8%A5%E0%B8%81-7-%E0%B8%9B%E0%B8%B5%E0%B9%80%E0%B8%95%E0%B9%87%E0%B8%A1-%E0%B8%84%E0%B8%A7%E0%B8%9A%E0%B8%A8%E0%B8%B6%E0%B8%81-%E0%B8%9F%E0%B8%B8%E0%B8%95%E0%B8%9A%E0%B8%AD%E0%B8%A5%E0%B8%A2%E0%B8%B9%E0%B9%82%E0%B8%A3-3-%E0%B8%9B%E0%B8%B5%E0%B8%8B%E0%B9%89%E0%B8%AD%E0%B8%99-%E0%B8%95%E0%B8%AD%E0%B8%81%E0%B8%A2%E0%B9%89%E0%B8%B3-monomax-%E0%B8%A8%E0%B8%B9%E0%B8%99%E0%B8%A2%E0%B9%8C%E0%B8%81%E0%B8%A5%E0%B8%B2%E0%B8%87%E0%B8%84%E0%B8%AD%E0%B8%99%E0%B9%80%E0%B8%97%E0%B8%99%E0%B8%95%E0%B9%8C%E0%B8%81%E0%B8%B5%E0%B8%AC%E0%B8%B2%E0%B8%A3%E0%B8%B0%E0%B8%94%E0%B8%B1%E0%B8%9A%E0%B9%82%E0%B8%A5%E0%B8%81 |website=Jasmine International Public Company Limited}}
+|-
+| rowspan="2" |United States
+|{{flatlist|*[[Fox Sports (United States)|Fox Sports]]
+*[[Fubo Sports Network]] (English)
+}}
+| {{Cite web |date=3 November 2021 |title=FOX Sports Scores Media Rights to UEFA European Championship in Landmark Deal |url=https://www.foxsports.com/presspass/latest-news/2021/11/03/fox-sports-scores-media-rights-uefa-european-championship-landmark-deal |archive-url=https://web.archive.org/web/20220311154000/https://www.foxsports.com/presspass/latest-news/2021/11/03/fox-sports-scores-media-rights-uefa-european-championship-landmark-deal |archive-date=11 March 2022 |access-date=3 November 2021}} {{cite news|title=fuboTV Acquires Exclusive Rights to Select UEFA National Team Football and UEFA European Championship Matches Through FOX Sports|url=https://www.businesswire.com/news/home/20220124005188/en/fuboTV-Acquires-Exclusive-Rights-to-Select-UEFA-National-Team-Football-and-UEFA-European-Championship-Matches-Through-FOX-Sports|access-date=25 January 2022|work=Business Wire|date=24 January 2022}}
+|-
+|{{flatlist|
+*[[TelevisaUnivision]] (Spanish)
+}}
+| {{cite news|title=TelevisaUnivision Announces Expansive Sports Offering in 2024|url=https://corporate.televisaunivision.com/press/2023/05/16/televisaunivision-announces-expansive-sports-offering-in-2024|access-date=16 May 2023|publisher=TelevisaUnivision|date=16 May 2023}}
+|}
+===Sponsorship===
+'''Official global sponsors''' {{cite web |title=UEFA official sponsors and partners|url=https://www.uefa.com/partners/|website=UEFA.com}}
+* [[Adidas]]{{cn|date=November 2026}}
+* [[Alibaba Group]] ([[Alibaba Cloud]], [[Qwen]] and [[AliExpress]] brands) {{Cite web |last=UEFA.com |date=29 May 2026 |title=Alibaba Group becomes official UEFA EURO 2028 and UEFA men’s club competitions partner |url=https://www.uefa.com/news-media/news/02a5-20bda6bcdd3d-763a14e809e2-1000--alibaba-group-becomes-official-uefa-euro-2028-and-uefa-m/ |access-date=29 May 2026 |website=UEFA.com |language=en}}
+* [[Ant Group]] ([[Alipay]], Ant Fortune, AQ and WorldFirst brands) {{Cite web |last=UEFA.com |date=11 November 2026 |title=UEFA and Ant Group renew partnership for UEFA EURO 2028 |url=https://www.uefa.com/news-media/news/02ab-220b4054054e-5ee19bb07f6f-1000--uefa-and-ant-group-renew-partnership-for-uefa-euro-2028/ |access-date=11 November 2026 |website=UEFA.com |language=en}}
+* [[Atos]]{{cn|date=November 2026}}
+*[[Betano (company)|Betano]] {{Cite web |last=UEFA.com |title=The official website for European football |url=https://www.uefa.com |access-date=2026-10-26 |website=UEFA.com |language=en}}{{nonspecific|date=December 2026}}
+* [[Booking.com]] {{Cite web |last=UEFA.com |date=14 September 2026 |title=Booking.com renews partnership with UEFA national team competitions |url=https://www.uefa.com/news-media/news/02a9-2196d36bc917-3f0eab609591-1000--booking-com-renews-partnership-with-uefa-national-team-co/ |access-date=14 September 2026 |website=UEFA.com |language=en}}
+* [[Campari Group]] ([[Aperol]]) {{Cite web |last=UEFA.com |date=17 November 2026 |title=Aperol named official spritz partner of UEFA EURO 2028 |url=https://www.uefa.com/news-media/news/02ab-221786b1174e-090770fe2954-1000--aperol-named-official-spritz-partner-of-uefa-euro-2028/ |access-date=17 November 2026 |website=UEFA.com |language=en}}
+* [[Carlsberg Group|Carlsberg]]{{cn|date=November 2026}}
+* [[The Coca-Cola Company|Coca-Cola]] {{Cite web |last=UEFA.com |date=12 November 2025 |title=Coca-Cola becomes UEFA EURO 2028 sponsor celebrating 40 years of collaboration |url=https://www.uefa.com/news-media/news/029f-1f2f0735110e-286326b6f67e-1000--coca-cola-becomes-uefa-euro-2028-sponsor-celebrating-40-ye/ |access-date=15 November 2025 |website=UEFA.com |language=en}}
+* [[Hisense]] {{Cite web |last=UEFA.com |date=3 September 2026 |title=UEFA and Hisense extend partnership for UEFA EURO 2028 |url=https://www.uefa.com/news-media/news/02a9-2180e9409d77-3c4953828be8-1000--uefa-and-hisense-extend-partnership-for-uefa-euro-2028/ |access-date=3 September 2026 |website=UEFA.com |language=en}}
+* [[Lidl]] {{Cite web |last=UEFA.com |date=17 March 2026 |title=UEFA announces first strategic corporate partnership with companies of Schwarz Group |url=https://www.uefa.com/news-media/news/02a3-202a8f624e95-645f8d48f865-1000--uefa-announces-first-strategic-corporate-partnership-with-c/ |access-date=19 March 2026 |website=UEFA.com |language=en}}
+* [[Strauss (company)|Strauss]] {{Cite web |last=UEFA.com |date=9 November 2026 |title=STRAUSS becomes global sponsor of UEFA EURO 2028 |url=https://www.uefa.com/news-media/news/02ab-2207a51a1393-f5640d7ab32e-1000--strauss-becomes-global-sponsor-of-uefa-euro-2028/ |access-date=9 November 2026 |website=UEFA.com |language=en}}
+* [[Qatar Tourism Authority|Visit Qatar]]{{cn|date=November 2026}}
+* [[Würth]] {{Cite web |last=UEFA.com |date=19 November 2026 |title=Würth becomes partner of UEFA EURO 2028 and UEFA Men’s National Team Competitions |url=https://www.uefa.com/news-media/news/02ab-221bc29da997-92b61cac1bde-1000--wurth-becomes-partner-of-uefa-euro-2028-and-uefa-men-s-n/ |website=UEFA.com |language=en}}
+'''Official national sponsors'''
+* [[BT Group|BT]] {{Cite web |date=7 May 2026 |title=BT becomes official telecommunications partner of UEFA EURO 2028 |url=https://www.uefa.com/news-media/news/02a5-209141346461-34ef5cdf7a03-1000--bt-becomes-official-telecommunications-partner-of-uefa-euro/}}
+==Notes==
+{{notelist}}
+==References==
+{{reflist}}
+==External links==
+* {{Official website|https://www.uefa.com/euro2028/}}
+* [https://www.ukireland2028bid.com/ UK–Ireland 2028 bid website]
+* [https://www.stadiumsofeurope.com/tournaments/uefa-euro-2028/ Interactive map of UEFA Euro 2028 venues]
+{{European Football Championship}}
+{{UEFA Euro 2028 stadiums}}
+{{Authority Control}}
+[[Category:UEFA Euro 2028| ]]
+[[Category:UEFA European Championship tournaments|2028]]
+[[Category:2028 in European men's continental football|Euro]]
+[[Category:2028 in European men's international football|Euro]]
+[[Category:2027–28 in English men's football]]
+[[Category:2028 in Republic of Ireland association football]]
+[[Category:2027–28 in Scottish football]]
+[[Category:2027–28 in Welsh football]]
+[[Category:Men's international association football competitions hosted by England]]
+[[Category:Men's association football competitions in the Republic of Ireland]]
+[[Category:Men's football competitions in Scotland]]
+[[Category:Men's football competitions in Wales]]
+[[Category:International association football competitions hosted by the Republic of Ireland]]
+[[Category:International association football competitions hosted by Scotland]]
+[[Category:International association football competitions hosted by Wales]]
+[[Category:2028 in sport in London]]
+[[Category:2028 in sport in Manchester]]
+[[Category:2020s in Liverpool]]
+[[Category:2020s in Birmingham, West Midlands]]
+[[Category:2020s in Glasgow]]
+[[Category:2020s in Cardiff]]
+[[Category:2020s in Dublin (city)]]
+[[Category:21st century in Newcastle upon Tyne]]
+[[Category:Football competitions in London]]
+[[Category:Football competitions in Cardiff]]
+[[Category:Football competitions in Manchester]]
+[[Category:Football competitions in Liverpool]]
+[[Category:Football competitions in Glasgow]]
+[[Category:International sports competitions in Dublin (city)]]
+[[Category:Sports competitions in Birmingham, West Midlands]]
+[[Category:Sports competitions in Newcastle upon Tyne]]
+[[Category:Ireland–United Kingdom sports relations]]
+[[Category:Scheduled association football competitions]]

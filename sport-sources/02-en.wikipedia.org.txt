@@ -1,0 +1,2348 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2024_knockout_stage
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2024_knockout_stage
+HTTP 200
+Fetched: 2026-12-24T02:15:24.712Z
+
+{{Short description|Stage of the football championship competition}}
+{{Use dmy dates|date=June 2021}}
+The '''knockout stage of [[UEFA Euro 2024]]''' began on 29 June 2024 with the round of 16 and ended on 14 July 2024 with the [[UEFA Euro 2024 final|final]] at [[Olympiastadion (Berlin)|Olympiastadion]] in [[Berlin]], Germany. {{cite web |url=https://editorial.uefa.com/resources/0288-1999ab91ad50-899894098aed-1000/uefa_euro_2024_match_schedule.pdf |title=UEFA Euro 2024 match schedule |website=[[UEFA]] |publisher=Union of European Football Associations |access-date=6 June 2024 |archive-date=21 May 2024 |archive-url=https://web.archive.org/web/20240521021554/https://editorial.uefa.com/resources/0288-1999ab91ad50-899894098aed-1000/uefa_euro_2024_match_schedule.pdf |url-status=live }}
+''All times listed are [[Central European Summer Time]]. ([[UTC+02:00|UTC+2]])''
+==Format==
+In the knockout stage, if a match was level at the end of normal playing time, [[Overtime (sports)#Association football|extra time]] was played (two periods of 15 minutes each). If still tied after extra time, the match was decided by a [[Penalty shoot-out (association football)|penalty shoot-out]]. {{cite web |url=https://documents.uefa.com/r/Regulations-of-the-UEFA-European-Football-Championship-2022-24-Online |title=Regulations of the UEFA European Football Championship 2022–24 |website=[[UEFA]] |publisher=Union of European Football Associations |date=3 May 2024 |access-date=6 June 2024 |url-status=live |archive-url=https://web.archive.org/web/20240322014020/https://documents.uefa.com/r/Regulations-of-the-UEFA-European-Football-Championship-2022-24-Online |archive-date=22 March 2024}}
+UEFA set out the following schedule for the round of 16:
+* '''Match 1''': Winner [[UEFA Euro 2024 Group B|Group B]] vs 3rd Group A/D/E/F
+* '''Match 2''': Winner [[UEFA Euro 2024 Group A|Group A]] vs Runner-up [[UEFA Euro 2024 Group C|Group C]]
+* '''Match 3''': Winner [[UEFA Euro 2024 Group F|Group F]] vs 3rd Group A/B/C
+* '''Match 4''': Runner-up [[UEFA Euro 2024 Group D|Group D]] vs Runner-up [[UEFA Euro 2024 Group E|Group E]]
+* '''Match 5''': Winner Group E vs 3rd Group A/B/C/D
+* '''Match 6''': Winner Group D vs Runner-up Group F
+* '''Match 7''': Winner Group C vs 3rd Group D/E/F
+* '''Match 8''': Runner-up Group A vs Runner-up Group B
+As with every tournament since [[UEFA Euro 1984]], there was no [[third place play-off]].
+===Combinations of matches in the round of 16===
+The specific match-ups involving the third-placed teams depended on which four third-placed teams from 15 possible combinations qualified for the round of 16:
+{{legend|#BBF3BB|Combination according to the four qualified teams}}
+{| class="wikitable" style="text-align:center; font-size:85%; "
+|-
+! colspan=6 | Third-placed teams
+qualify from groups
+! rowspan=16 |
+! 1B
+vs
+! 1C
+vs
+! 1E
+vs
+! 1F
+vs
+|-
+| '''A''' || '''B''' || '''C''' || '''D''' || || || 3A || 3D || 3B || 3C
+|-
+| '''A''' || '''B''' || '''C''' || || '''E''' || || 3A || 3E || 3B || 3C
+|-
+| '''A''' || '''B''' || '''C''' || || || '''F''' || 3A || 3F || 3B || 3C
+|-
+| '''A''' || '''B''' || || '''D''' || '''E''' || || 3D || 3E || 3A || 3B
+|-
+| '''A''' || '''B''' || || '''D''' || || '''F''' || 3D || 3F || 3A || 3B
+|-
+| '''A''' || '''B''' || || || '''E''' || '''F''' || 3E || 3F || 3B || 3A
+|-
+| '''A''' || || '''C''' || '''D''' || '''E''' || || 3E || 3D || 3C || 3A
+|-
+| '''A''' || || '''C''' || '''D''' || || '''F''' || 3F || 3D || 3C || 3A
+|-
+| '''A''' || || '''C''' || || '''E''' || '''F''' || 3E || 3F || 3C || 3A
+|-
+| '''A''' || || || '''D''' || '''E''' || '''F''' || 3E || 3F || 3D || 3A
+|-
+| || '''B''' || '''C''' || '''D''' || '''E''' || || 3E || 3D || 3B || 3C
+|-
+| || '''B''' || '''C''' || '''D''' || || '''F''' || 3F || 3D || 3C || 3B
+|-
+| || '''B''' || '''C''' || || '''E''' || '''F''' || 3F || 3E || 3C || 3B
+|-
+| || '''B''' || || '''D''' || '''E''' || '''F''' || 3F || 3E || 3D || 3B
+|- style="background-color:#BBF3BB"
+| || || '''C''' || '''D''' || '''E''' || '''F''' || 3F || 3E || 3D || 3C
+|}
+==Qualified teams==
+The top two placed teams from each of the six groups, along with the four best-placed third teams, qualified for the knockout stage.
+{| class=wikitable
+|-
+! Group
+! width="150" | Winners
+! width="150" | Runners-up
+! width="150" | Third-placed teams
+([[UEFA Euro 2024#Ranking of third-placed teams|Best four]] qualified)
+|-
+! [[UEFA Euro 2024 Group A|A]]
+| {{fb|GER}}
+| {{fb|SUI}}
+| {{N/a}}
+|-
+! [[UEFA Euro 2024 Group B|B]]
+| {{fb|ESP}}
+| {{fb|ITA}}
+| {{N/a}}
+|-
+! [[UEFA Euro 2024 Group C|C]]
+| {{fb|ENG}}
+| {{fb|DEN}}
+| {{fb|SVN}}
+|-
+! [[UEFA Euro 2024 Group D|D]]
+| {{fb|AUT}}
+| {{fb|FRA}}
+| {{fb|NED}}
+|-
+! [[UEFA Euro 2024 Group E|E]]
+| {{fb|ROU}}
+| {{fb|BEL}}
+| {{fb|SVK}}
+|-
+! [[UEFA Euro 2024 Group F|F]]
+| {{fb|POR}}
+| {{fb|TUR}}
+| {{fb|GEO}}
+|}
+==Bracket==
+{{#invoke:RoundN|N16
+|style=white-space:nowrap|widescore=yes|bold_winner=high|3rdplace=no
+|RD1=[[#Round of 16|Round of 16]]
+|RD2=[[#Quarter-finals|Quarter-finals]]
+|RD3=[[#Semi-finals|Semi-finals]]
+|RD4=[[#Final|Final]]
+|30 June – [[RheinEnergieStadion|Cologne]]|{{fb|ESP}}|4|{{fb|GEO}}|1
+|29 June – [[Westfalenstadion|Dortmund]]|{{fb|GER}}|2|{{fb|DEN}}|0
+|1 July – [[Waldstadion (Frankfurt)|Frankfurt]]|{{fb|POR}} {{pso}}|0 (3)|{{fb|SVN}}|0 (0)
+|1 July – [[Merkur Spiel-Arena|Düsseldorf]]|{{fb|FRA}}|1|{{fb|BEL}}|0
+|2 July – [[Allianz Arena|Munich]]|{{fb|ROU}}|0|{{fb|NED}}|3
+|2 July – [[Red Bull Arena (Leipzig)|Leipzig]]|{{fb|AUT}}|1|{{fb|TUR}}|2
+|30 June – [[Arena AufSchalke|Gelsenkirchen]]|{{fb|ENG}} {{aet}}|2|{{fb|SVK}}|1
+|29 June – [[Olympiastadion (Berlin)|Berlin]]|{{fb|SUI}}|2|{{fb|ITA}}|0
+|5 July – [[MHPArena|Stuttgart]]|{{fb|ESP}} {{aet}}|2|{{fb|GER}}|1
+|5 July – [[Volksparkstadion|Hamburg]]|{{fb|POR}}|0 (3)|{{fb|FRA}} {{pso}}|0 (5)
+|6 July – [[Olympiastadion (Berlin)|Berlin]]|{{fb|NED}}|2|{{fb|TUR}}|1
+|6 July – [[Merkur Spiel-Arena|Düsseldorf]]|{{fb|ENG}} {{pso}}|1 (5)|{{fb|SUI}}|1 (3)
+|9 July – [[Allianz Arena|Munich]]|{{fb|ESP}}|2|{{fb|FRA}}|1
+|10 July – [[Westfalenstadion|Dortmund]]|{{fb|NED}}|1|{{fb|ENG}}|2
+|14 July – [[Olympiastadion (Berlin)|Berlin]]|{{fb|ESP}}|2|{{fb|ENG}}|1
+}}
+==Round of 16==
+===Switzerland vs Italy===
+{{Football box
+|date={{Start date|2024|6|29|df=y}}
+|time=18:00
+|team1={{fb-rt|SUI}}
+|score={{score link|UEFA Euro 2024 knockout stage#Switzerland vs Italy|2–0}}
+|report=https://www.uefa.com/uefaeuro/match/2036198/
+|team2={{fb|ITA}}
+|goals1=
+*[[Remo Freuler|Freuler]] {{goal|37}}
+*[[Rubén Vargas|Vargas]] {{goal|46}}
+|goals2=
+|stadium=[[Olympiastadion (Berlin)|Olympiastadion]], [[Berlin]]
+|attendance=68,172 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036198_FR.pdf |title=Full Time Report – Switzerland v Italy |work=[[UEFA]] |publisher=Union of European Football Associations |date=29 June 2024 |access-date=29 June 2024}}
+|referee=[[Szymon Marciniak]] ([[Polish Football Association|Poland]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _sui24h
+|pattern_b = _sui24h
+|pattern_ra = _sui24h
+|pattern_sh = _sui24h
+|pattern_so = _sui24h
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = A60014
+|socks = FF0000
+|title = Switzerland {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036198_LU.pdf |title=Tactical Line-ups – Switzerland v Italy |website=[[UEFA]] |publisher=Union of European Football Associations |date=29 June 2024 |access-date=29 June 2024}}
+}}
+|{{Football kit
+|pattern_la = _ita24h
+|pattern_b = _ita24h
+|pattern_ra = _ita24h
+|pattern_sh = _ita24h2
+|pattern_so = _ita24hl
+|leftarm = 0000FF
+|body = 0000FF
+|rightarm = 0000FF
+|shorts = 0000FF
+|socks = 0000FF
+|title = Italy
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Yann Sommer]]
+|-
+|CB ||'''22'''||[[Fabian Schär]]
+|-
+|CB ||'''5''' ||[[Manuel Akanji]]
+|-
+|CB ||'''13'''||[[Ricardo Rodriguez (footballer)|Ricardo Rodriguez]]
+|-
+|RM ||'''20'''||[[Michel Aebischer]] || || {{suboff|90+2}}
+|-
+|CM ||'''8''' ||[[Remo Freuler]]
+|-
+|CM ||'''10'''||[[Granit Xhaka]] ([[Captain (association football)|c]])
+|-
+|LM ||'''26'''||[[Fabian Rieder]] || || {{suboff|71}}
+|-
+|RF ||'''17'''||[[Rubén Vargas]] || || {{suboff|71}}
+|-
+|CF ||'''7''' ||[[Breel Embolo]] || || {{suboff|77}}
+|-
+|LF ||'''19'''||[[Dan Ndoye]] || || {{suboff|77}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''14'''||[[Steven Zuber]] || || {{subon|71}}
+|-
+|DF ||'''2''' ||[[Leonidas Stergiou]] || || {{subon|71}}
+|-
+|MF ||'''16'''||[[Vincent Sierro]] || || {{subon|77}}
+|-
+|FW ||'''18'''||[[Kwadwo Duah]] || || {{subon|77}}
+|-
+|MF ||'''11'''||[[Renato Steffen]] || || {{subon|90+2}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Murat Yakin]]
+|}
+|valign="top"|[[File:SUI-ITA 2024-06-29.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Gianluigi Donnarumma]] ([[Captain (association football)|c]])
+|-
+|RB ||'''2''' ||[[Giovanni Di Lorenzo]]
+|-
+|CB ||'''17'''||[[Gianluca Mancini]] || {{yel|57}}
+|-
+|CB ||'''23'''||[[Alessandro Bastoni]]
+|-
+|LB ||'''13'''||[[Matteo Darmian]] || || {{suboff|74}}
+|-
+|CM ||'''16'''||[[Bryan Cristante]] || || {{suboff|74}}
+|-
+|CM ||'''21'''||[[Nicolò Fagioli]] || || {{suboff|86}}
+|-
+|CM ||'''18'''||[[Nicolò Barella]] || {{yel|35}} || {{suboff|64}}
+|-
+|RF ||'''14'''||[[Federico Chiesa]]
+|-
+|CF ||'''9''' ||[[Gianluca Scamacca]]
+|-
+|LF ||'''22'''||[[Stephan El Shaarawy]] || {{yel|45}} || {{suboff|46}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''20'''||[[Mattia Zaccagni]] || || {{subon|46}}
+|-
+|FW ||'''19'''||[[Mateo Retegui]] || || {{subon|64}}
+|-
+|DF ||'''24'''||[[Andrea Cambiaso]] || || {{subon|74}}
+|-
+|MF ||'''10'''||[[Lorenzo Pellegrini]] || || {{subon|74}}
+|-
+|MF ||'''7''' ||[[Davide Frattesi]] || || {{subon|86}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Luciano Spalletti]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Rubén Vargas]] (Switzerland) {{cite web |url=https://www.uefa.com/euro2024/news/028e-1b22000e24bf-9d79cc6fc92b-1000/ |title=Every Euro 2024 Player of the Match |work=[[UEFA]] |publisher=Union of European Football Associations |date=14 June 2024 |access-date=10 July 2024}}
+'''Assistant referees:'''
+Tomasz Listkiewicz ([[Polish Football Association|Poland]])
+Adam Kupsik ([[Polish Football Association|Poland]])
+'''Fourth official:'''
+[[Facundo Tello]] ([[Argentine Football Association|Argentina]])
+'''Reserve assistant referee:'''
+Gabriel Chade ([[Argentine Football Association|Argentina]])
+'''Video assistant referee:'''
+Tomasz Kwiatkowski ([[Polish Football Association|Poland]])
+'''Assistant video assistant referees:'''
+[[Bartosz Frankowski]] ([[Polish Football Association|Poland]])
+[[Bastian Dankert]] ([[German Football Association|Germany]])
+|}
+===Germany vs Denmark===
+This was a rematch of the [[UEFA Euro 1992 final]], which Denmark won 2–0. Their most recent tournament meeting was in the [[UEFA Euro 2012]] group stage, won 2-1 by Germany. {{cite web |url=https://www.aljazeera.com/sports/2024/6/28/euro-2024-round-of-16-ronaldo-mbappe-kroos-best-head-to-head-matches |title=Euro 2024: Who is playing in the round of 16? Will Ronaldo, Mbappé play? |first=Manasi |last=Pathak |work=[[Al Jazeera Media Network|Al Jazeera]] |date=28 June 2024 |access-date=29 June 2024 }} {{cite web |title=Germany national football team: record v Denmark |url=https://www.11v11.com/teams/germany/tab/opposingTeams/opposition/Denmark/ |access-date=29 June 2024 |website=11v11.com}}
+In the 35th minute, the match was suspended due to adverse weather conditions (thunderstorms and heavy rain) in the vicinity of the stadium. {{cite web |last=Tobin |first=Sam |url=https://www.reuters.com/sports/soccer/germany-v-denmark-suspended-due-thunderstorm-hail-2024-06-29/ |title=Germany v Denmark resumes after thunderstorm, hail |work=[[Reuters]] |date=29 June 2024 |access-date=29 June 2024 }} Play was suspended for about 25 minutes before resuming at 21:59. {{cite web |last=Ames |first=Nick |url=https://www.theguardian.com/football/article/2024/jun/29/germany-v-denmark-suspended-at-euro-2024-due-to-lightning-storm |title=Germany v Denmark suspended at Euro 2024 due to lightning storm |work=[[The Guardian]] |date=29 June 2024 |access-date=29 June 2024 }}
+{{Football box
+|date={{Start date|2024|6|29|df=y}}
+|time=21:00
+|team1={{fb-rt|GER}}
+|score={{score link|UEFA Euro 2024 knockout stage#Germany vs Denmark|2–0}}
+|report=https://www.uefa.com/uefaeuro/match/2036197/
+|team2={{fb|DEN}}
+|goals1=
+*[[Kai Havertz|Havertz]] {{goal|53|pen.}}
+*[[Jamal Musiala|Musiala]] {{goal|68}}
+|goals2=
+|stadium=[[Westfalenstadion]], [[Dortmund]]
+|attendance=61,612 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036197_FR.pdf |title=Full Time Report – Germany v Denmark |work=[[UEFA]] |publisher=Union of European Football Associations |date=29 June 2024 |access-date=29 June 2024}}
+|referee=[[Michael Oliver (referee)|Michael Oliver]] ([[The Football Association|England]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _ger24h
+|pattern_b = _ger24h
+|pattern_ra = _ger24h
+|pattern_sh = _ger24h
+|pattern_so = _ger24hl
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Germany {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036197_LU.pdf |title=Tactical Line-ups – Germany v Denmark |website=[[UEFA]] |publisher=Union of European Football Associations |date=29 June 2024 |access-date=29 June 2024}}
+}}
+|{{Football kit
+|pattern_la = _den24h
+|pattern_b = _den24h
+|pattern_ra = _den24h
+|pattern_sh = _den24a
+|pattern_so = _den24h
+|leftarm = F40018
+|body = F40018
+|rightarm = F40018
+|shorts = F40018
+|socks = F40018
+|title = Denmark
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Manuel Neuer]]
+|-
+|RB ||'''6''' ||[[Joshua Kimmich]]
+|-
+|CB ||'''2''' ||[[Antonio Rüdiger]]
+|-
+|CB ||'''15'''||[[Nico Schlotterbeck]]
+|-
+|LB ||'''3''' ||[[David Raum]] || || {{suboff|81}}
+|-
+|CM ||'''23'''||[[Robert Andrich]] || || {{suboff|64}}
+|-
+|CM ||'''8''' ||[[Toni Kroos]]
+|-
+|RW ||'''19'''||[[Leroy Sané]] || || {{suboff|88}}
+|-
+|AM ||'''21'''||[[İlkay Gündoğan]] ([[Captain (association football)|c]]) || || {{suboff|64}}
+|-
+|LW ||'''10'''||[[Jamal Musiala]] || || {{suboff|81}}
+|-
+|CF ||'''7''' ||[[Kai Havertz]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''25'''||[[Emre Can]] || || {{subon|64}}
+|-
+|FW ||'''9''' ||[[Niclas Füllkrug]] || || {{subon|64}}
+|-
+|DF ||'''20'''||[[Benjamin Henrichs]] || || {{subon|81}}
+|-
+|MF ||'''17'''||[[Florian Wirtz]] || || {{subon|81}}
+|-
+|DF ||'''16'''||[[Waldemar Anton]] || || {{subon|88}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Julian Nagelsmann]] || {{yel|59}}
+|}
+|valign="top"|[[File:GER-DEN 2024-06-29.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Kasper Schmeichel]] ([[Captain (association football)|c]])
+|-
+|CB ||'''2''' ||[[Joachim Andersen (footballer)|Joachim Andersen]] || {{yel|57}}
+|-
+|CB ||'''3''' ||[[Jannik Vestergaard]]
+|-
+|CB ||'''6''' ||[[Andreas Christensen]] || || {{suboff|81}}
+|-
+|RM ||'''18'''||[[Alexander Bah]] || || {{suboff|81}}
+|-
+|CM ||'''8''' ||[[Thomas Delaney]] || || {{suboff|69}}
+|-
+|CM ||'''23'''||[[Pierre-Emile Højbjerg]]
+|-
+|LM ||'''5''' ||[[Joakim Mæhle]] || {{yel|60}}
+|-
+|AM ||'''11'''||[[Andreas Skov Olsen]] || || {{suboff|69}}
+|-
+|AM ||'''10'''||[[Christian Eriksen]]
+|-
+|CF ||'''9''' ||[[Rasmus Højlund]] || || {{suboff|81}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''15'''||[[Christian Nørgaard]] || || {{subon|69}}
+|-
+|FW ||'''20'''||[[Yussuf Poulsen]] || || {{subon|69}}
+|-
+|FW ||'''19'''||[[Jonas Wind]] || || {{subon|81}}
+|-
+|MF ||'''26'''||[[Jacob Bruun Larsen]] || || {{subon|81}}
+|-
+|DF ||'''17'''||[[Victor Kristiansen]] || || {{subon|81}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Kasper Hjulmand]] || {{yel|41}}
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Antonio Rüdiger]] (Germany)
+'''Assistant referees:'''
+Stuart Burt ([[The Football Association|England]])
+Dan Cook ([[The Football Association|England]])
+'''Fourth official:'''
+[[Irfan Peljto]] ([[Football Association of Bosnia and Herzegovina|Bosnia and Herzegovina]])
+'''Reserve assistant referee:'''
+Senad Ibrišimbegović ([[Football Association of Bosnia and Herzegovina|Bosnia and Herzegovina]])
+'''Video assistant referee:'''
+[[Stuart Attwell]] ([[The Football Association|England]])
+'''Assistant video assistant referees:'''
+[[David Coote (referee)|David Coote]] ([[The Football Association|England]])
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+|}
+===England vs Slovakia===
+{{Football box
+|date={{Start date|2024|6|30|df=y}}
+|time=18:00
+|team1={{fb-rt|ENG}}
+|score={{score link|UEFA Euro 2024 knockout stage#England vs Slovakia|2–1}}
+|aet=yes
+|report=https://www.uefa.com/uefaeuro/match/2036200/
+|team2={{fb|SVK}}
+|goals1=
+*[[Jude Bellingham|Bellingham]] {{goal|90+5}}
+*[[Harry Kane|Kane]] {{goal|91}}
+|goals2=[[Ivan Schranz|Schranz]] {{goal|25}}
+|stadium=[[Arena AufSchalke]], [[Gelsenkirchen]]
+|attendance=47,244 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036200_FR.pdf |title=Full Time Report – England v Slovakia |work=[[UEFA]] |publisher=Union of European Football Associations |date=30 June 2024 |access-date=30 June 2024}}
+|referee=[[Halil Umut Meler]] ([[Turkish Football Federation|Turkey]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _eng24h
+|pattern_b = _eng24h
+|pattern_ra = _eng24h
+|pattern_sh = _eng24h2
+|pattern_so = _eng24h
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = England {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036200_LU.pdf |title=Tactical Line-ups – England v Slovakia |website=[[UEFA]] |publisher=Union of European Football Associations |date=30 June 2024 |access-date=30 June 2024}}
+}}
+|{{Football kit
+|pattern_la = _svk24a
+| pattern_b = _svk24a
+| pattern_ra = _svk24a
+| pattern_sh = _svk24a
+| pattern_so = _svk24a
+| leftarm = 0000FF
+| body = 0000FF
+| rightarm = 0000FF
+| shorts = 0000FF
+| socks = 0000FF
+| title = Slovakia
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Jordan Pickford]]
+|-
+|RB ||'''2''' ||[[Kyle Walker]]
+|-
+|CB ||'''5''' ||[[John Stones]]
+|-
+|CB ||'''6''' ||[[Marc Guéhi]] || {{yel|3}}
+|-
+|LB ||'''12'''||[[Kieran Trippier]] || || {{suboff|66}}
+|-
+|CM ||'''26'''||[[Kobbie Mainoo]] || {{yel|7}} || {{suboff|84}}
+|-
+|CM ||'''4''' ||[[Declan Rice]]
+|-
+|RW ||'''7''' ||[[Bukayo Saka]]
+|-
+|AM ||'''10'''||[[Jude Bellingham]] || {{yel|17}} || {{suboff|106}}
+|-
+|LW ||'''11'''||[[Phil Foden]] || || {{suboff|90+4}}
+|-
+|CF ||'''9''' ||[[Harry Kane]] ([[Captain (association football)|c]]) || || {{suboff|106}}
+|-
+|colspan="3"|'''Substitutions:'''
+|-
+|MF ||'''24'''||[[Cole Palmer]] || || {{subon|66}}
+|-
+|FW ||'''21'''||[[Eberechi Eze]] || || {{subon|84}}
+|-
+|FW ||'''17'''||[[Ivan Toney]] || || {{subon|90+4}}
+|-
+|MF ||'''16'''||[[Conor Gallagher]] || || {{subon|106}}
+|-
+|DF ||'''14'''||[[Ezri Konsa]] || || {{subon|106}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Gareth Southgate]]
+|}
+|valign="top"|[[File:ENG-SVK 2024-06-30.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Martin Dúbravka]]
+|-
+|RB ||'''2''' ||[[Peter Pekarík]] || {{yel|77}} || {{suboff|109}}
+|-
+|CB ||'''3''' ||[[Denis Vavro]] || {{yel|108}}
+|-
+|CB ||'''14'''||[[Milan Škriniar]] ([[Captain (association football)|c]]) || {{yel|45+1}}
+|-
+|LB ||'''16'''||[[Dávid Hancko]]
+|-
+|CM ||'''19'''||[[Juraj Kucka]] || {{yel|13}} || {{suboff|81}}
+|-
+|CM ||'''22'''||[[Stanislav Lobotka]]
+|-
+|CM ||'''8''' ||[[Ondrej Duda]] || || {{suboff|81}}
+|-
+|RF ||'''26'''||[[Ivan Schranz]] || || {{suboff|90+4}}
+|-
+|CF ||'''18'''||[[David Strelec]] || || {{suboff|61}}
+|-
+|LF ||'''17'''||[[Lukáš Haraslín]] || || {{suboff|61}}
+|-
+|colspan="3"|'''Substitutions:'''
+|-
+|MF ||'''7''' ||[[Tomáš Suslov]] || {{yel|120+2}} || {{subon|61}}
+|-
+|FW ||'''9''' ||[[Róbert Boženík]] || || {{subon|61}}
+|-
+|MF ||'''11'''||[[László Bénes]] || || {{subon|81}}
+|-
+|MF ||'''21'''||[[Matúš Bero]] || || {{subon|81}}
+|-
+|DF ||'''6''' ||[[Norbert Gyömbér]] || {{yel|114}} || {{subon|90+4}}
+|-
+|FW ||'''10'''||[[Ľubomír Tupta]] || || {{subon|109}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|ITA}} [[Francesco Calzona]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Jude Bellingham]] (England)
+'''Assistant referees:'''
+Mustafa Emre Eyisoy ([[Turkish Football Federation|Turkey]])
+Kerem Ersoy ([[Turkish Football Federation|Turkey]])
+'''Fourth official:'''
+Rade Obrenović ([[Football Association of Slovenia|Slovenia]])
+'''Reserve assistant referee:'''
+Jure Praprotnik ([[Football Association of Slovenia|Slovenia]])
+'''Video assistant referee:'''
+[[Marco Fritz]] ([[German Football Association|Germany]])
+'''Assistant video assistant referees:'''
+[[Christian Dingert]] ([[German Football Association|Germany]])
+Tomasz Kwiatkowski ([[Polish Football Association|Poland]])
+|}
+===Spain vs Georgia===
+{{Football box
+|date={{Start date|2024|6|30|df=y}}
+|time=21:00
+|team1={{fb-rt|ESP}}
+|score={{score link|UEFA Euro 2024 knockout stage#Spain vs Georgia|4–1}}
+|report=https://www.uefa.com/uefaeuro/match/2036199/
+|team2={{fb|GEO}}
+|goals1=
+*[[Rodri (footballer, born 1996)|Rodri]] {{goal|39}}
+*[[Fabián Ruiz|Fabián]] {{goal|51}}
+*[[Nico Williams|Williams]] {{goal|75}}
+*[[Dani Olmo|Olmo]] {{goal|83}}
+|goals2=
+*[[Robin Le Normand|Le Normand]] {{goal|18|o.g.}}
+|stadium=[[RheinEnergieStadion]], [[Cologne]]
+|attendance=42,233 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036199_FR.pdf |title=Full Time Report – Spain v Georgia |work=[[UEFA]] |publisher=Union of European Football Associations |date=30 June 2024 |access-date=30 June 2024}}
+|referee=[[François Letexier]] ([[French Football Federation|France]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _esp24h
+|pattern_b = _esp24h
+|pattern_ra = _esp24h
+|pattern_sh = _esp24h
+|pattern_so = _esp24hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 004080
+|socks = FF0000
+|title = Spain {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036199_LU.pdf |title=Tactical Line-ups – Spain v Georgia |website=[[UEFA]] |publisher=Union of European Football Associations |date=30 June 2024 |access-date=30 June 2024}}
+}}
+|{{Football kit
+|pattern_la = _geo23h
+|pattern_b = _geo23h
+|pattern_ra = _geo23h
+|pattern_sh = _geo22h
+|pattern_so = _redtop
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Georgia
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Unai Simón]]
+|-
+|RB ||'''2''' ||[[Dani Carvajal]] || || {{suboff|81}}
+|-
+|CB ||'''3''' ||[[Robin Le Normand]]
+|-
+|CB ||'''14'''||[[Aymeric Laporte]]
+|-
+|LB ||'''24'''||[[Marc Cucurella]] || || {{suboff|66}}
+|-
+|CM ||'''20'''||[[Pedri]] || || {{suboff|52}}
+|-
+|CM ||'''16'''||[[Rodri (footballer, born 1996)|Rodri]]
+|-
+|CM ||'''8''' ||[[Fabián Ruiz]] || || {{suboff|81}}
+|-
+|RF ||'''19'''||[[Lamine Yamal]]
+|-
+|CF ||'''7''' ||[[Álvaro Morata]] ([[Captain (association football)|c]]) || {{yel|44}} || {{suboff|66}}
+|-
+|LF ||'''17'''||[[Nico Williams]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''10'''||[[Dani Olmo]] || || {{subon|52}}
+|-
+|DF ||'''12'''||[[Álex Grimaldo]] || || {{subon|66}}
+|-
+|FW ||'''21'''||[[Mikel Oyarzabal]] || || {{subon|66}}
+|-
+|FW ||'''22'''||[[Jesús Navas]] || || {{subon|81}}
+|-
+|MF ||'''6''' ||[[Mikel Merino]] || || {{subon|81}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Luis de la Fuente (footballer, born 1961)|Luis de la Fuente]]
+|}
+|valign="top"|[[File:ESP-GEO 2024-06-30.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''25'''||[[Giorgi Mamardashvili]]
+|-
+|CB ||'''15'''||[[Giorgi Gvelesiani]] || || {{suboff|78}}
+|-
+|CB ||'''4''' ||[[Guram Kashia]] ([[Captain (association football)|c]])
+|-
+|CB ||'''3''' ||[[Lasha Dvali]]
+|-
+|RWB||'''2''' ||[[Otar Kakabadze]]
+|-
+|LWB||'''14'''||[[Luka Lochoshvili]] || || {{suboff|63}}
+|-
+|CM ||'''10'''||[[Giorgi Chakvetadze]] || || {{suboff|63}}
+|-
+|CM ||'''17'''||[[Otar Kiteishvili]] || || {{suboff|41}}
+|-
+|CM ||'''6''' ||[[Giorgi Kochorashvili]]
+|-
+|CF ||'''22'''||[[Georges Mikautadze]] || || {{suboff|78}}
+|-
+|CF ||'''7''' ||[[Khvicha Kvaratskhelia]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''18'''||[[Sandro Altunashvili]] || || {{subon|41}}
+|-
+|MF ||'''21'''||[[Giorgi Tsitaishvili]] || || {{subon|63}}
+|-
+|MF ||'''9''' ||[[Zuriko Davitashvili]] || {{yel|71}} || {{subon|63}}
+|-
+|FW ||'''8''' ||[[Budu Zivzivadze]] || || {{subon|78}}
+|-
+|MF ||'''16'''||[[Nika Kvekveskiri]] || || {{subon|78}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|FRA}} [[Willy Sagnol]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Rodri (footballer, born 1996)|Rodri]] (Spain)
+'''Assistant referees:'''
+Cyril Mugnier ([[French Football Federation|France]])
+Mehdi Rahmouni ([[French Football Federation|France]])
+'''Fourth official:'''
+[[Serdar Gözübüyük]] ([[Royal Dutch Football Association|Netherlands]])
+'''Reserve assistant referee:'''
+Johan Balder ([[Royal Dutch Football Association|Netherlands]])
+'''Video assistant referee:'''
+[[Jérôme Brisard]] ([[French Football Federation|France]])
+'''Assistant video assistant referees:'''
+[[Willy Delajod]] ([[French Football Federation|France]])
+[[Paolo Valeri]] ([[Italian Football Federation|Italy]])
+|}
+===France vs Belgium===
+The two sides had previously met in the 2020-2021 UEFA Nations League semi-finals, where France won 3-2. Their most recent tournament meeting was in the [[2018 FIFA World Cup]] semi-finals, won 1-0 by France.
+{{Football box
+|date={{Start date|2024|7|1|df=y}}
+|time=18:00
+|team1={{fb-rt|FRA}}
+|score={{score link|UEFA Euro 2024 knockout stage#France vs Belgium|1–0}}
+|report=https://www.uefa.com/uefaeuro/match/2036202/
+|team2={{fb|BEL}}
+|goals1=
+*[[Jan Vertonghen|Vertonghen]] {{goal|85|o.g.}}
+|goals2=
+|stadium=[[Merkur Spiel-Arena]], [[Düsseldorf]]
+|attendance=46,810 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036202_FR.pdf |title=Full Time Report – France v Belgium |work=[[UEFA]] |publisher=Union of European Football Associations |date=1 July 2024 |access-date=1 July 2024}}
+|referee=[[Glenn Nyberg]] ([[Swedish Football Association|Sweden]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _fra24a
+|pattern_b = _fra24a
+|pattern_ra = _fra24a
+|pattern_sh = _fra24a
+|pattern_so = _fra24al
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = 0025DD
+|socks = FFFFFF
+|title = France {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036202_LU.pdf |title=Tactical Line-ups – France v Belgium |website=[[UEFA]] |publisher=Union of European Football Associations |date=1 July 2024 |access-date=1 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _bel24h
+| pattern_b = _bel24h
+| pattern_ra = _bel24h
+| pattern_sh = _bel24h
+| pattern_so = _bel24hl
+| leftarm = 8A0B11
+| body = 8A0B11
+| rightarm = 8A0B11
+| shorts = 000000
+| socks = 8A0B11
+| title = Belgium
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Mike Maignan]]
+|-
+|RB ||'''5''' ||[[Jules Koundé]]
+|-
+|CB ||'''4''' ||[[Dayot Upamecano]]
+|-
+|CB ||'''17'''||[[William Saliba]]
+|-
+|LB ||'''22'''||[[Théo Hernandez]]
+|-
+|CM ||'''13'''||[[N'Golo Kanté]]
+|-
+|CM ||'''8''' ||[[Aurélien Tchouaméni]] || {{yel|14}}
+|-
+|CM ||'''14'''||[[Adrien Rabiot]] || {{yel|24}}
+|-
+|AM ||'''7''' ||[[Antoine Griezmann]] || {{yel|23}}
+|-
+|CF ||'''15'''||[[Marcus Thuram]] || || {{suboff|62}}
+|-
+|CF ||'''10'''||[[Kylian Mbappé]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''12'''||[[Randal Kolo Muani]] || || {{subon|62}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Didier Deschamps]]
+|}
+|valign="top"|[[File:FRA-BEL 2024-07-01.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Koen Casteels]]
+|-
+|RB ||'''21'''||[[Timothy Castagne]] || || {{suboff|88}}
+|-
+|CB ||'''4''' ||[[Wout Faes]]
+|-
+|CB ||'''5''' ||[[Jan Vertonghen]] || {{yel|76}}
+|-
+|LB ||'''3''' ||[[Arthur Theate]]
+|-
+|CM ||'''7''' ||[[Kevin De Bruyne]] ([[Captain (association football)|c]])
+|-
+|CM ||'''24'''||[[Amadou Onana]]
+|-
+|CM ||'''11'''||[[Yannick Carrasco]] || || {{suboff|88}}
+|-
+|RF ||'''20'''||[[Loïs Openda]] || || {{suboff|63}}
+|-
+|CF ||'''10'''||[[Romelu Lukaku]]
+|-
+|LF ||'''22'''||[[Jérémy Doku]]
+|-
+|colspan="3"|'''Substitutions:'''
+|-
+|MF ||'''18'''||[[Orel Mangala]] || {{yel|90+3}} || {{subon|63}}
+|-
+|FW ||'''14'''||[[Dodi Lukebakio]] || || {{subon|88}}
+|-
+|FW ||'''17'''||[[Charles De Ketelaere]] || || {{subon|88}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|ITA}} [[Domenico Tedesco]] || {{yel|76}}
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Jules Koundé]] (France)
+'''Assistant referees:'''
+Mahbod Beigi ([[Swedish Football Association|Sweden]])
+Andreas Söderkvist ([[Swedish Football Association|Sweden]])
+'''Fourth official:'''
+Donatas Rumšas ([[Lithuanian Football Federation|Lithuania]])
+'''Reserve assistant referee:'''
+Aleksandr Radiuš ([[Lithuanian Football Federation|Lithuania]])
+'''Video assistant referee:'''
+[[Pol van Boekel]] ([[Royal Dutch Football Association|Netherlands]])
+'''Assistant video assistant referees:'''
+[[Bartosz Frankowski]] ([[Polish Football Association|Poland]])
+Rob Dieperink ([[Royal Dutch Football Association|Netherlands]])
+|}
+===Portugal vs Slovenia===
+{{Football box
+|date={{Start date|2024|7|1|df=y}}
+|time=21:00
+|team1={{fb-rt|POR}}
+|score={{score link|UEFA Euro 2024 knockout stage#Portugal vs Slovenia|0–0}}
+|aet=yes
+|report=https://www.uefa.com/uefaeuro/match/2036201/
+|team2={{fb|SVN}}
+|goals1=
+|goals2=
+|stadium=[[Waldstadion (Frankfurt)|Waldstadion]], [[Frankfurt]]
+|attendance=46,576 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036201_FR.pdf |title=Full Time Report – Portugal v Slovenia |work=[[UEFA]] |publisher=Union of European Football Associations |date=1 July 2024 |access-date=1 July 2024}}
+|referee=[[Daniele Orsato]] ([[Italian Football Federation|Italy]])
+|penalties1=
+*[[Cristiano Ronaldo|Ronaldo]] {{pengoal}}
+*[[Bruno Fernandes|Fernandes]] {{pengoal}}
+*[[Bernardo Silva|B. Silva]] {{pengoal}}
+|penaltyscore=3–0
+|penalties2=
+*{{penmiss}} [[Josip Iličić|Iličić]]
+*{{penmiss}} [[Jure Balkovec|Balkovec]]
+*{{penmiss}} [[Benjamin Verbič|Verbič]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _por24h
+|pattern_b = _por24h
+|pattern_ra = _por24h
+|pattern_sh = _por24h
+|pattern_so = _por24hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 238523
+|socks = FF0000
+|title = Portugal {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036201_LU.pdf |title=Tactical Line-ups – Portugal v Slovenia |website=[[UEFA]] |publisher=Union of European Football Associations |date=1 July 2024 |access-date=1 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _nikevapor4w
+|pattern_b = _svn24h
+|pattern_ra = _nikevapor4w
+|pattern_sh = _nikevapor4w
+|pattern_so = _svn24h
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Slovenia
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''22'''||[[Diogo Costa]]
+|-
+|RB ||'''20'''||[[João Cancelo]] || {{yel|107}} || {{suboff|117}}
+|-
+|CB ||'''4''' ||[[Rúben Dias]]
+|-
+|CB ||'''3''' ||[[Pepe (footballer, born 1983)|Pepe]] || || {{suboff|117}}
+|-
+|LB ||'''19'''||[[Nuno Mendes (footballer, born 2002)|Nuno Mendes]]
+|-
+|CM ||'''8''' ||[[Bruno Fernandes]]
+|-
+|CM ||'''6''' ||[[João Palhinha]]
+|-
+|CM ||'''23'''||[[Vitinha (footballer, born February 2000)|Vitinha]] || || {{suboff|65}}
+|-
+|RF ||'''10'''||[[Bernardo Silva]]
+|-
+|CF ||'''7''' ||[[Cristiano Ronaldo]] ([[Captain (association football)|c]])
+|-
+|LF ||'''17'''||[[Rafael Leão]] || || {{suboff|76}}
+|-
+|colspan="3"|'''Substitutions:'''
+|-
+|FW ||'''21'''||[[Diogo Jota]] || || {{subon|65}}
+|-
+|FW ||'''26'''||[[Francisco Conceição]] || || {{subon|76}}
+|-
+|DF ||'''2''' ||[[Nélson Semedo]] || || {{subon|117}}
+|-
+|MF ||'''18'''||[[Rúben Neves]] || || {{subon|117}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|ESP}} [[Roberto Martínez]] || {{yel|111}}
+|}
+|valign="top"|[[File:POR-SVN 2024-07-01.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Jan Oblak]] ([[Captain (association football)|c]])
+|-
+|RB ||'''2''' ||[[Žan Karničnik]] || {{yel|37}}
+|-
+|CB ||'''21'''||[[Vanja Drkušić]] || {{yel|32}}
+|-
+|CB ||'''6''' ||[[Jaka Bijol]] || {{yel|106}}
+|-
+|LB ||'''3''' ||[[Jure Balkovec]] || {{yel|107}}
+|-
+|RM ||'''20'''||[[Petar Stojanović (footballer)|Petar Stojanović]] || || {{suboff|87}}
+|-
+|CM ||'''22'''||[[Adam Gnezda Čerin]]
+|-
+|CM ||'''10'''||[[Timi Max Elšnik]] || || {{suboff|106}}
+|-
+|LM ||'''17'''||[[Jan Mlakar]] || || {{suboff|74}}
+|-
+|CF ||'''9''' ||[[Andraž Šporar]] || || {{suboff|74}}
+|-
+|CF ||'''11'''||[[Benjamin Šeško]]
+|-
+|colspan="3"|'''Substitutions:'''
+|-
+|MF ||'''5''' ||[[Jon Gorenc Stanković]] || || {{subon|74}}
+|-
+|FW ||'''19'''||[[Žan Celar]] || {{yel|101}} || {{subon|74}}
+|-
+|MF ||'''7''' ||[[Benjamin Verbič]] || || {{subon|87}}
+|-
+|FW ||'''26'''||[[Josip Iličić]] || || {{subon|106}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Matjaž Kek]] || {{sent off|0|105+1}}
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Diogo Costa]] (Portugal)
+'''Assistant referees:'''
+Ciro Carbone ([[Italian Football Federation|Italy]])
+Alessandro Giallatini ([[Italian Football Federation|Italy]])
+'''Fourth official:'''
+[[Espen Eskås]] ([[Norwegian Football Federation|Norway]])
+'''Reserve assistant referee:'''
+Jan Erik Engan ([[Norwegian Football Federation|Norway]])
+'''Video assistant referee:'''
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+'''Assistant video assistant referees:'''
+[[Paolo Valeri]] ([[Italian Football Federation|Italy]])
+[[Marco Fritz]] ([[German Football Association|Germany]])
+|}
+===Romania vs Netherlands===
+The two sides had previously met in the [[UEFA Euro 2008]] group stage, won 2-0 by the Netherlands.
+{{Football box
+|date={{Start date|2024|7|2|df=y}}
+|time=18:00
+|team1={{fb-rt|ROU}}
+|score={{score link|UEFA Euro 2024 knockout stage#Romania vs Netherlands|0–3}}
+|report=https://www.uefa.com/uefaeuro/match/2036203/
+|team2={{fb|NED}}
+|goals1=
+|goals2=
+*[[Cody Gakpo|Gakpo]] {{goal|20}}
+*[[Donyell Malen|Malen]] {{goal|83||90+3}}
+|stadium=[[Allianz Arena]], [[Munich]]
+|attendance=65,012 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036203_FR.pdf |title=Full Time Report – Romania v Netherlands |work=[[UEFA]] |publisher=Union of European Football Associations |date=2 July 2024 |access-date=2 July 2024}}
+|referee=[[Felix Zwayer]] ([[German Football Association|Germany]])
+}}
+{| width=92%
+|-
+|{{Football kit
+| pattern_la = _rou23h
+| pattern_b = _rou23H
+| pattern_ra = _rou23h
+| pattern_sh = _rou23h
+| pattern_so = _rou23h
+| leftarm = FEEE00
+| body = FEEE00
+| rightarm = FEEE00
+| shorts = FEEE00
+| socks = FEEE00
+| title = Romania {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036203_LU.pdf |title=Tactical Line-ups – Romania v Netherlands |website=[[UEFA]] |publisher=Union of European Football Associations |date=2 July 2024 |access-date=2 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _ned24a
+|pattern_b = _ned24a
+|pattern_ra = _ned24a
+|pattern_sh = _ned24a
+|pattern_so = _ned24a
+|leftarm = 010080
+|body = 010080
+|rightarm = 010080
+|shorts = 010080
+|socks = 010080
+|title = Netherlands
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Florin Niță]]
+|-
+|RB ||'''2''' ||[[Andrei Rațiu]]
+|-
+|CB ||'''3''' ||[[Radu Drăgușin]]
+|-
+|CB ||'''15'''||[[Andrei Burcă]]
+|-
+|LB ||'''22'''||[[Vasile Mogoș]] || || {{suboff|38}}
+|-
+|DM ||'''6''' ||[[Marius Marin]] || {{yel|67}} || {{suboff|72}}
+|-
+|CM ||'''21'''||[[Nicolae Stanciu (footballer, born 1993)|Nicolae Stanciu]] ([[Captain (association football)|c]]) || {{yel|81}} || {{suboff|88}}
+|-
+|CM ||'''18'''||[[Răzvan Marin]]
+|-
+|RW ||'''20'''||[[Dennis Man]]
+|-
+|LW ||'''10'''||[[Ianis Hagi]] || || {{suboff|72}}
+|-
+|CF ||'''19'''||[[Denis Drăguș]] || || {{suboff|72}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''24'''||[[Bogdan Racovițan]] || || {{subon|38}}
+|-
+|FW ||'''13'''||[[Valentin Mihăilă]] || || {{subon|72}}
+|-
+|FW ||'''7''' ||[[Denis Alibec]] || || {{subon|72}}
+|-
+|MF ||'''8''' ||[[Alexandru Cicâldău]] || || {{subon|72}}
+|-
+|MF ||'''14'''||[[Darius Olaru]] || || {{subon|88}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Edward Iordănescu]]
+|}
+|valign="top"|[[File:ROU-NED 2024-07-02.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Bart Verbruggen]]
+|-
+|RB ||'''22'''||[[Denzel Dumfries]] || {{yel|78}}
+|-
+|CB ||'''6''' ||[[Stefan de Vrij]]
+|-
+|CB ||'''4''' ||[[Virgil van Dijk]] ([[Captain (association football)|c]])
+|-
+|LB ||'''5''' ||[[Nathan Aké]] || || {{suboff|69}}
+|-
+|CM ||'''24'''||[[Jerdy Schouten]] || || {{suboff|69}}
+|-
+|CM ||'''7''' ||[[Xavi Simons]]
+|-
+|CM ||'''14'''||[[Tijjani Reijnders]]
+|-
+|RF ||'''25'''||[[Steven Bergwijn]] || || {{suboff|46}}
+|-
+|CF ||'''10'''||[[Memphis Depay]] || || {{suboff|90+2}}
+|-
+|LF ||'''11'''||[[Cody Gakpo]] || || {{suboff|84}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Donyell Malen]] || {{yel|90+4}} || {{subon|46}}
+|-
+|MF ||'''16'''||[[Joey Veerman]] || || {{subon|69}}
+|-
+|DF ||'''15'''||[[Micky van de Ven]] || || {{subon|69}}
+|-
+|FW ||'''9''' ||[[Wout Weghorst]] || || {{subon|84}}
+|-
+|DF ||'''17'''||[[Daley Blind]] || || {{subon|90+2}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Ronald Koeman]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Cody Gakpo]] (Netherlands)
+'''Assistant referees:'''
+Stefan Lupp ([[German Football Association|Germany]])
+Marco Achmüller ([[German Football Association|Germany]])
+'''Fourth official:'''
+[[Daniel Siebert (referee)|Daniel Siebert]] ([[German Football Association|Germany]])
+'''Reserve assistant referee:'''
+[[Jan Seidel]] ([[German Football Association|Germany]])
+'''Video assistant referee:'''
+[[Bastian Dankert]] ([[German Football Association|Germany]])
+'''Assistant video assistant referees:'''
+[[Christian Dingert]] ([[German Football Association|Germany]])
+[[Jérôme Brisard]] ([[French Football Federation|France]])
+|}
+===Austria vs Turkey===
+{{Football box
+|date={{Start date|2024|7|2|df=y}}
+|time=21:00
+|team1={{fb-rt|AUT}}
+|score={{score link|UEFA Euro 2024 knockout stage#Austria vs Turkey|1–2}}
+|report=https://www.uefa.com/uefaeuro/match/2036204/
+|team2={{fb|TUR}}
+|goals1=
+*[[Michael Gregoritsch|Gregoritsch]] {{goal|66}}
+|goals2=
+*[[Merih Demiral|Demiral]] {{goal|1||59}}
+|stadium=[[Red Bull Arena (Leipzig)|Red Bull Arena]], [[Leipzig]]
+|attendance=38,305 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036204_FR.pdf |title=Full Time Report – Austria v Türkiye |work=[[UEFA]] |publisher=Union of European Football Associations |date=2 July 2024 |access-date=2 July 2024}}
+|referee=[[Artur Soares Dias]] ([[Portuguese Football Federation|Portugal]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _aut24h
+|pattern_b = _aut24h
+|pattern_ra = _aut24h
+|pattern_sh = _aut24h2
+|pattern_so = _aut24h
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 000000
+|socks = FF0000
+|title = Austria {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036204_LU.pdf |title=Tactical Line-ups – Austria v Türkiye |website=[[UEFA]] |publisher=Union of European Football Associations |date=2 July 2024 |access-date=2 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _tur24h
+|pattern_b = _tur24h
+|pattern_ra = _tur24h
+|pattern_sh = _tur24h
+|pattern_so = _tur24h
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Turkey
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''13'''||[[Patrick Pentz]]
+|-
+|RB ||'''5''' ||[[Stefan Posch]]
+|-
+|CB ||'''4''' ||[[Kevin Danso]]
+|-
+|CB ||'''15'''||[[Philipp Lienhart]] || {{yel|52}} || {{suboff|64}}
+|-
+|LB ||'''16'''||[[Phillipp Mwene]] || || {{suboff|46}}
+|-
+|CM ||'''6''' ||[[Nicolas Seiwald]]
+|-
+|CM ||'''9''' ||[[Marcel Sabitzer]]
+|-
+|RW ||'''20'''||[[Konrad Laimer]] || || {{suboff|64}}
+|-
+|AM ||'''19'''||[[Christoph Baumgartner]]
+|-
+|LW ||'''18'''||[[Romano Schmid]] || {{yel|38}} || {{suboff|46}}
+|-
+|CF ||'''7''' ||[[Marko Arnautović]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''8''' ||[[Alexander Prass]] || || {{subon|46}}
+|-
+|FW ||'''11'''||[[Michael Gregoritsch]] || || {{subon|46}}
+|-
+|DF ||'''2''' ||[[Maximilian Wöber]] || || {{subon|64}}
+|-
+|MF ||'''10'''||[[Florian Grillitsch]] || || {{subon|64}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|GER}} [[Ralf Rangnick]]
+|}
+|valign="top"|[[File:AUT-TUR 2024-07-02.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Mert Günok]]
+|-
+|RB ||'''18'''||[[Mert Müldür]]
+|-
+|CB ||'''14'''||[[Abdülkerim Bardakcı]]
+|-
+|CB ||'''3''' ||[[Merih Demiral]]
+|-
+|LB ||'''20'''||[[Ferdi Kadıoğlu]]
+|-
+|CM ||'''16'''||[[İsmail Yüksek]] || {{yel|42}} || {{suboff|58}}
+|-
+|CM ||'''22'''||[[Kaan Ayhan]] ([[Captain (association football)|c]])
+|-
+|RW ||'''21'''||[[Barış Alper Yılmaz]]
+|-
+|AM ||'''6''' ||[[Orkun Kökçü]] || {{yel|11}} || {{suboff|83}}
+|-
+|LW ||'''19'''||[[Kenan Yıldız]] || || {{suboff|78}}
+|-
+|CF ||'''8''' ||[[Arda Güler]] || || {{suboff|78}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''15'''||[[Salih Özcan]] || || {{subon|58}}
+|-
+|MF ||'''5''' ||[[Okay Yokuşlu]] || || {{subon|78}}
+|-
+|FW ||'''7''' ||[[Kerem Aktürkoğlu]] || || {{subon|78}}
+|-
+|FW ||'''17'''||[[İrfan Kahveci]] || || {{subon|83}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|ITA}} [[Vincenzo Montella]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Merih Demiral]] (Turkey)
+'''Assistant referees:'''
+Paulo Soares ([[Portuguese Football Federation|Portugal]])
+Pedro Ribeiro ([[Portuguese Football Federation|Portugal]])
+'''Fourth official:'''
+Mykola Balakin ([[Ukrainian Association of Football|Ukraine]])
+'''Reserve assistant referee:'''
+Oleksandr Berkut ([[Ukrainian Association of Football|Ukraine]])
+'''Video assistant referee:'''
+[[Tiago Martins (referee)|Tiago Martins]] ([[Portuguese Football Federation|Portugal]])
+'''Assistant video assistant referees:'''
+[[Juan Martínez Munuera]] ([[Royal Spanish Football Federation|Spain]])
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+|}
+==Quarter-finals==
+===Spain vs Germany===
+The sides most notably met in the [[UEFA Euro 2008 final]], which Spain won 1–0. Their most recent tournament meeting was in the [[2022 FIFA World Cup]] group stage, which ended in a 1–1 draw. {{cite web |title=Spain national football team: record v Germany |url=https://www.11v11.com/teams/spain/tab/opposingTeams/opposition/Germany/ |access-date=1 July 2024 |website=11v11.com}}
+This was German midfielder [[Toni Kroos]]' last professional football match, as he had announced that he would retire after the Euros. {{cite news|access-date=5 July 2024 |url=https://www.bbc.co.uk/sport/football/articles/cd11npex2yyo|title=Kroos to retire from football after Euro 2024|work=BBC Sport|date=21 May 2024}}
+{{Football box
+|date={{Start date|2024|7|5|df=y}}
+|time=18:00
+|team1={{fb-rt|ESP}}
+|score={{score link|UEFA Euro 2024 knockout stage#Spain vs Germany|2–1}}
+|aet=yes
+|report=https://www.uefa.com/uefaeuro/match/2036205/
+|team2={{fb|GER}}
+|goals1=
+*[[Dani Olmo|Olmo]] {{goal|51}}
+*[[Mikel Merino|Merino]] {{goal|119}}
+|goals2=
+*[[Florian Wirtz|Wirtz]] {{goal|89}}
+|stadium=[[MHPArena]], [[Stuttgart]]
+|attendance=54,000 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036205_FR.pdf |title=Full Time Report – Spain v Germany |work=[[UEFA]] |publisher=Union of European Football Associations |date=5 July 2024 |access-date=5 July 2024}}
+|referee=[[Anthony Taylor (referee)|Anthony Taylor]] ([[The Football Association|England]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _esp24h
+|pattern_b = _esp24h
+|pattern_ra = _esp24h
+|pattern_sh = _esp24h
+|pattern_so = _esp24hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 004080
+|socks = FF0000
+|title = Spain {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036205_LU.pdf |title=Tactical Line-ups – Spain v Germany |website=[[UEFA]] |publisher=Union of European Football Associations |date=5 July 2024 |access-date=5 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _ger24h
+|pattern_b = _ger24h
+|pattern_ra = _ger24h
+|pattern_sh = _ger24h
+|pattern_so = _ger24hl
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Germany
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Unai Simón]] || {{yel|82}}
+|-
+|RB ||'''2''' ||[[Dani Carvajal]] || {{sentoff|2|100|120+6}}
+|-
+|CB ||'''3''' ||[[Robin Le Normand]] || {{yel|29}} || {{suboff|46}}
+|-
+|CB ||'''14'''||[[Aymeric Laporte]]
+|-
+|LB ||'''24'''||[[Marc Cucurella]]
+|-
+|CM ||'''16'''||[[Rodri (footballer, born 1996)|Rodri]] || {{yel|110}}
+|-
+|CM ||'''8''' ||[[Fabián Ruiz]] || {{yel|120}} || {{suboff|102}}
+|-
+|RW ||'''19'''||[[Lamine Yamal]] || || {{suboff|63}}
+|-
+|AM ||'''20'''||[[Pedri]] || || {{suboff|8}}
+|-
+|LW ||'''17'''||[[Nico Williams]] || || {{suboff|80}}
+|-
+|CF ||'''7''' ||[[Álvaro Morata]] ([[Captain (association football)|c]]) || || {{suboff|80}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''10'''||[[Dani Olmo]] || || {{subon|8}}
+|-
+|DF ||'''4''' ||[[Nacho (footballer, born 1990)|Nacho]] || || {{subon|46}}
+|-
+|FW ||'''11'''||[[Ferran Torres]] || {{yel|74}} || {{subon|63}}
+|-
+|MF ||'''6''' ||[[Mikel Merino]] || || {{subon|80}}
+|-
+|FW ||'''21'''||[[Mikel Oyarzabal]] || || {{subon|80}}
+|-
+|FW ||'''9''' ||[[Joselu]] || || {{subon|102}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Luis de la Fuente (footballer, born 1961)|Luis de la Fuente]]
+|}
+|valign="top"|[[File:ESP-GER 2024-07-05.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Manuel Neuer]]
+|-
+|RB ||'''6''' ||[[Joshua Kimmich]]
+|-
+|CB ||'''2''' ||[[Antonio Rüdiger]] || {{yel|13}}
+|-
+|CB ||'''4''' ||[[Jonathan Tah]] || || {{suboff|80}}
+|-
+|LB ||'''3''' ||[[David Raum]] || {{yel|28}} || {{suboff|57}}
+|-
+|CM ||'''25'''||[[Emre Can]] || || {{suboff|46}}
+|-
+|CM ||'''8''' ||[[Toni Kroos]] || {{yel|67}}
+|-
+|RW ||'''10'''||[[Jamal Musiala]]
+|-
+|AM ||'''21'''||[[İlkay Gündoğan]] ([[Captain (association football)|c]]) || || {{suboff|57}}
+|-
+|LW ||'''19'''||[[Leroy Sané]] || || {{suboff|46}}
+|-
+|CF ||'''7''' ||[[Kai Havertz]] || || {{suboff|91}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''23'''||[[Robert Andrich]] || {{yel|56}} || {{subon|46}}
+|-
+|MF ||'''17'''||[[Florian Wirtz]] || {{yel|94}} || {{subon|46}}
+|-
+|DF ||'''18'''||[[Maximilian Mittelstädt]] || {{yel|73}} || {{subon|57}}
+|-
+|FW ||'''9''' ||[[Niclas Füllkrug]] || || {{subon|57}}
+|-
+|FW ||'''13'''||[[Thomas Müller]] || || {{subon|80}}
+|-
+|DF ||'''16'''||[[Waldemar Anton]] || || {{subon|91}}
+|-
+|colspan=3|'''Other disciplinary actions:'''
+|-
+|MF ||'''15'''||[[Nico Schlotterbeck]] || {{yel|89}}
+|-
+|FW ||'''26'''||[[Deniz Undav]] || {{yel|113}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Julian Nagelsmann]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Dani Olmo]] (Spain)
+'''Assistant referees:'''
+Gary Beswick ([[The Football Association|England]])
+Adam Nunn ([[The Football Association|England]])
+'''Fourth official:'''
+[[Ivan Kružliak]] ([[Slovak Football Association|Slovakia]])
+'''Reserve assistant referee:'''
+Jan Pozor ([[Slovak Football Association|Slovakia]])
+'''Video assistant referee:'''
+[[Stuart Attwell]] ([[The Football Association|England]])
+'''Assistant video assistant referees:'''
+[[Bartosz Frankowski]] ([[Polish Football Association|Poland]])
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+|}
+===Portugal vs France===
+The sides previously met in the [[UEFA Euro 2020]] group stage, where the match ended a 2–2 draw. Their most notable meeting was in the [[UEFA Euro 2016 final]], where Portugal won 1–0 after extra time. {{cite web |title=Portugal national football team: record v France |url=https://www.11v11.com/teams/portugal/tab/opposingTeams/opposition/France/ |access-date=1 July 2024 |website=11v11.com}}
+This was Portuguese defender [[Pepe (footballer, born 1983)|Pepe]]'s last professional football match.
+{{Football box
+|date={{Start date|2024|7|5|df=y}}
+|time=21:00
+|team1={{fb-rt|POR}}
+|score={{score link|UEFA Euro 2024 knockout stage#Portugal vs France|0–0}}
+|aet=yes
+|report=https://www.uefa.com/uefaeuro/match/2036206/
+|team2={{fb|FRA}}
+|goals1=
+|goals2=
+|stadium=[[Volksparkstadion]], [[Hamburg]]
+|attendance=47,789 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036206_FR.pdf |title=Full Time Report – Portugal v France |work=[[UEFA]] |publisher=Union of European Football Associations |date=5 July 2024 |access-date=5 July 2024}}
+|referee=[[Michael Oliver (referee)|Michael Oliver]] ([[The Football Association|England]])
+|penaltyscore=3–5
+|penalties1=
+*[[Cristiano Ronaldo|Ronaldo]] {{pengoal}}
+*[[Bernardo Silva|B. Silva]] {{pengoal}}
+*[[João Félix|Félix]] {{penmiss}}
+*[[Nuno Mendes (footballer, born 2002)|Mendes]] {{pengoal}}
+|penalties2=
+*{{pengoal}} [[Ousmane Dembélé|Dembélé]]
+*{{pengoal}} [[Youssouf Fofana (French footballer)|Fofana]]
+*{{pengoal}} [[Jules Koundé|Koundé]]
+*{{pengoal}} [[Bradley Barcola|Barcola]]
+*{{pengoal}} [[Théo Hernandez|Hernandez]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _por24h
+|pattern_b = _por24h
+|pattern_ra = _por24h
+|pattern_sh = _por24h
+|pattern_so = _por24hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 238523
+|socks = FF0000
+|title = Portugal {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036206_LU.pdf |title=Tactical Line-ups – Portugal v France |website=[[UEFA]] |publisher=Union of European Football Associations |date=5 July 2024 |access-date=5 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _fra24a
+|pattern_b = _fra24a
+|pattern_ra = _fra24a
+|pattern_sh = _fra24a
+|pattern_so = _fra24al
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = 0025DD
+|socks = FFFFFF
+|title = France
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''22'''||[[Diogo Costa]]
+|-
+|RB ||'''20'''||[[João Cancelo]] || || {{suboff|74}}
+|-
+|CB ||'''3''' ||[[Pepe (footballer, born 1983)|Pepe]]
+|-
+|CB ||'''4''' ||[[Rúben Dias]]
+|-
+|LB ||'''19'''||[[Nuno Mendes (footballer, born 2002)|Nuno Mendes]]
+|-
+|CM ||'''23'''||[[Vitinha (footballer, born February 2000)|Vitinha]] || || {{suboff|119}}
+|-
+|CM ||'''6''' ||[[João Palhinha]] || {{yel|79}} || {{suboff|90+2}}
+|-
+|CM ||'''8''' ||[[Bruno Fernandes]] || || {{suboff|74}}
+|-
+|RF ||'''10'''||[[Bernardo Silva]]
+|-
+|CF ||'''7''' ||[[Cristiano Ronaldo]] ([[Captain (association football)|c]])
+|-
+|LF ||'''17'''||[[Rafael Leão]] || || {{suboff|106}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''2''' ||[[Nélson Semedo]] || || {{subon|74}}
+|-
+|FW ||'''26'''||[[Francisco Conceição]] || || {{subon|74}}
+|-
+|MF ||'''18'''||[[Rúben Neves]] || || {{subon|90+2}}
+|-
+|FW ||'''11'''||[[João Félix]] || || {{subon|106}}
+|-
+|MF ||'''16'''||[[Matheus Nunes]] || || {{subon|119}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|ESP}} [[Roberto Martínez]]
+|}
+|valign="top"|[[File:POR-FRA 2024-07-05.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''16'''||[[Mike Maignan]]
+|-
+|RB ||'''5''' ||[[Jules Koundé]]
+|-
+|CB ||'''4''' ||[[Dayot Upamecano]]
+|-
+|CB ||'''17'''||[[William Saliba]] || {{yel|84}}
+|-
+|LB ||'''22'''||[[Théo Hernandez]]
+|-
+|CM ||'''13'''||[[N'Golo Kanté]]
+|-
+|CM ||'''8''' ||[[Aurélien Tchouaméni]]
+|-
+|CM ||'''6''' ||[[Eduardo Camavinga]] || || {{suboff|91}}
+|-
+|AM ||'''7''' ||[[Antoine Griezmann]] || || {{suboff|67}}
+|-
+|CF ||'''12'''||[[Randal Kolo Muani]] || || {{suboff|86}}
+|-
+|CF ||'''10'''||[[Kylian Mbappé]] ([[Captain (association football)|c]]) || || {{suboff|106}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''11'''||[[Ousmane Dembélé]] || || {{subon|67}}
+|-
+|FW ||'''15'''||[[Marcus Thuram]] || || {{subon|86}}
+|-
+|MF ||'''19'''||[[Youssouf Fofana (French footballer)|Youssouf Fofana]] || || {{subon|91}}
+|-
+|FW ||'''25'''||[[Bradley Barcola]] || || {{subon|106}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Didier Deschamps]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Ousmane Dembélé]] (France)
+'''Assistant referees:'''
+Stuart Burt ([[The Football Association|England]])
+Dan Cook ([[The Football Association|England]])
+'''Fourth official:'''
+[[Szymon Marciniak]] ([[Polish Football Association|Poland]])
+'''Reserve assistant referee:'''
+Tomasz Listkiewicz ([[Polish Football Association|Poland]])
+'''Video assistant referee:'''
+[[Pol van Boekel]] ([[Royal Dutch Football Association|Netherlands]])
+'''Assistant video assistant referees:'''
+[[David Coote (referee)|David Coote]] ([[The Football Association|England]])
+Tomasz Kwiatkowski ([[Polish Football Association|Poland]])
+|}
+===England vs Switzerland===
+{{Football box
+|date={{Start date|2024|7|6|df=y}}
+|time=18:00
+|team1={{fb-rt|ENG}}
+|score={{score link|UEFA Euro 2024 knockout stage#England vs Switzerland|1–1}}
+|aet=yes
+|report=https://www.uefa.com/uefaeuro/match/2036208/
+|team2={{fb|SUI}}
+|goals1=
+*[[Bukayo Saka|Saka]] {{goal|80}}
+|goals2=
+*[[Breel Embolo|Embolo]] {{goal|75}}
+|stadium=[[Merkur Spiel-Arena]], [[Düsseldorf]]
+|attendance=46,907 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036208_FR.pdf |title=Full Time Report – England v Switzerland |work=[[UEFA]] |publisher=Union of European Football Associations |date=6 July 2024 |access-date=6 July 2024}}
+|referee=[[Daniele Orsato]] ([[Italian Football Federation|Italy]])
+|penaltyscore=5–3
+|penalties1=
+*[[Cole Palmer|Palmer]] {{pengoal}}
+*[[Jude Bellingham|Bellingham]] {{pengoal}}
+*[[Bukayo Saka|Saka]] {{pengoal}}
+*[[Ivan Toney|Toney]] {{pengoal}}
+*[[Trent Alexander-Arnold|Alexander-Arnold]] {{pengoal}}
+|penalties2=
+*{{penmiss}} [[Manuel Akanji|Akanji]]
+*{{pengoal}} [[Fabian Schär|Schär]]
+*{{pengoal}} [[Xherdan Shaqiri|Shaqiri]]
+*{{pengoal}} [[Zeki Amdouni|Amdouni]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _eng24h
+|pattern_b = _eng24h
+|pattern_ra = _eng24h
+|pattern_sh = _eng24h
+|pattern_so = _eng24h
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = 000066
+|socks = FFFFFF
+|title = England {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036208_LU.pdf |title=Tactical Line-ups – England v Switzerland |website=[[UEFA]] |publisher=Union of European Football Associations |date=6 July 2024 |access-date=6 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _sui24h
+|pattern_b = _sui24h
+|pattern_ra = _sui24h
+|pattern_sh = _sui24h
+|pattern_so =
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = A60014
+|socks = FF0000
+|title = Switzerland
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Jordan Pickford]]
+|-
+|CB ||'''2''' ||[[Kyle Walker]]
+|-
+|CB ||'''5''' ||[[John Stones]]
+|-
+|CB ||'''14'''||[[Ezri Konsa]] || || {{suboff|78}}
+|-
+|RWB||'''12'''||[[Kieran Trippier]] || || {{suboff|78}}
+|-
+|LWB||'''7''' ||[[Bukayo Saka]]
+|-
+|CM ||'''26'''||[[Kobbie Mainoo]] || || {{suboff|78}}
+|-
+|CM ||'''4''' ||[[Declan Rice]]
+|-
+|AM ||'''10'''||[[Jude Bellingham]]
+|-
+|AM ||'''11'''||[[Phil Foden]] || || {{suboff|115}}
+|-
+|CF ||'''9''' ||[[Harry Kane]] ([[Captain (association football)|c]]) || {{yel|67}} || {{suboff|109}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''3''' ||[[Luke Shaw]] || || {{subon|78}}
+|-
+|MF ||'''24'''||[[Cole Palmer]] || || {{subon|78}}
+|-
+|FW ||'''21'''||[[Eberechi Eze]] || || {{subon|78}}
+|-
+|FW ||'''17'''||[[Ivan Toney]] || || {{subon|109}}
+|-
+|DF ||'''8''' ||[[Trent Alexander-Arnold]] || || {{subon|115}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Gareth Southgate]]
+|}
+|valign="top"|[[File:ENG-SUI 2024-07-06.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Yann Sommer]]
+|-
+|CB ||'''22'''||[[Fabian Schär]] || {{yel|32}}
+|-
+|CB ||'''5''' ||[[Manuel Akanji]]
+|-
+|CB ||'''13'''||[[Ricardo Rodriguez (footballer)|Ricardo Rodriguez]]
+|-
+|RM ||'''26'''||[[Fabian Rieder]] || || {{suboff|63}}
+|-
+|CM ||'''8''' ||[[Remo Freuler]] || || {{suboff|118}}
+|-
+|CM ||'''10'''||[[Granit Xhaka]] ([[Captain (association football)|c]])
+|-
+|LM ||'''20'''||[[Michel Aebischer]] || || {{suboff|118}}
+|-
+|RF ||'''19'''||[[Dan Ndoye]] || || {{suboff|98}}
+|-
+|CF ||'''7''' ||[[Breel Embolo]] || || {{suboff|109}}
+|-
+|LF ||'''17'''||[[Rubén Vargas]] || || {{suboff|63}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''3''' ||[[Silvan Widmer]] || {{yel|85}} || {{subon|63}}
+|-
+|MF ||'''14'''||[[Steven Zuber]] || || {{subon|63}}
+|-
+|MF ||'''6''' ||[[Denis Zakaria]] || || {{subon|98}}
+|-
+|MF ||'''23'''||[[Xherdan Shaqiri]] || || {{subon|109}}
+|-
+|MF ||'''16'''||[[Vincent Sierro]] || || {{subon|118}}
+|-
+|FW ||'''25'''||[[Zeki Amdouni]] || || {{subon|118}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Murat Yakin]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Bukayo Saka]] (England)
+'''Assistant referees:'''
+Ciro Carbone ([[Italian Football Federation|Italy]])
+Alessandro Giallatini ([[Italian Football Federation|Italy]])
+'''Fourth official:'''
+[[Daniel Siebert (referee)|Daniel Siebert]] ([[German Football Association|Germany]])
+'''Reserve assistant referee:'''
+[[Rafael Foltyn]] ([[German Football Association|Germany]])
+'''Video assistant referee:'''
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+'''Assistant video assistant referees:'''
+[[Paolo Valeri]] ([[Italian Football Federation|Italy]])
+[[Bastian Dankert]] ([[German Football Association|Germany]])
+|}
+===Netherlands vs Turkey===
+{{Football box
+|date={{Start date|2024|7|6|df=y}}
+|time=21:00
+|team1={{fb-rt|NED}}
+|score={{score link|UEFA Euro 2024 knockout stage#Netherlands vs Turkey|2–1}}
+|report=https://www.uefa.com/uefaeuro/match/2036207/
+|team2={{fb|TUR}}
+|goals1=
+*[[Stefan de Vrij|De Vrij]] {{goal|70}}
+*[[Mert Müldür|Müldür]] {{goal|76|o.g.}}
+|goals2=
+*[[Samet Akaydin|Akaydin]] {{goal|35}}
+|stadium=[[Olympiastadion (Berlin)|Olympiastadion]], [[Berlin]]
+|attendance=70,091 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036207_FR.pdf |title=Full Time Report – Netherlands v Türkiye |work=[[UEFA]] |publisher=Union of European Football Associations |date=6 July 2024 |access-date=6 July 2024}}
+|referee=[[Clément Turpin]] ([[French Football Federation|France]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _ned24h
+|pattern_b = _ned24h
+|pattern_ra = _ned24h
+|pattern_sh = _ned24h
+|pattern_so =
+|leftarm = FF6100
+|body = FF6100
+|rightarm = FF6100
+|shorts = FF6100
+|socks = FF6100
+|title = Netherlands {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036207_LU.pdf |title=Tactical Line-ups – Netherlands v Türkiye |website=[[UEFA]] |publisher=Union of European Football Associations |date=6 July 2024 |access-date=6 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _tur24h
+|pattern_b = _tur24h
+|pattern_ra = _tur24h
+|pattern_sh = _tur24h
+|pattern_so =
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Turkey
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Bart Verbruggen]]
+|-
+|RB ||'''22'''||[[Denzel Dumfries]]
+|-
+|CB ||'''6''' ||[[Stefan de Vrij]]
+|-
+|CB ||'''4''' ||[[Virgil van Dijk]] ([[Captain (association football)|c]]) || {{yel|64}}
+|-
+|LB ||'''5''' ||[[Nathan Aké]] || {{yel|54}} || {{suboff|73}}
+|-
+|CM ||'''24'''||[[Jerdy Schouten]]
+|-
+|CM ||'''7''' ||[[Xavi Simons]] || {{yel|30}} || {{suboff|87}}
+|-
+|CM ||'''14'''||[[Tijjani Reijnders]] || || {{suboff|73}}
+|-
+|RF ||'''25'''||[[Steven Bergwijn]] || || {{suboff|46}}
+|-
+|CF ||'''10'''||[[Memphis Depay]] || || {{suboff|87}}
+|-
+|LF ||'''11'''||[[Cody Gakpo]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''9''' ||[[Wout Weghorst]] || {{yel|90+6}} || {{subon|46}}
+|-
+|MF ||'''16'''||[[Joey Veerman]] || || {{subon|73}}
+|-
+|DF ||'''15'''||[[Micky van de Ven]] || || {{subon|73}}
+|-
+|DF ||'''12'''||[[Jeremie Frimpong]] || || {{subon|87}}
+|-
+|FW ||'''21'''||[[Joshua Zirkzee]] || || {{subon|87}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Ronald Koeman]]
+|}
+|valign="top"|[[File:NED-TUR 2024-07-06.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Mert Günok]]
+|-
+|CB ||'''22'''||[[Kaan Ayhan]] || || {{suboff|89}}
+|-
+|CB ||'''4''' ||[[Samet Akaydin]] || || {{suboff|82}}
+|-
+|CB ||'''14'''||[[Abdülkerim Bardakcı]]
+|-
+|RWB||'''18'''||[[Mert Müldür]] || || {{suboff|82}}
+|-
+|LWB||'''20'''||[[Ferdi Kadıoğlu]]
+|-
+|RM ||'''21'''||[[Barış Alper Yılmaz]]
+|-
+|CM ||'''15'''||[[Salih Özcan]] || || {{suboff|77}}
+|-
+|CM ||'''10'''||[[Hakan Çalhanoğlu]] ([[Captain (association football)|c]])
+|-
+|LM ||'''19'''||[[Kenan Yıldız]] || || {{suboff|77}}
+|-
+|CF ||'''8''' ||[[Arda Güler]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''5''' ||[[Okay Yokuşlu]] || || {{subon|77}}
+|-
+|FW ||'''7''' ||[[Kerem Aktürkoğlu]] || || {{subon|77}}
+|-
+|DF ||'''2''' ||[[Zeki Çelik]] || || {{subon|82}}
+|-
+|FW ||'''9''' ||[[Cenk Tosun]] || {{yel|90+3}} || {{subon|82}}
+|-
+|FW ||'''24'''||[[Semih Kılıçsoy]] || || {{subon|89}}
+|-
+|colspan=3|'''Other disciplinary actions:'''
+|-
+|FW ||'''26'''||[[Bertuğ Yıldırım]] || {{sent off|0|90+6}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|{{flagicon|ITA}} [[Vincenzo Montella]] || {{yel|90+5}}
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Stefan de Vrij]] (Netherlands)
+'''Assistant referees:'''
+Nicolas Danos ([[French Football Federation|France]])
+Benjamin Pagès ([[French Football Federation|France]])
+'''Fourth official:'''
+[[Felix Zwayer]] ([[German Football Association|Germany]])
+'''Reserve assistant referee:'''
+Marco Achmüller ([[German Football Association|Germany]])
+'''Video assistant referee:'''
+[[Jérôme Brisard]] ([[French Football Federation|France]])
+'''Assistant video assistant referees:'''
+[[Willy Delajod]] ([[French Football Federation|France]])
+[[Marco Fritz]] ([[German Football Association|Germany]])
+|}
+==Semi-finals==
+===Spain vs France===
+The sides previously met in the [[UEFA Euro 1984 final]], where hosts France prevailed 2–0, the most recent team to win the Euros on home soil. They also played each other in the [[2021 UEFA Nations League final]], which France won 2–1. {{cite web |title=Spain national football team: record v France |url=https://www.11v11.com/teams/spain/tab/opposingTeams/opposition/France/ |access-date=5 July 2024 |website=11v11.com}}
+Spain's [[Lamine Yamal]], aged 16, became the [[UEFA European Championship records and statistics#Goalscoring 2|youngest player to score]] in the UEFA European Championship final tournament. Yamal broke the record set by [[Johan Vonlanthen]], then aged 18, in 2004. {{cite web |url=https://www.uefa.com/euro2024/news/028e-1b131a1d2848-526b6661948b-1000--euro-s-youngest-scorers-lamine-yamal-vonlanthen-rooney-renat/ |title=EURO's youngest scorers: Lamine Yamal, Vonlanthen, Rooney, Renato Sanches, Stojković, Arda Güler |work=[[UEFA]] |publisher=Union of European Football Associations |date=9 July 2024 |access-date=9 July 2024}}
+{{Football box
+|date={{Start date|2024|7|9|df=y}}
+|time=21:00
+|team1={{fb-rt|ESP}}
+|score={{score link|UEFA Euro 2024 knockout stage#Spain vs France|2–1}}
+|report=https://www.uefa.com/uefaeuro/match/2036209/
+|team2={{fb|FRA}}
+|goals1=
+*[[Lamine Yamal|Yamal]] {{goal|21}}
+*[[Dani Olmo|Olmo]] {{goal|25}}
+|goals2=
+*[[Randal Kolo Muani|Kolo Muani]] {{goal|9}}
+|stadium=[[Allianz Arena]], [[Munich]]
+|attendance=62,042 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036209_FR.pdf |title=Full Time Report – Spain v France |work=[[UEFA]] |publisher=Union of European Football Associations |date=9 July 2024 |access-date=9 July 2024}}
+|referee=[[Slavko Vinčić]] ([[Football Association of Slovenia|Slovenia]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _esp24h
+|pattern_b = _esp24h
+|pattern_ra = _esp24h
+|pattern_sh = _esp24h
+|pattern_so = _esp24hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 004080
+|socks = FF0000
+|title = Spain {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036209_LU.pdf |title=Tactical Line-ups – Spain v France |website=[[UEFA]] |publisher=Union of European Football Associations |date=9 July 2024 |access-date=9 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _fra24a
+|pattern_b = _fra24a
+|pattern_ra = _fra24a
+|pattern_sh = _fra24a2
+|pattern_so = _fra24al
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = France
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Unai Simón]]
+|-
+|RB ||'''22'''||[[Jesús Navas]] || {{yel|14}} || {{suboff|58}}
+|-
+|CB ||'''4''' ||[[Nacho (footballer, born 1990)|Nacho]]
+|-
+|CB ||'''14'''||[[Aymeric Laporte]]
+|-
+|LB ||'''24'''||[[Marc Cucurella]]
+|-
+|CM ||'''16'''||[[Rodri (footballer, born 1996)|Rodri]]
+|-
+|CM ||'''8''' ||[[Fabián Ruiz]]
+|-
+|RW ||'''19'''||[[Lamine Yamal]] || {{yel|90+1}} || {{suboff|90+4}}
+|-
+|AM ||'''10'''||[[Dani Olmo]] || || {{suboff|76}}
+|-
+|LW ||'''17'''||[[Nico Williams]] || || {{suboff|90+3}}
+|-
+|CF ||'''7''' ||[[Álvaro Morata]] ([[Captain (association football)|c]]) || || {{suboff|76}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''5''' ||[[Daniel Vivian (footballer)|Daniel Vivian]] || || {{subon|58}}
+|-
+|FW ||'''21'''||[[Mikel Oyarzabal]] || || {{subon|76}}
+|-
+|MF ||'''6''' ||[[Mikel Merino]] || || {{subon|76}}
+|-
+|MF ||'''18'''||[[Martín Zubimendi]] || || {{subon|90+3}}
+|-
+|FW ||'''11'''||[[Ferran Torres]] || || {{subon|90+4}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Luis de la Fuente (footballer, born 1961)|Luis de la Fuente]]
+|}
+|valign="top"|[[File:ESP-FRA 2024-07-09.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Mike Maignan]]
+|-
+|RB ||'''5''' ||[[Jules Koundé]]
+|-
+|CB ||'''4''' ||[[Dayot Upamecano]]
+|-
+|CB ||'''17'''||[[William Saliba]]
+|-
+|LB ||'''22'''||[[Théo Hernandez]]
+|-
+|CM ||'''13'''||[[N'Golo Kanté]] || || {{suboff|62}}
+|-
+|CM ||'''8''' ||[[Aurélien Tchouaméni]] || {{yel|60}}
+|-
+|CM ||'''14'''||[[Adrien Rabiot]] || || {{suboff|62}}
+|-
+|RF ||'''11'''||[[Ousmane Dembélé]] || || {{suboff|79}}
+|-
+|CF ||'''12'''||[[Randal Kolo Muani]] || || {{suboff|62}}
+|-
+|LF ||'''10'''||[[Kylian Mbappé]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''6''' ||[[Eduardo Camavinga]] || {{yel|89}} || {{subon|62}}
+|-
+|MF ||'''7''' ||[[Antoine Griezmann]] || || {{subon|62}}
+|-
+|FW ||'''25'''||[[Bradley Barcola]] || || {{subon|62}}
+|-
+|FW ||'''9''' ||[[Olivier Giroud]] || || {{subon|79}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Didier Deschamps]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Lamine Yamal]] (Spain)
+'''Assistant referees:'''
+Tomaž Klančnik ([[Football Association of Slovenia|Slovenia]])
+Andraž Kovačič ([[Football Association of Slovenia|Slovenia]])
+'''Fourth official:'''
+[[Ivan Kružliak]] ([[Slovak Football Association|Slovakia]])
+'''Reserve assistant referee:'''
+Branislav Hancko ([[Slovak Football Association|Slovakia]])
+'''Video assistant referee:'''
+Nejc Kajtazovič ([[Football Association of Slovenia|Slovenia]])
+'''Assistant video assistant referees:'''
+[[Paolo Valeri]] ([[Italian Football Federation|Italy]])
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+|}
+===Netherlands vs England===
+This was the first meeting between the sides in a World Cup or European Championship since [[UEFA Euro 1996 Group A#Netherlands vs England|1996]], which England won 4–1. {{cite web |title=England national football team: record v Netherlands |url=https://www.11v11.com/teams/england/tab/opposingTeams/opposition/Netherlands/ |access-date=9 July 2024 |website=11v11.com}}
+{{Football box
+|date={{Start date|2024|7|10|df=y}}
+|time=21:00
+|team1={{fb-rt|NED}}
+|score={{score link|UEFA Euro 2024 knockout stage#Netherlands vs England|1–2}}
+|report=https://www.uefa.com/uefaeuro/match/2036210/
+|team2={{fb|ENG}}
+|goals1=
+*[[Xavi Simons|Simons]] {{goal|7}}
+|goals2=
+*[[Harry Kane|Kane]] {{goal|18|pen.}}
+*[[Ollie Watkins|Watkins]] {{goal|90}}
+|stadium=[[Westfalenstadion]], [[Dortmund]]
+|attendance=60,926 {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036210_FR.pdf |title=Full Time Report – Netherlands v England |work=[[UEFA]] |publisher=Union of European Football Associations |date=10 July 2024 |access-date=10 July 2024}}
+|referee=[[Felix Zwayer]] ([[German Football Association|Germany]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _ned24h
+|pattern_b = _ned24h
+|pattern_ra = _ned24h
+|pattern_sh = _ned24h
+|pattern_so =
+|leftarm = FF6100
+|body = FF6100
+|rightarm = FF6100
+|shorts = FF6100
+|socks = FF6100
+|title = Netherlands {{cite web |url=https://www.uefa.com/newsfiles/EURO/2024/2036210_LU.pdf |title=Tactical Line-ups – Netherlands v England |website=[[UEFA]] |publisher=Union of European Football Associations |date=10 July 2024 |access-date=10 July 2024}}
+}}
+|{{Football kit
+|pattern_la = _eng24h
+|pattern_b = _eng24h
+|pattern_ra = _eng24h
+|pattern_sh = _eng24h
+|pattern_so = _eng24h
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = 000066
+|socks = FFFFFF
+|title = England
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Bart Verbruggen]]
+|-
+|RB ||'''22'''||[[Denzel Dumfries]] || {{yel|17}} || {{suboff|90+3}}
+|-
+|CB ||'''6''' ||[[Stefan de Vrij]]
+|-
+|CB ||'''4''' ||[[Virgil van Dijk]] ([[Captain (association football)|c]]) || {{yel|87}}
+|-
+|LB ||'''5''' ||[[Nathan Aké]]
+|-
+|CM ||'''24'''||[[Jerdy Schouten]]
+|-
+|CM ||'''7''' ||[[Xavi Simons]] || {{yel|90+1}} || {{suboff|90+3}}
+|-
+|CM ||'''14'''||[[Tijjani Reijnders]]
+|-
+|RF ||'''18'''||[[Donyell Malen]] || || {{suboff|46}}
+|-
+|CF ||'''10'''||[[Memphis Depay]] || || {{suboff|35}}
+|-
+|LF ||'''11'''||[[Cody Gakpo]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''16'''||[[Joey Veerman]] || || {{subon|35}}
+|-
+|FW ||'''9''' ||[[Wout Weghorst]] || || {{subon|46}}
+|-
+|FW ||'''19'''||[[Brian Brobbey]] || || {{subon|90+3}}
+|-
+|FW ||'''21'''||[[Joshua Zirkzee]] || || {{subon|90+3}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Ronald Koeman]]
+|}
+|valign="top"|[[File:NED-ENG 2024-07-10.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width="25"| !!width="25"|
+|-
+|GK ||'''1''' ||[[Jordan Pickford]]
+|-
+|CB ||'''2''' ||[[Kyle Walker]]
+|-
+|CB ||'''5''' ||[[John Stones]]
+|-
+|CB ||'''6''' ||[[Marc Guéhi]]
+|-
+|RM ||'''7''' ||[[Bukayo Saka]] || {{yel|86}} || {{suboff|90+3}}
+|-
+|CM ||'''26'''||[[Kobbie Mainoo]] || || {{suboff|90+3}}
+|-
+|CM ||'''4''' ||[[Declan Rice]]
+|-
+|LM ||'''12'''||[[Kieran Trippier]] || {{yel|90+4}} || {{suboff|46}}
+|-
+|AM ||'''11'''||[[Phil Foden]] || || {{suboff|81}}
+|-
+|AM ||'''10'''||[[Jude Bellingham]] || {{yel|72}}
+|-
+|CF ||'''9''' ||[[Harry Kane]] ([[Captain (association football)|c]]) || || {{suboff|81}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''3''' ||[[Luke Shaw]] || || {{subon|46}}
+|-
+|MF ||'''24'''||[[Cole Palmer]] || || {{subon|81}}
+|-
+|FW ||'''19'''||[[Ollie Watkins]] || || {{subon|81}}
+|-
+|DF ||'''14'''||[[Ezri Konsa]] || || {{subon|90+3}}
+|-
+|MF ||'''16'''||[[Conor Gallagher]] || || {{subon|90+3}}
+|-
+|colspan="3"|'''Manager:'''
+|-
+|colspan="3"|[[Gareth Southgate]]
+|}
+|}
+{| style="width:50%;font-size:90%"
+|
+'''Man of the Match:'''
+[[Ollie Watkins]] (England)
+'''Assistant referees:'''
+Stefan Lupp ([[German Football Association|Germany]])
+Marco Achmüller ([[German Football Association|Germany]])
+'''Fourth official:'''
+[[Daniel Siebert (referee)|Daniel Siebert]] ([[German Football Association|Germany]])
+'''Reserve assistant referee:'''
+[[Rafael Foltyn]] ([[German Football Association|Germany]])
+'''Video assistant referee:'''
+[[Bastian Dankert]] ([[German Football Association|Germany]])
+'''Assistant video assistant referees:'''
+[[Christian Dingert]] ([[German Football Association|Germany]])
+[[Marco Fritz]] ([[German Football Association|Germany]])
+|}
+==Final==
+{{Main|UEFA Euro 2024 final}}
+{{#lst:UEFA Euro 2024 final|Final}}
+{{#lst:UEFA Euro 2024 final|Lineups}}
+==References==
+{{reflist}}
+==External links==
+*{{Official website|https://www.uefa.com/euro2024/}}
+{{UEFA Euro 2024}}
+{{UEFA Euro 2024 finalists}}
+{{DEFAULTSORT:Knockout stage}}
+[[Category:UEFA Euro 2024]]
+[[Category:UEFA European Championship knockout stages|2024]]
+[[Category:Austria at UEFA Euro 2024]]
+[[Category:Belgium at UEFA Euro 2024]]
+[[Category:Denmark at UEFA Euro 2024]]
+[[Category:England at UEFA Euro 2024]]
+[[Category:France at UEFA Euro 2024]]
+[[Category:Georgia at UEFA Euro 2024]]
+[[Category:Germany at UEFA Euro 2024]]
+[[Category:Italy at UEFA Euro 2024]]
+[[Category:Netherlands at UEFA Euro 2024]]
+[[Category:Portugal at UEFA Euro 2024]]
+[[Category:Romania at UEFA Euro 2024]]
+[[Category:Slovakia at UEFA Euro 2024]]
+[[Category:Slovenia at UEFA Euro 2024]]
+[[Category:Spain at UEFA Euro 2024]]
+[[Category:Switzerland at UEFA Euro 2024]]
+[[Category:Turkey at UEFA Euro 2024]]
+[[Category:2024 in Berlin]]
+[[Category:2024 in Bavaria|UEFA Euro]]
+[[Category:2020s in Munich]]
+[[Category:2020s in Hamburg]]
+[[Category:2020s in Frankfurt]]
+[[Category:2020s in Cologne]]
+[[Category:21st century in Dortmund]]
+[[Category:21st century in Stuttgart]]
+[[Category:21st century in Gelsenkirchen]]
+[[Category:21st century in Düsseldorf]]
+[[Category:21st century in Leipzig]]
+[[Category:Football competitions in Berlin]]
+[[Category:Football competitions in Munich]]
+[[Category:Football competitions in Hamburg]]
+[[Category:Football competitions in Frankfurt]]
+[[Category:Football in Stuttgart]]
+[[Category:Sports competitions in Dortmund]]
+[[Category:Sports competitions in Stuttgart]]
+[[Category:Sports competitions in Gelsenkirchen]]
+[[Category:Sports competitions in Düsseldorf]]
+[[Category:Sports competitions in Cologne]]
+[[Category:Sports competitions in Leipzig]]
+[[Category:Football competitions in North Rhine-Westphalia]]
+[[Category:Football competitions in Saxony]]
+[[Category:Football competitions in Baden-Württemberg]]
+[[Category:2020s in Baden-Württemberg]]
+[[Category:2020s in North Rhine-Westphalia]]
+[[Category:2020s in Saxony]]

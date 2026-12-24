@@ -1,0 +1,2387 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=2023_FIFA_Women%27s_World_Cup_knockout_stage
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=2023_FIFA_Women%27s_World_Cup_knockout_stage
+HTTP 200
+Fetched: 2026-12-24T02:15:24.953Z
+
+{{Short description|none}}
+{{Use dmy dates|date=October 2022}}
+{{2023 FIFA Women's World Cup sidebar}}
+The knockout stage of the [[2023 FIFA Women's World Cup]] was the second and final stage of the competition, following the group stage. It began on 5 August with the round of 16 and ended on 20 August with the [[2023 FIFA Women's World Cup final|final match]], held at the [[Stadium Australia]] in [[Sydney]]. {{cite web |url=https://digitalhub.fifa.com/m/2c8301d5ae03b60/original/Match-Schedule-FIFA-Women-s-World-Cup-Australia-New-Zealand-2023.pdf |title=Match schedule: FIFA Women's World Cup Australia & New Zealand 2023 |publisher=[[FIFA]] |date=24 October 2022 |access-date=24 October 2022}} The top two teams from each group (sixteen in total) advanced to the knockout stage to compete in a [[Single-elimination tournament|single-elimination]] style tournament. {{cite web |url=https://digitalhub.fifa.com/m/7444397eecf3d01e/original/FWWC2023_Regulations_EN.pdf |title=Regulations: FIFA Women's World Cup Australia & New Zealand 2023 |publisher=[[FIFA]] |access-date=14 December 2022}}
+All times listed are local.
+==Format==
+In the knockout stage, if a match was level at the end of 90 minutes of normal playing time, [[Overtime (sports)#Association football|extra time]] was played (two periods of 15 minutes each), where each team was allowed to make a sixth [[Substitute (association football)|substitution]]. If still tied after extra time, the match was decided by a [[Penalty shoot-out (association football)|penalty shoot-out]] to determine the winner.
+==Qualified teams==
+The top two placed teams from each of the eight groups qualified for the knockout stage.
+{| class="wikitable"
+|-
+! Group
+! width="150" | Winners
+! width="150" | Runners-up
+|-
+! [[2023 FIFA Women's World Cup Group A|A]]
+| {{fbw|SUI}}
+| {{fbw|NOR}}
+|-
+! [[2023 FIFA Women's World Cup Group B|B]]
+| {{fbw|AUS}}
+| {{fbw|NGA}}
+|-
+! [[2023 FIFA Women's World Cup Group C|C]]
+| {{fbw|JPN}}
+| {{fbw|ESP}}
+|-
+! [[2023 FIFA Women's World Cup Group D|D]]
+| {{fbw|ENG}}
+| {{fbw|DEN}}
+|-
+! [[2023 FIFA Women's World Cup Group E|E]]
+| {{fbw|NED}}
+| {{fbw|USA}}
+|-
+! [[2023 FIFA Women's World Cup Group F|F]]
+| {{fbw|FRA}}
+| {{fbw|JAM}}
+|-
+! [[2023 FIFA Women's World Cup Group G|G]]
+| {{fbw|SWE}}
+| {{fbw|RSA}}
+|-
+! [[2023 FIFA Women's World Cup Group H|H]]
+| {{fbw|COL}}
+| {{fbw|MAR}}
+|}
+==Bracket==
+{{#invoke:RoundN|N16
+|style=white-space:nowrap|widescore=yes |bold_winner=high|3rdplace=yes|color=no
+|RD1=[[#Round of 16|Round of 16]]
+|RD2=[[#Quarter-finals|Quarter-finals]]
+|RD3=[[#Semi-finals|Semi-finals]]
+|RD4=[[#Final|Final]]
+|Consol=[[#Third place play-off|Third place play-off]]
+|5 August – [[Eden Park|Auckland]]|{{fbw|SUI}}|1|{{fbw|ESP}}|5
+|6 August – [[Sydney Football Stadium (2022)|Sydney (SFS)]]|{{fbw|NED}}|2|{{fbw|RSA}}|0
+|5 August – [[Wellington Regional Stadium|Wellington]]|{{fbw|JPN}}|3|{{fbw|NOR}}|1
+|6 August – [[Melbourne Rectangular Stadium|Melbourne]]|{{fbw|SWE}} {{pso}}|0 (5)|{{fbw|USA}}|0 (4)
+|7 August – [[Stadium Australia|Sydney (SA)]]|{{fbw|AUS}}|2|{{fbw|DEN}}|0
+|8 August – [[Hindmarsh Stadium|Adelaide]]|{{fbw|FRA}}|4|{{fbw|MAR}}|0
+|7 August – [[Lang Park|Brisbane]]|{{fbw|ENG}} {{pso}}|0 (4)|{{fbw|NGA}}|0 (2)
+|8 August – [[Melbourne Rectangular Stadium|Melbourne]]|{{fbw|COL}}|1|{{fbw|JAM}}|0
+|11 August – [[Wellington Regional Stadium|Wellington]]|{{fbw|ESP}} {{aet}}|2|{{fbw|NED}}|1
+|11 August – [[Eden Park|Auckland]]|{{fbw|JPN}}|1|{{fbw|SWE}}|2
+|12 August – [[Lang Park|Brisbane]]|{{fbw|AUS}} {{pso}}|0 (7)|{{fbw|FRA}}|0 (6)
+|12 August – [[Stadium Australia|Sydney (SA)]]|{{fbw|ENG}}|2|{{fbw|COL}}|1
+|15 August – [[Eden Park|Auckland]]|{{fbw|ESP}}|2|{{fbw|SWE}}|1
+|16 August – [[Stadium Australia|Sydney (SA)]]|{{fbw|AUS}}|1|{{fbw|ENG}}|3
+|20 August – [[Stadium Australia|Sydney (SA)]]|{{fbw|ESP}}|1|{{fbw|ENG}}|0
+|19 August – [[Lang Park|Brisbane]]|{{fbw|SWE}}|2|{{fbw|AUS}}|0
+}}
+==Round of 16==
+===Switzerland vs Spain===
+{{Football box
+|date={{Start date|2023|8|5|df=y}}
+|time=17:00 [[UTC+12:00|UTC+12]]
+|team1={{fbw-rt|SUI}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Switzerland vs Spain|1–5}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131920.pdf
+|team2={{fbw|ESP}}
+|goals1=[[Laia Codina|Codina]] {{goal|11|o.g.}}
+|goals2=
+*[[Aitana Bonmatí|Bonmatí]] {{goal|5||36}}
+*[[Alba Redondo|Redondo]] {{goal|17}}
+*[[Laia Codina|Codina]] {{goal|45}}
+*[[Jennifer Hermoso|Hermoso]] {{goal|70}}
+|stadium=[[Eden Park]], [[Auckland]]
+|attendance=43,217
+|referee=[[Cheryl Foster]] ([[Football Association of Wales|Wales]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _sui23wh
+|pattern_b = _sui23wh
+|pattern_ra = _sui23wh
+|pattern_sh = _sui22h
+|pattern_so = _sui22hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = FF0000
+|socks = FF0000
+|title = Switzerland
+}}
+|{{Football kit
+|pattern_la = _esp23wa
+|pattern_b = _esp23wa
+|pattern_ra = _esp23wa
+|pattern_sh = _esp23wa
+|pattern_so = _esp23wa
+|leftarm = A8D4EF
+|body = A8D4EF
+|rightarm = A8D4EF
+|shorts = A8D4EF
+|socks = A8D4EF
+|title = Spain
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Gaëlle Thalmann]]
+|-
+|RB ||'''19'''||[[Eseosa Aigbogun]] || || {{suboff|46}}
+|-
+|CB ||'''5''' ||[[Noelle Maritz]]
+|-
+|CB ||'''2''' ||[[Julia Stierli]] || {{yel|73}}
+|-
+|LB ||'''8''' ||[[Nadine Riesen]] || || {{suboff|84}}
+|-
+|DM ||'''13'''||[[Lia Wälti]] ([[Captain (association football)|c]])
+|-
+|CM ||'''11'''||[[Coumba Sow]] || || {{suboff|46}}
+|-
+|CM ||'''6''' ||[[Géraldine Reuteler]] || || {{suboff|46}}
+|-
+|RF ||'''17'''||[[Seraina Piubel]] || || {{suboff|75}}
+|-
+|CF ||'''10'''||[[Ramona Bachmann]]
+|-
+|LF ||'''9''' ||[[Ana Maria Crnogorčević]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''16'''||[[Sandrine Mauron]] || || {{subon|46}}
+|-
+|FW ||'''22'''||[[Meriame Terchoun]] || || {{subon|46}}
+|-
+|DF ||'''18'''||[[Viola Calligaris]] || || {{subon|46}}
+|-
+|FW ||'''20'''||[[Fabienne Humm]] || || {{subon|75}}
+|-
+|DF ||'''3''' ||[[Lara Marti]] || || {{subon|84}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|GER}} [[Inka Grings]]
+|}
+|valign="top"|[[File:SUI-ESP (women) 2023-08-05.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Cata Coll]]
+|-
+|RB ||'''12'''||[[Oihane Hernández]]
+|-
+|CB ||'''4''' ||[[Irene Paredes]]
+|-
+|CB ||'''14'''||[[Laia Codina]]
+|-
+|LB ||'''2''' ||[[Ona Batlle]]
+|-
+|DM ||'''3''' ||[[Teresa Abelleira]] || || {{suboff|64}}
+|-
+|CM ||'''6''' ||[[Aitana Bonmatí]] || || {{suboff|77}}
+|-
+|CM ||'''10'''||[[Jennifer Hermoso]] || || {{suboff|77}}
+|-
+|RF ||'''17'''||[[Alba Redondo]]
+|-
+|CF ||'''9''' ||[[Esther González]] ([[Captain (association football)|c]]) || || {{suboff|64}}
+|-
+|LF ||'''18'''||[[Salma Paralluelo]] || || {{suboff|84}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''15'''||[[Eva Navarro (footballer)|Eva Navarro]] || || {{subon|64}}
+|-
+|MF ||'''16'''||[[María Pérez (Spanish footballer)|María Pérez]] || || {{subon|64}}
+|-
+|MF ||'''7''' ||[[Irene Guerrero]] || || {{subon|77}}
+|-
+|FW ||'''11'''||[[Alexia Putellas]] || || {{subon|77}}
+|-
+|FW ||'''22'''||[[Athenea del Castillo]] || || {{subon|84}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Jorge Vilda]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Aitana Bonmatí]] (Spain)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+[[Michelle O'Neill (referee)|Michelle O'Neill]] ([[Football Association of Ireland|Republic of Ireland]])
+Franca Overtoom ([[Royal Dutch Football Association|Netherlands]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Ivana Martinčić ([[Croatian Football Federation|Croatia]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Sanja Rođak-Karšić ([[Croatian Football Federation|Croatia]])
+'''[[Video assistant referee]]:'''
+[[Marco Fritz]] ([[German Football Association|Germany]])
+'''Assistant video assistant referee:'''
+[[Pol van Boekel]] ([[Royal Dutch Football Association|Netherlands]])
+'''Offside video assistant referee:'''
+Ella De Vries ([[Royal Belgian Football Association|Belgium]])
+|}
+===Japan vs Norway===
+{{Football box
+|date={{Start date|2023|8|5|df=y}}
+|time=20:00 [[UTC+12:00|UTC+12]]
+|team1={{fbw-rt|JPN}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Japan vs Norway|3–1}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131921.pdf
+|team2={{fbw|NOR}}
+|goals1=
+*[[Ingrid Syrstad Engen|Syrstad Engen]] {{goal|15|o.g.}}
+*[[Risa Shimizu (footballer)|Shimizu]] {{goal|50}}
+*[[Hinata Miyazawa|Miyazawa]] {{goal|81}}
+|goals2=[[Guro Reiten|Reiten]] {{goal|20}}
+|stadium=[[Wellington Regional Stadium]], [[Wellington]]
+|attendance=33,042
+|referee=[[Edina Alves Batista]] ([[Brazilian Football Confederation|Brazil]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _jpn23wa
+|pattern_b = _jpn23wa
+|pattern_ra = _jpn23wa
+|pattern_sh = _jpn23wa
+|pattern_so = _jpn23wa
+|leftarm = C4AEE1
+|body = C4AEE1
+|rightarm = C4AEE1
+|shorts = C4AEE1
+|socks = C4AEE1
+|title = Japan
+}}
+|{{Football kit
+|pattern_la = _nor23wh
+|pattern_b = _nor23wh
+|pattern_ra = _nor23wh
+|pattern_sh = _nor23wa
+|pattern_so =
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = FF0000
+|socks = FF0000
+|title = Norway
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Ayaka Yamashita (footballer)|Ayaka Yamashita]]
+|-
+|CB ||'''12'''||[[Hana Takahashi]]
+|-
+|CB ||'''4''' ||[[Saki Kumagai]] ([[Captain (association football)|c]])
+|-
+|CB ||'''3''' ||[[Moeka Minami]]
+|-
+|RM ||'''2''' ||[[Risa Shimizu (footballer)|Risa Shimizu]]
+|-
+|CM ||'''10'''||[[Fūka Nagano]]
+|-
+|CM ||'''14'''||[[Yui Hasegawa]]
+|-
+|LM ||'''13'''||[[Jun Endo]]
+|-
+|RF ||'''15'''||[[Aoba Fujino]]
+|-
+|CF ||'''11'''||[[Mina Tanaka]] || || {{suboff|72}}
+|-
+|LF ||'''7''' ||[[Hinata Miyazawa]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''9''' ||[[Riko Ueki]] || || {{subon|72}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Futoshi Ikeda]]
+|}
+|valign="top"|[[File:JPN-NOR (women) 2023-08-05.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Aurora Mikalsen]]
+|-
+|RB ||'''13'''||[[Thea Bjelde]] || || {{suboff|88}}
+|-
+|CB ||'''6''' ||[[Maren Mjelde]] ([[Captain (association football)|c]])
+|-
+|CB ||'''16'''||[[Mathilde Harviken]]
+|-
+|LB ||'''4''' ||[[Tuva Hansen]] || || {{suboff|74}}
+|-
+|DM ||'''7''' ||[[Ingrid Syrstad Engen]]
+|-
+|CM ||'''8''' ||[[Vilde Bøe Risa]] || || {{suboff|63}}
+|-
+|CM ||'''11'''||[[Guro Reiten]]
+|-
+|RF ||'''10'''||[[Caroline Graham Hansen]]
+|-
+|CF ||'''22'''||[[Sophie Román Haug]]
+|-
+|LF ||'''20'''||[[Emilie Haavi]] || || {{suboff|63}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''18'''||[[Frida Maanum]] || || {{subon|63}}
+|-
+|FW ||'''9''' ||[[Karina Sævik]] || || {{subon|63}}
+|-
+|FW ||'''14'''||[[Ada Hegerberg]] || || {{subon|74}}
+|-
+|DF ||'''3''' ||[[Sara Hørte]] || || {{subon|88}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Hege Riise]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Hinata Miyazawa]] (Japan)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Neuza Back ([[Brazilian Football Confederation|Brazil]])
+Leila Moreira da Cruz ([[Brazilian Football Confederation|Brazil]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Katia Itzel García|Katia García]] ([[Mexican Football Federation|Mexico]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Enedina Caudillo ([[Mexican Football Federation|Mexico]])
+'''[[Video assistant referee]]:'''
+[[Daiane Muniz|Daiane Muniz dos Santos]] ([[Brazil Football Confederation|Brazil]])
+'''Assistant video assistant referee:'''
+Nicolás Gallo ([[Colombian Football Federation|Colombia]])
+'''Offside video assistant referee:'''
+Mariana de Almeida ([[Argentine Football Association|Argentina]])
+|}
+===Netherlands vs South Africa===
+{{Football box
+|date={{Start date|2023|8|6|df=y}}
+|time=12:00 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|NED}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Netherlands vs South Africa|2–0}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131922.pdf
+|team2={{fbw|RSA}}
+|goals1=
+*[[Jill Roord|Roord]] {{goal|9}}
+*[[Lineth Beerensteyn|Beerensteyn]] {{goal|68}}
+|goals2=
+|stadium=[[Sydney Football Stadium (2022)|Sydney Football Stadium]], [[Sydney]]
+|attendance=40,233
+|referee=[[Yoshimi Yamashita]] ([[Japan Football Association|Japan]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _ned23wh
+|pattern_b = _ned23wh
+|pattern_ra = _ned23wh
+|pattern_sh = _ned23wh
+|pattern_so =
+|leftarm = F59059
+|body = F59059
+|rightarm = F59059
+|shorts = F59059
+|socks = F59059
+|title = Netherlands
+}}
+|{{Football kit
+|pattern_la = _rsa23f
+|pattern_b = _rsa23f
+|pattern_ra = _rsa23f
+|pattern_sh =
+|pattern_so =
+|leftarm = 000000
+|body = 000000
+|rightarm = 000000
+|shorts = 000000
+|socks = 000000
+|title = South Africa
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Daphne van Domselaar]]
+|-
+|CB ||'''8''' ||[[Sherida Spitse]] ([[Captain (association football)|c]])
+|-
+|CB ||'''3''' ||[[Stefanie van der Gragt]]
+|-
+|CB ||'''20'''||[[Dominique Janssen]]
+|-
+|RM ||'''17'''||[[Victoria Pelova]] || || {{suboff|88}}
+|-
+|CM ||'''6''' ||[[Jill Roord]] || || {{suboff|90+2}}
+|-
+|CM ||'''14'''||[[Jackie Groenen]]
+|-
+|CM ||'''10'''||[[Daniëlle van de Donk]] || {{yel|67}} || {{suboff|75}}
+|-
+|LM ||'''22'''||[[Esmee Brugts]] || || {{suboff|88}}
+|-
+|CF ||'''7''' ||[[Lineth Beerensteyn]]
+|-
+|CF ||'''11'''||[[Lieke Martens]] || || {{suboff|90+2}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''21'''||[[Damaris Egurrola]] || || {{subon|75}}
+|-
+|DF ||'''2''' ||[[Lynn Wilms]] || || {{subon|88}}
+|-
+|MF ||'''18'''||[[Kerstin Casparij]] || || {{subon|88}}
+|-
+|MF ||'''12'''||[[Jill Baijings]] || || {{subon|90+2}}
+|-
+|FW ||'''9''' ||[[Katja Snoeijs]] || || {{subon|90+2}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Andries Jonker]]
+|}
+|valign="top"|[[File:NED-RSA (women) 2023-08-06.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Kaylin Swart]]
+|-
+|RB ||'''2''' ||[[Lebogang Ramalepe]]
+|-
+|CB ||'''13'''||[[Bambanani Mbane]] || || {{suboff|42}}
+|-
+|CB ||'''4''' ||[[Noko Matlou]]
+|-
+|LB ||'''7''' ||[[Karabo Dhlamini]]
+|-
+|CM ||'''3''' ||[[Bongeka Gamede]]
+|-
+|CM ||'''19'''||[[Kholosa Biyana]]
+|-
+|RW ||'''12'''||[[Jermaine Seoposenwe]] || || {{suboff|30}}
+|-
+|AM ||'''10'''||[[Linda Motlhalo]] || || {{suboff|90+2}}
+|-
+|LW ||'''8''' ||[[Hildah Magaia]] || || {{suboff|90+2}}
+|-
+|CF ||'''11'''||[[Thembi Kgatlana]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''23'''||[[Wendy Shongwe]] || || {{subon|30}}
+|-
+|DF ||'''14'''||[[Tiisetso Makhubela]] || || {{subon|42}}
+|-
+|MF ||'''6''' ||[[Noxolo Cesane]] || || {{subon|90+2}}
+|-
+|FW ||'''17'''||[[Melinda Kgadiete]] || || {{subon|90+2}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Desiree Ellis]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Daphne van Domselaar]] (Netherlands)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Makoto Bozono ([[Japan Football Association|Japan]])
+Naomi Teshirogi ([[Japan Football Association|Japan]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Oh Hyeon-jeong ([[Korea Football Association|South Korea]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Park Mi-suk ([[Korea Football Association|South Korea]])
+'''[[Video assistant referee]]:'''
+Carol Anne Chenard ([[Canadian Soccer Association|Canada]])
+'''Assistant video assistant referee:'''
+Abdulla Al-Marri ([[Qatar Football Association|Qatar]])
+'''Offside video assistant referee:'''
+[[Sian Massey-Ellis]] ([[The Football Association|England]])
+|}
+===Sweden vs United States===
+{{Football box
+|date={{Start date|2023|8|6|df=y}}
+|time=19:00 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|SWE}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Sweden vs United States|0–0}}
+|aet=yes
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131923.pdf
+|team2={{fbw|USA}}
+|goals1=
+|goals2=
+|stadium=[[Melbourne Rectangular Stadium]], [[Melbourne]]
+|attendance=27,706
+|referee=[[Stéphanie Frappart]] ([[French Football Federation|France]])
+|penalties1=
+*[[Fridolina Rolfö|Rolfö]] {{pengoal}}
+*[[Elin Rubensson|Rubensson]] {{pengoal}}
+*[[Nathalie Björn|Björn]] {{penmiss}}
+*[[Rebecka Blomqvist|Blomqvist]] {{penmiss}}
+*[[Hanna Bennison|Bennison]] {{pengoal}}
+*[[Magdalena Eriksson|Eriksson]] {{pengoal}}
+*[[Lina Hurtig|Hurtig]] {{pengoal}}
+|penaltyscore=5–4
+|penalties2=
+*{{pengoal}} [[Andi Sullivan|Sullivan]]
+*{{pengoal}} [[Lindsey Horan|Horan]]
+*{{pengoal}} [[Kristie Mewis|Mewis]]
+*{{penmiss}} [[Megan Rapinoe|Rapinoe]]
+*{{penmiss}} [[Sophia Smith (soccer, born 2000)|Smith]]
+*{{pengoal}} [[Alyssa Naeher|Naeher]]
+*{{penmiss}} [[Kelley O'Hara|O'Hara]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _swe22h
+|pattern_b = _swe22h
+|pattern_ra = _swe22h
+|pattern_sh = _swe22h
+|pattern_so = _swe22hl
+|leftarm = FFEC00
+|body = FFEC00
+|rightarm = FFEC00
+|shorts = 001045
+|socks = FFEC00
+|title = Sweden
+}}
+|{{Football kit
+|pattern_la = _usa23wh
+|pattern_b = _usa23wh
+|pattern_ra = _usa23wh
+|pattern_sh = _usa23wh2
+|pattern_so =
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = United States
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Zećira Mušović]]
+|-
+|RB ||'''14'''||[[Nathalie Björn]]
+|-
+|CB ||'''13'''||[[Amanda Ilestedt]]
+|-
+|CB ||'''6''' ||[[Magdalena Eriksson]]
+|-
+|LB ||'''2''' ||[[Jonna Andersson]]
+|-
+|CM ||'''16'''||[[Filippa Angeldahl]] || || {{suboff|97}}
+|-
+|CM ||'''23'''||[[Elin Rubensson]]
+|-
+|RW ||'''19'''||[[Johanna Rytting Kaneryd]] || || {{suboff|81}}
+|-
+|AM ||'''9''' ||[[Kosovare Asllani]] ([[Captain (association football)|c]]) || {{yel|49}} || {{suboff|81}}
+|-
+|LW ||'''18'''||[[Fridolina Rolfö]]
+|-
+|CF ||'''11'''||[[Stina Blackstenius]] || || {{suboff|112}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''8''' ||[[Lina Hurtig]] || || {{subon|81}}
+|-
+|FW ||'''10'''||[[Sofia Jakobsson]] || || {{subon|81}}
+|-
+|MF ||'''20'''||[[Hanna Bennison]] || || {{subon|97}}
+|-
+|FW ||'''15'''||[[Rebecka Blomqvist]] || || {{subon|112}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Peter Gerhardsson]]
+|}
+|valign="top"|[[File:SWE-USA (women) 2023-08-06.svg|300px]]
+|valign="top" width="50%"ft|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Alyssa Naeher]]
+|-
+|RB ||'''23'''||[[Emily Fox (soccer)|Emily Fox]] || || {{suboff|120}}
+|-
+|CB ||'''8''' ||[[Julie Ertz]] || {{yel|119}}
+|-
+|CB ||'''4''' ||[[Naomi Girma]]
+|-
+|LB ||'''19'''||[[Crystal Dunn]]
+|-
+|CM ||'''17'''||[[Andi Sullivan]]
+|-
+|CM ||'''14'''||[[Emily Sonnett]] || || {{suboff|120}}
+|-
+|RW ||'''20'''||[[Trinity Rodman]] || || {{suboff|66}}
+|-
+|AM ||'''10'''||[[Lindsey Horan]] ([[Captain (association football)|c]])
+|-
+|LW ||'''11'''||[[Sophia Smith (soccer, born 2000)|Sophia Smith]]
+|-
+|CF ||'''13'''||[[Alex Morgan]] || || {{suboff|99}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''6''' ||[[Lynn Williams (soccer)|Lynn Williams]]|| || {{subon|66}}
+|-
+|FW ||'''15'''||[[Megan Rapinoe]] || || {{subon|99}}
+|-
+|MF ||'''22'''||[[Kristie Mewis]] || || {{subon|120}}
+|-
+|DF ||'''5''' ||[[Kelley O'Hara]] || || {{subon|120}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|MKD}} [[Vlatko Andonovski]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Zećira Mušović]] (Sweden)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Manuela Nicolosi ([[French Football Federation|France]])
+Elodie Coppola ([[French Football Federation|France]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Casey Reibelt]] ([[Football Australia|Australia]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Ramina Tsoi ([[Kyrgyz Football Union|Kyrgyzstan]])
+'''[[Video assistant referee]]:'''
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+'''Assistant video assistant referee:'''
+Tatiana Guzmán ([[Nicaraguan Football Federation|Nicaragua]])
+'''Offside video assistant referee:'''
+Katrin Rafalski ([[German Football Association|Germany]])
+|}
+===England vs Nigeria===
+{{Football box
+|date={{Start date|2023|8|7|df=y}}
+|time=17:30 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|ENG}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#England vs Nigeria|0–0}}
+|aet=yes
+|penaltyscore=4–2
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131924.pdf
+|team2={{fbw|NGA}}
+|penalties1=
+*[[Georgia Stanway|Stanway]] {{penmiss}}
+*[[Bethany England|England]] {{pengoal}}
+*[[Rachel Daly|Daly]] {{pengoal}}
+*[[Alex Greenwood|Greenwood]] {{pengoal}}
+*[[Chloe Kelly|Kelly]] {{pengoal}}
+|penalties2=
+*{{penmiss}} [[Desire Oparanozie|Oparanozie]]
+*{{penmiss}} [[Michelle Alozie|Alozie]]
+*{{pengoal}} [[Rasheedat Ajibade|Ajibade]]
+*{{pengoal}} [[Christy Ucheibe|Ucheibe]]
+|stadium=[[Lang Park]], [[Brisbane]]
+|attendance=49,461
+|referee=[[Melissa Borjas]] ([[National Autonomous Federation of Football of Honduras|Honduras]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _eng23hw
+|pattern_b = _eng23hw
+|pattern_ra = _eng23hw
+|pattern_sh = _eng23wh
+|pattern_so =
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = 154EA0
+|socks = FFFFFF
+|title = England
+}}
+|{{Football kit
+|pattern_la = _nga23wh
+|pattern_b = _nga23wh
+|pattern_ra = _nga23wh
+|pattern_sh = _nga23wh
+|pattern_so = _nga23wh
+|leftarm = 37FF5D
+|body = 37FF5D
+|rightarm = 37FF5D
+|shorts = 37FF5D
+|socks = 37FF5D
+|title = Nigeria
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Mary Earps]]
+|-
+|CB ||'''16'''||[[Jess Carter]]
+|-
+|CB ||'''6''' ||[[Millie Bright]] ([[Captain (association football)|c]])
+|-
+|CB ||'''5''' ||[[Alex Greenwood]]
+|-
+|RM ||'''2''' ||[[Lucy Bronze]]
+|-
+|CM ||'''8''' ||[[Georgia Stanway]]
+|-
+|CM ||'''4''' ||[[Keira Walsh]] || || {{suboff|120}}
+|-
+|LM ||'''9''' ||[[Rachel Daly]]
+|-
+|AM ||'''7''' ||[[Lauren James]] || {{sentoff|0|87}}
+|-
+|CF ||'''23'''||[[Alessia Russo]] || || {{suboff|88}}
+|-
+|CF ||'''11'''||[[Lauren Hemp]] || || {{suboff|106}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Chloe Kelly]] || || {{subon|88}}
+|-
+|FW ||'''19'''||[[Bethany England]] || || {{subon|106}}
+|-
+|MF ||'''20'''||[[Katie Zelem]] || || {{subon|120}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|NED}} [[Sarina Wiegman]]
+|}
+|valign="top"|[[File:ENG-NGA (women) 2023-08-07.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Chiamaka Nnadozie]] ([[Captain (association football)|c]])
+|-
+|RB ||'''22'''||[[Michelle Alozie]]
+|-
+|CB ||'''3''' ||[[Osinachi Ohale]]
+|-
+|CB ||'''14'''||[[Oluwatosin Demehin]]
+|-
+|LB ||'''2''' ||[[Ashleigh Plumptre]]
+|-
+|CM ||'''18'''||[[Halimatu Ayinde]] || || {{suboff|91}}
+|-
+|CM ||'''10'''||[[Christy Ucheibe]]
+|-
+|RW ||'''12'''||[[Uchenna Kanu]] || || {{suboff|81}}
+|-
+|CM ||'''7''' ||[[Toni Payne]] || || {{suboff|114}}
+|-
+|LW ||'''15'''||[[Rasheedat Ajibade]]
+|-
+|CF ||'''6''' ||[[Ifeoma Onumonu]] || || {{suboff|58}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''8''' ||[[Asisat Oshoala]] || || {{subon|58}}
+|-
+|FW ||'''17'''||[[Francisca Ordega]] || || {{subon|81}}
+|-
+|MF ||'''19'''||[[Jennifer Echegini]] || || {{subon|91}}
+|-
+|FW ||'''9''' ||[[Desire Oparanozie]] || || {{subon|114}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|USA}} [[Randy Waldrum]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Mary Earps]] (England)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Shirley Perello ([[National Autonomous Federation of Football of Honduras|Honduras]])
+Sandra Ramirez ([[Mexican Football Federation|Mexico]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Emikar Calderas Barrera ([[Venezuelan Football Federation|Venezuela]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Migdalia Rodríguez Chirino ([[Venezuelan Football Federation|Venezuela]])
+'''[[Video assistant referee]]:'''
+[[Armando Villarreal]] ([[United States Soccer Federation|United States]])
+'''Assistant video assistant referee:'''
+[[Drew Fischer]] ([[Canadian Soccer Association|Canada]])
+'''Offside video assistant referee:'''
+Felisha Mariscal ([[United States Soccer Federation|United States]])
+|}
+===Australia vs Denmark===
+{{Football box
+|date={{Start date|2023|8|7|df=y}}
+|time=20:30 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|AUS}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Australia vs Denmark|2–0}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131925.pdf
+|team2={{fbw|DEN}}
+|goals1=
+*[[Caitlin Foord|Foord]] {{goal|29}}
+*[[Hayley Raso|Raso]] {{goal|70}}
+|goals2=
+|stadium=[[Stadium Australia]], [[Sydney]]
+|attendance=75,784
+|referee=[[Rebecca Welch]] ([[The Football Association|England]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _aus23wh
+|pattern_b = _aus23wh
+|pattern_ra = _aus23wh
+|pattern_sh =
+|pattern_so =
+|leftarm = FFBB00
+|body = FFBB00
+|rightarm = FFBB00
+|shorts = 143E34
+|socks = FFFFFF
+|title = Australia
+}}
+|{{Football kit
+|pattern_la = _den23wh
+|pattern_b = _den23wh
+|pattern_ra = _den23wh
+|pattern_sh = _den23wh
+|pattern_so = _den23whl
+|leftarm = 9F171E
+|body = 9F171E
+|rightarm = 9F171E
+|shorts = 9F171E
+|socks = 9F171E
+|title = Denmark
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''18'''||[[Mackenzie Arnold]]
+|-
+|RB ||'''21'''||[[Ellie Carpenter]]
+|-
+|CB ||'''15'''||[[Clare Hunt]]
+|-
+|CB ||'''14'''||[[Alanna Kennedy]]
+|-
+|LB ||'''7''' ||[[Steph Catley]] ([[Captain (association football)|c]])
+|-
+|RM ||'''16'''||[[Hayley Raso]] || || {{suboff|80}}
+|-
+|CM ||'''19'''||[[Katrina Gorry]]
+|-
+|CM ||'''23'''||[[Kyra Cooney-Cross]]
+|-
+|LM ||'''9''' ||[[Caitlin Foord]] || || {{suboff|90+5}}
+|-
+|CF ||'''10'''||[[Emily van Egmond]] || || {{suboff|80}}
+|-
+|CF ||'''11'''||[[Mary Fowler (soccer)|Mary Fowler]]|| || {{suboff|90+1}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''5''' ||[[Cortnee Vine]] || || {{subon|80}}
+|-
+|FW ||'''20'''||[[Sam Kerr]] || || {{subon|80}}
+|-
+|DF ||'''4''' ||[[Clare Polkinghorne]] || || {{subon|90+1}}
+|-
+|MF ||'''13'''||[[Tameka Yallop]] || || {{subon|90+5}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|SWE}} [[Tony Gustavsson]]
+|}
+|valign="top"|[[File:AUS-DEN (women) 2023-08-07.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Lene Christensen (footballer)|Lene Christensen]]
+|-
+|RB ||'''4''' ||[[Rikke Sevecke]] || || {{suboff|63}}
+|-
+|CB ||'''3''' ||[[Stine Ballisager]]
+|-
+|CB ||'''5''' ||[[Simone Boye]]
+|-
+|LB ||'''11'''||[[Katrine Veje]]
+|-
+|RM ||'''19'''||[[Janni Thomsen]] || {{yel|67}}
+|-
+|CM ||'''6''' ||[[Karen Holmgaard]] || || {{suboff|82}}
+|-
+|CM ||'''12'''||[[Kathrine Møller Kühl]] || || {{suboff|73}}
+|-
+|LM ||'''17'''||[[Rikke Madsen]] || || {{suboff|63}}
+|-
+|CF ||'''10'''||[[Pernille Harder]] ([[Captain (association football)|c]])
+|-
+|CF ||'''9''' ||[[Amalie Vangsgaard]] || || {{suboff|82}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''21'''||[[Mille Gejl]] || || {{subon|63}}
+|-
+|FW ||'''20'''||[[Signe Bruun]] || || {{subon|63}}
+|-
+|MF ||'''2''' ||[[Josefine Hasbo]] || || {{subon|73}}
+|-
+|MF ||'''8''' ||[[Emma Snerle]] || || {{subon|82}}
+|-
+|MF ||'''7''' ||[[Sanne Troelsgaard]] || || {{subon|82}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Lars Søndergaard]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Caitlin Foord]] (Australia)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Natalie Aspinall ([[The Football Association|England]])
+Anita Vad ([[Hungarian Football Federation|Hungary]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Marie-Soleil Beaudoin]] ([[Canadian Soccer Association|Canada]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Chantal Boudreau ([[Canadian Soccer Association|Canada]])
+'''[[Video assistant referee]]:'''
+Nicolás Gallo ([[Colombian Football Federation|Colombia]])
+'''Assistant video assistant referee:'''
+[[Juan Soto (referee)|Juan Soto]] ([[Venezuelan Football Federation|Venezuela]])
+'''Offside video assistant referee:'''
+Mariana de Almeida ([[Argentine Football Association|Argentina]])
+|}
+===Colombia vs Jamaica===
+{{Football box
+|date={{Start date|2023|8|8|df=y}}
+|time=18:00 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|COL}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Colombia vs Jamaica|1–0}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131926.pdf
+|team2={{fbw|JAM}}
+|goals1=[[Catalina Usme|Usme]] {{goal|51}}
+|goals2=
+|stadium=[[Melbourne Rectangular Stadium]], [[Melbourne]]
+|attendance=27,706
+|referee=[[Kate Jacewicz]] ([[Football Australia|Australia]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _col23wA
+|pattern_b = _col23wA
+|pattern_ra = _col23wA
+|pattern_sh = _col23wA
+|pattern_so = _col23wA
+|leftarm = 1D1F60
+|body = 1D1F60
+|rightarm = 1D1F60
+|shorts = FFFF00
+|socks = 1D1F60
+|title = Colombia
+}}
+|{{Football kit
+|pattern_la = _jam23h
+|pattern_b = _jam23h
+|pattern_ra = _jam23h
+|pattern_sh = _jam23h
+|pattern_so = _jam23hl
+|leftarm = FFDF00
+|body = FFDF00
+|rightarm = FFDF00
+|shorts = 00BB5E
+|socks = 00BB5E
+|title = Jamaica
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Catalina Pérez (footballer, born 1994)|Catalina Pérez]]
+|-
+|RB ||'''17'''||[[Carolina Arias]]
+|-
+|CB ||'''19'''||[[Jorelyn Carabalí]]
+|-
+|CB ||'''3''' ||[[Daniela Arias]] || {{yel|70}}
+|-
+|LB ||'''15'''||[[Ana María Guzmán]]
+|-
+|DM ||'''4''' ||[[Diana Ospina (footballer)|Diana Ospina]]
+|-
+|CM ||'''10'''||[[Leicy Santos]] || || {{suboff|87}}
+|-
+|CM ||'''5''' ||[[Lorena Bedoya]]
+|-
+|RF ||'''9''' ||[[Mayra Ramírez]]
+|-
+|CF ||'''11'''||[[Catalina Usme]] ([[Captain (association football)|c]]) || || {{suboff|90+3}}
+|-
+|LF ||'''18'''||[[Linda Caicedo]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''6''' ||[[Daniela Montoya]] || || {{subon|87}}
+|-
+|MF ||'''8''' ||[[Marcela Restrepo]] || || {{subon|90+3}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Nelson Abadía]]
+|}
+|valign="top"|[[File:COL-JAM (women) 2023-08-08.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''13'''||[[Rebecca Spencer]]
+|-
+|RB ||'''19'''||[[Tiernny Wiltshire]] || || {{suboff|83}}
+|-
+|CB ||'''17'''||[[Allyson Swaby]]
+|-
+|CB ||'''4''' ||[[Chantelle Swaby]] || {{yel|41}}
+|-
+|LB ||'''14'''||[[Deneisha Blackwood]]
+|-
+|CM ||'''8''' ||[[Drew Spence]] || {{yel|45+1}}
+|-
+|CM ||'''3''' ||[[Vyan Sampson]] || || {{suboff|79}}
+|-
+|RW ||'''12'''||[[Kiki Van Zanten]] || || {{suboff|46}}
+|-
+|AM ||'''10'''||[[Jody Brown]] || || {{suboff|83}}
+|-
+|LW ||'''18'''||[[Trudi Carter]] || || {{suboff|67}}
+|-
+|CF ||'''11'''||[[Khadija Shaw]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''20'''||[[Atlanta Primus]] || || {{subon|46}}
+|-
+|FW ||'''15'''||[[Tiffany Cameron]] || || {{subon|67}}
+|-
+|MF ||'''7''' ||[[Peyton McNamara]] || || {{subon|79}}
+|-
+|FW ||'''9''' ||[[Kameron Simmonds]] || || {{subon|83}}
+|-
+|MF ||'''21'''||[[Cheyna Matthews]] || || {{subon|83}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Lorne Donaldson]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Catalina Usme]] (Colombia)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Kim Kyoung-min ([[Korea Football Association|South Korea]])
+Joanna Charaktis ([[Football Australia|Australia]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Marta Huerta de Aza]] ([[Royal Spanish Football Federation|Spain]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Diana Chikotesha ([[Football Association of Zambia|Zambia]])
+'''[[Video assistant referee]]:'''
+[[Pol van Boekel]] ([[Royal Dutch Football Association|Netherlands]])
+'''Assistant video assistant referee:'''
+[[Marco Fritz]] ([[German Football Association|Germany]])
+'''Offside video assistant referee:'''
+Ella De Vries ([[Royal Belgian Football Association|Belgium]])
+|}
+===France vs Morocco===
+{{Football box
+|date={{Start date|2023|8|8|df=y}}
+|time=20:30 [[UTC+09:30|UTC+9:30]]
+|team1={{fbw-rt|FRA}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#France vs Morocco|4–0}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_131927.pdf
+|team2={{fbw|MAR}}
+|goals1=
+*[[Kadidiatou Diani|Diani]] {{goal|15}}
+*[[Kenza Dali|Dali]] {{goal|20}}
+*[[Eugénie Le Sommer|Le Sommer]] {{goal|23||70}}
+|goals2=
+|stadium=[[Hindmarsh Stadium]], [[Adelaide]]
+|attendance=13,557
+|referee=[[Tori Penso]] ([[United States Soccer Federation|United States]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _fra23wh
+|pattern_b = _fra23wh
+|pattern_ra = _fra23wh
+|pattern_sh = _fra23wh
+|pattern_so =
+|leftarm = 5E86CC
+|body = 5E86CC
+|rightarm = 5E86CC
+|shorts = 5E86CC
+|socks = 5E86CC
+|title = France
+}}
+|{{Football kit
+|pattern_la = _mar23wH
+|pattern_b = _mar23wH
+|pattern_ra = _mar23wH
+|pattern_sh = _mar22h
+|pattern_so = _mar22hl
+|leftarm = FF0000
+|body = FF0000
+|rightarm = FF0000
+|shorts = 067540
+|socks = FF0000
+|title = Morocco
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Pauline Peyraud-Magnin]]
+|-
+|RB ||'''22'''||[[Ève Périsset]] || || {{suboff|81}}
+|-
+|CB ||'''3''' ||[[Wendie Renard]] ([[Captain (association football)|c]])
+|-
+|CB ||'''5''' ||[[Élisa De Almeida]]
+|-
+|LB ||'''7''' ||[[Sakina Karchaoui]] || || {{suboff|90+1}}
+|-
+|RM ||'''15'''||[[Kenza Dali]]
+|-
+|CM ||'''8''' ||[[Grace Geyoro]]
+|-
+|CM ||'''6''' ||[[Sandie Toletti]] || || {{suboff|64}}
+|-
+|LM ||'''13'''||[[Selma Bacha]]
+|-
+|AM ||'''9''' ||[[Eugénie Le Sommer]] || || {{suboff|81}}
+|-
+|CF ||'''11'''||[[Kadidiatou Diani]] || || {{suboff|90+1}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''23'''||[[Vicki Bècho]] || || {{subon|64}}
+|-
+|FW ||'''19'''||[[Naomie Feller]] || || {{subon|81}}
+|-
+|DF ||'''20'''||[[Estelle Cascarino]] || || {{subon|81}}
+|-
+|FW ||'''18'''||[[Viviane Asseyi]] || || {{subon|90+1}}
+|-
+|DF ||'''14'''||[[Aïssatou Tounkara]] || || {{subon|90+1}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Hervé Renard]]
+|}
+|valign="top"|[[File:FRA-MAR (women) 2023-08-08.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Khadija Er-Rmichi]]
+|-
+|RB ||'''17'''||[[Hanane Aït El Haj]] || {{yel|57}}
+|-
+|CB ||'''5'''||[[Nesryne El Chad]]
+|-
+|CB ||'''3'''||[[Nouhaila Benzina]]
+|-
+|LB ||'''2''' ||[[Zineb Redouani]]
+|-
+|RM ||'''19'''||[[Sakina Ouzraoui Diki]]
+|-
+|CM ||'''6''' ||[[Élodie Nakkach]] || || {{suboff|64}}
+|-
+|CM ||'''7''' ||[[Ghizlane Chebbak]] ([[Captain (association football)|c]])
+|-
+|LM ||'''11'''||[[Fatima Tagnaout]] || || {{suboff|64}}
+|-
+|CF ||'''16'''||[[Anissa Lahmari]] || || {{suboff|64}}
+|-
+|CF ||'''9''' ||[[Ibtissam Jraïdi]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''4''' ||[[Sarah Kassi]] || || {{subon|64}}
+|-
+|FW ||'''23'''||[[Rosella Ayane]] || || {{subon|64}}
+|-
+|FW ||'''20'''||[[Sofia Bouftini]]|| || {{subon|64}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|FRA}} [[Reynald Pedros]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Kadidiatou Diani]] (France)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Brooke Mayo ([[United States Soccer Federation|United States]])
+Mijensa Rensch ([[Surinamese Football Association|Suriname]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Anna-Marie Keighley]] ([[New Zealand Football|New Zealand]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Sarah Jones ([[New Zealand Football|New Zealand]])
+'''[[Video assistant referee]]:'''
+[[Alejandro Hernández Hernández]] ([[Royal Spanish Football Federation|Spain]])
+'''Assistant video assistant referee:'''
+[[Muhammad Taqi (referee)|Muhammad Taqi]] ([[Football Association of Singapore|Singapore]])
+'''Offside video assistant referee:'''
+[[Sian Massey-Ellis]] ([[The Football Association|England]])
+|}
+==Quarter-finals==
+===Spain vs Netherlands===
+{{Football box
+|date={{Start date|2023|8|11|df=y}}
+|time=13:00 [[UTC+12:00|UTC+12]]
+|team1={{fbw-rt|ESP}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Spain vs Netherlands|2–1}}
+|aet=yes
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134405.pdf
+|team2={{fbw|NED}}
+|goals1=
+*[[Mariona Caldentey|Caldentey]] {{goal|81|pen.}}
+*[[Salma Paralluelo|Paralluelo]] {{goal|111}}
+|goals2=[[Stefanie van der Gragt|Van der Gragt]] {{goal|90+1}}
+|stadium=[[Wellington Regional Stadium]], [[Wellington]]
+|attendance=32,021
+|referee=[[Stéphanie Frappart]] ([[French Football Federation|France]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _esp22h
+|pattern_b = _esp22h
+|pattern_ra = _esp22h
+|pattern_sh = _esp22h2
+|pattern_so = _esp22h3l
+|leftarm = E00000
+|body = E00000
+|rightarm = E00000
+|shorts = E00000
+|socks = E00000
+|title = Spain
+}}
+|{{Football kit
+|pattern_la = _ned23wa
+|pattern_b = _ned23wa
+|pattern_ra = _ned23wa
+|pattern_sh = _ned23wa
+|pattern_so = _ned23wal
+|leftarm = 171728
+|body = 171728
+|rightarm = 171728
+|shorts = 171728
+|socks = 171728
+|title = Netherlands
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Cata Coll]]
+|-
+|RB ||'''12'''||[[Oihane Hernández]] || {{yel|35}} || {{suboff|91}}
+|-
+|CB ||'''4''' ||[[Irene Paredes]]
+|-
+|CB ||'''14'''||[[Laia Codina]] || || {{suboff|77}}
+|-
+|LB ||'''2''' ||[[Ona Batlle]]
+|-
+|DM ||'''3''' ||[[Teresa Abelleira]]
+|-
+|CM ||'''6''' ||[[Aitana Bonmatí]] || || {{suboff|87}}
+|-
+|CM ||'''10'''||[[Jennifer Hermoso]]
+|-
+|RF ||'''17'''||[[Alba Redondo]] || || {{suboff|71}}
+|-
+|CF ||'''9''' ||[[Esther González]] ([[Captain (association football)|c]]) || || {{suboff|100}}
+|-
+|LF ||'''8''' ||[[Mariona Caldentey]] || || {{suboff|100}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Salma Paralluelo]] || || {{subon|71}}
+|-
+|DF ||'''5''' ||[[Ivana Andrés]] || || {{subon|77}}
+|-
+|MF ||'''7''' ||[[Irene Guerrero]] || || {{subon|87}}
+|-
+|DF ||'''19'''||[[Olga Carmona]] || || {{subon|91}}
+|-
+|FW ||'''15'''||[[Eva Navarro (footballer)|Eva Navarro]] || || {{subon|100}}
+|-
+|FW ||'''11'''||[[Alexia Putellas]] || || {{subon|100}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Jorge Vilda]]
+|}
+|valign="top"|[[File:ESP-NED (women) 2023-08-11.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Daphne van Domselaar]]
+|-
+|CB ||'''8''' ||[[Sherida Spitse]] ([[Captain (association football)|c]]) || || {{suboff|85}}
+|-
+|CB ||'''3''' ||[[Stefanie van der Gragt]] || || {{suboff|106}}
+|-
+|CB ||'''20'''||[[Dominique Janssen]]
+|-
+|RM ||'''17'''||[[Victoria Pelova]]
+|-
+|CM ||'''6''' ||[[Jill Roord]] || || {{suboff|61}}
+|-
+|CM ||'''21'''||[[Damaris Egurrola]] || {{yel|61}} || {{suboff|96}}
+|-
+|CM ||'''14'''||[[Jackie Groenen]]
+|-
+|LM ||'''22'''||[[Esmee Brugts]] || || {{suboff|89}}
+|-
+|CF ||'''7''' ||[[Lineth Beerensteyn]]
+|-
+|CF ||'''11'''||[[Lieke Martens]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''2''' ||[[Lynn Wilms]] || || {{subon|61}}
+|-
+|FW ||'''9''' ||[[Katja Snoeijs]] || || {{subon|85}}
+|-
+|DF ||'''4''' ||[[Aniek Nouwen]] || || {{subon|89}}
+|-
+|DF ||'''15'''||[[Caitlin Dijkstra]] || || {{subon|96}}
+|-
+|MF ||'''18'''||[[Kerstin Casparij]] || || {{subon|106}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Andries Jonker]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Salma Paralluelo]] (Spain)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Manuela Nicolosi ([[French Football Federation|France]])
+Elodie Coppola ([[French Football Federation|France]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Maria Sole Ferrieri Caputi]] ([[Italian Football Federation|Italy]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Francesca Di Monte ([[Italian Football Federation|Italy]])
+'''[[Video assistant referee]]:'''
+Tatiana Guzmán ([[Nicaraguan Football Federation|Nicaragua]])
+'''Assistant video assistant referee:'''
+[[Marco Fritz]] ([[German Football Association|Germany]])
+'''Offside video assistant referee:'''
+Ella De Vries ([[Royal Belgian Football Association|Belgium]])
+'''Stand-by video assistant referee:'''
+Abdulla Al-Marri ([[Qatar Football Association|Qatar]])
+'''Stand-by assistant video assistant referee:'''
+Adil Zourak ([[Royal Moroccan Football Federation|Morocco]])
+|}
+===Japan vs Sweden===
+{{Football box
+|date={{Start date|2023|8|11|df=y}}
+|time=19:30 [[UTC+12:00|UTC+12]]
+|team1={{fbw-rt|JPN}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Japan vs Sweden|1–2}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134406.pdf
+|team2={{fbw|SWE}}
+|goals1=[[Honoka Hayashi|Hayashi]] {{goal|87}}
+|goals2=
+*[[Amanda Ilestedt|Ilestedt]] {{goal|32}}
+*[[Filippa Angeldahl|Angeldahl]] {{goal|51|pen.}}
+|stadium=[[Eden Park]], [[Auckland]]
+|attendance=43,217
+|referee=[[Esther Staubli]] ([[Swiss Football Association|Switzerland]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _jpn22h
+|pattern_b = _jpn22h
+|pattern_ra = _jpn22h
+|pattern_sh = _jpn22h
+|pattern_so = _jpn22hl
+|leftarm = 0000FF
+|body = 0000FF
+|rightarm = 0000FF
+|shorts = FFFFFF
+|socks = 0000FF
+|title = Japan
+}}
+|{{Football kit
+|pattern_la = _swe22h
+|pattern_b = _swe22h
+|pattern_ra = _swe22h
+|pattern_sh = _swe22h
+|pattern_so = _swe22hl
+|leftarm = FFEC00
+|body = FFEC00
+|rightarm = FFEC00
+|shorts = 001045
+|socks = FFEC00
+|title = Sweden
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Ayaka Yamashita (footballer)|Ayaka Yamashita]]
+|-
+|CB ||'''12'''||[[Hana Takahashi]] || || {{suboff|90+2}}
+|-
+|CB ||'''4''' ||[[Saki Kumagai]] ([[Captain (association football)|c]])
+|-
+|CB ||'''3''' ||[[Moeka Minami]]
+|-
+|RM ||'''2''' ||[[Risa Shimizu (footballer)|Risa Shimizu]]
+|-
+|CM ||'''14'''||[[Yui Hasegawa]]
+|-
+|CM ||'''10'''||[[Fūka Nagano]] || || {{suboff|80}}
+|-
+|LM ||'''6''' ||[[Hina Sugita]] || || {{suboff|46}}
+|-
+|RF ||'''15'''||[[Aoba Fujino]]
+|-
+|CF ||'''11'''||[[Mina Tanaka]] || || {{suboff|52}}
+|-
+|LF ||'''7''' ||[[Hinata Miyazawa]] || || {{suboff|80}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''13'''||[[Jun Endo]] || || {{subon|46}}
+|-
+|FW ||'''9''' ||[[Riko Ueki]] || {{yel|79}} || {{subon|52}}
+|-
+|MF ||'''16'''||[[Honoka Hayashi]] || || {{subon|80}}
+|-
+|DF ||'''17'''||[[Kiko Seike]] || || {{subon|80}}
+|-
+|FW ||'''20'''||[[Maika Hamano]] || || {{subon|90+2}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Futoshi Ikeda]]
+|}
+|valign="top"|[[File:JPN-SWE (women) 2023-08-11.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Zećira Mušović]]
+|-
+|RB ||'''14'''||[[Nathalie Björn]]
+|-
+|CB ||'''13'''||[[Amanda Ilestedt]]
+|-
+|CB ||'''6''' ||[[Magdalena Eriksson]]
+|-
+|LB ||'''2''' ||[[Jonna Andersson]]
+|-
+|CM ||'''16'''||[[Filippa Angeldahl]]
+|-
+|CM ||'''23'''||[[Elin Rubensson]] || || {{suboff|84}}
+|-
+|RW ||'''19'''||[[Johanna Rytting Kaneryd]] || || {{suboff|84}}
+|-
+|AM ||'''9''' ||[[Kosovare Asllani]] ([[Captain (association football)|c]]) || || {{suboff|73}}
+|-
+|LW ||'''18'''||[[Fridolina Rolfö]] || || {{suboff|73}}
+|-
+|CF ||'''11'''||[[Stina Blackstenius]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''7''' ||[[Madelen Janogy]] || || {{subon|73}}
+|-
+|FW ||'''8''' ||[[Lina Hurtig]] || || {{subon|73}}
+|-
+|FW ||'''10'''||[[Sofia Jakobsson]] || || {{subon|84}}
+|-
+|MF ||'''20'''||[[Hanna Bennison]] || || {{subon|84}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Peter Gerhardsson]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Amanda Ilestedt]] (Sweden)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Katrin Rafalski ([[German Football Association|Germany]])
+Susanne Küng ([[Swiss Football Association|Switzerland]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Katia Itzel García|Katia García]] ([[Mexican Football Federation|Mexico]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Karen Diaz Medina ([[Mexican Football Federation|Mexico]])
+'''[[Video assistant referee]]:'''
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+'''Assistant video assistant referee:'''
+[[Drew Fischer]] ([[Canadian Soccer Association|Canada]])
+'''Offside video assistant referee:'''
+Neuza Back ([[Brazilian Football Confederation|Brazil]])
+'''Stand-by video assistant referee:'''
+[[Salomé di Iorio]] ([[Argentine Football Association|Argentina]])
+'''Stand-by assistant video assistant referee:'''
+Daiane Muniz dos Santos ([[Brazil Football Confederation|Brazil]])
+|}
+===Australia vs France===
+{{Football box
+|date={{Start date|2023|8|12|df=y}}
+|time=17:00 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|AUS}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Australia vs France|0–0}}
+|aet=yes
+|penaltyscore=7–6
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134407.pdf
+|team2={{fbw|FRA}}
+|penalties1=
+*[[Caitlin Foord|Foord]] {{pengoal}}
+*[[Steph Catley|Catley]] {{penmiss}}
+*[[Sam Kerr|Kerr]] {{pengoal}}
+*[[Mary Fowler (soccer)|Fowler]] {{pengoal}}
+*[[Mackenzie Arnold|Arnold]] {{penmiss}}
+*[[Katrina Gorry|Gorry]] {{pengoal}}
+*[[Tameka Yallop|Yallop]] {{pengoal}}
+*[[Ellie Carpenter|Carpenter]] {{pengoal}}
+*[[Clare Hunt|Hunt]] {{penmiss}}
+*[[Cortnee Vine|Vine]] {{pengoal}}
+|penalties2=
+*{{penmiss}} [[Selma Bacha|Bacha]]
+*{{pengoal}} [[Kadidiatou Diani|Diani]]
+*{{pengoal}} [[Wendie Renard|Renard]]
+*{{pengoal}} [[Eugénie Le Sommer|Le Sommer]]
+*{{penmiss}} [[Ève Périsset|Périsset]]
+*{{pengoal}} [[Grace Geyoro|Geyoro]]
+*{{pengoal}} [[Sakina Karchaoui|Karchaoui]]
+*{{pengoal}} [[Maëlle Lakrar|Lakrar]]
+*{{penmiss}} [[Kenza Dali|Dali]]
+*{{penmiss}} [[Vicki Bècho|Bècho]]
+|stadium=[[Lang Park]], [[Brisbane]]
+|attendance=49,461
+|referee=[[María Carvajal]] ([[Football Federation of Chile|Chile]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _aus23wh
+|pattern_b = _aus23wh
+|pattern_ra = _aus23wh
+|pattern_sh =
+|pattern_so =
+|leftarm = FFBB00
+|body = FFBB00
+|rightarm = FFBB00
+|shorts = 143E34
+|socks = FFFFFF
+|title = Australia
+}}
+|{{Football kit
+|pattern_la = _fra23wh
+|pattern_b = _fra23wh
+|pattern_ra = _fra23wh
+|pattern_sh = _fra23wh
+|pattern_so =
+|leftarm = 5E86CC
+|body = 5E86CC
+|rightarm = 5E86CC
+|shorts = 5E86CC
+|socks = 5E86CC
+|title = France
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''18'''||[[Mackenzie Arnold]]
+|-
+|RB ||'''21'''||[[Ellie Carpenter]]
+|-
+|CB ||'''15'''||[[Clare Hunt]]
+|-
+|CB ||'''14'''||[[Alanna Kennedy]]
+|-
+|LB ||'''7''' ||[[Steph Catley]] ([[Captain (association football)|c]])
+|-
+|RM ||'''16'''||[[Hayley Raso]] || || {{suboff|104}}
+|-
+|CM ||'''19'''||[[Katrina Gorry]] || {{yel|92}}
+|-
+|CM ||'''23'''||[[Kyra Cooney-Cross]] || || {{suboff|116}}
+|-
+|LM ||'''9''' ||[[Caitlin Foord]]
+|-
+|CF ||'''10'''||[[Emily van Egmond]] || || {{suboff|55}}
+|-
+|CF ||'''11'''||[[Mary Fowler (soccer)|Mary Fowler]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''20'''||[[Sam Kerr]] || || {{subon|55}}
+|-
+|FW ||'''5''' ||[[Cortnee Vine]] || || {{subon|104}}
+|-
+|MF ||'''13'''||[[Tameka Yallop]] || || {{subon|116}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|SWE}} [[Tony Gustavsson]]
+|}
+|valign="top"|[[File:AUS-FRA (women) 2023-08-12.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Pauline Peyraud-Magnin]] || || {{suboff|120+3}}
+|-
+|RB ||'''5''' ||[[Élisa De Almeida]] || || {{suboff|120+3}}
+|-
+|CB ||'''2''' ||[[Maëlle Lakrar]]
+|-
+|CB ||'''3''' ||[[Wendie Renard]] ([[Captain (association football)|c]])
+|-
+|LB ||'''7''' ||[[Sakina Karchaoui]]
+|-
+|RM ||'''15'''||[[Kenza Dali]]
+|-
+|CM ||'''8''' ||[[Grace Geyoro]]
+|-
+|CM ||'''6''' ||[[Sandie Toletti]] || || {{suboff|64}}
+|-
+|LM ||'''13'''||[[Selma Bacha]]
+|-
+|AM ||'''9''' ||[[Eugénie Le Sommer]]
+|-
+|CF ||'''11'''||[[Kadidiatou Diani]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''23'''||[[Vicki Bècho]] || || {{subon|64}}
+|-
+|DF ||'''22'''||[[Ève Périsset]] || || {{subon|120+3}}
+|-
+|GK ||'''1''' ||[[Solène Durand]] || || {{subon|120+3}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Hervé Renard]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Mackenzie Arnold]] (Australia)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Leslie Vásquez ([[Football Federation of Chile|Chile]])
+Mónica Amboya ([[Ecuadorian Football Federation|Ecuador]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Laura Fortunato (referee)|Laura Fortunato]] ([[Argentine Football Association|Argentina]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Daiana Milone ([[Argentine Football Association|Argentina]])
+'''[[Video assistant referee]]:'''
+Nicolás Gallo ([[Colombian Football Federation|Colombia]])
+'''Assistant video assistant referee:'''
+[[Juan Soto (referee)|Juan Soto]] ([[Venezuelan Football Federation|Venezuela]])
+'''Offside video assistant referee:'''
+Mariana de Almeida ([[Argentine Football Association|Argentina]])
+'''Stand-by video assistant referee:'''
+[[Juan Martínez Munuera]] ([[Royal Spanish Football Federation|Spain]])
+'''Stand-by assistant video assistant referee:'''
+[[Alejandro Hernández Hernández]] ([[Royal Spanish Football Federation|Spain]])
+|}
+===England vs Colombia===
+{{Football box
+|date={{Start date|2023|8|12|df=y}}
+|time=20:30 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|ENG}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#England vs Colombia|2–1}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134408.pdf
+|team2={{fbw|COL}}
+|goals1=
+*[[Lauren Hemp|Hemp]] {{goal|45+7}}
+*[[Alessia Russo|Russo]] {{goal|63}}
+|goals2=[[Leicy Santos|Santos]] {{goal|44}}
+|stadium=[[Stadium Australia]], [[Sydney]]
+|attendance=75,784
+|referee=[[Katja Koroleva|Ekaterina Koroleva]] ([[United States Soccer Federation|United States]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _eng23hw
+|pattern_b = _eng23hw
+|pattern_ra = _eng23hw
+|pattern_sh = _eng23wh
+|pattern_so =
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = 154EA0
+|socks = FFFFFF
+|title = England
+}}
+|{{Football kit
+|pattern_la = _col23wA
+|pattern_b = _col23wA
+|pattern_ra = _col23wA
+|pattern_sh = _col23wA
+|pattern_so = _col23wA
+|leftarm = 1D1F60
+|body = 1D1F60
+|rightarm = 1D1F60
+|shorts = FFFF00
+|socks = 1D1F60
+|title = Colombia
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Mary Earps]]
+|-
+|CB ||'''16'''||[[Jess Carter]]
+|-
+|CB ||'''6''' ||[[Millie Bright]] ([[Captain (association football)|c]])
+|-
+|CB ||'''5''' ||[[Alex Greenwood]]
+|-
+|RM ||'''2''' ||[[Lucy Bronze]]
+|-
+|CM ||'''8''' ||[[Georgia Stanway]]
+|-
+|CM ||'''4''' ||[[Keira Walsh]]
+|-
+|CM ||'''10'''||[[Ella Toone]]
+|-
+|LM ||'''9''' ||[[Rachel Daly]]
+|-
+|CF ||'''23'''||[[Alessia Russo]] || || {{suboff|84}}
+|-
+|CF ||'''11'''||[[Lauren Hemp]] || || {{suboff|90+3}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Chloe Kelly]] || || {{subon|84}}
+|-
+|FW ||'''19'''||[[Bethany England]] || || {{subon|90+3}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|NED}} [[Sarina Wiegman]]
+|}
+|valign="top"|[[File:ENG-COL (women) 2023-08-12.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Catalina Pérez (footballer, born 1994)|Catalina Pérez]] || || {{suboff|67}}
+|-
+|RB ||'''17'''||[[Carolina Arias]] || || {{suboff|10}}
+|-
+|CB ||'''19'''||[[Jorelyn Carabalí]]
+|-
+|CB ||'''3''' ||[[Daniela Arias]]
+|-
+|LB ||'''2''' ||[[Manuela Vanegas]]
+|-
+|CM ||'''4''' ||[[Diana Ospina (footballer)|Diana Ospina]] || || {{suboff|78}}
+|-
+|CM ||'''5''' ||[[Lorena Bedoya]]
+|-
+|RW ||'''11'''||[[Catalina Usme]] ([[Captain (association football)|c]])
+|-
+|AM ||'''10'''||[[Leicy Santos]]
+|-
+|LW ||'''18'''||[[Linda Caicedo]]
+|-
+|CF ||'''9''' ||[[Mayra Ramírez]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''15'''||[[Ana María Guzmán]] || || {{subon|10}}
+|-
+|GK ||'''13'''||[[Natalia Giraldo]] || || {{subon|67}}
+|-
+|FW ||'''21'''||[[Ivonne Chacón]] || || {{subon|78}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Nelson Abadía]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Alessia Russo]] (England)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Kathryn Nesbitt ([[United States Soccer Federation|United States]])
+Felisha Mariscal ([[United States Soccer Federation|United States]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Oh Hyeon-jeong ([[Korea Football Association|South Korea]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Ramina Tsoi ([[Kyrgyz Football Union|Kyrgyzstan]])
+'''[[Video assistant referee]]:'''
+Carol Anne Chenard ([[Canadian Soccer Association|Canada]])
+'''Assistant video assistant referee:'''
+[[Armando Villarreal]] ([[United States Soccer Federation|United States]])
+'''Offside video assistant referee:'''
+Chantal Boudreau ([[Canadian Soccer Association|Canada]])
+'''Stand-by video assistant referee:'''
+[[Muhammad Taqi (referee)|Muhammad Taqi]] ([[Football Association of Singapore|Singapore]])
+'''Stand-by assistant video assistant referee:'''
+[[Pol van Boekel]] ([[Royal Dutch Football Association|Netherlands]])
+|}
+==Semi-finals==
+===Spain vs Sweden===
+{{Football box
+|date={{Start date|2023|8|15|df=y}}
+|time=20:00 [[UTC+12:00|UTC+12]]
+|team1={{fbw-rt|ESP}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Spain vs Sweden|2–1}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134409.pdf
+|team2={{fbw|SWE}}
+|goals1=
+*[[Salma Paralluelo|Paralluelo]] {{goal|81}}
+*[[Olga Carmona|Carmona]] {{goal|89}}
+|goals2=[[Rebecka Blomqvist|Blomqvist]] {{goal|88}}
+|stadium=[[Eden Park]], [[Auckland]]
+|attendance=43,217
+|referee=[[Edina Alves Batista]] ([[Brazilian Football Confederation|Brazil]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _esp22h
+|pattern_b = _esp22h
+|pattern_ra = _esp22h
+|pattern_sh = _esp22h
+|pattern_so = _esp22hl
+|leftarm = E00000
+|body = E00000
+|rightarm = E00000
+|shorts = 000066
+|socks = 000066
+|title = Spain
+}}
+|{{Football kit
+|pattern_la = _swe22h
+|pattern_b = _swe22h
+|pattern_ra = _swe22h
+|pattern_sh = _swe22h2
+|pattern_so = _swe22hl
+|leftarm = FFEC00
+|body = FFEC00
+|rightarm = FFEC00
+|shorts = FFEC00
+|socks = FFEC00
+|title = Sweden
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Cata Coll]]
+|-
+|RB ||'''2''' ||[[Ona Batlle]]
+|-
+|CB ||'''4''' ||[[Irene Paredes]]
+|-
+|CB ||'''14'''||[[Laia Codina]]
+|-
+|LB ||'''19'''||[[Olga Carmona]] ([[Captain (association football)|c]])
+|-
+|DM ||'''3''' ||[[Teresa Abelleira]]
+|-
+|CM ||'''6''' ||[[Aitana Bonmatí]]
+|-
+|CM ||'''11'''||[[Alexia Putellas]] || || {{suboff|57}}
+|-
+|RF ||'''17'''||[[Alba Redondo]] || || {{suboff|73}}
+|-
+|CF ||'''10'''||[[Jennifer Hermoso]]
+|-
+|LF ||'''8''' ||[[Mariona Caldentey]] || || {{suboff|90+5}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Salma Paralluelo]] || || {{subon|57}}
+|-
+|FW ||'''15'''||[[Eva Navarro (footballer)|Eva Navarro]] || || {{subon|73}}
+|-
+|FW ||'''9''' ||[[Esther González]] || || {{subon|90+5}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Jorge Vilda]]
+|}
+|valign="top"|[[File:ESP-SWE (women) 2023-08-15.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Zećira Mušović]]
+|-
+|RB ||'''14'''||[[Nathalie Björn]]
+|-
+|CB ||'''13'''||[[Amanda Ilestedt]]
+|-
+|CB ||'''6''' ||[[Magdalena Eriksson]]
+|-
+|LB ||'''2''' ||[[Jonna Andersson]]
+|-
+|CM ||'''16'''||[[Filippa Angeldahl]]
+|-
+|CM ||'''23'''||[[Elin Rubensson]] || || {{suboff|87}}
+|-
+|RW ||'''19'''||[[Johanna Rytting Kaneryd]] || || {{suboff|77}}
+|-
+|AM ||'''9''' ||[[Kosovare Asllani]] ([[Captain (association football)|c]])
+|-
+|LW ||'''18'''||[[Fridolina Rolfö]]
+|-
+|CF ||'''11'''||[[Stina Blackstenius]] || || {{suboff|77}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''22'''||[[Olivia Schough]] || || {{subon|77}}
+|-
+|FW ||'''15'''||[[Rebecka Blomqvist]] || || {{subon|77}}
+|-
+|FW ||'''8''' ||[[Lina Hurtig]] || || {{subon|87}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Peter Gerhardsson]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Salma Paralluelo]] (Spain)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Neuza Back ([[Brazilian Football Confederation|Brazil]])
+Leila Moreira da Cruz ([[Brazilian Football Confederation|Brazil]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Melissa Borjas]] ([[National Autonomous Federation of Football of Honduras|Honduras]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Sandra Ramirez ([[Mexican Football Federation|Mexico]])
+'''[[Video assistant referee]]:'''
+Nicolás Gallo ([[Colombian Football Federation|Colombia]])
+'''Assistant video assistant referee:'''
+[[Armando Villarreal]] ([[United States Soccer Federation|United States]])
+'''Offside video assistant referee:'''
+Felisha Mariscal ([[United States Soccer Federation|United States]])
+'''Support video assistant referee:'''
+[[Juan Soto (referee)|Juan Soto]] ([[Venezuelan Football Federation|Venezuela]])
+'''Stand-by video assistant referee:'''
+Adil Zourak ([[Royal Moroccan Football Federation|Morocco]])
+'''Stand-by assistant video assistant referee:'''
+[[Muhammad Taqi (referee)|Muhammad Taqi]] ([[Football Association of Singapore|Singapore]])
+|}
+===Australia vs England===
+{{Football box
+|date={{Start date|2023|8|16|df=y}}
+|time=20:00 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|AUS}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Australia vs England|1–3}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134410.pdf
+|team2={{fbw|ENG}}
+|goals1=[[Sam Kerr|Kerr]] {{goal|63}}
+|goals2=
+*[[Ella Toone|Toone]] {{goal|36}}
+*[[Lauren Hemp|Hemp]] {{goal|71}}
+*[[Alessia Russo|Russo]] {{goal|86}}
+|stadium=[[Stadium Australia]], [[Sydney]]
+|attendance=75,784
+|referee=[[Tori Penso]] ([[United States Soccer Federation|United States]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _aus23wh
+|pattern_b = _aus23wh
+|pattern_ra = _aus23wh
+|pattern_sh =
+|pattern_so =
+|leftarm = FFBB00
+|body = FFBB00
+|rightarm = FFBB00
+|shorts = 143E34
+|socks = FFFFFF
+|title = Australia
+}}
+|{{Football kit
+|pattern_la = _eng23wa
+|pattern_b = _eng23wa
+|pattern_ra = _eng23wa
+|pattern_sh = _eng23wa
+|pattern_so =
+|leftarm = 66A8FF
+|body = 66A8FF
+|rightarm = 66A8FF
+|shorts = 66A8FF
+|socks = 113F82
+|title = England
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''18'''||[[Mackenzie Arnold]]
+|-
+|RB ||'''21'''||[[Ellie Carpenter]]
+|-
+|CB ||'''15'''||[[Clare Hunt]]
+|-
+|CB ||'''4''' ||[[Clare Polkinghorne]] || || {{suboff|81}}
+|-
+|LB ||'''7''' ||[[Steph Catley]]
+|-
+|RM ||'''16'''||[[Hayley Raso]] || || {{suboff|72}}
+|-
+|CM ||'''19'''||[[Katrina Gorry]] || || {{suboff|88}}
+|-
+|CM ||'''23'''||[[Kyra Cooney-Cross]]
+|-
+|LM ||'''9''' ||[[Caitlin Foord]]
+|-
+|CF ||'''11'''||[[Mary Fowler (soccer)|Mary Fowler]]
+|-
+|CF ||'''20'''||[[Sam Kerr]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''5''' ||[[Cortnee Vine]] || || {{subon|72}}
+|-
+|FW ||'''10'''||[[Emily van Egmond]] || || {{subon|81}}
+|-
+|MF ||'''8''' ||[[Alex Chidiac]] || || {{subon|88}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|SWE}} [[Tony Gustavsson]]
+|}
+|valign="top"|[[File:AUS-ENG (women) 2023-08-16.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Mary Earps]]
+|-
+|CB ||'''16'''||[[Jess Carter]]
+|-
+|CB ||'''6''' ||[[Millie Bright]] ([[Captain (association football)|c]])
+|-
+|CB ||'''5''' ||[[Alex Greenwood]] || {{yel|10}}
+|-
+|RM ||'''2''' ||[[Lucy Bronze]]
+|-
+|CM ||'''8''' ||[[Georgia Stanway]]
+|-
+|CM ||'''4''' ||[[Keira Walsh]]
+|-
+|CM ||'''10'''||[[Ella Toone]] || || {{suboff|90}}
+|-
+|LM ||'''9''' ||[[Rachel Daly]]
+|-
+|CF ||'''23'''||[[Alessia Russo]] || || {{suboff|87}}
+|-
+|CF ||'''11'''||[[Lauren Hemp]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Chloe Kelly]] || {{yel|90+5}} || {{subon|87}}
+|-
+|DF ||'''3''' ||[[Niamh Charles]] || || {{subon|90}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|NED}} [[Sarina Wiegman]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Lauren Hemp]] (England)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Brooke Mayo ([[United States Soccer Federation|United States]])
+Mijensa Rensch ([[Surinamese Football Association|Suriname]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Tess Olofsson]] ([[Swedish Football Association|Sweden]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+[[Lucie Ratajová]] ([[Football Association of the Czech Republic|Czech Republic]])
+'''[[Video assistant referee]]:'''
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+'''Assistant video assistant referee:'''
+Carol Anne Chenard ([[Canadian Soccer Association|Canada]])
+'''Offside video assistant referee:'''
+Kathryn Nesbitt ([[United States Soccer Federation|United States]])
+'''Support video assistant referee:'''
+[[Drew Fischer]] ([[Canadian Soccer Association|Canada]])
+|}
+==Third place play-off==
+{{Football box
+|date={{Start date|2023|8|19|df=y}}
+|time=18:00 [[UTC+10:00|UTC+10]]
+|team1={{fbw-rt|SWE}}
+|score={{score link|2023 FIFA Women's World Cup knockout stage#Third place play-off|2–0}}
+|report=https://www.fifatrainingcentre.com/media/native/tournaments/womens-world-cup/2023/report_134411.pdf
+|team2={{fbw|AUS}}
+|goals1=
+*[[Fridolina Rolfö|Rolfö]] {{goal|30|pen.}}
+*[[Kosovare Asllani|Asllani]] {{goal|62}}
+|goals2=
+|stadium=[[Lang Park]], [[Brisbane]]
+|attendance=49,461
+|referee=[[Cheryl Foster]] ([[Football Association of Wales|Wales]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _swe22h
+|pattern_b = _swe22h
+|pattern_ra = _swe22h
+|pattern_sh = _swe22h
+|pattern_so = _swe22hl
+|leftarm = FFEC00
+|body = FFEC00
+|rightarm = FFEC00
+|shorts = 001045
+|socks = FFEC00
+|title = Sweden
+}}
+|{{Football kit
+|pattern_la = _aus23wa
+|pattern_b = _aus23wa
+|pattern_ra = _aus23wa
+|pattern_sh = _aus23wa
+|pattern_so = _aus23wa
+|leftarm = 08E8DE
+|body = 08E8DE
+|rightarm = 08E8DE
+|shorts = 08E8DE
+|socks = 08E8DE
+|title = Australia
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Zećira Mušović]]
+|-
+|RB ||'''14'''||[[Nathalie Björn]]
+|-
+|CB ||'''13'''||[[Amanda Ilestedt]]
+|-
+|CB ||'''6''' ||[[Magdalena Eriksson]]
+|-
+|LB ||'''2''' ||[[Jonna Andersson]]
+|-
+|CM ||'''16'''||[[Filippa Angeldahl]]
+|-
+|CM ||'''23'''||[[Elin Rubensson]] || {{yel|89}}
+|-
+|RW ||'''19'''||[[Johanna Rytting Kaneryd]] || || {{suboff|89}}
+|-
+|AM ||'''9''' ||[[Kosovare Asllani]] ([[Captain (association football)|c]]) || || {{suboff|67}}
+|-
+|LW ||'''18'''||[[Fridolina Rolfö]]
+|-
+|CF ||'''11'''||[[Stina Blackstenius]] || || {{suboff|67}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''8''' ||[[Lina Hurtig]] || {{yel|90+4}} || {{subon|67}}
+|-
+|FW ||'''15'''||[[Rebecka Blomqvist]] || || {{subon|67}}
+|-
+|DF ||'''3''' ||[[Linda Sembrant]] || || {{subon|89}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Peter Gerhardsson]]
+|}
+|valign="top"|[[File:SWE-AUS (women) 2023-08-19.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''18'''||[[Mackenzie Arnold]]
+|-
+|RB ||'''21'''||[[Ellie Carpenter]] || || {{suboff|74}}
+|-
+|CB ||'''15'''||[[Clare Hunt]]
+|-
+|CB ||'''4''' ||[[Clare Polkinghorne]] || || {{suboff|74}}
+|-
+|LB ||'''7''' ||[[Steph Catley]]
+|-
+|RM ||'''16'''||[[Hayley Raso]] || || {{suboff|60}}
+|-
+|CM ||'''19'''||[[Katrina Gorry]] || {{yel|45+1}} || {{suboff|60}}
+|-
+|CM ||'''23'''||[[Kyra Cooney-Cross]]
+|-
+|LM ||'''9''' ||[[Caitlin Foord]]
+|-
+|CF ||'''11'''||[[Mary Fowler (soccer)|Mary Fowler]]
+|-
+|CF ||'''20'''||[[Sam Kerr]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''10'''||[[Emily van Egmond]] || || {{subon|60}}
+|-
+|FW ||'''5''' ||[[Cortnee Vine]] || || {{subon|60}}
+|-
+|MF ||'''8''' ||[[Alex Chidiac]] || || {{subon|74}}
+|-
+|DF ||'''2''' ||[[Courtney Nevin]] || || {{subon|74}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|SWE}} [[Tony Gustavsson]]
+|}
+|}
+{| style="width:100%; font-size:90%;"
+|
+'''Player of the Match:'''
+[[Fridolina Rolfö]] (Sweden)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Michelle O'Neill ([[Football Association of Ireland|Republic of Ireland]])
+Franca Overtoom ([[Royal Dutch Football Association|Netherlands]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Rebecca Welch]] ([[The Football Association|England]])
+'''[[Assistant referee (association football)#Reserve assistant referee|Reserve assistant referee]]:'''
+Natalie Aspinall ([[The Football Association|England]])
+'''[[Video assistant referee]]:'''
+[[Marco Fritz]] ([[German Football Association|Germany]])
+'''Assistant video assistant referee:'''
+[[Alejandro Hernández Hernández]] ([[Royal Spanish Football Federation|Spain]])
+'''Offside video assistant referee:'''
+[[Sian Massey-Ellis]] ([[The Football Association|England]])
+'''Support video assistant referee:'''
+[[Massimiliano Irrati]] ([[Italian Football Federation|Italy]])
+|}
+==Final==
+{{Main|2023 FIFA Women's World Cup final}}
+{{#lst:2023 FIFA Women's World Cup final|Final}}
+{{#lst:2023 FIFA Women's World Cup final|Line-ups}}
+==References==
+{{Reflist}}
+==External links==
+*{{Official website|https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023}}
+{{2023 FIFA Women's World Cup}}
+{{DEFAULTSORT:Knockout stage}}
+[[Category:2023 FIFA Women's World Cup]]
+[[Category:FIFA Women's World Cup knockout stages|2023]]
+[[Category:Australia at the 2023 FIFA Women's World Cup]]
+[[Category:Colombia at the 2023 FIFA Women's World Cup]]
+[[Category:Denmark at the 2023 FIFA Women's World Cup]]
+[[Category:England at the 2023 FIFA Women's World Cup]]
+[[Category:France at the 2023 FIFA Women's World Cup]]
+[[Category:Jamaica at the 2023 FIFA Women's World Cup]]
+[[Category:Japan at the 2023 FIFA Women's World Cup]]
+[[Category:Morocco at the 2023 FIFA Women's World Cup]]
+[[Category:Netherlands at the 2023 FIFA Women's World Cup]]
+[[Category:Nigeria at the 2023 FIFA Women's World Cup]]
+[[Category:Norway at the 2023 FIFA Women's World Cup]]
+[[Category:South Africa at the 2023 FIFA Women's World Cup]]
+[[Category:Spain at the 2023 FIFA Women's World Cup]]
+[[Category:Sweden at the 2023 FIFA Women's World Cup]]
+[[Category:Switzerland at the 2023 FIFA Women's World Cup]]
+[[Category:United States at the 2023 FIFA Women's World Cup]]

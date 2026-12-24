@@ -1,0 +1,1231 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=2024_Copa_Am%C3%A9rica
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=2024_Copa_Am%C3%A9rica
+HTTP 200
+Fetched: 2026-12-24T02:15:24.773Z
+
+{{Short description|48th edition of the Copa América}}
+{{Use American English|date=June 2024}}
+{{Use mdy dates|date=June 2024}}
+{{Infobox international football competition
+| name = Copa América
+| year = 2024
+| other_titles = CONMEBOL Copa América USA 2024
+| image = File:2024 Copa América logo.svg
+| image_size =
+| caption = ''Vibra el Continente''
+''(Vibra o Continente)''
+''[[English language|English]]: Rocking the Continent''
+| host_country = United States
+| dates = June 20 – July 14
+| num_teams = 16
+| confederations = 2
+| venues = 14
+| cities = 14
+| champions = ARG
+| count = 16
+| runner_up = COL
+| third_place = URU
+| fourth_place = CAN
+| matches = 32
+| goals = 70
+| attendance = {{#expr: + 70564 + 43030 + 15625 + 81106 + 64972 + 24481 + 29864 + 53763 + 24074 + 72773 + 62565 + 20240 + 47873 + 33425 + 59145 + 48033 + 55460 + 16129 + 67059 + 67158 + 27386 + 46939 + 70971 + 12765 + 69456 + 51080 + 39740 + 55770 + 80102 + 70644 + 24386 + 65300}}
+| top_scorer = {{fbicon|ARG}} [[Lautaro Martínez]]
+(5 goals)
+| best_player = {{fbicon|COL}} [[James Rodríguez]]
+| best_goalkeeper = {{fbicon|ARG}} [[Emiliano Martínez]]
+| fair_play_award = {{fb|COL}}
+| prev_season = [[2021 Copa América|2021]]
+| next_season = ''[[2028 Copa América|2028]]''
+}}
+The '''2024 Copa América''' was the 48th edition of the [[Copa América]], the quadrennial international men's [[association football|soccer]] championship organized by South America's football ruling body [[CONMEBOL]]. {{cite news |url=https://www.goal.com/es/noticias/copa-america-2024-cuando-es-donde-y-todo-lo-que-hay-que/3r80fxu4mr2k10x1umj0bnhox |title=Copa América 2024: cuándo es, dónde y todo lo que hay que saber |website=Goal.com |language=es |access-date=April 13, 2020 |archive-date=March 20, 2023 |archive-url=https://web.archive.org/web/20230320214904/https://www.goal.com/es/noticias/copa-america-2024-cuando-es-donde-y-todo-lo-que-hay-que/3r80fxu4mr2k10x1umj0bnhox |url-status=live}} The tournament was held in the United States from June 20 to July 14, 2024, and was co-organized by [[CONCACAF]]. {{cite web |title=CONMEBOL and Concacaf sign strategic collaboration agreement |url=https://www.concacaf.com/news/conmebol-and-concacaf-sign-strategic-collaboration-agreement/ |publisher=CONCACAF |date=January 27, 2023 |access-date=January 27, 2023 |archive-date=March 17, 2023 |archive-url=https://web.archive.org/web/20230317114746/https://www.concacaf.com/news/conmebol-and-concacaf-sign-strategic-collaboration-agreement/ |url-status=live}}
+This was the second time that the United States hosted the tournament, having hosted the [[Copa América Centenario]] in 2016. [[Argentina national football team|Argentina]] was the defending champion, {{cite web |date=July 11, 2021 |title=Copa America 2021 Final Highlights: Argentina beat Brazil 1–0, Messi wins first senior International trophy |url=https://indianexpress.com/article/sports/football/copa-america-2021-final-live-score-argentina-vs-brazil-live-score-streaming-7398292/ |access-date=July 11, 2021 |website=The Indian Express |archive-date=July 11, 2021 |archive-url=https://web.archive.org/web/20210711014514/https://indianexpress.com/article/sports/football/copa-america-2021-final-live-score-argentina-vs-brazil-live-score-streaming-7398292/ |url-status=live}} and won a record sixteenth title after defeating [[Colombia national football team|Colombia]] 1–0 after [[Overtime (sports)#Association football|extra time]] in the [[2024 Copa América final|final]], {{cite news |last=Burrows |first=Ben |title=Argentina beats Colombia to win record-breaking Copa America title |url=https://www.nytimes.com/athletic/5637691/2024/07/15/argentina-colombia-result-copa-america-final/ |access-date=July 15, 2024 |work=[[The New York Times]] |issn=0362-4331}} {{cite news |last=Rosenstein |first=Greg |date=July 15, 2024 |title=Argentina wins the 2024 Copa América title over Colombia with a late goal |url=https://www.nbcnews.com/news/sports/argentina-wins-2024-copa-america-title-colombia-late-goal-rcna161821 |access-date=July 15, 2024 |website=[[NBC News]]}} which was played on July 14, 2024, at [[Hard Rock Stadium]] in [[Miami Gardens, Florida]]. {{cite news |last=Kaufman |first=Michelle |author-link=Michelle Kaufman |date=November 21, 2023 |title=Golazo Miami! 2024 Copa America final to be held at Hard Rock Stadium next summer |url=https://www.miamiherald.com/sports/mls/inter-miami/article282095248.html |work=[[Miami Herald]] |access-date=December 7, 2023 |archive-date=February 14, 2024 |archive-url=https://web.archive.org/web/20240214040206/https://www.miamiherald.com/sports/mls/inter-miami/article282095248.html |url-status=live}}
+== Host selection ==
+The 2024 Copa América had been expected to be hosted by Ecuador because of [[CONMEBOL]]'s host rotation order. However, it was held in the United States because {{cite web |title=Copa América to run in parallel with Euros from 2020 |url=https://en.as.com/en/2017/03/19/football/1489921774_407918.html |publisher=Diario online de deportes |date=March 19, 2017|access-date=July 15, 2018|archive-date=July 5, 2019|archive-url=https://web.archive.org/web/20190705193433/https://en.as.com/en/2017/03/19/football/1489921774_407918.html|url-status=dead}} CONMEBOL president [[Alejandro Domínguez (football executive)|Alejandro Domínguez]] said Ecuador had been nominated but not yet chosen to organize the edition. In November 2022, the country declined to host the tournament. {{Cite web |date=November 9, 2022 |title=Ya es oficial: Ecuador no será sede de la Copa América 2024 |url=https://www.eluniverso.com/deportes/futbol/ya-es-oficial-ecuador-no-sera-sede-la-copa-america-2024-nota/ |access-date=November 10, 2022 |website=El Universo |language=es |archive-date=November 10, 2022 |archive-url=https://web.archive.org/web/20221110000134/https://www.eluniverso.com/deportes/futbol/ya-es-oficial-ecuador-no-sera-sede-la-copa-america-2024-nota/ |url-status=live}} Peru and the United States had both expressed interest in organizing the tournament. {{cite news |last=Vertelney |first=Seth |date=December 12, 2022 |url=https://prosoccerwire.usatoday.com/2022/12/12/conmebol-united-states-could-host-2024-copa-america/ |title=CONMEBOL chief: 'Conversation remains open' on 2024 Copa America in United States |work=Pro Soccer Wire |access-date=December 14, 2022 |archive-date=June 10, 2023 |archive-url=https://web.archive.org/web/20230610075410/https://prosoccerwire.usatoday.com/2022/12/12/conmebol-united-states-could-host-2024-copa-america/ |url-status=live}}
+On January 27, 2023, it was announced that, as part of [[CONCACAF]] and CONMEBOL's new strategic partnership, the United States would host the tournament with six [[2024 Copa América qualifying play-offs|CONCACAF guest teams qualifying]] through the [[2023–24 CONCACAF Nations League]]. The tournament also acted as a prelude to the [[2026 FIFA World Cup]], of which the United States would also be a joint host along with Canada and Mexico. {{cite news |last=Wine II |first=Donald |date=January 27, 2023 |title=United States to host 2024 Copa América |url=https://www.starsandstripesfc.com/2023/1/27/23574283/usa-usmnt-host-2024-copa-america-concacaf-conmebol |work=Stars and Stripes FC |access-date=January 27, 2023 |archive-date=April 1, 2023 |archive-url=https://web.archive.org/web/20230401015320/https://www.starsandstripesfc.com/2023/1/27/23574283/usa-usmnt-host-2024-copa-america-concacaf-conmebol |url-status=live}} {{cite news |date=January 27, 2023 |title=Copa América 2024 to be hosted in USA |url=https://www.mlssoccer.com/news/copa-america-2024-to-be-hosted-in-usa |work=Major League Soccer |access-date=April 9, 2023 |archive-date=April 9, 2023 |archive-url=https://web.archive.org/web/20230409211354/https://www.mlssoccer.com/news/copa-america-2024-to-be-hosted-in-usa |url-status=live}}
+== Venues ==
+All of the stadiums were existing venues. The opening match was held at [[Mercedes-Benz Stadium]] in [[Atlanta]], Georgia, while the [[2024 Copa América final|final]] was held at [[Hard Rock Stadium]] in [[Miami Gardens, Florida]]. Both venues were announced on November 20, 2023. {{cite news |title=CONMEBOL Announces Host Venues for Opening and Final matches of the CONMEBOL Copa America 2024 |website=Copa América |url=https://copaamerica.com/news/conmebol-anuncia-las-sedes-de-los-partidos-de-apertura-y-final-de-la-conmebol-copa-america-2024%ef%b8%8f/?lang=en |access-date=November 20, 2023 |archive-date=November 20, 2023 |archive-url=https://web.archive.org/web/20231120202539/https://copaamerica.com/news/conmebol-anuncia-las-sedes-de-los-partidos-de-apertura-y-final-de-la-conmebol-copa-america-2024%EF%B8%8F/?lang=en |url-status=live}} All other stadiums were selected and announced on December 4, 2023. {{cite news |title=CONMEBOL announces venue cities, stadiums and schedule of the CONMEBOL Copa America 2024 |website=Copa América |url=https://copaamerica.com/news/conmebol-anuncia-ciudades-sedes-estadios-y-calendario-de-la-conmebol-copa-america-2024/?lang=en|access-date=December 4, 2023|archive-date=December 4, 2023|archive-url=https://web.archive.org/web/20231204214225/https://copaamerica.com/news/conmebol-anuncia-ciudades-sedes-estadios-y-calendario-de-la-conmebol-copa-america-2024/?lang=en|url-status=live}}
+{|
+|-
+|
+|}
+{|
+|-
+|
+{{Anchor|Cities}}
+{| class="wikitable" style="text-align:center"
+|+List of host cities and stadiums
+|-
+! colspan="2" | [[Arlington, Texas]]
+([[Dallas–Fort Worth metroplex|Dallas/Fort Worth Area]])
+! colspan="2" | [[Atlanta, Georgia]]
+! colspan="2" |[[Austin, Texas]]
+|-
+| colspan="2" | [[AT&T Stadium]]
+| colspan="2" | [[Mercedes-Benz Stadium]]
+| colspan="2" |[[Q2 Stadium]]
+|-
+| colspan="2" | Capacity: '''80,000'''
+| colspan="2" | Capacity: '''71,000'''
+| colspan="2" |Capacity: '''20,730'''
+|-
+| colspan="2" | [[File:Cowboys stadium inside view 4.JPG|frameless|215x215px]]
+| colspan="2" | [[File:2017 Orlando City at Atlanta United MLS Game.jpg|frameless|215x215px]]
+| colspan="2" |[[File:Austin FC VS FC Dallas by cornfield948 (20210830150614).jpg|frameless|215x215px]]
+|-
+| colspan="6" |
+|-
+! colspan="2" | [[Charlotte, North Carolina]]
+! colspan="2" | [[East Rutherford, New Jersey]]
+([[New York metropolitan area|New York City Area]])
+! colspan="2" |[[Houston, Texas]]
+|-
+| colspan="2" | [[Bank of America Stadium]]
+| colspan="2" | [[MetLife Stadium]]
+| colspan="2" |[[NRG Stadium]]
+|-
+| colspan="2" | Capacity: '''74,860'''
+| colspan="2" | Capacity: '''82,560'''
+| colspan="2" |Capacity: '''72,220'''
+|-
+| colspan="2" | [[File:Bank of America Stadium soccer.jpg|frameless|215x215px]]
+| colspan="2" | [[File:Copa America game between Columbia vs Peru at the MetLife Stadium.jpg|frameless|215x215px]]
+| colspan="2" |[[File:Nrg stadium.jpg|frameless|215x215px]]
+|-
+| colspan="6" |
+|-
+! colspan="2" | [[Inglewood, California]]
+([[Los Angeles metropolitan area|Los Angeles Area]])
+! colspan="2" | [[Santa Clara, California]]
+([[San Francisco Bay Area]])
+! colspan="2" |[[Glendale, Arizona]]
+([[Phoenix metropolitan area|Phoenix Area]])
+|-
+| colspan="2" | [[SoFi Stadium]]
+| colspan="2" | [[Levi's Stadium]]
+| colspan="2" |[[State Farm Stadium]]
+|-
+| colspan="2" | Capacity: '''70,240'''
+| colspan="2" | Capacity: '''68,500'''
+| colspan="2" |Capacity: '''63,400'''
+|-
+| colspan="2" | [[File:SoFi Stadium 2023.jpg|frameless|215x215px]]
+| colspan="2" | [[File:Entering Levi's Stadium.JPG|frameless|225x225px]]
+| colspan="2" |[[File:University_of_Phoenix_Stadium_aerial.jpg|frameless|214x214px]]
+|-
+| colspan="6" |
+|-
+! colspan="2" | [[Paradise, Nevada]]
+([[Las Vegas metropolitan area|Las Vegas Area]])
+! colspan="2" | [[Kansas City, Missouri]]
+! colspan="2" |[[Kansas City, Kansas]]
+|-
+| colspan="2" | [[Allegiant Stadium]]
+| colspan="2" | [[Arrowhead Stadium]]
+| colspan="2" |[[Children's Mercy Park]]
+|-
+| colspan="2" | Capacity: '''61,000'''
+| colspan="2" | Capacity: '''76,410'''
+| colspan="2" |Capacity: '''18,460'''
+|-
+| colspan="2" | [[File:Las Vegas (5152659900-Cropped).jpg|frameless|235x235px]]
+| colspan="2" | [[File:25 July 2010 Kansas City Wizards vs Manchester United friendly.jpg|frameless|215x215px]]
+| colspan="2" |[[File:Livestrong Sporting Park - Sporting KC v New England Revolution.jpg|frameless|214x214px]]
+|-
+| colspan="6" |
+|-
+! colspan="3" | [[Miami Gardens, Florida]]
+([[Miami metropolitan area|Miami Area]])
+! colspan="3" |[[Orlando, Florida]]
+|-
+| colspan="3" | [[Hard Rock Stadium]]
+| colspan="3" |[[Inter&Co Stadium]]
+|-
+| colspan="3" | Capacity: '''64,760'''
+| colspan="3" |Capacity: '''25,500'''
+|-
+| colspan="3" | [[File:Cape Verde vs Uruguay 2026.jpg|frameless|215x215px]]
+| colspan="3" |[[File:Orlando City SC vs Atlanta United by timoteeburns (20200905234512).jpg|frameless|215x215px]]
+|}
+| valign="top" |
+{{OSM Location map
+| coord = {{coord|35|-96}}
+| zoom = 3
+| width = 400
+| height = 280
+| mark-size1 = 16
+| shape1 = n-circle
+| caption = Location of the host cities of the 2024 Copa América. {{col-begin}}{{Col-3}}{{Ubl
+| {{#invoke:overlay|icon|1|blue}} [[Arlington, TX]]
+| {{#invoke:overlay|icon|2|blue}} [[Atlanta, GA]]
+| {{#invoke:overlay|icon|3|blue}} [[Austin, TX]]
+| {{#invoke:overlay|icon|4|blue}} [[Charlotte, NC]]
+| {{#invoke:overlay|icon|5|blue}} [[East Rutherford, NJ]]
+| {{#invoke:overlay|icon|6|blue}} [[Glendale, AZ]]
+| {{#invoke:overlay|icon|7|blue}} [[Houston, TX]]
+| {{#invoke:overlay|icon|8|blue}} [[Inglewood, CA]]
+| {{#invoke:overlay|icon|9|blue}} [[Kansas City, KS]]
+| {{#invoke:overlay|icon|10|blue}} [[Kansas City, MO]]
+| {{#invoke:overlay|icon|11|blue}} [[Paradise, NV]]
+| {{#invoke:overlay|icon|12|blue}} [[Miami Gardens, FL]]
+| {{#invoke:overlay|icon|13|blue}} [[Orlando, FL]]
+| {{#invoke:overlay|icon|14|blue}} [[Santa Clara, CA]]
+}}{{col-end}}
+| mark-coord1 = {{Coord|32.747778| -97.092778}}
+| shape-color1 = blue
+| mark-title1 = [[Arlington, TX]]
+| mark-description1 = [[AT&T Stadium]]
+| mark-coord2 = {{Coord|33.75541|-84.40085}}
+| shape-color2 = blue
+| mark-title2 = [[Atlanta, GA]]
+| mark-description2 = [[Mercedes-Benz Stadium]]
+| mark-coord3 = {{Coord|30.3877| -97.7195}}
+| shape-color3 = blue
+| mark-title3 = [[Austin, TX]]
+| mark-description3 = [[Q2 Stadium]]
+| mark-coord4 = {{Coord|35.225833| -80.852778}}
+| shape-color4 = blue
+| mark-title4 = [[Charlotte, NC]]
+| mark-description4 = [[Bank of America Stadium]]
+| mark-coord5 = {{Coord|40.813528| -74.074361}}
+| shape-color5 = blue
+| mark-title5 = [[East Rutherford, NJ]]
+| mark-description5 = [[MetLife Stadium]]
+| mark-coord6 = {{Coord|33.528| -112.263}}
+| shape-color6 = blue
+| mark-title6 = [[Glendale, AZ]]
+| mark-description6 = [[State Farm Stadium]]
+| mark-coord7 = {{Coord|29.684722|-95.410833}}
+| shape-color7 = blue
+| mark-title7 = [[Houston, TX]]
+| mark-description7 = [[NRG Stadium]]
+| mark-coord8 = {{Coord|33.9535| -118.3389}}
+| shape-color8 = blue
+| mark-title8 = [[Inglewood, CA]]
+| mark-description8 = [[SoFi Stadium]]
+| mark-coord9 = {{Coord|39.12159560307439|-94.82317795371489}}
+| shape-color9 = blue
+| mark-title9 = [[Kansas City, KS]]
+| mark-description9 = [[Children's Mercy Park]]
+| mark-coord10 = {{Coord|39.0489| -94.4839}}
+| shape-color10 = blue
+| mark-title10 = [[Kansas City, MO]]
+| mark-description10 = [[Arrowhead Stadium]]
+| mark-coord11 = {{Coord|36.0907| -115.1833}}
+| shape-color11 = blue
+| mark-title11 = [[Paradise, NV]]
+| mark-description11 = [[Allegiant Stadium]]
+| mark-coord12 = {{Coord|25.95795|-80.23885}}
+| shape-color12 = blue
+| mark-title12 = [[Miami Gardens, FL]]
+| mark-description12 = [[Hard Rock Stadium]]
+| mark-coord13 = {{Coord|28.5411| -81.3893}}
+| shape-color13 = blue
+| mark-title13 = [[Orlando, FL]]
+| mark-description13 = [[Inter&Co Stadium]]
+| mark-coord14 = {{Coord|37.403| -121.97}}
+| shape-color14 = blue
+| mark-title14 = [[Santa Clara, CA]]
+| mark-description14 = [[Levi's Stadium]]
+}}
+|}
+===Team base camps===
+Each team chose a "team base camp" for its stay between the matches. The teams trained and resided in these locations throughout the tournament, travelling to games staged away from their bases. The "team base camp" needed to be in the United States.
+{|class="wikitable sortable"
+|-
+|+ Base camp and training ground by team—sortable
+|-
+!Team
+!Base camp
+!Training ground
+|-
+|{{fb|ARG}}
+|[[Fort Lauderdale, Florida]]
+|[[Chase Stadium]] {{Cite web|url=https://www.intermiamicf.com/albums/argentina-national-team-training-at-florida-blue-training-center-ahead-of-2024-copa-america|title=Argentina National Team Training at Florida Blue Training Center Ahead of 2024 Copa América | Inter Miami CF|website=intermiamicf}}
+|-
+|{{fb|BOL}}
+|
+|
+|-
+|{{fb|BRA}}
+|[[Bay Lake, Florida]]
+|[[ESPN Wide World of Sports Complex]] {{Cite web|url=https://sports.yahoo.com/brazil-prepares-copa-america-relaxed-212130715.html|title=Brazil prepares for the Copa America in a relaxed atmosphere in Orlando|date=June 15, 2024|website=Yahoo Sports}}
+|-
+|{{fb|CAN}}
+|
+|
+|-
+|{{fb|CHI}}
+|
+|
+|-
+|{{fb|COL}}
+|
+|
+|-
+|{{fb|CRC}}
+|
+|
+|-
+|{{fb|ECU}}
+|[[Santa Clara, California]]
+|Santa Clara Youth Soccer Park {{Cite web|url=https://x.com/ECUAGOL/status/1803208425100267557|title=Ecuagol (@ECUAGOL) on X|website=X.com|access-date=July 10, 2026}}
+|-
+|{{fb|JAM}}
+|
+|
+|-
+|{{fb|MEX}}
+|
+|
+|-
+|{{fb|PAN}}
+|
+|
+|-
+|{{fb|PAR}}
+|
+|
+|-
+|{{fb|PER}}
+|
+|
+|-
+|{{fb|USA}}
+|[[Bethesda, Maryland]]
+|[[Landon School]] {{Cite web|url=https://www.youtube.com/watch?v=pdfMgflWdY4|title=The USMNT visited our campus for training camp to prepare for the 2024 Copa América.|date=June 20, 2024|via=YouTube}}
+|-
+|{{fb|URU}}
+|[[Palm Beach Gardens, Florida]]
+|Gardens North County District Park
+|-
+|{{fb|VEN}}
+|[[San Jose, California]]
+|[[San Jose State University]] {{Cite web|url=https://x.com/ErickaVeraTA/status/1802450789543084084|title=Ericka Vera Briones (@ErickaVeraTA) on X|website=X.com|access-date=July 10, 2026}}
+|-
+|}
+{{notelist}}
+== Teams ==
+[[File:Copa América 2024 map.png|thumb|upright=1.13|right|Map of the participant countries.{{npov inline|date=June 2024}}]]
+=== Qualification ===
+{{Main|2024 Copa América qualifying play-offs}}
+The tournament included sixteen teams: ten from CONMEBOL and six from CONCACAF. All ten CONMEBOL national teams were eligible to enter.
+The six CONCACAF participants qualified through the [[2023–24 CONCACAF Nations League]]. The teams were the four League A quarter-final winners, and two [[2024 Copa América qualifying play-offs|play-off round]] winners between the four losing quarter-finalists. {{cite web |url=https://www.concacaf.com/news/concacaf-announces-formats-for-men-s-national-team-competitions-for-the-2023-2026-cycle/ |title=CONCACAF announces formats for men's national team competitions for the 2023–2026 cycle |publisher=[[CONCACAF]] |date=February 28, 2023 |access-date=February 28, 2023 |archive-date=February 28, 2023 |archive-url=https://web.archive.org/web/20230228191449/https://www.concacaf.com/news/concacaf-announces-formats-for-men-s-national-team-competitions-for-the-2023-2026-cycle/ |url-status=live}} Unlike the [[Copa América Centenario]], the [[United States men's national soccer team|United States]] did not qualify automatically despite being the hosts, but still secured a berth as one of League A quarter-final winners, following a 4–2 aggregate win against [[Trinidad and Tobago national football team|Trinidad and Tobago]].
+{| class="wikitable"
+|-
+!width=50%|[[CONMEBOL]] (10 teams)
+!width=50%|[[CONCACAF]] (6 teams)
+|-valign="top"
+|
+*{{fb|ARG}} ([[2021 Copa América|title holders]])
+*{{fb|BOL}}
+*{{fb|BRA}}
+*{{fb|CHI}}
+*{{fb|COL}}
+*{{fb|ECU}}
+*{{fb|PAR}}
+*{{fb|PER}}
+*{{fb|URU}}
+*{{fb|VEN}}
+|
+*{{fb|JAM}} ([[2024 CONCACAF Nations League Finals|2023–24 CONCACAF Nations League top 4]])
+*{{fb|MEX}} ([[2024 CONCACAF Nations League Finals|2023–24 CONCACAF Nations League top 4]])
+*{{fb|PAN}} ([[2024 CONCACAF Nations League Finals|2023–24 CONCACAF Nations League top 4]])
+*{{fb|USA}} ([[2024 CONCACAF Nations League Finals|2023–24 CONCACAF Nations League top 4]])
+*{{fb|CAN}} ([[2024 Copa América qualifying play-offs#Play-off matches|play-in round winners]])
+*{{fb|CRC}} ([[2024 Copa América qualifying play-offs#Play-off matches|play-in round winners]])
+|}
+=== Draw ===
+The group stage draw was held on December 7, 2023, at 19:30 [[Eastern Time Zone|EST]] ([[UTC−05:00|UTC−5]]) in the [[James L. Knight Center]] in [[Miami]], Florida. {{cite web |url=https://copaamerica.com/news/conoceremos-los-grupos-para-la-conmebol-copa-america-2024/ |title=Conoceremos los grupos para la CONMEBOL Copa América 2024 |publisher=CONMEBOL |date=November 10, 2023 |language=es|access-date=November 12, 2023|archive-date=November 14, 2023|archive-url=https://web.archive.org/web/20231114023704/https://copaamerica.com/news/conoceremos-los-grupos-para-la-conmebol-copa-america-2024/|url-status=live}} The sixteen teams were drawn into four groups of four, by selecting one team from each of the four ranked pots.
+For the draw, the four teams in Pot 1 were pre-seeded into their respective groups, determined as follows:
+* The reigning Copa América champions, Argentina, were seeded into Group A
+* The reigning CONCACAF Gold Cup champions, Mexico, were seeded into Group B
+* The highest ranked CONCACAF team in the October 2023 [[FIFA Men's World Rankings|FIFA World Rankings]], the United States, was seeded into Group C
+* The highest ranked CONMEBOL team (after Argentina) in the October 2023 FIFA World Rankings, Brazil, was seeded into Group D
+The remaining 12 teams were placed into Pots 2–4 according to their October 2023 World Rankings, with placeholders for the two CONCACAF participants yet to be determined at the time of the draw each being automatically placed into Pot 4. {{cite web |url=https://cdn.conmebol.com/wp-content/uploads/2023/11/CONMEBOL-Copa-America-2024-Regulations__ENG-.pdf |title=CONMEBOL Copa America 2024 Regulations |publisher=CONMEBOL |date=November 29, 2023|access-date=December 1, 2023|archive-date=December 1, 2023|archive-url=https://web.archive.org/web/20231201144229/https://cdn.conmebol.com/wp-content/uploads/2023/11/CONMEBOL-Copa-America-2024-Regulations__ENG-.pdf|url-status=live}}
+For the draw, the competition rules stated that no group could have more than three CONMEBOL teams or more than two CONCACAF teams. If this condition was not met during the draw, the team moved to the next available group in alphabetical order. {{cite news |date=December 4, 2023 |title=Key points of the 2024 Copa America draw: Seeded teams, draw pots, and rules |url=https://www.sambafoot.com/news/key-points-of-the-2024-copa-america-draw-seeded-teams-draw-pots-and-rules |access-date=December 7, 2023 |website=Sambafoot |archive-date=December 5, 2023 |archive-url=https://web.archive.org/web/20231205160416/https://www.sambafoot.com/news/key-points-of-the-2024-copa-america-draw-seeded-teams-draw-pots-and-rules |url-status=live}}
+==== Seeding ====
+{|class="wikitable" style="white-space:nowrap; display:inline-table;"
+|+ Pot 1
+|-
+!style="width:150px"|Team
+!{{Abbr|Rank|FIFA World ranking}}
+|-
+|{{fb|ARG}}
+|style="text-align:center"|1
+|-
+|{{fb|MEX}}
+|style="text-align:center"|14
+|-
+|{{fb|USA}} (''host'')
+|style="text-align:center"|12
+|-
+|{{fb|BRA}}
+|style="text-align:center"|5
+|}
+{|class="wikitable" style="white-space:nowrap; display:inline-table;"
+|+ Pot 2
+|-
+!style="width:150px"|Team
+!{{Abbr|Rank|FIFA World ranking}}
+|-
+|{{fb|URU}}
+|style="text-align:center"|11
+|-
+|{{fb|COL}}
+|style="text-align:center"|15
+|-
+|{{fb|ECU}}
+|style="text-align:center"|32
+|-
+|{{fb|PER}}
+|style="text-align:center"|35
+|}
+{|class="wikitable" style="white-space:nowrap; display:inline-table;"
+|+ Pot 3
+|-
+!style="width:150px"|Team
+!{{Abbr|Rank|FIFA World ranking}}
+|-
+|{{fb|CHI}}
+|style="text-align:center"|40
+|-
+|{{fb|PAN}}
+|style="text-align:center"|41
+|-
+|{{fb|VEN}}
+|style="text-align:center"|49
+|-
+|{{fb|PAR}}
+|style="text-align:center"|53
+|}
+{|class="wikitable" style="white-space:nowrap; display:inline-table;"
+|+ Pot 4
+|-
+!style="width:150px"|Team
+!{{Abbr|Rank|FIFA World ranking}}
+|-
+|{{fb|JAM}}
+|style="text-align:center"|55
+|-
+|{{fb|BOL}}
+|style="text-align:center"|85
+|-
+|{{fb|CAN}}{{efn|name=Prelims|Team was competing in the [[2024 Copa América qualifying play-offs|qualifying play-offs]] and was not known at the time of the draw}}
+|style="text-align:center"|50
+|-
+|{{fb|CRC}}{{efn|name=Prelims}}
+|style="text-align:center"|54
+|-
+|}
+'''Notes'''
+{{notelist}}
+==== Draw ====
+{|class="wikitable" style="display:inline-table;"
+|+ [[#Group A|Group A]]
+|-
+!{{Tooltip|Pos|Position}} || width="120" |Team
+|-
+|align=center|A1 || {{fb|ARG}}
+|-
+|align=center|A2 || {{fb|PER}}
+|-
+|align=center|A3 || {{fb|CHI}}
+|-
+|align=center|A4 || {{fb|CAN}}{{efn|name=Prelims|Team was competing in the [[2024 Copa América qualifying play-offs|qualifying play-offs]] and was not known at the time of the draw}}
+|}
+{|class="wikitable" style="display:inline-table;"
+|+ [[#Group B|Group B]]
+|-
+!{{Tooltip|Pos|Position}} || width=120|Team
+|-
+|align=center|B1 || {{fb|MEX}}
+|-
+|align=center|B2 || {{fb|ECU}}
+|-
+|align=center|B3 || {{fb|VEN}}
+|-
+|align=center|B4 || {{fb|JAM}}
+|}
+{|class="wikitable" style="display:inline-table;"
+|+ [[#Group C|Group C]]
+|-
+!{{Tooltip|Pos|Position}} || width=120|Team
+|-
+|align=center|C1 || {{fb|USA}}
+|-
+|align=center|C2 || {{fb|URU}}
+|-
+|align=center|C3 || {{fb|PAN}}
+|-
+|align=center|C4 || {{fb|BOL}}
+|}
+{|class="wikitable" style="display:inline-table;"
+|+ [[#Group D|Group D]]
+|-
+!{{Tooltip|Pos|Position}} || width=120|Team
+|-
+|align=center|D1 || {{fb|BRA}}
+|-
+|align=center|D2 || {{fb|COL}}
+|-
+|align=center|D3 || {{fb|PAR}}
+|-
+|align=center|D4 || {{fb|CRI}}{{efn|name=Prelims}}
+|}
+'''Notes'''
+{{notelist}}
+== Squads ==
+{{Main|2024 Copa América squads}}The maximum squad size of the teams was increased from the original quota of 23 to 26 players. Teams had to provide the list containing a minimum of 23 players and a maximum of 26 by the deadline of June 15. {{Cite web |title=CONMEBOL Copa América USA 2024™ has increased the allowed number of registered players |url=https://copaamerica.com/en/news/conmebol-copa-america-usa-2024-has-increased-the-allowed-number-of-registered-players |access-date=2024-06-25 |website=copaamerica.com |language=en |archive-date=June 16, 2024 |archive-url=https://web.archive.org/web/20240616230150/https://copaamerica.com/en/news/conmebol-copa-america-usa-2024-has-increased-the-allowed-number-of-registered-players |url-status=live}}
+== Match officials ==
+On May 24, 2024, CONMEBOL announced 101 referees for the tournament. Referees were from CONMEBOL, CONCACAF, and UEFA because of the continuation of the [[UEFA–CONMEBOL memorandum of understanding]]. Italian official Maurizio Mariani, with his assistants Daniele Brindoni and Alberto Tegoni, along with [[Marco Di Bello]] and Aleandro Di Paolo (VAR), represented UEFA. This was the first edition of the Copa América to feature female referees. Four referees from the [[2023 FIFA Women's World Cup final]] were incorporated, including [[Tori Penso]] and her assistants [[Brooke Mayo]] and [[Kathryn Nesbitt]], as well as VAR official [[Tatiana Guzmán]]. [[Edina Alves Batista|Edina Alves]] and assistants Neuza Back, Mary Blanco, Migdalia Rodríguez also took part in the tournament. {{cite news |date=May 24, 2024 |title=Referees called for the CONMEBOL Copa América 2024™ |website=Copa América |url=https://copaamerica.com/news/arbitros-convocados-para-la-conmebol-copa-america-2024/ |access-date=May 25, 2024 |archive-date=May 25, 2024 |archive-url=https://web.archive.org/web/20240525021549/https://copaamerica.com/news/arbitros-convocados-para-la-conmebol-copa-america-2024/ |url-status=live}}
+{| class="wikitable"
+|-
+!Association
+!Referees
+!Assistant referees
+!Video assistant referees
+|-
+| {{fba|ARG}}
+| [[Darío Herrera (referee)|Darío Herrera]]
+[[Yael Falcón]]
+| [[Juan Pablo Belatti]]
+Cristian Navarro
+Facundo Rodríguez
+Maximiliano del Yesso
+| [[Mauro Vigliano]]
+[[Silvio Trucco]]
+Héctor Paletta
+|-
+| {{fba|BOL}}
+| [[Ivo Méndez]]
+| José Antelo
+Edwar Saavedra
+| [[Gery Vargas]]
+|-
+| {{fba|BRA}}
+| [[Wilton Sampaio]]
+[[Raphael Claus]]
+[[Edina Alves Batista|Edina Alves]]
+| Danilo Manis
+Rodrigo Correa
+Bruno Boschilia
+Bruno Pires
+Neuza Back
+| [[Rodolpho Toski]]
+Daniel Nobre
+Pablo Gonçalves
+|-
+| {{fba|CHI}}
+| [[Piero Maza]]
+[[Cristián Garay]]
+| Claudio Urrutia
+Miguel Rocha
+José Retamal
+Juan Serrano
+| Juan Lara
+Rodrigo Carvajal
+Edson Cisternas
+|-
+| {{fba|COL}}
+| [[Wilmar Roldán]]
+Jhon Ospina
+| Alexander Guzmán
+Jhon León
+Jhon Gallego
+Miguel Roldán
+Mary Blanco
+| [[Nicolás Gallo (referee)|Nicolás Gallo]]
+Yadir Acuña
+David Rodríguez
+|-
+| {{fba|ECU}}
+| Augusto Aragón
+| Cristhian Lescano
+Ricardo Baren
+| Carlos Orbe
+Bryan Loayza
+|-
+| {{fba|GUA}}
+| [[Mario Escobar (referee)|Mario Escobar]]
+| Luis Ventura
+Humberto Panjoj
+|
+|-
+| {{fba|ITA}}
+| [[Maurizio Mariani]]
+| Daniele Bindoni
+Alberto Tegoni
+| [[Marco Di Bello]]
+Aleandro Di Paolo
+|-
+| {{fba|MEX}}
+| [[César Arturo Ramos|César Ramos]]
+| Alberto Morín
+Marco Bisguerra
+| Erik Miranda
+Guillermo Pacheco
+|-
+| {{fba|NIC}}
+|
+|
+|[[Tatiana Guzmán]]
+|-
+| {{fba|PAR}}
+| [[Juan Gabriel Benítez]]
+| Eduardo Cardozo
+Milcíades Saldívar
+| Derlis López
+Eduardo Britos
+José Cuevas
+|-
+| {{fba|PER}}
+| [[Kevin Ortega (football referee)|Kevin Ortega]]
+| Michael Orué
+Stephen Atoche
+| Joel Alarcón
+Jonny Bossio
+Augusto Menéndez
+|-
+| {{fba|SLV}}
+| [[Iván Barton]]
+| David Morán
+Henri Pupiro
+|
+|-
+| {{fba|URU}}
+| [[Andrés Matonte]]
+[[Gustavo Tejera]]
+| Nicolás Tarán
+Martín Soppi
+Carlos Barreiro
+Pablo Llarena
+| [[Leodán González]]
+Richard Trinidad
+Cristhian Ferreyra
+|-
+| {{fba|USA}}
+| [[Ismail Elfath]]
+[[Tori Penso]]
+| Corey Parker
+Kyle Atkins
+[[Brooke Mayo]]
+[[Kathryn Nesbitt]]
+| [[Armando Villarreal]]
+|-
+| {{fba|VEN}}
+| [[Jesús Valenzuela]]
+Alexis Herrera
+| Jorge Urrego
+Alberto Ponte
+Lubin Torrealba
+Migdalia Rodríguez
+| [[Juan Soto (referee)|Juan Soto]]
+Carlos López
+|}
+== Group stage ==
+The top two teams of each group advanced to the quarter-finals.
+{{anchor|Tiebreakers}}
+;Tiebreakers
+The ranking of teams in the group stage was determined as follows (Regulations Article 24):
+# [[Points (association football)|Points]] obtained in all group matches (three points for a win, one for a draw, none for a defeat);
+# [[Goal difference]] in all group matches;
+# Number of goals scored in all group matches;
+# Points obtained in the matches played between the teams in question;
+# Goal difference in the matches played between the teams in question;
+# Number of goals scored in the matches played between the teams in question;
+# Fewest red cards;
+# Fewest yellow cards;
+# Drawing of lots.
+=== Group A ===
+{{Main|2024 Copa América Group A}}
+{{2024 Copa América group tables|Group A|only_pld_pts=no_hide_class_rules}}
+{{:2024 Copa América Group A|transcludesection=A1}}
+{{:2024 Copa América Group A|transcludesection=A2}}
+----
+{{:2024 Copa América Group A|transcludesection=A3}}
+{{:2024 Copa América Group A|transcludesection=A4}}
+----
+{{:2024 Copa América Group A|transcludesection=A5}}
+{{:2024 Copa América Group A|transcludesection=A6}}
+=== Group B ===
+{{Main|2024 Copa América Group B}}
+{{2024 Copa América group tables|Group B|only_pld_pts=no_hide_class_rules}}
+{{:2024 Copa América Group B|transcludesection=B1}}
+{{:2024 Copa América Group B|transcludesection=B2}}
+----
+{{:2024 Copa América Group B|transcludesection=B3}}
+{{:2024 Copa América Group B|transcludesection=B4}}
+----
+{{:2024 Copa América Group B|transcludesection=B5}}
+{{:2024 Copa América Group B|transcludesection=B6}}
+=== Group C ===
+{{Main|2024 Copa América Group C}}
+{{2024 Copa América group tables|Group C|only_pld_pts=no_hide_class_rules}}
+{{:2024 Copa América Group C|transcludesection=C1}}
+{{:2024 Copa América Group C|transcludesection=C2}}
+----
+{{:2024 Copa América Group C|transcludesection=C3}}
+{{:2024 Copa América Group C|transcludesection=C4}}
+----
+{{:2024 Copa América Group C|transcludesection=C5}}
+{{:2024 Copa América Group C|transcludesection=C6}}
+=== Group D ===
+{{Main|2024 Copa América Group D}}
+{{2024 Copa América group tables|Group D|only_pld_pts=no_hide_class_rules}}
+{{:2024 Copa América Group D|transcludesection=D1}}
+{{:2024 Copa América Group D|transcludesection=D2}}
+----
+{{:2024 Copa América Group D|transcludesection=D3}}
+{{:2024 Copa América Group D|transcludesection=D4}}
+----
+{{:2024 Copa América Group D|transcludesection=D5}}
+{{:2024 Copa América Group D|transcludesection=D6}}
+== Knockout stage ==
+{{Main|2024 Copa América knockout stage}}
+In the pre-final knockout stage matches (quarter-finals, semi-finals, and third place play-off), no extra time was played and any draws were immediately resolved via penalties. In the final, if the score was level after 90 minutes, two [[Overtime (sports)#Association football|extra time]] periods of 15 minutes each were to be played. If still level, the match was to be decided by a [[Penalty shoot-out (association football)|penalty shoot-out]].
+=== Bracket ===
+{{#lst:2024 Copa América knockout stage|Bracket}}
+=== Quarter-finals ===
+{{#lst:2024 Copa América knockout stage|QF1}}
+----
+{{#lst:2024 Copa América knockout stage|QF2}}
+----
+{{#lst:2024 Copa América knockout stage|QF3}}
+----
+{{#lst:2024 Copa América knockout stage|QF4}}
+=== Semi-finals ===
+{{#lst:2024 Copa América knockout stage|SF1}}
+----
+{{#lst:2024 Copa América knockout stage|SF2}}
+=== Third place play-off ===
+{{#lst:2024 Copa América knockout stage|TPP}}
+=== Final ===
+{{Main|2024 Copa América final}}
+Due to security incidents around and within Hard Rock Stadium, the match was initially delayed by 30 minutes, ultimately starting 82 minutes after its scheduled time.
+{{#lst:2024 Copa América final|Final}}
+== Statistics ==
+=== Goalscorers ===
+{{Goalscorers
+|goals=70 |matches=32
+|source=
+|5 goals=
+*{{fbicon|ARG}} [[Lautaro Martínez]]
+|3 goals=
+*{{fbicon|VEN}} [[Salomón Rondón]]
+|2 goals=
+*{{fbicon|ARG}} [[Julián Alvarez]]
+*{{fbicon|BRA}} [[Vinícius Júnior]]
+*{{fbicon|CAN}} [[Jonathan David]]
+*{{fbicon|COL}} [[Jhon Córdoba]]
+*{{fbicon|COL}} [[Luis Díaz (footballer, born 1997)|Luis Díaz]]
+*{{fbicon|COL}} [[Jefferson Lerma]]
+*{{fbicon|COL}} [[Daniel Muñoz (footballer)|Daniel Muñoz]]
+*{{fbicon|PAN}} [[José Fajardo (footballer)|José Fajardo]]
+*{{fbicon|USA}} [[Folarin Balogun]]
+*{{fbicon|URU}} [[Maximiliano Araújo]]
+*{{fbicon|URU}} [[Rodrigo Bentancur]]
+*{{fbicon|URU}} [[Darwin Núñez]]
+*{{fbicon|VEN}} [[Eduard Bello]]
+|1 goal=
+*{{fbicon|ARG}} [[Lisandro Martínez]]
+*{{fbicon|ARG}} [[Lionel Messi]]
+*{{fbicon|BOL}} [[Bruno Miranda]]
+*{{fbicon|BRA}} [[Lucas Paquetá]]
+*{{fbicon|BRA}} [[Raphinha]]
+*{{fbicon|BRA}} [[Savinho]]
+*{{fbicon|CAN}} [[Ismaël Koné]]
+*{{fbicon|CAN}} [[Jacob Shaffelburg]]
+*{{fbicon|COL}} [[Miguel Borja]]
+*{{fbicon|COL}} [[Richard Ríos]]
+*{{fbicon|COL}} [[James Rodríguez]]
+*{{fbicon|COL}} [[Davinson Sánchez]]
+*{{fbicon|CRC}} [[Josimar Alcócer]]
+*{{fbicon|CRC}} [[Francisco Calvo]]
+*{{fbicon|ECU}} [[Piero Hincapié]]
+*{{fbicon|ECU}} [[Alan Minda]]
+*{{fbicon|ECU}} [[Kendry Páez]]
+*{{fbicon|ECU}} [[Kevin Rodríguez (footballer, born 2000)|Kevin Rodríguez]]
+*{{fbicon|ECU}} [[Jeremy Sarmiento]]
+*{{fbicon|JAM}} [[Michail Antonio]]
+*{{fbicon|MEX}} [[Gerardo Arteaga]]
+*{{fbicon|PAN}} [[César Blackman]]
+*{{fbicon|PAN}} [[Eduardo Guerrero (footballer)|Eduardo Guerrero]]
+*{{fbicon|PAN}} [[Michael Amir Murillo]]
+*{{fbicon|PAN}} [[César Yanis]]
+*{{fbicon|PAR}} [[Omar Alderete]]
+*{{fbicon|PAR}} [[Julio Enciso (footballer, born 2004)|Julio Enciso]]
+*{{fbicon|PAR}} [[Ramón Sosa]]
+*{{fbicon|USA}} [[Christian Pulisic]]
+*{{fbicon|URU}} [[Mathías Olivera]]
+*{{fbicon|URU}} [[Facundo Pellistri]]
+*{{fbicon|URU}} [[Luis Suárez (Uruguayan footballer)|Luis Suárez]]
+*{{fbicon|URU}} [[Federico Valverde]]
+*{{fbicon|URU}} [[Matías Viña]]
+*{{fbicon|VEN}} [[Jhonder Cádiz]]
+*{{fbicon|VEN}} [[Eric Ramírez (footballer, born 1998)|Eric Ramírez]]
+}}
+=== Discipline ===
+{| class="wikitable sortable"
+!Player
+!Offense(s)
+!Suspension(s)
+|-
+|{{fbicon|ECU}} [[Enner Valencia]]
+|{{sent off|0}} in [[2024 Copa América Group B|Group B]] vs [[Venezuela national football team|Venezuela]] (matchday 1; June 22, 2024)
+|Group B vs [[Jamaica national football team|Jamaica]] (matchday 2; June 26, 2024)
+|-
+|{{fbicon|PER}} [[Miguel Araujo]]
+|{{sent off|0}} in [[2024 Copa América Group A|Group A]] vs [[Canada men's national soccer team|Canada]] (matchday 2; June 25, 2024)
+|Group A vs [[Argentina national football team|Argentina]] (matchday 3; June 29, 2024)
+|-
+|{{Fbicon|United States}} [[Timothy Weah]]
+|{{sent off|0}} in [[2024 Copa América Group C|Group C]] vs [[Panama national football team|Panama]] (matchday 2; June 27, 2024)
+|Group C vs [[Uruguay national football team|Uruguay]] (matchday 3; July 1, 2024){{efn-ua|Weah was handed a two-match ban, with the second match of the suspension to be served outside the tournament.}}
+|-
+|{{Fbicon|PAN}} [[Adalberto Carrasquilla]]
+|{{sent off|0}} in [[2024 Copa América Group C|Group C]] vs [[United States men's national soccer team|United States]] (matchday 2; June 27, 2024)
+|Group C vs [[Bolivia national football team|Bolivia]] (matchday 3; July 1, 2024)
+[[2024 Copa América#Quarter-finals|Quarter-finals]] vs [[Colombia national football team| Colombia]] (July 6, 2024)
+|-
+|{{Fbicon|CRC}} [[Manfred Ugalde]]
+|{{yel}} in [[2024 Copa América Group D|Group D]] vs [[Brazil national football team|Brazil]] (matchday 1; June 24, 2024)
+{{yel}} in Group D vs [[Colombia national football team|Colombia]] (matchday 2; June 28, 2024)
+|Group D vs [[Paraguay national football team|Paraguay]] (matchday 3; July 2, 2024)
+|-
+|{{Fbicon|PAR}} [[Andrés Cubas]]
+|{{sent off|0}} in [[2024 Copa América Group D|Group D]] vs [[Brazil national football team|Brazil]] (matchday 2; June 28, 2024)
+|Group D vs [[Costa Rica national football team|Costa Rica]] (matchday 3; July 2, 2024)
+|-
+|{{fbicon|CHI}} [[Gabriel Suazo]]
+|{{sent off|2}} in [[2024 Copa América Group A|Group A]] vs [[Canada men's national soccer team|Canada]] (matchday 3; June 29, 2024)
+|''Suspension served outside the tournament''
+|-
+|{{fbicon|VEN}} [[Darwin Machís]]
+|{{yel}} in [[2024 Copa América Group D|Group B]] vs [[Ecuador national football team|Ecuador]] (matchday 1; June 22, 2024)
+{{yel}} in Group B vs [[Jamaica national football team|Jamaica]] (matchday 3; June 30, 2024)
+|[[2024 Copa América#Quarter-finals|Quarter-finals]] vs [[Canada men's national soccer team|Canada]] (July 5, 2024)
+|-
+|{{fbicon|BRA}} [[Vinícius Júnior]]
+|{{yel}} in [[2024 Copa América Group D|Group D]] vs [[Paraguay national football team|Paraguay]] (matchday 2; June 28, 2024)
+{{yel}} in Group D vs [[Colombia national football team| Colombia]] (matchday 3; July 2, 2024)
+|[[2024 Copa América#Quarter-finals|Quarter-finals]] vs [[Uruguay national football team|Uruguay]] (July 6, 2024)
+|-
+|{{fbicon|COL}} [[Jefferson Lerma]]
+|{{yel}} in [[2024 Copa América Group D|Group D]] vs [[Paraguay national football team|Paraguay]] (matchday 1; June 24, 2024)
+{{yel}} in Group D vs [[Brazil national football team|Brazil]] (matchday 3; July 2, 2024)
+|[[2024 Copa América#Quarter-finals|Quarter-finals]] vs [[Panama national football team|Panama]] (July 6, 2024)
+|-
+|{{Fbicon|URU}} [[Nahitan Nández]]
+|{{sent off}} in [[2024 Copa América#Quarter-finals|Quarter-finals]] vs [[Brazil national football team|Brazil]] (July 6, 2024)
+|[[2024 Copa América#Semi-finals|Semi-finals]] vs [[Colombia national football team|Colombia]] (July 10, 2024)
+|-
+|{{Fbicon|URU}} [[Nicolás de la Cruz]]
+|{{yel}} in [[2024 Copa América#Quarter-finals|Quarter-finals]] vs [[Brazil national football team| Brazil]] (July 6, 2024)
+{{yel}} in [[2024 Copa América#Semi-finals|Semi-finals]] vs [[Colombia national football team|Colombia]] (July 10, 2024)
+|[[2024 Copa América#Third place play-off|Third place play-off]] vs [[Canada men's national soccer team|Canada]] (July 13, 2024)
+|-
+|{{fbicon|COL}} [[Daniel Muñoz (footballer)|Daniel Muñoz]]
+|{{sent off|2}} in [[2024 Copa América#Semi-finals|Semi-finals]] vs [[Uruguay national football team|Uruguay]] (July 10, 2024)
+|[[2024 Copa América#Final|Final]] vs [[Argentina national football team|Argentina]] (July 14, 2024)
+|-
+|{{Fbicon|URU}} [[Guillermo Varela]]
+|{{sent off}} in [[2024 Copa América#Semi-finals|Semi-finals]] vs [[Colombia national football team|Colombia]] (July 10, 2024)
+|[[2024 Copa América#Third place play-off|Third place play-off]] vs [[Canada men's national soccer team|Canada]] (July 13, 2024)
+|}
+{{notelist-ua}}
+===Awards===
+The following awards were given at the conclusion of the tournament. {{cite news|url=https://www.sportingnews.com/ca/soccer/news/copa-america-golden-ball-who-won-player-tournament-mvp-glove-boot/919db45959e9bdabd8b804db|title=2024 Copa America Golden Ball: Player of tournament MVP plus prizes for Golden Glove, Golden Boot and Team of the Tournament|website=The Sporting News|date=July 15, 2024|access-date=July 15, 2024}}
+* '''Best Player Award:''' {{fbicon|COL}} [[James Rodríguez]] {{cite news|url=https://copaamerica.com/en/news/james-rodriguez-colombia-best-player-copa-america-2024-award|title=James Rodríguez Named the Best Player of CONMEBOL Copa America 2024™|website=Copa América|date=July 15, 2024|access-date=July 15, 2024}}
+* '''Golden Boot Award:''' {{fbicon|ARG}} [[Lautaro Martínez]] (5 goals)
+* '''Best Goalkeeper Award:''' {{fbicon|ARG}} [[Emiliano Martínez]] {{cite news|url=https://copaamerica.com/en/news/argentina-dibu-martinez-copa-america-world-cup-finalissima|title=Dibu Martínez's Record: A Champion in Every Tournament He's Played with Argentina|website=Copa América|date=July 15, 2024|access-date=July 15, 2024}}
+* '''Fair Play Award:''' {{fb|COL}}
+====Team of the Tournament====
+The team of the tournament was announced on July 31, 2024. {{cite news |title=The CONMEBOL Copa América 2024™ Best XI |url=https://copaamerica.com/en/news/best-xi-team-tournament-copa-america-2024 |website=Copa América |access-date=July 31, 2024 |date=July 31, 2024 }}
+{| class="wikitable" style="mArgin: 0 auto;"
+|-
+!Goalkeeper
+!Defenders
+!Midfielders
+!Forwards
+|-
+|valign=top|
+{{fbicon|ARG}} [[Emiliano Martínez]]
+|valign=top|
+{{fbicon|ECU}} [[Piero Hincapié]]
+{{fbicon|COL}} [[Davinson Sánchez]]
+{{fbicon|ARG}} [[Cristian Romero (Argentine footballer)|Cristian Romero]]
+{{fbicon|CAN}} [[Alistair Johnston]]
+|valign=top|
+{{fbicon|COL}} [[James Rodríguez]]
+{{fbicon|URU}} [[Manuel Ugarte (footballer)|Manuel Ugarte]]
+{{fbicon|ARG}} [[Rodrigo De Paul]]
+|valign=top|
+{{fbicon|BRA}} [[Raphinha]]
+{{fbicon|ARG}} [[Lautaro Martínez]]
+{{fbicon|ARG}} [[Lionel Messi]]
+|}
+== Marketing ==
+=== Sponsorships ===
+* Absolut Sport {{Cite web |title=ABSOLUT Sport becomes the Official Travel Partner of CONMEBOL Copa América USA 2024™ {{!}} CONMEBOL Copa América |url=https://copaamerica.com/en/news/absolut-sport-becomes-the-official-travel-partner-of-conmebol-copa-america-usa-2024 |access-date=2024-11-20 |website=copaamerica.com}}
+* [[Betano (company)|Betano]] {{Cite web |title=Betano, nuevo Sponsor Oficial de la CONMEBOL Copa America 2024™️ – CONMEBOL |trans-title=Betano, new Official Sponsor of the CONMEBOL Copa America 2024™️ |url=https://www.conmebol.com/noticias/betano-nuevo-sponsor-oficial-de-la-conmebol-copa-america-2024%EF%B8%8F/ |access-date=2024-06-22 |website=www.conmebol.com |archive-date=February 23, 2024 |archive-url=https://web.archive.org/web/20240223092627/https://www.conmebol.com/noticias/betano-nuevo-sponsor-oficial-de-la-conmebol-copa-america-2024%EF%B8%8F/ |url-status=live}}
+* [[BYD Auto]] {{Cite web |date=May 21, 2024 |title=BYD se une con la CONMEBOL COPA AMÉRICA USA 2024™ como Partner Oficial – CONMEBOL |url=https://www.conmebol.com/noticias/byd-se-une-con-la-conmebol-copa-america-usa-2024-como-partner-oficial-de-la-conmebol-copa-america-usa-2024/ |access-date=May 22, 2024 |website=www.conmebol.com |language=es-ES |archive-date=May 21, 2024 |archive-url=https://web.archive.org/web/20240521222021/https://www.conmebol.com/noticias/byd-se-une-con-la-conmebol-copa-america-usa-2024-como-partner-oficial-de-la-conmebol-copa-america-usa-2024/ |url-status=live}}
+* [[Coca-Cola]] {{Cite web |date=June 20, 2024 |title=Coca-Cola joins CONMEBOL as Global Partners of the Copa America 2024™️ |url=https://copaamerica.com/en/news/coca-cola-joins-conmebol-as-global-partners-copa-america |access-date=June 21, 2024 |website=copaamerica.com |language=en-EN |archive-date=June 20, 2024 |archive-url=https://web.archive.org/web/20240620232314/https://copaamerica.com/en/news/coca-cola-joins-conmebol-as-global-partners-copa-america |url-status=live}}
+* [[Delta Air Lines]] (US) and [[LATAM Airlines]] (Latin America and Brazil) {{Cite web |date=June 10, 2024 |title=Grupo LATAM y Delta serán las aerolíneas oficiales de la Copa América 2024 |url=https://news.delta.com/grupo-latam-y-delta-seran-las-aerolineas-oficiales-de-la-copa-america-2024 |access-date=June 10, 2024 |website=news.delta.com |language=en-EN |archive-date=June 11, 2024 |archive-url=https://web.archive.org/web/20240611183938/https://news.delta.com/grupo-latam-y-delta-seran-las-aerolineas-oficiales-de-la-copa-america-2024 |url-status=live}}
+* [[:pt:Decolar.com|Decolar.com]]/[[:es:Despegar|Despegar.com]]
+* [[Proximo Spirits|Gran Centenario]]
+* Inter Rapidísimo
+* [[Lowe's]] {{Cite web |title=LOWE'S TEAMS UP WITH LIONEL MESSI, INTER MIAMI CF AND CONMEBOL COPA AMÉRICA 2024 USA™ TO WIN OVER SOCCER FANS |url=https://corporate.lowes.com/newsroom/press-releases/lowes-teams-lionel-messi-inter-miami-cf-and-conmebol-copa-america-2024-usatm-win-over-soccer-fans-04-18-24| access-date=April 18, 2024 |website=corporate.lowes.com |date=April 18, 2024 |language=en| archive-date=April 29, 2024| archive-url=https://web.archive.org/web/20240429145114/https://corporate.lowes.com/newsroom/press-releases/lowes-teams-lionel-messi-inter-miami-cf-and-conmebol-copa-america-2024-usatm-win-over-soccer-fans-04-18-24| url-status=live}}
+* [[Mastercard]] {{Cite web |title=Mastercard Renews its Commitment to South American Football and Becomes the Official Sponsor of Women's Football |url=https://www.mastercard.com/news/latin-america/en/newsroom/press-releases/pr-en/2020/february/mastercard-renews-its-commitment-to-south-american-football-and-becomes-the-official-sponsor-of-women-s-football/ |access-date=December 8, 2023 |website=www.mastercard.com |language=en |archive-date=December 8, 2023 |archive-url=https://web.archive.org/web/20231208110031/https://www.mastercard.com/news/latin-america/en/newsroom/press-releases/pr-en/2020/february/mastercard-renews-its-commitment-to-south-american-football-and-becomes-the-official-sponsor-of-women-s-football/ |url-status=live}}
+* [[Mercado Libre|Mercado Livre/Mercado Libre]] {{Cite web |date=May 30, 2024 |title=Mercado Livre é o novo patrocinador oficial da Copa América 2024 |url=https://istoe.com.br/mercado-livre-e-o-novo-patrocinador-oficial-da-copa-america-2024/ |access-date=May 30, 2024 |website=ISTOÉ Independente |language=pt-br}}
+* [[Michelob ULTRA]] {{Cite web |title=CONMEBOL and Michelob Ultra: Official Beer Sponsor Worldwide of the CONMEBOL Copa América 2024 |url=https://copaamerica.com/news/conmebol-y-michelob-ultra-sponsor-oficial-de-cerveza-a-nivel-mundial-de-la-conmebol-copa-america-2024/ |access-date=December 9, 2023 |website=copaamerica.com |language=es-ES |archive-date=December 9, 2023 |archive-url=https://web.archive.org/web/20231209050931/https://copaamerica.com/news/conmebol-y-michelob-ultra-sponsor-oficial-de-cerveza-a-nivel-mundial-de-la-conmebol-copa-america-2024/ |url-status=live}}
+* [[Puma (brand)|Puma]] {{Cite web |title=PUMA PARTNERS WITH CONMEBOL TO SPONSOR MAJOR FOOTBALLTOURNAMENTS AND PRODUCTION LATIN AMERICAN {{!}} PUMA |url=https://about.puma.com/en/newsroom/news/puma-partners-conmebol-sponsor-major-footballtournaments-and-productin-latin-american |access-date=December 8, 2023 |website=about.puma.com |language=en |archive-date=December 8, 2023 |archive-url=https://web.archive.org/web/20231208101812/https://about.puma.com/en/newsroom/news/puma-partners-conmebol-sponsor-major-footballtournaments-and-productin-latin-american |url-status=live }}
+* [[TCL Technology|TCL]] {{Cite web |date=May 29, 2024 |title=TCL é patrocinadora oficial da CONMEBOL Copa América 2024™, pelo terceiro ano consecutivo – CONMEBOL |url=https://www.conmebol.com/pt-br/noticias-pt-br/tcl-e-patrocinadora-oficial-da-conmebol-copa-america-2024-pelo-terceiro-ano-consecutivo/ |access-date=May 30, 2024 |website=www.conmebol.com |language=pt-br |archive-date=May 30, 2024 |archive-url=https://web.archive.org/web/20240530010641/https://www.conmebol.com/pt-br/noticias-pt-br/tcl-e-patrocinadora-oficial-da-conmebol-copa-america-2024-pelo-terceiro-ano-consecutivo/ |url-status=live}}
+* [[Unilever]] {{Cite web |title=Unilever Personal Care brands to partner CONMEBOL Copa América USA 2024™ |url=https://copaamerica.com/news/unilever-personal-care-brands-to-partner-conmebol-copa-america-usa-2024/ |access-date=April 27, 2024 |website=CONMEBOL Copa America |language=es-ES |archive-date=April 27, 2024 |archive-url=https://web.archive.org/web/20240427044936/https://copaamerica.com/news/unilever-personal-care-brands-to-partner-conmebol-copa-america-usa-2024/ |url-status=live}}
+=== Merchandise ===
+Copa América content was added to ''[[EA Sports FC 24]]'''s Ultimate Team and ''[[EA Sports FC Mobile]]'' in June 2024, although a standalone tournament mode was not made available in the game. {{cite web | url=https://clutchpoints.com/ea-sports-conmebol-bring-copa-america-ultimate-team-mobile | title=EA SPORTS and CONMEBOL Bring Copa América 2024 to FC 24 Ultimate Team & Mobile | date=June 14, 2024 }} {{cite web | url=https://www.destructoid.com/is-copa-america-2024-coming-to-ea-fc-24/ | title=Is Copa America 2024 coming to EA FC 24? | date=June 6, 2024 }} {{cite web | url=https://www.ea.com/games/fifa/fifa-mobile/news/copa-2024 | title=EA SPORTS FC™ Mobile – CONMEBOL Copa América™ 2024 | date=June 20, 2024 }}
+The [[Panini Group]] produced thematic stickers and a [[sticker album]] for this edition of the Copa América. Stickers were produced for all the Copa América teams, as well as [[Honduras national football team|Honduras]] and [[Trinidad and Tobago national football team|Trinidad and Tobago]], the teams that failed to qualify for the main draw through the [[2024 Copa América qualifying play-offs|play-offs]]. {{cite web | url=https://copaamerica.com/en/news/panini-presents-the-official-collectible-sticker-album-of-the-conmebol-copa-america-usa-2024- | title=Panini presents the official collectible sticker album of the CONMEBOL Copa América USA 2024™ | CONMEBOL Copa América }}
+=== Broadcasting rights ===
+{| class="wikitable"
+!Territory
+!Broadcaster(s)
+!Ref.
+|-
+|Afghanistan
+|SOLH TV
+| {{}}
+|-
+|Albania
+|MCN TV
+| {{Cite web |date=June 20, 2024 |title=Ekskluzivitet i MCN/ Grupet dhe kalendari i ndeshjeve të Copa America |url=https://www.mcntv.al/node/198715 |access-date=June 21, 2024 |website=MCNTV |language=sq |archive-url=https://web.archive.org/web/20240621202029/https://www.mcntv.al/node/198715 |archive-date=June 21, 2024 |url-status=dead}}
+|-
+|Argentina
+|[[Telefe]], [[TyC Sports]], [[DSports]], [[Televisión Pública]]
+| {{Cite web |last=Página{{!}}12 |date=May 31, 2024 |title=TV Pública transmitirá los partidos de la selección argentina en la Copa América 2024 {{!}} Acuerdo con Torneos, DirecTV y Telefe |url=https://www.pagina12.com.ar/741175-tv-publica-transmitira-los-partidos-de-la-seleccion-argentin |access-date=June 6, 2024 |website=PAGINA12 |language=es |archive-date=June 1, 2024 |archive-url=https://web.archive.org/web/20240601024505/https://www.pagina12.com.ar/741175-tv-publica-transmitira-los-partidos-de-la-seleccion-argentin |url-status=live }}
+|-
+|Aruba
+|[[Telearuba]]
+| {{cite web |title=Confrensa di Prensa Copa America 2024
+| website=[[YouTube]] |url=https://www.youtube.com/live/Wv9hsr8rBwc?si=9ToRuiJo1FzVapKM}}
+|-
+|Australia
+|[[Optus Sport]]
+| {{cite news |title=Optus Sport secures long term rights to Copa America 2021 and 2024 tournaments |url=https://sport.optus.com.au/articles/os23029/optus-sport-secures-long-term-rights-to-copa-america-2021-and-2024-tournaments |access-date=June 5, 2021 |work=Optus Sport |date=March 30, 2021 |archive-date=June 4, 2021 |archive-url=https://web.archive.org/web/20210604042926/https://sport.optus.com.au/articles/os23029/optus-sport-secures-long-term-rights-to-copa-america-2021-and-2024-tournaments |url-status=live}}
+|-
+|Austria
+|[[Sportdigital]]
+| {{Cite news |title=Die Copa América 2024 LIVE bei Sportdigital+ |url=https://start.sportdigital.de/mediathek/21463/CONMEBOL++Copa+Am%C3%A9rica+2024 |access-date=June 14, 2024 |date=June 5, 2024 |archive-date=June 14, 2024 |archive-url=https://web.archive.org/web/20240614154232/https://start.sportdigital.de/mediathek/21463/CONMEBOL++Copa+Am%C3%A9rica+2024 |url-status=live}}
+|-
+|Balkans
+|[[Arena Sport]]
+| {{Cite news |title=Scaloni objavio popis Argentinaca za Copa Americu |url=https://tvarenasport.hr/nogomet/scaloni-objavio-popis-argentinaca-za-copa-americu/ |access-date=June 17, 2024 |date=June 16, 2024 |archive-date=June 17, 2024 |archive-url=https://web.archive.org/web/20240617012029/https://tvarenasport.hr/nogomet/scaloni-objavio-popis-argentinaca-za-copa-americu/ |url-status=live}}
+|-
+|Bangladesh
+|[[T Sports]] and [[Toffee (streaming service)|Toffee]]
+| {{Cite news |title=Where to watch Copa? |url=https://www.instagram.com/reel/C6Oav0Jtlp3/?igsh=MWE0ZTN0aThhbzRscw==|access-date=June 14, 2024 |date=April 26, 2024}}
+|-
+|Bolivia
+|[[Unitel Bolivia]]
+| {{cite news |title=No te pierdas el sorteo de la Copa América 2024 este jueves por UNITEL |url=https://futbol.unitel.bo/futbol/no-te-pierdas-el-sorteo-de-la-copa-america-2024-este-jueves-por-unitel-JL10280393|access-date=December 4, 2023 |work=Unitel |date=December 3, 2023|archive-date=December 4, 2023|archive-url=https://web.archive.org/web/20231204230901/https://futbol.unitel.bo/futbol/no-te-pierdas-el-sorteo-de-la-copa-america-2024-este-jueves-por-unitel-JL10280393|url-status=live}}
+|-
+|Brazil
+|[[Grupo Globo]]
+| {{Cite web |last=Mattos |first=Rodrigo |date=September 18, 2023 |title=Brax leva direitos da Copa América nos EUA |trans-title=Brax takes Copa America rights |url=https://www.uol.com.br/esporte/futebol/colunas/rodrigo-mattos/2023/09/18/brax-leva-direitos-da-copa-america-nos-eua-e-ja-negocia-com-a-globo.htm |access-date=September 20, 2023 |website=UOL |language=pt-br |archive-date=September 20, 2023 |archive-url=https://web.archive.org/web/20230920154935/https://www.uol.com.br/esporte/futebol/colunas/rodrigo-mattos/2023/09/18/brax-leva-direitos-da-copa-america-nos-eua-e-ja-negocia-com-a-globo.htm |url-status=live}}
+|-
+|Brunei
+|[[Astro (company)|Astro]]
+| {{Cite news |title=UEFA EURO & CONMEBOL COPA AMÉRICA 2024. All Matches, All Live, All in HD. Subscribe to the Astro Sports Pack, now with free installation |url=https://www.instagram.com/reel/C8OYVPWAVY8/?igsh=NjJ3dmxld21iYnlw|access-date=June 19, 2024 |date=June 15, 2024}}
+|-
+|Bulgaria
+|[[Max Sport]]
+| {{Cite news |title=MAX Sport Придоби Праватв за Излъчването на Copa América 2024 |url=https://www.a1.bg/medien-tsentar-informatsia-za-mediite/mc/index/ma/view/infoblock_id/3531 |access-date=June 14, 2024 |date=June 4, 2024 |archive-date=June 14, 2024 |archive-url=https://web.archive.org/web/20240614154233/https://www.a1.bg/medien-tsentar-informatsia-za-mediite/mc/index/ma/view/infoblock_id/3531 |url-status=live}}
+|-
+|Canada
+|[[CTV Television Network|CTV]]-[[The Sports Network|TSN]] (in [[English Canada|English]]), [[Réseau des sports|RDS]] (in [[Francophone Canadians|French]])
+| {{Cite web |author=TSN ca Staff |date=December 7, 2023 |title=TSN and RDS Acquire Exclusive Media Rights to the CONMEBOL COPA AMERICA 2024 – TSN.ca |url=https://www.tsn.ca/tsn-and-rds-acquire-exclusive-media-rights-to-the-conmebol-copa-america-2024-1.2045799 |access-date=December 8, 2023 |website=TSN |language=en |archive-date=December 8, 2023 |archive-url=https://web.archive.org/web/20231208103720/https://www.tsn.ca/tsn-and-rds-acquire-exclusive-media-rights-to-the-conmebol-copa-america-2024-1.2045799 |url-status=live}}
+|-
+|Caribbean
+|C Sport
+| {{Cite news |title=CVM TV & C Sport Secure Exclusive Broadcast Rights for Copa América 2024 |url=https://our.today/cvm-tv-csport-secure-exclusive-broadcast-rights-for-copa-america-2024/|access-date=June 25, 2024 |date=December 7, 2023|archive-date=December 8, 2023|archive-url=https://web.archive.org/web/20231208063844/https://our.today/cvm-tv-csport-secure-exclusive-broadcast-rights-for-copa-america-2024/|url-status=live}}
+|-
+|Chile
+|[[Canal 13 (Chilean TV channel)|Canal 13]], [[Chilevisión]]
+| {{Cite web |author=Al Aire Libre |date=January 22, 2024 |title=Chilevisión y Canal 13 transmitirán la Copa América 2024 |url=https://www.alairelibre.cl/noticias/deportes/copa-america/ee-uu-2024/chilevision-y-canal-13-transmitiran-la-copa-america-2024/2024-01-19/114636.html |access-date=January 22, 2024 |website=Radio Cooperativa |language=es |archive-date=January 22, 2024 |archive-url=https://web.archive.org/web/20240122233231/https://www.alairelibre.cl/noticias/deportes/copa-america/ee-uu-2024/chilevision-y-canal-13-transmitiran-la-copa-america-2024/2024-01-19/114636.html |url-status=live}}
+|-
+|China
+|[[China Central Television|CCTV]] and [[Tencent QQ]]
+| {{Cite web |date=June 1, 2024 |title=2024年美洲杯足球赛央视体育宣传片 |url=https://pic.cctv.cn/cctv/cctvh5/cctv5/2023/cctvsportsshare/video/video.html?id=VIDE1717249738418924 |access-date=June 19, 2024 |website=CCTV Sports |language=zh |archive-date=June 19, 2024 |archive-url=https://web.archive.org/web/20240619053738/https://pic.cctv.cn/cctv/cctvh5/cctv5/2023/cctvsportsshare/video/video.html?id=VIDE1717249738418924 |url-status=live}}
+|-
+|Colombia
+|[[Caracol Televisión|Caracol]], [[RCN Televisión|RCN]], [[DSports]]
+| {{Cite web |date=November 23, 2023 |title=Confirmado: Caracol y RCN no transmitirán toda la Copa América 2024 |url=https://bolavip.com/co/seleccioncolombiana/confirmado-caracol-y-rcn-no-transmitiran-toda-la-copa-america-2024-20231123-BCO-37883.html |access-date=May 1, 2024 |website=Bolavip Colombia |language=es |archive-date=December 8, 2023 |archive-url=https://web.archive.org/web/20231208123102/https://bolavip.com/co/seleccioncolombiana/confirmado-caracol-y-rcn-no-transmitiran-toda-la-copa-america-2024-20231123-BCO-37883.html |url-status=live}}
+|-
+|Costa Rica
+|[[Teletica]]
+| {{cite news |title=Televisora de Costa Rica transmitirá la Liga de Naciones de la CONCACAF 2023–2024, Copa América 2024 y las Eliminatorias de la CONCACAF rumbo al Mundial 2026 en todas sus plataformas. |url=http://www.solofutbolcr.com/2023/09/televisora-de-costa-rica-transmitira-la.html?m=1|access-date=September 23, 2023 |date=September 8, 2023|archive-date=November 4, 2023|archive-url=https://web.archive.org/web/20231104023024/http://www.solofutbolcr.com/2023/09/televisora-de-costa-rica-transmitira-la.html?m=1|url-status=live}}
+|-
+|Denmark
+|[[Viaplay Group|Viaplay]]
+| {{Cite news |title=Viaplay viser Copa América i Danmark – og otte andre lande. |url=https://www.tv3sport.dk/sport/fodbold/nyheder/viaplay-viser-copa-america-i-ni-lande|access-date=December 1, 2023 |date=June 11, 2021|archive-date=December 1, 2023|archive-url=https://web.archive.org/web/20231201161817/https://www.tv3sport.dk/sport/fodbold/nyheder/viaplay-viser-copa-america-i-ni-lande|url-status=live}}
+|-
+|El Salvador
+|[[Telecorporación Salvadoreña|TCS]]
+| {{Cite news |title=Mira la Copa América 2024 COMPLETA por Canal 4 y TCS Go! |date=June 17, 2024}}
+|-
+|Estonia
+|[[Viaplay Group|Viaplay]]
+|
+|-
+|Fiji
+|[[Fijian Broadcasting Corporation|FBC]]
+| {{cite news |title=Fiji's FBC Sports secures rights to 2022 FIFA World Cup |url=https://www.abu.org.my/2022/05/12/fijis-fbc-sports-secures-rights-to-2022-fifa-world-cup/?doing_wp_cron=1668649441.1907820701599121093750|access-date=November 22, 2022 |work=Asia-Pacific Broadcasting Union|archive-date=April 29, 2024|archive-url=https://web.archive.org/web/20240429145118/https://www.abu.org.my/2022/05/12/fijis-fbc-sports-secures-rights-to-2022-fifa-world-cup/?doing_wp_cron=1668649441.1907820701599121093750|url-status=live}}
+|-
+|Finland
+|[[Viaplay Group|Viaplay]]
+|
+|-
+|France
+|[[L'Équipe (TV channel)|L'Équipe]]
+| {{Cite news |title=La Copa America à suivre sur L'Équipe live foot du 20 juin au 14 juillet |url=https://www.lequipe.fr/tv/replay/la-copa-america-a-suivre-sur-l-equipe-live-foot-du-20-juin-au-14-juillet/20191563|access-date=June 14, 2024 |date=May 28, 2024}}
+|-
+|Georgia
+|[[Setanta Sports Eurasia|Setanta Sports]]
+| {{Cite news |title=კოპა ამერიკა იწყება! ტურნირს ჩემპიონები კანადასთან დაპირისპირებით გახსნიან 04:00-დან, უყურე მატჩის ლაივს Setanta Sports 1-სა |url=https://www.instagram.com/p/C8bTo6ctPYl/?igsh=d2ZqbGVrOGs0NHRr|access-date=June 25, 2024 |date=June 20, 2024}}
+|-
+|Germany
+|[[Sportdigital]]
+|
+|-
+|Greece
+|[[ANT1]]
+| {{Cite web |title=Το Copa America 2024 αποκλειστικά σε ΑΝΤ1 και ANT1+ |url=https://www.antenna.gr/Sports/article/4/915298/to-copa-america-2024-apokleistika-se-ant1-kai-ant1- |access-date=June 7, 2024 |website=antenna.gr/news |language=el |archive-date=June 7, 2024 |archive-url=https://web.archive.org/web/20240607141533/https://www.antenna.gr/Sports/article/4/915298/to-copa-america-2024-apokleistika-se-ant1-kai-ant1- |url-status=live}}
+|-
+|Guatemala
+|[[TV Azteca Guate|TV Azteca]] and [[Claro TV]]
+| {{Cite news |title=Inicia la Copa América con Transmisión Exclusiva en TV Azteca Guatemala |url=https://tvaztecaguate.com/deportes/copa-america-2024/2024/06/19/inicia-la-copa-america-con-transmision-exclusiva-en-tv-azteca-guatemala/|access-date=June 22, 2024 |date=June 20, 2024|archive-date=June 22, 2024|archive-url=https://web.archive.org/web/20240622102648/https://tvaztecaguate.com/deportes/copa-america-2024/2024/06/19/inicia-la-copa-america-con-transmision-exclusiva-en-tv-azteca-guatemala/|url-status=live}} {{Cite news |title=Cómo ver la Eurocopa y Copa América en Guatemala |url=https://agn.gt/como-ver-la-eurocopa-y-copa-america-en-guatemala/|access-date=June 22, 2024 |date=June 20, 2024|archive-date=June 22, 2024|archive-url=https://web.archive.org/web/20240622102648/https://agn.gt/como-ver-la-eurocopa-y-copa-america-en-guatemala/|url-status=live}}
+|-
+|Honduras
+|[[Canal 11 (Honduras)|Canal 11]]
+| {{cite news |title=Copa América 2024, el torneo de fútbol más antiguo del mundo Solo por el Once |url=https://www.oncenoticias.hn/copa-america-canal-11-2/|access-date=February 25, 2024 |date=December 1, 2023|archive-date=February 25, 2024|archive-url=https://web.archive.org/web/20240225215011/https://www.oncenoticias.hn/copa-america-canal-11-2/|url-status=live}}
+|-
+|Hong Kong
+|[[i-CABLE HOY]]
+| {{Cite web |date=June 18, 2024 |title=美洲國家盃2024直播賽程時間表 HOY TV免費播足全部32場美洲盃 |url=https://www.hk01.com/%E5%8D%B3%E6%99%82%E9%AB%94%E8%82%B2/1029778/%E7%BE%8E%E6%B4%B2%E5%9C%8B%E5%AE%B6%E7%9B%832024%E7%9B%B4%E6%92%AD%E8%B3%BD%E7%A8%8B%E6%99%82%E9%96%93%E8%A1%A8-hoy-tv%E5%85%8D%E8%B2%BB%E6%92%AD%E8%B6%B3%E5%85%A8%E9%83%A832%E5%A0%B4%E7%BE%8E%E6%B4%B2%E7%9B%83 |access-date=June 19, 2024 |website=HK01 |language=zh |archive-date=June 19, 2024 |archive-url=https://web.archive.org/web/20240619053735/https://www.hk01.com/%E5%8D%B3%E6%99%82%E9%AB%94%E8%82%B2/1029778/%E7%BE%8E%E6%B4%B2%E5%9C%8B%E5%AE%B6%E7%9B%832024%E7%9B%B4%E6%92%AD%E8%B3%BD%E7%A8%8B%E6%99%82%E9%96%93%E8%A1%A8-hoy-tv%E5%85%8D%E8%B2%BB%E6%92%AD%E8%B6%B3%E5%85%A8%E9%83%A832%E5%A0%B4%E7%BE%8E%E6%B4%B2%E7%9B%83 |url-status=live}}
+|-
+|Hungary
+|Arena4
+| {{Cite news |title=Copa América Network4 Kozvetitesi Jog |url=https://media1.hu/2024/06/14/copa-america-network4-kozvetitesi-jog/ |access-date=June 17, 2024 |date=June 14, 2024 }}{{Dead link|date=August 2024 |bot=InternetArchiveBot |fix-attempted=yes }}
+|-
+|Iceland
+|[[Viaplay Group|Viaplay]]
+| {{Cite web |url=https://www.tvmatchen.nu/nyheter/sportrattigheter/viaplay-visar-copa-america-2021-och-2024/ |title=Viaplay visar Copa América 2021 och 2024 |date=June 17, 2021 |access-date=June 5, 2024 |language=sv |trans-title=Viaplay will show Copa América 2021 and 2024 |archive-date=June 5, 2024 |archive-url=https://web.archive.org/web/20240605021443/https://www.tvmatchen.nu/nyheter/sportrattigheter/viaplay-visar-copa-america-2021-och-2024/ |url-status=live}}
+|-
+|Indonesia
+|[[Emtek]]
+| {{cite news |title=Official Account Nex Parabola on Instagram |url=https://www.instagram.com/reel/C5Px-b1Lkgc/?igsh=eWd5MGsyY3M0NHYx|access-date=April 2, 2024 |date=April 2, 2024}}
+|-
+|Iran
+|IRIB TV3, IRIB Varzesh
+|
+|-
+|Ireland
+|[[Premier Sports]]
+| {{cite news |title=Premier Sports Scores 2024 Copa América rights |url=https://advanced-television.com/2024/04/24/premier-sports-scores-2024-copa-america-rights/ |access-date=May 2, 2024 |date=April 24, 2024 |archive-date=May 1, 2024 |archive-url=https://web.archive.org/web/20240501230731/https://advanced-television.com/2024/04/24/premier-sports-scores-2024-copa-america-rights/ |url-status=live}}
+|-
+|Italy
+|[[Sportitalia]] and [[Mola (streaming service)|Mola]]
+| {{cite news |title=Copa America 2024 in diretta su Sportitalia |url=https://www.digital-news.it/news/sport/51799/copa-america-2024-in-diretta-su-sportitalia-tutte-le-partite-live-sul-canale-60-del-digitale-terrestre/ |access-date=May 11, 2024 |date=May 11, 2024 |archive-date=May 17, 2024 |archive-url=https://web.archive.org/web/20240517182730/https://www.digital-news.it/news/sport/51799/copa-america-2024-in-diretta-su-sportitalia-tutte-le-partite-live-sul-canale-60-del-digitale-terrestre |url-status=live}} {{cite news |title=LA @copaamerica SBARCA SU MOLA, SEMPRE PIU CASA DEL CALCIO SUDAMERICANO |url=https://www.instagram.com/reel/C7jsNlAqabc/?igsh=MTBmdWNzNGI5a2pj |access-date=May 30, 2024 |date=May 29, 2024 |archive-date=May 29, 2024 |archive-url=https://web.archive.org/web/20240529182301/https://www.instagram.com/reel/C7jsNlAqabc/?igsh=MTBmdWNzNGI5a2pj |url-status=live}}
+|-
+|Jamaica
+|[[CVM Television|CVM]]
+| {{Cite news |title=We've Got COPA! Catch all the COPA América matches live on CVM and CVM+ |url=https://www.instagram.com/reel/C8alMSas-Jb/|access-date=June 22, 2024 |date=June 19, 2024}}
+|-
+|Japan
+|[[Prime Video]]
+| {{Cite web |date=June 6, 2024 |title=Amazon makes rare sports move in Japan with Copa América |url=https://www.sportbusiness.com/news/amazon-makes-rare-sports-move-in-japan-with-copa-america/ |access-date=June 7, 2024 |website=SportBusiness |language=en-US |archive-date=June 7, 2024 |archive-url=https://web.archive.org/web/20240607043028/https://www.sportbusiness.com/news/amazon-makes-rare-sports-move-in-japan-with-copa-america/ |url-status=live}}
+|-
+|Kazakhstan
+|[[Qazaqstan Radio and Television Corporation|QAZTRK]]
+| {{Cite news |title=«Qazaqstan» және «Qazsport» телеарналары футболдан 2024 жылғы Америка кубогын тікелей эфирде көрсетеді |url=https://m.qazsporttv.kz/kz/news/17555/|access-date=22 June 2024 |date=June 17, 2024|archive-date=June 22, 2024|archive-url=https://web.archive.org/web/20240622092301/https://m.qazsporttv.kz/kz/news/17555/|url-status=live}}
+|-
+|Latvia
+|[[Viaplay Group|Viaplay]]
+|
+|-
+|Lithuania
+|[[Viaplay Group|Viaplay]]
+|
+|-
+|Malaysia
+|[[Astro (company)|Astro]]
+|
+|-
+|Mexico
+|[[TelevisaUnivision]], [[TV Azteca]]
+| {{cite news |title=TelevisaUnivision Announces Expansive Sports Offering in 2024 |url=https://corporate.televisaunivision.com/press/2023/05/16/televisaunivision-announces-expansive-sports-offering-in-2024/|access-date=December 7, 2023 |date=May 16, 2023 |language=en-US|archive-date=November 27, 2023|archive-url=https://web.archive.org/web/20231127152727/https://corporate.televisaunivision.com/press/2023/05/16/televisaunivision-announces-expansive-sports-offering-in-2024/|url-status=live}} {{cite news |title=TV Azteca transmitirá el sorteo de la Copa América 2024 |url=https://www.tvazteca.com/aztecadeportes/donde-ver-en-vivo-gratis-sorteo-copa-america-2024-mexico-estados-unidos-argentina-brasil|access-date=December 8, 2023 |date=December 5, 2023|archive-date=December 5, 2023|archive-url=https://web.archive.org/web/20231205232512/https://www.tvazteca.com/aztecadeportes/donde-ver-en-vivo-gratis-sorteo-copa-america-2024-mexico-estados-unidos-argentina-brasil|url-status=live}}
+|-
+|Netherlands
+|[[Viaplay Group|Viaplay]]
+| {{cite news |title=Voetballiefhebbers opgelet: Nederlandse zender heeft rechten Copa América |url=https://www.vi.nl/nieuws/voetballiefhebbers-opgelet-nederlandse-zender-heeft-rechten-copa-america |access-date=June 14, 2024 |date=May 3, 2024 |archive-date=June 14, 2024 |archive-url=https://web.archive.org/web/20240614154231/https://www.vi.nl/nieuws/voetballiefhebbers-opgelet-nederlandse-zender-heeft-rechten-copa-america |url-status=live}}
+|-
+|New Zealand
+|[[TVNZ]]
+| {{cite news|title=Spark Sport closure|url=https://www.spark.co.nz/getmore/spark-sport-closure/|access-date=7 December 2023|date=30 June 2023|archive-url=https://web.archive.org/web/20231208050850/https://www.spark.co.nz/getmore/spark-sport-closure/|archive-date=December 8, 2023|url-status=dead}}
+|-
+|Nicaragua
+|[[Viva Nicaragua]]
+| {{Cite news |title=Instagram |url=https://www.instagram.com/p/C6zW0_Du7qF/?igsh=MXhwa2pwanppcTllZw==|access-date=June 25, 2024 |date=May 11, 2024}}
+|-
+|Norway
+|[[Viaplay Group|Viaplay]]
+|
+|-
+|[[List of islands in the Pacific Ocean|Pacific Islands]]
+|[[Digicel]]
+|
+|-
+|Pakistan
+|[[PTV Sports]],
+| {{cite news |title=Sorteo Copa América 2024: Fecha, hora y dónde ver en vivo |url=https://www.rpctv.com/futbol/futbol-internacional/copa-america-2024/sorteo-copa-america-2024-fecha-hora-y-donde-ver-vivo-n5946848|access-date=December 8, 2023 |date=December 7, 2023|archive-date=December 8, 2023|archive-url=https://web.archive.org/web/20231208062112/https://www.rpctv.com/futbol/futbol-internacional/copa-america-2024/sorteo-copa-america-2024-fecha-hora-y-donde-ver-vivo-n5946848|url-status=live}} {{cite news |title=Copa América 2024: Todo lo que debes saber previo a este evento internacional |url=https://www.tvn-2.com/tvmax/futbol-internacional/copa-america-2024-debes-previo-messi-miami-panama-concacaf-conmebol_1_2096047.html|access-date=December 8, 2023 |date=December 7, 2023|archive-date=December 16, 2023|archive-url=https://web.archive.org/web/20231216081417/https://www.tvn-2.com/tvmax/futbol-internacional/copa-america-2024-debes-previo-messi-miami-panama-concacaf-conmebol_1_2096047.html|url-status=live}}
+|-
+|Papua New Guinea
+|[[National Broadcasting Corporation of Papua New Guinea|NBC]]
+|
+|-
+|Paraguay
+|[[Unicanal]], [[Telefuturo]], [[Sistema Nacional de Televisión (Paraguay)|SNT]]
+| {{cite news |title=¡La Copa América nos une! |url=https://www.snt.com.py/noticia/la-copa-america-nos-une/|access-date=December 8, 2023 |date=December 5, 2023|archive-date=December 8, 2023|archive-url=https://web.archive.org/web/20231208133028/https://www.snt.com.py/noticia/la-copa-america-nos-une/|url-status=live}}
+|-
+|Peru
+|[[América Televisión|América TV]], [[DSports]]
+| {{Cite web |url=https://larepublica.pe/deportes/2024/06/07/que-canales-transmiten-la-copa-america-en-vivo-en-peru-y-que-partidos-iran-por-senal-abierta-o-cable-donde-ver-la-copa-america-en-suelo-peruano-en-vivo-588798 |title=¿Qué canales transmitirán la Copa América en vivo en Perú y qué partidos irán por señal abierta o cable? |date=June 7, 2024 |access-date=June 10, 2024 |archive-date=June 8, 2024 |archive-url=https://web.archive.org/web/20240608212732/https://larepublica.pe/deportes/2024/06/07/que-canales-transmiten-la-copa-america-en-vivo-en-peru-y-que-partidos-iran-por-senal-abierta-o-cable-donde-ver-la-copa-america-en-suelo-peruano-en-vivo-588798 |url-status=live}}
+|-
+|Poland
+|[[Viaplay]]
+| {{Cite web |title=x.com |url=https://twitter.com/viaplaysportpl/status/1784854478119723125 |access-date=May 31, 2024 |website=X (formerly Twitter) |archive-date=May 31, 2024 |archive-url=https://web.archive.org/web/20240531135800/https://twitter.com/viaplaysportpl/status/1784854478119723125 |url-status=live}}
+|-
+|Portugal
+|[[Sport TV]]
+| {{Cite news |title=As maiores estrelas da Copa América 2024 em exclusivo na sport tv |url=https://www.instagram.com/p/C7WsmImtSVc/?igsh=MXVzc3J1NGw5ZHFzMA==|access-date=June 14, 2024 |date=May 24, 2024}}
+|-
+|Romania
+|[[Digi Sport (Romania)|Digi Sport]]
+| {{Cite web |url=https://www.digisport.ro/fotbal/copa-america/copa-america-2024-in-exclusivitate-la-digi-sport-messi-cauta-sa-si-apere-trofeul-cucerit-cu-argentina-2967117 |title=Copa America 2024, în EXCLUSIVITATE la Digi Sport |website=digisport.ro |date=May 16, 2024 |access-date=May 17, 2024 |language=ro |trans-title=Copa America 2024, EXCLUSIVE at Digi Sport |archive-date=May 16, 2024 |archive-url=https://web.archive.org/web/20240516112956/https://www.digisport.ro/fotbal/copa-america/copa-america-2024-in-exclusivitate-la-digi-sport-messi-cauta-sa-si-apere-trofeul-cucerit-cu-argentina-2967117 |url-status=live}}
+|-
+|Russia
+|Okko Sport
+| {{Cite news |title=Кубок Америки 2024 в —Okko |url=https://www.instagram.com/p/C8EkHwBID95/?igsh=aGRzZjMwZmNtbDB4|access-date=June 22, 2024 |date=June 11, 2024|archive-date=June 22, 2024|archive-url=https://web.archive.org/web/20240622100338/https://www.instagram.com/p/C8EkHwBID95/?igsh=aGRzZjMwZmNtbDB4|url-status=live}}
+|-
+|Slovakia
+|[[Radio and Television of Slovakia|RTVS]] and STVR
+| {{Cite web |title=TV program – RTVS.sk |url=https://www.rtvs.sk/televizia/program/21195/472234 |access-date=June 11, 2024 |website=www.rtvs.sk |language=sk |archive-date=June 11, 2024 |archive-url=https://web.archive.org/web/20240611075552/https://www.rtvs.sk/televizia/program/21195/472234 |url-status=live}}
+|-
+|South Korea
+|[[TVING]]
+| {{Cite web |url=https://www.yna.co.kr/view/AKR20240530049300005|title=[방송소식] 티빙, '2024 코파 아메리카' 전 경기 생중계 |website=Yonhap News|date=May 30, 2024 |access-date=May 30, 2024 |language=ko|trans-title=TVING will broadcast all the matches of '2024 Copa America' at live. |archive-date=June 7, 2024 |archive-url=https://web.archive.org/web/20240607062950/https://www.yna.co.kr/view/AKR20240530049300005?section=search |url-status=live}}
+|-
+|Spain
+|[[Movistar Plus+]], [[Corporació Catalana de Mitjans Audiovisuals|CCMA]]
+| {{Cite web |url=https://www.mundoplus.tv/tv-digital/la-copa-america-y-la-soccer-champions-tour-se-juegan-al-completo-en-movistar-plus/ |title=La Copa América y la Soccer Champions Tour se juegan al completo en Movistar Plus+ |website=mundoplus.tv |date=May 16, 2024 |access-date=May 16, 2024 |language=es-ES |trans-title=Copa América and the Soccer Champions Tour in full on Movistar Plus+}} {{Cite web |url=https://www.ccma.cat/esport3/la-copa-america-de-futbol-i-la-gira-americana-del-barca-a-3cat/noticia/3297692/ |title=La Copa Amèrica de futbol i la gira americana del Barça, a 3Cat |language=ca |date=June 11, 2024 |access-date=June 11, 2024 |publisher=[[Corporació Catalana de Mitjans Audiovisuals|CCMA]] |trans-title=The football Copa América and Barcelona's American tour will be on 3Cat |archive-date=June 11, 2024 |archive-url=https://web.archive.org/web/20240611113717/https://www.ccma.cat/esport3/la-copa-america-de-futbol-i-la-gira-americana-del-barca-a-3cat/noticia/3297692/ |url-status=live}}
+|-
+|[[Sub-Saharan Africa]]
+|[[StarTimes Sports]] (English) and [[Canal+ Afrique|Canal+]] (French)
+| {{Cite news |title=Canal Plus acquires Copa America rights for sub-Saharan Africa |url=https://www.sportcal.com/media/canal-plus-acquires-copa-america-rights-for-sub-saharan-africa/|access-date=June 17, 2024 |date=June 12, 2024|archive-date=June 17, 2024|archive-url=https://web.archive.org/web/20240617152711/https://www.sportcal.com/media/canal-plus-acquires-copa-america-rights-for-sub-saharan-africa/|url-status=live}}
+|-
+|Sweden
+|[[Viaplay Group|Viaplay]]
+|
+|-
+|Switzerland
+|[[Sportdigital]]
+|
+|-
+|Tajikistan
+|TV Varzish, TV Football
+|
+|-
+|Turkey
+|[[TV8 (Turkish TV channel)|TV8.5]], [[Exxen]]
+| {{Cite news |title=Copa América 2024 maçında Arjantin-Kanada karşı karşıya Gerliyor |url=https://www.instagram.com/p/C8cQkS6gd1n/?igsh=MnVia2dieGZ2aDd4|access-date=June 22, 2024 |date=June 20, 2024}}
+|-
+|United Kingdom
+|[[Premier Sports]]
+|
+|-
+|United States
+|[[Fox Sports (United States)|Fox Sports]] (English)
+[[TUDN (brand)|TUDN]] ([[Spanish language in the United States|Spanish]])
+| {{cite news |last1=Carp |first1=Sam |title=Copa America to kick off Fox Sports" six-year Conmebol rights deal |url=https://www.sportspro.com/news/copa-america-tv-rights-fox-sports-conmebol/ |access-date=October 16, 2022 |work=SportsPro |date=May 5, 2021 |archive-date=June 8, 2023 |archive-url=https://web.archive.org/web/20230608155444/https://www.sportspromedia.com/news/copa-america-tv-rights-fox-sports-conmebol/ |url-status=live}} {{Cite web |date=May 16, 2023 |title=TelevisaUnivision lands Super Bowl, Copa América, Uefa club rights |last=Medow |first=Shawn |url=https://www.sportbusiness.com/news/televisaunivision-lands-super-bowl-copa-america-uefa-rights/ |access-date=May 16, 2023 |website=SportBusiness |language=en-US |archive-date=May 16, 2023 |archive-url=https://web.archive.org/web/20230516180123/https://www.sportbusiness.com/news/televisaunivision-lands-super-bowl-copa-america-uefa-rights/ |url-status=live}}
+|-
+|Uruguay
+|TV Ciudad, [[Uruguayan Football Association|AUF TV]], and [[DSports]]
+| {{Cite news |title=Televisación de Uruguay en la Copa América: lo que está confirmado, qué se negocia y la estrategia de AUF TV |url=https://www.elpais.com.uy/ovacion/futbol/la-televisacion-de-uruguay-en-la-copa-america-lo-que-esta-confirmado-lo-que-se-negocia-y-la-estrategia-de-auf-tv|access-date=June 22, 2024 |date=June 17, 2024}}
+|-
+|Uzbekistan
+|[[Setanta Sports Eurasia|Setanta Sports]]
+| {{Cite news |title=Amerika Kubogining birinchi o'yinini o'tkazib yubormang! Turnirni chempionlar Kanada bilan qarama-qarshilik orqali orchib berishadi! Uchrashuvni 05:00 dan boshlab Setanta Sports 1 telekanali |url=https://www.instagram.com/p/C8b7Ce1KNYE/?igsh=djg2MTJsODY0Z3N3|access-date=June 25, 2024 |date=June 20, 2024}}
+|-
+|Venezuela
+|[[Televen]]
+| {{cite news |title=TELEVEN transmitirá la Copa América 2024 |url=https://www.televen.com/tusprogramas/televen-transmitira-la-copa-america-2024/|access-date=December 8, 2023 |date=September 7, 2023|archive-date=December 8, 2023|archive-url=https://web.archive.org/web/20231208135742/https://www.televen.com/tusprogramas/televen-transmitira-la-copa-america-2024/|url-status=live}}
+|-
+|Vietnam
+|Next Media, [[Groupe Canal+|K+]], [[VTC Digital Television|VTC]]
+| {{Cite web |last=thanhnien.vn |date=June 15, 2024 |title=Khán giả Việt Nam chính thức được xem Copa America 2024, trên kênh nào, ở đâu? |trans-title=Where to watch Copa America 2024 in Vietnam? |url=https://thanhnien.vn/khan-gia-viet-nam-chinh-thuc-duoc-xem-copa-america-2024-tren-kenh-nao-o-dau-185240615110233272.htm |access-date=June 15, 2024 |website=thanhnien.vn |language=vi |archive-date=June 16, 2024 |archive-url=https://web.archive.org/web/20240616063901/https://thanhnien.vn/khan-gia-viet-nam-chinh-thuc-duoc-xem-copa-america-2024-tren-kenh-nao-o-dau-185240615110233272.htm |url-status=live}}
+|}
+== Symbols ==
+=== Mascot ===
+The tournament's official mascot was unveiled on December 7, 2023, during the group stage draw. It was an eagle named "Capitán", the Spanish word for captain. The inspiration for the choice of an eagle as the mascot for the 2024 Copa América, was "born from the symbolism that this majestic animal has in various cultures of the Americas, illustrating strength, boldness, and excellence." {{cite news |title=CAPITÁN will be the official mascot of the CONMEBOL Copa América 2024 |url=https://copaamerica.com/news/capitan-sera-la-mascota-oficial-de-la-conmebol-copa-america-2024/?lang=en |access-date=December 8, 2023 |website=Copa América |archive-date=January 6, 2024 |archive-url=https://web.archive.org/web/20240106043731/https://copaamerica.com/news/capitan-sera-la-mascota-oficial-de-la-conmebol-copa-america-2024/?lang=en |url-status=live}}
+=== Match ball ===
+The match balls of this tournament were provided by Puma for the first time after twenty years of partnership with [[Nike, Inc.|Nike]] ended in 2023. The "Puma Cumbre" was unveiled during the draw for the group stage of the competition on December 7, 2023. {{cite news |title=PUMA Cumbre: the official ball of the CONMEBOL Copa América 2024 |url=https://copaamerica.com/news/puma-cumbre-el-balon-oficial-de-la-conmebol-copa-america-2024/?lang=en |access-date=December 8, 2023 |website=Copa América |archive-date=January 6, 2024 |archive-url=https://web.archive.org/web/20240106021638/https://copaamerica.com/news/puma-cumbre-el-balon-oficial-de-la-conmebol-copa-america-2024/?lang=en |url-status=live}}
+=== Music ===
+Due to unknown reasons, an official song for the tournament was never released. It was believed that a customized version of "[[Puntería]]" by Colombian singer [[Shakira]] would serve as the official song of the tournament, {{Cite web |title=¿Cuál es la canción oficial de la Copa América 2024 y quién es su autor? |url=https://as.com/us/futbol/copa-america/cual-es-la-cancion-oficial-de-la-copa-america-2024-y-quien-es-su-autor-n/ |website=AS.com}} however such version was never released. It was later understood that Puntería was instead to be used for [[TUDN (brand)|TUDN]]'s coverage of the tournament, not as the official song, effectively leaving Copa America 2024 without an official song. Subsequently, [[Darude]]'s "[[Sandstorm (instrumental)|Sandstorm]]" became the "unofficial" song as the tournament progressed, mainly as it grew popular among fans who played it at fanfests and stadiums. {{Cite web |last=Contreras |first=Emilio |date=2024-07-07 |title="Sandstorm": La canción "no oficial" de la Copa América que opacó a Shakira y hace bailar estadios |url=https://www.biobiochile.cl/noticias/artes-y-cultura/musica/2024/07/07/sandstorm-la-cancion-no-oficial-de-la-copa-america-que-opaco-a-shakira-y-hace-bailar-estadios.shtml |access-date=2025-09-23 |website=BioBioChile - La Red de Prensa Más Grande de Chile |language=es}}
+== Controversies and incidents ==
+=== Pitch quality ===
+The tournament's pitch dimensions and grass surface was met with significant controversy amongst fans, players, and commentators alike. The smaller pitch sizes in the venues of the tournament, with most of them being used for [[American football]], measured {{convert|100|m|yards|order=flip}} by {{convert|64|m|yards|order=flip}}, compared to FIFA's standard of {{convert|105|m|yards|order=flip}} by {{convert|68|m|yards|order=flip}}, was reported to likely influence the dynamics of the game, leading to more closely contested matches. In addition, grass cultivated in specially selected nurseries was attached to plastic layers that adhered to the field's surface. It was transported by truck and laid down with meticulous attention to detail, considering factors like watering, sunlight, and the delivery routes of the trucks, according to a statement issued by CONMEBOL. Frederico Nantes, CONMEBOL's director of competitions, stated that the dimensions and capacity of soccer-specific MLS venues influenced the decision to restrict their usage during the tournament. Factors such as venue size, travel distances between cities, and infrastructure were carefully evaluated before CONMEBOL concluded that the use of artificial turf was unavoidable, despite player concerns about that playing surface. {{cite web |last=Mudaliar |first=Karthik |date=July 9, 2024 |title=Copa America 2024: Smaller US grounds, poor quality of surface hamper tournament |url=https://sportstar.thehindu.com/football/copa-america-2024-stadium-pitch-condition-size-smaller-usa-grounds-poor-quality-surface-messi-mbappe/article68384613.ece |access-date=July 14, 2024 |website=Sportstar}} {{cite news |last=James |first=Stuart |title=Why Copa America is being played on small pitches – and what it means |url=https://www.nytimes.com/athletic/5591857/2024/06/27/copa-america-small-field-pitch-brazil/ |date=June 27, 2024 |access-date=July 14, 2024 |work=The New York Times |issn=0362-4331}} {{cite web |date=July 1, 2024 |title=Copa organizers defend quality of pitches in U.S. |url=https://www.espn.com/soccer/story/_/id/40476958/copa-america-2024-conmebol-defends-pitches-criticism-fields |access-date=July 14, 2024 |website=ESPN}}
+After the inaugural match of the tournament, Argentina vs Canada at Mercedes-Benz Stadium, Argentina head coach [[Lionel Scaloni]] and first-choice goalkeeper [[Emiliano Martínez]] called the newly installed grass surface a "disaster" in a post-game interview. "They knew seven months ago that we'd play here and they changed the field two days ago," Scaloni said. "It's not an excuse, but this isn't a good field. Sincerely, the field is not apt for these kinds of players. We gave not necessarily a good game, but a game according to the pitch and what the opponent proposed. We couldn't do much more with the conditions of the pitch." Martínez added on to Scaloni's comments by saying the pitch was, "Very bumpy. We must improve in this aspect; otherwise, Copa América will always appear at a lower level than the [[UEFA European Championship|European Championship]]." {{cite news | url=https://www.nytimes.com/athletic/5584059/2024/06/23/copa-america-field-argentina-usmnt/ | title='It's not normal grass': Why field conditions at Copa America are causing concern | work=The New York Times | last1=O'Keeffe | first1=Greg }} {{cite web | url=https://www.espn.com/soccer/story/_/id/40491687/copa-america-poor-pitch-conditions-united-states-2026-world-cup | title=Will Copa América's controversy over poor pitch conditions affect 2026 World Cup? |website=ESPN |date=July 6, 2024 |access-date=July 13, 2024}} {{cite web |date=June 21, 2024 |title=Argentina slams Atlanta field: 'Better that we won' |url=https://www.espn.com/soccer/story/_/id/40398515/argentina-slams-mercedes-benz-pitch-copa-america |access-date=July 13, 2024 |website=ESPN}}
+After Peruvian player [[Luis Advíncula]]'s achilles injury during his side's match against Chile, Peru head coach [[Jorge Fossati]] cited AT&T Stadium's unsatisfactory field as a potential reason for his injury: "It came out of nowhere. I realize that this is a grass field today but it's not normal grass. It's not grass that's born, and grows [naturally]. It's a grass they bring in from elsewhere. That can be a bit of a harder surface and it can affect you in that exact place [the Achilles]." [[Vinícius Júnior]], [[Kamal Miller]], [[James Rodríguez]], and Chile's coach [[Ricardo Gareca]] were among other notable figures who expressed their concerns about the field conditions. {{cite web |title=Copa America 2024: Poor ground surfaces, injury concerns & player complaints |url=https://khelnow.com/football/world-football-poor-surfaces-injury-concerns-player-complaints-copa-america-202407 |access-date=July 14, 2024 |website=Khel Now}}
+"We started the project in June, when traveling to analyze fields and watch games here, and in November, we began inspections in all stadiums and all training centers," Maristela Kuhn, CONMEBOL's agricultural engineer, said. "Reports were generated with recommendations of everything that had to be done. We had meetings with the agronomists and programming. With a special technology, we had all the grass plantations defined."
+=== High ticket prices ===
+There were concerns about overpriced tickets, with many fans feeling that the costs were excessive compared to previous tournaments. This sparked discussions about accessibility and the overall affordability of attending matches. Ticket resale markets, both official and unofficial, were prevalent in the United States. Statistics on resale tickets revealed significant price increases; according to [[TickPick]], the average purchase price for the 2024 Copa América group stage was $187, which marked a 61% rise from 2016, when it was $116. The most expensive group stage ticket was for the match between Argentina and Peru, with average purchase price for the match reached $478. For the [[2024 Copa América final|final]], tickets were priced anywhere from $1,300 to $7,000 through websites such as [[Ticketmaster]] and [[SeatGeek]]. As a result, several matches saw low attendance. {{cite web |last=O'Sullivan |first=Joseph |title=High Copa América Ticket Prices Led To Many Empty Seats |url=https://www.forbes.com/sites/josephosullivan/2024/07/10/crazy-copa-amrica-ticket-prices-result-in-many-empty-seats/ |date=July 10, 2024 |access-date=July 14, 2024 |website=Forbes}} {{cite web |date=June 25, 2024 |title=Why do Copa América games have empty seats? It's about more than ticket prices |url=https://sports.yahoo.com/why-do-copa-america-games-have-empty-seats-its-about-more-than-ticket-prices-151017048.html |access-date=July 14, 2024 |website=Yahoo Sports}}
+=== Referee management ===
+The tournament was met with several poor refereeing incidents, the most notable of which included the United States vs Uruguay match; Uruguay's [[Mathías Olivera]] scored the only goal of the match in the 66th minute, but appeared to be offside when the ball was flicked on, yet a prolonged VAR review upheld the goal without summoning the match referee, [[Kevin Ortega (football referee)|Kevin Ortega]], to the video monitor. Replays revealed a marginal overlap between Olivera's position and the foot of United States defender [[Chris Richards (soccer)|Chris Richards]], potentially keeping the Uruguayan onside. There were other contentious non-decisions during the match, but the most peculiar incident, aside from the goal, occurred in the 32nd minute, when Ortega reached for a yellow card to book Richards. Uruguay quickly took the free kick, and just as Ortega was about to show the card, he raised his other arm signaling to play on. [[Nahitan Nández]] found himself through on goal but failed to score. Members of the United States team were very disappointed in the overall outcome of the match, particularly [[Christian Pulisic]], who was seen showing his frustration to Ortega throughout the match, with Ortega refusing to shake Pulisic's hand after the final whistle, and head coach [[Gregg Berhalter]] stated in a post-game interview, "I don't understand it. You know, I feel like I know the rule pretty well. I feel like we had the pictures that are showing how the rule could be interpreted and it's an offside goal." {{cite web |date=July 2, 2024 |title=Pulisic 'can't accept' referee as U.S. exits Copa |url=https://www.espn.com/soccer/story/_/id/40479319/usa-captain-pulisic-accept-ref-calls |access-date=July 14, 2024 |website=ESPN}}
+Another match that involved questionable referee decisions was the Brazil vs Colombia match, when Venezuelan referee [[Jesús Valenzuela]] denied a penalty in the 42nd minute for [[Vinícius Júnior]], to which CONMEBOL, in a statement after the match, acknowledged that a critical [[Video assistant referee|VAR]] mistake was made. {{cite web |date=July 3, 2024 |title=CONMEBOL admits Brazil VAR error in Copa America |url=https://worldsoccertalk.com/copa-america/conmebol-admits-var-error-in-brazil-copa-america-game/ |access-date=July 14, 2024 |website=World Soccer Talk}}
+=== Uruguay vs Colombia match altercation ===
+In the aftermath of the [[2024 Copa América knockout stage#Uruguay vs Colombia|semi-final match]] between Uruguay and Colombia, Uruguay forward [[Darwin Núñez]] was seen getting involved in a confrontation with fans of Colombia in the stadium stands. {{cite news |title=Footballer Darwin Núñez involved in clash with fans |url=https://www.bbc.com/news/articles/ce78z0zg2ezo |date=July 11, 2024 |access-date=July 12, 2024 |website=BBC Sport}} The altercation reportedly took place near where family members and friends of the Uruguay team were situated, {{cite web |title=Incidentes entre los jugadores uruguayos e hinchas colombianos al final del partido: mirá los videos |url=https://www.elpais.com.uy/ovacion/futbol/incidentes-entre-uruguayos-y-colombianos-al-termino-de-la-semifinal-de-la-copa-america-mira-el-video |access-date=July 12, 2024 |website=El País |date=July 11, 2024 |language=es}} with CONMEBOL later announcing it would investigate the incident. {{cite news |title=Conmebol investigates clash between Nunez and fans |url=https://www.bbc.com/sport/football/articles/c3gen2xp345o |date=July 11, 2024 |access-date=July 12, 2024 |website=BBC Sport}}
+The altercation was highly condemned. Two days after the match, Uruguay's head coach [[Marcelo Bielsa]], in a press conference interview, stated, "You know whose responsibility it is to protect the fans in the stands. You have to ask me whether the players have received an apology from those responsible for safeguarding security. The players reacted as any human being would have done if they saw that there was no escape or prevention and they were attacking their wife, mother, or baby." {{cite web |date=July 13, 2024 |title=Uruguay coach Bielsa defends players after Copa America brawl |url=https://sportstar.thehindu.com/football/bielsa-defends-players-after-brawl-uruguay-vs-colombia-copa-america-2024-semifinal-conmebol-investigation/article68399228.ece |access-date=July 13, 2024 |website=Sportstar}}
+The Uruguayan players' involvement with the Colombian fans was supported by others, particularly from members of the Argentine national team. When interviewed about the situation, coach [[Lionel Scaloni]] commented, "The images were very upsetting, and I believe anyone in that situation would have acted the same way." Goalkeeper [[Emiliano Martínez]] likened the altercations to a similar incident at a [[2026 FIFA World Cup qualification (CONMEBOL)|2026 FIFA World Cup qualification]] match between Argentina and Brazil in November 2023; "I had family members in the stands close to what took place, watching the young people and women being beaten with clubs (by the Brazilian police). It was terrible to witness that. I wouldn't claim that I would do the same thing (fight with the fans), but I am supporting with the Uruguayan players, I think we need to improve security a bit more. When you see women or your parents being hit, obviously with Darwin and (Mathias) Olivera, players that I know personally, it's a very sad thing to see." {{Cite web |date=July 13, 2024 |title=Dibu Martínez calienta la final ante Colombia con seis palabras sobre la pelea con Uruguay |url=https://bolavip.com/co/copa-america/dibu-martinez-calienta-la-final-ante-colombia-con-seis-palabras-sobre-la-pelea-con-uruguay |access-date=July 13, 2024 |website=Bolavip Colombia |language=es |archive-url=https://web.archive.org/web/20240713222108/https://bolavip.com/co/copa-america/dibu-martinez-calienta-la-final-ante-colombia-con-seis-palabras-sobre-la-pelea-con-uruguay |archive-date=July 13, 2024 |url-status=dead}} Colombian midfielder [[Juan Fernando Quintero]] also described the event as upsetting, "It's sad what happened and the people are not to blame. We don't want these kinds of things to happen when there's football. Nobody wants violence. Aggressive people who don't enjoy football shouldn't be in the stadiums." {{cite web |date=July 13, 2024 |title=Juan Fernando Quintero alzó la voz y defendió a familias de jugadores uruguayos |url=https://www.noticiascaracol.com/golcaracol/juan-fernando-quintero-alzo-la-voz-y-defendio-a-familias-de-jugadores-uruguayos-cb20 |access-date=July 14, 2024 |website=Gol Caracol |language=es}}
+=== Argentina vs Colombia ticketless fans ===
+During the [[2024 Copa América final|final]] between Argentina and Colombia, thousands of ticketless fans rushed the stadium gates amidst major crowd congestion, resulting in CONMEBOL delaying the start time three times, first from 8:00 p.m. to 8:30 p.m., then to 8:45 p.m., and finally to 9:22 p.m. The families of several Argentina players found themselves delayed at the gate. For example, the mother of [[Alexis Mac Allister]] stated in an interview that "He was worried and called us constantly to check on us, saying he would stay at the gate until we could get in." {{cite news|url=https://www.reuters.com/sports/soccer/copa-america-final-between-argentina-colombia-delayed-conmebol-says-2024-07-15/ |title=Copa final delayed after ticketless fans rush stadium gates |publisher=Reuters |date=July 14, 2024 |access-date=July 15, 2024}} Many of the areas and equipment such as escalators were damaged. Some fans were seen trying to enter the stadium through the [[Heating, ventilation, and air conditioning|ventilation system]], and some people suffered medical issues from the heat and [[crowd crush]]. {{cite news |last1=Credeur |first1=Aaron |last2=Goff |first2=Steven |date=July 15, 2024 |title=Crowd chaos leads to lengthy delay at Copa América final |url=https://www.washingtonpost.com/sports/2024/07/14/copa-america-final-delay-crowd-argentina-colombia/ |access-date=July 15, 2024 |newspaper=[[The Washington Post]] |issn=0190-8286}} {{cite news |date=July 15, 2024 |title=Copa America final delayed: Hard Rock Stadium breached by ticketless fans before Argentina vs. Colombia |url=https://www.cbssports.com/soccer/news/copa-america-final-delayed-hard-rock-stadium-breached-by-ticketless-fans-before-argentina-vs-colombia/ |access-date=July 15, 2024 |website=CBS Sports}} {{cite magazine |date=July 15, 2024 |title=Fans Seen Entering Copa America Final Through Vents of Hard Rock Stadium |url=https://www.si.com/soccer/fans-seen-entering-copa-america-final-through-vents-of-hard-rock-stadium |access-date=July 15, 2024 |magazine=Sports Illustrated}} {{Cite web |date=July 15, 2024 |title=Absolute Disaster Crowd Crush Scenes Ahead of Copa America Final Cast Shadow on USA as World Cup Host |url=https://www.theroar.com.au/2024/07/15/absolute-disaster-crowd-crush-scenes-ahead-of-copa-america-final-cast-shadow-on-usa-as-world-cup-host/ |access-date=2024-08-17 |website=www.theroar.com.au}} Many ticketed fans were prevented from entering the stadium, leading to some seeking refunds. {{cite web | url=https://www.nbcmiami.com/responds/ticketed-fans-kept-out-of-copa-america-final-want-refunds/3362353/ | title=Ticketed fans kept out of Copa America final want refunds | date=July 15, 2024 }}
+=== CONMEBOL's sanctions and Shakira's halftime performance ===
+Several coaches have been sanctioned and received a one-match ban by CONMEBOL after returning to the pitch later than the given fifteen minutes during their matches, including Lionel Scaloni during Argentina's match against Canada in the group stage, in which Canada's coach [[Jesse Marsch]] questioned, "I wish the referees would manage that. [Argentina] had that time to prepare how they wanted to play against us in the second half, which — if we would have known ahead of time that we could have an extra 10 minutes, then we could have prepared some things more", Uruguay's Marcelo Bielsa during their game with Bolivia, and Mexico's head coach [[Jaime Lozano]] during Mexico's match against Jamaica in Group B as the Jamaican players were waiting on the soccer field. Lozano later admitted he and his team were reviewing tactics, "I don't know if it's unfair. But we went through four or five plays, and I took too long. Yes, it's my responsibility. Normally we have some actions, some plays on the screen to correct, or to see what we are doing right. And there, I think I went a bit overboard." {{cite web |date=June 28, 2024 |title=Argentina boss Lionel Scaloni handed one-match ban and fined after halftime antics in Copa America |url=https://www.goal.com/en-us/lists/argentina-lionel-scaloni-one-match-ban-fined-copa-america/blt3b8e813e59faa00e |access-date=July 15, 2024 |website=Goal.com}} {{cite web |date=June 30, 2024 |title=Explained: Bizarre reason Marcelo Bielsa suspended for Uruguay vs USMNT as Gregg Berhalter's side handed potential boost ahead of huge Copa America clash |url=https://www.goal.com/en-us/lists/explained-bizarre-reason-marcelo-bielsa-suspended-uruguay-usmnt-gregg-berhalter-boost-copa-america-clash/bltc83a9a361a02008e |access-date=July 15, 2024 |website=Goal.com}} {{Cite web |date=June 23, 2024 |title='Unfair and disrespectful'? Opponents call out Mexico's, Argentina's halftime antics at Copa América |url=https://sports.yahoo.com/unfair-and-disrespectful-opponents-call-out-mexicos-argentinas-halftime-antics-at-copa-america-071725716.html |access-date=July 15, 2024 |website=Yahoo Sports}}
+Colombia's head coach [[Néstor Lorenzo]] criticized CONMEBOL's decision to extend the length of the halftime break in the final by 10 minutes to accommodate [[Shakira]]'s halftime set. "When the rules change suddenly for both teams, when the pitch is bad for both sides or when the time to rest between halves is the same for both teams, I can't tell you if it's good or bad or who has an advantage. I don't understand it to be honest," he explained in a news conference. "I think the halftime for the final should be 15 minutes because those are the rules. And because we've been fined when we've walked back onto the pitch 16 minutes later. But now apparently, because there's going to be a concert, we'll be walking back out 20 to 25 minutes later. This could affect the players fitness. They could cool down too much. Those minutes of recovery in the dressing room, people don't understand what it takes to reach those levels." {{cite news |last1=Cardenas |first1=Felipe |last2=Burrows |first2=Ben |title=Colombia coach criticizes Copa America plans for halftime show |url=https://www.nytimes.com/athletic/5635843/2024/07/13/copa-america-halftime-show-shakira/ |date=July 13, 2024 |access-date=July 15, 2024 |work=The New York Times |issn=0362-4331}}
+=== Argentine celebrations ===
+{{see also|2024 Copa América final#Argentina team celebrations|Enzo Fernández#July 2024 video controversy}}
+Following Argentina's victory in the [[2024 Copa América final|final]], a video live-streamed by [[Enzo Fernández]] on social media showed the Argentine players celebrating with alleged racist chants toward the [[France national football team|French national team]]. The [[French Football Federation]] announced it would be lodging a complaint with [[FIFA]]. {{cite web | url=https://www.espn.com/soccer/story/_/id/40575987/france-federation-legal-complaint-racist-argentina-chants-copa | title=France take action over 'racist' Argentina chants | date=July 16, 2024 }} {{cite web | url=https://www.dw.com/en/france-condemns-argentina-footballers-racist-remarks/a-69684417 | title=France condemns Argentina footballers' 'racist remarks' – DW – 07/16/2024 | website=[[Deutsche Welle]] }} {{cite web | url=https://www.usatoday.com/story/sports/soccer/2024/07/16/argentina-song-france-kylian-mbappe-copa-america/74427944007/ | title=Argentina faces calls for discipline over team singing 'racist' song about France players | website=[[USA Today]] }} Fernández's club [[Chelsea F.C.|Chelsea]] announced it would investigate the video. {{cite news |title=Enzo Fernandez's 'racist' video triggers Chelsea investigation after team-mates' fury |url=https://www.telegraph.co.uk/football/2024/07/16/argentina-chelsea-enzo-fernandez-france-racist-copa-america/ |website=The Telegraph |publisher=The Telegraph |access-date=17 July 2024 |last1=Dean |first1=Sam |last2=Rumsby |first2=Ben }} {{cite web |last1=Kinsella |first1=Nizaar |title=Fernandez faces disciplinary action over alleged racist chant |url=https://www.bbc.com/sport/football/articles/c80x1947rxzo |website=BBC Sport |date=July 16, 2024 |publisher=BBC News |access-date=17 July 2024}} Some of Fernández's Chelsea teammates unfollowed him on all of his social media accounts, with his teammate [[Wesley Fofana (footballer)|Wesley Fofana]] described it as "uninhibited racism". {{cite web | url=https://www.bbc.com/sport/football/articles/c80x1947rxzo | title=Enzo Fernandez: Chelsea and Fifa begin action over alleged racist chant video | date=July 16, 2024 }} {{Cite web |title=Chelsea Investigating Enzo Fernandezs Video of Argentina Squad That French Football Federation Alleges is Racist |url=https://www.skysports.com/football/news/11095/13179116/chelsea-investigating-enzo-fernandezs-video-of-argentina-squad-that-french-football-federation-alleges-is-racist |website=www.skysports.com}} Fernández later apologized for the incident. {{cite news | url=https://www.theguardian.com/football/article/2024/jul/17/chelsea-disciplinary-action-enzo-fernandez-racist-chants-argentina | title=Enzo Fernández apologises to Chelsea teammates over racist chants | newspaper=The Guardian | last1=Aarons | first1=Ed }} {{cite web | url=https://www.cnn.com/2024/07/17/sport/enzo-fernandez-apologizes-argentina-racist-chant-spt-intl/index.html | title=Enzo Fernández apologizes for singing racist chant with Argentina teammates about France | website=[[CNN]] | date=July 17, 2024 }}
+Argentina President [[Javier Milei]] congratulated the team for the victory. {{cite news |title=Milei felicita a selección de Argentina por bicampeonato en la Copa América |url=https://www.milenio.com/futbol-internacional/copa-america/javier-milei-celebra-bicampeonato-de-argentina |agency=Milenio |date=14 July 2024}} Many massive celebrations were held in Buenos Aires, Rosario, Córdoba and Mendoza. {{cite news |title=Argentina fans revel in their Copa America triumph, a brief respite from their country's crises |url=https://www.news10.com/news/ap-argentina-fans-revel-in-their-copa-america-triumph-a-brief-respite-from-their-countrys-crises/ |agency=News 10 |date=15 July 2024}}
+== See also ==
+* [[2024 Copa América qualifying play-offs]]
+* [[2024 OFC Men's Nations Cup]]
+* [[2026 Finalissima]]
+* [[UEFA Euro 2024]]
+== Notes ==
+{{notelist}}
+== References ==
+{{reflist}}
+== External links ==
+{{Commons category}}
+* {{Official website|https://copaamerica.com/en/}}
+{{2024 Copa América}}
+{{Copa América}}
+{{2024 Copa América venues}}
+{{2024 in South American football (CONMEBOL)}}
+{{2023–24 in North and Central America, and Caribbean football (CONCACAF)}}
+{{DEFAULTSORT:Copa América}}
+[[Category:2024 Copa América| ]]
+[[Category:Copa América tournaments|2024]]
+[[Category:2024 in South American men's continental football]]
+[[Category:2024 in South American men's international football]]
+[[Category:2024 in American soccer]]
+[[Category:Men's international association football competitions hosted by the United States|2024]]
+[[Category:June 2024 sports events in the United States]]
+[[Category:July 2024 sports events in the United States]]

@@ -1,0 +1,1205 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=2027_FIFA_Women%27s_World_Cup
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=2027_FIFA_Women%27s_World_Cup
+HTTP 200
+Fetched: 2026-12-24T02:15:25.150Z
+
+{{short description|International football competition}}
+{{Use British English|date=July 2019}}
+{{Use dmy dates|date=November 2026}}
+{{Infobox international football competition
+| name = FIFA Women's World Cup
+| year = 2027
+| other_titles = Copa do Mundo Feminina da FIFA 2027
+| host_country = Brazil
+| dates = 24 June – 25 July
+| image = 2027 FIFA Women's World Cup.svg
+| image_size = {{Logo size|FIFA trophy}}
+| num_teams = 32
+| confederations = 6
+| venues = 8
+| cities = 8
+| champions_other =
+| count =
+| runner_up_other =
+| third_place_other =
+| fourth_place_other =
+| matches =
+| goals =
+| attendance =
+| top_scorer =
+| best_player =
+| best_goalkeeper =
+| best_young_player =
+| fair_play_award =
+| prev_season = [[2023 FIFA Women's World Cup|2023]]
+| next_season = ''[[2031 FIFA Women's World Cup|2031]]''
+| updated =
+}}
+The '''2027 FIFA Women's World Cup''' is scheduled to be the 10th edition of the [[FIFA Women's World Cup]], the quadrennial international [[Women's association football|women's]] [[association football|football]] championship contested by the [[List of women's national association football teams|women's national teams]] of the member associations of [[FIFA]]. The tournament will include 32 teams for the second time after FIFA announced the expansion of the tournament in July 2019. {{cite news |url=https://www.fifa.com/tournaments/womens/womensworldcup/france2019/media-releases/fifa-council-unanimously-approves-the-expansion-of-the-fifa-women-s-world-cup-to |title=FIFA Council unanimously approves expanded 32-team field for FIFA Women's World Cup |publisher=FIFA |date=31 July 2019 |access-date=31 July 2019}} [[Spain women's national football team|Spain]] are the defending champions, having won their first title in [[2023 FIFA Women's World Cup|2023]]. This will be the second and last edition of the tournament to be contested by 32 teams, with FIFA expanding to 48 teams for the next edition in [[2031 FIFA Women's World Cup|2031]]. {{cite news |url=https://www.bbc.co.uk/sport/football/articles/c9venlzl7kjo |title=UK set to host 2035 Women's World Cup as only 'valid' bid |publisher=BBC |date=3 April 2025 |access-date=3 April 2025}}
+On 17 May 2024, FIFA announced that [[Brazil]] won the hosting rights, making this the first FIFA Women's World Cup to be held in [[South America]] and [[Latin America]]. {{cite news |url=https://www.reuters.com/sports/soccer/maracana-one-eight-stadiums-2027-womens-world-cup-2025-05-07/ |title=Maracana one of eight stadiums for 2027 Women's World Cup |work=Reuters |date=7 May 2025 |language=en |access-date=15 June 2026}} {{cite web|url=https://apnews.com/article/womens-world-cup-2027-fifa-brazil-715931c7a235886e47a21498ec5d2229|title=Brazil is chosen to host soccer's 2027 Women's World Cup following a vote by FIFA's 211 members |publisher=Associated Press|first=Lerpong |last=Amsa-ngiam|date=17 May 2024|access-date=17 May 2024}} {{Cite news |date=17 May 2024 |url=https://www.espn.com/soccer/story/_/id/40159680/brazil-awarded-2027-women-world-cup-fifa|title=FIFA vote awards Brazil 2027 Women's World Cup|access-date=17 May 2024|work=ESPN}} Brazil will become the sixth country—after Sweden, the United States, Germany, France, and Canada—to host both the men's and women's World Cup, having hosted the men's tournament in [[1950 FIFA World Cup|1950]] and [[2014 FIFA World Cup|2014]]. It is also the first country to host eight different [[FIFA#Tournaments|FIFA competitions]].{{efn-ua|Brazil hosted the [[Football at the 2016 Summer Olympics|2016 Olympic football tournaments]], the [[2000 FIFA Club World Championship]], the [[2013 FIFA Confederations Cup]], the [[2019 FIFA U-17 World Cup]], the [[2008 FIFA Futsal World Cup]], and the first three editions of the FIFA-organised [[FIFA Beach Soccer World Cup|Beach Soccer World Cup]] in [[2005 FIFA Beach Soccer World Cup|2005]], [[2006 FIFA Beach Soccer World Cup|2006]], and [[2007 FIFA Beach Soccer World Cup|2007]].}}
+==Host selection==
+{{Main|2027 FIFA Women's World Cup bids|Brazil 2027 FIFA Women's World Cup bid}}
+On 23 March 2023, FIFA announced that bidding had begun for the 2027 FIFA Women's World Cup. Member associations interested in hosting the tournament had to submit a declaration of interest by 21 April, and provide the completed bidding registration by 8 December. Fourteen countries initially indicated interest in hosting the event. These were Brazil, Chile, Italy, Mexico, South Africa, and the United States, along with the two joint bids of Belgium–Germany–Netherlands and Denmark–Finland–Iceland–Norway–Sweden (the "Nordic bid"). Chile, Italy, South Africa and the Nordic countries would later drop out, while the U.S. Soccer Federation and the Mexican Football Federation merged their bids into a joint submission. The U.S. and Mexico withdrew their bid in April 2024—just weeks before the host selection—to focus on the [[2031 FIFA Women's World Cup|2031 Women's World Cup]] instead. {{cite web |last1=Spencer |first1=Jamie |title=USA and Mexico withdraw joint bid for 2027 Women's World Cup and look to 2031 instead |url=https://www.goal.com/en-bh/lists/usa-mexico-withdraw-joint-bid-2027-womens-world-cup-2031-instead/bltec06f3a3353eb333 |website=[[Goal.com]] |access-date=29 April 2024 |archive-url=https://web.archive.org/web/20240429231133/https://www.goal.com/en-bh/lists/usa-mexico-withdraw-joint-bid-2027-womens-world-cup-2031-instead/bltec06f3a3353eb333#cs6fab2c72e1c0858e |archive-date=29 April 2024 |date=29 April 2024 |quote=The United States and Mexico will prioritise a bid for the 2031 Women's World Cup after officially pulling out of the race to host in 2027. |url-status=dead}} {{cite web |last1=Kassouf |first1=Jeff |title=U.S., Mexico withdraw 2027 Women's World Cup bid, look to 2031 |url=https://www.espn.com/soccer/story/_/id/40051720/usa-mexico-withdraw-2027-womens-world-cup-bid |website=[[ESPN]] |access-date=29 April 2024 |archive-url=https://web.archive.org/web/20240429230859/https://www.espn.com/soccer/story/_/id/40051720/usa-mexico-withdraw-2027-womens-world-cup-bid |archive-date=29 April 2024 |date=29 April 2024 |quote=U.S. Soccer and the Mexican Football Federation have withdrawn their bid to jointly host the 2027 Women's World Cup and will instead focus on securing the 2031 Women's World Cup... |url-status=live}}
+===Voting===
+Voting for the host took place on 17 May 2024, during the [[FIFA Congress|74th FIFA Congress]] in [[Bangkok]], and it was open to 207 eligible member associations. The Brazilian bid won with 119 ballots, while the Belgium–Germany–Netherlands bid received 78 ballots. [[Costa Rican Football Federation|Costa Rica]], [[Curaçao Football Federation|Curaçao]], [[Dominican Football Federation|Dominican Republic]], [[Namibia Football Association|Namibia]], [[Nigeria Football Federation|Nigeria]], [[Sudan Football Association|Sudan]], and [[Togolese Football Federation|Togo]] abstained from the vote, [[Libyan Football Federation|Libya]] did not vote for either candidate, and [[Norwegian Football Federation|Norway]] and the [[Philippine Football Federation|Philippines]] were unable to vote due to technical difficulties. {{cite web |title=74th FIFA Congress Bangkok 2024 - Voting results |url=https://digitalhub.fifa.com/m/1ba0ceb65388e91a/original/Appointment-of-the-FIFA-Women-s-World-Cup-2027-host-s-by-the-FIFA-Congress-Voting-results.pdf |website=fifa.com |access-date=12 July 2025| date=17 May 2024}}
+{| class="wikitable" style="margin: 0 auto;text-align: left"
+|+74th [[FIFA Congress]] vote
+!rowspan="2"|Nation
+!Vote
+!Map
+|-
+!Round 1
+|rowspan=4|[[File:2027 FIFA Women's World Cup Voting Results.png|420px]]
+|- style="background:#BBF3BB"
+|align=left|Brazil
+|align=center|119
+|-
+|align=left|Belgium
+Germany
+Netherlands
+|align=center|78
+|-
+|align=left|None of the bids
+|align=center|3
+|-
+|align=left|Abstentions
+|align=center|7
+|rowspan=3|
+{|
+|-
+!Allowed to vote !!style="padding-left:10px"|Banned from voting
+|-
+|{{legend|#867650|Voted for Brazilian bid}}||style="padding-left:10px"|{{legend|#FFBD41|Brazil}}
+|-
+|{{legend|#2770AB|Voted for BNG bid}}||style="padding-left:10px"|{{legend|#55208D|Belgium–Germany–Netherlands}}
+|-
+|{{legend|#008E2A|Voted for neither}}||style="padding-left:10px"|{{legend|#C1C1C1|Not a FIFA member}}
+|-
+|{{legend|#B32A2F|Abstained from voting}}
+|}
+|-
+!align=left|Total votes
+!207
+|-
+!align=left|Majority required
+!104
+|}
+==Format==
+The Women's World Cup, since the [[2023 FIFA Women's World Cup|2023 edition]], opens with a group stage consisting of eight groups of four teams, with the top two teams from each group advancing to [[Elimination tournament|knockout rounds]], starting with a round of 16 teams. The number of games played overall is 64. As with all FIFA tournaments starting from the [[2025 FIFA Club World Cup]], head to head results are the first tiebreaker when teams are tied in points.
+==Venues==
+{{OSM Location map|nolabels=1|width=250|height=260|coord={{coord|-18|-43}}|zoom=3|shapeD=circle|shape-colorD=green|mark-sizeD=8|label-sizeD=12,background,outline|label-posD=east|caption=Locations of the host cities of the 2027 FIFA Women's World Cup|label1='''[[Belo Horizonte]]'''|mark-coord1={{Coord|-19.8659|-43.9711}}|mark-title1=[[Belo Horizonte]]|mark-description1=[[Mineirão|Estádio Mineirão]]|label2='''[[Brasília]]'''|mark-coord2={{Coord|-15.7835|-47.8992}}|mark-title2=[[Brasília]]|mark-description2=[[Estádio Mané Garrincha|Arena Elo Mané Garrincha]]|label3='''[[Fortaleza]]'''|mark-coord3={{Coord|-3.8072|-38.5225}}|mark-title3=[[Fortaleza]]|mark-description3=[[Castelão (Ceará)|Arena Castelão]]|label4='''[[Porto Alegre]]'''|mark-coord4={{Coord|-30.0655|-51.2359}}|mark-title4=[[Porto Alegre]]|mark-description4=[[Estádio Beira-Rio]]|label5='''[[Recife]]'''|mark-coord5={{Coord|-8.0407|-35.0082}}|mark-title5=[[Recife]]|mark-description5=[[Arena Pernambuco]]|label6='''[[Rio de Janeiro]]'''|mark-coord6={{Coord|-22.9122|-43.2302}}|label-pos6=southeast|mark-title6=[[Rio de Janeiro]]|mark-description6=[[Maracanã Stadium|Estádio do Maracanã]]|label7='''[[Salvador, Bahia|Salvador]]'''|mark-coord7={{Coord|-12.9788|-38.5043}}|mark-title7=[[Salvador, Bahia|Salvador]]|mark-description7=[[Arena Fonte Nova]]|label8='''[[São Paulo]]'''|mark-coord8={{Coord|-23.5453|-46.4742}}|label-pos8=west|mark-title8=[[São Paulo]]|mark-description8=[[Arena Corinthians]]}}
+Eight stadiums will be used for the tournament, all of which hosted matches during the [[2014 FIFA World Cup]]. {{Cite web|url=https://www.cwbnews.com.br/2024/05/sem-jogos-curitiba-ainda-quer.html|title=Sem jogos, Curitiba ainda quer participar da Copa do Mundo Feminina em 2027|date=20 May 2024|website=cwbnews.com.br|language=pt-br}} {{Cite web|url=https://ric.com.br/ricesporteclube/futebol-feminino/curitiba-deve-ficar-fora-da-copa-do-mundo-feminina-2027/|title=Curitiba deve ficar fora da Copa do Mundo Feminina 2027|language=pt-br|first=Mariana|last=Becker|date=17 May 2024|website=RIC.com.br}} After Brazil received the hosting rights, the city of [[Natal, Rio Grande do Norte|Natal]] expressed an interest in becoming a host city. {{Cite web|url=https://ge.globo.com/rn/noticia/2024/08/03/fnf-e-trade-turistico-se-unem-para-pleitear-natal-como-sede-da-copa-do-mundo-feminina-2027.ghtml|title=FNF e trade turístico se unem para pleitear Natal como sede da Copa do Mundo Feminina 2027|date=3 August 2024|website=GE.Globo.com|language=pt-br}} {{Cite web|url=https://opoti.com.br/natal-mobiliza-setor-turistico-em-busca-de-vaga-na-copa-do-mundo-feminina-2027/|title=Natal mobiliza setor turístico em busca de vaga na Copa do Mundo Feminina 2027|first=Luan|last=Conceição|date=1 August 2024 |website=opoti.com.br|language=pt-br}}
+On 22 August 2024, it was confirmed by the CBF that the [[Mangueirão|Estádio Mangueirão]] in [[Belém]] would also be one of the host city candidates, the only city that did not host the 2014 World Cup to make the shortlist. Belém was originally part of the Brazilian bid back in March 2023. However, the city was left out of the final September project due to the fact that the Mangueirão was still in the final stages of its renovation. {{Cite web|url=https://ge.globo.com/futebol/futebol-internacional/noticia/2024/08/22/cbf-inclui-belem-como-candidata-a-receber-jogos-da-copa-feminina-de-2027.ghtml|title=CBF inclui Belém como candidata a receber jogos da Copa Feminina de 2027|date=22 August 2024|website=GE.Globo.com|language=pt-br}} {{Cite web|url=https://www.cbf.com.br/a-cbf/noticias/detalhes/informes/cbf-anuncia-mangueirao-como-cidade-candidata-a-sede-da-copa-do-mundo-feminina-2027|title=CBF anuncia Belém como cidade candidata a sede da Copa do Mundo Feminina 2027|date=22 August 2024|publisher=[[Brazilian Football Confederation]]|language=pt-br}}
+On 3 September 2024, Belém and Natal were included in the FIFA's selection process. {{cite web |date=3 September 2024|title=Twelve FIFA Women's World Cup 2027 candidate host cities begin selection process|url=https://www.fifa.com/en/tournaments/womens/womensworldcup/brazil-2027/articles/twelve-candidate-host-cities-begin-selection-process|publisher=Fédération Internationale de Football Association |website=FIFA.com}} Inspection visits took place between September and November 2024. {{Cite web|url=https://ge.globo.com/rn/noticia/2024/09/05/copa-do-mundo-feminina-comitiva-da-fifa-visita-natal-no-dia-7-de-outubro.ghtml|title=Copa do Mundo Feminina: comitiva da Fifa visita Natal no dia 9 de outubro|date=5 September 2024 |website=GE.Globo.com|language=pt-br}} Further inspections for training sites and hotels began in February 2025. {{Cite web|url=https://www.insideworldfootball.com/2025/02/19/fifa-starts-brazilian-site-visits-prep-2027-womens-world-cup/|title=FIFA starts Brazilian site visits in prep for 2027 Women's World Cup|date=19 February 2025|work=insideworldfootball.com}}
+On 7 May 2025, the venues selected to host matches during the tournament were announced. {{Cite web|url=https://inside.fifa.com/organisation/media-releases/eight-vibrant-host-cities-to-dazzle-the-world-at-fifa-womens-world-cup-brazil-2027|title=Eight vibrant Host Cities to dazzle the world at the FIFA Women's World Cup Brazil 2027™|publisher=Fédération Internationale de Football Association |website=FIFA.com|date=7 May 2025}}
+{| class="wikitable" style="text-align:center"
+|-
+! width="20%" | [[Rio de Janeiro]]
+! width="20%" | [[Brasília]]
+! width="20%" | [[Belo Horizonte]]
+! width="20%" | [[Fortaleza]]
+|-
+| [[Maracanã Stadium|Estádio do Maracanã]]
+| [[Estádio Nacional Mané Garrincha|Arena Elo Mané Garrincha]]
+''' (Estádio Nacional) '''
+| [[Mineirão|Estádio Mineirão]]
+| [[Castelão (Fortaleza)|Arena Castelão]]
+|-
+| Capacity: '''73,139'''
+| Capacity: '''69,910'''
+| Capacity: '''66,658'''
+| Capacity: '''57,867'''
+|-
+| [[File:Maracana 2022.jpg|200x200px]]
+| [[File:Brasilia aerea estadio nacional.jpg|200x200px]]
+| [[File:Mineirão (Top View).jpg|200x200px]]
+| [[File:Fortaleza Arena on March 2014..jpg|199x199px]]
+|-
+! [[Porto Alegre]]
+! [[São Paulo]]
+! [[Salvador, Bahia|Salvador]]
+! [[Recife]]{{efn-ua|The [[Arena Pernambuco]] is located in [[São Lourenço da Mata]], [[Pernambuco]].}}
+|-
+| [[Estádio Beira-Rio]]
+| [[Arena Corinthians|Neo Química Arena]]
+''' (Arena Itaquera) '''
+| [[Arena Fonte Nova|Arena Acelen Fonte Nova]]
+''' (Arena Fonte Nova) '''
+| [[Arena Pernambuco]]
+|-
+| Capacity: '''50,848'''
+| Capacity: '''48,905'''
+| Capacity: '''47,902'''
+| Capacity: '''45,440'''
+|-
+| [[File:Vista Aérea Beira-Rio.jpg|200x200px]]
+| [[File:ARENA CORINTHIANS.jpg|200x200px]]
+| [[File:Aerea Fontenova.jpg|200x200px]]
+| [[File:Arena Pernambuco Recife.jpg|200x200px]]
+|}
+===Team base camps===
+Base camps will be used by the 32 national squads to stay and train before and during the Women's World Cup tournament. {{Cite web|url=https://teamshub.fifa.org/tournament/brochure/team-base-camp?tid=2e102506-ee14-497a-bd1b-cc32ceb3c34a|title=FIFA - Teams App - tournament|website=teamshub.fifa.org}}
+{|class="wikitable sortable mw-collapsible mw-collapsed"
+|-
+!Team
+!Hotel
+!Training site
+|-
+| TBD
+| Novotel Manaus, [[Manaus, Amazonas]]
+| [[Associação Esportiva 3B da Amazônia|Instituto 3B]], Manaus, Amazonas
+|-
+| TBD
+| Tivoli Maiorana Belem, [[Belém|Belém, Pará]]
+| [[Baenão|Estádio Baenão]], Belém, Pará
+|-
+| TBD
+| Grand Mercure Belém do Pará, Belém, Pará
+| [[Estádio da Curuzu]], Belém, Pará
+|-
+| TBD
+| Bourbon Hotel Fortaleza, [[Fortaleza, Ceará]]
+| CT do [[Floresta Esporte Clube|Floresta]], Fortaleza, Ceará
+|-
+| TBD
+| Bourbon Hotel Fortaleza, Fortaleza, Ceará
+| [[University of Fortaleza|UNIFOR]], Fortaleza, Ceará
+|-
+| TBD
+| Praiamar Arena Hotel, [[Natal, Rio Grande do Norte]]
+| [[Frasqueirão|Estádio Frasqueirão]], Natal, Rio Grande do Norte
+|-
+| TBD
+| Praiamar Arena Hotel, Natal, Rio Grande do Norte
+| [[Arena das Dunas]], Natal, Rio Grande do Norte
+|-
+| TBD
+| SERHS Natal Grand Hotel & Resort, Natal, Rio Grande do Norte
+| Arena [[América Futebol Clube (RN)|América]], [[Parnamirim, Rio Grande do Norte]]
+|-
+| TBD
+| [[Serra Branca Esporte Clube|Serra Branca]] On-Site Accommodation, [[Campina Grande|Campina Grande, Paraíba]]
+| CT do Serra Branca, Campina Grande, Paraíba
+|-
+| TBD
+| Slaviero Hotel Campina Grande, Campina Grande, Paraíba
+| CT do Serra Branca, Campina Grande, Paraíba
+|-
+| TBD
+| Hotel [[Retrô Futebol Clube Brasil|Retrô]] Brasil, [[Camaragibe|Camaragibe, Pernambuco]]
+| CT do Retrô, Camaragibe, Pernambuco
+|-
+| TBD
+| Beach Class Convention by MAI, [[Recife|Recife, Pernambuco]]
+| CT do [[Sport Club do Recife|Sport Recife]], Recife, Pernambuco
+|-
+| TBD
+| Beach Class Convention by MAI, Recife, Pernambuco
+| CT do [[Clube Náutico Capibaribe|Náutico]], Recife, Pernambuco
+|-
+| TBD
+| [[Best Western]] Premier Maceio, [[Maceió, Alagoas]]
+| [[Estádio Rei Pelé]], Maceió, Alagoas
+|-
+| TBD
+| VIDAM Hotel Aracaju, [[Aracaju, Sergipe]]
+| [[Batistão|Arena Batistão]], Aracaju, Sergipe
+|-
+| TBD
+| Del Mar Hotel Aracaju, Aracaju, Sergipe
+| Estádio Sabino Ribeiro, Aracaju, Sergipe
+|-
+| TBD
+| Tivoli Ecoresort Praia do Forte Bahia, [[Mata de São João|Mata de São João, Bahia]]
+| CT Praia do Forte, Mata de São João, Bahia
+|-
+| TBD
+| Eco Bahia Hotel Porto Seguro, [[Porto Seguro|Porto Seguro, Bahia]]
+| Estádio Agnaldo Bento, Porto Seguro, Bahia
+|-
+| TBD
+| Hotel Deville Prime Cuiabá, [[Cuiabá|Cuiabá, Mato Grosso]]
+| CT do [[Cuiabá Esporte Clube|Cuiabá]], Cuiabá, Mato Grosso
+|-
+| TBD
+| Transamérica Collection Orion, [[Goiânia, Goiás]]
+| [[Estádio Olímpico Pedro Ludovico|Estádio Olímpico]], Goiânia, Goiás
+|-
+| TBD
+| [[Holiday Inn]] Goiânia, Goiânia, Goiás
+| CT do [[Vila Nova Futebol Clube|Vila Nova]], Goiânia, Goiás
+|-
+| TBD
+| SJ Premium Hotels by Atlantica, Goiânia, Goiás
+| [[Estádio Annibal Batista de Toledo]], [[Aparecida de Goiânia|Aparecida de Goiânia, Goiás]]
+|-
+| TBD
+| Hotel Royal Tulip Brasília Alvorada, [[Brasília|Brasília, Federal District]]
+| CT do [[Brasiliense FC|Brasiliense]], Brasília, Federal District
+|-
+| TBD
+| Brasília Palace Hotel, Brasília, Federal District
+| CECAF, Brasília, Federal District
+|-
+| TBD
+| CICB Hospitality, Brasília, Federal District
+| Estádio JK Paranoá, Paranoá, Federal District
+|-
+| TBD
+| Golden Tulip Porto Vitória, [[Vitória, Espírito Santo]]
+| AERT, [[Serra, Espírito Santo]]
+|-
+| TBD
+| Hotel Senac Ilha do Boi, Vitória, Espírito Santo
+| [[Estádio Kleber Andrade]], [[Cariacica|Cariacica, Espírito Santo]]
+|-
+| TBD
+| Sheraton Vitória Hotel, Vitória, Espírito Santo
+| Estádio Kleber Andrade, [[Cariacica|Cariacica, Espírito Santo]]
+|-
+| TBD
+| [[North Esporte Clube|North EC]] On-Site Accommodation, [[Montes Claros, Minas Gerais]]
+| CT do North EC, Montes Claros, Minas Gerais
+|-
+| TBD
+| Hotel Intercity Montes Claros, Montes Claros, Minas Gerais
+| CT do North EC, Montes Claros, Minas Gerais
+|-
+| TBD
+| Hotel Tulip Inn Sete Lagoas, [[Sete Lagoas, Minas Gerais]]
+| [[Arena do Jacaré]], Sete Lagoas, Minas Gerais
+|-
+| TBD
+| Transamerica Lagoa Santa, [[Lagoa Santa, Minas Gerais]]
+| [[Cidade do Galo|CT do Atlético Mineiro]], [[Vespasiano]], Minas Gerais
+|-
+| TBD
+| Quality Hotel Pampulha & Convention Center, [[Belo Horizonte, Minas Gerais]]
+| Arena Gregorão, [[Contagem]], Minas Gerais
+|-
+| TBD
+| Intercity BH Expo, [[Belo Horizonte, Minas Gerais]]
+| CT do [[América Futebol Clube (MG)|América Mineiro]], Belo Horizonte, Minas Gerais
+|-
+| TBD
+| [[Granja Comary]] On-Site Accommodation, [[Teresópolis|Teresópolis, Rio de Janeiro]]
+| Granja Comary, Teresópolis, Rio de Janeiro
+|-
+| TBD
+| Windsor Leme, [[Rio de Janeiro]]
+| EsEFEx, Rio de Janeiro
+|-
+| TBD
+| Windsor Leme, [[Rio de Janeiro]]
+| [[Estádio Luso Brasileiro]], Rio de Janeiro
+|-
+| TBD
+| CDesign Hotel, Rio de Janeiro
+| CT SAFERJ, Rio de Janeiro
+|-
+| TBD
+| Radisson Rio de Janeiro Barra, Rio de Janeiro
+| CT SAFERJ, Rio de Janeiro
+|-
+| TBD
+| Hyatt Place São José do Rio Preto, [[São José do Rio Preto|São José do Rio Preto, São Paulo]]
+| CT 1 do [[Mirassol Futebol Clube|Mirassol]], [[Mirassol|Mirassol, São Paulo]]
+|-
+| TBD
+| Le Privilège Mont Blanc, [[Ribeirão Preto|Ribeirão Preto, São Paulo]]
+| [[Estádio Santa Cruz]], Ribeirão Preto, São Paulo
+|-
+| TBD
+| Hotel JP Ribeirão Preto Resort & Convenções, Ribeirão Preto, São Paulo
+| Estádio Santa Cruz, Ribeirão Preto, São Paulo
+|-
+| TBD
+| Novotel Itu Golf & Resort, [[Itu, São Paulo]]
+| [[Estádio Novelli Júnior]], Itu, São Paulo
+|-
+| TBD
+| Oto Hotel Resort Convention e Spa, Itu, São Paulo
+| Oto Hotel Resort Convention e Spa Ltda, Itu, São Paulo
+|-
+| TBD
+| Tera Itu Resort, Itu, São Paulo
+| CT do [[Clube Atlético Sorocaba|Atlético Sorocaba]], Sorocaba, São Paulo
+|-
+| TBD
+| Atlético Sorocaba On-Site Accommodation, [[Sorocaba, São Paulo]]
+| CT do Atlético Sorocaba, Sorocaba, São Paulo
+|-
+| TBD
+| CT Dartanhã On-site Accommodation, [[Guararema|Guararema, São Paulo]]
+| CT Dartanhã, Guararema, São Paulo
+|-
+| TBD
+| Guararema Parque Hotel, Guararema, São Paulo
+| CT Dartanhã, Guararema, São Paulo
+|-
+| TBD
+| Hotel Araucária Flat, [[Araraquara|Araraquara, São Paulo]]
+| [[Fonte Luminosa|Arena Fonte Luminosa]], Araraquara, São Paulo
+|-
+| TBD
+| Hotel Araraquara by [[Mercure Hotels|Mercure]], [[Araraquara|Araraquara, São Paulo]]
+| Arena Fonte Luminosa, Araraquara, São Paulo
+|-
+| TBD
+| Royal Palm Plaza Resort, [[Campinas|Campinas, São Paulo]]
+| [[Estádio Brinco de Ouro da Princesa|Estádio Brinco de Ouro]], Campinas, São Paulo
+|-
+| TBD
+| Royal Palm Tower Anhanguera, Campinas, São Paulo
+| Estádio Brinco de Ouro, Campinas, São Paulo
+|-
+| TBD
+| Hotel Vitória Concept Campinas, Campinas, São Paulo
+| [[Estádio Moisés Lucarelli]], Campinas, São Paulo
+|-
+| TBD
+| [[CFA Cotia]] On-Site Accommodation, [[Cotia, São Paulo]]
+| CFA Cotia, Cotia, São Paulo
+|-
+| TBD
+| Novotel SP Center Norte, [[São Paulo]]
+| CT da [[Associação Portuguesa de Desportos|Portuguesa]], São Paulo
+|-
+| TBD
+| Class Hotel Rio Claro, [[Rio Claro, São Paulo]]
+| [[Estádio Benito Agnelo Castellano|Estádio Benitão]], Rio Claro, São Paulo
+|-
+| TBD
+| Bourbon Resort Atibaia, [[Atibaia|Atibaia, São Paulo]]
+| CT do Bourbon Resort Atibaia, Atibaia, São Paulo
+|-
+| TBD
+| Bourbon Resort Atibaia, Atibaia, São Paulo
+| CT do Sfera FC, [[Jarinu|Jarinu, São Paulo]]
+|-
+| TBD
+| Porto Feliz Executive Hotel, [[Porto Feliz|Porto Feliz, São Paulo]]
+| CT do [[Desportivo Brasil]], Porto Feliz, São Paulo
+|-
+| TBD
+| Hotel [[Groupe du Louvre|Golden Tulip]] São José dos Campos, [[São José dos Campos, São Paulo]]
+| [[Estádio Martins Pereira]], São José dos Campos, São Paulo
+|-
+| TBD
+| Novotel São José dos Campos, São José dos Campos, São Paulo
+| Estádio Martins Pereira, São José dos Campos, São Paulo
+|-
+| TBD
+| [[Sheraton Hotels and Resorts|Sheraton]] Santos Hotel, Santos, São Paulo
+| CT Rei Pelé, Santos, São Paulo
+|-
+| TBD
+| Novotel Santos Gonzaga, [[Santos, São Paulo]]
+| [[CT Rei Pelé]], Santos, São Paulo
+|-
+| TBD
+| [[Radisson Hotels|Radisson]] Hotel Curitiba, [[Curitiba, Paraná]]
+| CT do [[Coritiba Foot Ball Club|Coritiba]], Curitiba, Paraná
+|-
+| TBD
+| Hotel Qoya Curitiba By [[Hilton Hotels & Resorts|Hilton]], Curitiba, Paraná
+| [[Estádio Couto Pereira]], Curitiba, Paraná
+|-
+| TBD
+| Bourbon Londrina Hotel, [[Londrina, Paraná]]
+| Estádio Vitorino Gonçalves Dias, Londrina, Paraná
+|-
+| TBD
+| JK Premium Hotel e Eventos, Londrina, Paraná
+| Estádio Vitorino Gonçalves Dias, Londrina, Paraná
+|-
+| TBD
+| [[Novotel]] Itajaí, [[Itajaí|Itajaí, Santa Catarina]]
+| [[Estádio Hercílio Luz]], Itajaí, Santa Catarina
+|-
+| TBD
+| Sandri Palace Hotel, Itajaí, Santa Catarina
+| [[Arena Barra FC]], Itajaí, Santa Catarina
+|-
+| TBD
+| K-Platz Hotel Florianopolis, [[Florianópolis, Santa Catarina]]
+| [[Estádio da Ressacada]], Florianópolis, Santa Catarina
+|-
+| TBD
+| K-Platz Hotel Florianopolis, Florianópolis, Santa Catarina
+| [[Estádio Orlando Scarpelli]], Florianópolis, Santa Catarina
+|-
+| TBD
+| Vila Ventura Eco Resort, [[Viamão|Viamão, Rio Grande do Sul]]
+| CT do [[Futebol com Vida]], Viamão, Rio Grande do Sul
+|-
+| TBD
+| Hotel Intercity Caxias do Sul, [[Caxias do Sul|Caxias do Sul, Rio Grande do Sul]]
+| [[Estádio Centenário]], Caxias do Sul, Rio Grande do Sul
+|-
+| TBD
+| Blue Tree Towers Caxias do Sul, Caxias do Sul, Rio Grande do Sul
+| CT do [[Esporte Clube Juventude|Juventude]], Caxias do Sul, Rio Grande do Sul
+|-
+| TBD
+| Spa do Vinho Condomínio Vitivinícola, [[Bento Gonçalves, Rio Grande do Sul]]
+| [[Estádio Parque Esportivo Montanha dos Vinhedos|Estádio Montanha dos Vinhedos]], Bento Gonçalves, Rio Grande do Sul
+|}
+==Teams==
+===Qualification===
+{{Main|2027 FIFA Women's World Cup qualification}}
+[[File:2027 FIFA Women's World Cup qualification map.svg|thumb|459x459px|{{Legend|#0000ff|Team qualified}}{{Legend|#2fc0ff|Team still able to qualify}}{{Legend|#ffcc00|Team eliminated}}{{legend|#000000|Team withdrew or suspended}}{{legend|#a3a3a3|Did not enter}}{{legend|#cccccc|No women's team or not a [[FIFA]] member}}]]
+Three of FIFA's confederations ([[Asian Football Confederation|AFC]], [[Confederation of African Football|CAF]] and [[CONCACAF]]) organise their qualifications through [[2027 FIFA Women's World Cup qualification|continental championships]], while the other three ([[2027 FIFA Women's World Cup qualification (CONMEBOL)|CONMEBOL]], [[2027 FIFA Women's World Cup qualification (OFC)|OFC]] and [[2027 FIFA Women's World Cup qualification (UEFA)|UEFA]]) organise their own qualifying competitions. The [[Brazil women's national football team|Brazil national team]] qualified automatically as a host. [[Russia women's national football team|Russia]] had been suspended from all FIFA and UEFA competitions since 28 February 2022 due to the [[2022 Russian invasion of Ukraine|Russian invasion of Ukraine]], {{cite press release|url=https://www.fifa.com/tournaments/mens/worldcup/qatar2022/media-releases/fifa-uefa-suspend-russian-clubs-and-national-teams-from-all-competitions |title=FIFA/UEFA suspend Russian clubs and national teams from all competitions |publisher=FIFA |date=28 February 2022}} {{cite web |url=https://www.uefa.com/news-media/news/0275-150c9887cacb-882c686f407f-1000--uefa-decisions-for-upcoming-competitions-relating-to-the-ongoin/ |title=UEFA decisions for upcoming competitions relating to the ongoing suspension of Russian national teams and clubs |publisher=UEFA |date= 2 May 2022}} and were excluded from the European qualification process. {{cite magazine |url=https://editorial.uefa.com/resources/0291-1bfab0dd2548-3c035c060954-1000/20240930_circular_2024_53_en.zip |title=2025 UEFA Women's Nations League and 2026 Women's European Qualifiers for the 2027 FIFA Women's World Cup |number=53/2024 |magazine=UEFA Circular Letter |format=ZIP |publisher=[[UEFA]] |date=30 September 2024 |access-date=16 November 2024}} In July 2026, UEFA threatened to boycott all FIFA competitions if the [[FIFA Forward Enterprise]] proposal went ahead, which would have then placed UEFA's qualification spots in doubt.
+The allocation of slots below was approved by the [[FIFA Council]] on 10 December 2024. {{cite web|url=https://www.fifa.com/en/tournaments/womens/womensworldcup/articles/tournament-dates-confirmed-play-offs|title=FIFA Women's World Cup Brazil 2027 dates confirmed|publisher=FIFA|date=10 December 2024|access-date=11 December 2024}} The slot for the host nation was taken directly from the quotas allocated to their confederation.
+*AFC (Asia): 6 slots
+*CAF (Africa): 4 slots
+*CONCACAF (North America, Central America and the Caribbean): 4 slots
+*CONMEBOL (South America): 3 slots (including hosts [[Brazil women's national football team|Brazil]])
+*OFC (Oceania): 1 slot
+*UEFA (Europe): 11 slots
+*[[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)|Inter-confederation play-off tournament]]: 3 slots
+A ten-team [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)|play-off tournament]] will decide the final three spots at the Women's World Cup. The play-off slot allocation is as follows:
+*AFC (Asia): 2 slots
+*CAF (Africa): 2 slots
+*CONCACAF (North America, Central America and the Caribbean): 2 slots
+*CONMEBOL (South America): 2 slots
+*OFC (Oceania): 1 slot
+*UEFA (Europe): 1 slot
+[[Algeria women's national football team|Algeria]] and [[Malawi women's national football team|Malawi]] will make their debuts in any FIFA women's tournament, while Malawi became the lowest ranked team to ever qualify for a World Cup in either gender. [[Iceland women's national football team|Iceland]] also makes their debut, removing their status as the highest ranked team to have never qualified, with that title now going to [[Belgium women's national football team|Belgium]].{{cn|date=December 2026}} [[North Korea women's national football team|North Korea]] returns after last appearing in [[2011 FIFA Women's World Cup|2011]]. [[Mexico women's national football team|Mexico]] returned after failing to qualify for the last 2 editions, appearing last in [[2015 FIFA Women's World Cup|2015]]. [[Cameroon women's national football team|Cameroon]] returns after not making the [[2023 FIFA Women's World Cup|2023]] edition and became the first country to ever qualify for the Women's World Cup after initially failing to, as a late expansion to the [[2026 Women's Africa Cup of Nations]] gave them a reprieve. [[Nigeria women's national football team|Nigeria]] failed to qualify for the Women's World Cup for the first time in their history.
+===Qualified teams===
+{{div col|colwidth=20em}}
+{{no col break|
+'''[[2026 AFC Women's Asian Cup|AFC]]''' (6)
+* {{#invoke:flag|fbw|AUS}}
+* {{#invoke:flag|fbw|CHN}}{{efn-ua|Recognised as China PR by FIFA}}
+* {{#invoke:flag|fbw|JPN}}
+* {{#invoke:flag|fbw|PRK}}{{efn-ua|Recognised as DPR Korea by FIFA}}
+* {{#invoke:flag|fbw|PHI}}
+* {{#invoke:flag|fbw|KOR}}{{efn-ua|Recognised as Korea Republic by FIFA}}
+}}
+{{no col break|
+'''[[2026 Women's Africa Cup of Nations|CAF]]''' (4)
+* {{#invoke:flag|fbw|ALG}} (debut)
+* {{#invoke:flag|fbw|CMR}}
+* {{#invoke:flag|fbw|MWI}} (debut)
+* {{#invoke:flag|fbw|MAR}}
+}}
+{{no col break|
+'''[[2026 CONCACAF W Championship|CONCACAF]]''' (4)
+* {{#invoke:flag|fbw|CAN}}
+* {{#invoke:flag|fbw|JAM}}
+* {{#invoke:flag|fbw|MEX}}
+* {{#invoke:flag|fbw|USA}}{{efn-ua|Recognized as USA by FIFA}}
+}}
+{{no col break|
+'''[[2025–26 CONMEBOL Women's Nations League|CONMEBOL]]''' (3)
+* {{#invoke:flag|fbw|ARG}}
+* {{#invoke:flag|fbw|BRA}} (host)
+* {{#invoke:flag|fbw|COL}}
+}}
+{{no col break|
+'''[[2027 FIFA Women's World Cup qualification (OFC)|OFC]]''' (1)
+* {{#invoke:flag|fbw|NZL}}
+}}
+{{no col break|
+'''[[2027 FIFA Women's World Cup qualification (UEFA)|UEFA]]''' (11)
+* {{#invoke:flag|fbw|DEN}}
+* {{#invoke:flag|fbw|ENG}}
+* {{#invoke:flag|fbw|FRA}}
+* {{#invoke:flag|fbw|GER}}
+* {{#invoke:flag|fbw|ISL}} (debut)
+* {{#invoke:flag|fbw|ITA}}
+* {{#invoke:flag|fbw|NED}}
+* {{#invoke:flag|fbw|NOR}}
+* {{#invoke:flag|fbw|IRL}}
+* {{#invoke:flag|fbw|ESP}}
+* {{#invoke:flag|fbw|SWE}}
+}}
+{{div col end}}
+===Squads===
+{{Main|2027 FIFA Women's World Cup squads}}
+===Draw===
+The final draw took place on 11 December 2026 at the [[Museum of Modern Art, Rio de Janeiro|Museum of Modern Art]] in [[Rio de Janeiro]] at 13:30 [[Brasília Time|BRT]] ([[UTC−03:00|UTC−3]]), prior to the completion of [[2027 FIFA Women's World Cup qualification|qualification]]. {{cite web |url=https://inside.fifa.com/organisation/media-releases/womens-world-cup-2027-final-draw-museum-modern-art-rio-janeiro |title=Brazil’s futebol arte to be celebrated as the Final Draw for the FIFA Women’s World Cup 2027 heads to Rio’s Museum of Modern Art |website=FIFA |date=25 August 2026 |access-date=11 November 2026}} {{cite web |url=https://inside.fifa.com/tournament-organisation/media-releases/one-month-procedures-final-draw-womens-world-cup-2027-brazil |title=One month to go – procedures released for Final Draw for the FIFA Women’s World Cup 2027 |website=FIFA |date=11 November 2026 |access-date=11 November 2026}} The three winners of the [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)|inter-confederation play-off]] were not known at the time of the draw. {{cite news |url=https://digitalhub.fifa.com/asset/4fb32762-7cb6-408e-8a62-a434220a8548/DRAW-PROCEDURES-for-the-fifa-women-s-world-cup-2027.pdf |title=Draw procedures for the FIFA Women's World Cup 2027 |publisher=FIFA |date=11 November 2026 |access-date=11 November 2026}}
+Retired American international and two-time Women's World Cup winner [[Julie Ertz]] and FIFA Chief Women’s Football Officer Dame [[Sarai Bareman]] conducted the draw. Brazilian internationals [[Formiga (footballer, born 1978)|Formiga]] and [[Kaká]], as well as Olympic gymnastics champion [[Rebeca Andrade]], and actress and digital creator [[Jade Picon]] served as draw assistants. [[Ludmilla (singer)|Ludmilla]] and [[Marina Sena]] performed for a pre-draw called "Be Part of This Feeling", which honored women's football in Brazil. {{Cite web|url=https://inside.fifa.com/tournament-organisation/news/julie-ertz-conduct-final-draw-womens-world-cup-2027|title=Julie Ertz to conduct Final Draw for FIFA Women’s World Cup 2027™ as part of star-studded line-up|website=inside.fifa.com}} {{Cite web|url=https://inside.fifa.com/tournament-organisation/news/ludmilla-marina-sena-perform-final-draw-womens-world-cup-2027|title=Two powerful voices, one epic stage: Ludmilla and Marina Sena to perform at Final Draw for the FIFA Women’s World Cup 2027|website=inside.fifa.com}}
+For the draw, the 32 teams were allocated into four pots based on the [[FIFA Women's World Ranking]] of 7 December 2026. Pot 1 contained hosts Brazil, automatically assigned to position A1, along with the best seven teams. Pot 2 contained the next best eight teams, with the next best eight teams being allocated into Pot 3. Pot 4 contained the five lowest ranked teams and placeholders for the three [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Final phase|inter-confederation play-off]] winners as they were not known at the time of the draw.
+Teams from the same confederation cannot be drawn into the same group, with the exception of UEFA as there were at least 11 participating teams from that confederation. Each group was therefore required to contain at least one but no more than two UEFA teams. The confederation constraints also applied to the placeholders for the inter-confederation play-off winners. Additionally, as had been implemented in the [[2026 FIFA World Cup]], the four highest-ranked teams at the time of the draw (Spain, England, Germany and the United States) were allocated to the groups in such a way that they were drawn into separate pathways for the knockout stage, thereby ensuring that the top two ranked teams (Spain and England) cannot meet each other until the final, and the third and fourth ranked teams (Germany and the United States) cannot meet Spain or England until the semi-finals, though this assumed that all four teams finish in the same position of their respective groups, either winning or second place.
+{| class="wikitable" style=white-space:nowrap
+|-
+!width=25%| Pot 1
+!width=25%| Pot 2
+!width=25%| Pot 3
+!width=25%| Pot 4
+|-
+| {{ordered list |list_style=margin-left:2em;
+| {{#invoke:flag|fbw|BRA}} (7) ''(hosts)''
+| {{#invoke:flag|fbw|ESP}} (1)
+| {{#invoke:flag|fbw|ENG}} (2)
+| {{#invoke:flag|fbw|GER}} (3)
+| {{#invoke:flag|fbw|USA}} (4)
+| {{#invoke:flag|fbw|JPN}} (5)
+| {{#invoke:flag|fbw|FRA}} (6)
+| {{#invoke:flag|fbw|CAN}} (8)
+}}
+| {{ordered list |start=9 |list_style=margin-left:2em;
+| {{#invoke:flag|fbw|NED}} (9)
+| {{#invoke:flag|fbw|SWE}} (10)
+| {{#invoke:flag|fbw|DEN}} (11)
+| {{#invoke:flag|fbw|PRK}} (12)
+| {{#invoke:flag|fbw|NOR}} (13)
+| {{#invoke:flag|fbw|ITA}} (14)
+| {{#invoke:flag|fbw|AUS}} (15)
+| {{#invoke:flag|fbw|ISL}} (16)
+}}
+| {{ordered list |start=17 |list_style=margin-left:2em;
+| {{#invoke:flag|fbw|IRL}} (17)
+| {{#invoke:flag|fbw|CHN}} (19)
+| {{#invoke:flag|fbw|KOR}} (20)
+| {{#invoke:flag|fbw|COL}} (22)
+| {{#invoke:flag|fbw|MEX}} (28)
+| {{#invoke:flag|fbw|ARG}} (29)
+| {{#invoke:flag|fbw|NZL}} (33)
+| {{#invoke:flag|fbw|JAM}} (35)
+}}
+| {{ordered list |start=25 |list_style=margin-left:2em;
+| {{#invoke:flag|fbw|PHI}} (39)
+| {{#invoke:flag|fbw|CMR}} (60)
+| {{#invoke:flag|fbw|MAR}} (65)
+| {{#invoke:flag|fbw|ALG}} (73)
+| {{#invoke:flag|fbw|MWI}} (99)
+| {{flagicon image|Flag of None.svg}} [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Final phase|Play-off path 1]] winner{{efn-ua|name=placeholders|The winners of the inter-confederation play-offs were not known at the time of the draw, as those matches will be held in February/March 2027.}}{{efn-ua|The placeholder for the inter-confederation play-off path 1 winner adhered to the confederation restrictions of a [[CONCACAF]] or [[UEFA]] team.}}
+| {{flagicon image|Flag of None.svg}} [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Final phase|Play-off path 2]] winner{{efn-ua|name=placeholders}}{{efn-ua|The placeholder for the inter-confederation play-off path 2 winner adhered to the confederation restrictions of a [[Confederation of African Football|CAF]] or [[CONMEBOL]] team.}}
+| {{flagicon image|Flag of None.svg}} [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Final phase|Play-off path 3]] winner{{efn-ua|name=placeholders}}{{efn-ua|The placeholder for the inter-confederation play-off path 3 winner adhered to the confederation restrictions of a [[Confederation of African Football|CAF]] or [[CONCACAF]] team.}}
+}}
+|}
+====Draw result====
+{{table alignment}}
+{|
+|-
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group A|Group A]]
+|-
+! {{Tooltip|Pos|Position}} || width=150 | Team
+|-
+| A1 || {{#invoke:flag|fbw|BRA}} '''(H)'''
+|-
+| A2 || {{#invoke:flag|fbw|NZL}}
+|-
+| A3 || {{#invoke:flag|fbw|PRK}}
+|-
+| A4 || {{flagicon image|Flag of None.svg}} [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Austria v El Salvador|IC Path 1]] winner{{efn-ua|{{#invoke:flag|fbw|AUT}} or {{#invoke:flag|fbw|SLV}}}}
+|}
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group B|Group B]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| B1 || {{#invoke:flag|fbw|ENG}}
+|-
+| B2 || {{#invoke:flag|fbw|MAR}}
+|-
+| B3 || {{#invoke:flag|fbw|COL}}
+|-
+| B4 || {{#invoke:flag|fbw|DEN}}
+|}
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group C|Group C]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| C1 || {{#invoke:flag|fbw|ESP}}
+|-
+| C2 || {{#invoke:flag|fbw|AUS}}
+|-
+| C3 || {{#invoke:flag|fbw|MWI}}
+|-
+| C4 || {{#invoke:flag|fbw|ARG}}
+|}
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group D|Group D]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| D1 || {{#invoke:flag|fbw|CAN}}
+|-
+| D2 || {{#invoke:flag|fbw|PRC}}
+|-
+| D3 || {{#invoke:flag|fbw|ITA}}
+|-
+| D4 || {{flagicon image|Flag of None.svg}} [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Venezuela v South Africa|IC Path 2]] winner{{efn-ua|{{#invoke:flag|fbw|VEN}} or {{#invoke:flag|fbw|RSA}}}}
+|}
+|-
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group E|Group E]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| E1 || {{#invoke:flag|fbw|GER}}
+|-
+| E2 || {{flagicon image|Flag of None.svg}} [[2027 FIFA Women's World Cup qualification (inter-confederation play-offs)#Haiti v Ghana|IC Path 3]] winner{{efn-ua|{{#invoke:flag|fbw|HAI}} or {{#invoke:flag|fbw|GHA}}}}
+|-
+| E3 || {{#invoke:flag|fbw|KOR}}
+|-
+| E4 || {{#invoke:flag|fbw|NOR}}
+|}
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group F|Group F]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| F1 || {{#invoke:flag|fbw|FRA}}
+|-
+| F2 || {{#invoke:flag|fbw|ISL}}
+|-
+| F3 || {{#invoke:flag|fbw|CMR}}
+|-
+| F4 || {{#invoke:flag|fbw|JAM}}
+|}
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group G|Group G]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| G1 || {{#invoke:flag|fbw|JAP}}
+|-
+| G2 || {{#invoke:flag|fbw|MEX}}
+|-
+| G3 || {{#invoke:flag|fbw|NED}}
+|-
+| G4 || {{#invoke:flag|fbw|ALG}}
+|}
+|
+{| class="wikitable col1center"
+|-
+|+ [[#Group H|Group H]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| H1 || {{#invoke:flag|fbw|USA}}
+|-
+| H2 || {{#invoke:flag|fbw|PHL}}
+|-
+| H3 || {{#invoke:flag|fbw|IRL}}
+|-
+| H4 || {{#invoke:flag|fbw|SWE}}
+|}
+|}
+;Notes
+'''(H)''': Hosts
+== Group stage ==
+All times are [[Time in Brazil|BRT]] ([[UTC−03:00|UTC−3]]). Kick-off times are subject to change.
+{| class="wikitable mw-collapsible"
+|+ {{nowrap|{{Anchor|Tiebreakers}} Tie-breaking criteria for group stage ranking}}
+|-
+|The ranking of teams in each group will be determined by the points obtained in all group matches. If two or more teams are equal on points, the following criteria will be used to determine the ranking: {{cite web |url=https://digitalhub.fifa.com/asset/1b63b1c0-3612-40ed-8ef2-ab281e6f8f41/Regulations-for-the-FIFA-Women-s-World-Cup-2027_EN.pdf |title=Regulations for the FIFA Women's World Cup Brazil 2027 |publisher=[[FIFA]] |date=March 2026 |access-date=7 December 2026}}
+{{Ordered list |list_style_type=lower-alpha
+| Most points obtained in head-to-head matches among the teams concerned;
+| Greater goal differential in head-to-head matches among the teams concerned;
+| Most goals scored in head-to-head matches among the teams concerned;
+}}
+If a subset of teams equal on points still have an equal ranking, criteria a to c are reapplied exclusively to those teams. If teams still have an equal ranking, the following criteria are applied:
+{{Ordered list |list_style_type=lower-alpha |start=4
+| Greater goal differential in all group matches;
+| Most goals scored in all group matches;
+| Highest team conduct ("fair play") score in all group matches (only one deduction can be applied to a player or team coach/official in a single match):
+{{unordered list
+| Yellow card: −1 point;
+| Indirect red card (second yellow card): −3 points;
+| Direct red card: −4 points;
+| Yellow card and direct red card: −5 points;
+}}
+| Better position in the most recent [[FIFA Women's World Ranking]];
+| Better position in progressively older FIFA Women's World Rankings until teams can be separated.
+}}
+|}
+===Group A===
+{{Main|2027 FIFA Women's World Cup Group A}}
+{{2027 FIFA Women's World Cup group tables|Group A|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group A|A1}}
+{{#lst:2027 FIFA Women's World Cup Group A|A2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group A|A3}}
+{{#lst:2027 FIFA Women's World Cup Group A|A4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group A|A5}}
+{{#lst:2027 FIFA Women's World Cup Group A|A6}}
+===Group B===
+{{Main|2027 FIFA Women's World Cup Group B}}
+{{2027 FIFA Women's World Cup group tables|Group B|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group B|B1}}
+{{#lst:2027 FIFA Women's World Cup Group B|B2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group B|B3}}
+{{#lst:2027 FIFA Women's World Cup Group B|B4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group B|B5}}
+{{#lst:2027 FIFA Women's World Cup Group B|B6}}
+===Group C===
+{{Main|2027 FIFA Women's World Cup Group C}}
+{{2027 FIFA Women's World Cup group tables|Group C|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group C|C1}}
+{{#lst:2027 FIFA Women's World Cup Group C|C2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group C|C3}}
+{{#lst:2027 FIFA Women's World Cup Group C|C4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group C|C5}}
+{{#lst:2027 FIFA Women's World Cup Group C|C6}}
+===Group D===
+{{Main|2027 FIFA Women's World Cup Group D}}
+{{2027 FIFA Women's World Cup group tables|Group D|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group D|D1}}
+{{#lst:2027 FIFA Women's World Cup Group D|D2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group D|D3}}
+{{#lst:2027 FIFA Women's World Cup Group D|D4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group D|D5}}
+{{#lst:2027 FIFA Women's World Cup Group D|D6}}
+===Group E===
+{{Main|2027 FIFA Women's World Cup Group E}}
+{{2027 FIFA Women's World Cup group tables|Group E|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group E|E1}}
+{{#lst:2027 FIFA Women's World Cup Group E|E2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group E|E3}}
+{{#lst:2027 FIFA Women's World Cup Group E|E4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group E|E5}}
+{{#lst:2027 FIFA Women's World Cup Group E|E6}}
+===Group F===
+{{Main|2027 FIFA Women's World Cup Group F}}
+{{2027 FIFA Women's World Cup group tables|Group F|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group F|F1}}
+{{#lst:2027 FIFA Women's World Cup Group F|F2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group F|F3}}
+{{#lst:2027 FIFA Women's World Cup Group F|F4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group F|F5}}
+{{#lst:2027 FIFA Women's World Cup Group F|F6}}
+===Group G===
+{{Main|2027 FIFA Women's World Cup Group G}}
+{{2027 FIFA Women's World Cup group tables|Group G|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group G|G1}}
+{{#lst:2027 FIFA Women's World Cup Group G|G2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group G|G3}}
+{{#lst:2027 FIFA Women's World Cup Group G|G4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group G|G5}}
+{{#lst:2027 FIFA Women's World Cup Group G|G6}}
+===Group H===
+{{Main|2027 FIFA Women's World Cup Group H}}
+{{2027 FIFA Women's World Cup group tables|Group H|only_pld_pts=no_hide_class_rules}}
+{{#lst:2027 FIFA Women's World Cup Group H|H1}}
+{{#lst:2027 FIFA Women's World Cup Group H|H2}}
+----
+{{#lst:2027 FIFA Women's World Cup Group H|H3}}
+{{#lst:2027 FIFA Women's World Cup Group H|H4}}
+----
+{{#lst:2027 FIFA Women's World Cup Group H|H5}}
+{{#lst:2027 FIFA Women's World Cup Group H|H6}}
+== Knockout stage ==
+=== Bracket ===
+{{#invoke:RoundN|N16
+|style=white-space:nowrap
+|widescore=yes
+|bold_winner=high
+|short_brackets=yes
+|RD1=[[#Round of 16|Round of 16]]
+|RD2=[[#Quarter-finals|Quarter-finals]]
+|RD3=[[#Semi-finals|Semi-finals]]
+|RD4=[[#Final|Final]]
+|Consol=[[#Match for third place|Match for third place]]
+| 10 July – [[Fortaleza]] | Winner Group A | | Runner-up Group B |
+| 10 July – [[Recife]] | Winner Group C | | Runner-up Group D |
+| 12 July – [[Porto Alegre]] | Winner Group E | | Runner-up Group F |
+| 12 July – [[Salvador, Bahia|Salvador]] | Winner Group G | | Runner-up Group H |
+| 11 July – [[Belo Horizonte]] | Winner Group B | | Runner-up Group A |
+| 11 July – [[São Paulo]] | Winner Group D | | Runner-up Group C |
+| 13 July – [[Fortaleza]] | Winner Group F | | Runner-up Group E |
+| 13 July – [[Brasília]] | Winner Group H | | Runner-up Group G |
+| 16 July – [[Belo Horizonte]] | Winner Match 49 | | Winner Match 50 |
+| 16 July – [[Rio de Janeiro]] | Winner Match 53 | | Winner Match 54 |
+| 17 July – [[Fortaleza]] | Winner Match 51 | | Winner Match 52 |
+| 17 July – [[São Paulo]] | Winner Match 55 | | Winner Match 56 |
+| 20 July – [[São Paulo]] | Winner Match 57 | | Winner Match 58 |
+| 21 July – [[Rio de Janeiro]] | Winner Match 59 | | Winner Match 60 |
+| 25 July – [[Rio de Janeiro]] | Winner Match 61 | | Winner Match 62 |
+| 24 July – [[São Paulo]] | Loser Match 61 | | Loser Match 62 |
+}}
+=== Round of 16 ===
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|10|df=y}}
+|time = 16:00
+|team1 = Winner Group C
+|score = Match 50
+|team2 = Runner-up Group D
+|goals1 =
+|goals2 =
+|stadium = [[Arena Pernambuco]], [[Recife]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022931
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|10|df=y}}
+|time = 20:00
+|team1 = Winner Group A
+|score = Match 49
+|team2 = Runner-up Group B
+|goals1 =
+|goals2 =
+|stadium = [[Arena Castelão]], [[Fortaleza]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022928
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|11|df=y}}
+|time = 13:00
+|team1 = Winner Group B
+|score = Match 51
+|team2 = Runner-up Group A
+|goals1 =
+|goals2 =
+|stadium = [[Estádio Mineirão]], [[Belo Horizonte]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022926
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|11|df=y}}
+|time = 17:00
+|team1 = Winner Group D
+|score = Match 52
+|team2 = Runner-up Group C
+|goals1 =
+|goals2 =
+|stadium = [[Arena Corinthians|Neo Química Arena]], [[São Paulo]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022933
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|12|df=y}}
+|time = 16:00
+|team1 = Winner Group E
+|score = Match 53
+|team2 = Runner-up Group F
+|goals1 =
+|goals2 =
+|stadium = [[Estádio Beira-Rio]], [[Porto Alegre]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022930
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|12|df=y}}
+|time = 20:00
+|team1 = Winner Group G
+|score = Match 54
+|team2 = Runner-up Group H
+|goals1 =
+|goals2 =
+|stadium = [[Arena Fonte Nova|Arena Accelen Fonte Nova]], [[Salvador, Bahia|Salvador]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022932
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|13|df=y}}
+|time = 14:00
+|team1 = Winner Group F
+|score = Match 55
+|team2 = Runner-up Group E
+|goals1 =
+|goals2 =
+|stadium = [[Arena Castelão]], [[Fortaleza]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022929
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|13|df=y}}
+|time = 18:00
+|team1 = Winner Group H
+|score = Match 56
+|team2 = Runner-up Group G
+|goals1 =
+|goals2 =
+|stadium = [[Estádio Nacional Mané Garrincha|Arena Elo Mané Garrincha]], [[Brasília]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289126/400022927
+}}
+=== Quarter-finals ===
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|16|df=y}}
+|time = 16:00
+|team1 = Winner Match 53
+|score = Match 58
+|team2 = Winner Match 54
+|goals1 =
+|goals2 =
+|stadium = [[Estádio do Maracanã]], [[Rio de Janeiro]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289125/400022924
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|16|df=y}}
+|time = 20:00
+|team1 = Winner Match 49
+|score = Match 57
+|team2 = Winner Match 50
+|goals1 =
+|goals2 =
+|stadium = [[Estádio Mineirão]], [[Belo Horizonte]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289125/400022922
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|17|df=y}}
+|time = 13:00
+|team1 = Winner Match 55
+|score = Match 60
+|team2 = Winner Match 56
+|goals1 =
+|goals2 =
+|stadium = [[Arena Corinthians|Neo Química Arena]], [[São Paulo]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289125/400022925
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|17|df=y}}
+|time = 17:00
+|team1 = Winner Match 51
+|score = Match 59
+|team2 = Winner Match 52
+|goals1 =
+|goals2 =
+|stadium = [[Arena Castelão]], [[Fortaleza]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289125/400022923
+}}
+=== Semi-finals ===
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|20|df=y}}
+|time = 16:00
+|team1 = Winner Match 57
+|score = Match 61
+|team2 = Winner Match 58
+|goals1 =
+|goals2 =
+|stadium = [[Arena Corinthians|Neo Química Arena]], [[São Paulo]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289124/400022921
+}}
+----
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|21|df=y}}
+|time = 16:00
+|team1 = Winner Match 59
+|score = Match 62
+|team2 = Winner Match 60
+|goals1 =
+|goals2 =
+|stadium = [[Estádio do Maracanã]], [[Rio de Janeiro]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289124/400022920
+}}
+=== Match for third place ===
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|24|df=y}}
+|time = 16:00
+|team1 = Loser Match 61
+|score = Match 63
+|team2 = Loser Match 62
+|goals1 =
+|goals2 =
+|stadium = [[Arena Corinthians|Neo Química Arena]], [[São Paulo]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289123/400022919
+}}
+=== Final ===
+{{#invoke:Football box|main
+|date = {{Start date|2027|7|25|df=y}}
+|time = 16:00
+|team1 = Winner Match 61
+|score = Match 64
+|team2 = Winner Match 62
+|goals1 =
+|goals2 =
+|stadium = [[Estádio do Maracanã]], [[Rio de Janeiro]]
+|attendance =
+|referee =
+|report = https://www.fifa.com/en/match-centre/match/103/289120/289122/400022918
+}}
+== Marketing ==
+===Branding===
+The official emblem was unveiled on 25 January 2026 during an event at [[Copacabana, Rio de Janeiro|Copacabana]] in [[Rio de Janeiro]]. The emblem's design was inspired by the [[Flag of Brazil|Brazilian flag]] as well as football pitches, crafted from the union of "W" (representing the words "women" and "world") and "M" (from the equivalent Portuguese words "mulheres" and "mundo"). The slogan "Go Epic" ("Vai Ser Épico" in Portuguese) was also unveiled the same day. {{Cite web|url=https://inside.fifa.com/womens-football/media-releases/origin1904-p.cxm.fifa.com/brazil-goes-epic-powerful-womens-world-cup-2027-brand-unveiled-rio-de-janeiro|title=Brazil goes epic as powerful FIFA Women's World Cup 2027™ brand is unveiled in Rio de Janeiro|publisher=Fédération Internationale de Football Association |website=FIFA.com|date=25 January 2026|access-date=25 January 2026}}
+=== Broadcasting ===
+{{div col begin}}
+*Albania – ''TBD''{{efn-ua|name="sarangroup"|to be negotiated with [[Sadettin Saran|Saran Media Group]]. {{Cite web|url=https://inside.fifa.com/tournament-organisation/commercial/fifa-tv/media-releases/origin1904-p.cxm.fifa.com/unprecedented-broadcast-coverage-womens-world-cup-2027-europe|title=Unprecedented broadcast coverage for FIFA Women's World Cup 2027 secured across Europe|website=inside.fifa.com}} }}
+*Armenia – ''TBD''{{efn-ua|name="sarangroup"}}
+*Argentina — [[Telefe]] {{cite web|access-date=2026-12-19 |date=2026-12-19 |first=Redacción La |language=es-LA |last=Voz |title=Gran noticia: el canal que anunció la transmisión del Mundial Femenino de Brasil 2027 |url=https://www.lavoz.com.ar/deportes/gran-noticia-canal-anuncio-transmision-mundial-femenino-brasil-2027_0_rWjWMW4sf1.html |website=www.lavoz.com.ar}}
+*Australia – [[Paramount Networks UK & Australia|Paramount+]] and [[Network 10]] {{Cite web |date=28 August 2024 |title=Historic Deal For Australian National Teams Through To 2028 |url=https://10play.com.au/football/articles/historic-deal-for-australian-national-teams-through-to-2028/tpa240828quicm |access-date=23 December 2024 |website=10 play}}
+*Azerbaijan – ''TBD''{{efn-ua|name="sarangroup"}}
+*Belgium – [[RTBF]], [[VRT (broadcaster)|VRT]] {{Cite web|url=https://shekicks.net/ebu-wwc-2027-rights/|title=EBU secures Women's World Cup 2027 broadcast rights across 18 European territories|first=Tamsin|last=Calder|date=13 April 2026}}
+*Bosnia and Herzegovina – ''TBD''{{efn-ua|name="sarangroup"}}
+*Brazil – [[Grupo Globo]] and [[CazéTV]] {{Cite web |date=6 May 2025 |title=Band vai estrear novela na quinta-feira. Onde já se viu? - Portal Leo Dias |url=https://portalleodias.com/colunas/flavio-ricco/band-vai-estrear-novela-na-quinta-feira-onde-ja-se-viu |access-date=6 May 2025 |website=portalleodias.com |language=pt-BR}} {{Cite web |date=10 November 2025 |title=Outro Canal: Globo e CazéTV fecham acordo e farão Copa do Mundo feminina de 2027, realizada no Brasil |url=https://f5.folha.uol.com.br/colunistas/outro-canal/2025/11/globo-e-cazetv-fecham-acordo-e-farao-copa-do-mundo-feminina-de-2027-realizada-no-brasil.shtml |access-date=10 November 2025 |website=F5 |language=pt-BR}}
+*Bulgaria – ''TBD''{{efn-ua|name="sarangroup"}}
+*Canada – [[Netflix]] {{Cite news |last=Davidson |first=Neil |title=Netflix secures broadcast rights in Canada to 2027 and 2031 Women's World Cups |website=CBC Sports |url=https://www.cbc.ca/sports/soccer/women-world-cup-broadcast-rights-1.7604074 |archive-url=https://web.archive.org/web/20250902085320/https://www.cbc.ca/sports/soccer/women-world-cup-broadcast-rights-1.7604074 |archive-date=2 September 2025 |access-date=7 October 2025 |publisher=Canadian Broadcasting Corporation |language=en-US}}
+*China – [[China Central Television|CCTV]] {{Cite web |title=China Media Group confirmed as official broadcaster in China PR for FIFA World Cup 2026™ and FIFA World Cup 2030™ |url=https://inside.fifa.com/tournament-organisation/commercial/fifa-tv/media-releases/origin1904-p.cxm.fifa.com/china-media-group-official-broadcaster-world-cup-2026-2030 |access-date=15 May 2026 |website=inside.fifa.com |language=en}}
+*Croatia – ''TBD''{{efn-ua|name="sarangroup"}}
+*Czech Republic – [[Czech Radio|CRo]], [[Czech Television|CT]]
+*Denmark – [[DR (broadcaster)|DR]], [[TV 2 (Danish TV channel)|TV 2]]
+*Estonia – ''TV3''{{efn-ua|name="sarangroup"}}
+*European Union – [[European Broadcasting Union|EBU]]
+*Finland – [[Yle]]
+*France – [[M6 (TV channel)|M6]] {{Cite web|url=https://company.rtl.com/export/sites/rtlunited/en/media/overview/press-releases-and-news/securing-the-world-cup-2027-rights/|title=Securing the World Cup 2027 rights|website=company.rtl.com}}
+*Georgia – ''TBD''{{efn-ua|name="sarangroup"}}
+*Germany – [[Deutsche Telekom|Magenta Sport]] {{Cite web |date=23 May 2025 |title=Deutsche Telekom acquires FIFA Football World Cup 2026 rights |url=https://www.broadbandtvnews.com/2025/05/23/deutsche-telekom-acquires-2026-fifa-football-world-cup-rights/ |access-date=25 May 2025 |website=Broadband TV News}}
+*Greenland – EBU
+*Hungary – [[Médiaszolgáltatás-támogató és Vagyonkezelő Alap|MTVA]]
+*Iceland – [[RÚV]]
+*India – [[Zee Entertainment Enterprises|Zee]] {{cite news|title=FIFA and 'Z' announce agreement to bring FIFA World Cup 2026™ and major FIFA tournaments to audiences in India until 2034|url=https://inside.fifa.com/tournament-organisation/commercial/fifa-tv/media-releases/z-announce-agreement-world-cup-2026-major-fifa-tournaments-india-2034|access-date=1 June 2026|publisher=FIFA|date=1 June 2026}}
+*Indonesia - [[TVRI]] {{cite news|title=TVRI: Cakupan hak siar FIFA hingga 2027|url=https://antaranews.com/berita/5616081/tvri-cakupan-hak-siar-fifa-hingga-2027|access-date=25 June 2026|publisher=Antara|language=id|date=20 June 2026}}
+*Ireland – [[RTÉ]] (negotiated with [[Sadettin Saran|Saran Media Group]]) {{cite news|title=RTÉ to screen every game at the 2027 Women's World Cup|url=https://www.rte.ie/sport/soccer/2026/1205/1601842-rte-to-screen-all-64-2027-world-cup-games/|access-date=10 December 2026|publisher=[[RTÉ]]|language=en|date=6 December 2026}}
+*Italy – [[RAI]]
+*Japan – [[WOWOW]] {{cite news|title=なでしこジャパン出場「FIFA女子ワールドカップ2027」をWOWOW、Leminoで全64試合生中継！ 12・12の抽選会も無料配信|url=https://news.yahoo.co.jp/articles/279c426e3c3703b3acda04ba0180bb5cb312c42c|access-date=11 December 2026|publisher=Yahoo!Japan!|language=ja|date=11 December 2026}}
+*Kazakhstan – ''TBD''{{efn-ua|name="sarangroup"}}
+*Kosovo – ''TBD''{{efn-ua|name="sarangroup"}}
+*Kyrgyzstan – ''TBD''{{efn-ua|name="sarangroup"}}
+*Latvia – ''TV3''{{efn-ua|name="sarangroup"}}
+*Liechtenstein – EBU
+*Lithuania – ''TV3''{{efn-ua|name="sarangroup"}}
+*Luxembourg – EBU
+*Malaysia – ''TBD''
+*Malta – [[Public Broadcasting Services|PBS]]
+*Mexico – [[TUDN (Mexican TV channel)|TUDN México]]
+*Moldova – ''TBD''{{efn-ua|name="sarangroup"}}
+*Montenegro – ''TBD''{{efn-ua|name="sarangroup"}}
+*Netherlands – [[Nederlandse Omroep Stichting|NOS]]
+*New Zealand – [[TVNZ]] {{Cite web |date=11 December 2026 |title=TVNZ wins exclusive FIFA Women's World Cup rights |url=https://www.1news.co.nz/2026/12/11/tvnz-wins-exclusive-fifa-womens-world-cup-rights/ |access-date=11 December 2026 |website=TVNZ}}
+*North Macedonia – ''TBD''{{efn-ua|name="sarangroup"}}
+*Norway – [[NRK]], [[TV 2 Direkte]]
+*Poland – [[Telewizja Polska|TVP]]
+*Romania – ''TBD''{{efn-ua|name="sarangroup"}}
+*Serbia – ''TBD''{{efn-ua|name="sarangroup"}}
+*Slovakia – [[Radio and Television of Slovakia|RTVS]]
+*Slovenia – ''TBD''{{efn-ua|name="sarangroup"}}
+*Singapore – [[Mediacorp]] {{Cite web |title=Mediacorp is Singapore's Home of the FIFA World Cup 2026™ |url=https://www.mediacorp.sg/media-releases/mediacorp-singapores-home-fifa-world-cup-2026tm-188886 |access-date=5 February 2026 |website=Mediacorp |language=en}}
+*South Africa – [[SABC]] {{Cite web |last=Donaldson |first=Alex |date=8 December 2025 |title=SABC secures 2026 World Cup, 2027 WWC sub-licenses with Hollywoodbets |url=https://www.sportcal.com/news/sabc-secures-2026-world-cup-2027-wwc-sub-licenses-with-hollywoodbets/ |access-date=10 December 2025 |website=Sportcal |language=en-US}}
+*South Korea – [[JTBC]] and [[Naver]] {{Cite web |author1=홍. 지. 용. |url=https://news.jtbc.co.kr/article/NB12220975|title=2026·2030 월드컵, JTBC와 함께…"중계권 모두 확보"|publisher=Joongang Tongyang Broadcasting Company|website=[[JTBC]]|date=29 October 2024|access-date=8 February 2026}}
+* Sub-Saharan Africa – [[:fr:New World TV|New World TV]] {{Cite web |url=https://inside.fifa.com/tournament-organisation/commercial/news/sub-saharan-africa-media-rights-world-cup-womens-new-world-televisions |title=Sub-Saharan Africa media rights for FIFA World Cup 26 and FIFA Women's World Cup Brazil 2027 renewed with pan-African broadcaster New World Televisions S.A. |publisher=Fédération Internationale de Football Association |website=FIFA|date=19 June 2025 |access-date=19 June 2025}}
+*Spain – [[RTVE]] and [[Movistar]] {{cite news|title=Movistar Plus ofrecerá íntegramente la Copa Mundial Femenina de la FIFA Brasil 2027™, con 39 partidos en exclusiva|url=https://www.movistarplus.es/comunicacion/notas-de-prensa/movistar-plus-ofrecera-integramente-la-copa-mundial-femenina-de-la-fifa-brasil-2027-con-39-partidos-en-exclusiva/|publisher=[[Movistar]] |website=[[Movistar Plus+]]|date=10 December 2026 |access-date=11 December 2026|language=es-ES}}
+*Sweden – [[Sveriges Radio|SR]], [[Sveriges Television|SVT]], [[TV4 (Swedish TV channel)|TV4]] {{Cite web|url=https://www.sportcal.com/news/tv4-and-svt-to-cover-2027-fifa-womens-world-cup-in-sweden/|title=TV4 and SVT to cover 2027 FIFA Women's World Cup in Sweden|first=Euan|last=Cunningham|date=28 August 2025}}
+*Switzerland – [[Swiss Broadcasting Corporation|SRG SSR]]
+*Tajikistan – ''TBD''{{efn-ua|name="sarangroup"}}
+*Thailand – [[MONOMAX Sports]] {{cite news|title=JAS คว้าลิขสิทธิ์ถ่ายทอดสด "ฟุตบอลโลก 2026"|url=https://www.thaipbs.or.th/news/content/506927|access-date=10 June 2026|publisher=Thai PBS|date=10 June 2026}}
+*Türkiye – [[Sadettin Saran|Saran Media Group]] (via S Sport)
+*Turkmenistan – ''TBD''{{efn-ua|name="sarangroup"}}
+*Ukraine – [[Suspilne]]
+*United Kingdom – [[BBC]], [[ITV (TV network)|ITV]] {{Cite web |date=28 July 2025 |title=ITV and BBC Sport to share rights to 2027 Women's World Cup |url=https://www.broadbandtvnews.com/2025/07/28/itv-and-bbc-sport-to-share-rights-to-2027-womens-world-cup/ |access-date=28 July 2025 |website=Broadband TV News |language=en-GB}}
+*United States – [[Netflix]] {{Cite web |date=20 December 2024 |title=FIFA and Netflix sign historic broadcast deal for 2027 and 2031 editions of FIFA Women's World Cup|url=https://inside.fifa.com/about-fifa/commercial/media-releases/fifa-netflix-historic-broadcast-deal-2027-2031-womens-world-cup|access-date=20 December 2024 |publisher=Fédération Internationale de Football Association |website=FIFA.com}} {{efn-ua|Includes the U.S. territory of [[Puerto Rico]]}}
+*Uzbekistan – ''TBD''{{efn-ua|name="sarangroup"}}
+{{div col end}}
+=== Sponsorships ===
+{| class="wikitable sortable"
+!FIFA partners
+!FIFA Women's World Cup sponsors
+!FIFA Women's World Cup supporters
+|-
+| style="vertical-align:top" |
+* [[Adidas]] {{Cite web |date=21 November 2013 |title=FIFA and adidas extend partnership until 2030 |url=https://www.fifa.com/worldcup/news/fifa-and-adidas-extend-partnership-until-2030-2227271 |archive-url=https://web.archive.org/web/20170628145045/http://www.fifa.com/worldcup/news/y=2013/m=11/news=fifa-and-adidas-extend-partnership-until-2030-2227271.html |archive-date=28 June 2017 |access-date=10 May 2017 |publisher=Fédération Internationale de Football Association |website=FIFA.com}}
+* [[Saudi Aramco|Aramco]] {{Cite web |date=25 April 2024 |title=Aramco and FIFA announce global partnership |url=https://inside.fifa.com/about-fifa/commercial/media-releases/aramco-and-fifa-announce-global-partnership |access-date=25 April 2024 |publisher=Fédération Internationale de Football Association |website=FIFA.com |archive-date=25 April 2024 |archive-url=https://web.archive.org/web/20240425155240/https://inside.fifa.com/about-fifa/commercial/media-releases/aramco-and-fifa-announce-global-partnership |url-status=live }}
+* [[The Coca-Cola Company|Coca-Cola]] {{Cite web |last=Matthews |first=Sam |date=22 November 2005 |title=Coca-Cola renews Fifa football sponsorship until 2022 |url=http://www.campaignlive.co.uk/article/coca-cola-renews-fifa-football-sponsorship-until-2022/529147 |url-status=live |archive-url=https://web.archive.org/web/20170827171212/http://www.campaignlive.co.uk/article/coca-cola-renews-fifa-football-sponsorship-until-2022/529147?src_site=brandrepublic |archive-date=27 August 2017 |access-date=10 May 2017 |publisher=Campaign}}
+* [[Hyundai Motor Company|Hyundai]]–[[Kia]] {{Cite web |date=25 May 2023 |title=Hyundai and Kia renew FIFA partnerships until 2030, with Boston Dynamics and Supernal to showcase future mobility solutions |url=https://inside.fifa.com/about-fifa/commercial/media-releases/hyundai-and-kia-renew-fifa-partnerships-until-2030 |archive-url=https://web.archive.org/web/20240326133507/https://inside.fifa.com/about-fifa/commercial/media-releases/hyundai-and-kia-renew-fifa-partnerships-until-2030 |archive-date=26 March 2024 |access-date=26 March 2024 |publisher=Fédération Internationale de Football Association |website=FIFA.com |url-status=live }}
+* [[Lenovo]] {{cite web|url=https://inside.fifa.com/about-fifa/commercial/media-releases/lenovo-named-official-fifa-technology-partner|title=Lenovo named Official FIFA Technology Partner|publisher=Fédération Internationale de Football Association |website=FIFA.com|access-date=15 October 2024}}
+* [[Qatar Airways]] {{Cite web |date=22 November 2023 |title=FIFA renews longstanding partnership with Qatar Airways, extending through to 2030 |url=https://inside.fifa.com/about-fifa/commercial/media-releases/fifa-renews-longstanding-partnership-with-qatar-airways-extending-through-to-2030 |archive-url=https://web.archive.org/web/20240326132004/https://inside.fifa.com/about-fifa/commercial/media-releases/fifa-renews-longstanding-partnership-with-qatar-airways-extending-through-to-2030 |archive-date=26 March 2024 |access-date=26 March 2024 |publisher=Fédération Internationale de Football Association |website=FIFA.com |url-status=live }}
+* [[Visa Inc.|Visa]] {{cite web|url=https://inside.fifa.com/tournament-organisation/commercial/media-releases/visa-fifa-success-partnership-extension|title=Visa and FIFA mark almost 20 years of success with partnership extension|publisher=Fédération Internationale de Football Association |website=FIFA.com|access-date=28 July 2026}}
+| style="vertical-align:top;" |
+* [[AB InBev]] ([[Budweiser]]+[[AB InBev brands|Others]]) {{multiref2
+| 1 = {{Cite web |title=FIFA announces AB InBev as official beer sponsor of FIFA Women's World Cup 2023 and FIFA World Cup 2026 |url=https://inside.fifa.com/about-fifa/commercial/media-releases/origin1904-p.cxm.fifa.com/fifa-announces-ab-inbev-as-official-beer-sponsor-of-fifa-womens-world-cup-2023 |url-status=live |archive-url=https://web.archive.org/web/20240326132005/https://inside.fifa.com/about-fifa/commercial/media-releases/origin1904-p.cxm.fifa.com/fifa-announces-ab-inbev-as-official-beer-sponsor-of-fifa-womens-world-cup-2023 |archive-date=26 March 2024 |access-date=26 March 2024 |website=FIFA}}
+| 2 = {{Cite web |title=Anheuser-Busch Unveils Roster of Brands for Upcoming FIFA World Cup |url=https://www.anheuser-busch.com/newsroom/FIFA-World-Cup-2026-Roster |access-date=8 April 2026 |website=Anheuser-Busch |date=12 March 2026}}
+| 3 = {{Cite web |title=Quilmes activa una promoción mundialista con envases coleccionables y viajes al Mundial 2026 |url=https://mercado.com.ar/marketing/quilmes-activa-una-promocion-mundialista-con-envases-coleccionables-y-viajes-al-mundial-2026/ |access-date=8 April 2026 |website=mercado.com.ar |date=3 April 2026 |language=es}}
+| 4 = {{Cite web |title=Ambev lança Arena Nº1 para a Copa do Mundo em cinco capitais |url=https://www.meioemensagem.com.br/marketing/ambev-lanca-arena-no1-para-a-copa-do-mundo-em-cinco-capitais |access-date=8 April 2026 |website=Meio e Mensagem |date=4 March 2026 |language=pt-br}}
+}}
+* [[Frito-Lay]] ([[Lay's]]) {{cite web|url=https://inside.fifa.com/about-fifa/commercial/media-releases/lays-named-official-sponsor-of-fifa-world-cup-26-tm-and-fifa-womens-world-cup-2027|title=Lay's named Official Sponsor of FIFA World Cup 26 and FIFA Women's World Cup 2027|publisher=Fédération Internationale de Football Association |website=FIFA.com|access-date=12 September 2024}}
+* [[Mengniu Dairy]] {{Cite web |title=Mengniu extends FIFA Women's World Cup and FIFA World Cup sponsorship until 2030 |url=https://inside.fifa.com/about-fifa/commercial/media-releases/mengniu-extends-fifa-womens-world-cup-tm-and-fifa-world-cup-tm-sponsorship |access-date=26 March 2024 |publisher=Fédération Internationale de Football Association |website=FIFA.com |date=4 August 2023 }}
+* [[Unilever]] ([[Rexona]]) {{Cite web |date=12 May 2023 |title=Unilever personal care brands unveiled as Official Sponsors of FIFA Women's World Cup 2023 |url=https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/unilever-personal-care-brands-official-sponsors-of-fifa-womens-world-cup-2023 |access-date=26 March 2024 |publisher=Fédération Internationale de Football Association |website=FIFA|archive-date=26 March 2024 |archive-url=https://web.archive.org/web/20240326130502/https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/unilever-personal-care-brands-official-sponsors-of-fifa-womens-world-cup-2023 |url-status=live }}
+| style="vertical-align:top;" |
+* [[Airbnb]] {{Cite web|date=12 June 2025|url=https://inside.fifa.com/tournament-organisation/commercial/media-releases/origin1904-p.cxm.fifa.com/airbnb-and-fifa-announce-major-multi-tournament-partnership|title=Airbnb and FIFA announce major multi-tournament partnership|publisher=Fédération Internationale de Football Association |website=FIFA.com}}
+* [[DoorDash]] {{Cite web |date=18 November 2025 |title=DoorDash named Official Tournament Supporter of the FIFA World Cup 2026 and FIFA Women's World Cup 2027 |url=https://inside.fifa.com/tournament-organisation/commercial/news/doordash-tournament-supporter-world-cup-2026-womens-2027 |publisher=Fédération Internationale de Football Association |website=FIFA.com}}
+* [[Globant]] {{Cite web|url=https://inside.fifa.com/tournament-organisation/commercial/media-releases/globant-expanded-partnership-innovative-digital-services|date=25 November 2025|title=FIFA and Globant sign expanded partnership to deliver innovative digital services|publisher=Fédération Internationale de Football Association |website=FIFA.com}}
+* [[MercadoLibre]] {{Cite web|url=https://inside.fifa.com/tournament-organisation/commercial/news/mercado-libre-tournament-supporter-womens-world-cup-2027|title=Mercado Libre becomes a Tournament Supporter of the FIFA Women’s World Cup 2027|publisher=Fédération Internationale de Football Association |website=FIFA.com|date=10 December 2026}}
+* [[Salesforce]] {{Cite web|url=https://inside.fifa.com/tournament-organisation/commercial/media-releases/salesforce-official-tournament-supporter-world-cup-2026-womens-2027|title=FIFA announces Salesforce as Official Tournament Supporter of FIFA World Cup 2026™ and FIFA Women's World Cup 2027™}}
+* [[Valvoline]]
+* [[Verizon]] {{Cite web |date=24 September 2024 |title=Verizon named Official Telecommunication Services Sponsor for FIFA World Cup 26 and Official Tournament Supporter for FIFA Women's World Cup 2027 |url=https://inside.fifa.com/tournaments/mens/worldcup/canadamexicousa2026/media-releases/verizon-named-official-telecommunication-services-sponsor-for-fifa-world-cup |access-date=24 September 2024 |publisher=Fédération Internationale de Football Association |website=FIFA.com |archive-date=24 September 2024 |archive-url= https://web.archive.org/web/20240924155139/https://inside.fifa.com/tournaments/mens/worldcup/canadamexicousa2026/media-releases/verizon-named-official-telecommunication-services-sponsor-for-fifa-world-cup |url-status=live }}
+* Vitru Educação (UniCesumar and UNIASSELVI) {{Cite web|url=https://inside.fifa.com/tournament-organisation/commercial/media-releases/unicesumar-uniasselvi-official-supporters-womens-world-cup-2027|title=UniCesumar and UNIASSELVI named Official Supporters of the FIFA Women’s World Cup 2027|publisher=Fédération Internationale de Football Association |website=FIFA.com|date=15 December 2026}}
+|}
+==Symbols==
+===Mascot===
+{{Anchor|Zanara}}
+The tournament's [[List of FIFA Women's World Cup official mascots|official mascot]] was unveiled on 7 December 2026. The mascot's name is Zanara. She is a [[macaw]] from the [[Atlantic Forest]] and was first introduced at [[CCXP]] in [[São Paulo]] by [[Marta (footballer)|Marta]]. {{Cite web|url=https://inside.fifa.com/tournament-organisation/media-releases/origin1904-p.cxm.fifa.com/official-mascot-womens-world-cup-brazil-2027-zanara|title=Official Mascot for FIFA Women’s World Cup Brazil 2027™ revealed: bem-vinda, Zanara!|website=inside.fifa.com}}
+==Ticketing ==
+All matches of the 2027 FIFA Women's World Cup have half price tickets for students, elderly people and low-income youth registered in the {{ill|CadÚnico|pt|Cadastro Único para Programas Sociais}} (a Brazilian government system used to identify low-income families and ensure access to social benefits). {{cite web |url=https://www12.senado.leg.br/radio/1/noticia/2026/07/20/copa-do-mundo-feminina-tera-meia-entrada-para-estudantes-idosos-e-jovens-de-baixa-renda |title=Copa do Mundo Feminina terá meia-entrada para estudantes, idosos e jovens de baixa renda |website=Rádio Senado |publisher=Senado Federal |author=Rodrigo Resende |date=20 July 2026 |language=pt-BR|access-date=21 July 2026}}
+The first phase of sales began on 1 December 2026, on the FIFA website. {{Cite web |url=https://www.fifa.com/en/tournaments/womens/womensworldcup/brazil-2027/articles/ticket-sales-begin |access-date=2026-12-01 |website=www.fifa.com|title=FIFA Women's World Cup Brazil 2027 ticket sales to kick off}}
+The second phase of sales began on 14 December 2026, on the FIFA website, with purchases restricted exclusively to [[payment card]]s issued by [[Visa Inc.|Visa]]. {{Cite web |title=Tickets back on sale on 14 December with Visa Presale |url=https://www.fifa.com/en/tournaments/womens/womensworldcup/brazil-2027/articles/ticket-visa-presale-14-december-2026 |access-date=2026-12-15 |website=www.fifa.com}}
+Across the first sales phase and the first day of the second phase, FIFA had already sold more than one million tickets for the 2027 FIFA Women's World Cup. {{Cite web |date=2026-12-14 |title=Copa do Mundo Feminina de 2027 chega a 1 milhão de ingressos vendidos |url=https://ge.globo.com/futebol/copa-do-mundo-feminina/noticia/2026/12/14/copa-do-mundo-feminina-de-2027-chega-a-1-milhao-de-ingressos-vendidos.ghtml |access-date=2026-12-15 |website=ge |language=pt-BR}}
+==Controversies==
+===UEFA boycott===
+On 30 July 2026, following FIFA's announcement of [[FIFA Forward Enterprise]] (a proposal to sell stakes in FIFA's tournament operations, including for the Women's World Cup, to private investors), all 55 [[UEFA]] member associations agreed on an indefinite boycott of FIFA competitions until the proposal was shelved and assurances were made that such a proposal would not be tabulated again. {{Cite web |date=30 July 2026 |title=Statement on behalf of UEFA and its 55 national associations |url=https://www.uefa.com/news-media/news/02a7-213a92896eb0-54dfbf454e3b-1000--statement-on-behalf-of-uefa-and-its-55-national-associations/ |access-date=30 July 2026 |website=UEFA.com |language=en}} {{Cite news |last=Stone |first=Simon |date=30 July 2026 |title=Uefa to boycott World Cups if Fifa plans approved |url=https://www.bbc.com/sport/football/articles/c5y67zrrdddo |access-date=30 July 2026 |work=BBC News |language=en-GB}} FIFA Forward Enterprise was scrapped on 31 July. {{cite news |last1=Romero |first1=Dennis |title=FIFA President nixes idea to sell stakes in World Cup to private equity investors |url=https://www.nbcnews.com/sports/soccer/fifa-private-equity-plan-gianni-infantino-world-cup-rcna590317 |access-date=31 July 2026 |work=NBC News |date=31 July 2026 |language=en}} Following written assurances that a similar proposal wouldn't be brought up, on 27 August UEFA provisionally suspended their boycott, including for the 2027 FIFA Women's World Cup. {{Cite web |last=Martyn |first=Ziegler |title=UEFA calls off threatened boycott of Fifa tournaments |url=https://www.thetimes.com/sport/football/world-cup/article/uefa-calls-off-boycott-of-fifa-tournaments-z9nn7ttnl |access-date=27 August 2026 |website=The Times |language=en-GB}} {{Cite news |last=Nick |first=Ames |last2=Hughes |first2=Matt |last3= |first3= |date=26 August 2026 |title=Uefa to lift boycott threat after Fifa promises no World Cup sale repeat |url=https://www.theguardian.com/football/2026/aug/26/uefa-poised-lift-boycott-threat-fifa-promises-no-world-cup-sale-repeat-gianni-infantino |access-date=27 August 2026 |work=The Guardian |language=en-GB |issn=0261-3077}} {{Cite web |last=Johnson |first=Dale |date=26 August 2026 |title=Football news: Uefa to push forward with plans to remove Gianni Infantino after dropping boycott threat |url=https://www.bbc.com/sport/football/articles/cdj4emmmn9vo |access-date=27 August 2026 |website=BBC Sport |language=en-GB}} {{cite web |title=Statement by National Association representatives serving on the UEFA Executive Committee, European FIFA Council members and Presidents of UEFA National Associations |url=https://www.uefa.com/news-media/news/02a8-2172f29ac611-86cdfde1849a-1000--statement-by-national-association-representatives-serving-o/ |website=UEFA.com |publisher=UEFA |access-date=27 August 2026}}
+==See also==
+* [[2026 FIFA World Cup]]
+==Notes==
+{{notelist-ua}}
+==References==
+{{reflist}}
+==External links==
+* [https://www.fifa.com/en/tournaments/womens/womensworldcup/brazil-2027 Official FIFA Women's World Cup website]
+{{2027 FIFA Women's World Cup}}
+{{2027 FIFA Women's World Cup stadiums}}
+{{FIFA Women's World Cup}}
+{{World championships in 2027}}
+{{Football in Brazil}}
+{{Authority control}}
+{{DEFAULTSORT:FIFA Women's World Cup}}
+[[Category:2027 FIFA Women's World Cup| ]]
+[[Category:FIFA Women's World Cup tournaments|2027]]
+[[Category:2027 in women's international association football|World Cup]]
+[[Category:2027 in Brazilian women's sport]]
+[[Category:Women's international association football competitions hosted by Brazil]]
+[[Category:Scheduled association football competitions]]

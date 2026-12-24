@@ -1,0 +1,1208 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=2024_Copa_Am%C3%A9rica_knockout_stage
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=2024_Copa_Am%C3%A9rica_knockout_stage
+HTTP 200
+Fetched: 2026-12-24T02:15:24.821Z
+
+{{Short description|International football tournament}}
+The '''knockout stage of the [[2024 Copa América]]''' began on July 4 with the quarter-finals and ended on July 14, 2024, with the [[2024 Copa América final|final]] at [[Hard Rock Stadium]] in [[Miami Gardens, Florida]]. {{cite news|url=https://www.cnn.com/2023/12/05/sport/copa-america-2024-host-cities-spt-intl/index.html|title=CONMEBOL announces 14 host cities for 2024 Copa América as tournament returns to the US|work=[[CNN]]|last=Grez|first=Matias|date=December 5, 2023|access-date=December 7, 2023}}
+All kickoff times are [[Time in the United States|local times]], as listed by CONMEBOL. {{cite news|url=https://copaamerica.com/news/todo-listo-el-calendario-de-la-conmebol-copa-america-2024/?lang=en|title=All set! The CONMEBOL Copa América 2024 schedule is here|publisher=CONMEBOL|website=Copa América|date=December 7, 2023}}
+==Format==
+In the knockout stage, if a match was tied after 90 minutes: {{cite web|url=https://cdn.conmebol.com/wp-content/uploads/2023/11/CONMEBOL-Copa-America-2024-Regulations__ENG-.pdf|title=CONMEBOL Copa America 2024 Regulations|publisher=CONMEBOL|date=November 29, 2023|access-date=December 1, 2023|archive-date=December 1, 2023|archive-url=https://web.archive.org/web/20231201144229/https://cdn.conmebol.com/wp-content/uploads/2023/11/CONMEBOL-Copa-America-2024-Regulations__ENG-.pdf|url-status=live}}
+*In the quarter-finals, semi-finals and third place play-off, [[Overtime (sports)#Association football|extra time]] would not be played, and the match would be decided by a [[Penalty shoot-out (association football)|penalty shootout]].
+*In the final, extra time would be played. If still tied after extra time, the match would be decided by a penalty shootout.
+==Qualified teams==
+The top two placed teams from each group qualified for the knockout stage.
+{| class=wikitable
+|-
+! Group
+! width="170" | Winners
+! width="170" | Runners-up
+|-
+! [[2024 Copa América Group A|A]]
+| {{fb|ARG}}
+| {{fb|CAN}}
+|-
+! [[2024 Copa América Group B|B]]
+| {{fb|VEN}}
+| {{fb|ECU}}
+|-
+! [[2024 Copa América Group C|C]]
+| {{fb|URU}}
+| {{fb|PAN}}
+|-
+! [[2024 Copa América Group D|D]]
+| {{fb|COL}}
+| {{fb|BRA}}
+|}
+==Bracket==
+{{#invoke:RoundN|N8
+|style=white-space:nowrap|widescore=yes|bold_winner=high|3rdplace=yes
+|RD1=[[#Quarter-finals|Quarter-finals]]
+|RD2=[[#Semi-finals|Semi-finals]]
+|RD3=[[#Final|Final]]
+|Consol=[[#Third place play-off|Third place play-off]]
+|July 4 – [[NRG Stadium|Houston, TX]]|{{fb|ARG}} {{pso}}|1 (4)|{{fb|ECU}}|1 (2)
+|July 5 – [[AT&T Stadium|Arlington, TX]]|{{fb|VEN}}|1 (3)|{{fb|CAN}} {{pso}}|1 (4)
+|July 6 – [[Allegiant Stadium|Paradise, NV]]|{{fb|URU}} {{pso}}|0 (4)|{{fb|BRA}}|0 (2)
+|July 6 – [[State Farm Stadium|Glendale, AZ]]|{{fb|COL}}|5|{{fb|PAN}}|0
+|July 9 – [[MetLife Stadium|East Rutherford, NJ]]|{{fb|ARG}}|2|{{fb|CAN}}|0
+|July 10 – [[Bank of America Stadium|Charlotte, NC]]|{{fb|URU}}|0|{{fb|COL}}|1
+|July 14 – [[Hard Rock Stadium|Miami Gardens, FL]]|{{fb|ARG}} {{aet}}|1|{{fb|COL}}|0
+|July 13 – [[Bank of America Stadium|Charlotte, NC]]|{{fb|CAN}}|2 (3)|{{fb|URU}} {{pso}}|2 (4)
+}}
+==Quarter-finals==
+===Argentina vs Ecuador===
+The teams had faced each other in 40 previous matches, including 16 times in the Copa América with a wide advantage for Argentina who won 11 of those matches with 5 draws and no Ecuadorian victories. {{cite web|url=https://www.elgrafico.com.ar/articulo/seleccion-argentina/41486/argentina-y-un-historial-favorable-ante-ecuador|title=Argentina y un historial favorable ante Ecuador|trans-title=Argentina and a favorable record against Ecuador|work=[[El Gráfico (Argentina)|El Gráfico]]|first=Silvio|last=Maverino|date=June 30, 2024|access-date=July 2, 2024|language=es}} This was only the second meeting between the sides in a Copa América knockout stage with the first being the [[2021 Copa América knockout stage#Argentina vs Ecuador|quarter-final match won 3–0 by Argentina]] in the [[2021 Copa América|previous edition]] in 2021. {{cite news|url=https://copaamerica.com/en/news/argentina-ecuador-quarterfinals-when-where-to-watch-lineups-copa-america-2024|title=The knockout stage begins: Argentina-Ecuador open the Quarterfinals|publisher=CONMEBOL|website=Copa América|date=July 3, 2024|access-date=July 3, 2024}} Their most recent meeting was a friendly won 1–0 by Argentina, just a few days before the tournament began. {{cite web|url=https://www.latimes.com/espanol/deportes/articulo/2024-06-09/con-media-hora-de-messi-y-gol-de-di-maria-argentina-derrota-a-ecuador-rumbo-a-la-copa-america|title=Con media hora de Messi y gol de Di María, Argentina derrota a Ecuador rumbo a la Copa América|trans-title=With half-hour of Messi and Di Maria's goal, Argentina defeats Ecuador on the road to Copa America|work=[[Los Angeles Times]]|agency=[[Associated Press]]|location=Chicago|date=June 9, 2024|access-date=July 3, 2024|language=es}}
+{{Football box
+|date={{Start date|2024|7|4}}
+|time=8:00 pm [[Central Time Zone|CDT]] ([[UTC−05:00|UTC−5]])
+|team1={{fb-rt|ARG}}
+|score={{score link|2024 Copa América knockout stage#Argentina vs Ecuador|1–1}}
+|report=[https://copaamerica.com/en/matches/match-25-argentina-ecuador Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726983 Report (CONCACAF)]
+|team2={{fb|ECU}}
+|goals1=
+*[[Lisandro Martínez|Li. Martínez]] {{goal|35}}
+|goals2=
+*[[Kevin Rodríguez (footballer, born 2000)|Rodríguez]] {{goal|90+2}}
+|stadium=[[NRG Stadium]], [[Houston|Houston, Texas]]
+|attendance=69,456 {{cite web|url=https://www.worldfootball.net/match-report/ma10010471/lineup/|title=Copa América 2024 USA » Quarter-finals » Argentina – Ecuador 4:2|work=WorldFootball.net|date=July 4, 2024|access-date=July 4, 2024}}
+|referee=[[Andrés Matonte]] ([[Uruguayan Football Association|Uruguay]])
+|penaltyscore=4–2
+|penalties1=
+*[[Lionel Messi|Messi]] {{penmiss}}
+*[[Julián Alvarez|Alvarez]] {{pengoal}}
+*[[Alexis Mac Allister|Mac Allister]] {{pengoal}}
+*[[Gonzalo Montiel|Montiel]] {{pengoal}}
+*[[Nicolás Otamendi|Otamendi]] {{pengoal}}
+|penalties2=
+*{{penmiss}} [[Ángel Mena|Mena]]
+*{{penmiss}} [[Alan Minda|Minda]]
+*{{pengoal}} [[John Yeboah|Yeboah]]
+*{{pengoal}} [[Jordy Caicedo|J. Caicedo]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _arg24h
+|pattern_b = _arg24h
+|pattern_ra = _arg24h
+|pattern_sh = _arg24h
+|pattern_so = _arg24hl
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Argentina {{cite web |url=https://www.sofascore.com/argentina-ecuador/hVbsuWb |title=Argentina vs Ecuador live score, H2H and lineups |website=Sofascore |date=July 4, 2024 |access-date=July 4, 2024}}
+}}
+|{{Football kit
+|pattern_la =
+|pattern_b = _ecu24t
+|pattern_ra =
+|pattern_sh =
+|pattern_so =
+|leftarm = 0B0B26
+|body = 0B0B26
+|rightarm = 0B0B26
+|shorts = 0B0B26
+|socks = 0B0B26
+|title = Ecuador
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Emiliano Martínez]]
+|-
+|RB ||'''26'''||[[Nahuel Molina]] || || {{suboff|90+5}}
+|-
+|CB ||'''13'''||[[Cristian Romero (Argentine footballer)|Cristian Romero]]
+|-
+|CB ||'''25'''||[[Lisandro Martínez]] || || {{suboff|78}}
+|-
+|LB ||'''3''' ||[[Nicolás Tagliafico]] || {{yel|81}}
+|-
+|RM ||'''7''' ||[[Rodrigo De Paul]]
+|-
+|CM ||'''20'''||[[Alexis Mac Allister]]
+|-
+|CM ||'''24'''||[[Enzo Fernández]] || || {{suboff|78}}
+|-
+|LM ||'''15'''||[[Nicolás González (footballer, born 1998)|Nicolás González]] || {{yel|77}}
+|-
+|CF ||'''10'''||[[Lionel Messi]] ([[Captain (association football)|c]])
+|-
+|CF ||'''22'''||[[Lautaro Martínez]] || || {{suboff|65}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''9''' ||[[Julián Alvarez]] || || {{subon|65}}
+|-
+|DF ||'''19'''||[[Nicolás Otamendi]] || || {{subon|78}}
+|-
+|MF ||'''16'''||[[Giovani Lo Celso]] || || {{subon|78}}
+|-
+|DF ||'''4''' ||[[Gonzalo Montiel]] || || {{subon|90+5}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Lionel Scaloni]]
+|}
+|valign="top"|[[File:ARG-ECU 2024-07-04.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''22'''||[[Alexander Domínguez]]
+|-
+|RB ||'''17'''||[[Ángelo Preciado]]
+|-
+|CB ||'''2''' ||[[Félix Torres (footballer, born 1997)|Félix Torres]]
+|-
+|CB ||'''6''' ||[[Willian Pacho]]
+|-
+|LB ||'''3''' ||[[Piero Hincapié]]
+|-
+|CM ||'''8''' ||[[Carlos Gruezo (footballer, born 1995)|Carlos Gruezo]] || || {{suboff|80}}
+|-
+|CM ||'''21'''||[[Alan Franco (footballer, born 1998)|Alan Franco]] || || {{suboff|87}}
+|-
+|RW ||'''10'''||[[Kendry Páez]] || || {{suboff|76}}
+|-
+|AM ||'''23'''||[[Moisés Caicedo]] || {{yel|75}}
+|-
+|LW ||'''16'''||[[Jeremy Sarmiento]] || || {{suboff|76}}
+|-
+|CF ||'''13'''||[[Enner Valencia]] ([[Captain (association football)|c]]) || {{yel|30}} || {{suboff|80}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''14'''||[[Alan Minda]] || || {{subon|76}}
+|-
+|FW ||'''11'''||[[Kevin Rodríguez (footballer, born 2000)|Kevin Rodríguez]] || || {{subon|76}}
+|-
+|MF ||'''15'''||[[Ángel Mena]] || || {{subon|80}}
+|-
+|MF ||'''9''' ||[[John Yeboah]] || || {{subon|80}}
+|-
+|FW ||'''19'''||[[Jordy Caicedo]] || || {{subon|87}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ESP}} [[Félix Sánchez (football manager)|Félix Sánchez]]
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[Emiliano Martínez]] (Argentina) {{cite web|url=https://copaamerica.com/en/superiorPOTM|title=Superior Player of the Match {{!}} CONMEBOL Copa América|publisher=CONMEBOL|website=Copa América|date=June 20, 2024|access-date=July 14, 2024}}
+'''[[Assistant referee (association football)|Assistant referees]]:''' {{cite web|url=https://www.conmebol.com/wp-content/uploads/2024/07/2_07_24-CA-USA-2024-Designaciones-4tos-Partidos-25-y-26-.pdf|title=Designación de Árbitros|publisher=CONMEBOL|date=July 3, 2024|access-date=July 3, 2024|language=es}}
+Nicolás Tarán ([[Uruguayan Football Association|Uruguay]])
+Martín Soppi ([[Uruguayan Football Association|Uruguay]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Gustavo Tejera ([[Uruguayan Football Association|Uruguay]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Pablo Llarena ([[Uruguayan Football Association|Uruguay]])
+'''[[Video assistant referee]]:'''
+Leodán González ([[Uruguayan Football Association|Uruguay]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Richard Trinidad ([[Uruguayan Football Association|Uruguay]])
+Cristhian Ferreyra ([[Uruguayan Football Association|Uruguay]])
+|}
+===Venezuela vs Canada===
+The teams had met twice before, both in friendlies that ended in draws: 2–2 in June 2007 and 1–1 in May 2010. {{cite web|url=https://meridiano.net/copa-america/copa-america-2024-conozca-el-historial-entre-venezuela-y-canada-quien-llega-como-favorito--20247310590|title=Copa América 2024: Conozca el historial entre Venezuela y Canadá ¿Quién llega como favorito?|trans-title=Copa América 2024: Know the history between Venezuela and Canada Who arrives as favorite?|publisher=[[Bloque De Armas]]|work=[[Diario Meridiano]]|date=July 3, 2024|access-date=July 3, 2024|language=es}} This was their first competitive meeting. {{cite news|url=https://www.concacaf.com/copa-america/news/canada-meets-venezuela-in-copa-america-quarterfinals/|title=Canada meets Venezuela in Copa America quarterfinals|publisher=[[CONCACAF]]|location=Miami|date=July 4, 2024|access-date=July 4, 2024}}
+{{Football box
+|date={{Start date|2024|7|5}}
+|time=8:00 pm [[Central Time Zone|CDT]] ([[UTC−05:00|UTC−5]])
+|team1={{fb-rt|VEN}}
+|score={{score link|2024 Copa América knockout stage#Venezuela vs Canada|1–1}}
+|report=[https://copaamerica.com/en/matches/match-26-venezuela-canada Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726984 Report (CONCACAF)]
+|team2={{fb|CAN}}
+|goals1=
+*[[Salomón Rondón|Rondón]] {{goal|65}}
+|goals2=
+*[[Jacob Shaffelburg|Shaffelburg]] {{goal|13}}
+|stadium=[[AT&T Stadium]], [[Arlington, Texas]]
+|attendance=51,080 {{cite web|url=https://www.worldfootball.net/match-report/ma10010474/lineup/|title=Copa América 2024 USA » Quarter-finals » Venezuela – Canada 3:4|work=WorldFootball.net|date=July 5, 2024|access-date=July 5, 2024}}
+|referee=[[Wilton Sampaio]] ([[Brazilian Football Confederation|Brazil]])
+|penaltyscore=3–4
+|penalties1=
+*[[Salomón Rondón|Rondón]] {{pengoal}}
+*[[Yangel Herrera|Herrera]] {{penmiss}}
+*[[Tomás Rincón|Rincón]] {{pengoal}}
+*[[Jefferson Savarino|Savarino]] {{penmiss}}
+*[[Jhonder Cádiz|Cádiz]] {{pengoal}}
+*[[Wilker Ángel|Ángel]] {{penmiss}}
+|penalties2=
+*{{pengoal}} [[Jonathan David|David]]
+*{{penmiss}} [[Liam Millar|Millar]]
+*{{pengoal}} [[Moïse Bombito|Bombito]]
+*{{penmiss}} [[Stephen Eustáquio|Eustáquio]]
+*{{pengoal}} [[Alphonso Davies|Davies]]
+*{{pengoal}} [[Ismaël Koné|Koné]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _ven24h
+|pattern_b = _ven24h
+|pattern_ra = _ven24h
+|pattern_sh = _ven24h
+|pattern_so = _ven24hl
+|leftarm = 8B0000
+|body = 8B0000
+|rightarm = 8B0000
+|shorts = 8B0000
+|socks = 8B0000
+|title = Venezuela {{cite web |url=https://www.sofascore.com/canada-venezuela/xUbscVb |title=Venezuela vs Canada live score, H2H and lineups |website=Sofascore |date=July 5, 2024 |access-date=July 5, 2024}}
+}}
+|{{Football kit
+|pattern_la = _can24a
+|pattern_b = _can24a
+|pattern_ra = _can24a
+|pattern_sh = _can24h
+|pattern_so = _can24al
+|leftarm = F9F5F0
+|body = F9F5F0
+|rightarm = F9F5F0
+|shorts = F9F5F0
+|socks = F9F5F0
+|title = Canada
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''22'''||[[Rafael Romo]]
+|-
+|RB ||'''4''' ||[[Jon Aramburu]] || {{yel|90+4}}
+|-
+|CB ||'''2''' ||[[Nahuel Ferraresi]]
+|-
+|CB ||'''3''' ||[[Yordan Osorio]] || || {{suboff|90+2}}
+|-
+|LB ||'''15'''||[[Miguel Navarro (footballer)|Miguel Navarro]]
+|-
+|DM ||'''18'''||[[Cristian Cásseres Jr.]] || || {{suboff|60}}
+|-
+|RM ||'''25'''||[[Eduard Bello]] || || {{suboff|84}}
+|-
+|CM ||'''13'''||[[José Andrés Martínez]] || || {{suboff|90+2}}
+|-
+|CM ||'''6''' ||[[Yangel Herrera]]
+|-
+|LM ||'''10'''||[[Yeferson Soteldo]] || || {{suboff|84}}
+|-
+|CF ||'''23'''||[[Salomón Rondón]] ([[Captain (association football)|c]])
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''9''' ||[[Jhonder Cádiz]] || || {{subon|60}}
+|-
+|MF ||'''7''' ||[[Jefferson Savarino]] || || {{subon|84}}
+|-
+|MF ||'''17'''||[[Matías Lacava]] || || {{subon|84}}
+|-
+|MF ||'''8''' ||[[Tomás Rincón]] || || {{subon|90+2}}
+|-
+|DF ||'''20'''||[[Wilker Ángel]] || || {{subon|90+2}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ARG}} [[Fernando Batista]]
+|}
+|valign="top"|[[File:VEN-CAN 2024-07-05.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Maxime Crépeau]]
+|-
+|RB ||'''2''' ||[[Alistair Johnston]]
+|-
+|CB ||'''15'''||[[Moïse Bombito]]
+|-
+|CB ||'''13'''||[[Derek Cornelius]] || {{yel|50}}
+|-
+|LB ||'''19'''||[[Alphonso Davies]] ([[Captain (association football)|c]])
+|-
+|CM ||'''21'''||[[Jonathan Osorio]] || || {{suboff|81}}
+|-
+|CM ||'''7''' ||[[Stephen Eustáquio]]
+|-
+|RW ||'''22'''||[[Richie Laryea]] || || {{suboff|72}}
+|-
+|AM ||'''10'''||[[Jonathan David]]
+|-
+|LW ||'''14'''||[[Jacob Shaffelburg]] || {{yel|36}} || {{suboff|62}}
+|-
+|CF ||'''9''' ||[[Cyle Larin]] || || {{suboff|72}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''23'''||[[Liam Millar]] || || {{subon|62}}
+|-
+|FW ||'''25'''||[[Tani Oluwaseyi]] || || {{subon|72}}
+|-
+|MF ||'''20'''||[[Ali Ahmed (soccer)|Ali Ahmed]] || || {{subon|72}}
+|-
+|MF ||'''8''' ||[[Ismaël Koné]] || || {{subon|81}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|USA}} [[Jesse Marsch]]
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[Jacob Shaffelburg]] (Canada)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Bruno Pires ([[Brazilian Football Confederation|Brazil]])
+Bruno Boschilia ([[Brazilian Football Confederation|Brazil]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Juan Benítez ([[Paraguayan Football Association|Paraguay]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Milcíades Saldívar ([[Paraguayan Football Association|Paraguay]])
+'''[[Video assistant referee]]:'''
+Rodolpho Toski ([[Brazilian Football Confederation|Brazil]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Daniel Nobre ([[Brazilian Football Confederation|Brazil]])
+Pablo Gonçalves ([[Brazilian Football Confederation|Brazil]])
+|}
+===Colombia vs Panama===
+The teams had previously met six times, with Colombia winning four matches and Panama two, but this was their first Copa América meeting. {{cite web|url=https://www.elespectador.com/deportes/copa-america-2024/asi-esta-el-historial-entre-colombia-y-panama-quien-avanzara-a-semifinales-copa-america-nestor-lorenzo-noticias-hoy/|title=Así está el historial entre Colombia y Panamá: ¿quién avanzará a semifinales?|trans-title=Colombia vs. Panama history: who will advance to the semifinals?|work=[[El Espectador]]|date=July 5, 2024|access-date=July 6, 2024|language=es}} The sides had already met in a knockout stage of a continental tournament, when [[2005 CONCACAF Gold Cup#Semi-finals|Panama won 3–2]] in the [[2005 CONCACAF Gold Cup]] semi-finals. They most recently met in a June 2019 friendly, won by Colombia 3–0. {{cite news|url=https://copaamerica.com/en/news/colombia-panama-quarterfinals-where-watch-lineups-copa-america-2024|title=Colombia and Panama to play an unprecedented match to qualify for the Semifinals of CONMEBOL Copa América™|publisher=CONMEBOL|website=Copa América|date=July 5, 2024|access-date=July 6, 2024}} {{cite news|url=https://www.concacaf.com/copa-america/news/panama-faces-colombia-in-copa-america-quarterfinals/|title=Panama faces Colombia in Copa America quarterfinals|publisher=CONCACAF|location=Miami|date=July 6, 2024|access-date=July 6, 2024}}
+{{Football box
+|date={{Start date|2024|7|6}}
+|time=3:00 pm [[Mountain Time Zone|MST]] ([[UTC−07:00|UTC−7]])
+|team1={{fb-rt|COL}}
+|score={{score link|2024 Copa América knockout stage#Colombia vs Panama|5–0}}
+|report=[https://copaamerica.com/en/matches/match-28-colombia-panama Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726985 Report (CONCACAF)]
+|team2={{fb|PAN}}
+|goals1=
+*[[Jhon Córdoba|Córdoba]] {{goal|8}}
+*[[James Rodríguez|Rodríguez]] {{goal|15|pen.}}
+*[[Luis Díaz (footballer, born 1997)|Díaz]] {{goal|41}}
+*[[Richard Ríos|Ríos]] {{goal|70}}
+*[[Miguel Borja|Borja]] {{goal|90+4|pen.}}
+|goals2=
+|stadium=[[State Farm Stadium]], [[Glendale, Arizona]]
+|attendance=39,740 {{cite web|url=https://www.worldfootball.net/match-report/ma10010480/lineup/|title=Copa América 2024 USA » Quarter-finals » Colombia – Panama 5:0|work=WorldFootball.net|date=July 6, 2024|access-date=July 6, 2024}}
+|referee=[[Maurizio Mariani]] ([[Italian Football Federation|Italy]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _col24h
+|pattern_b = _col24h
+|pattern_ra = _col24h
+|pattern_sh = _col24h
+|pattern_so = _col24hl
+|leftarm = FFFF00
+|body = FFFF00
+|rightarm = FFFF00
+|shorts = 1770B0
+|socks = FF6600
+|title = Colombia {{cite web |url=https://www.sofascore.com/panama-colombia/vWbsodc |title=Colombia vs Panama live score, H2H and lineups |website=Sofascore |date=July 6, 2024 |access-date=July 6, 2024}}
+}}
+|{{Football kit
+|pattern_la = _pan24a
+|pattern_b = _pan24a
+|pattern_ra = _pan24a
+|pattern_sh = _pan24a
+|pattern_so = _pan24al
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Panama
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''12'''||[[Camilo Vargas]]
+|-
+|RB ||'''21'''||[[Daniel Muñoz (footballer)|Daniel Muñoz]] || || {{suboff|72}}
+|-
+|CB ||'''23'''||[[Davinson Sánchez]]
+|-
+|CB ||'''2''' ||[[Carlos Cuesta (footballer)|Carlos Cuesta]]
+|-
+|LB ||'''17'''||[[Johan Mojica]]
+|-
+|CM ||'''6''' ||[[Richard Ríos]]
+|-
+|CM ||'''15'''||[[Mateus Uribe]] || {{yel|45}}
+|-
+|CM ||'''11'''||[[Jhon Arias (footballer)|Jhon Arias]] || || {{suboff|65}}
+|-
+|RF ||'''10'''||[[James Rodríguez]] ([[Captain (association football)|c]]) || || {{suboff|72}}
+|-
+|CF ||'''24'''||[[Jhon Córdoba]] || || {{suboff|79}}
+|-
+|LF ||'''7''' ||[[Luis Díaz (footballer, born 1997)|Luis Díaz]] || || {{suboff|65}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''18'''||[[Luis Sinisterra]] || || {{subon|65}}
+|-
+|MF ||'''8''' ||[[Jorge Carrascal]] || || {{subon|65}}
+|-
+|DF ||'''4''' ||[[Santiago Arias]] || || {{subon|72}}
+|-
+|MF ||'''20'''||[[Juan Fernando Quintero]] || || {{subon|72}}
+|-
+|FW ||'''9''' ||[[Miguel Borja]] || || {{subon|79}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ARG}} [[Néstor Lorenzo]]
+|}
+|valign="top"|[[File:COL-PAN 2024-07-06.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''22'''||[[Orlando Mosquera]]
+|-
+|CB ||'''24'''||[[Edgardo Fariña]] || {{yel|64}}
+|-
+|CB ||'''3''' ||[[José Córdoba]] || {{yel|90+2}}
+|-
+|CB ||'''25'''||[[Roderick Miller (footballer)|Roderick Miller]] || || {{suboff|46}}
+|-
+|RWB||'''23'''||[[Michael Amir Murillo]]
+|-
+|LWB||'''15'''||[[Eric Davis (Panamanian footballer)|Eric Davis]] ([[Captain (association football)|c]]) || || {{suboff|82}}
+|-
+|RM ||'''2''' ||[[César Blackman]] || || {{suboff|46}}
+|-
+|CM ||'''6''' ||[[Cristian Martínez (Panamanian footballer)|Cristian Martínez]] || || {{suboff|62}}
+|-
+|CM ||'''14'''||[[Jovani Welch]] || {{yel|54}}
+|-
+|LM ||'''10'''||[[Yoel Bárcenas]]
+|-
+|CF ||'''17'''||[[José Fajardo (footballer)|José Fajardo]] || || {{suboff|85}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''9''' ||[[Eduardo Guerrero (footballer)|Eduardo Guerrero]] || || {{subon|46}}
+|-
+|MF ||'''16'''||[[Carlos Harvey]] || || {{subon|46}}
+|-
+|MF ||'''5''' ||[[Abdiel Ayarza]] || || {{subon|62}}
+|-
+|DF ||'''18'''||[[Omar Valencia]] || || {{subon|82}}
+|-
+|FW ||'''11'''||[[Ismael Díaz (footballer, born 1997)|Ismael Díaz]] || || {{subon|85}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ESP}} [[Thomas Christiansen]]
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[James Rodríguez]] (Colombia)
+'''[[Assistant referee (association football)|Assistant referees]]:''' {{cite web|url=https://www.conmebol.com/wp-content/uploads/2024/07/4_07_24-CA-USA-2024-Designaciones-4tos-Partidos-27-y-28-.pdf|title=Designación de Árbitros|publisher=CONMEBOL|date=July 4, 2024|access-date=July 4, 2024|language=es}}
+Daniele Bindoni ([[Italian Football Federation|Italy]])
+Alberto Tegoni ([[Italian Football Federation|Italy]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Kevin Ortega (football referee)|Kevin Ortega]] ([[Peruvian Football Federation|Peru]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Michael Orué ([[Peruvian Football Federation|Peru]])
+'''[[Video assistant referee]]:'''
+[[Marco Di Bello]] ([[Italian Football Federation|Italy]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Aleandro Di Paolo ([[Italian Football Federation|Italy]])
+[[Gery Vargas]] ([[Bolivian Football Federation|Bolivia]])
+|}
+===Uruguay vs Brazil===
+{{See also|Brazil–Uruguay football rivalry|l1=Uruguay–Brazil football rivalry}}
+This was the eightieth meeting between these two historic rivals with Brazil winning 38 of the previous 79 matches to Uruguay's 21 wins and 20 draws. {{cite web|url=https://www.cbf.com.br/selecao-brasileira/copa/america-2024/brasil-enfrenta-uruguai-no-80o-jogo-entre-as-selecoes-veja-retrospect|title=Brasil x Uruguai será o 80º jogo entre as seleções; veja retrospecto|trans-title=Brazil vs Uruguay will be the 80th match between the sides; see the record|publisher=[[Brazilian Football Confederation]]|date=July 6, 2024|access-date=July 6, 2024|language=pt-br}} However, the record in the 26 previous Copa América matches was fairly even, with nine wins for each side and eight draws, although the last Uruguayan triumph dated back to the [[1983 Copa América]] when they won 2–0. {{cite news|url=https://copaamerica.com/en/news/uruguay-brazil-lineup-when-where-to-watch-quarterfinals-copa-america|title=Uruguay-Brazil, A South American Classico With Semifinals At Stake|publisher=CONMEBOL|website=Copa América|date=July 6, 2024|access-date=July 6, 2024}} Their most recent meeting was in October 2023, with Uruguay winning 2–0 at home in the [[2026 FIFA World Cup qualification (CONMEBOL)|2026 FIFA World Cup qualification]].
+{{Football box
+|date={{Start date|2024|7|6}}
+|time=6:00 pm [[Pacific Time Zone|PDT]] ([[UTC−07:00|UTC−7]])
+|team1={{fb-rt|URU}}
+|score={{score link|2024 Copa América knockout stage#Uruguay vs Brazil|0–0}}
+|report=[https://copaamerica.com/en/matches/match-27-uruguay-brazil Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726986 Report (CONCACAF)]
+|team2={{fb|BRA}}
+|goals1=
+|goals2=
+|stadium=[[Allegiant Stadium]], [[Paradise, Nevada]]
+|attendance=55,770 {{cite web|url=https://www.espn.com/soccer/report/_/gameId/703949|title=Uruguay 0–0 Brazil (Jul 6, 2024) Game Analysis|work=[[ESPN]]|date=July 6, 2024|access-date=July 6, 2024}}
+|referee=[[Darío Herrera (referee)|Darío Herrera]] ([[Argentine Football Association|Argentina]])
+|penaltyscore=4–2
+|penalties1=
+*[[Federico Valverde|Valverde]] {{pengoal}}
+*[[Rodrigo Bentancur|Bentancur]] {{pengoal}}
+*[[Giorgian de Arrascaeta|De Arrascaeta]] {{pengoal}}
+*[[José María Giménez|Giménez]] {{penmiss}}
+*[[Manuel Ugarte (footballer)|Ugarte]] {{pengoal}}
+|penalties2=
+*{{penmiss}} [[Éder Militão|Militão]]
+*{{pengoal}} [[Andreas Pereira|Pereira]]
+*{{penmiss}} [[Douglas Luiz]]
+*{{pengoal}} [[Gabriel Martinelli|Martinelli]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _uru2425h
+|pattern_b = _uru2425h
+|pattern_ra = _uru2425h
+|pattern_sh = _nikevapor5b
+|pattern_so =
+|leftarm = 80BBFF
+|body = 80BBFF
+|rightarm = 80BBFF
+|shorts = 000000
+|socks = 000000
+|title = Uruguay {{cite web |url=https://www.sofascore.com/brazil-uruguay/AUbsYUb |title=Uruguay vs Brazil live score, H2H and lineups |website=Sofascore |date=July 6, 2024 |access-date=July 6, 2024}}
+}}
+|{{Football kit
+|pattern_la = _bra24h
+|pattern_b = _bra24h
+|pattern_ra = _bra24h
+|pattern_sh = _bra24h
+|pattern_so = _bra24hl
+|leftarm = FFFF00
+|body = FFFF00
+|rightarm = FFFF00
+|shorts = 003CFF
+|socks = FFFFFF
+|title = Brazil
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Sergio Rochet]]
+|-
+|RB ||'''8''' ||[[Nahitan Nández]] || {{sentoff|0|74}}
+|-
+|CB ||'''4''' ||[[Ronald Araújo]] || || {{suboff|33}}
+|-
+|CB ||'''16'''||[[Mathías Olivera]]
+|-
+|LB ||'''17'''||[[Matías Viña]] || || {{suboff|46}}
+|-
+|CM ||'''5''' ||[[Manuel Ugarte (footballer)|Manuel Ugarte]] || {{yel|51}}
+|-
+|CM ||'''15'''||[[Federico Valverde]] ([[Captain (association football)|c]])
+|-
+|RW ||'''11'''||[[Facundo Pellistri]] || || {{suboff|77}}
+|-
+|AM ||'''7''' ||[[Nicolás de la Cruz]] || {{yel|60}} || {{suboff|66}}
+|-
+|LW ||'''20'''||[[Maximiliano Araújo]]
+|-
+|CF ||'''19'''||[[Darwin Núñez]] || || {{suboff|78}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''2''' ||[[José María Giménez]] || || {{subon|33}}
+|-
+|DF ||'''3''' ||[[Sebastián Cáceres]] || || {{subon|46}}
+|-
+|MF ||'''6''' ||[[Rodrigo Bentancur]] || || {{subon|66}}
+|-
+|DF ||'''13'''||[[Guillermo Varela]] || || {{subon|77}}
+|-
+|MF ||'''10'''||[[Giorgian de Arrascaeta]] || || {{subon|78}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ARG}} [[Marcelo Bielsa]]
+|}
+|valign="top"|[[File:URU-BRA 2024-07-06.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Alisson Becker|Alisson]]
+|-
+|RB ||'''2''' ||[[Danilo (footballer, born July 1991)|Danilo]] ([[Captain (association football)|c]])
+|-
+|CB ||'''3''' ||[[Éder Militão]]
+|-
+|CB ||'''4''' ||[[Marquinhos]]
+|-
+|LB ||'''16'''||[[Guilherme Arana]]
+|-
+|CM ||'''5''' ||[[Bruno Guimarães]] || || {{suboff|87}}
+|-
+|CM ||'''15'''||[[João Gomes (footballer, born 2001)|João Gomes]] || {{yel|64}} || {{suboff|82}}
+|-
+|RW ||'''11'''||[[Raphinha]] || || {{suboff|82}}
+|-
+|AM ||'''8''' ||[[Lucas Paquetá]] || {{yel|39}} || {{suboff|81}}
+|-
+|LW ||'''10'''||[[Rodrygo]] || || {{suboff|87}}
+|-
+|CF ||'''9''' ||[[Endrick (footballer, born 2006)|Endrick]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''18'''||[[Douglas Luiz]] || || {{subon|81}}
+|-
+|FW ||'''20'''||[[Savinho]] || || {{subon|82}}
+|-
+|MF ||'''19'''||[[Andreas Pereira]] || || {{subon|82}}
+|-
+|FW ||'''22'''||[[Gabriel Martinelli]] || || {{subon|87}}
+|-
+|FW ||'''21'''||[[Evanilson (footballer, born 1999)|Evanilson]] || || {{subon|87}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Dorival Júnior]]
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[Sergio Rochet]] (Uruguay)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Juan Pablo Belatti ([[Argentine Football Association|Argentina]])
+Cristian Navarro ([[Argentine Football Association|Argentina]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Iván Barton]] ([[Salvadoran Football Federation|El Salvador]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Henri Pupiro ([[Nicaraguan Football Federation|Nicaragua]])
+'''[[Video assistant referee]]:'''
+Guillermo Pacheco ([[Mexican Football Federation|Mexico]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Erick Miranda ([[Mexican Football Federation|Mexico]])
+[[Tatiana Guzmán]] ([[Nicaraguan Football Federation|Nicaragua]])
+|}
+==Semi-finals==
+===Argentina vs Canada===
+The teams had met twice before, including the tournament's opening game in [[2024 Copa América Group A|Group A]], which was [[2024 Copa América Group A#Argentina vs Canada|won 2–0 by Argentina]]. {{cite news|url=https://copaamerica.com/en/news/argentina-canada-semifinal-when-where-to-watch-lineups-copa-america-2024|title=Argentina and Canada to decide the first finalist of CONMEBOL Copa América™|publisher=CONMEBOL|website=Copa América|date=July 8, 2024|access-date=July 8, 2024}} Canada became the third CONCACAF team to reach the semi-finals of the Copa América in its tournament debut, following [[Mexico national football team|Mexico]] in [[1993 Copa América|1993]], and [[Honduras national football team|Honduras]] in [[2001 Copa América|2001]]. {{cite news|url=https://www.concacaf.com/copa-america/news/canada-meets-argentina-for-place-in-copa-america-final/|title=Canada meets Argentina for place in Copa America Final|publisher=CONCACAF|location=Miami|date=July 9, 2024|access-date=July 9, 2024}}
+{{Football box
+|date={{Start date|2024|7|9}}
+|time=8:00 pm [[Eastern Time Zone|EDT]] ([[UTC−04:00|UTC−4]])
+|team1={{fb-rt|ARG}}
+|score={{score link|2024 Copa América knockout stage#Argentina vs Canada|2–0}}
+|report=[https://copaamerica.com/en/matches/match-29-argentina-canada Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726987 Report (CONCACAF)]
+|team2={{fb|CAN}}
+|goals1=
+*[[Julián Alvarez|Alvarez]] {{goal|22}}
+*[[Lionel Messi|Messi]] {{goal|51}}
+|goals2=
+|stadium=[[MetLife Stadium]], [[East Rutherford, New Jersey]]
+|attendance=80,102 {{cite web|url=https://www.espn.com/soccer/report/_/gameId/703950|title=Argentina 2–0 Canada (Jul 9, 2024) Game Analysis |work=[[ESPN]]|date=July 9, 2024|access-date=July 9, 2024}}
+|referee=[[Piero Maza]] ([[Football Federation of Chile|Chile]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _arg24h
+|pattern_b = _arg24h
+|pattern_ra = _arg24h
+|pattern_sh = _arg24h
+|pattern_so = _arg24hl
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Argentina {{cite web |url=https://www.sofascore.com/argentina-canada/cVbsuWb#id:11886259 |title=Argentina vs Canada live score, H2H and lineups |website=Sofascore |date=July 9, 2024 |access-date=July 9, 2024}}
+}}
+|{{Football kit
+|pattern_la = _can24h
+|pattern_b = _can24h
+|pattern_ra = _can24h
+|pattern_sh = _can24a
+|pattern_so = _can24hl
+|leftarm = 950000
+|body = FF0000
+|rightarm = 950000
+|shorts = FF0000
+|socks = FF0000
+|title = Canada
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''23'''||[[Emiliano Martínez]]
+|-
+|RB ||'''4''' ||[[Gonzalo Montiel]] || || {{suboff|71}}
+|-
+|CB ||'''13'''||[[Cristian Romero (Argentine footballer)|Cristian Romero]]
+|-
+|CB ||'''25'''||[[Lisandro Martínez]]
+|-
+|LB ||'''3''' ||[[Nicolás Tagliafico]] || || {{suboff|64}}
+|-
+|RM ||'''11'''||[[Ángel Di María]] || || {{suboff|78}}
+|-
+|CM ||'''7''' ||[[Rodrigo De Paul]]
+|-
+|CM ||'''24'''||[[Enzo Fernández]]
+|-
+|LM ||'''20'''||[[Alexis Mac Allister]] || || {{suboff|78}}
+|-
+|CF ||'''10'''||[[Lionel Messi]] ([[Captain (association football)|c]])
+|-
+|CF ||'''9''' ||[[Julián Alvarez]] || || {{suboff|78}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''19'''||[[Nicolás Otamendi]] || || {{subon|64}}
+|-
+|DF ||'''26'''||[[Nahuel Molina]] || {{yel|88}} || {{subon|71}}
+|-
+|FW ||'''22'''||[[Lautaro Martínez]] || || {{subon|78}}
+|-
+|MF ||'''14'''||[[Exequiel Palacios]] || || {{subon|78}}
+|-
+|FW ||'''15'''||[[Nicolás González (footballer, born 1998)|Nicolás González]] || || {{subon|78}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|[[Lionel Scaloni]]
+|}
+|valign="top"|[[File:ARG-CAN 2024-07-09.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''16'''||[[Maxime Crépeau]]
+|-
+|RB ||'''2''' ||[[Alistair Johnston]]
+|-
+|CB ||'''15'''||[[Moïse Bombito]]
+|-
+|CB ||'''13'''||[[Derek Cornelius]]
+|-
+|LB ||'''19'''||[[Alphonso Davies]] ([[Captain (association football)|c]]) || || {{suboff|71}}
+|-
+|RM ||'''22'''||[[Richie Laryea]] || || {{suboff|55}}
+|-
+|CM ||'''8''' ||[[Ismaël Koné]] || {{yel|79}}
+|-
+|CM ||'''7''' ||[[Stephen Eustáquio]] || {{yel|63}} || {{suboff|72}}
+|-
+|LM ||'''14'''||[[Jacob Shaffelburg]] || || {{suboff|55}}
+|-
+|CF ||'''10'''||[[Jonathan David]] || {{yel|32}} || {{suboff|64}}
+|-
+|CF ||'''9''' ||[[Cyle Larin]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|FW ||'''23'''||[[Liam Millar]] || || {{subon|55}}
+|-
+|MF ||'''20'''||[[Ali Ahmed (soccer)|Ali Ahmed]] || || {{subon|55}}
+|-
+|FW ||'''25'''||[[Tani Oluwaseyi]] || || {{subon|64}}
+|-
+|MF ||'''21'''||[[Jonathan Osorio]] || || {{subon|71}}
+|-
+|MF ||'''24'''||[[Mathieu Choinière]] || || {{subon|72}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|USA}} [[Jesse Marsch]] || {{yel|77}}
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[Lionel Messi]] (Argentina)
+'''[[Assistant referee (association football)|Assistant referees]]:''' {{cite web|url=https://www.conmebol.com/wp-content/uploads/2024/07/7_07_24-CA-USA-2024-Designaciones-Semifinales-Partidos-29-30-2.pdf|title=Designación de Árbitros|publisher=CONMEBOL|date=July 7, 2024|access-date=July 7, 2024|language=es}}
+Claudio Urrutia ([[Football Federation of Chile|Chile]])
+José Retamal ([[Football Federation of Chile|Chile]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+Cristian Garay ([[Football Federation of Chile|Chile]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Juan Serrano ([[Football Federation of Chile|Chile]])
+'''[[Video assistant referee]]:'''
+Juan Lara ([[Football Federation of Chile|Chile]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Edson Cisternas ([[Football Federation of Chile|Chile]])
+Augusto Menéndez ([[Peruvian Football Federation|Peru]])
+Rodrigo Carvajal ([[Football Federation of Chile|Chile]])
+|}
+===Uruguay vs Colombia===
+The teams had met 45 times prior to this match, with 20 wins for Uruguay, 12 wins for Colombia, and 13 draws. {{cite web |title=Colombia national football team: record v Uruguay |url=https://www.11v11.com/teams/colombia/tab/opposingTeams/opposition/Uruguay/ |access-date=July 10, 2024 |website=11v11.com}} Twelve of these encounters took place in the Copa América, with Uruguay winning six matches, Colombia three, and the other three ending in draws. {{cite news|url=https://copaamerica.com/en/news/semifinal-colombia-uruguay-when-where-to-see-lineups-copa-america-2024|title=Colombia and Uruguay Battle For A Spot In The CONMEBOL Copa América™ Final|publisher=CONMEBOL|website=Copa América|date=July 10, 2024|access-date=July 10, 2024}} Their most recent meeting was in October 2023, a 2–2 stalemate on Colombian soil in the [[2026 FIFA World Cup qualification (CONMEBOL)|2026 FIFA World Cup qualification]]. {{cite news|url=https://www.sportingnews.com/us-es/futbol/news/historial-colombia-uruguay-partidos-resultados/3efa62f344207d762f5ba283|title=Historial de Colombia vs. Uruguay en la Copa América: Partidos, resultados y antecedentes|trans-title=History of Colombia vs. Uruguay in the Copa América: Matches, results and background|publisher=[[The Sporting News]]|last=Aboy|first=Agustín|date=July 9, 2024|access-date=July 9, 2024|language=es}}
+Colombia contested its ninth Copa America semi-final, of which it only advanced to the final twice. For its part, Uruguay returned to a semi-final for the first time since [[2011 Copa América|2011]], the edition in which it won its last title. {{cite web|url=https://colombia.as.com/futbol/copa-america/datos-historicos-del-uruguay-vs-colombia-en-la-copa-america-n/|title=Datos históricos del Uruguay vs. Colombia en la Copa América|trans-title=Historical facts of Uruguay vs. Colombia in the Copa América|work=[[Diario AS]]|last=Casallas|first=Sergio|date=July 8, 2024|access-date=July 9, 2024|language=es}} This was the third Copa América semifinal between the sides, with both advancing to the final once in the previous two series: Colombia won 3–1 on aggregate in [[1975 Copa América|1975]] while Uruguay won 2–0 in [[1995 Copa América|1995]]. {{cite web|url=https://colombia.as.com/futbol/copa-america/asi-han-sido-los-colombia-vs-uruguay-en-semifinales-de-copa-n/|title=Así han sido los Colombia vs. Uruguay en semifinales de Copa|trans-title=Colombia vs. Uruguay in the Copa semifinals|work=[[Diario AS]]|last=Beetar|first=Juan David|date=July 9, 2024|access-date=July 9, 2024|language=es}}
+{{Football box
+|date={{Start date|2024|7|10}}
+|time=8:00 pm [[Eastern Time Zone|EDT]] ([[UTC−04:00|UTC−4]])
+|team1={{fb-rt|URU}}
+|score={{score link|2024 Copa América knockout stage#Uruguay vs Colombia|0–1}}
+|report=[https://copaamerica.com/en/matches/match-30-uruguay-colombia Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726988 Report (CONCACAF)]
+|team2={{fb|COL}}
+|goals1=
+|goals2=
+*[[Jefferson Lerma|Lerma]] {{goal|39}}
+|stadium=[[Bank of America Stadium]], [[Charlotte, North Carolina]]
+|attendance=70,644 {{cite web|url=https://www.worldfootball.net/match-report/ma10010486/lineup/|title=Copa América 2024 USA » Semi-finals » Uruguay – Colombia 0:1|work=WorldFootball.net|date=July 10, 2024|access-date=July 10, 2024}}
+|referee=[[César Arturo Ramos|César Ramos]] ([[Mexican Football Federation|Mexico]])
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _uru2425a
+|pattern_b = _uru2425a
+|pattern_ra = _uru2425a
+|pattern_sh = _nikevapor5w
+|pattern_so =
+|leftarm = FFFFFF
+|body = FFFFFF
+|rightarm = FFFFFF
+|shorts = FFFFFF
+|socks = FFFFFF
+|title = Uruguay {{cite web |url=https://www.sofascore.com/colombia-uruguay/AUbsvWb |title=Colombia vs Uruguay live score, H2H and lineups |website=Sofascore |date=July 10, 2024 |access-date=July 10, 2024}}
+}}
+|{{Football kit
+|pattern_la = _col24h
+|pattern_b = _col24h
+|pattern_ra = _col24h
+|pattern_sh = _col24h
+|pattern_so = _col24hl
+|leftarm = FFFF00
+|body = FFFF00
+|rightarm = FFFF00
+|shorts = 1770B0
+|socks = FF6600
+|title = Colombia
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Sergio Rochet]]
+|-
+|CB ||'''3''' ||[[Sebastián Cáceres]]
+|-
+|CB ||'''2''' ||[[José María Giménez|José Giménez]] || {{yel|69}}
+|-
+|CB ||'''16'''||[[Mathías Olivera]] || || {{suboff|46}}
+|-
+|CM ||'''15'''||[[Federico Valverde]] ([[Captain (association football)|c]])
+|-
+|CM ||'''5''' ||[[Manuel Ugarte (footballer)|Manuel Ugarte]]
+|-
+|RM ||'''11'''||[[Facundo Pellistri]] || || {{suboff|46}}
+|-
+|AM ||'''6''' ||[[Rodrigo Bentancur]] || || {{suboff|34}}
+|-
+|AM ||'''7''' ||[[Nicolás de la Cruz]] || {{yel|25}} || {{suboff|90}}
+|-
+|LM ||'''20'''||[[Maximiliano Araújo]]
+|-
+|CF ||'''19'''||[[Darwin Núñez]]
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''13'''||[[Guillermo Varela]] || {{yel|63}} || {{subon|34}}{{suboff|67}}
+|-
+|FW ||'''25'''||[[Cristian Olivera]] || || {{subon|46}}
+|-
+|MF ||'''10'''||[[Giorgian de Arrascaeta]] || || {{subon|46}}
+|-
+|FW ||'''9''' ||[[Luis Suárez (Uruguayan footballer)|Luis Suárez]] || || {{subon|67}}
+|-
+|FW ||'''14'''||[[Agustín Canobbio]] || || {{subon|90}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ARG}} [[Marcelo Bielsa]]
+|}
+|valign="top"|[[File:URU-COL 2024-07-10.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''12'''||[[Camilo Vargas]]
+|-
+|RB ||'''21'''||[[Daniel Muñoz (footballer)|Daniel Muñoz]] || {{sentoff|2|31|45+1}}
+|-
+|CB ||'''23'''||[[Davinson Sánchez]]
+|-
+|CB ||'''2''' ||[[Carlos Cuesta (footballer)|Carlos Cuesta]] || {{yel|90+7}}
+|-
+|LB ||'''17'''||[[Johan Mojica]]
+|-
+|CM ||'''6''' ||[[Richard Ríos]] || || {{suboff|62}}
+|-
+|CM ||'''16'''||[[Jefferson Lerma]]
+|-
+|RW ||'''11'''||[[Jhon Arias (footballer)|Jhon Arias]] || || {{suboff|46}}
+|-
+|AM ||'''10'''||[[James Rodríguez]] ([[Captain (association football)|c]]) || {{yel|55}} || {{suboff|62}}
+|-
+|LW ||'''7''' ||[[Luis Díaz (footballer, born 1997)|Luis Díaz]] || || {{suboff|86}}
+|-
+|CF ||'''24'''||[[Jhon Córdoba]] || || {{suboff|75}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''4''' ||[[Santiago Arias]] || || {{subon|46}}
+|-
+|MF ||'''15'''||[[Mateus Uribe]] || || {{subon|62}}
+|-
+|MF ||'''5''' ||[[Kevin Castaño]] || {{yel|90+6}} || {{subon|62}}
+|-
+|DF ||'''13'''||[[Yerry Mina]] || || {{subon|75}}
+|-
+|FW ||'''18'''||[[Luis Sinisterra]] || || {{subon|86}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ARG}} [[Néstor Lorenzo]]
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[James Rodríguez]] (Colombia)
+'''[[Assistant referee (association football)|Assistant referees]]:'''
+Alberto Morín ([[Mexican Football Federation|Mexico]])
+Marco Bisguerra ([[Mexican Football Federation|Mexico]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Mario Escobar (referee)|Mario Escobar]] ([[National Football Federation of Guatemala|Guatemala]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Humberto Panjoj ([[National Football Federation of Guatemala|Guatemala]])
+'''[[Video assistant referee]]:'''
+Carlos Orbe ([[Ecuadorian Football Federation|Ecuador]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Cristhian Lescano ([[Ecuadorian Football Federation|Ecuador]])
+Joel Alarcón ([[Peruvian Football Federation|Peru]])
+Bryan Loayza ([[Ecuadorian Football Federation|Ecuador]])
+|}
+==Third place play-off==
+The teams had met twice before, both in friendlies that Uruguay won: 3–1 in February 1986 and 2–0 in September 2022. This was thus their first competitive meeting.
+{{Football box
+|date={{Start date|2024|7|13}}
+|time=8:00 pm [[Eastern Time Zone|EDT]] ([[UTC−04:00|UTC−4]])
+|team1={{fb-rt|CAN}}
+|score={{score link|2024 Copa América knockout stage#Third place play-off|2–2}}
+|report=[https://copaamerica.com/en/matches/match-31-canada-uruguay Report (CONMEBOL)]
+[https://www.concacaf.com/en/copa-america/game-details?matchid=726989 Report (CONCACAF)]
+|team2={{fb|URU}}
+|goals1=
+*[[Ismaël Koné|Koné]] {{goal|22}}
+*[[Jonathan David|David]] {{goal|80}}
+|goals2=
+*[[Rodrigo Bentancur|Bentancur]] {{goal|8}}
+*[[Luis Suárez (Uruguayan footballer)|Suárez]] {{goal|90+2}}
+|stadium=[[Bank of America Stadium]], [[Charlotte, North Carolina]]
+|attendance=24,386 {{cite web|url=https://www.worldfootball.net/match-report/ma10010489/lineup/|title=Copa América 2024 USA » Third place play-off » Canada – Uruguay 2:2|work=WorldFootball.net|date=July 13, 2024|access-date=July 13, 2024}}
+|referee=Alexis Herrera ([[Venezuelan Football Federation|Venezuela]])
+|penaltyscore=3–4
+|penalties1=
+*[[Jonathan David|David]] {{pengoal}}
+*[[Moïse Bombito|Bombito]] {{pengoal}}
+*[[Ismaël Koné|Koné]] {{penmiss}}
+*[[Mathieu Choinière|Choinière]] {{pengoal}}
+*[[Alphonso Davies|Davies]] {{penmiss}}
+|penalties2=
+*{{pengoal}} [[Federico Valverde|Valverde]]
+*{{pengoal}} [[Rodrigo Bentancur|Bentancur]]
+*{{pengoal}} [[Giorgian de Arrascaeta|De Arrascaeta]]
+*{{pengoal}} [[Luis Suárez (Uruguayan footballer)|Suárez]]
+}}
+{| width=92%
+|-
+|{{Football kit
+|pattern_la = _can24h
+|pattern_b = _can24h
+|pattern_ra = _can24h
+|pattern_sh = _can24a
+|pattern_so = _can24hl
+|leftarm = 950000
+|body = FF0000
+|rightarm = 950000
+|shorts = FF0000
+|socks = FF0000
+|title = Canada {{cite web |url=https://www.sofascore.com/canada-uruguay/AUbscVb |title=Canada vs Uruguay live score, H2H and lineups |website=Sofascore |date=July 13, 2024 |access-date=July 13, 2024}}
+}}
+|{{Football kit
+|pattern_la = _uru2425h
+|pattern_b = _uru2425h
+|pattern_ra = _uru2425h
+|pattern_sh = _nikevapor5b
+|pattern_so =
+|leftarm = 80BBFF
+|body = 80BBFF
+|rightarm = 80BBFF
+|shorts = 000000
+|socks = 000000
+|title = Uruguay
+}}
+|}
+{| width="100%"
+|valign="top" width="40%"|
+{| style="font-size:90%" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Dayne St. Clair]] || {{yel|90+3}}
+|-
+|RB ||'''2''' ||[[Alistair Johnston]] || || {{suboff|62}}
+|-
+|CB ||'''3''' ||[[Luc de Fougerolles]] || {{yel|7}} || {{suboff|67}}
+|-
+|CB ||'''15'''||[[Moïse Bombito]]
+|-
+|LB ||'''22'''||[[Richie Laryea]] ([[Captain (association football)|c]])
+|-
+|CM ||'''8''' ||[[Ismaël Koné]] || {{yel|78}}
+|-
+|CM ||'''24'''||[[Mathieu Choinière]]
+|-
+|RW ||'''20'''||[[Ali Ahmed (soccer)|Ali Ahmed]] || || {{suboff|67}}
+|-
+|AM ||'''21'''||[[Jonathan Osorio]] || || {{suboff|77}}
+|-
+|LW ||'''14'''||[[Jacob Shaffelburg]]
+|-
+|CF ||'''25'''||[[Tani Oluwaseyi]] || {{yel|63}} || {{suboff|67}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|DF ||'''19'''||[[Alphonso Davies]] || || {{subon|62}}
+|-
+|DF ||'''13'''||[[Derek Cornelius]] || || {{subon|67}}
+|-
+|FW ||'''10'''||[[Jonathan David]] || || {{subon|67}}
+|-
+|FW ||'''23'''||[[Liam Millar]] || || {{subon|77}}
+|-
+|FW ||'''11'''||[[Theo Bair]] || || {{subon|77}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|USA}} [[Jesse Marsch]]
+|}
+|valign="top"|[[File:CAN-URU 2024-07-13.svg|300px]]
+|valign="top" width="50%"|
+{| style="font-size:90%; margin:auto" cellspacing="0" cellpadding="0"
+|-
+!width=25| !!width=25|
+|-
+|GK ||'''1''' ||[[Sergio Rochet]]
+|-
+|RB ||'''8''' ||[[Nahitan Nández]]
+|-
+|CB ||'''2''' ||[[José María Giménez|José Giménez]] ([[Captain (association football)|c]])
+|-
+|CB ||'''3''' ||[[Sebastián Cáceres]]
+|-
+|LB ||'''17'''||[[Matías Viña]] || {{yel|26}} || {{suboff|66}}
+|-
+|CM ||'''15'''||[[Federico Valverde]]
+|-
+|CM ||'''5''' ||[[Manuel Ugarte (footballer)|Manuel Ugarte]] || || {{suboff|46}}
+|-
+|CM ||'''6''' ||[[Rodrigo Bentancur]] || {{yel|85}}
+|-
+|RF ||'''11'''||[[Facundo Pellistri]] || || {{suboff|61}}
+|-
+|CF ||'''19'''||[[Darwin Núñez]] || || {{suboff|46}}
+|-
+|LF ||'''20'''||[[Maximiliano Araújo]] || || {{suboff|61}}
+|-
+|colspan=3|'''Substitutions:'''
+|-
+|MF ||'''10'''||[[Giorgian de Arrascaeta]] || || {{subon|46}}
+|-
+|FW ||'''9''' ||[[Luis Suárez (Uruguayan footballer)|Luis Suárez]] || || {{subon|46}}
+|-
+|FW ||'''18'''||[[Brian Rodríguez]] || || {{subon|61}}
+|-
+|FW ||'''25'''||[[Cristian Olivera]] || || {{subon|61}}
+|-
+|DF ||'''24'''||[[Lucas Olaza]] || || {{subon|66}}
+|-
+|colspan=3|'''Manager:'''
+|-
+|colspan=3|{{flagicon|ARG}} [[Marcelo Bielsa]]
+|}
+|}
+{| width=50% style="font-size:90%"
+|
+'''Man of the Match:'''
+[[Luis Suárez (Uruguayan footballer)|Luis Suárez]] (Uruguay)
+'''[[Assistant referee (association football)|Assistant referees]]:''' {{cite web|url=https://www.conmebol.com/wp-content/uploads/2024/07/11_07_24-CA-USA-2024-Designaciones-3er-Puesto-y-Final-Partidos-31-32.pdf|title=Designación de Árbitros|publisher=CONMEBOL|date=July 11, 2024|access-date=July 11, 2024|language=es}}
+Lubin Torrealba ([[Venezuelan Football Federation|Venezuela]])
+Alberto Ponte ([[Venezuelan Football Federation|Venezuela]])
+'''[[Assistant referee (association football)#Fourth official|Fourth official]]:'''
+[[Gery Vargas]] ([[Bolivian Football Federation|Bolivia]])
+'''[[Assistant referee (association football)#Fifth official and reserve assistant referee|Fifth official]]:'''
+Bruno Boschilia ([[Brazilian Football Confederation|Brazilian]])
+'''[[Video assistant referee]]:'''
+Derlis López ([[Paraguayan Football Association|Paraguay]])
+'''[[Video assistant referee#Assistant video assistant referee|Assistant video assistant referees]]:'''
+Milcíades Saldívar ([[Paraguayan Football Association|Paraguay]])
+Jhon León ([[Colombian Football Federation|Colombia]])
+Jhon Ospina ([[Colombian Football Federation|Colombia]])
+|}
+==Final==
+{{main|2024 Copa América final}}
+The teams had met 40 times prior to this match, with 20 wins for Argentina, 9 wins for Colombia, and 10 draws. Fifteen of these encounters took place in the Copa América, with Argentina winning seven matches, Colombia three, and the other four ending in draws. Their most recent meeting was in February 2022, an Argentina 1–0 win in the [[Estadio Mario Alberto Kempes]], in Córdoba, in the [[2026 FIFA World Cup qualification (CONMEBOL)|2022 FIFA World Cup qualification]]. The last Copa América meeting between the sides was a [[2021 Copa América knockout stage#Argentina vs Colombia|1–1 draw]] in the [[2021 Copa América|previous edition]] semifinals in which Argentina won 3–2 on penalties.
+Colombia was in its third Copa América final, having previously won the [[2001 Copa América|2001 edition]], which took place on home soil. Argentina was in back-to-back finals for the first time since its [[2015 Copa América|2015]] and [[Copa América Centenario|2016]] run, and as defending champion, was seeking to retain the title for the first time since its [[1993 Copa América]] triumph.
+{{#lst:2024 Copa América final|Final}}
+{{#lst:2024 Copa América final|Lineups}}
+== Notes ==
+{{notelist}}
+==References==
+{{Reflist}}
+==External links==
+*{{Official website|https://copaamerica.com/en}}
+*[https://www.conmebol.com/conmebol-copa-america-2024/ 2024 CONMEBOL Copa América] at CONMEBOL.com
+*[https://www.concacaf.com/copa-america/ 2024 CONMEBOL Copa América] at CONCACAF.com
+{{2024 Copa América}}
+{{DEFAULTSORT:Copa América knockout stage 2024}}
+[[Category:2024 Copa América|Knockout stage]]
+[[Category:Copa América knockout stages|2024]]
+[[Category:Argentina at the 2024 Copa América|Knockout]]
+[[Category:Brazil at the 2024 Copa América|Knockout]]
+[[Category:Canada at the 2024 Copa América|Knockout]]
+[[Category:Ecuador at the 2024 Copa América|Knockout]]
+[[Category:Uruguay at the 2024 Copa América|Knockout]]
+[[Category:Colombia at the 2024 Copa América|Knockout]]
+[[Category:Venezuela at the Copa América|Knockout]]
+[[Category:2024 in Panamanian sport]]
+[[Category:Argentina–Colombia sports relations|2024]]
+[[Category:Argentina–Ecuador sports relations|2024]]
+[[Category:Brazil–Uruguay football rivalry|2024]]

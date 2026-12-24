@@ -1,0 +1,1243 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=2023_FIFA_Women%27s_World_Cup
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=2023_FIFA_Women%27s_World_Cup
+HTTP 200
+Fetched: 2026-12-24T02:15:24.875Z
+
+{{Short description|Football championship}}
+{{Use British English|date=July 2019}}
+{{Use dmy dates|date=December 2017}}
+{{Infobox international football competition
+| name = FIFA Women's World Cup
+| other_titles = {{nativename|mi|Ipu Wahine o te Ao Whīwha i 2023}} {{cite web | url=https://www.stuff.co.nz/pou-tiaki/te-reo-maori/300762938/ki-hea-noho-ai-ng-toki-hei-te-ipu-poiwhana-wahine-ao-2023-a-fifa | title=Ki hea noho ai ngā toki hei te Ipu Poiwhana Wahine ā-Ao 2023 a Fifa | date=12 December 2022 }}
+| year = 2023
+| image = Logo of the 2023 FIFA Women's World Cup.svg
+| image_size = 170px
+| host_country = [[Australia]]
+| host_country2 = [[New Zealand]]
+| dates = 20 July – 20 August
+| num_teams = 32
+| confederations = 6
+| venues = 10
+| cities = 9
+| champions_other = {{fbw|ESP}}
+| count = 1
+| runner_up_other = {{fbw|ENG}}
+| third_place_other = {{fbw|SWE}}
+| fourth_place_other = {{fbw|AUS}}
+| matches = 64
+| goals = 164
+| attendance = {{#expr: 42137 + 13711 + 32357 + 10769 + 25947 + 34697 + 75784 + 21410 + 17065 + 49156 + 27706 + 24884 + 22966 + 16111 + 6992 + 20983 + 20957 + 8117 + 44369 + 16989 + 40439 + 12675 + 13497 + 17897 + 41107 + 11991 + 27312 + 6645 + 42958 + 8215 + 39045 + 13142 + 49378 + 15987 + 40498 + 27638 + 18317 + 30889 + 8834 + 29143 + 17907 + 14967 + 27256 + 24323 + 12886 + 40499 + 38945 + 17342 + 43217 + 33042 + 40233 + 27706 + 49461 + 75784 + 27706 + 13557 + 32021 + 43217 + 49461 + 75784 + 43217 + 75784 + 49461 + 75784}}
+| top_scorer = {{fbwicon|JPN}} [[Hinata Miyazawa]]
+(5 goals)
+| best_player = {{fbwicon|ESP}} [[Aitana Bonmatí]]
+| best_goalkeeper = {{fbwicon|ENG}} [[Mary Earps]]
+| best_young_player = {{fbwicon|ESP}} [[Salma Paralluelo]]
+| fair_play_award = {{fbw|JPN}}
+| prev_season = [[2019 FIFA Women's World Cup|2019]]
+| next_season = ''[[2027 FIFA Women's World Cup|2027]]''
+}}
+{{2023 FIFA Women's World Cup sidebar}}
+The '''2023 FIFA Women's World Cup''' was the ninth edition of the [[FIFA Women's World Cup]], the quadrennial international women's [[association football|football]] championship contested by [[List of women's national association football teams|women's national teams]] and organised by [[FIFA]]. The tournament, which took place from 20 July to 20 August 2023, was jointly hosted by [[Australia]] and [[New Zealand]]. {{cite web |title=Everything you need to know about the FIFA Women's World Cup 2023 |url=https://www.fifa.com/fifaplus/en/articles/everything-you-need-to-know-about-about-the-fifa-womens-world-cup-2023 |website=FIFA.com |publisher=Fédération Internationale de Football Association |access-date=26 November 2022 |archive-date=25 November 2022 |archive-url=https://web.archive.org/web/20221125213935/https://www.fifa.com/fifaplus/en/articles/everything-you-need-to-know-about-about-the-fifa-womens-world-cup-2023 |url-status=live }} {{Cite web |last=Diamond |first=Drew |date=2023-11-12 |title=World Cup legacy continues to take effect in Aotearoa-New Zealand |url=https://herfootballhub.com/world-cup-legacy-continues-to-take-effect-in-aotearoa-new-zealand/ |access-date=2023-11-12 |website=Her Football Hub |archive-date=4 May 2025 |archive-url=https://web.archive.org/web/20250504112301/https://herfootballhub.com/world-cup-legacy-continues-to-take-effect-in-aotearoa-new-zealand/ |url-status=live }} {{cite web |url=https://www.fifa.com/who-we-are/news/fifa-council-approves-further-transfer-system-reforms-and-announces-key-fifa-wom |title=FIFA Council approves further transfer system reforms and announces key FIFA Women's World Cup 2023 dates |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=20 May 2021 |access-date=20 May 2021 |archive-date=18 June 2021 |archive-url=https://web.archive.org/web/20210618090847/https://www.fifa.com/who-we-are/news/fifa-council-approves-further-transfer-system-reforms-and-announces-key-fifa-wom |url-status=live }} It was the first FIFA Women's World Cup with more than one host nation, as well as the first World Cup to be held across multiple [[List of football federations#Continental|confederations]], as Australia is a member of the [[Asian Football Confederation]], while New Zealand is a member of the [[Oceania Football Confederation]]. It was also the first Women's World Cup to be held in the [[Southern Hemisphere]]. {{Cite web |title=FIFA Women's World Cup 2023 |url=https://www.nzfootball.co.nz/nzfootball/fifa-womens-world-cup-2023 |access-date=2023-08-21 |website=nzfootball.co.nz|publisher=[[New Zealand Football]]}}
+This tournament was the first to feature an expanded format of 32 teams, from the previous 24. The [[2023 FIFA Women's World Cup Group A#New Zealand vs Norway|opening match]] was won by co-host [[New Zealand women's national football team|New Zealand]], beating [[Norway women's national football team|Norway]] at [[Eden Park]] in [[Auckland]] on 20 July 2023 and achieving their first Women's World Cup victory. {{Cite web |title=New Zealand makes history with country's first World Cup victory ever |url=https://www.foxsports.com/stories/soccer/new-zealand-makes-history-with-countrys-first-world-cup-victory-ever |access-date=2023-09-09 |website=FOX Sports |archive-date=17 July 2024 |archive-url=https://web.archive.org/web/20240717031905/https://www.foxsports.com/stories/soccer/new-zealand-makes-history-with-countrys-first-world-cup-victory-ever |url-status=live }}
+[[Spain women's national football team|Spain]] was crowned champions after defeating reigning [[UEFA Women's Euro 2022 final|European champions]] [[England women's national football team|England]] 1–0 in [[2023 FIFA Women's World Cup final|the final]]. It was the first time a European nation had won the Women's World Cup since [[2007 FIFA Women's World Cup|2007]], although their victory was marred by the [[Rubiales affair]]. {{cite news |last1=Kassam |first1=Ashifa |title=Spanish FA chief admits kiss 'somewhat tarnished' Women's World Cup win |url=https://www.theguardian.com/world/2023/aug/21/spanish-fa-chief-admits-kiss-somewhat-tarnished-womens-world-cup-win |access-date=22 September 2023 |work=[[The Guardian]] |date=21 August 2023}} {{cite news |last1=Tronchoni |first1=Nadia |title=A Jenni no le gustó el beso de Rubiales, a nosotras tampoco |url=https://elpais.com/deportes/mundial-futbol-femenino/2023-08-20/a-jenni-no-le-gusto-a-nosotras-tampoco.html |access-date=22 September 2023 |work=El País |date=20 August 2023 |archive-date=1 June 2025 |archive-url=https://web.archive.org/web/20250601020959/https://elpais.com/deportes/mundial-futbol-femenino/2023-08-20/a-jenni-no-le-gusto-a-nosotras-tampoco.html |url-status=live }} {{cite news |title=Spain's Jenni Hermoso files legal complaint against Rubiales over kiss |url=https://www.aljazeera.com/sports/2023/9/6/spains-jenni-hermoso-files-legal-complaint-against-rubiales-over-kiss |access-date=21 September 2023 |work=Al Jazeera |date=6 September 2023 |archive-date=13 January 2025 |archive-url=https://web.archive.org/web/20250113063153/https://www.aljazeera.com/sports/2023/9/6/spains-jenni-hermoso-files-legal-complaint-against-rubiales-over-kiss |url-status=live }} Spain became the second nation to win both the women's and [[FIFA World Cup|men's]] World Cup since Germany in the [[2003 FIFA Women's World Cup|2003 edition]]. {{Cite web |date=2023-08-20 |title=Spain win first Women's World Cup, beating England 1–0 |url=https://www.aljazeera.com/gallery/2023/8/20/photos-spain-win-first-womens-world-cup-beating-england-1-0 |access-date=2023-08-21 |website=Al Jazeera |archive-date=5 March 2025 |archive-url=https://web.archive.org/web/20250305034038/https://www.aljazeera.com/gallery/2023/8/20/photos-spain-win-first-womens-world-cup-beating-england-1-0 |url-status=live }} In addition, they became the first nation to concurrently hold the FIFA women's [[2022 FIFA U-17 Women's World Cup#Final|U-17]], [[2022 FIFA U-20 Women's World Cup final|U-20]], and senior World Cups. {{cite web |date=20 August 2023 |title=How Spain became the holders of all three Women's World Cups|publisher=FIFA |url=https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/spain-womens-world-cup-2023-u17-u20-winners |access-date=21 August 2023 |website=FIFA.com |archive-url=https://web.archive.org/web/20230822034216/https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/spain-womens-world-cup-2023-u17-u20-winners |archive-date=2023-08-22 |url-status=live}} [[Sweden women's national football team|Sweden]] would claim their fourth third place finish at the Women's World Cup while co-host [[Australia women's national soccer team|Australia]] achieved their best placing yet, finishing fourth. {{Cite web |date=2023-08-19 |title=Sweden win fourth Women's World Cup third-place medal; Australia end up in fourth place in highest ever finish |url=https://www.cbssports.com/soccer/news/sweden-win-fourth-womens-world-cup-third-place-medal-australia-end-up-in-fourth-place-in-highest-ever-finish/ |access-date=2023-09-09 |website=CBSSports.com |archive-date=6 April 2025 |archive-url=https://web.archive.org/web/20250406192246/https://www.cbssports.com/soccer/news/sweden-win-fourth-womens-world-cup-third-place-medal-australia-end-up-in-fourth-place-in-highest-ever-finish/ |url-status=live }} Japanese player [[Hinata Miyazawa]] won the [[FIFA Women's World Cup Golden Boot|Golden Boot]] scoring five goals throughout the tournament. Spanish player [[Aitana Bonmatí]] was voted the tournament's best player, winning the [[FIFA Women's World Cup Golden Ball|Golden Ball]], whilst Bonmatí's teammate [[Salma Paralluelo]] was awarded the [[FIFA Women's World Cup Young Player Award|Young Player Award]]. England goalkeeper [[Mary Earps]] won the [[FIFA Women's World Cup Golden Glove|Golden Glove]], awarded to the best-performing goalkeeper of the tournament.
+==Overview==
+The [[FIFA Women's World Cup]] is a professional association football (soccer) tournament contested by senior women's national football teams, organised by [[FIFA]]. {{cite web |url=https://historyofsoccer.info/1991-womens-world-cup |title=1991 Women's World Cup: Celebrating The Historic Tournament |website=History of Soccer |date=21 January 2023 |access-date=19 June 2023 |archive-date=19 June 2023 |archive-url=https://web.archive.org/web/20230619044715/https://historyofsoccer.info/1991-womens-world-cup |url-status=live }} The tournament, held every four years and one year after the men's World Cup, was [[1991 FIFA Women's World Cup|first played in 1991]] in China, and was expanded to 32 teams beginning with the 2023 edition. The tournament is contested with eight [[round-robin tournament|round-robin]] groups followed by a [[single-elimination tournament|knockout round]] for 16 teams. The defending champions were the [[United States women's national soccer team|United States]], who defeated the [[Netherlands women's national football team|Netherlands]] 2–0 in the [[2019 FIFA Women's World Cup final|2019 final]]. {{cite news |url=https://www.cnbc.com/2019/07/07/us-defeats-netherlands-2-0-in-fifa-womens-world-cup.html |title=US defeats Netherlands to win record 4th Women's World Cup title |publisher=CNBC |date=7 July 2019 |access-date=19 June 2023 |archive-date=19 June 2023 |archive-url=https://web.archive.org/web/20230619044715/https://www.cnbc.com/2019/07/07/us-defeats-netherlands-2-0-in-fifa-womens-world-cup.html |url-status=live }} {{cite web |url=https://www.bbc.com/sport/football/48897032 |title=USA beat Netherlands for fourth title |publisher=BBC |date=7 July 2019 |access-date=24 October 2022 |archive-date=21 July 2019 |archive-url=https://web.archive.org/web/20190721170757/https://www.bbc.com/sport/football/48897032 |url-status=live }} The event took place over a period of a month, from 20 July to 20 August, in Australia and New Zealand. This Women's World Cup was the first co-hosted tournament, and also the first senior World Cup to be held across multiple confederations. In addition, it was the first senior tournament to be held in [[Oceania]], the first Women's World Cup in the [[Southern Hemisphere]], and the third to be held in the [[Asia-Pacific]] region, after [[1991 FIFA Women's World Cup|1991]] and [[2007 FIFA Women's World Cup|2007]].
+===Schedule===
+The match schedule was announced by FIFA on 1 December 2021, {{cite web |url=https://www.fifa.com/womens-football/media-releases/match-schedule-confirmed-for-fifa-womens-world-cup-2023 |title=Match schedule confirmed for FIFA Women's World Cup 2023 |work=FIFA |date=1 December 2021 |access-date=1 December 2021 |archive-date=1 December 2021 |archive-url=https://web.archive.org/web/20211201212059/https://www.fifa.com/womens-football/media-releases/match-schedule-confirmed-for-fifa-womens-world-cup-2023 |url-status=live }} {{cite web |url=https://digitalhub.fifa.com/m/f11e016d9cf9bd5/original/FIFA-Women-s-World-Cup-2023-Match-schedule.pdf|archive-url=https://web.archive.org/web/20211202024240/https://digitalhub.fifa.com/m/f11e016d9cf9bd5/original/FIFA-Women-s-World-Cup-2023-Match-schedule.pdf |title=Match schedule: FIFA Women's World Cup Australia & New Zealand 2023 |archive-date=2 December 2021 |publisher=FIFA |access-date=20 June 2023}} with kick-off times confirmed on 24 October 2022, two days after the final draw. {{cite web |url=https://www.fifa.com/fifaplus/en/articles/match-schedule-and-kick-off-times-confirmed-for-womens-world-cup-australia-and-new-zealand-2023 |title=Match schedule and kick-off times confirmed for Australia & New Zealand 2023 |publisher=FIFA |date=24 October 2022 |access-date=24 October 2022 |archive-date=24 October 2022 |archive-url=https://web.archive.org/web/20221024074203/https://www.fifa.com/fifaplus/en/articles/match-schedule-and-kick-off-times-confirmed-for-womens-world-cup-australia-and-new-zealand-2023 |url-status=live }} {{cite web |url=https://www.fifa.com/fifaplus/en/articles/fifa-womens-world-cup-draw-made-in-auckland-australia-new-zealand-2023 |title=Final rematch among FIFA Women's World Cup 2023 Draw headlines |publisher=FIFA |date=22 October 2022 |access-date=22 October 2022 |archive-date=22 October 2022 |archive-url=https://web.archive.org/web/20221022082245/https://www.fifa.com/fifaplus/en/articles/fifa-womens-world-cup-draw-made-in-auckland-australia-new-zealand-2023 |url-status=live }}
+The opening match of the tournament, between co-host New Zealand and Norway, was [[2023 FIFA Women's World Cup Group A#New Zealand vs Norway|played]] on 20 July 2023 at [[Eden Park]]. The inaugural match played in Australia, was between [[2023 FIFA Women's World Cup Group B#Australia vs Republic of Ireland|Australia playing against the Republic of Ireland]] on the same day at [[Stadium Australia]], after a venue change due to strong ticketing demand. {{cite web |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/fifa-womens-world-cup-2023-tm-targets-over-100-000-fans-for-epic-opening |title=FIFA Women's World Cup 2023 targets over 100,000 fans for epic opening matchday |publisher=FIFA |date=31 January 2023 |access-date=31 January 2023 |archive-date=30 January 2023 |archive-url=https://web.archive.org/web/20230130202354/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/fifa-womens-world-cup-2023-tm-targets-over-100-000-fans-for-epic-opening |url-status=live }}
+===Prize money===
+The total prize pool was [[United States dollar|USD]] 110 million, $80 million greater than the prize pool of the [[2019 FIFA Women's World Cup|previous tournament]]. {{cite web |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/new-payment-model-guarantees-support-for-every-fifa-womens-world-cup-2023-tm |title=New payment model guarantees support for every FIFA Women's World Cup 2023 team and player |publisher=FIFA |date=9 June 2023 |access-date=18 June 2023 |archive-date=18 June 2023 |archive-url=https://web.archive.org/web/20230618140208/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/new-payment-model-guarantees-support-for-every-fifa-womens-world-cup-2023-tm |url-status=live }}
+At previous tournaments, FIFA paid total prize money to the national associations, but for the 2023 Women's World Cup it was set to award prize payments directly to players as well as the associations. This came as a result of reports in the women's game that a number of national associations were withholding competition prize money from players and/or not paying them at all. In March 2023, global player union [[FIFPRO]] sent a letter signed by players from around the world to FIFA, challenging FIFA to make prize money in the men's and women's tournaments equal and to ensure at least 30% of prize money in the women's tournament made it to the players. While FIFA did not match the prize money of the men's tournament, it did significantly increase it, with more than half set to be paid to players directly. {{cite web |last=Cootes |first=Isobel |date=16 July 2023 |title=What players at the FIFA Women's World Cup 2023 will be paid |url=https://sport.optus.com.au/news/womens-world-cup-2023/os58570/wwc-what-players-at-the-fifa-womens-world-cup-2023-will-be-paid |website=Optus Sports |access-date=17 July 2023 |archive-date=17 July 2023 |archive-url=https://web.archive.org/web/20230717041307/https://sport.optus.com.au/news/womens-world-cup-2023/os58570/wwc-what-players-at-the-fifa-womens-world-cup-2023-will-be-paid |url-status=live }}
+Just before the tournament, FIFA president [[Gianni Infantino]] announced that the player payments would still be paid to the associations, and that FIFA planned to audit the associations to make sure the money got to the players. Football administrator [[Lise Klaveness]] expressed concern over what she felt sounded like reneging on the promise, both for the players and for FIFA's credibility. {{cite web |last=Kunti |first=Samindra |title=Lise Klaveness: FIFA Must Stick To Prize Money Promises At Women's World Cup |url=https://www.forbes.com/sites/samindrakunti/2023/07/24/lise-klaveness-fifa-must-stick-to-prize-money-promises-at-womens-world-cup/ |access-date=27 July 2023 |website=Forbes |archive-date=27 July 2023 |archive-url=https://web.archive.org/web/20230727015816/https://www.forbes.com/sites/samindrakunti/2023/07/24/lise-klaveness-fifa-must-stick-to-prize-money-promises-at-womens-world-cup/ |url-status=live }} During the tournament, Infantino admitted that FIFA had simply made recommendations to associations on how much to pay players, and they could not reasonably check. {{cite news |last1=Aarons |first1=Ed |last2=Molina |first2=Romain |date=3 August 2023 |title=Fifa investigating claims Zambia coach rubbed player's chest at World Cup |work=[[The Guardian]] |url=https://www.theguardian.com/football/2023/aug/03/fifa-investigating-claims-zambia-coach-bruce-mwape-rubbed-players-chest-womens-world-cup |access-date=5 August 2023 |issn=0261-3077 |archive-date=5 August 2023 |archive-url=https://web.archive.org/web/20230805040038/https://www.theguardian.com/football/2023/aug/03/fifa-investigating-claims-zambia-coach-bruce-mwape-rubbed-players-chest-womens-world-cup |url-status=live }}
+{| class="wikitable sortable" style="text-align:center;"
+! rowspan="2" | Place
+! rowspan="2" | Teams
+! colspan="3" | Amount (in [[United States dollar|U.S. dollars]])
+|-
+! Per association
+! Per player {{abbr|'''*'''|FIFA recommendation}}
+! Total
+|-
+| style="text-align:left;" | Champions
+|1
+| $4,290,000
+| $270,000
+| $10,500,000
+|-
+| style="text-align:left;" | Runners-up
+|1
+| $3,015,000
+| $195,000
+| $7,500,000
+|-
+| style="text-align:left;" | Third place
+|1
+| $2,610,000
+| $180,000
+| $6,750,000
+|-
+| style="text-align:left;" | Fourth place
+|1
+| $2,455,000
+| $165,000
+| $6,250,000
+|-
+| style="text-align:left;" | 5th–8th place (quarter-finals)
+|4
+| $2,180,000
+| $90,000
+| $17,000,000
+|-
+| style="text-align:left;" | 9th–16th place (round of 16)
+|8
+| $1,870,000
+| $60,000
+| $26,000,000
+|-
+| style="text-align:left;" | 17th–32nd place (group stage)
+|16
+| $1,560,000
+| $30,000
+| $36,000,000
+|-
+! Total
+!32
+! colspan="3" |$110,000,000
+|}
+==Host selection==
+{{Main|2023 FIFA Women's World Cup bids|Australia–New Zealand 2023 FIFA Women's World Cup bid}}
+Bidding began for the 2023 FIFA Women's World Cup on 19 February 2019. {{cite news |url=https://www.fifa.com/womens-football/news/fifa-starts-bidding-process-for-fifa-women-s-world-cup-2023tm |title=FIFA starts bidding process for FIFA Women's World Cup 2023 |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=19 February 2019 |access-date=21 February 2019 |archive-date=22 November 2020 |archive-url=https://web.archive.org/web/20201122042902/https://www.fifa.com/womens-football/news/fifa-starts-bidding-process-for-fifa-women-s-world-cup-2023tm |url-status=live }} Member associations interested in hosting the tournament had to submit a declaration of interest by 15 March, and provide the completed bidding registration by 16 April. However, FIFA revised the bidding timeline as the tournament expanded to 32 teams on 31 July. Other member associations interested in hosting the tournament then had until 16 August to submit a declaration of interest, while the completed bidding registration of new member associations and re-confirmation of prior bidders was due by 2 September. {{cite web |url=https://digitalhub.fifa.com/m/388175ca2d3c9145/original/v3y65rwec2lhfxb6faye-pdf.pdf |title=FIFA Women's World Cup 2023: Overview of the bidding process (updated version, August 2019) |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=3 September 2019 |access-date=3 September 2019 |archive-date=5 August 2021 |archive-url=https://web.archive.org/web/20210805100341/https://digitalhub.fifa.com/m/388175ca2d3c9145/original/v3y65rwec2lhfxb6faye-pdf.pdf |url-status=live }}
+Nine countries initially indicated interest in hosting the events: Argentina, Australia, Bolivia, Brazil, Colombia, Japan, South Korea (with interest in a joint bid with North Korea), New Zealand and South Africa. {{cite web |url=https://www.fifa.com/womensworldcup/news/fifa-receives-record-number-of-expressions-of-interest-in-hosting-fifa-women-s-w |title=FIFA receives record number of expressions of interest in hosting FIFA Women's World Cup 2023 |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=18 March 2019 |access-date=19 March 2019 |archive-date=24 May 2021 |archive-url=https://web.archive.org/web/20210524150942/https://www.fifa.com/womensworldcup/news/fifa-receives-record-number-of-expressions-of-interest-in-hosting-fifa-women-s-w |url-status=live }} Belgium expressed interest in hosting the tournament following the new deadline but later dropped out, as did Bolivia, in September 2019. {{cite web |url=https://www.insidethegames.biz/index.php/articles/1084292/bidding-process-fifa-womens-world-cup |title=Belgium and Bolivia drop out as eight countries remain in race to host 2023 FIFA Women's World Cup |website=insidethegames.biz |date=3 September 2019 |access-date=3 September 2019 |archive-date=1 October 2020 |archive-url=https://web.archive.org/web/20201001063603/https://www.insidethegames.biz/index.php/articles/1084292/bidding-process-fifa-womens-world-cup |url-status=live }} {{cite news |url=https://www.fifa.com/womens-football/news/bidding-process-for-fifa-women-s-world-cup-2023tm-continues-with-eight-member-as |title=Bidding process for FIFA Women's World Cup 2023 continues with eight member associations |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=3 September 2019 |access-date=3 September 2019 |archive-date=12 May 2021 |archive-url=https://web.archive.org/web/20210512091737/https://www.fifa.com/womens-football/news/bidding-process-for-fifa-women-s-world-cup-2023tm-continues-with-eight-member-as |url-status=live }} [[Australia–New Zealand 2023 FIFA Women's World Cup bid|Australia and New Zealand]] later announced they would merge their bids in a joint submission. {{cite news |title=One Vision |url=https://www.asone2023.com/one-vision |work=As One 2023 |publisher=Football Federation Australia |access-date=12 December 2019 |archive-date=13 December 2019 |archive-url=https://web.archive.org/web/20191213061414/https://www.asone2023.com/one-vision |url-status=live }} [[Brazil 2023 FIFA Women's World Cup bid|Brazil]], [[Colombia 2023 FIFA Women's World Cup bid|Colombia]], and [[Japan 2023 FIFA Women's World Cup bid|Japan]] joined them in submitting their bid books to FIFA by 13 December. {{cite web |url=https://www.fifa.com/womens-football/news/fifa-women-s-world-cup-2023tm-four-bids-submitted |title=FIFA Women's World Cup 2023: four bids submitted |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=13 December 2019 |access-date=13 December 2019 |archive-date=22 November 2020 |archive-url=https://web.archive.org/web/20201122222237/https://www.fifa.com/womens-football/news/fifa-women-s-world-cup-2023tm-four-bids-submitted |url-status=live }} However, both Brazil and Japan later withdrew their bids in June 2020 before the final voting. {{cite web |url=https://www.cbf.com.br/a-cbf/informes/index/brasil-retira-candidatura-a-sede-da-copa-do-mundo-feminina-fifa-2023 |title=Brasil retira candidatura a sede da Copa do Mundo Feminina FIFA 2023 |date=8 June 2020 |publisher=[[Brazilian Football Confederation]] |language=pt-br |access-date=26 June 2020 |archive-date=26 January 2021 |archive-url=https://web.archive.org/web/20210126122633/https://www.cbf.com.br/a-cbf/informes/index/brasil-retira-candidatura-a-sede-da-copa-do-mundo-feminina-fifa-2023 |url-status=live }} {{cite web |url=https://japan2023bid.com/en/news/00025033.html |title=Japan FA to withdraw from Bid to host the FIFA Women's World Cup 2023 |date=22 June 2020 |publisher=[[Japan Football Association]]|url-status=live|archive-url=https://web.archive.org/web/20200623031351/https://japan2023bid.com/en/news/00025033.html|archive-date=23 June 2020}}
+On 25 June 2020, Australia and New Zealand won the bid to host the Women's World Cup. {{cite news |url=https://www.fifa.com/womensworldcup/news/australia-and-new-zealand-selected-as-hosts-of-fifa-women-s-world-cup-2023tm |title=Australia and New Zealand selected as hosts of FIFA Women's World Cup 2023 |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=25 June 2020 |access-date=25 June 2020 |archive-date=27 June 2020 |archive-url=https://web.archive.org/web/20200627040959/https://www.fifa.com/womensworldcup/news/australia-and-new-zealand-selected-as-hosts-of-fifa-women-s-world-cup-2023tm |url-status=live }} The decision came after a vote by the [[FIFA Council]], with the winning bid earning 22 votes, while Colombia earned 13. {{cite web |url=https://img.fifa.com/image/upload/mf3rzakj79cmj1fss3yt.pdf |archive-url=https://web.archive.org/web/20200625161208/https://img.fifa.com/image/upload/mf3rzakj79cmj1fss3yt.pdf |url-status=dead |archive-date=25 June 2020 |title=FIFA Women's World Cup 2023 Voting Results |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=25 June 2020 |access-date=25 June 2020}} Neither country had previously hosted a senior FIFA tournament. This was the first Women's World Cup to be hosted in multiple countries, and only the second World Cup tournament to do so, following the [[2002 FIFA World Cup]], held in Japan and South Korea. It was also the first FIFA Women's World Cup to be held in the [[Southern Hemisphere]], the first senior FIFA tournament to be held in [[Oceania]], and the first FIFA tournament to be hosted across multiple confederations (with Australia in the [[Asian Football Confederation|AFC]] and New Zealand in the [[Oceania Football Confederation|OFC]]). Australia became the second association from the AFC to host the Women's World Cup, after China in both [[1991 FIFA Women's World Cup|1991]] and [[2007 FIFA Women's World Cup|2007]]. {{cite news|title=Australia and New Zealand to host 2023 FIFA Women's World Cup|url=https://www.the-afc.com/en/national/fifa_womens_world_cup/news/australia_and_new_zealand_to_host_2023_fifa_women%E2%80%99s_world_cup.html|publisher=[[Asian Football Confederation]]|access-date=29 June 2023|date=26 June 2020|archive-date=29 June 2023|archive-url=https://web.archive.org/web/20230629111611/https://www.the-afc.com/en/national/fifa_womens_world_cup/news/australia_and_new_zealand_to_host_2023_fifa_women%E2%80%99s_world_cup.html|url-status=live}}
+{|class="wikitable"
+|+2023 FIFA WWC bidding
+!rowspan=2|Bidding nation(s)
+!colspan=4|Votes
+|-
+!Round 1
+|- style="background:#90ee90"
+|align="left"|'''Australia & New Zealand'''
+|style="text-align:center;"|'''22'''
+|-
+|align="left"|Colombia
+|style="text-align:center;"|13
+|-
+|align="left"|Recused
+|style="text-align:center;"|2
+|-
+! align=left | Total votes
+!35
+|-
+!align=left|Majority required
+!18
+|}
+==Format==
+In July 2019, Infantino proposed an expansion of the Women's World Cup from 24 to 32 teams, starting with the 2023 edition, and doubling the tournament's prize money. {{cite news |url=https://www.fifa.com/womensworldcup/news/fifa-president-infantino-hails-france-2019-outlines-proposals-for-future-of-wome |title=FIFA President Infantino hails France 2019, outlines proposals for future of women's game |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=5 July 2019 |access-date=5 July 2019 |archive-date=17 July 2019 |archive-url=https://archive.today/20190717141553/https://www.fifa.com/womensworldcup/news/fifa-president-infantino-hails-france-2019-outlines-proposals-for-future-of-wome |url-status=live }} The proposal came following the success of the [[2019 FIFA Women's World Cup]] and the [[2015 FIFA Women's World Cup|prior edition of the tournament in 2015]], which after increasing from 16 to 24 teams set an attendance record for all FIFA competitions besides the men's FIFA World Cup. {{cite web|title=Key figures from the FIFA Women's World Cup Canada 2015|url=https://www.fifa.com/womensworldcup/news/y=2015/m=7/news=key-figures-from-the-fifa-women-s-world-cup-canada-2015tm-2661648.html|archive-url=https://web.archive.org/web/20150711210112/http://www.fifa.com/womensworldcup/news/y=2015/m=7/news=key-figures-from-the-fifa-women-s-world-cup-canada-2015tm-2661648.html|url-status=dead|archive-date=11 July 2015|website=FIFA.com |publisher=Fédération Internationale de Football Association |access-date=3 October 2016|date=7 July 2015}} Expanding the tournament to allow eight additional participating teams gave more member associations a greater opportunity to qualify for the final tournament. This fostered the growing reach and professionalisation of the women's game. {{cite news |title=FIFA President Proposes Expansion of Women's World Cup and Doubling of Prize Money |url=https://www.nytimes.com/2019/07/05/sports/fifa-world-cup-expansion.html |work=The New York Times |date=5 July 2019 |access-date=28 June 2020 |last1=Mather |first1=Victor |archive-date=16 October 2021 |archive-url=https://web.archive.org/web/20211016154542/https://www.nytimes.com/2019/07/05/sports/fifa-world-cup-expansion.html |url-status=live }}
+On 31 July, the [[FIFA Council]] unanimously decided to expand the tournament to 32 teams, featuring eight groups of four. {{cite news |url=https://www.fifa.com/womensworldcup/news/fifa-council-unanimously-approves-the-expansion-of-the-fifa-women-s-world-cup-to |title=FIFA Council unanimously approves expanded 32-team field for FIFA Women's World Cup |website=FIFA.com |publisher=Fédération Internationale de Football Association |date=31 July 2019 |access-date=31 July 2019 |archive-date=9 June 2020 |archive-url=https://web.archive.org/web/20200609024823/https://www.fifa.com/womensworldcup/news/fifa-council-unanimously-approves-the-expansion-of-the-fifa-women-s-world-cup-to |url-status=live }}
+{{blockquote|The astounding success of this year's FIFA Women's World Cup in France made it very clear that this is the time to keep the momentum going and take concrete steps to foster the growth of women's football. I am glad to see this proposal becoming a reality.|[[List of presidents of FIFA|FIFA President]], [[Gianni Infantino]]. }}
+The tournament opened with a group stage consisting of eight groups of four teams, with the top two teams progressing from each group to a [[Elimination tournament|knockout tournament]] featuring 16 teams. The number of games played overall increased from 52 to 64. The tournament replicated the format of the men's [[FIFA World Cup]] used between [[1998 FIFA World Cup|1998]] and [[2022 FIFA World Cup|2022]]. For the first time since the [[2002 FIFA World Cup]], both qualified teams from each group were kept on the same side of the draw in the knockout stage, meaning they would meet again in the semi-final instead of the final if they advanced that far. This was to minimize travel between Australia and New Zealand and to ensure both host nations remained in their own country up to the semi-finals should they qualify. {{cite news |url=https://www.nytimes.com/athletic/4484600/2023/06/01/womens-world-cup-2023-faq/ |title=Women's World Cup 2023: Everything you need to know (and some things you didn't) |work=[[The Athletic]] |first=Ed |last=Mackey |date=1 June 2023 |access-date=5 June 2023 |archive-date=6 June 2023 |archive-url=https://web.archive.org/web/20230606005709/https://theathletic.com/4484600/2023/06/01/womens-world-cup-2023-faq/ |url-status=live }}
+==Venues==
+{{OSM Location map |nolabels=1 |width=400 |height=200 |coord={{coord|-38|146}} |zoom=3 |shapeD=circle |shape-colorD=green |mark-sizeD=8 |label-sizeD=12,background,outline |label-posD=east |legendBox=,85px27px5px,5px168px,background,black |legendItem1='''Australia''',1 |legendItem2='''New Zealand''',6,14
+|label1='''[[Adelaide]]''' |mark-coord1={{Coord|-34.9074|138.5689}} |label-pos1=west |mark-title1=[[Adelaide]] |mark-description1=[[Hindmarsh Stadium]]
+|label2='''[[Brisbane]]''' |mark-coord2={{Coord|-27.4648|153.0096}} |mark-title2=[[Brisbane]] |mark-description2=[[Lang Park]]
+|label3='''[[Melbourne]]''' |mark-coord3={{Coord|-37.8251|144.9837}} |mark-title3=[[Melbourne]] |mark-description3=[[Melbourne Rectangular Stadium]]
+|label4='''[[Perth]]''' |mark-coord4={{Coord|-31.9457|115.8699}} |mark-title4=[[Perth]] |mark-description4=[[Perth Rectangular Stadium]]
+|label5='''[[Sydney]]''' |mark-coord5={{Coord|-33.8471|151.0634}} |mark-title5=[[Sydney]] |mark-description5=[[Stadium Australia]] and [[Sydney Football Stadium (2022)|Sydney Football Stadium]]
+|label6='''[[Auckland]]''' |mark-coord6={{Coord|-36.8749|174.7448}} |label-pos6=northwest |shape-color6=blue |mark-title6=[[Auckland]] |mark-description6=[[Eden Park]]
+|label7='''[[Dunedin]]''' |mark-coord7={{Coord|-45.8694|170.5245}} |label-pos7=west |shape-color7=blue |mark-title7=[[Dunedin]] |mark-description7=[[Forsyth Barr Stadium]]
+|label8='''[[Hamilton, New Zealand|Hamilton]]''' |mark-coord8={{Coord|-37.7811|175.2683}} |label-pos8=southwest |shape-color8=blue |mark-title8=[[Hamilton, New Zealand|Hamilton]] |mark-description8=[[Waikato Stadium]]
+|label9='''[[Wellington]]''' |mark-coord9={{Coord|-41.273|174.7859}} |label-pos9=west |shape-color9=blue |mark-title9=[[Wellington]] |mark-description9=[[Wellington Regional Stadium]]
+}}
+Australia and New Zealand proposed 13 possible venues across 12 host cities for the tournament in the bid book submitted to FIFA, suggesting a minimum of 10 stadiums be used—5 in each country. {{cite web |url=https://digitalhub.fifa.com/m/3a6cec0ce4cf71bd/original/fwtyuwa9pb3encyeqlwc-pdf.pdf |title=As One. Australia and New Zealand bidding to host the FIFA Women's World Cup 2023 |publisher=Football Federation Australia, New Zealand Football |via=FIFA.com |access-date=14 December 2019 |archive-date=6 April 2023 |archive-url=https://web.archive.org/web/20230406080811/https://digitalhub.fifa.com/m/3a6cec0ce4cf71bd/original/fwtyuwa9pb3encyeqlwc-pdf.pdf |url-status=live }} The original proposal of the joint bid would have seen the venues divided into three main travel hubs: South Hub, containing Perth, Adelaide, Launceston and Melbourne; East Hub, containing Brisbane, Newcastle, Sydney, Melbourne and Launceston; and New Zealand Hub, containing Auckland, Hamilton, Wellington, Christchurch and Dunedin. The [[Sydney Football Stadium (2022)|Sydney Football Stadium]] was the only new stadium, undergoing a major renovation during the bid period, replacing [[Sydney Football Stadium (1988)|the old football stadium]] on the same site and opening on 28 August 2022. {{cite news |url=https://www.abc.net.au/news/2022-08-28/rebuilt-sydney-football-stadium-nearly-cost-coalition-election/101380682 |title=Dominic Perrottet reopens Sydney Football Stadium while admitting rebuild damaged Coalition |date=27 August 2022 |access-date=5 June 2023 |work=[[Australian Broadcasting Corporation|ABC News]] |archive-date=6 June 2023 |archive-url=https://web.archive.org/web/20230606005709/https://www.abc.net.au/news/2022-08-28/rebuilt-sydney-football-stadium-nearly-cost-coalition-election/101380682 |url-status=live }}
+The bid evaluation was released on 10 June 2020 by FIFA, which noted that the majority of the stadiums listed in the bid meet FIFA's hosting requirements with capacity, aside from Adelaide and Auckland, which did not meet the minimum requirements capacity wise for stages of the competition proposed for. {{cite news|title=FIFA Women's World Cup 2023 Bid Evaluation Report published – three bids submitted to FIFA Council|url=https://www.fifa.com/media-releases/fifa-women-s-world-cup-2023tm-bid-evaluation-report-published-three-bids-submitt|website=FIFA.com|date=10 June 2020|access-date=10 June 2020|archive-date=24 September 2021|archive-url=https://web.archive.org/web/20210924220112/https://www.fifa.com/media-releases/fifa-women-s-world-cup-2023tm-bid-evaluation-report-published-three-bids-submitt|url-status=live}} Most stadiums featured in the bid were planned to have minor renovations with new floodlighting, pitch renovations, {{cite press release |url=https://www.dlgsc.wa.gov.au/department/news/news-article/2023/04/12/new-turf-rolled-out-ahead-of-fifa-women-s-world-cup |title=New turf rolled out ahead of FIFA Women's World Cup |date=12 April 2023 |access-date=5 June 2023 |publisher=[[Department of Local Government, Sport and Cultural Industries (Western Australia)|Department of Local Government, Sport and Cultural Industries]] |archive-date=4 December 2024 |archive-url=https://web.archive.org/web/20241204115424/https://www.dlgsc.wa.gov.au/department/news/news-article/2023/04/12/new-turf-rolled-out-ahead-of-fifa-women-s-world-cup |url-status=dead }} in addition to [[Gender neutrality|gender-neutral]] changing rooms in time for the tournament. {{cite news |url=https://www.perthnow.com.au/local-news/perthnow-stirling/fifa-womens-world-cup-2023-big-names-visit-kingsway-and-sorrento-to-inspect-venues-ahead-of-big-stage-c-10587568 |title=FIFA Women's World Cup 2023: Big names visit Kingsway and Sorrento to inspect venues |date=8 May 2023 |access-date=5 June 2023 |work=[[The Sunday Times (Western Australia)|PerthNow]] |first=Christopher |last=Tan |archive-date=6 June 2023 |archive-url=https://web.archive.org/web/20230606005711/https://www.perthnow.com.au/local-news/perthnow-stirling/fifa-womens-world-cup-2023-big-names-visit-kingsway-and-sorrento-to-inspect-venues-ahead-of-big-stage-c-10587568 |url-status=live }}
+On 31 March 2021, FIFA announced the final host city and venue selections. Five cities and six stadiums were used in Australia, along with four cities and stadiums in New Zealand. From the proposed venues, [[Newcastle, New South Wales|Newcastle]] and [[Launceston, Tasmania|Launceston]] were not selected in Australia and [[Christchurch]] was omitted in New Zealand. [[Eden Park]] in [[Auckland]] hosted the opening game, with [[Stadium Australia]] in [[Sydney]] hosting the final match. {{cite news|title=FIFA Women's World Cup 2023 Host Cities and Stadiums announced|url=https://www.fifa.com/womensworldcup/news/fifa-women-s-world-cup-2023tm-host-cities-and-stadiums-announced|website=FIFA.com|publisher=FIFA|access-date=31 March 2021|archive-date=31 March 2021|archive-url=https://web.archive.org/web/20210331201128/https://www.fifa.com/womensworldcup/news/fifa-women-s-world-cup-2023tm-host-cities-and-stadiums-announced|url-status=live}} {{cite news |title=Australia and New Zealand are hosting the FIFA 2023 Women's World Cup. Here's how the tournament will work |url=https://www.abc.net.au/news/2020-06-26/how-the-2023-womens-world-cup-australia-new-zealand-will-work/12395086 |website=ABC News |date=25 June 2020 |publisher=Australian Broadcasting Corporation |access-date=26 June 2020 |archive-date=26 June 2020 |archive-url=https://web.archive.org/web/20200626151954/https://www.abc.net.au/news/2020-06-26/how-the-2023-womens-world-cup-australia-new-zealand-will-work/12395086 |url-status=live }} As a part of the branding, all cities used native names ([[Australian Aboriginal languages|Indigenous]] in Australia and [[Māori language|Māori]] in New Zealand) alongside their English names in an effort to "reconcile and respect the original owners of the land". {{cite news |last1=Lewis |first1=Samantha |title=2023 Women's World Cup is already changing the game for First Nations communities |url=https://www.abc.net.au/news/2021-11-28/2023-women-s-world-cup-leaving-first-nations-legacy/100587244 |access-date=15 July 2022 |work=ABC News |date=27 November 2021 |archive-date=15 July 2022 |archive-url=https://web.archive.org/web/20220715183328/https://www.abc.net.au/news/2021-11-28/2023-women-s-world-cup-leaving-first-nations-legacy/100587244 |url-status=live }} They were: Tarntanya (Adelaide), Meanjin (written as Meaanjin; Brisbane), Naarm (Melbourne), Boorloo (Perth), [[Gadigal]] (Eastern Sydney; for Sydney Football Stadium), [[Wangal]] (Western Sydney; for Stadium Australia), Tāmaki Makaurau (Auckland), Ōtepoti (Dunedin), Kirikiriroa (Hamilton), and Te Whanganui-a-Tara (Wellington). {{cite news |last1=Dator |first1=James |title=FIFA allowing the Women's World Cup to honor indigenous people is a rare W |url=https://www.sbnation.com/soccer/2023/7/7/23787035/fifa-womens-world-cup-indigenous-people-aboriginal-maori-torres-strait-islander |access-date=21 July 2023 |work=SB Nation |date=7 July 2023 |archive-date=21 July 2023 |archive-url=https://web.archive.org/web/20230721085605/https://www.sbnation.com/soccer/2023/7/7/23787035/fifa-womens-world-cup-indigenous-people-aboriginal-maori-torres-strait-islander |url-status=live }}
+[[Eden Park]], Auckland hosted New Zealand's opening match; [[Stadium Australia]], Sydney hosted Australia's opening match (both group stages). [[Lang Park]], Brisbane, hosted the third-place match on 19 August; Stadium Australia hosted the final which was held on 20 August. {{Cite web |last=Lewis |first=Rhett |title=Womens World Cup 2023: Dates, Schedule And Kick-Off Times |url=https://historyofsoccer.info/womens-world-cup-2023 |access-date=2022-08-22 |website=History Of Soccer |date=28 May 2022 |archive-date=7 October 2022 |archive-url=https://web.archive.org/web/20221007102548/https://historyofsoccer.info/womens-world-cup-2023 |url-status=live }}
+The Women's World Cup forced many domestic Australian sporting teams to move matches from grounds under the FIFA lockout, particularly those in the [[National Rugby League]]. {{Cite web |last=Chammas |first=Michael |date=24 April 2022 |title=Women's World Cup lockout to cause two-month fixture chaos for NRL |url=https://www.smh.com.au/sport/nrl/women-s-world-cup-lockout-to-cause-two-month-fixture-chaos-for-nrl-20220424-p5afpt.html |access-date=16 August 2023 |website=[[The Sydney Morning Herald]] |archive-date=16 August 2023 |url-access=limited |archive-url=https://web.archive.org/web/20230816164133/https://www.smh.com.au/sport/nrl/women-s-world-cup-lockout-to-cause-two-month-fixture-chaos-for-nrl-20220424-p5afpt.html |url-status=live }}
+{| class="wikitable" style="text-align:center"
+|-
+! colspan=3|{{flagicon|AUS}} Australia
+! rowspan="9" |
+! colspan="2" |{{flagicon|NZL}} New Zealand
+|-
+! colspan="2"|[[Sydney]]
+! [[Brisbane]]
+![[Auckland]]
+![[Wellington]]
+|-
+|[[Stadium Australia]]
+|[[Sydney Football Stadium (2022)|Sydney Football Stadium]]
+|[[Lang Park]]
+{{small|(Brisbane Stadium)}}
+|[[Eden Park]]
+|[[Wellington Regional Stadium]]
+|-
+|Capacity: 75,784 {{cite news|title=Stadium Australia|url=https://www.fifa.com/fifaplus/en/articles/stadium-australia-womens-world-cup-2023|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115651/https://www.fifa.com/fifaplus/en/articles/stadium-australia-womens-world-cup-2023|url-status=live}}
+|Capacity: 40,583 {{cite news|title=Sydney Football Stadium|url=https://www.fifa.com/fifaplus/en/articles/sydney-football-stadium-womens-world-cup-2023-stadium|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115648/https://www.fifa.com/fifaplus/en/articles/sydney-football-stadium-womens-world-cup-2023-stadium|url-status=live}}
+|Capacity: 49,461 {{cite news|title=Brisbane Stadium-womens-world-cup-2023|url=https://www.fifa.com/fifaplus/en/articles/brisbane-stadium-womens-world-cup-2023|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115650/https://www.fifa.com/fifaplus/en/articles/brisbane-stadium-womens-world-cup-2023|url-status=live}}
+|Capacity: 43,217 {{cite news|title=Eden Park|url=https://www.fifa.com/fifaplus/en/articles/eden-park-womens-world-cup-2023-stadium|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115652/https://www.fifa.com/fifaplus/en/articles/eden-park-womens-world-cup-2023-stadium|url-status=live}}
+|Capacity: 33,132 {{cite news|title=Wellington Regional Stadium|url=https://www.fifa.com/fifaplus/en/articles/wellington-regional-stadium-womens-world-cup-2023-stadium|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115651/https://www.fifa.com/fifaplus/en/articles/wellington-regional-stadium-womens-world-cup-2023-stadium|url-status=live}}
+|-
+|[[File:2023FWWC Final (stadium).jpg|alt=|180x180px]]
+|[[File:SydneyFootballStadium Aug2022 Pre-open.jpg|180x180px|alt=]]
+|[[File:Suncorp Stadium 22 April 2012 (cropped).jpg|alt=|176x176px]]
+|[[File:2023 Women's World Cup Semifinal Game (53150759107).jpg|alt=|180x180px]]
+|[[File:All Whites v Peru 11 November 2017 (cropped).jpg|alt=|frameless|180x180px]]
+|-
+! [[Melbourne]]
+! [[Perth]]
+! [[Adelaide]]
+! [[Dunedin]]
+! [[Hamilton, New Zealand|Hamilton]]
+|-
+|[[Melbourne Rectangular Stadium]]
+|[[Perth Rectangular Stadium]]
+|[[Hindmarsh Stadium]]
+|[[Forsyth Barr Stadium]] {{small|(Dunedin Stadium)}}
+|[[Waikato Stadium]]
+|-
+|Capacity: 27,706 {{cite news|title=Melbourne Rectangular Stadium|url=https://www.fifa.com/fifaplus/en/articles/melbourne-rectangular-stadium-womens-world-cup-2023-stadium|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115649/https://www.fifa.com/fifaplus/en/articles/melbourne-rectangular-stadium-womens-world-cup-2023-stadium|url-status=live}}
+|Capacity: 18,727 {{cite news|title=Perth Rectangular Stadium|url=https://www.fifa.com/fifaplus/en/articles/perth-rectangular-stadium-womens-world-cup-2023|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115649/https://www.fifa.com/fifaplus/en/articles/perth-rectangular-stadium-womens-world-cup-2023|url-status=live}}
+|Capacity: 13,557 {{cite news|title=Hindmarsh Stadium|url=https://www.fifa.com/fifaplus/en/articles/hindmarsh-stadium-womens-world-cup-2023|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115648/https://www.fifa.com/fifaplus/en/articles/hindmarsh-stadium-womens-world-cup-2023|url-status=live}}
+|Capacity: 25,947 {{cite news|title=Dunedin Stadium|url=https://www.fifa.com/fifaplus/en/articles/dunedin-stadium-womens-world-cup-2023-stadium|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115652/https://www.fifa.com/fifaplus/en/articles/dunedin-stadium-womens-world-cup-2023-stadium|url-status=live}}
+|Capacity: 18,009 {{cite news|title=Waikato Stadium|url=https://www.fifa.com/fifaplus/en/articles/waikato-stadium-womens-world-cup-2023|website=FIFA.com|access-date=7 December 2022|archive-date=6 December 2022|archive-url=https://web.archive.org/web/20221206115648/https://www.fifa.com/fifaplus/en/articles/waikato-stadium-womens-world-cup-2023|url-status=live}}
+|-
+|[[File:AAMI Park - FIFAWWC 2023 (2).jpg|alt=|180x180px]]
+|[[File:Perth Oval Panorama January 2017.jpg|180x180px|alt=]]
+|[[File:Adelaide United FC vs. Sydney FC at Hindmarsh Stadium - April 2023.JPG|alt=|176x176px]]
+|[[File:Otago United v Waikato FC (1).jpg|alt=|frameless|180x180px]]
+|[[File:Hamilton 03.jpg|alt=|frameless|176x176px]]
+|}
+'''Team base camps''' {{Anchor|Team base camps}}
+Base camps were used by the 32 national squads to stay and train before and during the Women's World Cup tournament. FIFA announced the hotels and training sites for the 29 qualified participating nations on 11 December 2022, with the remaining 3 qualified teams selecting their base camps after the Play-off Tournament. {{cite web|title=Team Base Camps confirmed for FIFA Women's World Cup Australia & New Zealand 2023|url=https://www.fifa.com/fifaplus/en/articles/team-base-camps-confirmed-for-fifa-womens-world-cup-2023|website=FIFA.com|publisher=FIFA|access-date=12 December 2022|archive-date=13 December 2022|archive-url=https://web.archive.org/web/20221213055349/https://www.fifa.com/fifaplus/en/articles/team-base-camps-confirmed-for-fifa-womens-world-cup-2023|url-status=live}} FIFA later confirmed the last remaining three base camps for the play-off tournament winners on 21 March 2023. {{cite web|title=All 32 FIFA Women's World Cup Team Base Camps now confirmed|url=https://www.fifa.com/fifaplus/en/articles/all-32-fifa-womens-world-cup-team-base-camps-confirmed-haiti-panama-portugal|website=FIFA.com|publisher=FIFA|access-date=21 March 2023|archive-date=22 March 2023|archive-url=https://web.archive.org/web/20230322034743/https://www.fifa.com/fifaplus/en/articles/all-32-fifa-womens-world-cup-team-base-camps-confirmed-haiti-panama-portugal|url-status=live}} It was the first World Cup to have dedicated base camps for the 32 participating nations. {{cite news |url=https://en.as.com/soccer/fifa-womens-world-cup-2023-find-out-where-every-team-is-based-n/ |title=FIFA Women's World Cup 2023: find out where every team is based |date=22 March 2023 |access-date=5 June 2023 |work=[[Diario AS]] |first=Calum |last=Roche |archive-date=6 June 2023 |archive-url=https://web.archive.org/web/20230606011211/https://en.as.com/soccer/fifa-womens-world-cup-2023-find-out-where-every-team-is-based-n/ |url-status=live }}
+{|class="wikitable sortable mw-collapsible mw-collapsed"
+|-
+!Team
+!Hotel
+!Training site
+|-
+| {{fbw|ARG}}
+| [[Novotel]] Auckland – Ellerslie
+| Michaels Avenue Reserve, Auckland
+|-
+| {{fbw|AUS}}
+| [[Rydges]] Brisbane – South Bank
+| [[Queensland Sport and Athletics Centre]]
+|-
+| {{fbw|BRA}}
+| [[Best Western]] Hotel North Lakes
+| [[Moreton Bay Central Sports Complex]]
+|-
+| {{fbw|CAN}}
+| [[Mercure (hotel)|Mercure]] Melbourne – Doncaster
+| [[Olympic Park (Village)|Olympic Park]], Heidelberg West
+|-
+| {{fbw|CHN}}
+| [[Pullman Hotels and Resorts|Pullman]] Adelaide
+| Croatian Sports Centre, Adelaide
+|-
+| {{fbw|COL}}
+| Mercure Sydney – Liverpool
+| [[Marconi Stadium]]
+|-
+| {{fbw|CRC}}
+| [[Distinction Christchurch Hotel]]
+| [[Ngā Puna Wai Sports Hub]]
+|-
+| {{fbw|DEN}}
+| [[DoubleTree by Hilton]] Perth – Waterfront
+| Kingsway Reserve
+|-
+| {{fbw|ENG}}
+| [[Crowne Plaza]] Terrigal Pacific
+| [[Central Coast Stadium]]
+|-
+| {{fbw|FRA}}
+| Grand Mercure Hills Lodge
+| [[Valentine Sports Park]] 1
+|-
+| {{fbw|GER}}
+| Mercure Kooindah Waters
+| Central Coast Regional Sporting & Recreation Complex
+|-
+| {{fbw|HAI}}
+| Rendezvous Hotel Perth Scarborough
+| [[Percy Doyle Reserve]]
+|-
+| {{fbw|ITA}}
+| Grand [[Millennium & Copthorne Hotels|Millennium]] Auckland
+| [[Shepherds Park]]
+|-
+| {{fbw|JAM}}
+| Novotel Melbourne – Preston
+| Victorian State Football Centre
+|-
+| {{fbw|JPN}}
+| Rydges Latimer Christchurch
+| [[Christchurch Stadium]]
+|-
+| {{fbw|MAR}}
+| Lancemore Mansion Hotel Werribee Park
+| [[Galvin Park Reserve]]
+|-
+| {{fbw|NED}}
+| Trinity Wharf – Tauranga
+| [[Bay Oval]]
+|-
+| {{fbw|NZL}}
+| Pullman Auckland Hotel & Apartments
+| [[Keith Hay Park]]
+|-
+| {{fbw|NGA}}
+| [[Sofitel]] Brisbane Central
+| [[Lions Stadium]]
+|-
+| {{fbw|NOR}}
+| M Social Auckland
+| [[Seddon Fields]]
+|-
+| {{fbw|PAN}}
+| The Playford Adelaide – MGallery
+| [[Adelaide United Training Centre]]
+|-
+| {{fbw|PHI}}
+| [[Mövenpick Hotel]]
+| Olympic Park Auckland
+|-
+| {{fbw|POR}}
+| Waipuna Hotel and Conference Centre
+| [[Centre Park|Māngere Centre Park]]
+|-
+| {{fbw|IRL}}
+| Emporium Hotel South Bank
+| [[Goodwin Park]]
+|-
+| {{fbw|RSA}}
+| [[InterContinental]] Hotel Wellington
+| [[Porirua Park]]
+|-
+| {{fbw|KOR}}
+| Rydges Campbelltown
+| [[Campbelltown Sports Stadium]]
+|-
+| {{fbw|ESP}}
+| Copthorne Palmerston North
+| [[Massey University|Massey Sport Institute Palmerston North]]
+|-
+| {{fbw|SWE}}
+| NZCIS Accommodation Wellington
+| NZ Campus of Innovation & Sport
+|-
+| {{fbw|SUI}}
+| Distinction Dunedin Hotel
+| [[Tahuna Park]]
+|-
+| {{fbw|USA}}
+| Sofitel Auckland Viaduct Harbour
+| [[Bay City Park]]
+|-
+| {{fbw|VIE}}
+| Rydges Auckland
+| [[Fred Taylor Park]]
+|-
+| {{fbw|ZAM}}
+| Novotel Hamilton – Tainui
+| Korikori Park
+|}
+==Teams==
+===Qualification===
+{{Main|2023 FIFA Women's World Cup qualification}}
+FIFA's confederations organised their qualifications through [[2023 FIFA Women's World Cup qualification|continental championships]], with the exception of [[UEFA]] which organised its own [[2023 FIFA Women's World Cup qualification (UEFA)|qualifying competition]]. Australia and New Zealand, as co-hosts, qualified automatically for the tournament, leaving the remaining 207 [[List of women's national association football teams|FIFA member associations]] eligible to enter qualification if they chose to do so. Australia competed at the [[2022 AFC Women's Asian Cup]], whilst New Zealand did not enter the [[2022 OFC Women's Nations Cup|OFC Women's Nations Cup]] the same year. The reigning [[List of FIFA Women's World Cup finals|Women's World Cup champions]] [[United States women's national soccer team|United States]] competed in qualification through the [[2022 CONCACAF W Championship|CONCACAF W Championship]]. {{cite press release |url=https://www.concacaf.com/en/article/concacaf-to-launch-new-senior-women-s-national-team-competitions-to-benefit-entire-confederation |title=Concacaf to launch new senior women's national team competitions to benefit entire Confederation |date=10 December 2020 |access-date=5 June 2023 |publisher=[[Concacaf]] |archive-date=14 June 2021 |archive-url=https://web.archive.org/web/20210614202355/https://www.concacaf.com/en/article/concacaf-to-launch-new-senior-women-s-national-team-competitions-to-benefit-entire-confederation/ |url-status=live }} {{cite news |url=https://www.nytimes.com/athletic/4165685/2022/07/19/uswnt-defeats-canada-in-concacaf-w-championship-final-secures-berth-in-2024-paris-olympics/ |title=USWNT defeats Canada in CONCACAF W Championship final, secures berth in 2024 Paris Olympics |date=18 July 2022 |access-date=5 June 2023 |work=[[The Athletic]] |archive-date=6 June 2023 |archive-url=https://web.archive.org/web/20230606005709/https://theathletic.com/4165685/2022/07/19/uswnt-defeats-canada-in-concacaf-w-championship-final-secures-berth-in-2024-paris-olympics/ |url-status=live }}
+The [[Chadian Football Federation|Chadian]] and [[Pakistan Football Federation|Pakistani]] football associations were suspended by FIFA, thus excluding them from entering qualifications. {{cite web|title=FIFA suspends Chad and Pakistan football associations|url=https://www.fifa.com/about-fifa/organisation/fifa-council/media-releases/fifa-suspends-chad-and-pakistan-football-associations|publisher=FIFA|date=7 April 2021|access-date=16 May 2022|archive-date=16 May 2022|archive-url=https://web.archive.org/web/20220516071916/https://www.fifa.com/about-fifa/organisation/fifa-council/media-releases/fifa-suspends-chad-and-pakistan-football-associations|url-status=live}} [[Rwanda women's national football team|Rwanda]], [[Sudan women's national football team|Sudan]], [[DR Congo women's national football team|DR Congo]] and [[São Tomé and Príncipe women's national football team|São Tomé and Príncipe]] entered qualification but withdrew later. {{cite web |title=Rwanda Government asks Federation to withdraw 2022 Women's AFCON qualifier |url=https://sportnewsafrica.com/en/at-a-glance/rwanda-government-asks-federation-to-withdraw-2022-womens-afcon-qualifier/ |access-date=13 October 2021 |website=Sports News Africa |date=13 October 2021 |archive-date=19 October 2021 |archive-url=https://web.archive.org/web/20211019232020/https://sportnewsafrica.com/en/at-a-glance/rwanda-government-asks-federation-to-withdraw-2022-womens-afcon-qualifier/ |url-status=dead }} {{Cite web |date=26 October 2021 |title=Sudan – Algeria: the Greens will not play their return match |url=https://california18.com/sudan-algeria-the-greens-will-not-play-their-return-match/1147902021 |url-status=usurped |archive-url=https://web.archive.org/web/20211027215611/https://california18.com/sudan-algeria-the-greens-will-not-play-their-return-match/1147902021/ |archive-date=27 October 2021 |access-date=16 May 2022 |website=california18.com |publisher=CA18}} {{cite web |title=CAF Statement on the Women's AFCON Qualifier: Equatorial Guinea vs DR Congo |url=https://www.cafonline.com/press-release/news/caf-statement-on-the-women-s-afcon-qualifier-equatorial-guinea-vs-dr-congo |website=CAF |date=22 October 2021 |access-date=16 May 2022 |archive-date=16 March 2022 |archive-url=https://web.archive.org/web/20220316132017/https://www.cafonline.com/press-release/news/caf-statement-on-the-women-s-afcon-qualifier-equatorial-guinea-vs-dr-congo |url-status=live }} {{cite web |title=Withdrawal of Sao Tome from the qualifiers of the TotalEnergies Women's AFCON 2022 |url=https://www.cafonline.com/press-release/news/withdrawal-of-sao-tome-from-the-qualifiers-of-the-totalenergies-women-s-afcon-20 |access-date=24 October 2021 |website=CAF |date=24 October 2021 |archive-date=24 October 2021 |archive-url=https://web.archive.org/web/20211024135304/https://www.cafonline.com/press-release/news/withdrawal-of-sao-tome-from-the-qualifiers-of-the-totalenergies-women-s-afcon-20 |url-status=live }} [[Kenya women's national football team|Kenya]] withdrew before the second round of qualifiers. {{cite web |title=Kenya Government asks Federation to withdraw 2022 Women's AFCON qualifier |url=https://fufa.co.ug/crested-cranes-to-play-at-2022-total-womens-africa-cup-of-nations/ |access-date=26 January 2022 |website=fufa |date=28 January 2022 |archive-date=28 January 2022 |archive-url=https://web.archive.org/web/20220128165708/https://fufa.co.ug/crested-cranes-to-play-at-2022-total-womens-africa-cup-of-nations/ |url-status=live }} [[North Korea women's national football team|North Korea]] and [[Turkmenistan women's national football team|Turkmenistan]] withdrew from the [[2022 AFC Women's Asian Cup qualification|Women's Asian Cup qualifiers]] due to safety concerns and travel restrictions related to the [[COVID-19 pandemic in Asia|COVID-19 pandemic]]. {{cite web|url=https://www.the-afc.com/competitions/afc-u23-asian-cup/latest/news/latest-update-on-the-afc-u23-asian-cup-uzbekistan-2022tm-qualifiers|title=Latest update on the AFC U23 Asian Cup Uzbekistan 2022 – Qualifiers|publisher=Asian Football Confederation|date=29 July 2021|access-date=16 May 2022|archive-date=23 October 2021|archive-url=https://web.archive.org/web/20211023055018/https://www.the-afc.com/competitions/afc-u23-asian-cup/latest/news/latest-update-on-the-afc-u23-asian-cup-uzbekistan-2022tm-qualifiers|url-status=live}} [[Iraq women's national football team|Iraq]] withdrew after the AFC draw. {{cite news |title=It's now down to Indonesia-Singapore in Group C |url=https://www.aseanfootball.org/v3/its-now-down-to-indonesia-singapore-in-group-c/ |access-date=12 September 2021 |publisher=ASEAN Football Federation |date=8 September 2021 |archive-date=4 November 2021 |archive-url=https://web.archive.org/web/20211104073907/https://www.aseanfootball.org/v3/its-now-down-to-indonesia-singapore-in-group-c/ |url-status=live }} Due to the uncertainty of women's sport after the [[Taliban]] [[Fall of Kabul (2021)|takeover of the country]], [[Afghanistan women's national football team|Afghanistan]] withdrew from qualification. {{cite news |title=Vietnam to play three AFC Women's Asian Cup 2022 qualifiers |url=https://english.vov.vn/en/sports/vietnam-to-play-three-afc-womens-asian-cup-2022-qualifiers-883588.vov |access-date=17 September 2021 |agency=Voice of Vietnam |date=18 August 2021 |archive-date=4 November 2021 |archive-url=https://web.archive.org/web/20211104074705/https://english.vov.vn/en/sports/vietnam-to-play-three-afc-womens-asian-cup-2022-qualifiers-883588.vov |url-status=live }} Due to [[COVID-19 pandemic in India|COVID-19 pandemic]] outbreaks in their squads, Women's Asian Cup hosts [[India women's national football team|India]] withdrew from qualification. {{cite web |title=Latest update on the AFC Women's Asian Cup India 2022 |url=https://www.the-afc.com/en/national/afc_womens_asian_cup/news/latest_update_on_the_afc_women%E2%80%99s_asian_cup_india_2022%E2%84%A2.html |publisher=AFC |date=24 January 2022 |access-date=16 May 2022 |archive-date=23 January 2022 |archive-url=https://web.archive.org/web/20220123142325/https://www.the-afc.com/en/national/afc_womens_asian_cup/news/latest_update_on_the_afc_women%E2%80%99s_asian_cup_india_2022%E2%84%A2.html |url-status=live }} [[American Samoa women's national football team|American Samoa]] withdrew due to continuing difficulties related to the pandemic. {{cite web|url=https://www.oceaniafootball.com/more-calendar-changes-for-2021/|title=More calendar changes for 2021|publisher=Oceania Football Confederation|date=16 December 2020|access-date=15 May 2022|archive-date=23 May 2022|archive-url=https://web.archive.org/web/20220523142425/https://www.oceaniafootball.com/more-calendar-changes-for-2021/|url-status=live}} [[Russia women's national football team|Russia]] were disqualified from competing due to the [[2022 Russian invasion of Ukraine|Russian invasion of Ukraine]]. {{cite press release |url=https://www.fifa.com/tournaments/mens/worldcup/qatar2022/media-releases/fifa-uefa-suspend-russian-clubs-and-national-teams-from-all-competitions |title=FIFA/UEFA suspend Russian clubs and national teams from all competitions |work=FIFA |date=28 February 2022 |access-date=28 February 2022 |archive-date=28 February 2022 |archive-url=https://web.archive.org/web/20220228173247/https://www.fifa.com/tournaments/mens/worldcup/qatar2022/media-releases/fifa-uefa-suspend-russian-clubs-and-national-teams-from-all-competitions |url-status=live }}
+The allocation of slots for each confederation was confirmed by the FIFA Council on 25 December 2020. The slots for the two host nations were taken directly from the quotas allocated to their confederations. {{cite web|url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/update-on-fifa-women-s-world-cuptm-and-men-s-youth-competitions|title=Update on FIFA Women's World Cup and men's youth competition|publisher=FIFA|date=25 December 2020|access-date=15 May 2022|archive-date=22 June 2022|archive-url=https://web.archive.org/web/20220622162110/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/update-on-fifa-women-s-world-cuptm-and-men-s-youth-competitions|url-status=live}}
+*[[Asian Football Confederation|AFC]] (Asia): 6 slots (including co-hosts [[Australia women's national soccer team|Australia]])
+*[[Confederation of African Football|CAF]] (Africa): 4 slots
+*[[CONCACAF]] (North America, Central America and the Caribbean): 4 slots
+*[[CONMEBOL]] (South America): 3 slots
+*[[Oceania Football Confederation|OFC]] (Oceania): 1 slot (including co-hosts [[New Zealand women's national football team|New Zealand]])
+*[[UEFA]] (Europe): 11 slots
+*[[2023 FIFA Women's World Cup qualification (inter-confederation play-offs)|Inter-confederation play-off tournament]]: 3 slots
+A ten-team [[2023 FIFA Women's World Cup qualification (inter-confederation play-offs)|play-off tournament]] decided the final three spots at the Women's World Cup. The play-off slot allocation was as follows: {{cite web |url=https://www.fifa.com/fifaplus/en/articles/new-zealand-to-host-first-ever-fifa-womens-world-cup-play-off-tournament |title=New Zealand to host first ever FIFA Women's World Cup Play-Off Tournament |publisher=FIFA |date=4 July 2022 |access-date=5 July 2022 |archive-date=24 November 2022 |archive-url=https://web.archive.org/web/20221124073123/https://www.fifa.com/fifaplus/en/articles/new-zealand-to-host-first-ever-fifa-womens-world-cup-play-off-tournament |url-status=live }} {{cite news |url=https://www.sportingnews.com/us/soccer/news/fifa-womens-world-cup-2023-teams-qualified-tournament-australia-new-zealand/znleyh24lcurpxjl7othaxud |title=FIFA Women's World Cup 2023: Which teams have qualified for the tournament in Australia and New Zealand? |date=7 March 2023 |access-date=5 June 2023 |work=[[The Sporting News]] |first=Joshua |last=Thomas |archive-date=6 June 2023 |archive-url=https://web.archive.org/web/20230606005709/https://www.sportingnews.com/us/soccer/news/fifa-womens-world-cup-2023-teams-qualified-tournament-australia-new-zealand/znleyh24lcurpxjl7othaxud |url-status=live }}
+*AFC (Asia): 2 slots
+*CAF (Africa): 2 slots
+*CONCACAF (North America, Central America and the Caribbean): 2 slots
+*CONMEBOL (South America): 2 slots
+*OFC (Oceania): 1 slot
+*UEFA (Europe): 1 slot
+Of the 32 nations qualified for the 2023 FIFA Women's World Cup, 20 countries competed at the previous tournament in 2019. [[Haiti women's national football team|Haiti]], [[Morocco women's national football team|Morocco]], [[Panama women's national football team|Panama]], the [[Philippines women's national football team|Philippines]], [[Portugal women's national football team|Portugal]], the [[Republic of Ireland women's national football team|Republic of Ireland]], [[Vietnam women's national football team|Vietnam]] and [[Zambia women's national football team|Zambia]] made their debuts at the FIFA Women's World Cup. This World Cup was the first [[FIFA#FIFA competitions|FIFA tournament]] the Philippines played in. This was Panama, Portugal and Vietnam's first FIFA women's competition, having only taken part in various FIFA men's tournaments. Zambia made history as the first landlocked country in Africa to qualify for a World Cup for either sex. Morocco became the first-ever Arab country to qualify for the Women's World Cup, while the Republic of Ireland marked their debut at any senior women's tournament. [[Denmark women's national football team|Denmark]] returned to the tournament after three consecutive misses, their last appearance being in [[2007 FIFA Women's World Cup|2007]]. [[Costa Rica women's national football team|Costa Rica]], [[Colombia women's national football team|Colombia]] and [[Switzerland women's national football team|Switzerland]] returned to the tournament after missing the previous one in [[2019 FIFA Women's World Cup|2019]]. [[Italy women's national football team|Italy]] qualified for two consecutive women's World Cups for the first time in their history, after three sporadic appearances in 1991, 1999 and 2019. {{cite magazine |url=https://shekicks.net/italy-and-netherlands-qualify-for-2023-fifa-womens-world-cup/ |title=Italy and Netherlands qualify for 2023 FIFA Women's World Cup |date=7 September 2022 |access-date=5 June 2023 |first=Will |last=Frith |magazine=[[She Kicks]] |archive-date=1 June 2025 |archive-url=https://web.archive.org/web/20250601182604/https://shekicks.net/italy-and-netherlands-qualify-for-2023-fifa-womens-world-cup/ |url-status=live }} Africa had four representatives for the first time in the competition's history. {{cite news |url=https://boxscorenews.com/fifa-womens-world-cup-africa-watch-p168464-463.htm |title=FIFA Women's World Cup 2023 – Africa Watch |website=Boxscore News |publisher=Boxscore World Sportswire |date=17 May 2023 |access-date=18 May 2023 |archive-date=18 May 2023 |archive-url=https://web.archive.org/web/20230518032511/https://boxscorenews.com/fifa-womens-world-cup-africa-watch-p168464-463.htm |url-status=live }}
+[[Thailand women's national football team|Thailand]], [[Cameroon women's national football team|Cameroon]], [[Chile women's national football team|Chile]], and [[Scotland women's national football team|Scotland]], all of whom qualified for the 2019 Women's World Cup, did not qualify for the 2023 tournament. [[Iceland women's national football team|Iceland]] was the highest ranked team in the [[FIFA Women's World Rankings]] that failed to qualify, ranked 16th at the time.{{efn-ua|[[North Korea women's national football team|North Korea]], ranked 10th, withdrew from qualifications.}} [[Zambia women's national football team|Zambia]] were the lowest ranked team to qualify, ranked 81st at the time. {{cite web |url=https://www.bbc.com/sport/football/65101520 |title=2023 Women's World Cup – 100 days to go until Australia and New Zealand co-host tournament |work=BBC |date=11 April 2023 |access-date=18 May 2023 |archive-date=18 May 2023 |archive-url=https://web.archive.org/web/20230518130954/https://www.bbc.com/sport/football/65101520 |url-status=live }}
+The qualified teams, listed by region, with numbers in parentheses indicating final positions in the [[FIFA Women's World Ranking]] before the tournament were: {{cite web |title=FIFA Women's Ranking – 9 June 2023 |url=https://www.fifa.com/fifa-world-ranking/women?dateId=ranking_20230609 |publisher=FIFA |access-date=18 June 2023 |archive-date=17 June 2023 |archive-url=https://web.archive.org/web/20230617192104/https://www.fifa.com/fifa-world-ranking/women?dateId=ranking_20230609 |url-status=live }}
+{{columns-start|num=3}}
+'''[[2022 AFC Women's Asian Cup|AFC]]''' (6)
+* {{fbw|AUS}} (10) (co-hosts)
+* {{fbw|CHN}} (14)
+* {{fbw|JPN}} (11)
+* {{fbw|PHI}} (46) (debut)
+* {{fbw|KOR}} (17)
+* {{fbw|VIE}} (32) (debut)
+'''[[2022 Africa Women Cup of Nations|CAF]]''' (4)
+* {{fbw|MAR}} (72) (debut)
+* {{fbw|NGA}} (40)
+* {{fbw|RSA}} (54)
+* {{fbw|ZAM}} (77) (debut)
+'''[[2022 CONCACAF W Championship|CONCACAF]]''' (6)
+* {{fbw|CAN}} (7)
+* {{fbw|CRC}} (36)
+* {{fbw|HAI}} (53) (debut)
+* {{fbw|JAM}} (43)
+* {{fbw|PAN}} (52) (debut)
+* {{fbw|USA}} (1)
+{{column}}
+'''[[2022 Copa América Femenina|CONMEBOL]]''' (3)
+* {{fbw|ARG}} (28)
+* {{fbw|BRA}} (8)
+* {{fbw|COL}} (25)
+'''[[2022 OFC Women's Nations Cup|OFC]]''' (1)
+* {{fbw|NZL}} (26) (co-hosts)
+'''[[2023 FIFA Women's World Cup qualification (UEFA)|UEFA]]''' (12)
+* {{fbw|DEN}} (13)
+* {{fbw|ENG}} (4)
+* {{fbw|FRA}} (5)
+* {{fbw|GER}} (2)
+* {{fbw|ITA}} (16)
+* {{fbw|NED}} (9)
+* {{fbw|NOR}} (12)
+* {{fbw|POR}} (21) (debut)
+* {{fbw|IRL}} (22) (debut)
+* {{fbw|ESP}} (6)
+* {{fbw|SWE}} (3)
+* {{fbw|SUI}} (20)
+{{column}}
+[[File:2023 FIFA Women's World Cup qualification map.svg|thumb|center|upright=1.2|{{legend|#0000ff|Teams qualified}}{{Legend|#ffcc00|Teams failed to qualify}} {{legend|#000000|Teams withdrew or suspended}}{{legend|#cccccc|Did not enter}}]]
+{{columns-end}}
+{{notelist-ua}}
+===Squads===
+{{Main|2023 FIFA Women's World Cup squads}}
+Each team had to provide to FIFA a preliminary squad of between 35 and 55 players, which FIFA did not publish. From the preliminary squad, each team had to name a final squad of 23 players (three of whom must be goalkeepers) by 9 July 2023. Players in the final squad could be replaced by a player from the preliminary squad due to serious injury or illness up to 24 hours prior to kickoff of the team's first match. {{cite web|url=https://digitalhub.fifa.com/m/7444397eecf3d01e/original/FWWC2023_Regulations_EN.pdf|title=Regulations – FIFA Women's World Cup AU NZ 23|publisher=FIFA|access-date=30 May 2023|archive-date=14 December 2022|archive-url=https://web.archive.org/web/20221214220104/https://digitalhub.fifa.com/m/7444397eecf3d01e/original/FWWC2023_Regulations_EN.pdf|url-status=live}}
+===Draw===
+The final draw took place at the [[Aotea Centre]] in [[Auckland]], New Zealand, on 22 October 2022 at 19:30 [[Time in New Zealand|NZDT]] ([[UTC+13:00|UTC+13]]), prior to the completion of [[2023 FIFA Women's World Cup qualification|qualification]]. {{cite web |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/auckland-tamaki-makaurau-to-host-the-draw-for-the-fifa-womens-world-cup-2023 |title=Auckland/Tāmaki Makaurau to host the Draw for the FIFA Women's World Cup 2023 in October |work=FIFA |date=12 May 2022 |access-date=13 May 2022 |archive-date=16 December 2022 |archive-url=https://web.archive.org/web/20221216172854/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/auckland-tamaki-makaurau-to-host-the-draw-for-the-fifa-womens-world-cup-2023 |url-status=live }} {{cite web |url=https://www.mbie.govt.nz/about/news/new-zealand-to-host-fifa-womens-world-cup-2023-draw/ |title=New Zealand to host FIFA Women's World Cup 2023 Draw |work=Government of New Zealand |date=13 May 2022 |access-date=21 September 2022 |archive-date=21 September 2022 |archive-url=https://web.archive.org/web/20220921163632/https://www.mbie.govt.nz/about/news/new-zealand-to-host-fifa-womens-world-cup-2023-draw/ |url-status=live }} The three winners of the [[2023 FIFA Women's World Cup qualification (inter-confederation play-offs)|inter-confederation play-off]] were not known at the time of the draw. {{cite news |url=https://digitalhub.fifa.com/m/2703755dc034786f/original/Draw-Procedures-FIFA-Women-s-World-Cup-2023-EN.pdf |title=Procedures for the Final Draw for the FIFA Women's World Cup Australia New Zealand 2023 |publisher=FIFA |date=8 October 2022 |access-date=8 October 2022 |archive-date=8 October 2022 |archive-url=https://web.archive.org/web/20221008094249/https://digitalhub.fifa.com/m/2703755dc034786f/original/Draw-Procedures-FIFA-Women-s-World-Cup-2023-EN.pdf |url-status=live }}
+Retired American international and two-time Women's World Cup winner [[Carli Lloyd]] and [[CNN International]] sports presenter [[Amanda Davies]] conducted the draw. Each confederation had a retired international representing them as a draw assistant: [[Maia Jackman]] of New Zealand for the OFC and [[Julie Dolan]] of Australia for the AFC, alongside men's internationals [[Ian Wright]] of England for UEFA, [[Alexi Lalas]] of the United States for CONCACAF, [[Geremi]] of Cameroon for the CAF and [[2002 FIFA World Cup|2002 World Cup]] winner [[Gilberto Silva]] of Brazil for CONMEBOL. Snowboarding Olympic gold medalist [[Zoi Sadowski-Synnott]] of New Zealand and four-time swimming Olympic gold medalist [[Cate Campbell]] of Australia also assisted the draw. {{cite web |title=Star-studded line-up for FIFA Women's World Cup 2023 draw |url=https://www.fifa.com/fifaplus/en/articles/star-studded-line-up-for-fifa-womens-world-cup-2023-draw |website=FIFA Plus |publisher=Fédération internationale de Football Association |access-date=22 October 2022 |archive-date=20 October 2022 |archive-url=https://web.archive.org/web/20221020070806/https://www.fifa.com/fifaplus/en/articles/star-studded-line-up-for-fifa-womens-world-cup-2023-draw |url-status=live }}
+For the draw, the 32 teams were allocated into four pots based on the [[FIFA Women's World Ranking]] of 13 October 2022. Pot one contained both co-hosts New Zealand and Australia (both automatically placed in positions A1 and B1, respectively) along with the best six teams. Pot two contained the next best eight teams, with the next best eight teams being allocated into the following pot (pot three). Pot four contained the lowest ranked teams, along with the placeholders for the three inter-confederation play-off winners. With the exception of UEFA, teams from the same confederation could not be drawn in the same group. However, since each inter-confederation play-off group contained multiple confederations, the placeholders were identified by the seeded teams in their respective play-off pathways to avoid any draw constraints. The draw started with pot one and ended with pot four, with the team selected being allocated to the first available group alphabetically. Pot 1 teams were automatically drawn to position 1 of each group, with the following positions drawn for the remaining pots. The pots for the draws are shown below. {{cite news |url=https://www.fifa.com/fifaplus/en/articles/womens-world-ranking-october-2022-womens-world-cup-draw-seedings |title=Women's Draw Seedings FIFA Women's World Cup Australia New Zealand 2023 |publisher=FIFA |date=14 October 2022 |access-date=14 October 2022 |archive-date=16 December 2022 |archive-url=https://web.archive.org/web/20221216173724/https://www.fifa.com/fifaplus/en/articles/womens-world-ranking-october-2022-womens-world-cup-draw-seedings |url-status=live }}
+{| class="wikitable" style=white-space:nowrap
+|-
+!width=25%| Pot 1
+!width=25%| Pot 2
+!width=25%| Pot 3
+!width=25%| Pot 4
+|-
+|{{fbw|NZL}} (22) ''(co-hosts)''
+{{fbw|AUS}} (13) ''(co-hosts)''
+{{fbw|USA}} (1)
+{{fbw|SWE}} (2)
+{{fbw|GER}} (3)
+{{fbw|ENG}} (4)
+{{fbw|FRA}} (5)
+{{fbw|ESP}} (6)
+|{{fbw|CAN}} (7)
+{{fbw|NED}} (8)
+{{fbw|BRA}} (9)
+{{fbw|JPN}} (11)
+{{fbw|NOR}} (12)
+{{fbw|ITA}} (14)
+{{fbw|CHN}} (15)
+{{fbw|KOR}} (17)
+|{{fbw|DEN}} (18)
+{{fbw|SUI}} (21)
+{{fbw|IRL}} (24)
+{{fbw|COL}} (27)
+{{fbw|ARG}} (29)
+{{fbw|VIE}} (34)
+{{fbw|CRC}} (37)
+{{fbw|JAM}} (43)
+|{{fbw|NGA}} (45)
+{{fbw|PHI}} (53)
+{{fbw|RSA}} (54)
+{{fbw|MAR}} (76)
+{{fbw|ZAM}} (81)
+{{flagicon image|Flag of None.svg}} Winner of [[2023 FIFA Women's World Cup qualification (inter-confederation play-offs)#Group A|Play-off Group A]]{{efn|name=grp_A}}
+{{flagicon image|Flag of None.svg}} Winner of [[2023 FIFA Women's World Cup qualification (inter-confederation play-offs)#Group B|Play-off Group B]]{{efn|name=grp_B}}
+{{flagicon image|Flag of None.svg}} Winner of [[2023 FIFA Women's World Cup qualification (inter-confederation play-offs)#Group C|Play-off Group C]]{{efn|name=grp_C}}
+|}
+{{notelist|refs=
+{{efn|name=grp_A|The placeholder for the play-off Group A winners adhered to the geographical constraints of a European team in the draw (based on the seeded team in the group, [[Portugal women's national football team|Portugal]]). The '''Group A winner''' that eventually qualified was '''Portugal'''.}}
+{{efn|name=grp_B|The placeholder for the play-off Group B winners adhered to the geographical constraints of a South American team in the draw (based on the seeded team in the group, [[Chile women's national football team|Chile]]). The '''Group B winner''' that eventually qualified was '''[[Haiti women's national football team|Haiti]]'''.}}
+{{efn|name=grp_C|The placeholder for the play-off Group C winners adhered to the geographical constraints of an Asian and Oceanian team in the draw (based on the seeded teams in the group, [[Chinese Taipei women's national football team|Chinese Taipei]] and [[Papua New Guinea women's national football team|Papua New Guinea]], respectively). The '''Group C winner''' that eventually qualified was '''[[Panama women's national football team|Panama]]'''.}}
+}}
+====Draw result====
+{|
+|- valign=top
+|
+{| class="wikitable"
+|-
+|+ [[#Group A|Group A]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| align=center| A1 || {{fbw|NZL}} '''(H)'''
+|-
+| align=center| A2 || {{fbw|NOR}}
+|-
+| align=center| A3 || {{fbw|PHI}}
+|-
+| align=center| A4 || {{fbw|SUI}}
+|}
+|
+{| class="wikitable"
+|-
+|+ [[#Group B|Group B]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| align=center| B1 || {{fbw|AUS}} '''(H)'''
+|-
+| align=center| B2 || {{fbw|IRL}}
+|-
+| align=center| B3 || {{fbw|NGA}}
+|-
+| align=center| B4 || {{fbw|CAN}}
+|}
+|
+{| class="wikitable"
+|-
+|+ [[#Group C|Group C]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| align=center| C1 || {{fbw|ESP}}
+|-
+| align=center| C2 || {{fbw|CRC}}
+|-
+| align=center| C3 || {{fbw|ZAM}}
+|-
+| align=center| C4 || {{fbw|JPN}}
+|}
+|
+{| class="wikitable"
+|-
+|+ [[#Group D|Group D]]
+|-
+! {{Tooltip|Pos|Position}} ||width=150|Team
+|-
+| align=center| D1 || {{fbw|ENG}}
+|-
+| align=center| D2 || {{fbw|HAI}}
+|-
+| align=center| D3 || {{fbw|DEN}}
+|-
+| align=center| D4 || {{fbw|CHN}}
+|}
+|- valign=top
+|
+{| class="wikitable"
+|-
+|+ [[#Group E|Group E]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| align="center" | E1 || {{fbw|USA}}
+|-
+| align="center" | E2 || {{fbw|VIE}}
+|-
+| align="center" | E3 || {{fbw|NED}}
+|-
+| align="center" | E4 || {{fbw|POR}}
+|}
+|
+{| class="wikitable"
+|-
+|+ [[#Group F|Group F]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| align="center" | F1 || {{fbw|FRA}}
+|-
+| align="center" | F2 || {{fbw|JAM}}
+|-
+| align="center" | F3 || {{fbw|BRA}}
+|-
+| align="center" | F4 || {{fbw|PAN}}
+|}
+|
+{| class="wikitable"
+|-
+|+ [[#Group G|Group G]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| align="center" | G1 || {{fbw|SWE}}
+|-
+| align="center" | G2 || {{fbw|RSA}}
+|-
+| align="center" | G3 || {{fbw|ITA}}
+|-
+| align="center" | G4 || {{fbw|ARG}}
+|}
+|
+{| class="wikitable"
+|-
+|+ [[#Group H|Group H]]
+|-
+! {{Tooltip|Pos|Position}} || width="150" |Team
+|-
+| align="center" | H1 || {{fbw|GER}}
+|-
+| align="center" | H2 || {{fbw|MAR}}
+|-
+| align="center" | H3 || {{fbw|COL}}
+|-
+| align="center" | H4 || {{fbw|KOR}}
+|}
+|}
+;Notes
+'''(H)''': Hosts
+==Officiating==
+{{Main|2023 FIFA Women's World Cup officials}}
+In January 2023, the FIFA Referees Committee announced the list of 33 referees, 55 assistant referees, and 19 [[video assistant referees]] (VAR) for the tournament. Of the 33 referees, FIFA included 2 each from Australia, Canada, South Korea, and the United States. {{cite news |date=9 January 2023 |title=Match officials appointed for FIFA Women's World Cup Australia & New Zealand 2023 |publisher=[[FIFA.com]] |url=https://www.fifa.com/technical/refereeing/news/match-officials-appointed-for-fifa-womens-world-cup-australia-and-new |access-date=9 January 2023 |archive-date=9 January 2023 |archive-url=https://web.archive.org/web/20230109114231/https://www.fifa.com/technical/refereeing/news/match-officials-appointed-for-fifa-womens-world-cup-australia-and-new |url-status=live }}
+France's [[Stéphanie Frappart]], [[Salima Mukansanga]] from Rwanda, and [[Yoshimi Yamashita]] from Japan, who became the first female referees to officiate the men's World Cup in 2022, were among those selected for the Women's World Cup. They were also joined by female assistant referees Neuza Back, Kathryn Nesbitt, and Karen Díaz Medina, who also participated at the men's tournament.
+[[Heba Saadia|Heba Saadieh]] became the first Palestinian and Arab female referee to officiate at a World Cup of either gender. Firas Abu Hilal, secretary general of the [[Palestinian Football Association]] labelled Saadia as "a role model for Palestinian women who aspire to achieve success and greatness" and that she "has proven the ability of Palestinian women to excel in any field". {{cite news |date=13 January 2023 |title=Trailblazer: Palestine's Heba Saadieh is creating history and more |publisher=[[FIFA.com]] |url=https://www.fifa.com/fifaplus/en/articles/trailblazer-palestines-heba-saadieh-is-creating-history-and-more |access-date=18 May 2023 |archive-date=18 May 2023 |archive-url=https://web.archive.org/web/20230518130954/https://www.fifa.com/fifaplus/en/articles/trailblazer-palestines-heba-saadieh-is-creating-history-and-more |url-status=live }} {{cite web |url=https://www.insidethegames.biz/articles/1132275/fifa-womens-world-cup-saadia |title=Saadia to become first Palestinian referee at FIFA Women's World Cup |website=insidethegames.biz |date=8 January 2023 |access-date=18 May 2023 |archive-date=21 May 2023 |archive-url=https://web.archive.org/web/20230521020348/https://www.insidethegames.biz/articles/1132275/fifa-womens-world-cup-saadia |url-status=live }}
+The VAR at the tournament had the spoken explanations broadcast in the stadium and on television as part of a year-long trial of the technique intended to give more transparency to often-controversial decisions. Other sports with video referees already used the measure, with FIFA also having implemented it at the [[2022 FIFA Club World Cup]] and [[2023 FIFA U-20 World Cup]]. {{cite web|date=30 June 2023|title=Sources: World Cup to use NFL-style VAR calls|url=https://www.espn.co.uk/football/story/_/id/37938116/women-world-cup-introduce-nfl-style-var-calls-sources|access-date=1 July 2023|website=ESPN|archive-date=1 July 2023|archive-url=https://web.archive.org/web/20230701042528/https://www.espn.co.uk/football/story/_/id/37938116/women-world-cup-introduce-nfl-style-var-calls-sources|url-status=live}}
+On 18 August 2023, FIFA announced that [[Americans|American]] referee [[Tori Penso]] would adjudicate the final at Stadium Australia. {{cite tweet |author=FIFA Media |user=fifamedia |number=1692341281673077166 |date=18 August 2023 |title=Final match officials |access-date=18 August 2023}}
+==Ceremonies==
+=== Opening ceremonies ===
+There were two opening ceremonies, one before each kick-off game in the two host nations on 20 July 2023. {{Cite news |last1=Sharp-Wiggins |first1=Blake |last2=Khan |first2=Jo |date=2023-07-20 |title=A missing star and an upset win: Women's World Cup opening night – in pictures |work=[[The Guardian]] |url=https://www.theguardian.com/football/gallery/2023/jul/20/a-missing-star-and-an-upset-win-womens-world-cup-opening-night-in-pictures |access-date=2023-07-26 |issn=0261-3077 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726115030/https://www.theguardian.com/football/gallery/2023/jul/20/a-missing-star-and-an-upset-win-womens-world-cup-opening-night-in-pictures |url-status=live }} The first took place at [[Eden Park]], [[Auckland]], ahead of the opening game of the competition between New Zealand and Norway. The ceremonies both featured indigenous welcomes, fireworks, dancing and live music, before a moment of silence. A few hours before the opening ceremony, [[2023 Auckland shooting|a shooting occurred in downtown Auckland]] during which three people, including the assailant, were killed. A moment of silence was held for the attack victims. {{cite web |date=20 July 2023 |title=A PESAR DE UN ATENTADO MORTAL, EL MUNDIAL FEMENINO SE INAUGURÓ CON ÉXITO |url=https://www.elgrafico.com.ar/articulo/mundial-femenino-2023/67309/a-pesar-de-un-atentado-mortal-el-mundial-femenino-se-inauguro-con-exito |access-date=20 July 2023 |work=El Gráfico |language=es |archive-date=22 July 2023 |archive-url=https://web.archive.org/web/20230722025342/https://www.elgrafico.com.ar/articulo/mundial-femenino-2023/67309/a-pesar-de-un-atentado-mortal-el-mundial-femenino-se-inauguro-con-exito |url-status=live }}
+The Eden Park ceremony was noted to be very brief. {{Cite news |last1=Hytner |first1=Mike |last2=Khan |first2=Jo |date=2023-07-20 |title=New Zealand 1–0 Norway: Women's World Cup 2023 Group A – as it happened |work=[[The Guardian]] |url=https://www.theguardian.com/football/live/2023/jul/20/new-zealand-v-norway-womens-world-cup-2023-group-a-live-updates-scores-nz-vs-nor-start-time-kick-off-results-eden-park-first-game |access-date=2023-07-26 |issn=0261-3077 |archive-date=20 July 2023 |archive-url=https://web.archive.org/web/20230720121746/https://www.theguardian.com/football/live/2023/jul/20/new-zealand-v-norway-womens-world-cup-2023-group-a-live-updates-scores-nz-vs-nor-start-time-kick-off-results-eden-park-first-game |url-status=live }} It began with [[Māori people|Māori]] and [[Indigenous Australians|indigenous Australian]] artists; colour and culture representing the indigenous people featured in the ceremony, with a [[haka]] being performed as well. There was a dance with groups of dancers representing each nation competing at the tournament, and a montage of star players from all the participants. To close the ceremony, New Zealand singer [[Benee]] and Australian singer [[Mallrat]] performed the tournament's official song, "[[Do It Again (Benee song)|Do It Again]]". {{Cite web |title=Football Ferns stun Norway to claim first-ever World Cup win |first=Brodyn |last=Knuckey |url=https://www.1news.co.nz/2023/07/20/live-football-ferns-v-norway-womens-fifa-world-cup/ |date=20 July 2023 |access-date=20 July 2023 |website=1 News |archive-date=20 July 2023 |archive-url=https://web.archive.org/web/20230720071248/https://www.1news.co.nz/2023/07/20/live-football-ferns-v-norway-womens-fifa-world-cup/ |url-status=live }}
+At [[Stadium Australia]], [[Sydney]], [[Indigenous Australian]] artists performed.
+=== Closing ceremonies ===
+The tournament's closing ceremony took place at [[Stadium Australia]], [[Sydney]], on 20 August 2023, ahead of the Final. The ceremony featured a [[Welcome to Country]], and a performance from Australian singer [[Tones and I]]. {{Cite web |author1=Marnie Vinall |author2=Billie Eder |date=2023-08-20 |title=As it happened Women's World Cup: Spain are Women's World Cup champions with masterclass 1–0 defeat of England in final |url=https://www.theage.com.au/sport/soccer/women-s-world-cup-live-england-spain-face-off-in-stadium-australia-final-20230819-p5dxv8.html |access-date=2023-08-20 |website=The Age |archive-date=25 January 2025 |url-access=limited |archive-url=https://web.archive.org/web/20250125070415/https://www.theage.com.au/sport/soccer/women-s-world-cup-live-england-spain-face-off-in-stadium-australia-final-20230819-p5dxv8.html |url-status=live }}
+There was also an extended pre-game ceremony featuring a [[Māori people|Māori]] [[Poi (performance art)|poi performance]] prior to the [[2023 FIFA Women's World Cup knockout stage|first semi-final]] at [[Eden Park]], Auckland as it was the final match to be held in New Zealand. {{Cite web |last=Athletic |first=The |date=2023-08-15 |title=Spain vs Sweden live updates |url=https://www.nytimes.com/athletic/live-blogs/spain-sweden-live-updates-womens-world-cup-2023-score-result/2uNc0OGDQiXW/ |access-date=2023-08-15 |website=The Athletic |archive-date=15 August 2023 |archive-url=https://web.archive.org/web/20230815081854/https://theathletic.com/live-blogs/spain-sweden-live-updates-womens-world-cup-2023-score-result/2uNc0OGDQiXW/ |url-status=live }}
+== Impact ==
+{{Main|Matildas fever}}
+[[File:Sydney Opera House lit up in support of the Matildas during the 2023 Women's World Cup.jpg|thumb|The [[Sydney Opera House]] lit up in support of the Matildas during the third-place match]]
+The performance of the [[Australia women's national soccer team|Australian national women's team]] (nicknamed "the Matildas") greatly increased public interest in the sport. Amidst the tournament, FIFA said "football is the only subject on everyone's lips" in the nation, having an "enormous impact" on the Australian public. {{Cite web |date=14 August 2023 |title=Football fever grips Australia as Matildas' adventures continue |url=https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/australia-football-matildas-womens-world-cup-2023 |access-date=21 August 2023 |publisher=FIFA |archive-date=28 May 2024 |archive-url=https://web.archive.org/web/20240528022943/https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/australia-football-matildas-womens-world-cup-2023 |url-status=live }} The outpouring of support for the team was dubbed "[[Matildas fever]]" by the media. {{Cite web |last=Moodie |first=Anthea |date=6 October 2023 |title=Matildas fever saw the nation fall in love with women's sport — but that's not a new concept in the nation's capital |url=https://www.abc.net.au/news/2023-10-06/matildas-induced-womens-sport-love-not-new-in-canberra/102943646 |access-date=10 May 2024 |website=ABC News |archive-date=1 May 2025 |archive-url=https://web.archive.org/web/20250501060110/https://www.abc.net.au/news/2023-10-06/matildas-induced-womens-sport-love-not-new-in-canberra/102943646 |url-status=live }} Writing for ''[[The Guardian]]'', former professional soccer player [[Craig Foster]] said: "We are not so much watching a national team compete, as a changing nation at play," citing the Matildas' performance for "overturn[ing] misconceptions of women's sport" and inspiring young women. {{Cite web |last=Foster |first=Craig |author-link=Craig Foster |date=14 August 2023 |title=The Matildas' courage is changing the Australian narrative. The question is: what next? |url=https://www.theguardian.com/commentisfree/2023/aug/14/womens-world-cup-2023-matildas-australian-sport-impact |access-date=21 August 2023 |website=[[The Guardian]] }}
+Australian TV broadcast viewership records were broken multiple times, with 11.15 million watching the Matildas' match against England on the [[Seven Network]]. {{Cite news |date=17 August 2023 |title=Matildas' Women's World Cup semifinal loss to England sets TV audience record |work=ABC News |url=https://www.abc.net.au/news/2023-08-17/fifa-womens-world-cup-matildas-england-tv-audience/102741074 |access-date=21 August 2023 |archive-date=9 April 2025 |archive-url=https://web.archive.org/web/20250409013738/https://www.abc.net.au/news/2023-08-17/fifa-womens-world-cup-matildas-england-tv-audience/102741074 |url-status=live }} Live viewing sites were set up in cities around the country, {{Cite web |last=Bowring |first=Declan |date=15 August 2023 |title=Where to watch the Matildas vs England Women's World Cup semifinal live in Sydney |url=https://www.abc.net.au/news/2023-08-15/sydney-live-sites-where-to-watch-matildas-vs-england-semifinal/102731382 |access-date=21 August 2023 |website=ABC News |archive-date=5 May 2025 |archive-url=https://web.archive.org/web/20250505103339/https://www.abc.net.au/news/2023-08-15/sydney-live-sites-where-to-watch-matildas-vs-england-semifinal/102731382 |url-status=live }} with major stadiums being used to show the match in Sydney to cope with massive crowds. {{Cite web |last=Shams |first=Housnia |date=13 August 2023 |title=Two Sydney stadiums open as live sites for Matildas World Cup semifinal clash against England |url=https://www.abc.net.au/news/2023-08-13/sydney-stadiums-live-site-matildas-v-england-world-cup-semifinal/102724644 |access-date=21 August 2023 |website=ABC News |archive-date=8 March 2025 |archive-url=https://web.archive.org/web/20250308040633/https://www.abc.net.au/news/2023-08-13/sydney-stadiums-live-site-matildas-v-england-world-cup-semifinal/102724644 |url-status=live }} The Australian government pledged $200 million to improve women's sporting facilities as a direct result of the team's success. {{Cite web |last=Shephard |first=Tory |date=19 August 2023 |title=Albanese government to pledge $200m for women's sport after Matildas inspire Australia |url=https://www.theguardian.com/australia-news/2023/aug/19/albanese-government-to-pledge-200m-for-womens-sport-after-matildas-inspire-australia |access-date=21 August 2023 |website=[[The Guardian]] }}
+The success of the tournament and the high viewership increased support for Australia and New Zealand to host the [[2034 FIFA World Cup]]. {{Cite web |date=2023-08-21 |title=Football Australia 'seriously' considering bid for men's World Cup |url=https://7news.com.au/sport/fifa-womens-world-cup/football-australia-boss-looking-at-2034-world-cup-bid-in-a-serious-way-c-11653641 |access-date=2023-08-23 |website=7NEWS |archive-date=6 April 2025 |archive-url=https://web.archive.org/web/20250406182613/https://7news.com.au/sport/fifa-womens-world-cup/football-australia-boss-looking-at-2034-world-cup-bid-in-a-serious-way-c-11653641 |url-status=live }} The tournament netted NZ$109.5 million to New Zealand's economy, which was more than double the projected $46.3 million. {{Cite web |last=reporters |first=Stuff sports |date=2023-12-14 |title=FIFA Women's World Cup exceeds expectations, returning New Zealand more than $100m |url=https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/133459890/fifa-womens-world-cup-exceeds-expectations-returning-new-zealand-more-than-100m |access-date=2023-12-17 |website=[[Stuff (website)|Stuff]] |archive-date=24 April 2024 |archive-url=https://web.archive.org/web/20240424123339/https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/133459890/fifa-womens-world-cup-exceeds-expectations-returning-new-zealand-more-than-100m |url-status=live }}
+[[New Zealand Football]] have already stated a 25% increase in girls and women playing football occurred in New Zealand as of 2023, with more expected to play in 2024, the first full season after the conclusion of the tournament. {{Cite web |date=9 February 2024 |title=New Zealand Football record 25% increase in girls and women playing football in 2023 before impact of FIFA Women's World Cup felt in full |url=https://www.nzfootball.co.nz/newsarticle/137243?newsfeedId=1275622 |access-date=12 February 2024 |website=New Zealand Football }} The tournament has also left its effect on the New Zealand community, with 30 sports venues receiving upgrades for the tournament. {{Cite web |date=15 December 2023 |title=FIFA Women's World Cup 2023 National Economic Impact Evaluation |url=https://www.majorevents.govt.nz/dmsdocument/27911-fifa-womens-world-cup-2023-national-impact-evaluation-report |access-date=12 February 2024 |website=New Zealand Major Events |archive-date=16 February 2025 |archive-url=https://web.archive.org/web/20250216020531/https://www.majorevents.govt.nz/dmsdocument/27911-fifa-womens-world-cup-2023-national-impact-evaluation-report |url-status=live }}
+Following the tournament, Football Australia CEO [[James Johnson (sports administrator)|James Johnson]] stated that the successful delivery of the 2023 FIFA Women's World Cup demonstrated Australia's ability to host major international sporting competitions. On 15 May 2024, the Asian Football Confederation confirmed that Australia would host the [[2026 AFC Women's Asian Cup]]. {{cite web |last=Scarosella |first=Vita |title=Football Australia's CEO James Johnson Looks To Make Football Australia's Top Sport |url=https://www.forbes.com/sites/vitascarosella/2023/11/28/football-australias-ceo-james-johnson-looks-to-make-football-australias-top-sport/ |website=Forbes |date=28 November 2023 |access-date=24 June 2025 |archive-date=3 December 2023 |archive-url=https://web.archive.org/web/20231203184848/https://www.forbes.com/sites/vitascarosella/2023/11/28/football-australias-ceo-james-johnson-looks-to-make-football-australias-top-sport/ |url-status=live }} {{cite web |title=Australia and Uzbekistan confirmed as 2026 and 2029 AFC Women's Asian Cup hosts |url=https://www.the-afc.com/en/about_afc/afc_congress/news/australia_and_uzbekistan_confirmed_as_2026_and_2029_afc_womens_asian_cup_hosts.html |website=Asian Football Confederation |date=15 May 2024 |access-date=24 June 2025 |archive-date=9 February 2025 |archive-url=https://web.archive.org/web/20250209072554/https://www.the-afc.com/en/about_afc/afc_congress/news/australia_and_uzbekistan_confirmed_as_2026_and_2029_afc_womens_asian_cup_hosts.html |url-status=live }}
+==Group stage==
+The group stage was played from 20 July to 3 August. Competing countries were divided into eight groups of four teams (groups A to H). Teams in each group played one another in a [[round-robin tournament|round-robin]], with the top two teams advancing to the [[#Knockout stage|knockout stage]]. {{cite web |url=https://digitalhub.fifa.com/m/7444397eecf3d01e/original/FWWC2023_Regulations_EN.pdf |title=Regulations: FIFA Women's World Cup Australia & New Zealand 2023 |publisher=FIFA |access-date=14 December 2022 |archive-date=14 December 2022 |archive-url=https://web.archive.org/web/20221214220104/https://digitalhub.fifa.com/m/7444397eecf3d01e/original/FWWC2023_Regulations_EN.pdf |url-status=live }}
+{| class="wikitable collapsible collapsed"
+|-
+! {{Anchor|Tiebreakers}} Tie-breaking criteria for group play
+|-
+|The ranking of teams in the group stage was determined as follows:
+# [[Three points for a win|Points]] obtained in all group matches (three points for a win, one for a draw, none for a defeat);
+# [[Goal difference]] in all group matches;
+# Number of goals scored in all group matches;
+# Points obtained in the matches played between the teams in question;
+# Goal difference in the matches played between the teams in question;
+# Number of goals scored in the matches played between the teams in question;
+# Fair play points in all group matches (only one deduction could be applied to a player in a single match): {{unordered list
+| Yellow card: −1 point;
+| Indirect red card (second yellow card): −3 points;
+| Direct red card: −4 points;
+| Yellow card and direct red card: −5 points;
+}}
+# Drawing of lots.
+|}
+[[File:2023 FIFA Women's World Cup map.svg|thumb|Result of countries participating in the 2023 FIFA Women's World Cup]]
+===Group A===
+{{Main|2023 FIFA Women's World Cup Group A}}
+{{2023 FIFA Women's World Cup group tables|Group A|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group A|A1}}
+{{#lst:2023 FIFA Women's World Cup Group A|A2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group A|A3}}
+{{#lst:2023 FIFA Women's World Cup Group A|A4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group A|A5}}
+{{#lst:2023 FIFA Women's World Cup Group A|A6}}
+===Group B===
+{{Main|2023 FIFA Women's World Cup Group B}}
+{{2023 FIFA Women's World Cup group tables|Group B|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group B|B1}}
+{{#lst:2023 FIFA Women's World Cup Group B|B2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group B|B3}}
+{{#lst:2023 FIFA Women's World Cup Group B|B4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group B|B5}}
+{{#lst:2023 FIFA Women's World Cup Group B|B6}}
+===Group C===
+{{Main|2023 FIFA Women's World Cup Group C}}
+{{2023 FIFA Women's World Cup group tables|Group C|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group C|C1}}
+{{#lst:2023 FIFA Women's World Cup Group C|C2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group C|C3}}
+{{#lst:2023 FIFA Women's World Cup Group C|C4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group C|C5}}
+{{#lst:2023 FIFA Women's World Cup Group C|C6}}
+===Group D===
+{{Main|2023 FIFA Women's World Cup Group D}}
+{{2023 FIFA Women's World Cup group tables|Group D|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group D|D1}}
+{{#lst:2023 FIFA Women's World Cup Group D|D2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group D|D3}}
+{{#lst:2023 FIFA Women's World Cup Group D|D4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group D|D5}}
+{{#lst:2023 FIFA Women's World Cup Group D|D6}}
+===Group E===
+{{Main|2023 FIFA Women's World Cup Group E}}
+{{2023 FIFA Women's World Cup group tables|Group E|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group E|E1}}
+{{#lst:2023 FIFA Women's World Cup Group E|E2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group E|E3}}
+{{#lst:2023 FIFA Women's World Cup Group E|E4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group E|E5}}
+{{#lst:2023 FIFA Women's World Cup Group E|E6}}
+===Group F===
+{{Main|2023 FIFA Women's World Cup Group F}}
+{{2023 FIFA Women's World Cup group tables|Group F|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group F|F1}}
+{{#lst:2023 FIFA Women's World Cup Group F|F2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group F|F3}}
+{{#lst:2023 FIFA Women's World Cup Group F|F4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group F|F5}}
+{{#lst:2023 FIFA Women's World Cup Group F|F6}}
+===Group G===
+{{Main|2023 FIFA Women's World Cup Group G}}
+{{2023 FIFA Women's World Cup group tables|Group G|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group G|G1}}
+{{#lst:2023 FIFA Women's World Cup Group G|G2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group G|G3}}
+{{#lst:2023 FIFA Women's World Cup Group G|G4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group G|G5}}
+{{#lst:2023 FIFA Women's World Cup Group G|G6}}
+===Group H===
+{{Main|2023 FIFA Women's World Cup Group H}}
+{{2023 FIFA Women's World Cup group tables|Group H|only_pld_pts=no_hide_class_rules}}
+{{#lst:2023 FIFA Women's World Cup Group H|H1}}
+{{#lst:2023 FIFA Women's World Cup Group H|H2}}
+----
+{{#lst:2023 FIFA Women's World Cup Group H|H3}}
+{{#lst:2023 FIFA Women's World Cup Group H|H4}}
+----
+{{#lst:2023 FIFA Women's World Cup Group H|H5}}
+{{#lst:2023 FIFA Women's World Cup Group H|H6}}
+==Knockout stage==
+{{Main|2023 FIFA Women's World Cup knockout stage}}
+In the knockout stage, if a match was level at the end of 90 minutes of normal playing time, [[Overtime (sports)#Association football|extra time]] was played (two periods of 15 minutes each). If the score was still level after extra time, the winners were determined by a [[Penalty shoot-out (association football)|penalty shoot-out]].
+===Bracket===
+{{#lst:2023 FIFA Women's World Cup knockout stage|Bracket}}
+===Round of 16===
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-1}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-2}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-3}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-4}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-5}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-6}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-7}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|R16-8}}
+===Quarter-finals===
+{{#lst:2023 FIFA Women's World Cup knockout stage|QF1}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|QF2}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|QF3}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|QF4}}
+===Semi-finals===
+{{#lst:2023 FIFA Women's World Cup knockout stage|SF1}}
+----
+{{#lst:2023 FIFA Women's World Cup knockout stage|SF2}}
+===Third-place match===
+{{#lst:2023 FIFA Women's World Cup knockout stage|TPP}}
+===Final===
+{{Main|2023 FIFA Women's World Cup final}}
+{{#lst:2023 FIFA Women's World Cup final|Final}}
+==Awards==
+{{multiple image
+| align = right
+| total_width = 300
+| image1 = Aitana Bonmatí 20190421 (cropped).jpg
+| image2 = Mary Earps Man Utd.jpg
+| footer = Spanish midfielder [[Aitana Bonmatí]] ''(left)'' won the [[FIFA Women's World Cup Golden Ball|Golden Ball award]]. England's [[Mary Earps]] ''(right)'' won the [[FIFA Women's World Cup Golden Glove|Golden Glove award]].
+}}
+The following [[FIFA Women's World Cup awards|World Cup awards]] were given at the conclusion of the tournament: the [[FIFA Women's World Cup Golden Boot|Golden Boot]] (top scorer), [[FIFA Women's World Cup Golden Ball|Golden Ball]] (best overall player) and [[FIFA Women's World Cup Golden Glove|Golden Glove]] (best goalkeeper) {{Cite web |date=20 August 2023 |title=FIFA Women's World Cup awards: Bonmati wins Golden Ball |url=https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/fifa-womens-world-cup-awards-2023-all-the-winners |archive-url=https://web.archive.org/web/20230821130542/https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/fifa-womens-world-cup-awards-2023-all-the-winners |archive-date=21 August 2023 |access-date=21 August 2023 |website=FIFA}}
+{| class="wikitable" style="text-align:center"
+|-
+!scope=col style="background-color: gold" | [[FIFA Women's World Cup Golden Ball|Golden Ball]]
+!scope=col style="background-color: silver" | Silver Ball
+!scope=col style="background-color: #cc9966" | Bronze Ball
+|-
+|{{fbwicon|ESP}} [[Aitana Bonmatí]]
+|{{fbwicon|ESP}} [[Jennifer Hermoso]]
+|{{fbwicon|SWE}} [[Amanda Ilestedt]]
+|-
+!scope=col style="background-color: gold" | [[FIFA Women's World Cup Golden Boot|Golden Boot]]
+!scope=col style="background-color: silver" | Silver Boot
+!scope=col style="background-color: #cc9966" | Bronze Boot
+|-
+|{{fbwicon|JPN}} [[Hinata Miyazawa]]
+|{{fbwicon|FRA}} [[Kadidiatou Diani]]
+|{{fbwicon|GER}} [[Alexandra Popp]]
+|-
+|5 goals, 1 assist
+|4 goals, 3 assists
+|4 goals, 0 assists
+|-
+!colspan="3"|[[FIFA Women's World Cup Golden Glove|Golden Glove]]
+|-
+|colspan="3"|{{fbwicon|ENG}} [[Mary Earps]]
+|-
+!colspan="3"|[[FIFA Women's World Cup Young Player Award|FIFA Young Player Award]]
+|-
+|colspan="3"|{{fbwicon|ESP}} [[Salma Paralluelo]]
+|-
+!colspan="3"|[[FIFA Women's World Cup Fair Play Trophy|FIFA Fair Play Trophy]]
+|-
+|colspan="3"|{{fbw|JPN}}
+|}
+Additionally, FIFA.com shortlisted 10 goals for users to vote on as the tournament's best. The award was won by Colombia's [[Linda Caicedo]] for her goal in the [[2023 FIFA Women's World Cup Group H#Germany vs Colombia|group stage match against Germany]]. {{Cite web|url=https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/caicedo-stunners-wins-hyundai-goal-of-the-tournament-womens-world-cup|title=Caicedo stunner wins Hyundai Goal of the Tournament|date=29 August 2023|access-date=3 September 2023|publisher=FIFA|archive-date=3 March 2024|archive-url=https://web.archive.org/web/20240303090117/https://www.fifa.com/fifaplus/en/tournaments/womens/womensworldcup/australia-new-zealand2023/articles/caicedo-stunners-wins-hyundai-goal-of-the-tournament-womens-world-cup|url-status=live}}
+==Statistics==
+===Goalscorers===
+{{Goalscorers
+|goals=164 |matches=64
+|source=[https://www.espn.com/soccer/stats/_/league/FIFA.WWC/season/2023 ESPN]
+|5 goals=
+*{{fbwicon|JPN}} [[Hinata Miyazawa]]
+|4 goals=
+*{{fbwicon|FRA}} [[Kadidiatou Diani]]
+*{{fbwicon|GER}} [[Alexandra Popp]]
+*{{fbwicon|NED}} [[Jill Roord]]
+*{{fbwicon|SWE}} [[Amanda Ilestedt]]
+|3 goals=
+*{{fbwicon|AUS}} [[Hayley Raso]]
+*{{fbwicon|BRA}} [[Ary Borges]]
+*{{fbwicon|ENG}} [[Lauren Hemp]]
+*{{fbwicon|ENG}} [[Lauren James]]
+*{{fbwicon|ENG}} [[Alessia Russo]]
+*{{fbwicon|FRA}} [[Eugénie Le Sommer]]
+*{{fbwicon|NOR}} [[Sophie Román Haug]]
+*{{fbwicon|ESP}} [[Aitana Bonmatí]]
+*{{fbwicon|ESP}} [[Jennifer Hermoso]]
+*{{fbwicon|ESP}} [[Alba Redondo]]
+*{{fbwicon|SWE}} [[Rebecka Blomqvist]]
+*{{fbwicon|SWE}} [[Fridolina Rolfö]]
+|2 goals=
+*{{fbwicon|AUS}} [[Steph Catley]]
+*{{fbwicon|CHN}} [[Wang Shuang (footballer)|Wang Shuang]]
+*{{fbwicon|COL}} [[Linda Caicedo]]
+*{{fbwicon|COL}} [[Catalina Usme]]
+*{{fbwicon|ITA}} [[Arianna Caruso]]
+*{{fbwicon|JPN}} [[Mina Tanaka]]
+*{{fbwicon|JPN}} [[Riko Ueki]]
+*{{fbwicon|NED}} [[Esmee Brugts]]
+*{{fbwicon|NED}} [[Stefanie van der Gragt]]
+*{{fbwicon|NOR}} [[Guro Reiten]]
+*{{fbwicon|RSA}} [[Thembi Kgatlana]]
+*{{fbwicon|RSA}} [[Hildah Magaia]]
+*{{fbwicon|ESP}} [[Olga Carmona]]
+*{{fbwicon|ESP}} [[Salma Paralluelo]]
+*{{fbwicon|USA}} [[Lindsey Horan]]
+*{{fbwicon|USA}} [[Sophia Smith (soccer, born 2000)|Sophia Smith]]
+|1 goal=
+*{{fbwicon|ARG}} [[Sophia Braun]]
+*{{fbwicon|ARG}} [[Romina Núñez]]
+*{{fbwicon|AUS}} [[Emily van Egmond]]
+*{{fbwicon|AUS}} [[Caitlin Foord]]
+*{{fbwicon|AUS}} [[Mary Fowler (soccer)|Mary Fowler]]
+*{{fbwicon|AUS}} [[Alanna Kennedy]]
+*{{fbwicon|AUS}} [[Sam Kerr]]
+*{{fbwicon|BRA}} [[Bia Zaneratto]]
+*{{fbwicon|BRA}} [[Debinha]]
+*{{fbwicon|CAN}} [[Adriana Leon]]
+*{{fbwicon|COL}} [[Leicy Santos]]
+*{{fbwicon|COL}} [[Manuela Vanegas]]
+*{{fbwicon|CRC}} [[Melissa Herrera]]
+*{{fbwicon|DEN}} [[Pernille Harder (footballer)|Pernille Harder]]
+*{{fbwicon|DEN}} [[Sanne Troelsgaard Nielsen]]
+*{{fbwicon|DEN}} [[Amalie Vangsgaard]]
+*{{fbwicon|ENG}} [[Rachel Daly]]
+*{{fbwicon|ENG}} [[Chloe Kelly]]
+*{{fbwicon|ENG}} [[Georgia Stanway]]
+*{{fbwicon|ENG}} [[Ella Toone]]
+*{{fbwicon|FRA}} [[Vicki Bècho]]
+*{{fbwicon|FRA}} [[Kenza Dali]]
+*{{fbwicon|FRA}} [[Maëlle Lakrar]]
+*{{fbwicon|FRA}} [[Léa Le Garrec]]
+*{{fbwicon|FRA}} [[Wendie Renard]]
+*{{fbwicon|GER}} [[Klara Bühl]]
+*{{fbwicon|GER}} [[Lea Schüller]]
+*{{fbwicon|ITA}} [[Cristiana Girelli]]
+*{{fbwicon|JAM}} [[Allyson Swaby]]
+*{{fbwicon|JPN}} [[Jun Endō]]
+*{{fbwicon|JPN}} [[Aoba Fujino]]
+*{{fbwicon|JPN}} [[Honoka Hayashi]]
+*{{fbwicon|JPN}} [[Hikaru Naomoto]]
+*{{fbwicon|JPN}} [[Risa Shimizu (footballer)|Risa Shimizu]]
+*{{fbwicon|MAR}} [[Ibtissam Jraïdi]]
+*{{fbwicon|MAR}} [[Anissa Lahmari]]
+*{{fbwicon|NED}} [[Lineth Beerensteyn]]
+*{{fbwicon|NED}} [[Daniëlle van de Donk]]
+*{{fbwicon|NED}} [[Lieke Martens]]
+*{{fbwicon|NED}} [[Katja Snoeijs]]
+*{{fbwicon|NZL}} [[Hannah Wilkinson]]
+*{{fbwicon|NGA}} [[Uchenna Kanu]]
+*{{fbwicon|NGA}} [[Osinachi Ohale]]
+*{{fbwicon|NGA}} [[Asisat Oshoala]]
+*{{fbwicon|NOR}} [[Caroline Graham Hansen]]
+*{{fbwicon|PAN}} [[Lineth Cedeño]]
+*{{fbwicon|PAN}} [[Marta Cox]]
+*{{fbwicon|PAN}} [[Yomira Pinzón]]
+*{{fbwicon|PHI}} [[Sarina Bolden]]
+*{{fbwicon|POR}} [[Telma Encarnação]]
+*{{fbwicon|POR}} [[Francisca Nazareth|Kika Nazareth]]
+*{{fbwicon|IRL}} [[Katie McCabe]]
+*{{fbwicon|RSA}} [[Linda Motlhalo]]
+*{{fbwicon|KOR}} [[Cho So-hyun]]
+*{{fbwicon|ESP}} [[Teresa Abelleira]]
+*{{fbwicon|ESP}} [[Mariona Caldentey]]
+*{{fbwicon|ESP}} [[Laia Codina]]
+*{{fbwicon|ESP}} [[Esther González]]
+*{{fbwicon|SWE}} [[Filippa Angeldahl]]
+*{{fbwicon|SWE}} [[Kosovare Asllani]]
+*{{fbwicon|SWE}} [[Stina Blackstenius]]
+*{{fbwicon|SWE}} [[Elin Rubensson]]
+*{{fbwicon|SUI}} [[Ramona Bachmann]]
+*{{fbwicon|SUI}} [[Seraina Piubel]]
+*{{fbwicon|ZAM}} [[Barbra Banda]]
+*{{fbwicon|ZAM}} [[Racheal Kundananji]]
+*{{fbwicon|ZAM}} [[Lushomo Mweemba]]
+|1 own goal=
+*{{fbwicon|CRC}} [[Valeria del Campo]] (against Spain)
+*{{fbwicon|ITA}} [[Benedetta Orsi]] (against South Africa)
+*{{fbwicon|MAR}} [[Hanane Aït El Haj]] (against Germany)
+*{{fbwicon|MAR}} [[Zineb Redouani]] (against Germany)
+*{{fbwicon|NOR}} [[Ingrid Syrstad Engen]] (against Japan)
+*{{fbwicon|PHI}} [[Alicia Barker]] (against Norway)
+*{{fbwicon|IRL}} [[Megan Connolly (footballer)|Megan Connolly]] (against Canada)
+*{{fbwicon|ESP}} [[Laia Codina]] (against Switzerland)
+}}
+===Discipline===
+A player was automatically suspended for the next match for the following offences:
+* Receiving a red card (red card suspensions could be extended for serious offences)
+* Receiving two yellow cards in two matches; yellow cards expired after the completion of the quarter-finals (yellow card suspensions were not carried forward to any other future international matches)
+The following suspensions were served during the tournament:
+{| class="wikitable sortable plainrowheaders"
+|-
+! Player
+! Offence(s)
+! Suspension
+|-
+| {{fbwicon|NGA}} [[Deborah Abiodun]]
+| {{sentoff|0}} in [[2023 FIFA Women's World Cup Group B#Nigeria vs Canada|Group B]] vs [[Canada women's national soccer team|Canada]] (matchday 1; 21 July)
+| [[2023 FIFA Women's World Cup Group B#Australia vs Nigeria|Group B]] vs [[Australia women's national football team|Australia]] (matchday 2; 27 July)
+[[2023 FIFA Women's World Cup Group B#Republic of Ireland vs Nigeria|Group B]] vs [[Republic of Ireland women's national football team|Republic of Ireland]] (matchday 3; 31 July)
+[[2023 FIFA Women's World Cup knockout stage#England vs Nigeria|Round of 16]] vs [[England women's national football team|England]] (7 August)
+|-
+| {{fbwicon|ZMB}} [[Catherine Musonda]]
+| {{sentoff|2}} in [[2023 FIFA Women's World Cup Group C#Zambia vs Japan|Group C]] vs [[Japan women's national football team|Japan]] (matchday 1; 22 July)
+| [[2023 FIFA Women's World Cup Group C#Spain vs Zambia|Group C]] vs [[Spain women's national football team|Spain]] (matchday 2; 26 July)
+|-
+| {{fbwicon|JAM}} [[Khadija Shaw]]
+| {{sentoff|2}} in [[2023 FIFA Women's World Cup Group F#France vs Jamaica|Group F]] vs [[France women's national football team|France]] (matchday 1; 23 July)
+| [[2023 FIFA Women's World Cup Group F#Panama vs Jamaica|Group F]] vs [[Panama women's national football team|Panama]] (matchday 2; 29 July)
+|-
+| {{fbwicon|ARG}} [[Miriam Mayorga]]
+| {{yel}} in [[2023 FIFA Women's World Cup Group G#Italy vs Argentina|Group G]] vs [[Italy women's national football team|Italy]] (matchday 1; 24 July)
+{{yel}} in [[2023 FIFA Women's World Cup Group G#Argentina vs South Africa|Group G]] vs [[South Africa women's national football team|South Africa]] (matchday 2; 28 July)
+| [[2023 FIFA Women's World Cup Group G#Argentina vs Sweden|Group G]] vs [[Sweden women's national football team|Sweden]] (matchday 3; 2 August)
+|-
+| {{fbwicon|RSA}} [[Kholosa Biyana]]
+| {{yel}} in [[2023 FIFA Women's World Cup Group G#Sweden vs South Africa|Group G]] vs [[Sweden women's national football team|Sweden]] (matchday 1; 23 July)
+{{yel}} in [[2023 FIFA Women's World Cup Group G#Argentina vs South Africa|Group G]] vs [[Argentina women's national football team|Argentina]] (matchday 2; 28 July)
+| [[2023 FIFA Women's World Cup Group G#South Africa vs Italy|Group G]] vs [[Italy women's national football team|Italy]] (matchday 3; 2 August)
+|-
+| {{fbwicon|CHN}} [[Zhang Rui (footballer)|Zhang Rui]]
+| {{sentoff|0}} in [[2023 FIFA Women's World Cup Group D#China vs Haiti|Group D]] vs [[Haiti women's national football team|Haiti]] (matchday 2; 28 July)
+| [[2023 FIFA Women's World Cup Group D#China vs England|Group D]] vs [[England women's national football team|England]] (matchday 3; 1 August)
+|-
+| {{fbwicon|PHI}} [[Sofia Harrison]]
+| {{sentoff|0}} in [[2023 FIFA Women's World Cup Group A#Norway vs Philippines|Group A]] vs [[Norway women's national football team|Norway]] (matchday 3; 30 July)
+| ''Suspension served outside tournament''
+|-
+| {{fbwicon|USA}} [[Rose Lavelle]]
+| {{yel}} in [[2023 FIFA Women's World Cup Group E#United States vs Netherlands|Group E]] vs [[Netherlands women's national football team|Netherlands]] (matchday 2; 27 July)
+{{yel}} in [[2023 FIFA Women's World Cup Group E#Portugal vs United States|Group E]] vs [[Portugal women's national football team|Portugal]] (matchday 3; 1 August)
+| [[2023 FIFA Women's World Cup knockout stage#Sweden vs United States|Round of 16]] vs [[Sweden women's national football team|Sweden]] (6 August)
+|-
+| {{fbwicon|COL}} [[Manuela Vanegas]]
+| {{yel}} in [[2023 FIFA Women's World Cup Group H#Colombia vs South Korea|Group H]] vs [[South Korea women's national football team|South Korea]] (matchday 2; 25 July)
+{{yel}} in [[2023 FIFA Women's World Cup Group H#Morocco vs Colombia|Group H]] vs [[Morocco women's national football team|Morocco]] (matchday 3; 3 August)
+| [[2023 FIFA Women's World Cup knockout stage#Colombia vs Jamaica|Round of 16]] vs [[Jamaica women's national football team|Jamaica]] (8 August)
+|-
+| {{fbwicon|NED}} [[Daniëlle van de Donk]]
+| {{yel}} in [[2023 FIFA Women's World Cup Group E#Netherlands vs Portugal|Group E]] vs [[Portugal women's national football team|Portugal]] (matchday 1; 23 July)
+{{yel}} in [[2023 FIFA Women's World Cup knockout stage#Netherlands vs South Africa|Round of 16]] vs [[South Africa women's national football team|South Africa]] (6 August)
+| [[2023 FIFA Women's World Cup knockout stage#Spain vs Netherlands|Quarter-finals]] vs [[Spain women's national football team|Spain]] (11 August)
+|-
+| {{fbwicon|ENG}} [[Lauren James]]
+| {{sentoff|0}} in [[2023 FIFA Women's World Cup knockout stage#England vs Nigeria|Round of 16]] vs [[Nigeria women's national football team|Nigeria]] (7 August)
+| [[2023 FIFA Women's World Cup knockout stage#England vs Colombia|Quarter-finals]] vs [[Colombia women's national football team|Colombia]] (12 August)
+[[2023 FIFA Women's World Cup knockout stage#Australia vs England|Semi-finals]] vs [[Australia women's national soccer team|Australia]] (16 August)
+|-
+| {{fbwicon|ESP}} [[Oihane Hernández]]
+| {{yel}} in [[2023 FIFA Women's World Cup Group C#Japan vs Spain|Group C]] vs [[Japan women's national football team|Japan]] (matchday 3; 31 July)
+{{yel}} in [[2023 FIFA Women's World Cup knockout stage#Spain vs Netherlands|Quarter-finals]] vs [[Netherlands women's national football team|Netherlands]] (11 August)
+| [[2023 FIFA Women's World Cup knockout stage#Spain vs Sweden|Semi-finals]] vs [[Sweden women's national football team|Sweden]] (15 August)
+|}
+===Tournament ranking===
+{{small|Per statistical convention in football, matches decided in [[Overtime (sports)#Association football|extra time]] are counted as wins and losses, while matches decided by [[Penalty shoot-out (association football)|penalty shoot-outs]] are counted as draws.}}
+{{#invoke:Sports table|main|style=WDL
+|update=complete |source=FIFA {{cite web |url=https://fdp.fifa.org/assetspublic/ce93/pdf/CompetitionSummary-English.pdf |title=FIFA Women's World Cup Australia & New Zealand 2023: Competition summary |publisher=FIFA |page=4 |date=20 August 2023 |access-date=6 July 2026 |archive-date=7 July 2026 |archive-url=https://web.archive.org/web/20260707162250/https://fdp.fifa.org/assetspublic/ce93/pdf/CompetitionSummary-English.pdf |url-status=live }}
+|status_AUS=H |status_NZL=H
+|team_order=ESP, ENG, SWE, AUS, JPN, FRA, NED, COL, USA, NGA, DEN, MAR, JAM, SUI, NOR, RSA, GER, BRA, POR, NZL, CAN, ITA, CHN, PHI, ZAM, IRL, ARG, KOR, HAI, CRC, PAN, VIE
+|win_ARG=0 |draw_ARG=1 |loss_ARG=2 |gf_ARG=2 |ga_ARG=5
+|win_AUS=3 |draw_AUS=1 |loss_AUS=3 |gf_AUS=10|ga_AUS=8
+|win_BRA=1 |draw_BRA=1 |loss_BRA=1 |gf_BRA=5 |ga_BRA=2
+|win_CAN=1 |draw_CAN=1 |loss_CAN=1 |gf_CAN=2 |ga_CAN=5
+|win_CHN=1 |draw_CHN=0 |loss_CHN=2 |gf_CHN=2 |ga_CHN=7
+|win_COL=3 |draw_COL=0 |loss_COL=2 |gf_COL=6 |ga_COL=4
+|win_CRC=0 |draw_CRC=0 |loss_CRC=3 |gf_CRC=1 |ga_CRC=8
+|win_DEN=2 |draw_DEN=0 |loss_DEN=2 |gf_DEN=3 |ga_DEN=3
+|win_ENG=5 |draw_ENG=1 |loss_ENG=1 |gf_ENG=13|ga_ENG=4
+|win_FRA=3 |draw_FRA=2 |loss_FRA=0 |gf_FRA=12|ga_FRA=4
+|win_GER=1 |draw_GER=1 |loss_GER=1 |gf_GER=8 |ga_GER=3
+|win_HAI=0 |draw_HAI=0 |loss_HAI=3 |gf_HAI=0 |ga_HAI=4
+|win_ITA=1 |draw_ITA=0 |loss_ITA=2 |gf_ITA=3 |ga_ITA=8
+|win_JAM=1 |draw_JAM=2 |loss_JAM=1 |gf_JAM=1 |ga_JAM=1
+|win_JPN=4 |draw_JPN=0 |loss_JPN=1 |gf_JPN=15|ga_JPN=3
+|win_MAR=2 |draw_MAR=0 |loss_MAR=2 |gf_MAR=2 |ga_MAR=10
+|win_NED=3 |draw_NED=1 |loss_NED=1 |gf_NED=12|ga_NED=3
+|win_NZL=1 |draw_NZL=1 |loss_NZL=1 |gf_NZL=1 |ga_NZL=1
+|win_NGA=1 |draw_NGA=3 |loss_NGA=0 |gf_NGA=3 |ga_NGA=2
+|win_NOR=1 |draw_NOR=1 |loss_NOR=2 |gf_NOR=7 |ga_NOR=4
+|win_PAN=0 |draw_PAN=0 |loss_PAN=3 |gf_PAN=3 |ga_PAN=11
+|win_PHI=1 |draw_PHI=0 |loss_PHI=2 |gf_PHI=1 |ga_PHI=8
+|win_POR=1 |draw_POR=1 |loss_POR=1 |gf_POR=2 |ga_POR=1
+|win_IRL=0 |draw_IRL=1 |loss_IRL=2 |gf_IRL=1 |ga_IRL=3
+|win_RSA=1 |draw_RSA=1 |loss_RSA=2 |gf_RSA=6 |ga_RSA=8
+|win_KOR=0 |draw_KOR=1 |loss_KOR=2 |gf_KOR=1 |ga_KOR=4
+|win_ESP=6 |draw_ESP=0 |loss_ESP=1 |gf_ESP=18|ga_ESP=7
+|win_SWE=5 |draw_SWE=1 |loss_SWE=1 |gf_SWE=14|ga_SWE=4
+|win_SUI=1 |draw_SUI=2 |loss_SUI=1 |gf_SUI=3 |ga_SUI=5
+|win_USA=1 |draw_USA=3 |loss_USA=0 |gf_USA=4 |ga_USA=1
+|win_VIE=0 |draw_VIE=0 |loss_VIE=3 |gf_VIE=0 |ga_VIE=12
+|win_ZAM=1 |draw_ZAM=0 |loss_ZAM=2 |gf_ZAM=3 |ga_ZAM=11
+|show_groups=T
+|name_ARG={{fbw|ARG}} |group_ARG=[[#Group G|G]]
+|name_AUS={{fbw|AUS}} |group_AUS=[[#Group B|B]]
+|name_BRA={{fbw|BRA}} |group_BRA=[[#Group F|F]]
+|name_CAN={{fbw|CAN}} |group_CAN=[[#Group B|B]]
+|name_CHN={{fbw|CHN}} |group_CHN=[[#Group D|D]]
+|name_COL={{fbw|COL}} |group_COL=[[#Group H|H]]
+|name_CRC={{fbw|CRC}} |group_CRC=[[#Group C|C]]
+|name_DEN={{fbw|DEN}} |group_DEN=[[#Group D|D]]
+|name_ENG={{fbw|ENG}} |group_ENG=[[#Group D|D]]
+|name_FRA={{fbw|FRA}} |group_FRA=[[#Group F|F]]
+|name_GER={{fbw|GER}} |group_GER=[[#Group H|H]]
+|name_HAI={{fbw|HAI}} |group_HAI=[[#Group D|D]]
+|name_ITA={{fbw|ITA}} |group_ITA=[[#Group G|G]]
+|name_JAM={{fbw|JAM}} |group_JAM=[[#Group F|F]]
+|name_JPN={{fbw|JPN}} |group_JPN=[[#Group C|C]]
+|name_MAR={{fbw|MAR}} |group_MAR=[[#Group H|H]]
+|name_NED={{fbw|NED}} |group_NED=[[#Group E|E]]
+|name_NZL={{fbw|NZL}} |group_NZL=[[#Group A|A]]
+|name_NGA={{fbw|NGA}} |group_NGA=[[#Group B|B]]
+|name_NOR={{fbw|NOR}} |group_NOR=[[#Group A|A]]
+|name_PAN={{fbw|PAN}} |group_PAN=[[#Group F|F]]
+|name_PHI={{fbw|PHI}} |group_PHI=[[#Group A|A]]
+|name_POR={{fbw|POR}} |group_POR=[[#Group E|E]]
+|name_IRL={{fbw|IRL}} |group_IRL=[[#Group B|B]]
+|name_RSA={{fbw|RSA}} |group_RSA=[[#Group G|G]]
+|name_KOR={{fbw|KOR}} |group_KOR=[[#Group H|H]]
+|name_ESP={{fbw|ESP}} |group_ESP=[[#Group C|C]]
+|name_SWE={{fbw|SWE}} |group_SWE=[[#Group G|G]]
+|name_SUI={{fbw|SUI}} |group_SUI=[[#Group A|A]]
+|name_USA={{fbw|USA}} |group_USA=[[#Group E|E]]
+|name_VIE={{fbw|VIE}} |group_VIE=[[#Group E|E]]
+|name_ZAM={{fbw|ZAM}} |group_ZAM=[[#Group C|C]]
+|res_col_header=Final result
+|col_1st=#FFD700 |text_1st=Champions
+|col_2nd=#C0C0C0 |text_2nd=Runners-up
+|col_3rd=#CD7F32 |text_3rd=Third place
+|text_4th=Fourth place
+|text_QF=Eliminated in
+[[#Quarter-finals|quarter-finals]]
+|text_R16=Eliminated in
+[[#Round of 16|round of 16]]
+|text_GS=Eliminated in
+[[#Group stage|group stage]]
+|split4=yes |split8=yes |split16=yes
+|result1=1st |result2=2nd |result3=3rd |result4=4th |result5=QF |result6=QF |result7=QF |result8=QF |result9=R16 |result10=R16 |result11=R16 |result12=R16 |result13=R16 |result14=R16 |result15=R16 |result16=R16 |result17=GS |result18=GS |result19=GS |result20=GS |result21=GS |result22=GS |result23=GS |result24=GS |result25=GS |result26=GS |result27=GS |result28=GS |result29=GS |result30=GS |result31=GS |result32=GS
+}}
+==Marketing==
+===Branding===
+The official emblem was jointly designed by [[Toronto]]-based studio Public Address and [[Los Angeles]]-based Works Creative Agency and unveiled on 28 October 2021 during a live show. The emblem featured a football encircled by 32 coloured squares, reflecting the expanded field of the tournament, and the natural terrains of the two host nations. The overall branding of the tournament featured designs reflecting the host nations' Indigenous peoples, created by Australian [[Kalkatungu]] artist Chern'ee Sutton and Māori artist Fiona Collis. Furthermore, the tournament's branding also incorporated the native names of all host cities. Alongside the emblem, the official slogan of the tournament, "Beyond Greatness", reflected FIFA's goal for the event to further expand the prominence of women's football, was also revealed. {{cite news|date=28 October 2021|title=Australia-NZ unveils '23 Women's World Cup logo|url=https://www.espn.com/soccer/fifa-womens-world-cup/story/4507866/australia-new-zealand-unveils-2023-womens-world-cup-logo|access-date=4 January 2022|website=ESPN|archive-date=4 January 2022|archive-url=https://web.archive.org/web/20220104030753/https://www.espn.com/soccer/fifa-womens-world-cup/story/4507866/australia-new-zealand-unveils-2023-womens-world-cup-logo|url-status=live}} {{cite web|title=Beyond Greatness in 2023|url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/new-brand-identity-launched-for-fifa-womens-world-cup|url-status=live|access-date=4 January 2022|website=FIFA.com|archive-date=6 August 2023|archive-url=https://web.archive.org/web/20230806022858/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/new-brand-identity-launched-for-fifa-womens-world-cup}} The names of the host cities in their native names (the local [[Australian Aboriginal languages]] and [[Māori language|Māori]] in New Zealand) were used as part of the official branding.
+===Ticketing===
+Approximately 1.4 million tickets were sold or distributed by 19 July 2023, setting a new tournament record. Sluggish sales in New Zealand resulted in 20,000 free tickets being issued by sponsor Xero. {{cite news |last=Snape |first=Jack |date=19 July 2023 |title=Women's World Cup ticket sales break record with close to 1.4m sold on eve of 2023 tournament |url=https://www.theguardian.com/football/2023/jul/19/womens-world-cup-2023-record-breaking-ticket-sales-australia-new-zealand |work=[[The Guardian]] |access-date=20 July 2023 |archive-date=19 July 2023 |archive-url=https://web.archive.org/web/20230719222710/https://www.theguardian.com/football/2023/jul/19/womens-world-cup-2023-record-breaking-ticket-sales-australia-new-zealand |url-status=live }} {{cite news |date=13 July 2023 |title=FIFA offers free Women's World Cup tickets amid poor NZ sales |url=https://www.espn.com/soccer/story/_/id/38004391/fifa-offers-free-women-world-cup-tickets-amid-poor-sales |publisher=ESPN |agency=Reuters |access-date=20 July 2023 |archive-date=18 July 2023 |archive-url=https://web.archive.org/web/20230718205043/https://www.espn.com/soccer/story/_/id/38004391/fifa-offers-free-women-world-cup-tickets-amid-poor-sales |url-status=live }} {{Cite web|url=https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/132622685/fifa-womens-world-cup-after-sluggish-start-tickets-sales-hit-important-milestone-in-new-zealand|title=FIFA Women's World Cup: After sluggish start, tickets sales hit important milestone in New Zealand|first=Dana|last=Johannsen|date=27 July 2023|website=[[Stuff (website)|Stuff]] |access-date=27 July 2023|archive-date=27 July 2023|archive-url=https://web.archive.org/web/20230727063606/https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/132622685/fifa-womens-world-cup-after-sluggish-start-tickets-sales-hit-important-milestone-in-new-zealand|url-status=live}}
+===Merchandise===
+''[[FIFA 23]]'' featured the [[FIFA 23#World Cup game modes|2023 FIFA Women's World Cup mode]]; the video game update was released on 27 June 2023, replicating the 2023 FIFA Women's World Cup tournament and featuring the 32 qualified teams. {{cite web | url=https://www.ign.com/articles/fifa-womens-world-cup-2023-comes-to-fifa-23 | title=FIFA Women's World Cup 2023 Comes to FIFA 23 | date=28 June 2023 | access-date=1 July 2023 | archive-date=1 July 2023 | archive-url=https://web.archive.org/web/20230701020714/https://www.ign.com/articles/fifa-womens-world-cup-2023-comes-to-fifa-23 | url-status=live }} {{cite web | url=https://www.thegamecrater.com/fifa-23-receives-fifa-womens-world-cup-2023-update-and-predicts-usa-to-win/ | title=FIFA 23 Receives FIFA Women's World Cup 2023 Update and Predicts USA to Win | date=30 June 2023 | access-date=1 July 2023 | archive-date=1 July 2023 | archive-url=https://web.archive.org/web/20230701022322/https://www.thegamecrater.com/fifa-23-receives-fifa-womens-world-cup-2023-update-and-predicts-usa-to-win/ | url-status=live }}
+===Broadcasting rights===
+{{main|2023 FIFA Women's World Cup broadcasting rights}}
+The 2023 Women's World Cup was the first Women's World Cup to have its broadcasting rights sold as a standalone product rather than being packaged as a bonus of purchasing broadcasting rights for the Men's World Cup. FIFA stated that they saw "huge interest" in the separate bidding process and hoped for more regional partners to sign on. FIFA set an aim to reach a global audience of 2 billion, up from 1.12 billion at the previous edition of the tournament in France. {{Cite web |date=2023-04-11 |title=With 100 days to Women's World Cup, calls for gender equity grow |url=https://www.aljazeera.com/sports/2023/4/11/womens-world-cup-australia-new-zealand-gender-equity |website=Al Jazeera |access-date=18 May 2023 |archive-date=18 May 2023 |archive-url=https://web.archive.org/web/20230518130954/https://www.aljazeera.com/sports/2023/4/11/womens-world-cup-australia-new-zealand-gender-equity |url-status=live }}
+In October 2022, FIFA rejected multiple bids from various public and private broadcasters for what it described as significantly under-priced bids, urging broadcasters to bid more, saying it is what the women's game deserves. {{Cite web |date=2022-10-20 |title=FIFA urges broadcasters pay what the women's game deserves |url=https://www.reuters.com/lifestyle/sports/fifa-urges-broadcasters-pay-what-womens-game-deserves-2023-world-cup-rights-2022-10-20/ |website=Reuters |access-date=22 October 2022 |archive-date=22 October 2022 |archive-url=https://web.archive.org/web/20221022023949/https://www.reuters.com/lifestyle/sports/fifa-urges-broadcasters-pay-what-womens-game-deserves-2023-world-cup-rights-2022-10-20/ |url-status=live }} Some European broadcasters were concerned about the timezone difference affecting viewership figures, something that was not an issue with the France-hosted 2019 Women's World Cup, while Gianni Infantino threatened a media blackout for Europe's "[[Big Five (association football)|big five]]" (United Kingdom, France, Germany, Italy, Spain) if they did not offer more. {{Cite news |last=Ingle |first=Sean |date=2023-05-02 |title=Fifa threatens Women's World Cup broadcast blackout in Europe |work=[[The Guardian]] |url=https://www.theguardian.com/football/2023/may/02/fifa-threatens-womens-world-cup-broadcast-blackout-in-europe-offers-rights-infantino |access-date=2023-05-16 |issn=0261-3077 |archive-date=16 May 2023 |archive-url=https://web.archive.org/web/20230516172839/https://www.theguardian.com/football/2023/may/02/fifa-threatens-womens-world-cup-broadcast-blackout-in-europe-offers-rights-infantino |url-status=live }} The issue was resolved by the middle of June 2023, five weeks before the tournament, with all territories having deals. {{cite news|title=FIFA and EBU extend agreement for FIFA Women's World Cup rights and commit to promoting women's football|url=https://www.ebu.ch/news/2023/06/fifa-and-ebu-extend-agreement-for-fifa-womens-world-cup-rights-and-commit-to-promoting-womens-football|access-date=15 June 2023|work=EBU|date=14 June 2023|archive-date=14 June 2023|archive-url=https://web.archive.org/web/20230614195619/https://www.ebu.ch/news/2023/06/fifa-and-ebu-extend-agreement-for-fifa-womens-world-cup-rights-and-commit-to-promoting-womens-football|url-status=live}} A deal between Japanese broadcaster NHK and FIFA was announced for the last uncovered major market a week before start of the tournament. {{cite news|title=NHK to Broadcast All Nadeshiko Games|url=https://japannews.yomiuri.co.jp/sports/soccer-worldcup/20230714-122750/|access-date=15 July 2023|work=[[The Yomiuri Shimbun]]|publisher=The Japan News|date=14 July 2023|archive-date=15 July 2023|archive-url=https://web.archive.org/web/20230715043441/https://japannews.yomiuri.co.jp/sports/soccer-worldcup/20230714-122750/|url-status=live}}
+===Sponsorship===
+{| class="wikitable"]
+|-
+!FIFA partners!!FIFA Women's Football partners!!FIFA Women's World Cup sponsors!!Asia and Pacific supporters!!European supporters!!North American supporters!!South American supporters
+|-
+|style="vertical-align:top;"|
+{{col-begin}}
+{{col-2}}
+* [[Adidas]] {{Cite web |date=21 November 2013 |title=FIFA and adidas extend partnership until 2030 |url=https://www.fifa.com/worldcup/news/fifa-and-adidas-extend-partnership-until-2030-2227271 |url-status=dead |archive-url=https://web.archive.org/web/20170628145045/http://www.fifa.com/worldcup/news/y=2013/m=11/news=fifa-and-adidas-extend-partnership-until-2030-2227271.html |archive-date=28 June 2017 |access-date=10 May 2017 |publisher=FIFA}}
+* [[The Coca-Cola Company|{{nowrap|Coca-Cola}}]] {{Cite web |last=Matthews |first=Sam |date=22 November 2005 |title=Coca-Cola renews Fifa football sponsorship until 2022 |url=http://www.campaignlive.co.uk/article/coca-cola-renews-fifa-football-sponsorship-until-2022/529147 |url-status=live |archive-url=https://web.archive.org/web/20170827171212/http://www.campaignlive.co.uk/article/coca-cola-renews-fifa-football-sponsorship-until-2022/529147?src_site=brandrepublic |archive-date=27 August 2017 |access-date=10 May 2017 |publisher=Campaign}}
+* {{nowrap|[[Hyundai Motor Company|Hyundai]]-[[Kia]]}} {{Cite web|title=Hyundai and Kia renew FIFA partnerships until 2030, with Boston Dynamics and Supernal to showcase future mobility solutions|website=FIFA.com|publisher=Fédération Internationale de Football Association|access-date=25 May 2023|date=25 May 2023|url=https://www.fifa.com/about-fifa/commercial/media-releases/hyundai-and-kia-renew-fifa-partnerships-until-2030|archive-date=25 May 2023|archive-url=https://web.archive.org/web/20230525163553/https://www.fifa.com/about-fifa/commercial/media-releases/hyundai-and-kia-renew-fifa-partnerships-until-2030|url-status=live}}
+*{{nowrap|[[Qatar Airways]]}} {{Cite web|title=Qatar Airways Commemorates Collaboration with FIFA|publisher=Qatar Airways|access-date=21 August 2023|date=22 August 2023|url=https://www.qatarairways.com/press-releases/en-WW/228993-qatar-airways-commemorates-collaboration-with-fifa-at-the-fifa-women-s-world-cup-australia-new-zealand-2023-final|archive-date=24 January 2025|archive-url=https://web.archive.org/web/20250124130435/https://www.qatarairways.com/press-releases/en-WW/228993-qatar-airways-commemorates-collaboration-with-fifa-at-the-fifa-women-s-world-cup-australia-new-zealand-2023-final|url-status=live}}
+*{{nowrap|[[Wanda Group]]}} {{Cite web |last=Wilson |first=Bill |date=18 March 2016 |title=Fifa signs China's Wanda as partner |url=https://www.bbc.com/news/business-35844777 |url-status=live |archive-url=https://web.archive.org/web/20190611214404/https://www.bbc.com/news/business-35844777 |archive-date=11 June 2019 |access-date=6 December 2018 |website=[[BBC News]] }} {{nowrap|}}{{col-2}}
+{{col-end}}
+|style="vertical-align:top;"|
+{{col-begin}}
+* [[Visa Inc.|Visa]] {{Cite web|title=FIFA announces Visa as first-ever FIFA Women's Football Partner|website=FIFA.com|publisher=Fédération Internationale de Football Association.|access-date=21 December 2021|url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/fifa-announce-visa-as-first-ever-fifa-womens-football-partner|archive-date=21 December 2021|archive-url=https://web.archive.org/web/20211221121055/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/fifa-announce-visa-as-first-ever-fifa-womens-football-partner|url-status=live}}
+*[[Xero (company)|Xero]] {{Cite web|title=Xero named as FIFA Women's Football Partner|website=FIFA.com|publisher=Fédération Internationale de Football Association.|access-date=13 April 2022|url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/xero-named-as-fifa-womens-football-partner|archive-date=12 April 2022|archive-url=https://web.archive.org/web/20220412165558/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/xero-named-as-fifa-womens-football-partner|url-status=live}}
+{{col-end}}
+|style="vertical-align:top;"|
+{{col-begin}}
+* [[AB InBev]] {{Cite web|title=FIFA announces AB InBev as official beer sponsor of FIFA Women's World Cup 2023 and FIFA World Cup 2026|website=FIFA.com|publisher=Fédération Internationale de Football Association.|access-date=8 June 2023|url=https://www.fifa.com/about-fifa/commercial/media-releases/fifa-announces-ab-inbev-as-official-beer-sponsor-of-fifa-womens-world-cup-2023|archive-date=8 June 2023|archive-url=https://web.archive.org/web/20230608164328/https://www.fifa.com/about-fifa/commercial/media-releases/fifa-announces-ab-inbev-as-official-beer-sponsor-of-fifa-womens-world-cup-2023|url-status=live}}
+* [[Algorand]] {{Cite web |url=https://www.fifa.com/about-fifa/president/media-releases/fifa-announces-partnership-with-blockchain-innovator-algorand |title=FIFA announces partnership with blockchain innovator Algorand |publisher=FIFA |date=1 May 2022 |access-date=3 May 2023 |archive-date=29 April 2023 |archive-url=https://web.archive.org/web/20230429164116/https://www.fifa.com/about-fifa/president/media-releases/fifa-announces-partnership-with-blockchain-innovator-algorand |url-status=live }}
+* [[Booking.com]] {{Cite web |url=https://www.fifa.com/about-fifa/commercial/media-releases/booking-com-announced-as-official-online-travel-sponsor-for-the-fifa-womens-world-cup |title=Booking.com announced as Official Online Travel Sponsor for the FIFA Women's World Cup Australia & New Zealand 2023 |publisher=FIFA |date=19 July 2023 |access-date=19 July 2023 |archive-date=19 July 2023 |archive-url=https://web.archive.org/web/20230719145232/https://www.fifa.com/about-fifa/commercial/media-releases/booking-com-announced-as-official-online-travel-sponsor-for-the-fifa-womens-world-cup |url-status=live }}
+* [[Globant]] {{Cite web |last=McCaskill |first=Steve |date=17 October 2022 |title=Fifa signs up Globant to build out Fifa+ DTC platform |url=https://www.sportspro.com/news/globant-fifa-world-cup-qatar-2022-sponsor/ |access-date=17 October 2022 |website=SportsPro }}
+* [[Mengniu Dairy]] {{Cite web|title=Mengniu becomes an Official FIFA Women's World Cup 2023 Sponsor|website=FIFA.com|publisher=Fédération Internationale de Football Association.|access-date=14 July 2023|url=https://www.fifa.com/about-fifa/commercial/media-releases/mengniu-becomes-an-official-fifa-womens-world-cup-2023-tm-sponsorn}}
+* [[McDonald's]] {{Cite web|title=FIFA and McDonald's renew long-standing partnership, with collaboration continuing for FIFA Women's World Cup 2023 and FIFA World Cup 2026|website=FIFA.com|publisher=Fédération Internationale de Football Association.|access-date=16 May 2023|url=https://www.fifa.com/about-fifa/commercial/news/fifa-and-mcdonalds-renew-long-standing-partnership-with-collaboration|archive-date=16 May 2023|archive-url=https://web.archive.org/web/20230516170728/https://www.fifa.com/about-fifa/commercial/news/fifa-and-mcdonalds-renew-long-standing-partnership-with-collaboration|url-status=live}}
+*[[Unilever]] {{cite press release |url=https://www.unilever.com/news/press-and-media/press-releases/2023/fifa-womens-world-cup-2023/ |title=Unilever personal care brands unveiled as Official Sponsors of FIFA Women's World Cup 2023 |publisher=[[Unilever]] |date=12 May 2023 |access-date=15 May 2023 |archive-date=22 July 2023 |archive-url=https://web.archive.org/web/20230722171822/https://www.unilever.com/news/press-and-media/press-releases/2023/fifa-womens-world-cup-2023/ |url-status=live }}
+{{col-end}}
+|style="vertical-align:top;"|
+{{col-begin}}
+* [[Cisco]] {{Cite web |title=Cisco joins FIFA Women's World Cup 2023 as Official Network Infrastructure Provider |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/cisco-joins-fifa-womens-world-cup-2023-tm-as-official-network-infrastructure |access-date=2023-04-20 |website=www.fifa.com |archive-date=19 April 2023 |archive-url=https://web.archive.org/web/20230419214048/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/cisco-joins-fifa-womens-world-cup-2023-tm-as-official-network-infrastructure |url-status=live }}
+* [[Commonwealth Bank|CommBank]] {{Cite web |title=Commonwealth Bank announced as FIFA Women's World Cup Australia & New Zealand 2023 Official Supporter |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/commonwealth-bank-announced-as-fifa-womens-world-cup-australia-and-new |access-date=2022-11-13 |website=www.fifa.com |archive-date=13 November 2022 |archive-url=https://web.archive.org/web/20221113210616/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/commonwealth-bank-announced-as-fifa-womens-world-cup-australia-and-new |url-status=live }}
+* [[Orlando Wines|Jacob's Creek]] {{Cite web |title=Jacob's Creek announced as FIFA Women's World Cup Australia & New Zealand 2023 Official Supporter |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/jacobs-creek-announced-as-fifa-womens-world-cup-australia-and-new-zealand |access-date=2023-04-07 |website=www.fifa.com |archive-date=6 April 2023 |archive-url=https://web.archive.org/web/20230406010723/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/jacobs-creek-announced-as-fifa-womens-world-cup-australia-and-new-zealand |url-status=live }}
+* [[Optus]] {{Cite web |title=FIFA and Optus join forces to empower women's sport and inspire the next generation |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/fifa-and-optus-join-forces-to-empower-womens-sport-and-inspire-the-next |access-date=2023-06-23 |website=www.fifa.com |archive-date=23 June 2023 |archive-url=https://web.archive.org/web/20230623014813/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/fifa-and-optus-join-forces-to-empower-womens-sport-and-inspire-the-next |url-status=live }}
+* [[New Zealand Racing Board|TAB New Zealand]] {{Cite web |title=TAB become first betting agency to become official supporter of a FIFA World Cup |date=25 June 2023 |url=https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/132414779/tab-become-first-betting-agency-to-become-official-supporter-of-a-fifa-world-cup |access-date=2023-06-26 |publisher=[[Stuff (website)|Stuff]] |archive-date=26 June 2023 |archive-url=https://web.archive.org/web/20230626015030/https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/132414779/tab-become-first-betting-agency-to-become-official-supporter-of-a-fifa-world-cup |url-status=live }}
+* [[Toll Group#Global Express|Team Global Express]] {{Cite web |title=Team Global Express announced as FIFA Women's World Cup Australia & New Zealand 2023 Official Supporter |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/team-global-express-announced-as-fifa-womens-world-cup-australia-and-new-zealand-2023-official-supporter |access-date=2023-04-18 |website=www.fifa.com |archive-date=19 April 2023 |archive-url=https://web.archive.org/web/20230419214047/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/team-global-express-announced-as-fifa-womens-world-cup-australia-and-new-zealand-2023-official-supporter |url-status=live }}
+* [[Yadea]] {{Cite web |title=Yadea Named Tournament Supporter of FIFA Women's World Cup 2023 in Asia-Pacific |url=https://www.fifa.com/about-fifa/commercial/media-releases/yadea-named-tournament-supporter-of-fifa-womens-world-cup-2023-tm-in-asia-pacific |access-date=2023-07-03 |website=www.fifa.com |archive-date=3 July 2023 |archive-url=https://web.archive.org/web/20230703105611/https://www.fifa.com/about-fifa/commercial/media-releases/yadea-named-tournament-supporter-of-fifa-womens-world-cup-2023-tm-in-asia-pacific |url-status=live }}
+* [[Bellamy's Organic]] {{Cite web |title=Bellamy's Organic is so proud and excited to sponsor the FIFA Women's World Cup 2023|url=https://www.instagram.com/p/Cu6JrdHu95y/ |access-date=8 December 2023 |website=www.instagram.com/bellamysorganic}}
+{{col-end}}
+|style="vertical-align:top;"|
+{{col-begin}}
+* {{nowrap|[[Hublot]]}} {{Cite web |title=FIFA sells out all partnership packages for the FIFA Women's World Cup Australia & New Zealand 2023 |url=https://media.fifa.com/en/tournaments/womens/fwwc2023/news/fifa-sells-out-all-partnership-packages-for-the-fifa-womens-world-cup |access-date=2023-07-20 |website=www.fifa.com |archive-date=21 July 2023 |archive-url=https://web.archive.org/web/20230721232906/https://media.fifa.com/en/tournaments/womens/fwwc2023/news/fifa-sells-out-all-partnership-packages-for-the-fifa-womens-world-cup |url-status=live }}
+{{col-end}}
+|style="vertical-align:top;"|
+{{col-begin}}
+* {{nowrap|[[Bank of Montreal|BMO]]}} {{Cite web |title=BMO named Official Supporter of FIFA Women's World Cup 2023 in North America |url=https://www.fifa.com/about-fifa/commercial/media-releases/bmo-named-official-supporter-of-fifa-womens-world-cup-2023-tm-in-north |access-date=2023-06-27 |website=www.fifa.com |archive-date=27 June 2023 |archive-url=https://web.archive.org/web/20230627181853/https://www.fifa.com/about-fifa/commercial/media-releases/bmo-named-official-supporter-of-fifa-womens-world-cup-2023-tm-in-north |url-status=live }}
+* [[Frito-Lay]] {{Cite web |title=Frito-Lay North America signs on as Tournament Supporter for FIFA Women's World Cup Australia & New Zealand 2023 |url=https://www.fifa.com/about-fifa/commercial/media-releases/frito-lay-north-america-signs-on-as-tournament-supporter-for-fifa-womens-world-cup-australia-and-new-zealand-2023 |access-date=2023-05-30 |website=www.fifa.com |archive-date=31 May 2023 |archive-url=https://web.archive.org/web/20230531073122/https://www.fifa.com/about-fifa/commercial/media-releases/frito-lay-north-america-signs-on-as-tournament-supporter-for-fifa-womens-world-cup-australia-and-new-zealand-2023 |url-status=live }}
+* [[GEICO]] {{Cite web |title=FIFA announces GEICO as Tournament Supporter in North America for FIFA Women's World Cup 2023 |url=https://www.fifa.com/about-fifa/commercial/media-releases/fifa-announces-geico-as-tournament-supporter-in-north-america-for-fifa-womens-world-cup-2023 |access-date=2023-07-19 |website=www.fifa.com |archive-date=19 July 2023 |archive-url=https://web.archive.org/web/20230719173129/https://www.fifa.com/about-fifa/commercial/media-releases/fifa-announces-geico-as-tournament-supporter-in-north-america-for-fifa-womens-world-cup-2023 |url-status=live }}
+{{col-end}}
+|style="vertical-align:top;"|
+{{col-begin}}
+* [[Claro (company)|Claro]] {{Cite web |title=Claro to be an Official Telecommunications Operator in Brazil of the FIFA Women's World Cup 2023 |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/claro-to-be-an-official-telecommunications-operator-in-brazil-of-the-fifa |access-date=2023-07-15 |website=www.fifa.com |archive-date=16 July 2023 |archive-url=https://web.archive.org/web/20230716085241/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/claro-to-be-an-official-telecommunications-operator-in-brazil-of-the-fifa |url-status=live }}
+* Estrela Bet {{cite tweet |author=Estrela Bet |user=EstrelaBet |number=1680940608574062592 |date=18 July 2023 |title=Official Brazilian supporters of the FIFA Women's World Cup 2023 |access-date=22 August 2023}}
+* Inter Rapidísimo {{Cite web |title=Inter Rapidísimo announced as FIFA Women's World Cup Australia & New Zealand 2023 Official Supporter |url=https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/inter-rapidisimo-strengthens-partnership-with-fifa |access-date=2023-02-24 |website=www.fifa.com |archive-date=23 February 2023 |archive-url=https://web.archive.org/web/20230223121016/https://www.fifa.com/tournaments/womens/womensworldcup/australia-new-zealand2023/media-releases/inter-rapidisimo-strengthens-partnership-with-fifa |url-status=live }}
+* [[Itaú Unibanco]]
+{{col-end}}
+|}
+==Symbols==
+===Mascot===
+{{Anchor|Tazuni}}
+[[File:Tazuni.jpg|thumb|upright|A mascot in Tazuni costume]]
+The tournament's [[List of FIFA Women's World Cup official mascots|official mascot]] was unveiled on 19 October 2022. The mascot's name is Tazuni, which is a portmanteau of the [[Tasman Sea]] and "Unity". {{cite web|url=https://www.fifa.com/fifaplus/en/articles/tazuni-2023-womens-world-cup-official-mascot|title=2023 FIFA Women's World Cup Mascot Unveiled|website=FIFA.com|date=19 October 2022|access-date=19 October 2022|archive-date=20 April 2023|archive-url=https://web.archive.org/web/20230420235011/https://www.fifa.com/fifaplus/en/articles/tazuni-2023-womens-world-cup-official-mascot|url-status=live}} She is a [[little penguin]] (''Eudyptula minor'' ), endemic to New Zealand — FIFA incorrectly stated this penguin (''E. minor'') was endemic in Australia, where a closely related species (''[[Eudyptula novaehollandiae]]'') was described as new and distinct in 2016. Banks, Jonathan C.; Mitchell, Anthony D.; Waas, Joseph R. & Paterson, Adrian M. (2002): An unexpected pattern of molecular divergence within the blue penguin (''Eudyptula minor'') complex. ''Notornis'' '''49'''(1): 29–38. [http://notornis.osnz.org.nz/system/files/Notornis_49_1_29.pdf PDF fulltext] {{Webarchive|url=https://web.archive.org/web/20200203024442/http://notornis.osnz.org.nz/system/files/Notornis_49_1_29.pdf |date=3 February 2020 }}
+===Match ball===
+[[File:2023-07-07 Fussball, Frauen, Länderspiel, Deutschland - Sambia 1DX 6938 by Stepro.jpg|left|thumb|[[Adidas Oceaunz]]]]
+On 24 January 2023, The word "[[Oceaunz]]" was unveiled as the [[List of FIFA World Cup official match balls|official match ball]] for the tournament by [[Adidas]].
+Oceaunz's design was inspired by the unique natural landscapes of the two host nations, with visuals nodding to the vast mountains of New Zealand and Australia's connection with the Indian Ocean. Its name was a portmanteau based on the tournament's geographical location: [[Oceania]], Australia, and New Zealand. Oceaunz featured the same connected ball technology as was seen in Qatar at the [[2022 FIFA World Cup]]. This provided precise ball data, which was made available to video assistant referees in real-time. {{Cite web|url=https://www.fifa.com/fifaplus/en/articles/official-match-ball-for-the-fifa-womens-world-cup-2023-australia-new-zealand-unveiled-by-adidas|title=Official Match Ball for the FIFA Women's World Cup 2023 unveiled by adidas|access-date=5 April 2023|archive-date=18 March 2023|archive-url=https://web.archive.org/web/20230318113952/https://www.fifa.com/fifaplus/en/articles/official-match-ball-for-the-fifa-womens-world-cup-2023-australia-new-zealand-unveiled-by-adidas|url-status=live}} It was previously used at the [[2023 FIFA U-20 World Cup]].
+The match ball for the semi-finals, third place match, and final, the [[Oceaunz Final Pro]], was revealed on 14 August 2023. It differed from the regular Oceaunz with an orange and gold colouration, reflecting the sunsets across the [[Sydney]] skyline, where the final was held. {{cite web|title=adidas unveil 2023 Women's World Cup Oceaunz final match ball|url=https://www.goal.com/en/lists/adidas-womens-world-cup-final-ball/blt8df345e081977331|first=Renuka|last=Odedra|date=14 August 2023|access-date=14 August 2023|website=Goal.com|archive-date=14 August 2023|archive-url=https://web.archive.org/web/20230814113855/https://www.goal.com/en/lists/adidas-womens-world-cup-final-ball/blt8df345e081977331|url-status=live}}
+===Music===
+{{See also|List of FIFA Women's World Cup songs and anthems}}
+There were several official songs for the 2023 Women's World Cup. The official theme song, "Unity" by British DJ and music producer [[Kelly Lee Owens]], was released on 28 October 2021 at the same time as the official emblem and slogan unveiling. {{cite news|url=https://pitchfork.com/news/kelly-lee-owens-shares-unity-the-theme-song-for-the-2023-fifa-womens-world-cup-listen/|title=Kelly Lee Owens Shares "Unity", the Theme Song for the 2023 FIFA Women's World Cup: Listen|website=Pitchfork.com|date=28 October 2021|access-date=29 October 2021|archive-date=28 October 2021|archive-url=https://web.archive.org/web/20211028175839/https://pitchfork.com/news/kelly-lee-owens-shares-unity-the-theme-song-for-the-2023-fifa-womens-world-cup-listen/|url-status=live}} An instrumental song with non-lyric vocals, it was played at half-time of every match. {{cite magazine|last=Zhou|first=Naaman|date=28 July 2023|title=The Thrill on the Ground at the Women's World Cup|magazine=The New Yorker|url=https://www.newyorker.com/sports/sporting-scene/the-thrill-on-the-ground-at-the-womens-world-cup|access-date=3 August 2023|issn=0028-792X|archive-date=16 February 2025|archive-url=https://web.archive.org/web/20250216034125/https://www.newyorker.com/sports/sporting-scene/the-thrill-on-the-ground-at-the-womens-world-cup|url-status=live}} On 29 June 2023, the official song of the tournament, "Do It Again" by New Zealand singer [[Benee]] and Australian singer [[Mallrat]], and its lyric video were released. {{cite web|url=https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/300908679/benee-and-mallrat-set-to-release-official-fifa-womens-world-cup-song|title=Benee and Mallrat set to release official Fifa Women's World Cup song|website=[[Stuff (website)|Stuff]] |date=20 June 2023|access-date=20 June 2023|archive-date=20 June 2023|archive-url=https://web.archive.org/web/20230620082440/https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/300908679/benee-and-mallrat-set-to-release-official-fifa-womens-world-cup-song|url-status=live}} {{cite web|url=https://www.fifa.com/fifaplus/en/articles/official-song-womens-world-cup-2023-do-it-again-by-benee-ft-mallrat-released|title=Official Song for FIFA Women's World Cup 2023 announced: Do It Again – BENEE ft. Mallrat|website=FIFA.com|date=29 June 2023|access-date=29 June 2023|archive-date=29 June 2023|archive-url=https://web.archive.org/web/20230629121443/https://www.fifa.com/fifaplus/en/articles/official-song-womens-world-cup-2023-do-it-again-by-benee-ft-mallrat-released|url-status=live}} In July 2023, the "official walk-out track" for the matches at the tournament was revealed to be "Bring It On" by Australian singer [[Tones and I]], American rapper [[Bia (rapper)|BIA]] and French-Senegalese singer-songwriter [[Diarra Sylla]]. {{cite web |last=Brandle |first=Lars |date=20 July 2023 |title=Tones And I Sets-up FIFA Women's World Cup |url=https://themusicnetwork.com/tones-and-i-fifa-womens-world-cup/ |access-date=24 July 2023 |website=The Music Network |archive-date=24 July 2023 |archive-url=https://web.archive.org/web/20230724030257/https://themusicnetwork.com/tones-and-i-fifa-womens-world-cup/ |url-status=live }}
+Other songs were independently produced for the tournament. The [[Nike, Inc.|Nike]] player commercials "Let It Rip", depicting [[Megan Rapinoe]] as an All-American Hero, {{cite web |last=Hogan |first=Heather |date=17 July 2023 |title=Megan Rapinoe's Nike World Cup Commercial is Lesbian Anime |url=https://www.autostraddle.com/megan-rapinoes-nike-world-cup-lesbian/ |access-date=26 July 2023 |website=Autostraddle |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726130129/https://www.autostraddle.com/megan-rapinoes-nike-world-cup-lesbian/ |url-status=live }} {{cite news |title=Kick off the Fifa Women's World Cup 2023 with the best ads so far |url=https://www.thedrum.com/news/2023/07/14/kick-fifa-women-s-world-cup-2023-with-the-best-game-ads-released-thus-far |access-date=26 July 2023 |website=The Drum |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726130128/https://www.thedrum.com/news/2023/07/14/kick-fifa-women-s-world-cup-2023-with-the-best-game-ads-released-thus-far |url-status=live }} {{citation |title=Let It Rip {{!}} Megan Rapinoe {{!}} Nike Football | date=16 July 2023 |url=https://www.youtube.com/watch?v=yOOb52AJOzo |access-date=26 July 2023 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726130129/https://www.youtube.com/watch?v=yOOb52AJOzo |url-status=live }} and "Like a Lioness", showcasing the England team, featured original songs. The latter (also called "Like a Lioness") was performed by [[Ms Banks]], {{citation |title=Like a Lioness {{!}} Nike Football | date=20 July 2023 |url=https://www.youtube.com/watch?v=97j5ytx5eZw |access-date=26 July 2023 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726130128/https://www.youtube.com/watch?v=97j5ytx5eZw |url-status=live }} who had previously performed the theme song of the [[BBC]]'s coverage of the [[2019 FIFA Women's World Cup|2019 Women's World Cup]]. {{cite web |date=30 May 2019 |title=Ms Banks Is The Sound Of The Women's World Cup |url=https://www.elle.com/uk/life-and-culture/culture/a27628535/ms-banks-is-the-sound-of-the-womens-world-cup/ |access-date=2023-07-26 |website=ELLE |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726130127/https://www.elle.com/uk/life-and-culture/culture/a27628535/ms-banks-is-the-sound-of-the-womens-world-cup/ |url-status=live }} A [[Supergroup (music)|supergroup]] of female artists, Hope FC, also released "Call Me a Lioness", an anthemic song inspired by the England team (better known as the Lionesses). Hope FC featured British musicians including [[Melanie C]], [[Self Esteem (musician)|Self Esteem]], Alex Greenwood of [[Sports Team]], [[Olivia Dean]], [[Ellie Rowsell]] of [[Wolf Alice]], and [[Shura (English singer)|Shura]] (a former youth player herself). {{cite news |last=Solomon |first=Kate |date=18 July 2023 |title=Call Me a Lioness: Melanie C, Self Esteem and more record song for Women's World Cup |work=[[The Guardian]] |url=https://www.theguardian.com/music/2023/jul/19/call-me-a-lioness-melanie-c-self-esteem-song-for-womens-world-cup |access-date=26 July 2023 |issn=0261-3077 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726190143/https://www.theguardian.com/music/2023/jul/19/call-me-a-lioness-melanie-c-self-esteem-song-for-womens-world-cup |url-status=live }} {{citation |title=Call Me A Lioness | date=18 July 2023 |url=https://www.youtube.com/watch?v=bAvrk6UOBMo |access-date=26 July 2023 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726130127/https://www.youtube.com/watch?v=bAvrk6UOBMo |url-status=live }} {{cite news |date=19 July 2023 |title=Mel C and Wolf Alice contribute to Lionesses' World Cup song |work=[[BBC News]] |url=https://www.bbc.com/news/entertainment-arts-66236843 |access-date=26 July 2023 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726213858/https://www.bbc.com/news/entertainment-arts-66236843 |url-status=live }}
+==Progressive actions==
+===Indigenous flags and names===
+Football Australia CEO [[James Johnson (sports administrator)|James Johnson]] indicated early on in planning that displaying flags representing [[Indigenous Australians]] and [[Indigenous New Zealanders (disambiguation)|Indigenous New Zealanders]] was important to the host nations, and were discussing with FIFA whether this would be permitted at the same time as they and others were [[List of 2023 FIFA Women's World Cup controversies#OneLove armband|discussing captain's armbands]]. A captain's armband highlighting rights for Indigenous peoples was approved by FIFA in June 2023, {{Cite news|date=30 June 2023|title=FIFA allows anti-discrimination armbands at Women's World Cup|access-date=2023-07-25|work=Al Jazeera|url=https://www.aljazeera.com/news/2023/6/30/fifa-allows-anti-discrimination-armbands-at-womens-world-cup|archive-date=25 July 2023|archive-url=https://web.archive.org/web/20230725044850/https://www.aljazeera.com/news/2023/6/30/fifa-allows-anti-discrimination-armbands-at-womens-world-cup|url-status=live}} with Australian Aboriginal and [[Torres Strait Islanders|Torres Strait Islander]] flags ([[Australian Aboriginal flag]] and [[Torres Strait Islander flag]]), and New Zealand [[Māori culture|Māori]] flag ([[Tino Rangatiratanga (flag)|Tino Rangatiratanga]]) approved in July 2023. The extended wait for approval, especially after the armband decision had been announced, prompted Football Australia to seek further clarification. FIFA permitted the relevant flags to be flown alongside the national flags of Australia and New Zealand at all venues, giving them the same prominent status upon recommendation from Indigenous consultants and the governments of both host nations. {{Cite web |date=2023-07-07 |title=New Zealand and Australia indigenous flags to fly at FIFA Women's World Cup |url=https://www.insidethegames.biz/articles/1138699/fifa-womens-world-cup-indigenous-flags |access-date=2023-07-08 |website=Insidethegames.biz |archive-date=16 July 2023 |archive-url=https://web.archive.org/web/20230716023305/https://www.insidethegames.biz/articles/1138699/fifa-womens-world-cup-indigenous-flags |url-status=live }} {{Cite news |date=2023-07-07 |title=Fifa allows First Nations flags to fly at Women's World Cup |work=[[The Guardian]] |url=https://www.theguardian.com/football/2023/jul/07/womens-world-cup-var-referees-time-wasting |first=Jo |last=Khan |access-date=2023-07-08 |archive-date=24 July 2023 |archive-url=https://web.archive.org/web/20230724234958/https://www.theguardian.com/football/2023/jul/07/womens-world-cup-var-referees-time-wasting |url-status=live }} Previously, the Australia team displaying the Aboriginal flag before matches had caused controversy. {{Cite news |last=Holmes |first=Tracey |date=2023-07-07 |title=FIFA to allow First Nations flags at Women's World Cup |work=ABC News Australia |url=https://www.abc.net.au/news/2023-07-07/fifa-to-allow-first-nations-flags-at-women-s-world-cup/102570088 |access-date=25 July 2023 |archive-date=24 July 2023 |archive-url=https://web.archive.org/web/20230724195652/https://www.abc.net.au/news/2023-07-07/fifa-to-allow-first-nations-flags-at-women-s-world-cup/102570088 |url-status=live }}
+Australian Aboriginal Flag.svg|Australian Aboriginal flag
+Tino Rangatiratanga Maori sovereignty movement flag.svg|Tino Rangatiratanga
+In a sign of respect for the traditional custodians of the land, indigenous names for the host cities were used alongside the English names in branding.
+===Player advocacy===
+{{For|advocacy related to controversial issues|List of 2023 FIFA Women's World Cup controversies}}
+====Climate action====
+On 13 July 2023, a group of 44 players, led by Denmark's [[Sofie Junge Pedersen]] and facilitated by [[Common Goal (charity)|Common Goal]] and [[Football for Future]], announced that they would combat the [[carbon footprint]] of the teams' flights to Australia and New Zealand by donating to "[[climate resilience]] and [[carbon offsetting]] initiatives" organised by the [[World Wildlife Fund]] and [[DanChurchAid]]. Having donated to offset carbon emissions every time her team required flights for five years before the 2023 Women's World Cup, {{Cite web |title=Sofie Junge Pedersen interview: Denmark midfielder on leading historic climate action ahead of the Women's World Cup |url=https://www.skysports.com/football/news/37390/12920007/sofie-junge-pedersen-interview-denmark-midfielder-on-leading-historic-climate-action-ahead-of-the-womens-world-cup |date=13 July 2023 |access-date=21 July 2023 |website=Sky Sports |archive-date=14 July 2023 |archive-url=https://web.archive.org/web/20230714223826/https://www.skysports.com/football/news/37390/12920007/sofie-junge-pedersen-interview-denmark-midfielder-on-leading-historic-climate-action-ahead-of-the-womens-world-cup |url-status=live }} Junge Pedersen decided to reach out to her national and club teammates to do the same when faced with the long flights to Australia and New Zealand and the prominence of the tournament. Announcing the initiative, she hoped other players would join them in donating before and during the World Cup. She and Canada's [[Jessie Fleming]] discussed their hope to leave a positive environmental impact, acknowledging that the donations were short-term fixes for one issue, and their hope that there will be more climate-positive developments in football. {{cite web |date=13 July 2023 |title=Women's World Cup stars to offset climate impact of flights to tournament |url=https://www.independent.co.uk/sport/football/womens-world-cup-climate-change-b2374548.html |access-date=14 July 2023 |website=The Independent |archive-date=14 July 2023 |archive-url=https://web.archive.org/web/20230714222651/https://www.independent.co.uk/sport/football/womens-world-cup-climate-change-b2374548.html |url-status=live }}
+The group of players also petitioned football governing bodies to make carbon concerns a more important factor in the bidding processes for future tournaments. {{cite web |last=Onyeagwara |first=Nnamdi |title=Women's World Cup stars create player-led climate action initiative |url=https://www.nytimes.com/athletic/4685745/2023/07/13/womens-world-cup-climate-change/ |date=13 July 2023 |access-date=14 July 2023 |website=The Athletic |archive-date=14 July 2023 |archive-url=https://web.archive.org/web/20230714223827/https://theathletic.com/4685745/2023/07/13/womens-world-cup-climate-change/ |url-status=live }} The initiative was considered the biggest player-led climate campaign in football, especially with the 44 players coming from a variety of nations and working together. The player donations were also matched by a third party. {{cite news |last=Sethna-McIntosh |first=Kyra |date=12 July 2023 |title=Women's World Cup players launch football's biggest climate campaign |work=[[The Guardian]] |url=https://www.theguardian.com/football/2023/jul/13/womens-world-cup-players-launch-footballs-biggest-climate-campaign |issn=0261-3077 |access-date=14 July 2023 |archive-date=14 July 2023 |archive-url=https://web.archive.org/web/20230714223825/https://www.theguardian.com/football/2023/jul/13/womens-world-cup-players-launch-footballs-biggest-climate-campaign |url-status=live }}
+====Germany grassroots====
+Also facilitated by Common Goal, the [[Germany women's national football team|Germany]] team announced before their opening match that they would donate 1% of their FIFA-guaranteed earnings from the tournament to Futbalo Girls and Girl Power, [[grassroots]] football programmes for young girls and non-binary people. {{Cite web |date=2023-07-24 |title=Germany players commit some of their Women's World Cup bonuses to grassroots programs |url=https://apnews.com/article/womens-world-cup-germany-bonuses-grassroots-11614032976da95fb3b56bf415b1fadb |access-date=2023-07-25 |website=AP News |archive-date=25 July 2023 |archive-url=https://web.archive.org/web/20230725033831/https://apnews.com/article/womens-world-cup-germany-bonuses-grassroots-11614032976da95fb3b56bf415b1fadb |url-status=live }}
+===UN Women partnership===
+The day before the tournament began, [[UN Women]] announced that it had partnered with FIFA for the Women's World Cup "to celebrate the skills and achievements of the teams and players, to advance gender equality in football, and to prevent abuse and discrimination on and off the field." {{Cite web |date=2023-07-19 |title=Press release: Women's World Cup 2023 – UN Women and FIFA join forces for gender equality |url=https://www.unwomen.org/en/news-stories/press-release/2023/07/press-release-womens-world-cup-2023-un-women-and-fifa-join-forces-for-gender-equality |access-date=2023-07-21 |website=UN Women – Headquarters |archive-date=21 July 2023 |archive-url=https://web.archive.org/web/20230721020544/https://www.unwomen.org/en/news-stories/press-release/2023/07/press-release-womens-world-cup-2023-un-women-and-fifa-join-forces-for-gender-equality |url-status=live }} The initiative was also to highlight gender inequality issues during the tournament, with a joint campaign for everyone to recognise gender equality as a fundamental human right and to call for an end to violence against women and girls.
+==Issues==
+===Controversies===
+{{Main|List of 2023 FIFA Women's World Cup controversies}}
+There were various controversies relating to the 2023 FIFA Women's World Cup, with a main focus on players from a variety of teams going public about disputes with their respective football associations over various elements of [[Professionalism in women's association football|professionalism]], [[Labour relations in women's association football|collective bargaining]] and development that they felt were not being met. {{cite news |last=Miller |first=Nick |title=The stars and storylines that could define the Women's World Cup |url=https://www.nytimes.com/athletic/4679016/2023/07/19/womens-world-cup-stories-to-watch/ |access-date=22 July 2023 |website=The Athletic |archive-date=22 July 2023 |archive-url=https://web.archive.org/web/20230722042639/https://theathletic.com/4679016/2023/07/19/womens-world-cup-stories-to-watch/ |url-status=live }}
+There were also controversies reacting to unpopular decisions made by FIFA: player welfare was a concern; {{cite news |title=FIFA rejects calls for 26-woman squads in 2023 World Cup, despite pleas from Sarina Wiegman and Martina Voss-Tecklenburg |url=https://www.skysports.com/football/news/11095/12768196/fifa-rejects-calls-for-26-woman-squads-in-2023-world-cup-despite-pleas-from-sarina-wiegman-and-martina-voss-tecklenburg |access-date=31 May 2023 |website=Sky Sports |archive-date=1 June 2023 |archive-url=https://web.archive.org/web/20230601000536/https://www.skysports.com/football/news/11095/12768196/fifa-rejects-calls-for-26-woman-squads-in-2023-world-cup-despite-pleas-from-sarina-wiegman-and-martina-voss-tecklenburg |url-status=live }} {{cite news |last=Christenson |first=Marcus |date=17 May 2023 |title=Player release date for Women's World Cup agreed but FA set to stick to plans |work=[[The Guardian]] |url=https://www.theguardian.com/football/2023/may/17/player-release-date-for-womens-world-cup-agreed-but-fa-set-to-stick-to-plans |access-date=3 June 2023 |issn=0261-3077 |archive-date=3 June 2023 |archive-url=https://web.archive.org/web/20230603010954/https://www.theguardian.com/football/2023/may/17/player-release-date-for-womens-world-cup-agreed-but-fa-set-to-stick-to-plans |url-status=live }} the potential sponsorship of the tournament by [[Saudi Arabia]] was criticised and eventually dropped; {{cite news |date=16 March 2023 |title=Fifa drops controversial Visit Saudi sponsorship of Women's World Cup |url=https://www.independent.co.uk/sport/football/fifa-womens-world-cup-visit-saudi-b2302165.html |website=[[Independent.co.uk]] |access-date=19 March 2023 |archive-date=19 March 2023 |archive-url=https://web.archive.org/web/20230319152525/https://www.independent.co.uk/sport/football/fifa-womens-world-cup-visit-saudi-b2302165.html |url-status=live }} the amount of money that the Big Five bid for broadcasting rights was criticised by FIFA, which in turn was lambasted for hypocrisy; {{cite news |last=Pathak |first=Manasi |date=3 May 2023 |title=FIFA responsible for undervaluing Women's World Cup, says Dodd |work=Reuters |url=https://www.reuters.com/sports/soccer/fifa-responsible-undervaluing-womens-world-cup-says-dodd-2023-05-03/ |access-date=16 May 2023 |archive-date=16 May 2023 |archive-url=https://web.archive.org/web/20230516183917/https://www.reuters.com/sports/soccer/fifa-responsible-undervaluing-womens-world-cup-says-dodd-2023-05-03/ |url-status=live }} and the inconsistency of the qualification system, in particular widespread condemnation by FIFPRO against confederations other than UEFA for failure to organise separate qualification campaigns unrelated to continental championships, was criticised. {{cite web |title=New FIFPRO report warns of uneven Women's World Cup qualifying across confederations – FIFPRO World Players' Union |url=https://fifpro.org/en/who-we-are/what-we-do/foundations-of-work/new-fifpro-report-warns-of-uneven-women-s-world-cup-qualifying-across-confederations/ |access-date=20 July 2023 |website=FIFPRO |archive-date=20 July 2023 |archive-url=https://web.archive.org/web/20230720154650/https://fifpro.org/en/who-we-are/what-we-do/foundations-of-work/new-fifpro-report-warns-of-uneven-women-s-world-cup-qualifying-across-confederations/ |url-status=live }}
+After FIFA experienced criticism for specifically banning [[OneLove]] captain's armbands hours before the 2022 Men's World Cup, it spent months in discussion with the women's teams to communicate on the matter. Both rainbow and OneLove armbands were banned at the Women's World Cup, with a similar FIFA-designed armband instead made available by the organisation. {{cite news |last=Panja |first=Tariq |date=28 June 2023 |title=FIFA Will Allow Rainbow Armbands at Women's World Cup |work=The New York Times |url=https://www.nytimes.com/2023/06/28/sports/soccer/rainbow-armbands-fifa-world-cup.html |access-date=30 June 2023 |issn=0362-4331 |archive-date=30 June 2023 |archive-url=https://web.archive.org/web/20230630223521/https://www.nytimes.com/2023/06/28/sports/soccer/rainbow-armbands-fifa-world-cup.html |url-status=live }} {{cite web |last=Zeigler |first=Cyd |date=30 June 2023 |title=Women's World Cup captains can kind of wear Pride rainbow armband, sort of |url=https://www.outsports.com/2023/6/30/23780018/soccer-womens-world-cup-gay-lgbtq-pride-rainbow-armband-fifa |access-date=30 June 2023 |website=Outsports |archive-date=30 June 2023 |archive-url=https://web.archive.org/web/20230630223521/https://www.outsports.com/2023/6/30/23780018/soccer-womens-world-cup-gay-lgbtq-pride-rainbow-armband-fifa |url-status=live }}
+After Spain won the Women's World Cup, former Royal Spanish Football Federation (RFEF) President [[Luis Rubiales]] forcibly kissed a Spanish footballer, [[Jenni Hermoso]], and breached the Article 13 of [[FIFA Disciplinary Code]]. Rubiales was banned by the FIFA Disciplinary Committee from engaging in any football-related activities at both national and international level for three years. {{Cite news |last=Donnelly |first=Dylan |date=2023-10-30 |title=Luis Rubiales: Ex-Spanish FA chief who kissed player at Women's World Cup final banned from 'all football-related activities' for three years |work=Sky News |url=https://news.sky.com/story/luis-rubiales-ex-spanish-fa-chief-who-kissed-player-at-womens-world-cup-final-banned-from-all-football-related-activities-for-three-years-12996326 |access-date=2023-10-01 |archive-date=18 March 2025 |archive-url=https://web.archive.org/web/20250318015410/https://news.sky.com/story/luis-rubiales-ex-spanish-fa-chief-who-kissed-player-at-womens-world-cup-final-banned-from-all-football-related-activities-for-three-years-12996326 |url-status=live }}
+===Auckland shootings===
+{{Main|2023 Auckland shooting}}
+The opening match of the Women's World Cup took place in Auckland, New Zealand, on 20 July; on the morning of the match, [[2023 Auckland shooting|a gunman killed multiple people in the Auckland CBD]]. {{cite web |date=19 July 2023 |title=Live: Auckland shooting: Multiple people believed dead, police officer hit |url=https://www.stuff.co.nz/auckland/300931378/live-auckland-shooting-multiple-people-believed-dead-police-officer-hit |access-date=19 July 2023 |website=[[Stuff (website)|Stuff]] |archive-date=19 July 2023 |archive-url=https://web.archive.org/web/20230719215549/https://www.stuff.co.nz/auckland/300931378/live-auckland-shooting-multiple-people-believed-dead-police-officer-hit |url-status=live }} The fatal attack "cast a shadow" over the tournament. {{cite news |title=Deadly shooting 'overshadows' start of World Cup |work=BBC Sport |url=https://www.bbc.com/sport/football/66252951 |access-date=26 July 2023 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726113001/https://www.bbc.com/sport/football/66252951 |url-status=live }} {{cite web |last=Gordon |first=Oliver |date=20 July 2023 |title=Shooting casts shadow over day one of World Cup – ABC Radio |url=https://www.abc.net.au/radio/programs/pm/shooting-casts-shadow-over-day-one-of-world-cup/102627970 |website=ABC |access-date=26 July 2023 |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726113001/https://www.abc.net.au/radio/programs/pm/shooting-casts-shadow-over-day-one-of-world-cup/102627970 |url-status=live }} {{cite news |date=20 July 2023 |title=Women's World Cup Kicks Off Under Shadow of Deadly NZ Shooting |work=Bloomberg |url=https://www.bloomberg.com/news/articles/2023-07-20/women-s-world-cup-kicks-off-under-shadow-of-deadly-nz-shooting |access-date=26 July 2023 |archive-date=20 August 2023 |archive-url=https://web.archive.org/web/20230820170040/https://www.bloomberg.com/news/articles/2023-07-20/women-s-world-cup-kicks-off-under-shadow-of-deadly-nz-shooting |url-status=live }} {{cite web |date=20 July 2023 |title=Hosts New Zealand stun Graham Hansen's Norway in World Cup opener |url=https://www.sport.es/en/news/mundial-femenino-de-futbol-2023/hosts-new-zealand-stun-graham-hansens-norway-in-world-cup-opener-90106711 |access-date=26 July 2023 |website=sport |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726113003/https://www.sport.es/en/news/mundial-femenino-de-futbol-2023/hosts-new-zealand-stun-graham-hansens-norway-in-world-cup-opener-90106711 |url-status=live }} [[Football Australia]] said the shooting was not motivated by the World Cup. {{cite news |last=Sullivan |first=Helen |date=19 July 2023 |title=Auckland shooting live updates: New Zealand PM says Women's World Cup will go ahead after gunman kills two – latest news |work=[[The Guardian]] |url=https://www.theguardian.com/world/live/2023/jul/20/auckland-shooting-new-zealand-world-cup-opening-follow-latest |access-date=19 July 2023 |issn=0261-3077 |archive-date=19 July 2023 |archive-url=https://web.archive.org/web/20230719220410/https://www.theguardian.com/world/live/2023/jul/20/auckland-shooting-new-zealand-world-cup-opening-follow-latest |url-status=live }} It took place near the hotel (M Social) where [[Norway women's national football team|Norway]], who played [[New Zealand women's national football team|New Zealand]] in the opening match, were staying. The FIFA Fan Festival which was scheduled to take place nearby to the shooting location was cancelled, while the [[Italy women's national football team|Italy team]], who were also staying in a nearby hotel, could not leave to attend training due to police cordons. NZ FIFA Head Office was also located and based in offices directly over the road from the shooting. {{cite web |last=Armah |first=Mildred |date=20 July 2023 |title=FIFA Women's World Cup Fan Festival closed after shooting in Auckland |url=https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/300930941/fifa-womens-world-cup-fan-festival-closed-after-shooting-in-auckland |access-date=20 July 2023 |website=[[Stuff (website)|Stuff]] |archive-date=22 July 2023 |archive-url=https://web.archive.org/web/20230722025334/https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/300930941/fifa-womens-world-cup-fan-festival-closed-after-shooting-in-auckland |url-status=live }} {{cite news|last=Hytner|first=Mike|date=20 July 2023|title=Women's World Cup 2023: opening game to go ahead as players speak about Auckland shooting|work=[[The Guardian]] |url=https://www.theguardian.com/football/2023/jul/20/womens-world-cup-2023-players-norway-uswnt-new-zealand-auckland-shooting|access-date=20 July 2023|issn=0261-3077|archive-date=20 July 2023|archive-url=https://web.archive.org/web/20230720123614/https://www.theguardian.com/football/2023/jul/20/womens-world-cup-2023-players-norway-uswnt-new-zealand-auckland-shooting|url-status=live}} Moments of silence were observed on matchday one in respect to the victims of the shooting; {{cite news |last=Rollo |first=Phillip |date=20 July 2023 |title=FIFA Women's World Cup teams honour victims of Auckland shooting |url=https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/132579688/fifa-womens-world-cup-teams-honour-victims-of-auckland-shooting |access-date=20 July 2023 |website=[[Stuff (website)|Stuff]] |archive-date=22 July 2023 |archive-url=https://web.archive.org/web/20230722025357/https://www.stuff.co.nz/sport/fifa-womens-world-cup-2023/132579688/fifa-womens-world-cup-teams-honour-victims-of-auckland-shooting |url-status=live }} security at and around [[Eden Park]], the location of the opening match in Auckland, was heightened, with a statement saying this measure was taken for "reassurance". {{cite news |last=Lucas |first=Katherine |date=20 July 2023 |title=World Cup 'to proceed as planned' with tributes prepared after fatal Auckland shooting |url=https://inews.co.uk/sport/football/womens-world-cup-2023-proceed-planned-security-auckland-shooting-2491167 |access-date=25 July 2023 |website=inews |archive-date=25 July 2023 |archive-url=https://web.archive.org/web/20230725103431/https://inews.co.uk/sport/football/womens-world-cup-2023-proceed-planned-security-auckland-shooting-2491167 |url-status=live }} {{cite news |date=19 July 2023 |title=New Zealand: Shooting in Auckland before World Cup kills two |work=[[BBC News]] |url=https://www.bbc.com/news/world-asia-66252727 |access-date=26 July 2023 |archive-date=24 July 2023 |archive-url=https://web.archive.org/web/20230724212006/https://www.bbc.com/news/world-asia-66252727 |url-status=live }} The players also wore black armbands and stadium flags were flown at half mast for both opening games. {{cite news |title=Women's World Cup: Australia and New Zealand kick-off tournament with wins as security increased after shooting |url=https://news.sky.com/story/womens-world-cup-australia-and-new-zealand-kick-off-tournament-wins-as-security-increased-after-shooting-12924124 |access-date=26 July 2023 |website=Sky News |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726120325/https://news.sky.com/story/womens-world-cup-australia-and-new-zealand-kick-off-tournament-wins-as-security-increased-after-shooting-12924124 |url-status=live }} After New Zealand won the opening match in a surprise victory, [[Ali Riley]] paid tribute to the victims, saying that the team had "wanted to bring something amazing" in response to the shooting. {{cite news |title=Auckland shooting: Two people and a gunman killed on eve of Women's World Cup |url=https://www.skysports.com/football/news/37390/12923938/auckland-shooting-two-people-and-a-gunman-killed-on-eve-of-womens-world-cup |access-date=26 July 2023 |website=Sky Sports |archive-date=26 July 2023 |archive-url=https://web.archive.org/web/20230726120325/https://www.skysports.com/football/news/37390/12923938/auckland-shooting-two-people-and-a-gunman-killed-on-eve-of-womens-world-cup |url-status=live }}
+Another fatal shooting in the Auckland CBD, on the same street, occurred on 3 August; considered an unrelated and isolated incident, one person was killed and the perpetrator fled the scene after a fight broke out. {{cite news |date=5 August 2023 |title=Two critical after downtown Auckland shooting – gunman flees on Lime scooter |url=https://www.nzherald.co.nz/nz/police-shut-part-of-queen-st-after-major-incident/FH7TIXAZAFEZVOH2JTIAYMTBDM/ |access-date=5 August 2023 |website=[[The New Zealand Herald]] |archive-date=5 August 2023 |url-access=subscription |archive-url=https://web.archive.org/web/20230805034000/https://www.nzherald.co.nz/nz/police-shut-part-of-queen-st-after-major-incident/FH7TIXAZAFEZVOH2JTIAYMTBDM/ |url-status=live }} {{cite news |last=Rankin |first=Anna |date=4 August 2023 |title=New Zealand: one person dies in hospital after Auckland shooting |work=[[The Guardian]] |url=https://www.theguardian.com/world/2023/aug/03/second-gun-shooting-central-auckland-new-zealand |access-date=5 August 2023 |issn=0261-3077 |archive-date=5 August 2023 |archive-url=https://web.archive.org/web/20230805033958/https://www.theguardian.com/world/2023/aug/03/second-gun-shooting-central-auckland-new-zealand |url-status=live }}
+===Pullman hotel fire===
+The New Zealand team's base camp was at the [[Pullman Hotels and Resorts|Pullman]] Auckland Hotel & Apartments. At 7:48{{nbsp}}pm on 22 July, the players and staff had to evacuate after fires broke out in multiple locations around the hotel due to a suspected [[arson]] attack; they were later allowed to return. Four people were treated for smoke inhalation, while [[Fire and Emergency New Zealand]] deemed the incident suspicious. {{cite news|date=24 July 2023|title=Football Ferns escape Auckland hotel through thick smoke in stairwell after fire|url=https://www.nzherald.co.nz/nz/pullman-hotel-fire-football-ferns-evacuate-stairwell-through-thick-smoke-in-auckland-hotel/X6UFFYYPRRC6XJOKFB4FUCJIAI/|access-date=24 July 2023|website=[[The New Zealand Herald]] |archive-date=24 July 2023|url-access=subscription|archive-url=https://web.archive.org/web/20230724022650/https://www.nzherald.co.nz/nz/pullman-hotel-fire-football-ferns-evacuate-stairwell-through-thick-smoke/X6UFFYYPRRC6XJOKFB4FUCJIAI/|url-status=live}} New Zealand Football said that the fire was not connected to the shooting two days earlier. The security around the New Zealand team was increased, {{cite web|date=24 July 2023|title=Football Ferns' security boosted after hotel fire, players dash from 'devastating' blaze|url=https://www.nzherald.co.nz/nz/football-ferns-security-boosted-after-pullman-hotel-fire-cj-bott-describes-dash-from-blaze/X3ZSNRD3QBEX7AJWJJCZ3REZNQ/|access-date=24 July 2023|website=[[The New Zealand Herald]] |archive-date=24 July 2023|url-access=subscription|archive-url=https://web.archive.org/web/20230724022652/https://www.nzherald.co.nz/nz/football-ferns-security-boosted-after-pullman-hotel-fire-cj-bott-describes-dash-from-blaze/X3ZSNRD3QBEX7AJWJJCZ3REZNQ/|url-status=live}} and a man was arrested on suspicion of burglary and arson. {{cite news|date=22 July 2023|title=New Zealand Women's World Cup team evacuated because of hotel fire in second security incident|url=https://apnews.com/article/womens-world-cup-new-zealand-fire-5c283adcf302139ee9b9d35c917cd899|access-date=24 July 2023|website=AP News|archive-date=24 July 2023|archive-url=https://web.archive.org/web/20230724022652/https://apnews.com/article/womens-world-cup-new-zealand-fire-5c283adcf302139ee9b9d35c917cd899|url-status=live}} {{cite news|title=New Zealand's World Cup team evacuated after hotel fire|url=https://www.dw.com/en/new-zealands-world-cup-team-evacuated-after-hotel-fire/a-66320991|date=23 July 2023|website=DW|access-date=24 July 2023|archive-date=24 July 2023|archive-url=https://web.archive.org/web/20230724022652/https://www.dw.com/en/new-zealands-world-cup-team-evacuated-after-hotel-fire/a-66320991|url-status=live}}
+==References==
+{{reflist}}
+==External links==
+{{commons category}}
+*{{Official website|https://www.fifa.com/womensworldcup/}}
+*[https://www.asone2023.com/ Australia-New Zealand 2023 bid website]
+*[https://www.fifatrainingcentre.com/en/game/tournaments/fifa-womens-world-cup/2023/match-report-hub/post-match-summary-reports.php Post match summary reports]
+{{2023 FIFA Women's World Cup}}
+{{2023 FIFA Women's World Cup finalists}}
+{{2023 FIFA Women's World Cup stadiums}}
+{{2023 FIFA Women's World Cup referees}}
+{{FIFA Women's World Cup}}
+{{Football in Australia}}
+{{Football in New Zealand}}
+{{World championships in 2023}}
+{{Authority control}}
+{{Portal bar|2020s|Sport|Association football|Australia|New Zealand|Oceania}}
+{{DEFAULTSORT:FIFA Women's World Cup}}
+[[Category:2023 FIFA Women's World Cup| ]]
+[[Category:FIFA Women's World Cup tournaments|2023]]
+[[Category:2023 in women's international association football|World Cup]]
+[[Category:2023–24 in Australian women's soccer]]
+[[Category:2023 in New Zealand women's association football]]
+[[Category:Women's international association football competitions hosted by Australia]]
+[[Category:Women's international association football competitions hosted by New Zealand]]
+[[Category:2023 in sport in Sydney]]
+[[Category:2023 in sport in Melbourne]]
+[[Category:2023 in sport in Brisbane]]
+[[Category:2023 in sport in Adelaide]]
+[[Category:2020s in Auckland]]
+[[Category:2020s in Wellington]]
+[[Category:2020s in Dunedin]]
+[[Category:2020s in Perth, Western Australia]]
+[[Category:2020s in Hamilton, New Zealand]]
+[[Category:International soccer competitions in Sydney]]
+[[Category:International soccer competitions in Brisbane]]
+[[Category:Association football in Auckland]]
+[[Category:Sports competitions in Auckland]]
+[[Category:Association football in Wellington]]
+[[Category:Sports competitions in Wellington]]
+[[Category:International soccer competitions in Melbourne]]
+[[Category:Association football in Dunedin]]
+[[Category:Sports competitions in Dunedin]]
+[[Category:International soccer competitions in Perth, Western Australia]]
+[[Category:Association football in Hamilton, New Zealand]]
+[[Category:International sports competitions in Adelaide]]
+[[Category:Soccer competitions in Adelaide]]
+[[Category:July 2023 sports events in Australia]]
+[[Category:July 2023 sports events in New Zealand]]
+[[Category:August 2023 sports events in Australia]]
+[[Category:August 2023 sports events in New Zealand]]
+[[Category:Australia–New Zealand sports relations]]
+[[Category:Sports events affected by the Russian invasion of Ukraine]]

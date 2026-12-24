@@ -1,0 +1,539 @@
+Source: https://en.wikipedia.org/w/index.php?action=raw&title=NWSL_playoffs
+Final URL: https://en.wikipedia.org/w/index.php?action=raw&title=NWSL_playoffs
+HTTP 200
+Fetched: 2026-12-24T02:15:25.056Z
+
+{{short description|U.S. women's professional soccer championships}}
+{{Use mdy dates|date=May 2024}}
+{{Use American English|date=July 2024}}
+The '''National Women's Soccer League playoffs''' (or '''NWSL playoffs''') are a [[single-elimination tournament]] among eight teams in the [[National Women's Soccer League]] (NWSL) of the United States. The final round of the playoffs is the [[NWSL Championship]].
+Since playoff games cannot end in draws, they are broken by two consecutive 15-minute [[overtime (sports)|extra time]] periods, followed by [[penalty shoot-out (association football)|penalty shoot-outs]] of best-of-five rounds with additional rounds as required.
+==Format==
+Since the [[2024 National Women's Soccer League season|2024 season]], the top eight teams in the final standings at the end of the regular season qualify for the playoffs and are seeded in order of their record. The top-seed hosts the eighth seed and the fourth hosts the fifth in one arm of the quarterfinals bracket, and the runner-up hosts the seventh seed and the third hosts the sixth in the other arm. In the semifinals, teams are not reseeded and the winners within each quarterfinals arm play each other. {{Cite press release |title=National Women's Soccer League Announces 2024 Schedule Footprint, Competition Calendar |url=https://www.nwslsoccer.com/news/national-womens-soccer-league-announces-2024-schedule-footprint-competition-calendar |access-date=October 12, 2024 |date=December 7, 2023 |publisher=National Women's Soccer League}}
+From 2021 to 2023, the top 6 teams qualified for a three-round playoff, and the top two seeds had a first-round [[Bye (sports)|bye]]. {{cite press release |title=NWSL Announces Innovative 2021 Competition Framework |url=https://www.nwslsoccer.com/news/article/nwsl-announces-innovative-2021-competition-framework |access-date=November 18, 2020 |publisher=National Women's Soccer League |date=November 18, 2020 |archive-date=July 24, 2021 |archive-url=https://web.archive.org/web/20210724164040/https://www.nwslsoccer.com/news/article/nwsl-announces-innovative-2021-competition-framework |url-status=dead }} From 2013 to 2019, the top 4 teams qualified for a two-round playoff.
+In 2013 and 2014, the higher seeded team to reach the championship hosted the match. Since 2015, the championship has been hosted at a predetermined site. {{cite news |url=https://www.sounderatheart.com/2015/8/14/9156827/nwsl-moving-championship-game-to-neutral-site |title=NWSL moving championship game to neutral site |date=August 14, 2015 |access-date=July 17, 2023 |work=Sounder at Heart |first=Jeremiah |last=Oshan |archive-date=October 24, 2021 |archive-url=https://web.archive.org/web/20211024154720/https://www.sounderatheart.com/2015/8/14/9156827/nwsl-moving-championship-game-to-neutral-site/ |url-status=dead }}
+{| class="wikitable"
+|+Playoff formats and championship hosts
+! scope="col" rowspan="2" |Year
+! scope="col" rowspan="2" |Qualifiers
+! scope="col" rowspan="2" |Rounds
+! scope="col" colspan="3" |Championship host
+|-
+! scope="col" |Determination
+! scope="col" |Stadium
+! scope="col" |City
+|-
+! scope="row" |2013
+| rowspan="7" style="text-align:center;" |Top 4
+| rowspan="7" style="text-align:center;" |2
+| rowspan="2" style="text-align:center;" |Higher seed
+|[[Rochester Community Sports Complex Stadium|Sahlen's Stadium]]
+|Rochester, New York
+|-
+! scope="row" |2014
+|[[Starfire Sports|Starfire Sports Stadium]]
+|Tukwila, Washington
+|-
+! scope="row" |2015
+| rowspan="5" style="text-align:center;" |Predetermined site
+|[[Providence Park]]
+|Portland, Oregon
+|-
+! scope="row" |2016
+|[[Shell Energy Stadium|BBVA Compass Stadium]]
+|Houston, Texas
+|-
+! scope="row" |2017
+|[[Inter&Co Stadium|Orlando City Stadium]]
+|Orlando, Florida
+|-
+! scope="row" |2018
+|[[Providence Park]]
+|Portland, Oregon
+|-
+! scope="row" |2019
+|[[WakeMed Soccer Park|Sahlen's Stadium
+at WakeMed Soccer Park]]
+|Cary, North Carolina
+|-
+! scope="row" |2020
+| colspan="5" style="text-align:center;" |''No NWSL season or playoffs; [[2020 NWSL season|2020 NWSL Challenge Cup and 2020 NWSL Fall Series]]''
+|-
+! scope="row" |2021
+| rowspan="3" style="text-align:center;" |Top 6
+| rowspan="3" style="text-align:center;" |3
+(bye for
+top 2 seeds)
+| rowspan="6" style="text-align:center;" |Predetermined site
+|[[Lynn Family Stadium]]
+|Louisville, Kentucky
+|-
+! scope="row" |2022
+|[[Audi Field]]
+|Washington, D.C.
+|-
+! scope="row" |2023
+|[[Snapdragon Stadium]]
+|San Diego, California
+|-
+! scope="row" |2024
+| rowspan="3" style="text-align:center;" |Top 8
+| rowspan="3" style="text-align:center;" |3
+| [[CPKC Stadium]]
+| Kansas City, Missouri
+|-
+! scope="row" |2025
+| [[PayPal Park]]
+| San Jose, California
+|-
+! scope="row" | 2026
+| [[Audi Field]]
+| Washington, D.C.
+|}
+'''Sources:''' {{Cite press release |url=https://www.nwslsoccer.com/news/quarterfinal-round-set-ahead-of-2026-nwsl-playoffs-presented-by-google-pixel |title=Quarterfinal Round Set Ahead of 2026 NWSL Playoffs |date=November 2, 2026 |access-date=November 3, 2026 |publisher=National Women's Soccer League}} {{Cite press release |url=https://www.nwslsoccer.com/news/2025-nwsl-championship-presented-by-google-pixel-to-be-staged-at-paypal-park-in-san-jose-california |title=2025 NWSL Championship to be Staged at PayPal Park in San Jose, California |date=June 13, 2025 |access-date=November 3, 2026 |publisher=National Women's Soccer League}}
+===Tiebreakers===
+The initial determining factor for a team's position in the standings is most points earned, with [[three points for a win|three points earned for a win]], one point for a draw, and none for a loss. Since the [[2022 National Women's Soccer League season|2022 season]], if at least two teams tie in point total, when determining rank and playoff qualification and seeding, the NWSL uses the following tiebreaker rules, going down the list until all teams are ranked. {{rp|page=6}}
+# Overall [[goal difference]]
+# Most total wins (regular season only)
+# Most goals scored (regular season only)
+# Head-to-head results (total points accumulated)
+# Head-to-head most goals scored
+# Fewest disciplinary points accumulated:
+#* First yellow card: -1 point
+#* Indirect red card (second yellow card): -3 points
+#* Direct red card: -4 points
+#* Yellow card and direct red card: -5 points
+#* Only one of the above point totals shall be applied to a player in a single game.
+# Coin flip (2 teams)/Drawing of lots (3+ teams)
+If two clubs remain tied after another club with the same number of points advances during any step, the tie breaker reverts to step 1 of the two-club format.
+Prior to the 2022 season, the first tiebreaker was head-to-head record. {{rp|page=6}}
+==Playoff series history==
+===2013 season===
+{{further|2013 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[Western New York Flash|Western NY Flash]]
+| RD1-score1 = 2
+| RD1-seed2 = 4
+| RD1-team2 = [[Gotham FC|Sky Blue FC]]{{efn|name="njy"}}
+| RD1-score2 = 0
+| RD1-seed3 = 2
+| RD1-team3 = [[FC Kansas City]]
+| RD1-score3 = 2
+| RD1-seed4 = 3
+| RD1-team4 = [[Portland Thorns FC]] {{aet}}
+| RD1-score4 = 3
+| RD2-seed1 = 1
+| RD2-team1 = [[Western New York Flash|Western NY Flash]]
+| RD2-score1 = 0
+| RD2-seed2 = 3
+| RD2-team2 = [[Portland Thorns FC]]
+| RD2-score2 = 2
+}}
+===2014 season===
+{{further|2014 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[Seattle Reign FC]]
+| RD1-score1 = 2
+| RD1-seed2 = 4
+| RD1-team2 = [[Washington Spirit]]
+| RD1-score2 = 1
+| RD1-seed3 = 2
+| RD1-team3 = [[FC Kansas City]]
+| RD1-score3 = 2
+| RD1-seed4 = 3
+| RD1-team4 = [[Portland Thorns FC]]
+| RD1-score4 = 0
+| RD2-seed1 = 1
+| RD2-team1 = [[Seattle Reign FC]]
+| RD2-score1 = 1
+| RD2-seed2 = 2
+| RD2-team2 = [[FC Kansas City]]
+| RD2-score2 = 2
+}}
+===2015 season===
+{{further|2015 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[Seattle Reign FC]]
+| RD1-score1 = 3
+| RD1-seed2 = 4
+| RD1-team2 = [[Washington Spirit]]
+| RD1-score2 = 0
+| RD1-seed3 = 2
+| RD1-team3 = [[Chicago Red Stars]]
+| RD1-score3 = 0
+| RD1-seed4 = 3
+| RD1-team4 = [[FC Kansas City]]
+| RD1-score4 = 3
+| RD2-seed1 = 1
+| RD2-team1 = [[Seattle Reign FC]]
+| RD2-score1 = 0
+| RD2-seed2 = 3
+| RD2-team2 = [[FC Kansas City]]
+| RD2-score2 = 1
+}}
+===2016 season===
+{{further|2016 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[Portland Thorns FC]]
+| RD1-score1 = 3
+| RD1-seed2 = 4
+| RD1-team2 = [[Western New York Flash|Western NY Flash]] {{aet}}
+| RD1-score2 = 4
+| RD1-seed3 = 2
+| RD1-team3 = [[Washington Spirit]] {{aet}}
+| RD1-score3 = 2
+| RD1-seed4 = 3
+| RD1-team4 = [[Chicago Red Stars]]
+| RD1-score4 = 1
+| RD2-seed1 = 4
+| RD2-team1 = [[Western New York Flash|Western NY Flash]] {{pso}}
+| RD2-score1 = 2 (3)
+| RD2-seed2 = 2
+| RD2-team2 = [[Washington Spirit]]
+| RD2-score2 = 2 (2)
+}}
+===2017 season===
+{{further|2017 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[North Carolina Courage|NC Courage]]
+| RD1-score1 = 1
+| RD1-seed2 = 4
+| RD1-team2 = [[Chicago Red Stars]]
+| RD1-score2 = 0
+| RD1-seed3 = 2
+| RD1-team3 = [[Portland Thorns FC]]
+| RD1-score3 = 4
+| RD1-seed4 = 3
+| RD1-team4 = [[Orlando Pride]]
+| RD1-score4 = 1
+| RD2-seed1 = 1
+| RD2-team1 = [[North Carolina Courage|NC Courage]]
+| RD2-score1 = 0
+| RD2-seed2 = 2
+| RD2-team2 = [[Portland Thorns FC]]
+| RD2-score2 = 1
+}}
+===2018 season===
+{{further|2018 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[North Carolina Courage|NC Courage]]
+| RD1-score1 = 2
+| RD1-seed2 = 4
+| RD1-team2 = [[Chicago Red Stars]]
+| RD1-score2 = 0
+| RD1-seed3 = 2
+| RD1-team3 = [[Portland Thorns FC]]
+| RD1-score3 = 2
+| RD1-seed4 = 3
+| RD1-team4 = [[Seattle Reign FC]]
+| RD1-score4 = 1
+| RD2-seed1 = 1
+| RD2-team1 = [[North Carolina Courage|NC Courage]]
+| RD2-score1 = 3
+| RD2-seed2 = 2
+| RD2-team2 = [[Portland Thorns FC]]
+| RD2-score2 = 0
+}}
+===2019 season===
+{{further|2019 National Women's Soccer League season}}
+{{4TeamBracket
+| RD1 = '''Semifinals'''
+| RD2 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 1
+| RD1-team1 = [[North Carolina Courage|NC Courage]] {{aet}}
+| RD1-score1 = 4
+| RD1-seed2 = 4
+| RD1-team2 = [[Seattle Reign FC|Reign FC]]{{efn|name="rgn"}}
+| RD1-score2 = 1
+| RD1-seed3 = 2
+| RD1-team3 = [[Chicago Red Stars]]
+| RD1-score3 = 1
+| RD1-seed4 = 3
+| RD1-team4 = [[Portland Thorns FC]]
+| RD1-score4 = 0
+| RD2-seed1 = 1
+| RD2-team1 = [[North Carolina Courage|NC Courage]]
+| RD2-score1 = 4
+| RD2-seed2 = 2
+| RD2-team2 = [[Chicago Red Stars]]
+| RD2-score2 = 0
+}}
+===2020 season===
+{{further|2020 National Women's Soccer League season}}
+The NWSL canceled its regular season and playoffs in 2020 due to the [[impact of the COVID-19 pandemic on sports]].
+===2021 season===
+{{further|2021 National Women's Soccer League season}}
+{{6TeamBracket
+| RD1 = '''First round'''
+| RD2 = '''Semifinals'''
+| RD3 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| RD1-seed1 = 4
+| RD1-team1 = [[Chicago Red Stars]]
+| RD1-score1 = 1
+| RD1-seed2 = 5
+| RD1-team2 = [[Gotham FC|NJ/NY Gotham FC]]{{efn|name="njy"}}
+| RD1-score2 = 0
+| RD1-seed3 = 3
+| RD1-team3 = [[Washington Spirit]] {{aet}}
+| RD1-score3 = 1
+| RD1-seed4 = 6
+| RD1-team4 = [[North Carolina Courage|NC Courage]]
+| RD1-score4 = 0
+| RD2-seed1 = 1
+| RD2-team1 = [[Portland Thorns FC]]
+| RD2-score1 = 0
+| RD2-seed2 = 4
+| RD2-team2 = [[Chicago Red Stars]]
+| RD2-score2 = 2
+| RD2-seed3 = 2
+| RD2-team3 = [[Seattle Reign FC|OL Reign]]{{efn|name="rgn"}}
+| RD2-score3 = 1
+| RD2-seed4 = 3
+| RD2-team4 = [[Washington Spirit]]
+| RD2-score4 = 2
+| RD3-seed1 = 4
+| RD3-team1 = [[Chicago Red Stars]]
+| RD3-score1 = 1
+| RD3-seed2 = 3
+| RD3-team2 = [[Washington Spirit]] {{aet}}
+| RD3-score2 = 2
+}}
+===2022 season===
+{{further|2022 National Women's Soccer League season}}
+{{6TeamBracket
+| RD1 = '''First round'''
+| RD2 = '''Semifinals'''
+| RD3 = '''Championship'''
+| score-width = 35px
+| boldwinner = yes
+| compact = y
+| seeds = y
+| byes =
+| RD1-omit = 1/2/5/6
+| RD1-group1 =
+| RD1-group2 =
+| RD2-group1 =
+| RD1-seed1 = 4
+| RD1-team1 = [[Houston Dash]]
+| RD1-score1 = 1
+| RD1-seed2 = 5
+| RD1-team2 = [[Kansas City Current]]
+| RD1-score2 = 2
+| RD1-seed3 = 3
+| RD1-team3 = [[San Diego Wave FC]]
+| RD1-score3 = 2
+| RD1-seed4 = 6
+| RD1-team4 = [[Chicago Red Stars]]
+| RD1-score4 = 1
+| RD2-seed1 = 1
+| RD2-team1 = [[Seattle Reign FC|OL Reign]]{{efn|name="rgn"}}
+| RD2-score1 = 0
+| RD2-seed2 = 5
+| RD2-team2 = [[Kansas City Current]]
+| RD2-score2 = 2
+| RD2-seed3 = 2
+| RD2-team3 = [[Portland Thorns FC]]
+| RD2-score3 = 2
+| RD2-seed4 = 3
+| RD2-team4 = [[San Diego Wave FC]]
+| RD2-score4 = 1
+| RD3-seed1 = 5
+| RD3-team1 = [[Kansas City Current]]
+| RD3-score1 = 0
+| RD3-seed2 = 2
+| RD3-team2 = [[Portland Thorns FC]]
+| RD3-score2 = 2
+}}
+===2023 season===
+{{further|2023 National Women's Soccer League season}}
+{{#section-h:2023 National Women's Soccer League season|Bracket}}
+===2024 season===
+{{further|2024 National Women's Soccer League season}}
+{{#section-h:2024 National Women's Soccer League season|Bracket}}
+===2025 season===
+{{further|2025 National Women's Soccer League season}}
+{{#section-h:2025 National Women's Soccer League season|Bracket}}
+===2026 season===
+{{further|2026 National Women's Soccer League season}}
+{{#section-h:2026 National Women's Soccer League season|Bracket}}
+==Records and statistics==
+{{further|NWSL records and statistics}}
+{{updated|November 14, 2026}}
+''Italics'' indicates a defunct team.
+=== Playoff results===
+{| class="wikitable sortable"
+|-
+! scope="col" | Club
+! scope="col" | Won
+! scope="col" | Runner-up
+! scope="col" | Years won
+! scope="col" | Years runner-up
+|-
+| [[Portland Thorns FC]] || {{center|3}} || {{center|1}} || [[2013 NWSL season|2013]], [[2017 NWSL season|2017]], [[2022 NWSL season|2022]] || [[2018 NWSL season|2018]]
+|-
+| [[North Carolina Courage]] || {{center|2}} || {{center|1}} || [[2018 NWSL season|2018]], [[2019 NWSL season|2019]] || [[2017 NWSL season|2017]]
+|-
+| ''[[FC Kansas City]]'' || {{center|2}} || {{center|0}} || [[2014 NWSL season|2014]], [[2015 NWSL season|2015]] ||
+|-
+| [[Gotham FC]]{{efn|name="njy"}} || {{center|2}} || {{center|0}} || [[2023 National Women's Soccer League season|2023]], [[2025 National Women's Soccer League season|2025]] ||
+|-
+| [[Washington Spirit]] || {{center|1}} || {{center|3}} || [[2021 NWSL season|2021]] || [[2016 NWSL season|2016]], [[2024 NWSL season|2024]], [[2025 NWSL season|2025]]
+|-
+| ''[[Western New York Flash]]'' || {{center|1}} || {{center|1}} || [[2016 NWSL season|2016]] ||[[2013 NWSL season|2013]]
+|-
+| [[Kansas City Current]] || {{center|1}} || {{center|1}} || [[2026 NWSL season|2026]] || [[2022 NWSL season|2022]]
+|-
+| [[Orlando Pride]] || {{center|1}} || {{center|0}} || [[2024 National Women's Soccer League season|2024]] ||
+|-
+| [[Seattle Reign FC]]{{efn|name="rgn"}} || {{center|0}} || {{center|3}}|| || [[2014 NWSL season|2014]], [[2015 NWSL season|2015]], [[2023 NWSL Championship|2023]]
+|-
+| [[Chicago Stars FC]]{{efn|name=stars}} || {{center|0}} || {{center|2}} || || [[2019 NWSL season|2019]], [[2021 NWSL season|2021]]
+|}
+===Playoff records===
+{| class="wikitable sortable" style="text-align:center"
+|-
+! Team
+! {{Abbr|GP|Games played}}
+! {{Abbr|W|Wins}}
+! {{Abbr|L|Losses}}
+! {{Abbr|Last playoff|Most recent playoff appearance}}
+! {{Abbr|Last title|Most recent title}}
+|-
+| {{left}}[[Portland Thorns FC]] || 17 || 8 || 9 || 2026 || 2022
+|-
+| {{left}}[[Washington Spirit]] || 14 || 10 || 4 || 2026 || 2021
+|-
+| {{left}}[[Seattle Reign FC]]{{efn|name="rgn"}} || 13 || 4 || 9 || 2026 || –
+|-
+| {{left}}[[Chicago Stars FC]]{{efn|name=stars}} || 11 || 3 || 8 || 2024 || –
+|-
+| {{left}}[[Gotham FC]]{{efn|name="njy"}} || 11 || 8 || 3 || 2026 || 2025
+|-
+| {{left}}[[North Carolina Courage]] || 9 || 5 || 4 || 2024 || 2019
+|-
+| {{left}}[[Kansas City Current]] || 7 || 4 || 3 || 2026 || –
+|-
+| {{left}}[[Orlando Pride]] || 6 || 4 || 2 || 2025 || 2024
+|-
+| {{left}}''[[FC Kansas City]]'' || 5 || 4 || 1 || 2015 || 2015
+|-
+| {{left}}[[San Diego Wave FC]] || 5 || 1 || 4 || 2026 || –
+|-
+| {{left}}''[[Western New York Flash]]'' || 4 || 3 || 1 || 2016 || 2016
+|-
+| {{left}}[[Angel City FC]] || 2 || 0 || 2 || 2026 || –
+|-
+| {{left}}[[Utah Royals]] || 2 || 1 || 1 || 2026 || –
+|-
+| {{left}}[[Houston Dash]] || 1 || 0 || 1 || 2022 || –
+|-
+| {{left}}[[Bay FC]] || 1 || 0 || 1 || 2024 || –
+|-
+| {{left}}[[Racing Louisville FC]] || 1 || 0 || 1 || 2025 || –
+|-
+| {{left}}''[[Boston Breakers]]'' || 0 || 0 || 0 || – || –
+|-
+| {{left}}[[Boston Legacy FC]] || 0 || 0 || 0 || – || –
+|-
+| {{left}}[[Denver Summit FC]] || 0 || 0 || 0 || – || –
+|}
+=== Appearances by team ===
+{| class="wikitable sortable" style="text-align:center"
+|-
+! scope="col" | Team
+! scope="col" | {{Abbr|App.|Appearances}}
+! scope="col" | {{Abbr|Last|Most recent appearance}}
+|-
+| {{left}}[[Portland Thorns FC]] || 12 || 2026
+|-
+| {{left}}[[Chicago Stars FC]]{{efn|name=stars}} || 8 || 2024
+|-
+| {{left}}[[Seattle Reign FC]]{{efn|name="rgn"}} || 9 || 2026
+|-
+| {{left}}[[North Carolina Courage]] || 6 || 2024
+|-
+| {{left}}[[Washington Spirit]] || 6 || 2026
+|-
+| {{left}}[[Gotham FC]]{{efn|name="njy"}} || 6 || 2026
+|-
+| {{left}}[[San Diego Wave FC]] || 4 || 2026
+|-
+| {{left}}''[[FC Kansas City]]'' || 3 || 2015
+|-
+| {{left}}[[Kansas City Current]] || 4 || 2026
+|-
+| {{left}}[[Orlando Pride]] || 3 || 2025
+|-
+| {{left}}''[[Western New York Flash]]'' || 2 || 2016
+|-
+| {{left}}[[Angel City FC]] || 2 || 2026
+|-
+| {{left}}[[Houston Dash]] || 1 || 2022
+|-
+| {{left}}[[Bay FC]] || 1 || 2024
+|-
+| {{left}}[[Racing Louisville FC]] || 1 || 2025
+|-
+| {{left}}[[Utah Royals]] || 1 || 2026
+|-
+| {{left}}''[[Boston Breakers]]''
+| rowspan=3 colspan=4 | ''No playoff appearances''
+|-
+| {{left}}[[Boston Legacy FC]]
+|-
+| {{left}}[[Denver Summit FC]]
+|}
+==Notes==
+{{Notelist|refs=
+{{efn|name=stars|Known as Chicago Red Stars until 2025.}}
+{{efn|name="njy"|Known as Sky Blue FC until 2020, NJ/NY Gotham FC 2021–2024.}}
+{{efn|name="rgn"|Seattle Reign FC was previously known as Reign FC (2019) and OL Reign (2020–2023).}}
+}}
+==References==
+{{Reflist|refs=
+{{cite press release |title=2013 Competition Rules and Regulations |url=http://www.nwslsoccer.com/home/about/732759.html |publisher=National Women's Soccer League |access-date=July 17, 2023 |archive-url=https://web.archive.org/web/20131102070230/http://nwslsoccer.com/home/about/732759.html |archive-date=November 2, 2013 |url-status=dead}}
+{{cite press release |title=Rules & Regulations |url=http://nwslsoccer.com/rules-regulations |publisher=National Women's Soccer League |access-date=July 17, 2023 |archive-url=https://web.archive.org/web/20191118144945/http://www.nwslsoccer.com/rules-regulations |archive-date=November 18, 2019 |url-status=dead}}
+{{cite press release |title=2021 Competition Rules & Regulations |url=https://www.nwslsoccer.com/2021-competition-rules |publisher=National Women's Soccer League |access-date=July 17, 2023 |archive-url=https://web.archive.org/web/20211019040005/https://www.nwslsoccer.com/2021-competition-rules |archive-date=October 19, 2021 |url-status=live}}
+{{cite press release |title=2022 Competition Rules & Regulations |url=https://www.nwslsoccer.com/documents/2022/5/19/2022_Competition_Rules.pdf |publisher=[[National Women's Soccer League]] |access-date=September 22, 2022 |date=May 19, 2022 |archive-url=https://web.archive.org/web/20220921064012/https://www.nwslsoccer.com/documents/2022/5/19/2022_Competition_Rules.pdf |archive-date=September 21, 2022 |url-status=live}}
+}}
+==External links==
+* {{Official website|https://www.nwslsoccer.com}}
+{{National Women's Soccer League}}
+{{Association football playoffs}}
+{{Soccer in the United States}}
+[[Category:Recurring sporting events established in 2013]]
+[[Category:National Women's Soccer League|Playoffs]]

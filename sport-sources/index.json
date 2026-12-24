@@ -1,0 +1,75 @@
+{
+  "fetchedAt": "2026-12-24T02:15:25.151Z",
+  "results": [
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2024",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "01-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2024_knockout_stage",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=2024_Copa_Am%C3%A9rica",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "03-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=2024_Copa_Am%C3%A9rica_knockout_stage",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "04-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=2023_FIFA_Women%27s_World_Cup",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "05-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=2023_FIFA_Women%27s_World_Cup_knockout_stage",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "06-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=2026_NCAA_Division_I_men%27s_ice_hockey_tournament",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "07-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=NWSL_playoffs",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "08-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=UEFA_Euro_2028",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "09-en.wikipedia.org.txt"
+    },
+    {
+      "url": "https://en.wikipedia.org/w/index.php?action=raw&title=2027_FIFA_Women%27s_World_Cup",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "10-en.wikipedia.org.txt"
+    }
+  ]
+}
