@@ -204,7 +204,8 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
   it('names each roster player\'s position and the test data provider league, so a site with no roster sync rosters the players its box scores name', () => {
     expect(nfl.testDataRoster).toEqual({ providerLeagueCode: 'nfl', quietAfterMinutes: 90, typicalGameMinutes: 210, statCorrectionHours: 48 });
     const positions = new Set((nfl.rosterPlayers ?? []).map((player) => player.position));
-    expect([...positions].sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['FB', 'QB', 'RB', 'TE', 'WR']);
+    // Two offensive tackles caught passes in the Wild Card and Divisional games (#3721).
+    expect([...positions].sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['FB', 'OT', 'QB', 'RB', 'TE', 'WR']);
     expect((nfl.rosterPlayers ?? []).find((player) => player.name === 'Drake Maye')?.position).toBe('QB');
   });
 
@@ -224,31 +225,37 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
     expect(matches[12]).toMatchObject({ isNeutralSite: true, result: { winner: 'AWAY', homeScore: 13, awayScore: 29 } });
   });
 
-  it('carries the Super Bowl\'s score at the end of each of the first three quarters, the Seahawks ahead 3-0, 9-0 and 12-0, and no other game\'s', () => {
+  it('carries every game\'s score at the end of each period before its last, the Super Bowl\'s Seahawks ahead 3-0, 9-0 and 12-0, and an overtime game\'s four quarters', () => {
     expect(matches[12].periodScores).toEqual([
       { periodNumber: 1, homeScore: 0, awayScore: 3 },
       { periodNumber: 2, homeScore: 0, awayScore: 9 },
       { periodNumber: 3, homeScore: 0, awayScore: 12 },
     ]);
-    expect(matches.slice(0, 12).every((match) => match.periodScores === undefined)).toBe(true);
+    expect(matches.map((match) => match.periodScores?.length)).toEqual([3, 3, 3, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3]);
+    // Denver beat Buffalo 33-30 in overtime, level at 30 after four quarters (#3721).
+    expect(matches[6].periodScores?.at(-1)).toEqual({ periodNumber: 4, homeScore: 30, awayScore: 30 });
   });
-  it('carries box scores for both conference championships and the Super Bowl, each line on the team its player played for there', () => {
+  it('carries a box score for every game, each line on the team its player played for there', () => {
     const boxScores = playoffs.boxScores ?? [];
-    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber, box.lines.length])).toEqual([[3, 1, 1, 18], [3, 2, 1, 15], [4, 1, 1, 17]]);
+    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber, box.lines.length])).toEqual([
+      [1, 1, 1, 19], [1, 2, 1, 18], [1, 3, 1, 19], [1, 4, 1, 21], [1, 5, 1, 16], [1, 6, 1, 16],
+      [2, 1, 1, 21], [2, 2, 1, 17], [2, 3, 1, 19], [2, 4, 1, 20],
+      [3, 1, 1, 18], [3, 2, 1, 15], [4, 1, 1, 17],
+    ]);
     const teamOf = new Map((nfl.rosterPlayers ?? []).map((player) => [player.key, player.team]));
     const teamsIn = (box: (typeof boxScores)[number]) => [...new Set(box.lines.map((line) => teamOf.get(line.player)))].sort((left, right) => String(left).localeCompare(String(right)));
-    expect(boxScores.map(teamsIn)).toEqual([
+    expect(boxScores.slice(-3).map(teamsIn)).toEqual([
       ['nfl-denver-broncos', 'nfl-new-england-patriots'],
       ['nfl-los-angeles-rams', 'nfl-seattle-seahawks'],
       ['nfl-new-england-patriots', 'nfl-seattle-seahawks'],
     ]);
-    expect(boxScores[2].lines.find((line) => line.player === 'nfl-drake-maye')?.stats).toEqual({ PASSING_TOUCHDOWNS: 2, PASSING_YARDS: 295, RUSHING_YARDS: 37 });
+    expect(boxScores[12].lines.find((line) => line.player === 'nfl-drake-maye')?.stats).toEqual({ PASSING_TOUCHDOWNS: 2, PASSING_YARDS: 295, RUSHING_YARDS: 37 });
   });
 
   it('names every team and every box score player by their BALLDONTLIE id, so they load as the participants the feed syncs', () => {
     expect(nfl.players.every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
     expect(nfl.players.find((player) => player.key === 'nfl-new-england-patriots')?.feedIds).toEqual({ BALLDONTLIE: '1' });
-    expect((nfl.rosterPlayers ?? []).length).toBe(36);
+    expect((nfl.rosterPlayers ?? []).length).toBe(145);
     expect((nfl.rosterPlayers ?? []).every((player) => player.feedIds?.BALLDONTLIE !== undefined)).toBe(true);
     expect(nfl.rosterPlayers?.find((player) => player.key === 'nfl-drake-maye')?.feedIds).toEqual({ BALLDONTLIE: '279866' });
   });

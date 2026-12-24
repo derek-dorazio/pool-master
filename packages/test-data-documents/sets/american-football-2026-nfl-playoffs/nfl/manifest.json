@@ -1,5 +1,5 @@
 {
-  "provenance": "NFL, 2026: the whole season of american-football-2026-nfl-playoffs-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-04\",\"gatheredBy\":\"load-sport-data, the 2025 season NFL playoffs as played: seeds from Wikipedia, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Odds to win are made up. Super Bowl LX's quarter scores (Seattle 3, 9, 12 after the first three quarters; New England 0) from the ESPN game page's linescore, cross-checked against the Pro Football Reference scoring summary. Box scores (#2031): the conference championships' and Super Bowl LX's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against nflverse's weekly player stats, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and player's BALLDONTLIE id, read from the BALLDONTLIE NFL teams and players endpoints on 2026-12-04 and matched by name and team. Birth countries from ESPN's team rosters. Roster players' positions from the BALLDONTLIE NFL players endpoint, read by each player's BALLDONTLIE id on 2026-12-22 (#3225). The test data roster's provider league takes BALLDONTLIE's NFL league's code and timing. The file carries no regular-season games by design: before the Wild Card every player is rated at their position's baseline (the rating of a player with no completed Game), which fills every Clutch Card tier, so no history needs adding.\",\"sources\":[{\"name\":\"ESPN NFL scoreboard, Wild Card round\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=1&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, Divisional round\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=2&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, Conference Championships\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=3&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, Super Bowl LX\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=5&dates=2025\"},{\"name\":\"2025-26 NFL playoffs (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_NFL_playoffs\"},{\"name\":\"Super Bowl LX game page (ESPN)\",\"url\":\"https://www.espn.com/nfl/game/_/gameId/401772988/seahawks-patriots\"},{\"name\":\"Super Bowl LX box score (Pro Football Reference)\",\"url\":\"https://www.pro-football-reference.com/boxscores/202602080nwe.htm\"},{\"name\":\"ESPN NFL, AFC Championship box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772986\"},{\"name\":\"ESPN NFL, NFC Championship box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772987\"},{\"name\":\"ESPN NFL, Super Bowl LX box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772988\"},{\"name\":\"nflverse player stats by week, 2025 season\",\"url\":\"https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv\"},{\"name\":\"BALLDONTLIE NFL teams\",\"url\":\"https://api.balldontlie.io/nfl/v1/teams\"},{\"name\":\"BALLDONTLIE NFL players\",\"url\":\"https://api.balldontlie.io/nfl/v1/players\"},{\"name\":\"ESPN NFL team roster 7\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/7/roster\"},{\"name\":\"ESPN NFL team roster 17\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/17/roster\"},{\"name\":\"ESPN NFL team roster 14\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/14/roster\"},{\"name\":\"ESPN NFL team roster 26\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/26/roster\"}]}",
+  "provenance": "NFL, 2026: the whole season of american-football-2026-nfl-playoffs-test.json, converted to documents by to-documents.ts. The file's odds to win are left out: no feed of ours sends odds, so a field has none until a root admin enters them. That file's provenance: {\"gatheredAt\":\"2026-12-23\",\"gatheredBy\":\"load-sport-data, the 2025 season NFL playoffs as played: seeds from Wikipedia, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Odds to win are made up. Super Bowl LX's quarter scores (Seattle 3, 9, 12 after the first three quarters; New England 0) from the ESPN game page's linescore, cross-checked against the Pro Football Reference scoring summary. Box scores (#2031, #3721): every game's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against nflverse's weekly player stats, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and player's BALLDONTLIE id, read from the BALLDONTLIE NFL teams and players endpoints on 2026-12-04 and matched by name and team. Birth countries from ESPN's team rosters. Roster players' positions from the BALLDONTLIE NFL players endpoint, read by each player's BALLDONTLIE id on 2026-12-22 (#3225). The test data roster's provider league takes BALLDONTLIE's NFL league's code and timing. The file carries no regular-season games by design: before the Wild Card every player is rated at their position's baseline (the rating of a player with no completed Game), which fills every Clutch Card tier, so no history needs adding. #3721 (read 2026-12-23): the Wild Card and Divisional games' box scores from ESPN's game summaries, which agree player by player with nflverse's weekly player stats; the same rule rebuilds the three earlier box scores from nflverse exactly. Every game's quarter scores: the Wild Card and Divisional games' from ESPN's game summaries, which agree with BALLDONTLIE's NFL games endpoint; the conference championships' from BALLDONTLIE's NFL games endpoint. The 109 roster players those box scores add take their BALLDONTLIE ids and positions from the BALLDONTLIE NFL players endpoint, matched by name and told apart by nflverse's position and college where two share a name; their birth countries are not yet read, so they state none.\",\"sources\":[{\"name\":\"ESPN NFL scoreboard, Wild Card round\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=1&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, Divisional round\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=2&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, Conference Championships\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=3&dates=2025\"},{\"name\":\"ESPN NFL scoreboard, Super Bowl LX\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=3&week=5&dates=2025\"},{\"name\":\"2025-26 NFL playoffs (Wikipedia)\",\"url\":\"https://en.wikipedia.org/wiki/2025%E2%80%9326_NFL_playoffs\"},{\"name\":\"Super Bowl LX game page (ESPN)\",\"url\":\"https://www.espn.com/nfl/game/_/gameId/401772988/seahawks-patriots\"},{\"name\":\"Super Bowl LX box score (Pro Football Reference)\",\"url\":\"https://www.pro-football-reference.com/boxscores/202602080nwe.htm\"},{\"name\":\"ESPN NFL, AFC Championship box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772986\"},{\"name\":\"ESPN NFL, NFC Championship box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772987\"},{\"name\":\"ESPN NFL, Super Bowl LX box score\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772988\"},{\"name\":\"nflverse player stats by week, 2025 season\",\"url\":\"https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv\"},{\"name\":\"BALLDONTLIE NFL teams\",\"url\":\"https://api.balldontlie.io/nfl/v1/teams\"},{\"name\":\"BALLDONTLIE NFL players\",\"url\":\"https://api.balldontlie.io/nfl/v1/players\"},{\"name\":\"ESPN NFL team roster 7\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/7/roster\"},{\"name\":\"ESPN NFL team roster 17\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/17/roster\"},{\"name\":\"ESPN NFL team roster 14\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/14/roster\"},{\"name\":\"ESPN NFL team roster 26\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/26/roster\"},{\"name\":\"ESPN NFL game summaries, Wild Card and Divisional rounds\",\"url\":\"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772979\"},{\"name\":\"nflverse weekly player stats, 2025\",\"url\":\"https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv\"},{\"name\":\"nflverse players\",\"url\":\"https://github.com/nflverse/nflverse-data/releases/download/players/players.csv\"},{\"name\":\"BALLDONTLIE NFL games, 2025 postseason\",\"url\":\"https://api.balldontlie.io/nfl/v1/games?seasons[]=2025&postseason=true\"},{\"name\":\"BALLDONTLIE NFL players\",\"url\":\"https://api.balldontlie.io/nfl/v1/players\"}]}",
   "sportLeagueUrlSegment": "nfl",
   "providerLeague": {
     "code": "test-nfl",
@@ -23,91 +23,131 @@
       "dueAt": "2026-01-11T01:00:00.000Z"
     },
     {
-      "file": "05-field.json",
+      "file": "05-box-scores.json",
+      "dueAt": "2026-01-11T01:00:00.000Z"
+    },
+    {
+      "file": "06-field.json",
       "dueAt": "2026-01-11T04:30:00.000Z"
     },
     {
-      "file": "06-scores.json",
+      "file": "07-scores.json",
       "dueAt": "2026-01-11T04:30:00.000Z"
     },
     {
-      "file": "07-field.json",
-      "dueAt": "2026-01-11T21:30:00.000Z"
-    },
-    {
-      "file": "08-scores.json",
-      "dueAt": "2026-01-11T21:30:00.000Z"
+      "file": "08-box-scores.json",
+      "dueAt": "2026-01-11T04:30:00.000Z"
     },
     {
       "file": "09-field.json",
-      "dueAt": "2026-01-12T01:00:00.000Z"
+      "dueAt": "2026-01-11T21:30:00.000Z"
     },
     {
       "file": "10-scores.json",
-      "dueAt": "2026-01-12T01:00:00.000Z"
+      "dueAt": "2026-01-11T21:30:00.000Z"
     },
     {
-      "file": "11-scores.json",
-      "dueAt": "2026-01-12T04:45:00.000Z"
+      "file": "11-box-scores.json",
+      "dueAt": "2026-01-11T21:30:00.000Z"
     },
     {
       "file": "12-field.json",
-      "dueAt": "2026-01-13T04:45:00.000Z"
+      "dueAt": "2026-01-12T01:00:00.000Z"
     },
     {
       "file": "13-scores.json",
-      "dueAt": "2026-01-13T04:45:00.000Z"
+      "dueAt": "2026-01-12T01:00:00.000Z"
     },
     {
-      "file": "14-scores.json",
-      "dueAt": "2026-01-18T01:00:00.000Z"
+      "file": "14-box-scores.json",
+      "dueAt": "2026-01-12T01:00:00.000Z"
     },
     {
       "file": "15-scores.json",
-      "dueAt": "2026-01-18T04:30:00.000Z"
+      "dueAt": "2026-01-12T04:45:00.000Z"
     },
     {
-      "file": "16-field.json",
-      "dueAt": "2026-01-18T23:30:00.000Z"
+      "file": "16-box-scores.json",
+      "dueAt": "2026-01-12T04:45:00.000Z"
     },
     {
-      "file": "17-scores.json",
-      "dueAt": "2026-01-18T23:30:00.000Z"
+      "file": "17-field.json",
+      "dueAt": "2026-01-13T04:45:00.000Z"
     },
     {
-      "file": "18-field.json",
-      "dueAt": "2026-01-19T03:00:00.000Z"
+      "file": "18-scores.json",
+      "dueAt": "2026-01-13T04:45:00.000Z"
     },
     {
-      "file": "19-scores.json",
-      "dueAt": "2026-01-19T03:00:00.000Z"
+      "file": "19-box-scores.json",
+      "dueAt": "2026-01-13T04:45:00.000Z"
     },
     {
       "file": "20-scores.json",
-      "dueAt": "2026-01-25T23:30:00.000Z"
+      "dueAt": "2026-01-18T01:00:00.000Z"
     },
     {
       "file": "21-box-scores.json",
-      "dueAt": "2026-01-25T23:30:00.000Z"
+      "dueAt": "2026-01-18T01:00:00.000Z"
     },
     {
-      "file": "22-field.json",
-      "dueAt": "2026-01-26T03:00:00.000Z"
+      "file": "22-scores.json",
+      "dueAt": "2026-01-18T04:30:00.000Z"
     },
     {
-      "file": "23-scores.json",
-      "dueAt": "2026-01-26T03:00:00.000Z"
+      "file": "23-box-scores.json",
+      "dueAt": "2026-01-18T04:30:00.000Z"
     },
     {
-      "file": "24-box-scores.json",
-      "dueAt": "2026-01-26T03:00:00.000Z"
+      "file": "24-field.json",
+      "dueAt": "2026-01-18T23:30:00.000Z"
     },
     {
       "file": "25-scores.json",
-      "dueAt": "2026-02-09T03:00:00.000Z"
+      "dueAt": "2026-01-18T23:30:00.000Z"
     },
     {
       "file": "26-box-scores.json",
+      "dueAt": "2026-01-18T23:30:00.000Z"
+    },
+    {
+      "file": "27-field.json",
+      "dueAt": "2026-01-19T03:00:00.000Z"
+    },
+    {
+      "file": "28-scores.json",
+      "dueAt": "2026-01-19T03:00:00.000Z"
+    },
+    {
+      "file": "29-box-scores.json",
+      "dueAt": "2026-01-19T03:00:00.000Z"
+    },
+    {
+      "file": "30-scores.json",
+      "dueAt": "2026-01-25T23:30:00.000Z"
+    },
+    {
+      "file": "31-box-scores.json",
+      "dueAt": "2026-01-25T23:30:00.000Z"
+    },
+    {
+      "file": "32-field.json",
+      "dueAt": "2026-01-26T03:00:00.000Z"
+    },
+    {
+      "file": "33-scores.json",
+      "dueAt": "2026-01-26T03:00:00.000Z"
+    },
+    {
+      "file": "34-box-scores.json",
+      "dueAt": "2026-01-26T03:00:00.000Z"
+    },
+    {
+      "file": "35-scores.json",
+      "dueAt": "2026-02-09T03:00:00.000Z"
+    },
+    {
+      "file": "36-box-scores.json",
       "dueAt": "2026-02-09T03:00:00.000Z"
     }
   ]
