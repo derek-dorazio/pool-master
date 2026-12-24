@@ -58,10 +58,6 @@ export function bracketMatches(sportEventId: string, specs: readonly BracketMatc
 const { HOME, AWAY } = MatchSide;
 
 /**
- * Eight seeded teams over three rounds, every game linked to the next: 1v8 and 4v5 feed game 5,
- * 2v7 and 3v6 feed game 6, and games 5 and 6 feed the final, game 7.
- */
-/**
  * A knockout with a third-place game, as a soccer tournament plays it: quarterfinals 1 to 4,
  * semifinals 5 and 6, whose losers meet in game 7 (the third-place game) and whose winners meet in
  * the final, game 8. `quarterfinals` false leaves them out: four teams seated in the semifinals.
@@ -83,6 +79,10 @@ export function thirdPlaceBracket(quarterfinals = true, sportEventId = 'event-th
   ], slotOf);
 }
 
+/**
+ * Eight seeded teams over three rounds, every game linked to the next: 1v8 and 4v5 feed game 5,
+ * 2v7 and 3v6 feed game 6, and games 5 and 6 feed the final, game 7.
+ */
 export function eightTeamBracket(sportEventId = 'event-bracket'): SportEventRoundMatch[] {
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'T1', away: 'T8', advancesTo: { matchNumber: 5, side: HOME } },
