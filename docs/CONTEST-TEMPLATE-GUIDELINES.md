@@ -63,7 +63,8 @@ They come from the owner's league-by-league template review of November 2026.
   difference).
   - Where the field has seeds, Full is the default.
   - Where it has none (World Cup, Euro, Copa América), offer only Straight up and Escalating,
-    with Escalating as the default.
+    with Escalating as the default. A soccer tournament's draws cover its knockout alone and are
+    drawn from the teams seated in its first knockout round (#2971 slice C).
 - **A slate of one-off postseason games** (bowl games) *(checked)*: Straight up alone, one point
   per win, each game its own final. Never the league's default: its playoff keeps that. A
   regular-season week gets none: weeks are for pick'em and survivor.

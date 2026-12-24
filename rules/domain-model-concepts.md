@@ -159,7 +159,9 @@ Two readings of this chain have both been held at once, so it is worth stating p
   stopped); a walkover has no score. Screens mark the result "ret.", "w/o" or "def.".
 - **A random draw deals the picks** (`RANDOM_DRAW`, #601). The commissioner's **Run draw** deals
   every entry the same number of field members, round-robin from a seeded shuffle recorded for
-  replay; leftovers go undealt. The draw submits every entry, closes entries and reveals every
+  replay; leftovers go undealt. On a seated event the field it deals from is the teams its
+  seats hold, not every field row (`randomDrawField`, the field port's `findSeatedTeams`, #2971):
+  a soccer tournament's knockout sweepstake deals only the 32 teams in its Round of 32. The draw submits every entry, closes entries and reveals every
   pick at once. It is final: no undo, no redraw, and a dealt golfer who withdraws scores by the
   sport's normal rules.
 - **A contest's tiebreaker is a model row** (#368, #2018): `ContestScoringTiebreaker` on the

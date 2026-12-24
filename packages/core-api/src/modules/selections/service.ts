@@ -93,6 +93,7 @@ import {
   buildTierByParticipantId,
   buildValuationLookup,
   mapContestStatusToSelectionStatus,
+  randomDrawField,
 } from './selection-rules';
 import { getSelectionEngine } from './selection-engines/registry';
 import { dealRandomDraw } from './selection-engines/random-draw';
@@ -875,13 +876,16 @@ export class SelectionService {
     const sportEventId = sportEvent.id;
     // The window reads the event's games only where it closes at one Game's lock: a squares grid's.
     const windowReadsGames = contest.contestType === ContestType.SQUARES && contest.squaresGame !== undefined;
-    const [configuration, entries, field, matches] = await Promise.all([
+    const [configuration, entries, eventField, matches, seatedTeams] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       tierSetKindOf(contest.contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId),
       windowReadsGames ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
+      // A random draw on a seated event deals only its seated teams (#2971).
+      contest.contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEventId) : Promise.resolve(null),
     ]);
+    const field = randomDrawField(eventField, seatedTeams);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
     // a play-in under way does not lock a contest on the rounds after it.
     const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches);
