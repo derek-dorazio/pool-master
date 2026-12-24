@@ -91,7 +91,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       }
       for (const [ranking, ids] of idsByRanking) {
         // poolmaster-allow-query-in-loop: one update per changed ranking value, in one transaction; different values per row in one statement need the Prisma upgrade (waits on #2837)
-        await tx.participant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: { ranking } });
+        await tx.participant.updateMany({ where: { id: { in: ids }, sportLeagueId }, data: participantFactsData({ ranking }) });
       }
     });
   }
@@ -150,10 +150,10 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async edit(id: string, edit: ParticipantEdit): Promise<Participant> {
     const row = await this.prisma.participant.update({
       where: { id },
-      data: {
+      data: participantFactsData({
         ...(edit.shortName !== undefined && { shortName: edit.shortName }),
         ...(edit.ranking !== undefined && { ranking: edit.ranking }),
-      },
+      }),
     });
     return mapToParticipant(row);
   }
@@ -166,13 +166,13 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async writeFacts({ participantId, values, enterableFacts }: ParticipantFactsWrite): Promise<void> {
     await this.prisma.participant.update({
       where: { id: participantId },
-      data: {
+      data: participantFactsData({
         ...(values.name !== undefined && { name: values.name }),
         ...(values.firstName !== undefined && { firstName: values.firstName }),
         ...(values.lastName !== undefined && { lastName: values.lastName }),
         ...(values.nationality !== undefined && { nationality: values.nationality }),
         ...(values.status !== undefined && { status: values.status }),
-      },
+      }),
     });
     await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
   }
@@ -198,7 +198,7 @@ export class PrismaParticipantRepository implements ParticipantRepository {
   async refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void> {
     for (const { participantId, values } of refresh.changed) {
       // poolmaster-allow-query-in-loop: the changed participants of one provider feed, each row its own value (waits on #2835)
-      await this.prisma.participant.update({ where: { id: participantId }, data: values });
+      await this.prisma.participant.update({ where: { id: participantId }, data: participantFactsData(values) });
     }
     // What the values did to the standing overrides of the participants' own facts (#3285), with them.
     await applyAdminOverrideSyncEffects(this.prisma, refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
@@ -279,7 +279,18 @@ export function createParticipants(db: RepositoryClient | RepositoryTransactionC
 
 /** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
 export function updateParticipant(db: RepositoryClient | RepositoryTransactionClient, id: string, data: Prisma.ParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
-  return db.participant.update({ where: { id }, data, select: { id: true } });
+  return db.participant.update({ where: { id }, data: participantFactsData(data), select: { id: true } });
+}
+
+/**
+ * The data of every update of a participant's row, with the one more `version` (#3688) that tells
+ * each event's field cache the participant's facts moved. Each write of a `Participant` row in this
+ * file goes through it, so no write can change a fact and leave the version where it was; a new
+ * write method passes its data through it too. A caller writes only what changed (the bulk syncs
+ * send only the changed rows), so an unchanged participant keeps its version.
+ */
+function participantFactsData<Data extends Omit<Prisma.ParticipantUncheckedUpdateManyInput, 'version'>>(data: Data): Data & { version: { increment: 1 } } {
+  return { ...data, version: { increment: 1 } };
 }
 
 function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>): Prisma.ParticipantCreateManyInput {

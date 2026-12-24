@@ -1128,7 +1128,6 @@ export class ContestService {
         position: standsLevel ? levelPlace.position : total.position,
         displayPosition: standsLevel ? levelPlace.displayPosition : total.displayPosition,
         tiebreakerValue: total.entry.tiebreakerValue,
-        countingPickLimit: shownRow?.countingPickLimit ?? countingRule.count,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
         picks: shownRow?.picks ?? [],
         events: resultsByEntry.get(total.entryId) ?? [],

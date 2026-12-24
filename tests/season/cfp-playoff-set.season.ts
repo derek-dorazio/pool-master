@@ -15,6 +15,7 @@ import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committe
 import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
+import { scoreOfText } from '../support/score-text';
 
 const SET = 'american-football-2025-cfp/ncaamf';
 const PLAYOFF = 'cfp-2025-26';
@@ -109,7 +110,7 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
     'Oregon Ducks': 3,
     'Miami Hurricanes': 7,
   });
-  expect(board.entries.map((entry) => [entry.totalScore, entry.displayPosition])).toEqual([[11, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[11, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

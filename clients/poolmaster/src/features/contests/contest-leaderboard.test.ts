@@ -60,7 +60,6 @@ function participantFixture(
       name,
       participantType: 'INDIVIDUAL',
       status: 'ACTIVE',
-      externalIds: {},
       createdAt: '2026-04-01T00:00:00.000Z',
       updatedAt: '2026-04-01T00:00:00.000Z',
     },
@@ -94,7 +93,6 @@ function pickFixture(
   return {
     pickedAt: '2026-04-01T00:00:00.000Z',
     slot: null,
-    isCounting: true,
     isDropped: false,
     golf: null,
     race: null,
@@ -117,9 +115,7 @@ function responseFixture(
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     countingRule: { type: 'BEST_N', count: 2, pickCount: 6 },
     upsetBonus: false,
-    levelScoreText: 'E',
     standsLevel: false,
-    unplayedRoundToPar: 8,
     unplayedRoundToParText: '+8',
     currentRound: null,
     roundNumbers: [],
@@ -191,21 +187,16 @@ describe('buildLeaderboardView', () => {
   const toParText = (score: number | null): string | null => (score === null ? null : score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
 
   function entryFixture(overrides: Partial<ContestLeaderboardResponse['entries'][number]> = {}) {
-    const totalScore = overrides.totalScore === undefined ? -7 : overrides.totalScore;
     return {
       entryId: 'entry-1',
       entryName: 'Birdie Hunters Entry 1',
-      entryNumber: 1,
       squadId: 'squad-1',
       squadName: 'Birdie Hunters',
       position: 1,
       tied: false,
       displayPosition: '1',
-      countingPickLimit: 2,
-      scoredPickCount: 2,
-      totalScore,
-      totalScoreText: toParText(totalScore),
-      events: [{ sportEventId: 'event-1', totalScore: -7, totalScoreText: '-7', position: 1, displayPosition: '1' }],
+      totalScoreText: toParText(-7),
+      events: [{ sportEventId: 'event-1', totalScoreText: '-7', position: 1, displayPosition: '1' }],
       picks: [],
       ...overrides,
     };
@@ -221,7 +212,7 @@ describe('buildLeaderboardView', () => {
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-1',
-          golf: { scoreToPar: -5, scoreToParText: '-5', unplayedRoundNumbers: [] },
+          golf: { scoreToParText: '-5', unplayedRoundNumbers: [] },
         })],
       })],
     }));
@@ -249,7 +240,7 @@ describe('buildLeaderboardView', () => {
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-cut',
-          golf: { scoreToPar: 18, scoreToParText: '+18', unplayedRoundNumbers: [3, 4] },
+          golf: { scoreToParText: '+18', unplayedRoundNumbers: [3, 4] },
         })],
       })],
     }));
@@ -268,9 +259,9 @@ describe('buildLeaderboardView', () => {
     const view = buildLeaderboardView(responseFixture({
       participants: [rory, scottie],
       entries: [
-        entryFixture({ entryId: 'entry-a', displayPosition: 'T1', totalScore: -7 }),
-        entryFixture({ entryId: 'entry-b', displayPosition: 'T1', totalScore: -7 }),
-        entryFixture({ entryId: 'entry-c', displayPosition: '3', totalScore: -2 }),
+        entryFixture({ entryId: 'entry-a', displayPosition: 'T1', totalScoreText: toParText(-7) }),
+        entryFixture({ entryId: 'entry-b', displayPosition: 'T1', totalScoreText: toParText(-7) }),
+        entryFixture({ entryId: 'entry-c', displayPosition: '3', totalScoreText: toParText(-2) }),
       ],
     }));
 
@@ -286,8 +277,8 @@ describe('buildLeaderboardView', () => {
     const view = buildLeaderboardView(responseFixture({
       standsLevel: true,
       entries: [
-        entryFixture({ entryId: 'entry-a', position: 1, tied: true, displayPosition: 'T1', totalScore: null, totalScoreText: 'E' }),
-        entryFixture({ entryId: 'entry-b', position: 1, tied: true, displayPosition: 'T1', totalScore: null, totalScoreText: 'E' }),
+        entryFixture({ entryId: 'entry-a', position: 1, tied: true, displayPosition: 'T1', totalScoreText: 'E' }),
+        entryFixture({ entryId: 'entry-b', position: 1, tied: true, displayPosition: 'T1', totalScoreText: 'E' }),
       ],
     }));
 
@@ -299,8 +290,8 @@ describe('buildLeaderboardView', () => {
   it('places no entry itself: a board with nothing scored that the API does not call level keeps its entries unplaced', () => {
     const view = buildLeaderboardView(responseFixture({
       entries: [
-        entryFixture({ entryId: 'entry-a', position: null, displayPosition: null, totalScore: null, totalScoreText: null }),
-        entryFixture({ entryId: 'entry-b', position: null, displayPosition: null, totalScore: null, totalScoreText: null }),
+        entryFixture({ entryId: 'entry-a', position: null, displayPosition: null, totalScoreText: null }),
+        entryFixture({ entryId: 'entry-b', position: null, displayPosition: null, totalScoreText: null }),
       ],
     }));
 
@@ -311,8 +302,8 @@ describe('buildLeaderboardView', () => {
   it('leaves an unscored final board unplaced, so a contest whose events were all cancelled crowns nobody', () => {
     const view = buildLeaderboardView(responseFixture({
       entries: [
-        entryFixture({ entryId: 'entry-a', position: null, displayPosition: null, totalScore: null }),
-        entryFixture({ entryId: 'entry-b', position: null, displayPosition: null, totalScore: null }),
+        entryFixture({ entryId: 'entry-a', position: null, displayPosition: null, totalScoreText: toParText(null) }),
+        entryFixture({ entryId: 'entry-b', position: null, displayPosition: null, totalScoreText: toParText(null) }),
       ],
     }));
 
@@ -327,14 +318,12 @@ describe('buildLeaderboardView', () => {
       participants: [rory, unscored],
       entries: [entryFixture({
         displayPosition: null,
-        scoredPickCount: 0,
-        totalScore: null,
+        totalScoreText: toParText(null),
         picks: [pickFixture({
           pickId: 'pick-1',
           sportEventParticipantId: 'sep-3',
-          isCounting: false,
         })],
-      }), entryFixture({ entryId: 'entry-scored', displayPosition: '1', totalScore: -3 })],
+      }), entryFixture({ entryId: 'entry-scored', displayPosition: '1', totalScoreText: toParText(-3) })],
     }));
 
     expect(view.isUnscored).toBe(false);
@@ -348,15 +337,12 @@ describe('buildLeaderboardView', () => {
     const view = buildLeaderboardView(responseFixture({
       participants: [rory, scottie],
       entries: [entryFixture({
-        countingPickLimit: 1,
-        scoredPickCount: 2,
-        totalScore: -5,
+        totalScoreText: toParText(-5),
         picks: [
           pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1' }),
           pickFixture({
             pickId: 'pick-2',
             sportEventParticipantId: 'sep-2',
-            isCounting: false,
             isDropped: true,
           }),
         ],
@@ -374,10 +360,8 @@ describe('buildLeaderboardView', () => {
     const view = buildLeaderboardView(responseFixture({
       participants: [rory],
       entries: [entryFixture({
-        countingPickLimit: 3,
-        scoredPickCount: 1,
-        totalScore: -5,
-        picks: [pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1', isCounting: true, isDropped: false })],
+        totalScoreText: toParText(-5),
+        picks: [pickFixture({ pickId: 'pick-1', sportEventParticipantId: 'sep-1', isDropped: false })],
       })],
     }));
 
