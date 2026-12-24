@@ -10,7 +10,7 @@
  * the feed differs, until the feed says the same or the admin removes the override.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ContestEntryRoundMatchPredictionRepository, ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, ContestStatus, gameNumbered, MATCH_INITIAL_STATUS, type MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -30,10 +30,8 @@ export interface GameStatusEntryDeps {
   results: Pick<MatchResultService, 'enterGameStatus'>;
   /** The bracket as it stands before the entry: what the game's status was. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
-  /** The standing picks a cancelled game reaches. */
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'countStandingOnMatch'>;
-  /** The squares contests on the game a cancellation ends. */
-  contests: Pick<ContestRepository, 'findSquaresOnGames'>;
+  /** The standing picks a cancelled game reaches, and the squares contests on it the cancellation ends. */
+  contests: Pick<ContestRepository, 'countCancellationReach'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   /** Where the entry, a root admin's decision on the event's results, resolves a feed correction the window refused (#3798). */
@@ -96,13 +94,9 @@ export class GameStatusEntry {
     return match;
   }
 
-  /** What cancelling the match reaches: its standing picks and the contests they are in, and the squares contests on its Game 1 not yet ended. Three counts. */
+  /** What cancelling the match reaches: its standing picks and the contests they are in, and the squares contests on its Game 1 not yet ended. Three counts, one read. */
   private async reachOf(match: SportEventRoundMatch): Promise<GameCancelledEntryConsequence> {
-    const gameOne = gameNumbered(match, 1);
-    const [picks, squares] = await Promise.all([
-      this.deps.predictions.countStandingOnMatch(match.id),
-      gameOne === null ? Promise.resolve([]) : this.deps.contests.findSquaresOnGames([gameOne.id], UNENDED_CONTEST_STATUSES),
-    ]);
-    return { reach: AdminEntryReach.GAME_CANCELLED, pickContestCount: picks.contestCount, pickCount: picks.pickCount, squaresContestCount: squares.length };
+    const reach = await this.deps.contests.countCancellationReach({ sportEventRoundMatchId: match.id, gameOneId: gameNumbered(match, 1)?.id ?? null, squaresStatuses: UNENDED_CONTEST_STATUSES });
+    return { reach: AdminEntryReach.GAME_CANCELLED, ...reach };
   }
 }
