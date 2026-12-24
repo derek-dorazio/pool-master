@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { adminSlotStatusMoves, playsKnockoutRounds, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import {
   dueResultMatches,
-  golferRoundScore,
   seedDateOffsetDays,
   shiftedEventDates,
   shiftedMatchTimes,
@@ -14,7 +13,7 @@ import {
   testSlotsToSet,
   testSeedEventNameOf,
 } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
-import { parseSportDataFile, roundKindProblems, SportDataContent, TEST_SEED_CONTENTS, type SportDataEvent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { parseSportDataFile, roundKindProblems, SportDataContent, type SportDataEvent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { expectDefined } from '../../support/expect-defined';
 import { homeAwayFileMatch } from '../../support/match-requests';
 
@@ -81,59 +80,6 @@ describe('event dates for the API', () => {
       startDate: '2027-05-01T23:30:00.000Z',
       endDate: '2027-05-02T12:00:00.000Z',
     });
-  });
-});
-
-describe('golf seed round scores', () => {
-  const golfer = { player: 'p', ranking: 1, oddsToWin: 5, rounds: [70, 75] };
-
-  it('stores a finished round as FINISHED, eighteen holes, to par against the event par', () => {
-    expect(golferRoundScore(golfer, 1, 72)).toEqual({ strokes: 70, scoreToPar: -2, thru: 18, status: 'FINISHED' });
-  });
-
-  it('marks the last round of a golfer who missed the cut FINISHED with the cut beside it, and stores nothing after it', () => {
-    const cut = { ...golfer, finish: 'MC' as const };
-
-    expect(golferRoundScore(cut, 2, 72)).toEqual({ strokes: 75, scoreToPar: 3, thru: 18, status: 'FINISHED', missedCut: true });
-    expect(golferRoundScore(cut, 3, 72)).toBeNull();
-  });
-
-  it('stores a withdrawal as a DID_NOT_FINISH round through the holes played, to par for those holes', () => {
-    const withdrawn = { ...golfer, rounds: [70, 40], finish: 'WD' as const, withdrawnThru: 9 };
-
-    expect(golferRoundScore(withdrawn, 2, 72)).toEqual({ strokes: 40, scoreToPar: 4, thru: 9, status: 'DID_NOT_FINISH' });
-  });
-});
-
-describe('golf-2026.json', () => {
-  const seed = parseSportDataFile(
-    JSON.parse(readFileSync(join(__dirname, '../../../packages/core-api/scripts/seed-golf/golf-2026.json'), 'utf8')) as unknown,
-  );
-
-  it('is a 2026 golf test seed whose envelope names both tours and a test seed\'s contents', () => {
-    expect(seed.scope).toEqual({ sport: Sport.GOLF, season: 2026, sportLeagues: ['PGA TOUR', 'LPGA Tour'], ...sportPlay(Sport.GOLF), contents: [...TEST_SEED_CONTENTS] });
-    expect(seed.testData).toBe(true);
-  });
-
-  it('holds every 2026 PGA TOUR and LPGA Tour event, each field drawn from its own tour', () => {
-    expect(seed.sportLeagues.map((tour) => [tour.name, tour.events.length])).toEqual([['PGA TOUR', 45], ['LPGA Tour', 31]]);
-    for (const tour of seed.sportLeagues) {
-      const keys = new Set(tour.players.map((player) => player.key));
-      for (const event of tour.events) {
-        expect(event.field.length).toBeGreaterThan(60);
-        expect(event.field.every((golfer) => keys.has(golfer.player))).toBe(true);
-        expect(new Set(event.field.map((golfer) => golfer.player)).size).toBe(event.field.length);
-      }
-    }
-  });
-
-  it('gives each event one outright winner and a full set of rounds to everyone who finished', () => {
-    for (const event of seed.sportLeagues.flatMap((tour) => tour.events)) {
-      const finishers = event.field.filter((golfer) => !golfer.finish);
-      expect(finishers.every((golfer) => golfer.rounds?.length === event.rounds)).toBe(true);
-      const totals = finishers.map((golfer) => (golfer.rounds ?? []).reduce((sum, strokes) => sum + strokes, 0)).sort((a, b) => a - b);
-      if (event.winner === 'public') expect(totals[0]).toBeLessThan(totals[1]);
-    }
   });
 });
 
@@ -772,28 +718,6 @@ describe('soccer-2025-ncaa-tournaments-test.json', () => {
   });
 });
 
-describe('2026 racing test seeds', () => {
-  it.each([
-    ['auto-racing-2026-test.json', Sport.AUTO_RACING, [['Formula 1', 17, 'Max Verstappen'], ['NASCAR Cup Series', 32, 'Chase Briscoe'], ['IndyCar', 18, 'Scott McLaughlin']]],
-    ['horse-racing-2026-test.json', Sport.HORSE_RACING, [['US Thoroughbred', 3, 'Golden Tempo']]],
-    ['cycling-2026-test.json', Sport.CYCLING, [['UCI WorldTour', 3, 'Tadej Pogačar'], ["UCI Women's WorldTour", 1, 'Demi Vollering']]],
-    ['running-2026-test.json', Sport.RUNNING, [['World Marathon Majors (men)', 6, 'Amos Kipruto'], ['World Marathon Majors (women)', 6, 'Hawi Feysa']]],
-  ] as const)('%s holds each sport league\'s 2026 races as run, every runner with a result and the last race won by its real winner', (fileName, sport, leagues) => {
-    const file = readDataFile(fileName);
-
-    expect([file.scope.sport, file.scope.season, file.scope.contents]).toEqual([sport, 2026, TEST_SEED_CONTENTS]);
-    expect(file.sportLeagues.map((league) => league.name)).toEqual(leagues.map(([name]) => name));
-    file.sportLeagues.forEach((league, index) => {
-      const [, races, lastWinner] = leagues[index];
-      const nameOf = new Map(league.players.map((player) => [player.key, player.name]));
-      expect(league.events).toHaveLength(races);
-      expect(league.events.every((event) => event.rounds === 1 && event.field.every((entry) => entry.raceResult !== undefined && entry.oddsToWin !== undefined))).toBe(true);
-      const winner = expectDefined(league.events[races - 1].field.find((entry) => entry.raceResult?.finishPosition === 1));
-      expect(nameOf.get(winner.player)).toBe(lastWinner);
-    });
-  });
-});
-
 // #715: each NFL regular-season week is its own event, its games forming no bracket.
 describe('american-football-2025-nfl-weeks-test.json', () => {
   const file = readDataFile('american-football-2025-nfl-weeks-test.json');
@@ -960,28 +884,6 @@ describe('test seed match times', () => {
   });
 });
 
-describe('test slates', () => {
-  it.each([
-    ['us-thoroughbred.json', Sport.HORSE_RACING, 'US Thoroughbred'],
-    ['formula-1.json', Sport.AUTO_RACING, 'Formula 1'],
-    ['nascar-cup-series.json', Sport.AUTO_RACING, 'NASCAR Cup Series'],
-    ['indycar.json', Sport.AUTO_RACING, 'IndyCar'],
-    ['uci-worldtour.json', Sport.CYCLING, 'UCI WorldTour'],
-    ['uci-womens-worldtour.json', Sport.CYCLING, "UCI Women's WorldTour"],
-    ['world-marathon-majors-men.json', Sport.RUNNING, 'World Marathon Majors (men)'],
-    ['world-marathon-majors-women.json', Sport.RUNNING, 'World Marathon Majors (women)'],
-  ])('%s is test data for %s %s: players ranked 1 to n in order, no events, so it only fills a field already on the site', (name, sport, league) => {
-    const file = readDataFile(`test-slates/${name}`);
-
-    expect(file.testData).toBe(true);
-    expect(file.scope.sport).toBe(sport);
-    expect(file.scope.sportLeagues).toEqual([league]);
-    expect(file.scope.contents).toEqual([SportDataContent.PLAYERS, SportDataContent.FIELDS]);
-    expect(file.sportLeagues[0].events).toEqual([]);
-    expect(file.sportLeagues[0].players.map((player) => player.ranking)).toEqual(file.sportLeagues[0].players.map((_, index) => index + 1));
-  });
-});
-
 describe('test seed results as games are played', () => {
   const THROUGH = new Date('2026-11-20T12:00:00Z');
   const at = (roundNumber: number, matchNumber: number) => ({ roundNumber, matchNumber });
@@ -1100,9 +1002,7 @@ describe('BALLDONTLIE feed ids in the test data files', () => {
     ['american-football-2025-nfl-weeks-test.json', 'NFL', { 'nfl-new-england-patriots': '1', 'nfl-denver-broncos': '15' }],
     ['soccer-2025-premier-league-weeks-test.json', 'Premier League', { 'pl-arsenal': '2', 'pl-bournemouth': '1' }],
     ['soccer-2026-premier-league-weeks-test.json', 'Premier League', { 'pl-arsenal': '2', 'pl-bournemouth': '1' }],
-    ['auto-racing-2026-test.json', 'Formula 1', { 'formula-1-max-verstappen': '21956', 'formula-1-lewis-hamilton': '21962' }],
     ['basketball-2026-ncaa-tournaments-test.json', 'NCAA Women\'s Basketball', { 'ncaaw-uconn-huskies': '91', 'ncaaw-missouri-state-lady-bears': '162' }],
-    ['golf-2026.json', 'PGA TOUR', { 'pga-tour-scottie-scheffler': '185', 'pga-tour-cameron-davis': '35', 'pga-tour-nicolai-hojgaard': '84', 'pga-tour-rasmus-hojgaard': '83' }],
   ];
 
   it.each(synced)('%s names every %s player by a BALLDONTLIE id of its own, so the Load run binds the participants the feed syncs', (file, leagueName, spotChecks) => {
@@ -1114,12 +1014,5 @@ describe('BALLDONTLIE feed ids in the test data files', () => {
     for (const [key, id] of Object.entries(spotChecks)) {
       expect([key, league.players.find((player) => player.key === key)?.feedIds]).toEqual([key, { BALLDONTLIE: id }]);
     }
-  });
-
-  it('leaves the leagues no feed serves without feed ids, so they keep matching by key or name', () => {
-    const unsynced = (file: string, leagueName: string) => expectDefined(readDataFile(file).sportLeagues.find((each) => each.name === leagueName)).players;
-
-    expect([...unsynced('auto-racing-2026-test.json', 'NASCAR Cup Series'), ...unsynced('auto-racing-2026-test.json', 'IndyCar'), ...unsynced('golf-2026.json', 'LPGA Tour')]
-      .filter((player) => player.feedIds !== undefined)).toEqual([]);
   });
 });

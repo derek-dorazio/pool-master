@@ -15,8 +15,8 @@ So does a marathon (Boston, New York), with the differences in [Running](#runnin
 
 Golf works differently, through a simulated score feed, and cancelling a race is the same as
 cancelling any event: see [`EVENT-SETUP-PROCEDURES.md`](EVENT-SETUP-PROCEDURES.md). To try
-racing contests on races already run, load a test seed
-([`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md) *Seeded 2026 races*).
+racing contests on races already run, load the league's committed test data set
+([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Loading the committed sets*).
 
 Every step is a root-admin screen under `/manage` unless it says otherwise. Horse racing's
 pages sit under `/manage/sports/horse-racing/...`; in the side menu it is **Horse racing**

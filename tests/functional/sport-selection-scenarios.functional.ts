@@ -34,12 +34,8 @@ import {
 } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import {
-  TEST_SEED_CONTENTS,
-  parseSportDataFile,
-  type SportDataFile,
-} from '../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { EVERY_GAME_PLAYED, inSeason, oneEventOf } from '../support/sport-test-seed';
+import type { SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { EVERY_GAME_PLAYED, oneEventOf } from '../support/sport-test-seed';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, placeEventsForTemplate, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -49,8 +45,7 @@ import { deleteRunParticipants } from './season-seats';
 import { putBackCurrentSeasons } from '../support/current-season';
 
 // One journey for every sport x contest type (#748), through the SDK. Each row loads one played
-// event of its sport from a test seed (golf's strokes are made up; the other sports' results are
-// the real ones), creates a contest from the sport league's preset for that contest type, enters
+// event of its sport from a test seed (real results), creates a contest from the sport league's preset for that contest type, enters
 // two teams, picks for each the way the contest type picks (a lineup within the tiers, a lineup
 // within the salary cap, or the commissioner's draw), submits, plays the event out and settles it.
 // The settled board must rank the two entries by their totals, and each total must be the sum of
@@ -73,49 +68,10 @@ interface SportScenario {
   seed: (tag: string, season: number) => SportDataFile;
 }
 
-/**
- * Golf has no played seed: its test seeds carry made-up strokes. Thirty golfers over two rounds
- * at par 72, each a stroke apart, with one missing the cut, on the PGA TOUR: every contest setup
- * is one sport league's (#1825), so a tour of the run's own would have none.
- */
-function golfEvent(tag: string, season: number): SportDataFile {
-  const tour = 'PGA TOUR';
-  const golfers = Array.from({ length: 30 }, (_, index) => index + 1);
-  return inSeason(parseSportDataFile(JSON.parse(JSON.stringify({
-    schemaVersion: 1,
-    scope: { sport: Sport.GOLF, season: 2026, sportLeagues: [tour], participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', contents: [...TEST_SEED_CONTENTS] },
-    testData: true,
-    provenance: { gatheredAt: '2026-10-18', gatheredBy: 'functional test', sources: [{ name: 'Made-up strokes', url: 'https://example.com/scenario' }] },
-    sportLeagues: [{
-      name: tour,
-      players: golfers.map((number) => ({ key: `${tag}-g${number}`, name: `Scenario Golfer ${number} ${tag}`, countryCode: 'US', ranking: number })),
-      events: [{
-        key: 'scenario-open',
-        name: `Scenario Open ${tag}`,
-        startDate: '2026-01-15',
-        endDate: '2026-01-16',
-        venue: null,
-        location: null,
-        rounds: 2,
-        roundsPar: 72,
-        winner: 'generated',
-        field: golfers.map((number) => ({
-          player: `${tag}-g${number}`,
-          ranking: number,
-          oddsToWin: 4 + number,
-          ...(number === 30 ? { rounds: [80, 81], finish: 'MC' } : { rounds: [66 + Math.floor(number / 2), 66 + Math.ceil(number / 2)] }),
-        })),
-      }],
-    }],
-  })) as unknown), season);
-}
-
+// Golf and the finish-position sports load their scores as test data documents (#3290), not
+// through this suite's loader: their tiered, budget and random draw presets are played end to end
+// in the season suite's golf and race rows, one row a scoring family.
 const SPORTS: readonly SportScenario[] = [
-  { sport: Sport.GOLF, seed: golfEvent },
-  { sport: Sport.HORSE_RACING, seed: oneEventOf('horse-racing-2026-test.json', 'US Thoroughbred', 'Kentucky Derby') },
-  { sport: Sport.AUTO_RACING, seed: oneEventOf('auto-racing-2026-test.json', 'NASCAR Cup Series', 'Daytona 500') },
-  { sport: Sport.CYCLING, seed: oneEventOf('cycling-2026-test.json', 'UCI WorldTour', 'Tour de France') },
-  { sport: Sport.RUNNING, seed: oneEventOf('running-2026-test.json', 'World Marathon Majors (men)', 'Boston Marathon') },
   { sport: Sport.BASKETBALL, seed: oneEventOf('basketball-2026-nba-playoffs-test.json', 'NBA', 'NBA Playoffs') },
   { sport: Sport.FOOTBALL, seed: oneEventOf('american-football-2026-nfl-playoffs-test.json', 'NFL', 'NFL Playoffs') },
   { sport: Sport.HOCKEY, seed: oneEventOf('hockey-2026-nhl-playoffs-test.json', 'NHL', 'Stanley Cup Playoffs') },

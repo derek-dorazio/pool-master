@@ -5,7 +5,7 @@
  *   POOLMASTER_SEED_BASE_URL=http://localhost:3000 \
  *   POOLMASTER_SEED_ADMIN_IDENTIFIER=poolmaster-admin \
  *   POOLMASTER_SEED_ADMIN_PASSWORD=... \
- *   npm run seed:golf -- [--file golf-2026.json] [--mode dry-run|apply] [--report report.md]
+ *   npm run seed:golf -- [--file american-football-2026-nfl-playoffs-test.json] [--mode dry-run|apply] [--report report.md]
  *                        [--event "<event name>"] [--replace-field] [--all-test-data] [--with-participants]
  *                        [--events-per-league 2]
  *
@@ -13,11 +13,11 @@
  * and refuses anything that is not a local or QA test target. Real events and fields come from
  * the provider sync, never from a file.
  *
- * --file is a path inside this folder (default golf-2026.json). --mode defaults to dry-run,
+ * --file is a path inside this folder (default american-football-2026-nfl-playoffs-test.json). --mode defaults to dry-run,
  * which reads the site and reports what applying would change without writing anything.
  * --report also writes the run's markdown report to that path.
  *
- * --event names the event a test slate (test-slates/) fills; only a slate takes it, and a
+ * --event names the event a test slate fills; only a slate takes it, and a
  * slate needs it. --replace-field removes field rows the slate does not list instead of
  * withdrawing them.
  *
@@ -130,7 +130,7 @@ async function main(): Promise<void> {
   refuseUnlessTestTarget(await siteEnvironment(baseUrl), 'Loading test data');
 
   const dataDir = dirname(fileURLToPath(import.meta.url));
-  const names = allTestData ? allDataFiles(dataDir) : [values.file ?? 'golf-2026.json'];
+  const names = allTestData ? allDataFiles(dataDir) : [values.file ?? 'american-football-2026-nfl-playoffs-test.json'];
   /** The file to load, or null for a test slate, which a load-every-test-file run passes over. */
   const readFile = (name: string): SportDataFile | null => {
     const path = resolve(dataDir, name);

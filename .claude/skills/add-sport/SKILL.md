@@ -226,11 +226,10 @@ In order:
     shows up before the first real event does. Each sport league also gets, in this PR, a test
     data file of its last season as played (`docs/SPORT-DATA-LOADING.md` *Writing a test data
     file*), its players carrying the provider's feed ids wherever the provider serves them
-    today, and its sources in `docs/SPORT-DATA-SOURCES.md`, each checked by one fetch. A roster
-    sport league also gets a test slate in `test-slates/`. The "Fetch sport sources" workflow
+    today, and its sources in `docs/SPORT-DATA-SOURCES.md`, each checked by one fetch. The "Fetch sport sources" workflow
     gathers the source pages (a cloud session cannot reach the source sites), and "Load test
     data" applies the file; neither needs a change for a new sport. A knockout's test data is
-    its last real bracket, played out, and it needs no slate. A sport league whose last edition
+    its last real bracket, played out. A sport league whose last edition
     was a while ago (a World Cup every four years) uses its last edition played, whatever the
     year. A regular season of games is last season's weeks as played, each week an event whose
     games link nowhere.

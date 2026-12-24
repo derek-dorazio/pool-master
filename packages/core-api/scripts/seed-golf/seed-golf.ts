@@ -38,15 +38,12 @@
  * instead, because removing it would break that entry.
  */
 
-import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, ScoringFamily, SlotKind, StartPrecision, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
-import { addEventParticipants, createProviderLeague, createTestDataProvider, listActivity, loadProviderDocument, selectSyncProviders, updateProviderSettings, writeSportLeagueProviderIdentityMappings, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, enterGameStatus, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeaguePositions, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
+import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, SlotKind, StartPrecision, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
+import { addEventParticipants, createProviderLeague, createTestDataProvider, listActivity, loadProviderDocument, selectSyncProviders, updateProviderSettings, writeSportLeagueProviderIdentityMappings, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, enterGameStatus, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeaguePositions, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import {
-  boxScoreWrites,
   dueResultMatches,
-  unpickableRosterPlayers,
-  golferRoundScore,
   seedDateOffsetDays,
   selectTestSeedEvents,
   shiftedEventDates,
@@ -193,16 +190,6 @@ function existingParticipantId(leagueName: string, player: LoadedPlayer, partici
   return mapped.at(0) ?? onSite.byName.get(player.name.toLowerCase()) ?? null;
 }
 
-/** The participant of each of a league's players and roster players already on the site, by key, for a later run that writes none. */
-async function participantIdsOnSite(client: Client, league: SportDataLeague, sportLeagueId: string, playerType: ParticipantType): Promise<Map<string, string | null>> {
-  const rosterPlayers = league.rosterPlayers ?? [];
-  const onSite = await playersOnSite(client, league.name, [...league.players, ...rosterPlayers], sportLeagueId);
-  return new Map([
-    ...league.players.map((player): [string, string | null] => [player.key, existingParticipantId(league.name, player, playerType, onSite)]),
-    ...rosterPlayers.map((player): [string, string | null] => [player.key, existingParticipantId(league.name, player, ParticipantType.INDIVIDUAL, onSite)]),
-  ]);
-}
-
 function splitName(name: string): { firstName: string; lastName: string } {
   const space = name.indexOf(' ');
   return space < 0 ? { firstName: name, lastName: name } : { firstName: name.slice(0, space), lastName: name.slice(space + 1) };
@@ -316,15 +303,6 @@ class Loader {
   /** The league's definition, as ensureLeague read it off the site. */
   private definitionOf(league: SportDataLeague): SportLeagueDefinition {
     return this.leagueDefinitions.get(league.name) ?? sportLeagueDefinitionOf(this.sport, this.file.scope);
-  }
-
-  /**
-   * A finishing order comes from no feed: an admin enters it. Automatic lifecycle would
-   * complete such an event at its end time and settle its contests on no result, so the loader
-   * creates it with the lifecycle run by hand (docs/RACE-SETUP-PROCEDURES.md).
-   */
-  private get resultsEnteredByHand(): boolean {
-    return this.file.scope.scoringFamily === ScoringFamily.FINISH_POSITION;
   }
 
   private report(row: LoadRow): void {
@@ -777,7 +755,7 @@ class Loader {
       }), `Create ${event.name}`);
       if (loadsField) await this.writeField(client, created.event.id, league, event, participantIds, []);
       if (loadsBracket) await this.writeBracket(client, created.event.id, event, participantIds, []);
-      await this.finishTestEvent(client, created.event, league, event, participantIds);
+      await this.finishTestEvent(client, created.event, event);
       return;
     }
 
@@ -813,7 +791,7 @@ class Loader {
     if (fieldPlan && fieldPlan.changes.length > 0) await this.writeField(client, stored.id, league, event, participantIds, storedField);
     if (event.seedGroupNames !== undefined) await this.nameSeedGroups(client, stored.id, event, event.seedGroupNames);
     if (bracketPlan && bracketPlan.length > 0) await this.writeBracket(client, stored.id, event, participantIds, storedBracket);
-    await this.finishTestEvent(client, stored, league, event, participantIds);
+    await this.finishTestEvent(client, stored, event);
   }
 
   /** The Standard pricing profile, read on first use and kept for the rest of the run. */
@@ -1079,38 +1057,12 @@ class Loader {
   }
 
   /**
-   * The roster players who cannot be picked in this test event (#2031): pick lists follow the
-   * league's current roster, as in production, so a player with no roster row, or on a team other
-   * than the file's, has no row on their file team. One report row each, so a tester knows why they
-   * are missing; one row in all when the event has no player rows, which is a league with no active
-   * player-pick template or a Season the roster sync has not filled.
-   */
-  private async reportUnpickable(client: Client, eventId: string, league: SportDataLeague, event: SportDataEvent, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
-    const named = new Set((event.boxScores ?? []).flatMap((box) => box.lines.map((line) => line.player)));
-    const rosterPlayers = (league.rosterPlayers ?? []).filter((player) => named.has(player.key));
-    const [{ players }, { participants: field }] = await Promise.all([
-      must(listEventPlayerField({ client, path: { eventId } }), `Read the player rows of ${event.name}`),
-      must(listEventParticipants({ client, path: { eventId } }), `Read the field of ${event.name}`),
-    ]);
-    if (players.length === 0) {
-      this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.CONFLICT, name: event.name, detail: 'no player rows: the league has no active player-pick template, or the roster sync has not filled its Season, so no player is pickable' });
-      return;
-    }
-    const teamRowOf = new Map(field.map((row) => [row.participantId, row.id]));
-    for (const player of unpickableRosterPlayers(rosterPlayers, participantIds, teamRowOf, players)) {
-      this.report({ sportLeague: league.name, subject: LoadSubject.PLAYER, action: LoadAction.CONFLICT, name: player.name, detail: `not pickable in ${event.name}: ${player.reason}` });
-    }
-  }
-
-  /**
    * The made-up parts of a test seed: tiers by odds, default prices, stored scores or results,
    * release. An event the run holds back stays a draft with what goes in before release; a bracket
    * event's play-in winners, cancellations and results go in on a later run, after its release.
    */
-  private async finishTestEvent(client: Client, stored: Pick<SportEventDto, 'id' | 'playsMatches'>, league: SportDataLeague, event: SportDataEvent, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
+  private async finishTestEvent(client: Client, stored: Pick<SportEventDto, 'id' | 'playsMatches'>, event: SportDataEvent): Promise<void> {
     const eventId = stored.id;
-    const boxScores = this.contents.has(SportDataContent.BOX_SCORES) && (event.boxScores ?? []).length > 0;
-    if (boxScores) await this.reportUnpickable(client, eventId, league, event, participantIds);
     const path = { eventId };
     const release = async (): Promise<void> => {
       if (this.releaseTestEvents) await must(releaseEvent({ client, path }), `Release ${event.name}`);
@@ -1128,69 +1080,12 @@ class Loader {
       await release();
       await cancelPostponedGamesFor(client, eventId, event);
       await enterBracketResultsFor(client, eventId, event, this.options.resultsThrough ?? this.options.now, new Date(shiftedEventDates(event, this.offsetDays).startDate));
-      if (boxScores) {
-        const written = await enterBoxScoresFor(client, eventId, event, league.rosterPlayers ?? [], participantIds);
-        this.report({ sportLeague: league.name, subject: LoadSubject.BOX_SCORE, action: LoadAction.ADD, name: event.name, detail: `${written} of ${(event.boxScores ?? []).length} Games' box scores` });
-      }
       return;
     }
-    if (this.resultsEnteredByHand) {
-      // Results before release, so a run that dies between them leaves a draft the rerun finishes.
-      await enterRaceResultsFor(client, eventId, event, participantIds);
-      await release();
-      return;
-    }
-    for (let roundNumber = 1; roundNumber <= event.rounds; roundNumber += 1) {
-      const rows = event.field.flatMap((entry) => {
-        const score = event.roundsPar === null ? null : golferRoundScore(entry, roundNumber, event.roundsPar);
-        const participantId = found(participantIds.get(entry.player) ?? undefined, `${event.name}: the participant id for ${entry.player}`);
-        return score ? [{ participantId, ...score }] : [];
-      });
-      if (rows.length > 0) {
-        await must(applyEventGolfRoundScores({ client, path: { eventId, roundNumber }, body: { rows } }), `Store round ${roundNumber} of ${event.name}`);
-      }
-    }
+    // A golf or race event's scores and results load as test data documents (#3290); this loader
+    // enters none, so such an event is released with its field, tiers and prices, still to play.
     await release();
   }
-}
-
-/** A race test seed's finishing order, entered on the released event as one official result. */
-async function enterRaceResultsFor(client: Client, eventId: string, event: SportDataEvent, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
-  const rows = event.field.flatMap(({ player, raceResult }) => (raceResult === undefined ? [] : [{
-    participantId: found(participantIds.get(player) ?? undefined, `${event.name}: the participant id for ${player}`),
-    resultStatus: raceResult.status,
-    finishPosition: raceResult.finishPosition,
-    startPosition: raceResult.startPosition ?? null,
-  }]));
-  await must(applyEventRaceResults({ client, path: { eventId }, body: { isOfficial: true, rows } }), `Enter the finishing order of ${event.name}`);
-}
-
-/**
- * A test seed's box scores for its decided Games (#2031), each through the test box score route as
- * a root admin enters one. Every line is checked against the site's Games first, so a bad line
- * writes no box score. Rewriting a box score already in changes nothing, so a later run enters the
- * Games decided since. Returns how many Games took their box score.
- */
-async function enterBoxScoresFor(client: Client, eventId: string, event: SportDataEvent, rosterPlayers: readonly SportDataRosterPlayer[], participantIds: ReadonlyMap<string, string | null>): Promise<number> {
-  const [{ matches }, { participants: field }] = await Promise.all([
-    must(getEventBracket({ client, path: { eventId } }), `Read the bracket of ${event.name}`),
-    must(listEventParticipants({ client, path: { eventId } }), `Read the field of ${event.name}`),
-  ]);
-  const participantOfRow = new Map(field.map((row) => [row.id, row.participantId]));
-  const games = matches.flatMap((match) => match.games.map((game) => ({
-    roundNumber: match.roundNumber,
-    matchNumber: match.matchNumber,
-    gameNumber: game.gameNumber,
-    sportEventRoundMatchGameId: game.id,
-    isFinal: game.isFinal,
-    sideParticipantIds: match.sides.map((side) => (side.sportEventParticipantId === null ? null : participantOfRow.get(side.sportEventParticipantId) ?? null)),
-  })));
-  const { writes, problems } = boxScoreWrites(event, rosterPlayers, participantIds, games, matches);
-  if (problems.length > 0) throw new Error(`${event.name}'s box scores cannot be loaded:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
-  for (const write of writes) {
-    await must(writeEventGameBoxScore({ client, path: { eventId, gameId: write.sportEventRoundMatchGameId }, body: write.body }), `Enter the box score of ${describeMatchPlace(write.place)} of ${event.name}`);
-  }
-  return writes.length;
 }
 
 /**
@@ -1301,10 +1196,6 @@ export async function catchUpTestEvents(
           // The Games go where the site has the event, as the first run's shift put them (#1722).
           if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEventOnSite(fileEvent, eventStart), name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
-          if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
-            const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id, sportLeagueDefinitionOf(file.scope.sport, file.scope).participantType)) : 0;
-            if (apply && written > 0) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
-          }
         }
       }
       let action: LoadAction = LoadAction.UPDATE;
