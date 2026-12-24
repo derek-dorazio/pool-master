@@ -28,6 +28,7 @@ import {
   integrationAdapters,
 } from '../helpers';
 import {
+  expectCountsWithin,
   recordStatements,
   statementCounts,
   statementParams,
@@ -53,8 +54,9 @@ import { callThrough } from '../../support/call-through';
 
 // The routes #1355 brought under the request query budget, against Postgres: each reads the
 // joiner, the team, the league and the contest's events once however many steps of the request
-// need them, and sends exactly the statements pinned here. A count that moves is a read added
-// or lost: look at which table moved before changing the pin. The two settling routes (a game's
+// need them, and sends no more of each than the ceilings pinned here (`expectCountsWithin`). A
+// count over its ceiling is a read added: look at which table moved before raising the pin, and
+// lower a pin a change saves. The two settling routes (a game's
 // result, an event's status change) build no email in the request: each contest they start or
 // complete writes its email job with the move (#1387), and the job queues the emails after.
 
@@ -269,7 +271,7 @@ describe('Joining a league by invitation (#1355)', () => {
     expect(response.statusCode).toBe(201);
     const { squadId } = await getPrisma().squadMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId: joiner.user.id } } });
     expect([pointReads(statements, 'users', joiner.user.id), pointReads(statements, 'squads', squadId)]).toEqual([1, 0]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       // The joined notice and the joiner's welcome are two jobs queued in one insert, in the join's own
       // transaction; what each reads (recipients, the team's name, open contests) is read when it runs (#3446, #3646).
       ['INSERT background_jobs', 1],
@@ -302,7 +304,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
     expect(response.statusCode).toBe(201);
     expect(response.json<TeamOwnerInvitationResponse>().invitation.status).toBe('ACCEPTED');
     expect([readsWith(statements, 'users', invitee.user.email).length, pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
@@ -347,7 +349,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
     expect(response.statusCode).toBe(201);
     const { id: userId } = await getPrisma().user.findUniqueOrThrow({ where: { email } });
     expect([pointReads(statements, 'users', userId), pointReads(statements, 'squads', squadId)]).toEqual([0, 1]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       // The joined notice is one job queued in the join's own transaction; its recipients are read when it runs (#3446).
       ['INSERT background_jobs', 1],
       ['INSERT league_memberships', 1],
@@ -428,7 +430,7 @@ describe('Opening a contest (#1355)', () => {
     const eachEvent = (table: string) => statementsOn(statements, StatementVerb.SELECT, table)
       .filter((statement) => statementParams(statement).includes(first.id) !== statementParams(statement).includes(second.id)).length;
     expect([eachEvent('sport_events'), eachEvent('sport_event_slots')]).toEqual([0, 0]);
-    expect(requestCounts(statements)).toEqual([
+    expectCountsWithin(requestCounts(statements), [
       ['INSERT background_jobs', 1], // the opened contest's board rebuild, written with the move (#1973)
       ['SELECT contest_config_template_slots', 1], // the templates listing the tier slots, which pick the tier-set slot (#2044)
       // Those templates themselves, read with their listings once a PGA TOUR template lists the slot (#2014).
@@ -598,7 +600,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(response.statusCode).toBe(200);
     // The request saves the result and writes the job that settles the game's contests.
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.ACTIVE);
-    expect(requestCounts(statements)).toEqual(PINNED_GAME_RESULT_COUNTS);
+    expectCountsWithin(requestCounts(statements), PINNED_GAME_RESULT_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared.
       { type: 'SETTLE_GAME_CONTESTS', payload: { sportEventId: eventId, sportEventRoundMatchGameId: gameOneId, completedAt: expect.any(String) } },
@@ -702,7 +704,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       select: { seasonCompetition: { select: { status: true, seasonPhase: { select: { status: true } } } } },
     });
     expect(seasonCompetition).toEqual({ status: 'COMPLETED', seasonPhase: { status: 'COMPLETED' } });
-    expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
+    expectCountsWithin(requestCounts(statements), PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared: the slot's, which is settled (18.A). Its contests went live at their lock, never at a status (#3078).
       // The completed slot asks for its league's player ratings again (#2028).

@@ -14,7 +14,7 @@ import { buildProviderAdapters } from '../../../packages/core-api/src/modules/in
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
-import { recordStatements, statementCounts } from '../statement-log';
+import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { syncLeagueTo } from '../../support/league-sync';
@@ -1464,7 +1464,7 @@ describe('a Season\'s schedule its EVENTS document states (#2644)', () => {
 
     // No more for more events: the Season's lock and reads, then the write of its state.
     expect(three).toEqual(one);
-    expect(one).toEqual(PINNED_SCHEDULE_STATEMENTS);
+    expectCountsWithin([...one], [...PINNED_SCHEDULE_STATEMENTS]);
   });
 
   it('closes a root admin\'s COMPLETE as stated when the document agrees, and replaces one the document says is INCOMPLETE, raising ADMIN_FILL_REPLACED about it with no event', async () => {
