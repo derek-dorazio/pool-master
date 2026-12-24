@@ -12,7 +12,7 @@ import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/sr
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { weeklyLeague } from '../../support/weekly-league';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 
 /** The read, then the write it answers, as the events sync runs them in its first-games part (#3005). */
@@ -41,8 +41,8 @@ describe('the Season store\'s competitions awaiting a first game', () => {
     ]);
     const [first] = awaiting;
     const opener = new Date('2026-01-06T00:30:00Z');
-    await expect(seasons.recordFirstGame(first.sportLeagueSeasonCompetitionId, opener)).resolves.toBe(true);
-    await expect(seasons.recordFirstGame(first.sportLeagueSeasonCompetitionId, new Date('2026-02-01T00:00:00Z'))).resolves.toBe(false);
+    await asWriteRoute(() => expect(seasons.recordFirstGame(first.sportLeagueSeasonCompetitionId, opener)).resolves.toBe(true));
+    await expect(asWriteRoute(() => seasons.recordFirstGame(first.sportLeagueSeasonCompetitionId, new Date('2026-02-01T00:00:00Z')))).resolves.toBe(false);
     expect((await prisma.sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id: first.sportLeagueSeasonCompetitionId } })).firstGameAt).toEqual(opener);
     expect((await seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? '')).map((each) => each.sportLeagueSeasonCompetitionId)).not.toContain(first.sportLeagueSeasonCompetitionId);
   });
@@ -52,7 +52,7 @@ describe('the Season store\'s competitions awaiting a first game', () => {
     const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
     const [mine, other] = await seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? '');
 
-    await expect(seasons.recordFirstGame(mine.sportLeagueSeasonCompetitionId, new Date('2026-01-06T00:30:00Z'))).resolves.toBe(true);
+    await asWriteRoute(() => expect(seasons.recordFirstGame(mine.sportLeagueSeasonCompetitionId, new Date('2026-01-06T00:30:00Z'))).resolves.toBe(true));
 
     expect((await getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id: other.sportLeagueSeasonCompetitionId } })).firstGameAt).toBeNull();
   });
@@ -94,7 +94,7 @@ describe('the first-game read', () => {
 
     const opener = new Date(new Date('2027-01-01T00:00:00Z').getTime() + 10 * DAY);
     listed = [{ providerGameId: '1', startsAt: opener, startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['home', 'away'] }];
-    await expect(readThenWrite(read, league.id, mappingId ?? '')).resolves.toEqual(['RECORDED']);
+    await asWriteRoute(() => expect(readThenWrite(read, league.id, mappingId ?? '')).resolves.toEqual(['RECORDED']));
     expect((await finding()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
     expect((await prisma.sportLeagueSeasonCompetition.findFirstOrThrow({ where: { sportLeagueSeasonId: current, firstGameAt: { not: null } } })).firstGameAt).toEqual(opener);
   });

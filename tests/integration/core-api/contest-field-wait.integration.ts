@@ -17,7 +17,7 @@ import {
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { contestOpening } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
-import {
+import { asJobUnit, asWriteRoute,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -125,7 +125,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await setSlotStatusByHand(prisma, [ready.finalSlot], SeasonSlotStatus.IN_PROGRESS, rootAdmin.user.id);
     await passSlotKickoffs(prisma, ready.event.id, ready.finalSlot);
-    await asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: ready.event.id, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } }));
+    await asWriteRoute(() => asRootAdminRequest(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId: ready.event.id, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } })));
     return ready;
   }
 
@@ -149,7 +149,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
 
     await decideFinal();
-    await integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id });
+    await asJobUnit(() => integrationEventLifecycle().activateEventContests({ sportEventId: sportEvent.id }));
 
     expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'RESOLVED' }]);
   });

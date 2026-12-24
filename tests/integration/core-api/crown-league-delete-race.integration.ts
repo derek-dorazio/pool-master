@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { CupTrophy } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
-import {
+import { asWriteRoute,
   cleanupTestData,
   createTestUser,
   ensureSeasonCupDefinition,
@@ -56,7 +56,7 @@ async function openCupInInactiveLeague() {
   ];
   const { sportLeagueId } = await freshEventEdition(prisma, { championshipYear: 2026 });
   await fixtureSeasonId(prisma, sportLeagueId, 2026);
-  const cup = await cups().ensure({ leagueId: league.id, championshipYear: 2026, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
+  const cup = await asWriteRoute(async () => cups().ensure({ leagueId: league.id, championshipYear: 2026, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) }));
   const crowning = {
     crownedAt: new Date('2026-09-30T12:00:00.000Z'),
     pointsProfileId: STANDARD_PROFILE.id,

@@ -12,7 +12,7 @@ import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
-import { cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationChampionship } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationChampionship } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -96,7 +96,7 @@ async function footballYear(championshipYear = 2025, ends: { divisional?: Date; 
     const statuses = integrationSeasonCompetitionStatuses(getAppPrisma());
     const competitions = await prisma.sportLeagueSeasonCompetition.findMany({ where: { sportLeagueSeasonId }, select: { id: true } });
     for (const competition of competitions) {
-      await statuses.refreshCompetition(competition.id);
+      await asWriteRoute(() => statuses.refreshCompetition(competition.id));
     }
     const phases = await prisma.sportLeagueSeasonPhase.findMany({ where: { sportLeagueSeasonId }, select: { id: true } });
     for (const phase of phases) {
@@ -244,7 +244,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     return calledVia({
       checkJobYear: async (payload: { championshipYear: number }) => endOfAnswer(await service.checkJobYear(payload), (requests) => queue.enqueueAll(requests)),
       checkYear: async (year: number) => {
-        const checked = await service.checkYear(year);
+        const checked = await asWriteRoute(() => service.checkYear(year));
         if ('jobs' in checked) await queue.enqueueAll(checked.jobs);
         return checked;
       },
@@ -329,7 +329,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     expect((await getApp().inject({ method: 'GET', url: '/api/v1/championship-years/', headers: member.headers })).statusCode).toBe(403);
 
     await getPrisma().contest.update({ where: { id: live.id }, data: { status: 'COMPLETED' } });
-    await expect(check(AFTER_SETTLE).checkYear(YEAR)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' });
+    await asWriteRoute(() => expect(check(AFTER_SETTLE).checkYear(YEAR)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' }));
     expect(await waitingFindings()).toEqual([{ status: 'RESOLVED' }]);
     expect(await getPrisma().backgroundJob.findMany({
       where: { dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${year.league.id}:${String(YEAR)}` },
@@ -360,8 +360,8 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     await expect(check(insideWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'NOT_DUE' });
     await expect(closeJobs()).resolves.toBe(0);
 
-    await expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' });
-    await expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' });
+    await asWriteRoute(() => expect(check(afterWindow).checkYear(YEAR + 1)).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' }));
+    await expect(asJobUnit(() => check(afterWindow).checkYear(YEAR + 1))).resolves.toMatchObject({ outcome: 'CLOSING_LEAGUES' });
     await expect(closeJobs()).resolves.toBe(1);
 
     await expect(closer(afterWindow).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
@@ -378,11 +378,11 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     await expect(checkJobs()).resolves.toEqual([]);
 
     // Past it, only job rows are added: no finding, no year end, no settled year.
-    const due = await expectSecondRunWritesNothing(() => sweep(AFTER_SETTLE).checkYears(), { addsOnly: { background_jobs: 'the check queues one check job per due year' } });
+    const due = await asWriteRoute(() => expectSecondRunWritesNothing(() => sweep(AFTER_SETTLE).checkYears(), { addsOnly: { background_jobs: 'the check queues one check job per due year' } }));
     expect(due).toContain(YEAR + 3);
     await expect(checkJobs()).resolves.toEqual([{ type: 'CHECK_CHAMPIONSHIP_YEAR', payload: { championshipYear: YEAR + 3 }, status: 'QUEUED' }]);
     // An hour later, the year's job still waiting, the check queues no second one.
-    await sweep(AFTER_SETTLE).checkYears();
+    await asJobUnit(() => sweep(AFTER_SETTLE).checkYears());
     await expect(checkJobs()).resolves.toHaveLength(1);
     await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: `CHECK_CHAMPIONSHIP_YEAR:${String(YEAR + 3)}` } });
   });
@@ -415,17 +415,17 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
       const live = await year.contest('Super Bowl pool', 'ACTIVE', year.superBowl.seasonSlotId);
 
       await expect(check(AFTER_SETTLE).checkYear(YEAR + 2)).resolves.toEqual({ outcome: 'WAITING_ON_CONTESTS', changedCount: 1 });
-      await expect(expectSecondRunWritesNothing(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 }), { ignoreColumns: FINDING_SEEN_AGAIN }))
+      await expect(expectSecondRunWritesNothing(() => asJobUnit(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })), { ignoreColumns: FINDING_SEEN_AGAIN }))
         .resolves.toBe(DISCARD_BACKGROUND_JOB);
 
       await getPrisma().contest.update({ where: { id: live.id }, data: { status: 'COMPLETED' } });
-      await expect(check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })).resolves.toEqual({ changedCount: 1, result: { championshipYear: YEAR + 2, outcome: 'CLOSING_LEAGUES' } });
+      await asWriteRoute(() => expect(check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })).resolves.toEqual({ changedCount: 1, result: { championshipYear: YEAR + 2, outcome: 'CLOSING_LEAGUES' } }));
       // The year end still waits: none is queued twice, and the run leaves no row.
-      await expect(expectSecondRunWritesNothing(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      await expect(expectSecondRunWritesNothing(() => asJobUnit(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })))).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
-      await closer(AFTER_SETTLE).closeJobYear(year.key);
-      await expect(check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })).resolves.toEqual({ changedCount: 1, result: { championshipYear: YEAR + 2, outcome: 'SETTLED' } });
-      await expect(expectSecondRunWritesNothing(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      await asJobUnit(() => closer(AFTER_SETTLE).closeJobYear(year.key));
+      await expect(asJobUnit(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 }))).resolves.toEqual({ changedCount: 1, result: { championshipYear: YEAR + 2, outcome: 'SETTLED' } });
+      await expect(expectSecondRunWritesNothing(() => asJobUnit(() => check(AFTER_SETTLE).checkJobYear({ championshipYear: YEAR + 2 })))).resolves.toBe(DISCARD_BACKGROUND_JOB);
     });
   });
 
@@ -435,8 +435,8 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     await footballYear(YEAR + 2);
 
     await expect(repo.findOpenYears()).resolves.toContain(YEAR + 1);
-    await expect(repo.settle(YEAR + 1, AFTER_SETTLE)).resolves.toBe(true);
-    await expect(repo.settle(YEAR + 1, new Date('2088-03-01T00:00:00.000Z'))).resolves.toBe(false);
+    await asWriteRoute(() => expect(repo.settle(YEAR + 1, AFTER_SETTLE)).resolves.toBe(true));
+    await expect(asJobUnit(() => repo.settle(YEAR + 1, new Date('2088-03-01T00:00:00.000Z')))).resolves.toBe(false);
     expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR + 1 }, select: { status: true, settledAt: true } })).toEqual({ status: 'SETTLED', settledAt: AFTER_SETTLE });
     await expect(repo.findOpenYears()).resolves.not.toContain(YEAR + 1);
     expect(await getPrisma().championshipYear.findUniqueOrThrow({ where: { id: YEAR + 2 }, select: { status: true, settledAt: true } })).toEqual({ status: 'OPEN', settledAt: null });

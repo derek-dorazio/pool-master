@@ -18,20 +18,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { enqueueOne } from '../../support/enqueue-one';
 import { recordStatements } from '../statement-log';
-import {
-  cleanupTestData,
-  createTestUser,
-  drainBackgroundJobs,
-  ensureSeasonCupDefinition,
-  getAppPrisma,
-  getPrisma,
-  integrationBackgroundJobs,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  endJobAnswer,
-  getApp,
-  integrationAdapters,
-} from '../helpers';
+import { asJobUnit, asWriteRouteCalls, cleanupTestData, createTestUser, drainBackgroundJobs, ensureSeasonCupDefinition, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, endJobAnswer, getApp, integrationAdapters } from '../helpers';
 import { zErrorEnvelope, zSetSlotStatusResponse, zSlotStatusMovesResponse } from '@poolmaster/contract/sdk/schemas';
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { rowLocksOver } from '../../support/lock-code';
@@ -64,7 +51,7 @@ async function finishedSlotWithCups(leagues: number, { scheduleStated = true }: 
   // The slot finished, as a root admin's move completes it.
   await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
-  const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const cups = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
   const cupIds: string[] = [];
   for (let index = 0; index < leagues; index += 1) {
     const suffix = randomUUID().slice(0, 6).toUpperCase();
@@ -112,7 +99,7 @@ async function cupJobsOf(sportLeagueId: string) {
 /** Queues the slot's CROWN_DUE_CUPS job, as its finish does, and runs the app's jobs. */
 async function finishSlotJob(sportLeagueId: string, seasonSlotId: string): Promise<void> {
   const { queue } = integrationBackgroundJobs();
-  await queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId }, { dedupeKey: null }))]);
+  await asJobUnit(() => queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId, seasonSlotId }, { dedupeKey: null }))]));
   await drainBackgroundJobs();
 }
 
@@ -308,7 +295,7 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.OPEN });
 
     // The later slot's event started: its go-live job takes the contest live.
-    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id });
+    await asJobUnit(() => enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id }));
     await drainBackgroundJobs();
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.ACTIVE });
   });

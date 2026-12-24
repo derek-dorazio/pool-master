@@ -18,15 +18,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks as writePicksOnSlot } from '../../support/prediction-writes';
 import { contestLiveStandingsJob, eventLiveStandingsJob } from '../../support/live-standings-jobs';
-import {
-  cleanupTestData,
-  createTestUser,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  withBackgroundJobsFailing,
-} from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, withBackgroundJobsFailing } from '../helpers';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { coverageOfEvents, createContestRow, entrySlotOfEventInFixture, withFixtureConfiguration } from '../../support/contest-rows';
@@ -73,7 +65,7 @@ async function createWeek(label: string, startDate: Date) {
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(getAppPrisma())), {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
     name: label,
@@ -81,15 +73,15 @@ async function createWeek(label: string, startDate: Date) {
     status: 'SCHEDULED',
     autoLifecycleEnabled: true,
   });
-  await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]);
+  await createRoundRows(getPrisma(), asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())), event, [{ roundNumber: 1, scheduledDate: startDate }]);
   const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
-  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));
   await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
-  const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(getAppPrisma()));
   // Written out of order so the read's match-number order is the repository's, not insertion's.
   await matchRepo.replaceBracket(event.id, [3, 1, 2].map((matchNumber) => ({
     id: randomUUID(),
@@ -873,7 +865,7 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
     const week2 = await createWeek('Week 2', LATER);
     const { contest, entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
     // Change event reads the contest's preset (#3468), which production writes with every contest.
-    await withFixtureConfiguration(getAppPrisma(), contest);
+    await withFixtureConfiguration(getPrisma(), contest);
     for (const week of [week1, week2]) {
       await writePicks(repos().predictions, {
         contestEntryId: entry.id, sportEventId: week.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
