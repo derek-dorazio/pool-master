@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { Sport } from '@poolmaster/shared/domain';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { syncLeagueTo } from '../../support/league-sync';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
@@ -24,7 +24,7 @@ beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const leagues = { sportLeagueId: { in: createdSportLeagueIds } };
   const events = new PrismaSportEventRepository(getAppPrisma());
-  for (const { id } of await getPrisma().sportEvent.findMany({ where: leagues, select: { id: true } })) await events.delete(id);
+  for (const { id } of await getPrisma().sportEvent.findMany({ where: leagues, select: { id: true } })) await asWriteRoute(() => events.delete(id));
   // A participant's overrides go first, as its own delete takes them (#3285).
   await getPrisma().adminOverride.deleteMany({ where: { participant: leagues } });
   await getPrisma().participantProviderMapping.deleteMany({ where: leagues });

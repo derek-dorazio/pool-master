@@ -10,6 +10,7 @@ import { buildTestFastify } from '../../support/test-fastify';
 import type { PrismaClient } from '@prisma/client';
 import { BackgroundJobStatus, BackgroundJobType, EmailSuppressionReason } from '@poolmaster/shared/domain';
 import {
+  asWriteRoute,
   getPrisma,
   integrationBackgroundJobs,
   setupIntegrationTests,
@@ -512,7 +513,7 @@ describe('unit of work for jobs', () => {
       },
     });
 
-    await queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]);
+    await asWriteRoute(() => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]));
     await runner.drain();
 
     expect(await suppressed(email)).toBe(false);
