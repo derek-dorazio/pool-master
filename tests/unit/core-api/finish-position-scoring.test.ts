@@ -13,7 +13,6 @@ import type { FieldGameResultView } from '@poolmaster/shared/db';
 import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import {
   displayPlace,
-  placesFormFinishingOrder,
   standingStatusForResult,
 } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-order';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
@@ -157,22 +156,7 @@ describe('finish position — unofficial and unscorable results', () => {
   });
 });
 
-describe('finishing order shape', () => {
-  it.each([
-    [[], true],
-    [[1], true],
-    [[3, 1, 2], true],
-    [[1, 2, 2, 4], true],
-    [[1, 1, 3], true],
-    [[1, 1, 1], true],
-    [[2], false],
-    [[1, 3], false],
-    [[1, 2, 2, 3], false],
-    [[1, 1, 2], false],
-  ])('treats places %j as a finishing order: %s', (places, expected) => {
-    expect(placesFormFinishingOrder(places)).toBe(expected);
-  });
-
+describe('finishing places', () => {
   it('shows a place shared by a dead heat as "T" and the place, and an unshared place as the number', () => {
     expect(displayPlace(2, [1, 2, 2, 4])).toBe('T2');
     expect(displayPlace(4, [1, 2, 2, 4])).toBe('4');

@@ -213,8 +213,6 @@ export interface SportEventRoundMatchRepository {
   findBySportEvent(sportEventId: string): Promise<SportEventRoundMatch[]>;
   /** Several events' head-to-head matches in one read (#762), each event's in match-number order. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatch[]>;
-  /** The seed groups of the event's competition, by id and code (10h.2f); one read. Empty for an event with no groups. */
-  findEventSeedGroups(sportEventId: string): Promise<{ id: string; code: string }[]>;
   /**
    * The slot each of these matches was moved to (#2016): the slot of the Game its Game was moved
    * to, by the moved match's id, in one read. A match not moved is left out.

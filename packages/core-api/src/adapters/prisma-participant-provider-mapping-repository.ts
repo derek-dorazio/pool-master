@@ -4,11 +4,10 @@
 
 import { Prisma } from '@prisma/client';
 import type { FedParticipantMapping, ParticipantProviderMappingRepository, ProviderMappingScope } from '@poolmaster/shared/db';
-import { ProviderSyncKind, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient } from '../core/repository-client';
-import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** The Provider's name, read with each mapping, which the API returns beside its id. */
 const WITH_PROVIDER_NAME = { provider: { select: { name: true } } } as const;
@@ -47,16 +46,6 @@ export class PrismaParticipantProviderMappingRepository implements ParticipantPr
       orderBy: { externalId: 'asc' },
     });
     return rows.map(mapToMapping);
-  }
-
-  async findSyncProvider(sportLeagueId: string): Promise<ProviderRowRef | null | undefined> {
-    const league = await this.prisma.sportLeague.findUnique({
-      where: { id: sportLeagueId },
-      // A participant's feed id is the field's provider's (#3288): the FIELD sync makes and maps participants.
-      select: { syncProviders: kindSyncSelect(ProviderSyncKind.FIELD, { providerLeague: { select: { provider: { select: { id: true, code: true } } } } }) },
-    });
-    if (league === null) return undefined;
-    return kindMappingOf(league.syncProviders)?.providerLeague.provider ?? null;
   }
 
   async findProvider(providerId: string): Promise<ProviderRowRef | null> {

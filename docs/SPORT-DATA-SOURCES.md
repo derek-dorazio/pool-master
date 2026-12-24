@@ -1,7 +1,7 @@
 # Sport data sources
 
 Where to get last season's schedules, fields, results and box scores when writing a test data
-file ([`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md) *Writing a test data file*). The box score
+set ([`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md) *Test data as documents*). The box score
 rows have no test data file today: the old Clutch Card leagues' files were removed (#1998), and
 they serve the Clutch Card's return as a contest type. Real events
 and fields on a site come only from the provider's sync (#1850), so these sources feed test data

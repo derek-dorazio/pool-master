@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaParticipantType, PrismaPredictionVoidReason } from '@prisma/client';
 import { updateMatch, updateMatchesWhere } from './match-status';
-import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, ConferenceCodes, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, ProviderSyncKind, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink, type ProviderCode } from '@poolmaster/shared/domain';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
@@ -308,56 +308,6 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       providerGroupValues: new Map(seedGroups.flatMap((group) => group.providerValues.map((value) => [value.providerValue, group.id] as const))),
       providerGroupValuesOfOtherCompetitions: new Set(otherValues.map((value) => value.providerValue)),
     };
-  }
-
-  async findSeasonTeamsTarget(sportLeagueSeasonId: string, participantIds: readonly string[]): Promise<SeasonTeamsTarget | null> {
-    const season = await this.prisma.sportLeagueSeason.findUnique({ where: { id: sportLeagueSeasonId }, select: { sportLeagueId: true } });
-    if (season === null) return null;
-    const [teams, conferences] = await Promise.all([
-      this.prisma.participant.findMany({
-        where: { id: { in: [...participantIds] }, sportLeagueId: season.sportLeagueId, participantType: PrismaParticipantType.TEAM },
-        select: { id: true },
-      }),
-      this.prisma.sportLeagueConference.findMany({ where: { sportLeagueId: season.sportLeagueId }, select: { id: true, divisions: { select: { id: true } } } }),
-    ]);
-    return {
-      sportLeagueId: season.sportLeagueId,
-      teamIds: new Set(teams.map((team) => team.id)),
-      divisionsOf: new Map(conferences.map((conference) => [conference.id, new Set(conference.divisions.map((division) => division.id))])),
-    };
-  }
-
-  /**
-   * One read of the teams' rows, the new rows in one `createMany` and each moved team's row by
-   * itself, in one transaction, then one read of the Season's teams.
-   */
-  async setSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<SeasonTeamView[]> {
-    const { sportLeagueId, sportLeagueSeasonId } = target;
-    const existing = await this.prisma.sportLeagueSeasonTeam.findMany({
-      where: { sportLeagueSeasonId, participantId: { in: rows.map((row) => row.participantId) } },
-      select: { id: true, participantId: true, conferenceId: true, divisionId: true },
-    });
-    const existingOf = new Map(existing.map((row) => [row.participantId, row]));
-    const created = rows.filter((row) => !existingOf.has(row.participantId));
-    const moved = rows.flatMap((row) => {
-      const before = existingOf.get(row.participantId);
-      return before === undefined || (before.conferenceId === row.conferenceId && before.divisionId === row.divisionId) ? [] : [{ id: before.id, row }];
-    });
-    if (created.length > 0 || moved.length > 0) {
-      await this.prisma.$transaction([
-        ...(created.length === 0 ? [] : [this.prisma.sportLeagueSeasonTeam.createMany({
-          data: created.map((row) => ({ sportLeagueId, sportLeagueSeasonId, participantId: row.participantId, conferenceId: row.conferenceId, divisionId: row.divisionId })),
-        })]),
-        // poolmaster-allow-query-in-loop: one update per team a root admin moves to another conference or division, a few at most, each row its own value (waits on #2836)
-        ...moved.map(({ id, row }) => this.prisma.sportLeagueSeasonTeam.update({ where: { id }, data: { conferenceId: row.conferenceId, divisionId: row.divisionId } })),
-      ]);
-    }
-    const teams = await this.prisma.sportLeagueSeasonTeam.findMany({
-      where: { sportLeagueSeasonId },
-      orderBy: [{ team: { name: 'asc' } }, { participantId: 'asc' }],
-      select: { participantId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } },
-    });
-    return teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, divisionId: team.divisionId }));
   }
 
   async findConferenceCodesAt(sportLeagueId: string, providerCode: ProviderCode): Promise<ConferenceCodes[]> {

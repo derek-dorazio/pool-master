@@ -1,25 +1,14 @@
 import { z } from 'zod';
 import {
   ContestEntryStatus,
-  Sport,
   contestEntrySlotStatus,
   extendRules,
-  findSportRow,
   URL_SEGMENT_PATTERN,
 } from '@poolmaster/shared/domain';
 import { UpdateContestEntryRequestSchema } from '../../../packages/shared/dto';
 
 // Small shared rules web and API both lean on (#1477): each one's answer for the input it was
 // written for and for the input it turns away.
-
-describe('findSportRow', () => {
-  it('finds the row carrying the sport, and none when no row carries it', () => {
-    const rows = [{ sport: Sport.GOLF, label: 'golf' }, { sport: Sport.BASEBALL, label: 'baseball' }];
-
-    expect(findSportRow(rows, Sport.BASEBALL)?.label).toBe('baseball');
-    expect(findSportRow(rows, Sport.TENNIS)).toBeUndefined();
-  });
-});
 
 describe('URL_SEGMENT_PATTERN', () => {
   it('accepts lower case words and digits joined by single dashes and refuses capitals, doubled dashes, an end dash and an empty segment', () => {

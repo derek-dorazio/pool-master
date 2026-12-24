@@ -35,6 +35,7 @@ import {
   GamePicksResponseSchema,
   PickEmLeaderboardResponseSchema,
   SportEventBracketResponseSchema,
+  SportEventRoundMatchResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -113,7 +114,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       setMatchSpread({ throwOnError: false, client: a, path: { eventId, roundNumber: 1, matchNumber }, body: homeSpreadRequest(homeSpread) });
     for (const [matchNumber, homeSpread] of [[1, -3.5], [2, 6.5], [3, -3]] as const) {
       const set = await setSpread(matchNumber, homeSpread);
-      expect([set.error, set.data && readHomeAway(set.data.match).homeSpread]).toEqual([undefined, homeSpread]);
+      expect([set.error, set.data && readHomeAway(expectMatchesSchema(SportEventRoundMatchResponseSchema, set.data).match).homeSpread]).toEqual([undefined, homeSpread]);
     }
     expectFunctionalError(
       await setSpread(4, 2.25),

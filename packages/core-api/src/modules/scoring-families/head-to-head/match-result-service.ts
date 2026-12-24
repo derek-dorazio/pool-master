@@ -98,7 +98,7 @@ import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents, type MatchesPlaceable, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
 import { matchesPlaceableAfter } from '../../events/bracket-reseed';
-import { formsNoBracket } from '../../events/sport-event-bracket-service';
+import { formsNoBracket } from '../../events/bracket-problems';
 import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
 
 /** One side's part of a result: its score (games won, for a series) and its shoot-out kicks scored. */
@@ -393,24 +393,16 @@ export class MatchResultService {
   constructor(private readonly deps: MatchResultServiceDeps) {}
 
   /**
-   * A result entered by hand, through the root admin's results route: as `recordResults` checks a feed final, and 409
-   * MATCH_CANCELLED for a cancelled game, which has no score (#2683). The feed's finals go through
-   * `recordResults`, which takes them on a cancelled game too: the provider is the source of truth
-   * (domain-model-concepts §4 *Not in the model*), so a final it sends after cancelling the game reverses the cancellation.
-   */
-  async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, source: HandFactSource): Promise<SportEventRoundMatch[]> {
-    return this.enterWithFacts(sportEventId, place, input, unheldFactsWriteOf(source, this.deps.now()));
-  }
-
-  /**
-   * `enterResult` with who writes it: a root admin's, or the feed's value a removed correction
-   * held out (#3502), written with the same check and follow-ups once the override has closed.
+   * One match's result with who writes it: a root admin's side final that decides a single game
+   * or a series, or the feed's value a removed correction held out (#3502), written with every
+   * check of a result and its follow-ups. A cancelled game never reaches here: its side line is
+   * refused first (409 MATCH_CANCELLED).
    */
   private async enterWithFacts(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: EnterableFactsWrite): Promise<SportEventRoundMatch[]> {
     await this.lockEvent(sportEventId);
     const sportEvent = this.requireAccepted(await this.deps.sportEvents.findById(sportEventId), sportEventId, (event) => this.releasedRefusal(event));
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
-    const { after, recorded: [only], decided, wrote } = await this.writeResults(sportEvent, bracket, [{ place, resultOn: () => ({ input, facts }) }], (match) => cancelledRefusal(match, place, this.deps.logger));
+    const { after, recorded: [only], decided, wrote } = await this.writeResults(sportEvent, bracket, [{ place, resultOn: () => ({ input, facts }) }], () => null);
     if (only?.outcome === 'REFUSED') throw only.refusal;
     // The same result entered again changes no result and moves no status: nothing to derive (#3113).
     await this.deps.derivations.afterWrite([sportEventId], wrote, [], decided);
@@ -1123,13 +1115,6 @@ export class MatchResultService {
 /** 404 BRACKET_MATCH_NOT_FOUND. */
 function matchNotFound(sportEventId: string, place: MatchPlace): SportEventError {
   return new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
-}
-
-/** 409 MATCH_CANCELLED for a result entered by hand on a cancelled game, which has no score (#2683); null otherwise. */
-function cancelledRefusal(match: SportEventRoundMatch, place: MatchPlace, logger: FastifyBaseLogger | undefined): SportEventError | null {
-  if (match.status !== MatchStatus.CANCELLED) return null;
-  logger?.warn({ sportEventId: match.sportEventId, ...place }, 'Refused an entered result for a cancelled game');
-  return new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
 }
 
 /** The bracket with `result` written on its match and `fills` on the later matches' sides. */

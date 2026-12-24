@@ -10,7 +10,7 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, ProviderSyncKind, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
 import { legacyMatch } from '../../support/match-sides';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -22,7 +22,6 @@ import { EventFactEntries } from '../../../packages/core-api/src/modules/events/
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
-import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
 import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
@@ -141,17 +140,17 @@ const MANUAL_INPUT = {
 };
 
 /** What `setup` gives that an event made by a test needs. */
-type EventContext = Pick<ReturnType<typeof setup>, 'store' | 'service' | 'sportLeague'>;
+type EventContext = Pick<ReturnType<typeof setup>, 'store' | 'sportLeague'>;
 
 /**
- * An event with no Season slots, as one made before slots were matched was: made through
- * createEvent on a test slot, then unlinked from it.
+ * A test event, as the test data provider's documents load one: its own test slot of the league's
+ * current Season, starting at `startDate`, and the event on it.
  */
-async function slotlessEvent({ store, service, sportLeague }: EventContext, input: { name: string }) {
-  const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: input.name });
-  // Its rounds keep the slot they are played in (#2006): only the event's list of slots goes.
-  store.slotsByEvent.delete(created.event.id);
-  return { ...created, event: expectDefined(await store.sportEventRepo().findById(created.event.id)) };
+function testEventOn({ store, sportLeague }: EventContext, input: { name: string; startDate: Date; venue?: string }): { event: SportEvent } {
+  const slotId = store.addTestSlot(sportLeague, input.startDate);
+  const event = store.addEvent({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId ?? undefined, name: input.name, startDate: input.startDate, ...(input.venue !== undefined && { venue: input.venue }) });
+  store.slotsByEvent.set(event.id, [expectDefined(store.seasonSlots.find((each) => each.id === slotId))]);
+  return { event };
 }
 
 /** The provider the slate tests import from: BALLDONTLIE, the only provider with a row. */
@@ -162,183 +161,15 @@ function feedIdOf(event: SportEvent): string | undefined {
   return event.providerMappings[0]?.externalId;
 }
 
-describe('SportEventService.createEvent', () => {
-  it('creates a test event on a test slot as a DRAFT with no provider ids, the four golf rounds asked for in its one slot, six tiers and the slot\'s dates', async () => {
-    const { store, service, sportLeague } = setup();
-    const endsAt = new Date('2026-06-07T23:00:00.000Z');
-    const seasonSlotId = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { endsAt });
-
-    const created = await service.createEvent({ seasonSlotIds: [seasonSlotId], name: MANUAL_INPUT.name, rounds: 4 });
-
-    expect(created.event).toMatchObject({
-      sport: Sport.GOLF,
-      providerMappings: [],
-      status: SportEventStatus.DRAFT,
-      roundCount: 4,
-      startDate: MANUAL_INPUT.startDate,
-      endDate: endsAt,
-      sportLeagueId: sportLeague.id,
-      sportLeagueSeasonId: IN_MEMORY_SEASON_ID,
-      championshipYear: 2026,
-    });
-    expect(created.slots.map((slot) => slot.id)).toEqual([seasonSlotId]);
-    expect(store.roundRows.map((round) => [round.roundNumber, round.slot.seasonSlotId])).toEqual([1, 2, 3, 4].map((roundNumber) => [roundNumber, seasonSlotId]));
-    // The summary is read after the rounds and tiers exist, so its counts include them.
-    expect(created.tierCount).toBe(6);
-  });
-
-  it('derives the new event as created with it, so its slot\'s locks are worked out in the same write, and queues no lock job (#3078, #3117)', async () => {
-    const { store, service, sportLeague, derivations } = setup();
-
-    const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
-
-    expect(derivations.calls).toEqual([{ sportEventId: created.event.id, wrote: [EventWrite.EVENT_CREATED] }]);
-    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_LOCKS)).toEqual([]);
-  });
-
-  it('puts each event in its sport league\'s current Season, the league\'s own, so a year later the same event goes in the new Season', async () => {
-    const { store, service, sportLeague } = setup();
-
-    const first = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
-    store.seasonYears.set('season-2027', 2027);
-    sportLeague.currentSeasonId = 'season-2027';
-    const second = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
-
-    expect([first.event.sportLeagueId, second.event.sportLeagueId]).toEqual([sportLeague.id, sportLeague.id]);
-    expect([first.event.sportLeagueSeasonId, second.event.sportLeagueSeasonId]).toEqual([IN_MEMORY_SEASON_ID, 'season-2027']);
-  });
-
-  it('refuses a slot the sync keeps with 422 SEASON_SLOT_NOT_TEST, creating nothing', async () => {
-    const { store, service, sportLeague } = setup();
-    const seasonSlotId = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { isTestData: false, label: null });
-
-    await expect(service.createEvent({ seasonSlotIds: [seasonSlotId], name: MANUAL_INPUT.name }))
-      .rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_TEST', statusCode: 422 });
-    expect(store.events).toHaveLength(0);
-  });
-
-  it('refuses a test slot outside its league\'s current Season with 422 SEASON_SLOT_NOT_CURRENT, creating nothing', async () => {
-    const { store, service, sportLeague } = setup();
-    const seasonSlotId = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { sportLeagueSeasonId: 'season-2025' });
-
-    await expect(service.createEvent({ seasonSlotIds: [seasonSlotId], name: MANUAL_INPUT.name }))
-      .rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_CURRENT', statusCode: 422 });
-    expect(store.events).toHaveLength(0);
-  });
-
-  it('refuses a test slot that already has an event with 409 SEASON_SLOT_TAKEN, creating nothing more', async () => {
-    const { store, service, sportLeague } = setup();
-    const seasonSlotId = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate);
-    await service.createEvent({ seasonSlotIds: [seasonSlotId], name: MANUAL_INPUT.name });
-
-    await expect(service.createEvent({ seasonSlotIds: [seasonSlotId], name: 'Another Open' }))
-      .rejects.toMatchObject({ code: 'SEASON_SLOT_TAKEN', statusCode: 409 });
-    expect(store.events).toHaveLength(1);
-  });
-
-  it('refuses the second of two creates racing for one slot with 409 SEASON_SLOT_TAKEN when the database\'s slot key raises', async () => {
-    // The other create wrote its slot row after this one read the slot as free.
-    const { store, service, sportLeague } = setup(Sport.GOLF, undefined, undefined, undefined, (world) => ({
-      ...world.seasonRepo(),
-      findSlotsByIds: async (ids) => ids.map((id) => {
-        const { sportLeagueId, sportLeagueSeasonId, ...slot } = expectDefined(world.seasonSlots.find((each) => each.id === id));
-        return { slot, sportLeagueId, sportLeagueSeasonId, sportEventId: null };
-      }),
-    }));
-    const seasonSlotId = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate);
-    store.slotsByEvent.set('racing-event', [expectDefined(store.seasonSlots.at(0))]);
-
-    await expect(service.createEvent({ seasonSlotIds: [seasonSlotId], name: MANUAL_INPUT.name }))
-      .rejects.toMatchObject({ code: 'SEASON_SLOT_TAKEN', statusCode: 409 });
-  });
-
-  it('creates a test bracket on several test slots, a round in each in the order given, its FINAL slot\'s round last (#2006)', async () => {
-    const { store, service, sportLeague } = setup(Sport.BASKETBALL);
-    const semifinal = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { slotKind: SlotKind.SEMIFINAL, name: 'Final Four' });
-    const final = store.addTestSlot(sportLeague, new Date('2026-06-06T12:00:00.000Z'), { slotKind: SlotKind.FINAL, name: 'National Championship' });
-
-    const created = await service.createEvent({ seasonSlotIds: [semifinal, final], name: 'Test Bracket' });
-
-    expect(created.event.roundCount).toBe(2);
-    expect(created.slots.map((slot) => slot.id)).toEqual([semifinal, final]);
-    expect(store.roundRows.map((round) => [round.roundNumber, round.slot.seasonSlotId, round.scheduledDate])).toEqual([
-      [1, semifinal, MANUAL_INPUT.startDate],
-      [2, final, new Date('2026-06-06T12:00:00.000Z')],
-    ]);
-  });
-
-  it('makes one round on a one-slot test event when no round count is asked for', async () => {
-    const { store, service, sportLeague } = setup();
-
-    const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
-
-    expect(created.event.roundCount).toBe(1);
-  });
-
-  it('refuses a round count for a test event on several slots with 422 EVENT_ROUNDS_FROM_SLOTS, creating nothing: it plays a round in each', async () => {
-    const { store, service, sportLeague } = setup(Sport.BASKETBALL);
-    const semifinal = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { slotKind: SlotKind.SEMIFINAL, name: 'Final Four' });
-    const final = store.addTestSlot(sportLeague, new Date('2026-06-06T12:00:00.000Z'), { slotKind: SlotKind.FINAL, name: 'National Championship' });
-
-    await expect(service.createEvent({ seasonSlotIds: [semifinal, final], name: 'Test Bracket', rounds: 3 }))
-      .rejects.toMatchObject({ code: 'EVENT_ROUNDS_FROM_SLOTS', statusCode: 422 });
-    expect(store.roundRows).toEqual([]);
-  });
-
-  it('refuses test slots of more than one Season with 422 SEASON_SLOTS_NOT_ONE_SEASON, creating nothing', async () => {
-    const { store, service, sportLeague } = setup(Sport.BASKETBALL);
-    const thisSeason = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { slotKind: SlotKind.SEMIFINAL });
-    const lastSeason = store.addTestSlot(sportLeague, MANUAL_INPUT.startDate, { slotKind: SlotKind.FINAL, sportLeagueSeasonId: 'season-2025' });
-
-    await expect(service.createEvent({ seasonSlotIds: [thisSeason, lastSeason], name: 'Test Bracket' }))
-      .rejects.toMatchObject({ code: 'SEASON_SLOTS_NOT_ONE_SEASON', statusCode: 422 });
-    expect(store.events).toHaveLength(0);
-  });
-
-  it('fails with 404 SEASON_SLOT_NOT_FOUND for an unknown slot', async () => {
-    const { service } = setup();
-
-    await expect(service.createEvent({ seasonSlotIds: ['missing'], name: MANUAL_INPUT.name }))
-      .rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-  });
-});
-
-describe('SportEventService.requireTestEvent (#2074)', () => {
-  it('answers a test event, one covering a test slot, so the admin result routes may write to it', async () => {
-    const { store, service, sportLeague } = setup();
-    const created = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
-
-    await expect(service.requireTestEvent(created.event.id, [ProviderSyncKind.SCORES])).resolves.toBeUndefined();
-  });
-
-  it('refuses an event covering only slots the sync keeps, or no slot, with 409 SPORT_EVENT_NOT_TEST_DATA', async () => {
-    const context = setup();
-    const { store, service, sportLeague } = context;
-    const synced = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
-    store.slotsByEvent.set(synced.event.id, [{ ...expectDefined(store.seasonSlots.at(0)), isTestData: false }]);
-    const slotless = await slotlessEvent(context, { name: 'Slotless Open' });
-
-    for (const eventId of [synced.event.id, slotless.event.id]) {
-      await expect(service.requireTestEvent(eventId, [ProviderSyncKind.SCORES])).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_TEST_DATA', statusCode: 409 });
-    }
-  });
-
-  it('answers 404 EVENT_NOT_FOUND for an unknown event', async () => {
-    const { service } = setup();
-
-    await expect(service.requireTestEvent('missing', [ProviderSyncKind.SCORES])).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-  });
-});
-
 /** A root admin's edit with a note: a synced event's name or venue changed is a correction of its feed's (#3285). */
 const ADMIN_EDIT = { userId: 'admin-1', note: 'Corrected by hand' };
 
 describe('SportEventService.updateEvent by a root admin (#2625)', () => {
   it('takes an edit of an event\'s details, such as its name; its dates are its slots\' and are not among them', async () => {
-    const { store, service, sportLeague } = setup();
-    const { event } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
+    const context = setup();
+    const { event } = testEventOn(context, MANUAL_INPUT);
 
-    const edited = await service.updateEvent(event.id, { name: 'Renamed Open' }, ADMIN_EDIT);
+    const edited = await context.service.updateEvent(event.id, { name: 'Renamed Open' }, ADMIN_EDIT);
 
     expect(edited.event.name).toBe('Renamed Open');
   });
@@ -835,7 +666,7 @@ describe('SportEventService.importProviderSeason', () => {
     const { store, service, sportLeague } = setup();
     slotsFor(store, sportLeague, slate);
     store.addEvent({ sportLeagueId: sportLeague.id, providerRef: { providerCode: FEED, externalId: 'pga-2026-a' } });
-    await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
+    testEventOn({ store, sportLeague }, MANUAL_INPUT);
 
     const result = await service.importProviderSeason(importOf(sportLeague, slate));
 
@@ -846,7 +677,7 @@ describe('SportEventService.importProviderSeason', () => {
   it('creates the provider\'s event beside a "Test- " event the test data loaded with its name and dates, and leaves the test event as it was (#1850)', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     slotsFor(store, sportLeague, [slate[0]]);
-    const { event: testEvent } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, slate[0].startDate)], name: 'Test- Alpha Open' });
+    const { event: testEvent } = testEventOn({ store, sportLeague }, { name: 'Test- Alpha Open', startDate: slate[0].startDate });
     const before = await sportEvents.findById(testEvent.id);
 
     const result = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
@@ -1490,7 +1321,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
   it('never changes a "Test- " event, which no provider event is linked to, though the provider sends an event of its name (#1850)', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
-    const { event: testEvent } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, listed.startDate)], name: 'Test- Alpha Open' });
+    const { event: testEvent } = testEventOn({ store, sportLeague }, { name: 'Test- Alpha Open', startDate: listed.startDate });
     const before = await sportEvents.findById(testEvent.id);
 
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [{ ...listed, name: 'Test- Alpha Open', startDate: new Date(listed.startDate.getTime() + DAY) }] });
@@ -1749,7 +1580,7 @@ describe('SportEventService — read, update, delete', () => {
     store.contestsByEvent.set(event.id, 2);
     store.addToField(event.id, 'participant-x');
 
-    const [summary] = await service.listEventsForAdmin({ sportLeagueSeasonId: event.sportLeagueSeasonId });
+    const [summary] = await service.listEventsForAdmin({ sportLeagueId: event.sportLeagueId });
 
     expect(summary).toMatchObject({
       participantCount: 1,
@@ -1772,7 +1603,7 @@ describe('SportEventService — read, update, delete', () => {
       jest.spyOn(sportEvents, 'countContests'),
     ];
 
-    const [summary] = await service.listReleasedEvents({ sportLeagueSeasonId: event.sportLeagueSeasonId });
+    const [summary] = await service.listReleasedEvents({ sport: Sport.GOLF });
 
     expect(summary).toMatchObject({ participantCount: 1, tierCount: 0, adminCounts: null });
     for (const count of adminCounts) {
@@ -1809,18 +1640,6 @@ describe('SportEventService — read, update, delete', () => {
     expect(forRootAdmin.map(({ event }) => event.id)).not.toContain(draft.id);
   });
 
-  it('gives a member one Season\'s released events and a root admin its drafts too', async () => {
-    const { store, service } = setup();
-    const released = store.addEvent({ status: SportEventStatus.SCHEDULED });
-    const draft = store.addEvent({ status: SportEventStatus.DRAFT });
-
-    const forMember = await service.listReleasedEvents({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID });
-    const forRootAdmin = await service.listEventsForAdmin({ sportLeagueSeasonId: IN_MEMORY_SEASON_ID });
-
-    expect(forMember.map(({ event }) => event.id)).toEqual([released.id]);
-    expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([released.id, draft.id].sort());
-  });
-
   it('lists one sport league\'s events in every status', async () => {
     const { store, service } = setup();
     const sportId = store.sports[0]?.id ?? 'sport-golf';
@@ -1850,8 +1669,6 @@ describe('SportEventService — read, update, delete', () => {
   it.each([
     ['nothing named', {}],
     ['a sport and a sport league', { sport: Sport.GOLF, sportLeagueId: 'pga' }],
-    ['a Season and a sport league', { sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: 'pga' }],
-    ['a sport and a Season', { sport: Sport.GOLF, sportLeagueSeasonId: IN_MEMORY_SEASON_ID }],
   ])('refuses a list naming %s with 400 SPORT_EVENT_FILTER_REQUIRED: exactly one list is named', async (_label, query) => {
     const { store, service } = setup();
     store.addEvent();
@@ -1871,7 +1688,7 @@ describe('SportEventService — read, update, delete', () => {
 
   it('updates a test event\'s name and venue as sent, clearing a field set to null, with no note', async () => {
     const { store, service, sportLeague } = setup();
-    const { event } = await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name, venue: 'Old Course' });
+    const { event } = testEventOn({ store, sportLeague }, { ...MANUAL_INPUT, venue: 'Old Course' });
 
     const updated = await service.updateEvent(event.id, { name: 'Renamed', venue: null }, { userId: 'admin-1', note: null });
 
@@ -2062,7 +1879,6 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         seasonSlotStarts: stubInstance(SeasonSlotStartService, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
-        testSeriesGames: stubInstance(TestSeriesGameService, {}),
         golfRoundEntries: stubInstance(GolfRoundEntry, {}),
         gameStatusEntries: stubInstance(GameStatusEntry, {}),
         roundCallOffs: stubInstance(RoundCallOffEntry, {}),
@@ -2091,7 +1907,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const event = store.addEvent({ status: SportEventStatus.SCHEDULED });
     store.contestsByEvent.set(event.id, 3);
 
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: MEMBER, log, contextLogger: log }));
+    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sport: Sport.GOLF }, authUser: MEMBER, log, contextLogger: log }));
 
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: null })]);
     expect(countContests).not.toHaveBeenCalled();
@@ -2102,7 +1918,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const event = store.addEvent({ status: SportEventStatus.DRAFT });
     store.contestsByEvent.set(event.id, 3);
 
-    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueSeasonId: IN_MEMORY_SEASON_ID }, authUser: ROOT_ADMIN, log, contextLogger: log }));
+    const response = await handlers.listEvents(asFastifyRequest<ListEventsRequest>({ query: { sportLeagueId: event.sportLeagueId }, authUser: ROOT_ADMIN, log, contextLogger: log }));
 
     expect(response.events).toEqual([expect.objectContaining({ id: event.id, adminCounts: expect.objectContaining({ contestCount: 3 }) })]);
   });

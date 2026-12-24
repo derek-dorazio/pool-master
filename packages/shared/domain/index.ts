@@ -59,7 +59,6 @@ export * from './admin-consequence';
 export * from './season-competition-status';
 export * from './admin-override-status';
 export * from './admin-overrides';
-export * from './sport-rows';
 export * from './event-match-format';
 export * from './template-coverage';
 export * from './play-order';

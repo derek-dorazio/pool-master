@@ -23,7 +23,6 @@ import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admi
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
-import { TestSeriesGameService } from './test-series-game-service';
 import { RescheduleNoticeGap } from './reschedule-notice-gap';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -284,7 +283,6 @@ export interface SportEventServices {
   /** A postseason's Season bracket seats (#2182): the feed's and a root admin's one writer. */
   seats: BracketSeatService;
   /** A test event's series Games (#2031), through the feed's own Game write. */
-  testSeriesGames: TestSeriesGameService;
   /** A root admin's entry of an event's own name and venue, and their one writer (#3285). */
   eventFacts: EventFactEntries;
 }
@@ -618,7 +616,6 @@ export function createSportEventServices(
       logger,
     }),
     sportLeagues: buildSportLeagueService(ports, logger, providers, allowsTestData, lockTimes, domainEvents),
-    testSeriesGames: new TestSeriesGameService({ now: systemClock, matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames, scopeLocks: ports.scopeLocks, domainEvents, derivations }),
   };
 }
 

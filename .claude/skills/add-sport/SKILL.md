@@ -224,8 +224,8 @@ In order:
     admin's job as a procedure in `docs/` (odds, tiers, prices, release, results: screen names,
     paths, buttons, what to do when a result changes). Walking it is how a missing admin step
     shows up before the first real event does. Each sport league also gets, in this PR, a test
-    data file of its last season as played (`docs/SPORT-DATA-LOADING.md` *Writing a test data
-    file*), its players carrying the provider's feed ids wherever the provider serves them
+    data set of its last season as played (`docs/PROVIDER-DOCUMENT-LOADING.md` *Test data as
+    documents*), its players carrying the provider's feed ids wherever the provider serves them
     today, and its sources in `docs/SPORT-DATA-SOURCES.md`, each checked by one fetch. The "Fetch sport sources" workflow
     gathers the source pages (a cloud session cannot reach the source sites), and "Load test
     data" applies the file; neither needs a change for a new sport. A knockout's test data is

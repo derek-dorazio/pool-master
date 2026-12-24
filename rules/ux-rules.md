@@ -76,12 +76,14 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Menus should contain quick actions or quick switching, not miniature pages.
 - Dialogs should stay focused on a single task with clear primary and secondary
   actions.
-- **Dialogs and save feedback** (#1599). Every dialog is one of four shared
+- **Dialogs and save feedback** (#1599). Every dialog is one of three shared
   types, never a hand-built `Modal`:
   - **`FormModal`** to edit something; **`ConfirmDialog`** for yes/no, danger
     toned when the action destroys or removes, with an optional type-to-confirm
-    box; **`PickerModal`** to choose from a list; **`ReadOnlyDetailModal`** to
-    look only.
+    box; **`ReadOnlyDetailModal`** to look only. Choosing from a list is an
+    approved picker pattern too: its shared template returns with its first
+    caller (it left with its last one, the field's add-participants dialog,
+    #3290).
   - A successful save closes the dialog, the page shows the new value at once
     (the cache is updated, no reload), and a short toast confirms it ("Profile
     saved"). No green success box on the page or in the dialog.
@@ -680,10 +682,9 @@ administration area (root admin included), reusing the same shared components.
     correction on a settled slot settles it again and emails as #3060 does. A
     push league's data arrives as a loaded document, never a roster or result
     paste. A dialog still edits what the feed never sends, such as a
-    participant's short name, or a value the platform sets (tier and price). In
-    transition: a value family keeps today's refusal on real events
-    (`SPORT_EVENT_NOT_TEST_DATA`) until its override slice lands, and test
-    events take their results through the admin API on a test slot.
+    participant's short name, or a value the platform sets (tier and price). A
+    test event takes its results as loaded documents of the test data provider,
+    as a push league does.
 17. **A root admin confirm says what will happen.** Before an action that changes
     state for others, the `ConfirmDialog` shows the consequence the API sends
     (`service-rules.md` §4 *A root admin action answers its consequence before

@@ -88,15 +88,6 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.map(toSportEventRoundMatch);
   }
 
-  async findEventSeedGroups(sportEventId: string): Promise<{ id: string; code: string }[]> {
-    return this.prisma.sportLeagueCompetitionSeedGroup.findMany({
-      // An event never crosses competitions (#2154): its slots' competition is the one.
-      where: { competition: { slots: { some: { seasonSlots: { some: { eventSlot: { sportEventId } } } } } } },
-      orderBy: { orderIndex: 'asc' },
-      select: { id: true, code: true },
-    });
-  }
-
   async findMovedToSlots(sportEventRoundMatchIds: readonly string[]): Promise<Map<string, SportEventRoundSlot>> {
     if (sportEventRoundMatchIds.length === 0) return new Map();
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({

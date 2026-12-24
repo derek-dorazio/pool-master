@@ -1,3 +1,4 @@
+import { feedLoad } from '../../support/feed-bracket-load';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -349,12 +350,12 @@ async function reseededPlayoff() {
   });
   const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
   const { providerGames, bracket } = integrationSportEventServices();
-  await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
+  await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, feedLoad([
     slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
     // Each round numbers its games from 1 (#2161).
     slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
     slot(1, 3, null, null),
-  ]));
+  ])));
   const game = (id: string, roundNumber: number, home: number, away: number, at: Date): ProviderScheduledGame => ({
     games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(roundNumber), teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(at),
   });
@@ -990,11 +991,11 @@ describe('Provider game slate (#1728)', () => {
       sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: rowId, homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
     });
     const { providerGames, bracket, matchResults } = integrationSportEventServices();
-    await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
+    await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, feedLoad([
       { matchNumber: 1, roundNumber: 1, sides: [side(rowOf('AFC', 1), MatchSide.HOME, false), side(rowOf('AFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('AFC') ?? null },
       { matchNumber: 2, roundNumber: 1, sides: [side(rowOf('NFC', 1), MatchSide.HOME, false), side(rowOf('NFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('NFC') ?? null },
       { matchNumber: 1, roundNumber: 2, sides: [side(null, MatchSide.HOME, true), side(null, MatchSide.AWAY, true)], isNeutralSite: true, scheduledDate: null, advancesTo: null, seedGroupId: null },
-    ]));
+    ])));
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     const game = (id: string, place: number, home: string, away: string, at: Date): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }], slotPlace: post(place), teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: timed(at),

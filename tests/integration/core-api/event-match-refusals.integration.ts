@@ -103,15 +103,11 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     expect((await matchStatuses(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
   });
 
-  it('cancels a game of a week, then refuses a result or a period score for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 422 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
+  it('cancels a game of a week, then refuses a side\'s line for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 422 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
     const { event, seasonSlotId, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
     const cancelled = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
     expect([cancelled.statusCode, cancelled.statusCode === 200 ? '' : cancelled.body]).toEqual([200, '']);
 
-    const result = await getApp().inject({
-      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/result`, headers: rootAdmin.headers,
-      payload: { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 24 }, { sideNumber: 2, score: 17 }] },
-    });
     // A side's line of the cancelled game (#3284).
     const period = await getApp().inject({
       method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/sides/1/line`, headers: rootAdmin.headers,
@@ -119,10 +115,37 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     });
     const tiebreaker = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
 
-    expect(errorOf(result)).toEqual([409, 'MATCH_CANCELLED']);
     expect(errorOf(period)).toEqual([409, 'MATCH_CANCELLED']);
     expect(errorOf(tiebreaker)).toEqual([422, 'TIEBREAKER_GAME_NOT_ELIGIBLE']);
     expect(await matchStatuses(event.id)).toEqual([{ matchNumber: 1, status: MatchStatus.CANCELLED }, { matchNumber: 2, status: MatchStatus.SCHEDULED }]);
+  });
+
+  it('refuses a seed change on a released head-to-head event with no seats with 409 SPORT_EVENT_SEEDS_LOCKED, seeding no one', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 1 });
+    const prisma = getPrisma();
+    const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+
+    const seeded = await getApp().inject({
+      method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: rootAdmin.headers,
+      payload: { note: null, participants: [{ sportEventParticipantId: row.id, seedNumber: 3 }] },
+    });
+
+    expect(errorOf(seeded)).toEqual([409, 'SPORT_EVENT_SEEDS_LOCKED']);
+    expect((await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: row.id }, select: { seedNumber: true } })).seedNumber).toBeNull();
+  });
+
+  it('refuses a side\'s line and a status for a Game the event does not have with 404 BRACKET_MATCH_NOT_FOUND, writing neither', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 1 });
+    const missing = randomUUID();
+
+    const line = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/games/${missing}/sides/1/line`, headers: rootAdmin.headers,
+      payload: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 7 }], note: null },
+    });
+    const status = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${missing}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: null } });
+
+    expect([errorOf(line), errorOf(status)]).toEqual([[404, 'BRACKET_MATCH_NOT_FOUND'], [404, 'BRACKET_MATCH_NOT_FOUND']]);
+    expect(await matchStatuses(event.id)).toEqual([{ matchNumber: 1, status: MatchStatus.SCHEDULED }, { matchNumber: 2, status: MatchStatus.SCHEDULED }]);
   });
 
   it('refuses a game the feed calls under way as the slot\'s tiebreaker game with 409 TIEBREAKER_GAME_STARTED, though the slot\'s lock is still ahead, choosing nothing', async () => {

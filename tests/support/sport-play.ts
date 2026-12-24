@@ -1,4 +1,5 @@
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ParticipantType, ScoringFamily, SlotKind, Sport, type SportEventSlotDefinition, type SportLeaguePlay } from '@poolmaster/shared/domain';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY } from './league-play';
+import { MatchFormat, ParticipantType, ScoringFamily, SlotKind, Sport, type SportEventSlotDefinition, type SportLeaguePlay } from '@poolmaster/shared/domain';
 
 /**
  * Who competes in a sport's leagues and how they are scored, as the migrations seed them (#2001).
