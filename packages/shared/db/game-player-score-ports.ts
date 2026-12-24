@@ -25,7 +25,7 @@ export interface ScoringGame {
   sportEventId: string;
   /**
    * Whether a contest not yet final covering the Game's slot names a profile (#2681): its live
-   * board is computed from these scores, so new ones rebuild the event's boards.
+   * board is computed from these scores, so new ones change what they show.
    */
   contestScored: boolean;
   /** Whether the Game is already marked as having its final box score read (#2670). */

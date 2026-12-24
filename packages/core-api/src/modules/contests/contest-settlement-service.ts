@@ -128,8 +128,8 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   finalBoxScores: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /**
    * What follows settlement's writes: a contest's completion queues its final results email job
-   * and its boards' rebuild (#845 F1, F2, #1387, #1949, #1973), and a slot's frozen standings
-   * the rebuild of its event's boards (#1435, #1973), each written with its write.
+   * (#845 F1, F2, #1387, #1949, #1973), and a slot's frozen standings tell its event's live
+   * standings (CONTEST_EVENT_STANDINGS_FROZEN, #1435, #3113), each written with its write.
    */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
   logger?: LifecycleLogger;
@@ -193,8 +193,8 @@ interface ContestSettlementRun {
    * it, so a settle that runs late still sends them.
    */
   settledAt: Date;
-  /** The rebuild of one event's boards, written with the standings of its slot that settles. */
-  rebuildOf: (sportEventId: string) => readonly BackgroundJobRequest[];
+  /** What one event's frozen standings set off, written with the standings of its slot that settles. */
+  frozenFollowUpsOf: (sportEventId: string) => readonly BackgroundJobRequest[];
 }
 
 /** A covered slot played in an event. */
@@ -331,13 +331,13 @@ export class ContestSettlementService {
     const eventIds = [...new Set(contest.coveredSlots.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
     const events = await this.deps.sportEvents.findByIds(eventIds);
     const reads = this.sharedReads(events);
-    // The settled slots' standings are what their events' boards show, so every standings write
-    // carries those boards' rebuild (#1973). Its dedupe key keeps one waiting per event.
-    // A Re-settle may freeze later weeks again too (survivor), so it can rebuild any counted slot's board.
-    const rebuilt = input.resettleSeasonSlotId === null ? toSettle : counted.filter(isPlayedSlot);
-    const settledEventIds = [...new Set(rebuilt.map((slot) => slot.sportEventId))];
+    // Every standings write carries what its event's frozen standings set off (#1973). Its dedupe
+    // key keeps one waiting per event. A Re-settle may freeze later weeks again too (survivor), so
+    // it covers any counted slot.
+    const frozenSlots = input.resettleSeasonSlotId === null ? toSettle : counted.filter(isPlayedSlot);
+    const settledEventIds = [...new Set(frozenSlots.map((slot) => slot.sportEventId))];
     // The contest's own fact, not the event's results (#3113): no results version moves and no event lock is taken.
-    const rebuild = await this.deps.domainEvents.collectEach(
+    const frozenFollowUps = await this.deps.domainEvents.collectEach(
       settledEventIds.map((sportEventId) => ({ type: DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN, contestId, sportEventId })),
       (event) => event.sportEventId,
     );
@@ -353,11 +353,11 @@ export class ContestSettlementService {
       scoredEvent: events.find((event) => event.id === counted.find(isPlayedSlot)?.sportEventId) ?? null,
       settleAt: input.settleAt,
       settledAt: this.now(),
-      rebuildOf: (sportEventId) => rebuild.jobsFor([sportEventId]),
+      frozenFollowUpsOf: (sportEventId) => frozenFollowUps.jobsFor([sportEventId]),
     };
     const settled = await this.settleByType(run, contestType);
-    // The standings writes have committed: wake the runner for the rebuild they carried.
-    if (settled.slotsSettled > 0) rebuild.queued();
+    // The standings writes have committed: wake the runner for the jobs they carried.
+    if (settled.slotsSettled > 0) frozenFollowUps.queued();
     this.logger.info({
       contestId,
       contestType: contest.contestType,
@@ -498,8 +498,8 @@ export class ContestSettlementService {
           totalScore: score,
         };
       });
-      // No board rebuild rides this write (#1973): a squares contest stores no board (its grid is
-      // its board).
+      // No follow-up job rides this write (#1973): a squares contest's grid is its board, and
+      // boards are computed on read (#3089).
       await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: onlyEntrySlotOf(contest) })), []);
       await this.deps.standings.upsertMany(contest.id, frozen);
       standingsUpserted = holders.length;
@@ -621,7 +621,7 @@ export class ContestSettlementService {
   ): Promise<number> {
     if (run.toSettle.length === 0) return 0;
     const contestSeasonSlotId = onlyEntrySlotOf(run.contest);
-    await this.deps.slotStandings.upsertMany(run.contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.rebuildOf(sportEvent.id));
+    await this.deps.slotStandings.upsertMany(run.contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId })), run.frozenFollowUpsOf(sportEvent.id));
     return 1;
   }
 
@@ -657,7 +657,7 @@ export class ContestSettlementService {
         asOf: settleAt,
         settledAt,
         totalScore: standing.score.points,
-      })), run.rebuildOf(slot.sportEventId));
+      })), run.frozenFollowUpsOf(slot.sportEventId));
       this.logger.info({ contestId: contest.id, contestSeasonSlotId: slot.contestSeasonSlotId, entryCount: week.entries.length }, 'Settled one week of a pick\'em contest');
     }
     const slotsSettled = run.toSettle.length;
@@ -713,7 +713,7 @@ export class ContestSettlementService {
         asOf: settleAt,
         settledAt,
         totalScore: survived,
-      })), run.rebuildOf(week.event.id));
+      })), run.frozenFollowUpsOf(week.event.id));
       slotsSettled += 1;
       const survivorCount = decided.filter(({ survived }) => survived === 1).length;
       this.logger.info({ contestId: contest.id, contestSeasonSlotId: week.contestSeasonSlotId, entryCount: decided.length, survivorCount }, 'Settled one week of a survivor contest');
