@@ -1,0 +1,6 @@
+Source: https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/3/roster?season=2025
+Final URL: https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/3/roster?season=2025
+HTTP 200
+Fetched: 2026-12-24T03:40:55.719Z
+
+{"timestamp":"2026-12-24T00:27:58Z","status":"success","season":{"year":2025,"displayName":"2025","type":2,"name":"Regular Season"},"athletes":[{"position":"offense","items":[]},{"position":"defense","items":[]},{"position":"specialTeam","items":[]},{"position":"injuredReserveOrOut","items":[]},{"position":"suspended","items":[]},{"position":"practiceSquad","items":[]}],"coach":[{"id":"2180177","firstName":"Ben","lastName":"Johnson","experience":1}],"team":{"id":"3","abbreviation":"CHI","location":"Chicago","name":"Bears","displayName":"Chicago Bears","clubhouse":"https://www.espn.com/nfl/team/_/name/chi/chicago-bears","color":"0b1c3a","logo":"https://a.espncdn.com/i/teamlogos/nfl/500/chi.png","logoDark":"https://a.espncdn.com/i/teamlogos/nfl/500-dark/chi.png","recordSummary":"11-6","seasonSummary":"2025","standingSummary":"1st in NFC North"}}

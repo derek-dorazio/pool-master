@@ -1,0 +1,124 @@
+{
+  "fetchedAt": "2026-12-24T03:40:57.275Z",
+  "results": [
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/14/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "01-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/29/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "02-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/9/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "03-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/3/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "04-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/2/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "05-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/30/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "06-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/25/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "07-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/21/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "08-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/24/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "09-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/17/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "10-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/34/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "11-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/23/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "12-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/7/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "13-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/26/roster?season=2025",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "14-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=20260125",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "15-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20260406",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "16-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20260405",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "17-site.api.espn.com.txt"
+    }
+  ]
+}

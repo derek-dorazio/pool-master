@@ -1,0 +1,6 @@
+Source: https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/24/roster?season=2025
+Final URL: https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/24/roster?season=2025
+HTTP 200
+Fetched: 2026-12-24T03:40:56.159Z
+
+{"timestamp":"2026-12-24T01:28:06Z","status":"success","season":{"year":2025,"displayName":"2025","type":2,"name":"Regular Season"},"athletes":[{"position":"offense","items":[]},{"position":"defense","items":[]},{"position":"specialTeam","items":[]},{"position":"injuredReserveOrOut","items":[]},{"position":"suspended","items":[]},{"position":"practiceSquad","items":[]}],"coach":[{"id":"27","firstName":"Jim","lastName":"Harbaugh","experience":6}],"team":{"id":"24","abbreviation":"LAC","location":"Los Angeles","name":"Chargers","displayName":"Los Angeles Chargers","clubhouse":"https://www.espn.com/nfl/team/_/name/lac/los-angeles-chargers","color":"0080c6","logo":"https://a.espncdn.com/i/teamlogos/nfl/500/lac.png","logoDark":"https://a.espncdn.com/i/teamlogos/nfl/500-dark/lac.png","recordSummary":"11-6","seasonSummary":"2025","standingSummary":"2nd in AFC West"}}
