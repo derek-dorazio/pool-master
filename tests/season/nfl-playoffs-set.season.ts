@@ -55,6 +55,8 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   };
   const draft = await eventOf();
   const eventId = draft.id;
+  // The postseason is one event of its competition, which names it (#3747): never its first slot's name.
+  expect([draft.name, draft.weekName]).toEqual(['NFL Playoffs', null]);
 
   // --- The NFL's tiers are seed ranges (#2160): a per-event tier size has no meaning there -------
   const slotId = (await must(getEvent({ client: a, path: { eventId } }), 'Read the draft')).event.tierSets.find((each) => each.isTierSetSlot)?.seasonSlotId ?? '';
