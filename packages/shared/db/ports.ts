@@ -994,7 +994,10 @@ export interface ContestRepository {
    * What calling a single game off reaches (#3284, #3830): the standing (not voided) picks on its
    * match and the contests they are in, since a pick on it then counts for nothing, and the squares
    * contests in any of `squaresStatuses` on its Game 1, which the cancellation ends. One read,
-   * whatever the number of picks: an entry holds at most one pick on a match.
+   * whatever the number of picks: an entry holds at most one pick on a match. The one statement
+   * answers a row per contest reached, so its payload grows with the contests on a popular game;
+   * Prisma cannot give the three counts in one statement without raw SQL, so if that payload ever
+   * shows in a profile, the trade is back to two count statements.
    *
    * Cases:
    * - with-game-one: the picks on the match, and the squares contests on its Game 1
