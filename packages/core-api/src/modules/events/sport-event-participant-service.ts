@@ -532,8 +532,8 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   private async consequencesOf(sportEventId: string, toStatuses: readonly SportEventParticipantStatus[]): Promise<FieldRowStatusConsequence[]> {
     // The boards shown: a live or final contest's (#3114); a draft's or an open one's shows no picks yet.
-    const rebuildsBoards = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
-    return toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards, undoable: true }));
+    const boardsShowingIt = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
+    return toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt, undoable: true }));
   }
 
   /**
